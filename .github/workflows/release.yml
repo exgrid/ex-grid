@@ -207,7 +207,7 @@ jobs:
           done
           # The Starter carries no assembly, so it has no symbol package (ADR-0550).
           [ -f "nupkg/ExGrid.Templates.$VERSION.nupkg" ] || { echo "::error::nupkg/ExGrid.Templates.$VERSION.nupkg is missing"; exit 1; }
-          [ "$(ls nupkg | wc -l)" -eq 33 ] || { echo "::error::the artifact holds more than the thirty-three expected files"; exit 1; }
+          [ "$(ls nupkg | wc -l)" -eq 35 ] || { echo "::error::the artifact holds more than the thirty-five expected files"; exit 1; }
 
       # The MCP server (ADR-0540): the .nupkg ci.yml's mcp job packed, started and compared with npm's. A tool has
       # no symbol package. It joins the folder the push below reads, after the check of the seventeen above.
