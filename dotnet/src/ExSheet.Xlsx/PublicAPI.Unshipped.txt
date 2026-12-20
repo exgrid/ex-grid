@@ -1,2 +1,1 @@
 #nullable enable
-ExSheet.Xlsx.NotCarriedKind.HiddenFormulas = 34 -> ExSheet.Xlsx.NotCarriedKind

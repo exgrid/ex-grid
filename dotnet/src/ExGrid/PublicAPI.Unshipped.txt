@@ -1,19 +1,1 @@
 #nullable enable
-const ExGrid.Chrome.GridCommandIds.Clear = "clear" -> string!
-const ExGrid.Chrome.GridCommandIds.Edit = "edit" -> string!
-const ExGrid.Chrome.GridCommandIds.Fill = "fill" -> string!
-const ExGrid.Chrome.GridCommandIds.MoveColumn = "move-column" -> string!
-const ExGrid.Chrome.GridCommandIds.ResizeColumn = "resize-column" -> string!
-const ExGrid.Chrome.GridCommandIds.SelectColumn = "select-column" -> string!
-const ExGrid.Chrome.GridLabelIds.EditDialogCancel = "edit-dialog-cancel" -> string!
-const ExGrid.Chrome.GridLabelIds.EditDialogCommit = "edit-dialog-commit" -> string!
-const ExGrid.Chrome.GridLabelIds.EditDialogPoint = "edit-dialog-point" -> string!
-const ExGrid.Chrome.GridLabelIds.EditDialogPointCancel = "edit-dialog-point-cancel" -> string!
-const ExGrid.Chrome.GridLabelIds.EditDialogPointDone = "edit-dialog-point-done" -> string!
-const ExGrid.Chrome.GridLabelIds.EditDialogPointing = "edit-dialog-pointing" -> string!
-const ExGrid.Chrome.GridLabelIds.FillApply = "fill-apply" -> string!
-const ExGrid.Chrome.GridLabelIds.FillBar = "fill-bar" -> string!
-const ExGrid.Chrome.GridLabelIds.FillCancel = "fill-cancel" -> string!
-ExGrid.Components.ExGrid<TRow>.OnEditNotOpened.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.Selection.CellPosition>
-ExGrid.Components.ExGrid<TRow>.OnEditNotOpened.set -> void
-const ExGrid.Chrome.GridCommandIds.Paste = "paste" -> string!

@@ -5,7 +5,6 @@ const ExSheet.Engine.Sheet.DefaultName = "Sheet1" -> string!
 const ExSheet.Engine.Sheet.MaxColumnWidth = 255 -> double
 const ExSheet.Engine.Sheet.MaximumNameLength = 31 -> int
 const ExSheet.Engine.Sheet.RowCount = 1048576 -> int
-const ExSheet.Engine.SheetDocument.CurrentVersion = 9 -> int
 const ExSheet.Engine.SheetDocument.OldestReadableVersion = 1 -> int
 ExSheet.Engine.ArgumentHint
 ExSheet.Engine.ArgumentHint.<Clone>$() -> ExSheet.Engine.ArgumentHint!
@@ -849,3 +848,26 @@ static ExSheet.Engine.Workbook.Open(ExSheet.Engine.WorkbookDocument! document) -
 static ExSheet.Engine.WorkbookDocument.FromJson(string! json) -> ExSheet.Engine.WorkbookDocument!
 ExSheet.Engine.SheetRefusalReason.SelectionMoved = 9 -> ExSheet.Engine.SheetRefusalReason
 ExSheet.Engine.SheetRefusalReason.FocusFormatChanged = 10 -> ExSheet.Engine.SheetRefusalReason
+const ExSheet.Engine.SheetDocument.CurrentVersion = 10 -> int
+ExSheet.Engine.CellFormat.Locked.get -> bool
+ExSheet.Engine.CellFormat.Locked.init -> void
+ExSheet.Engine.CellFormatChange.Locked.get -> bool?
+ExSheet.Engine.CellFormatChange.Locked.init -> void
+ExSheet.Engine.Sheet.FirstLockedIn(ExSheet.Engine.CellRange range) -> ExSheet.Engine.CellAddress?
+ExSheet.Engine.Sheet.GetColumnLocked(int column) -> bool?
+ExSheet.Engine.Sheet.GetLocked(ExSheet.Engine.CellAddress address) -> bool
+ExSheet.Engine.Sheet.GetRowLocked(int row) -> bool?
+ExSheet.Engine.Sheet.IsProtected.get -> bool
+ExSheet.Engine.SheetDocument.IsProtected.get -> bool
+ExSheet.Engine.SheetDocument.IsProtected.init -> void
+ExSheet.Engine.SheetDocumentAxisFormat.Locked.get -> bool?
+ExSheet.Engine.SheetDocumentAxisFormat.Locked.init -> void
+ExSheet.Engine.SheetDocumentCell.Locked.get -> bool?
+ExSheet.Engine.SheetDocumentCell.Locked.init -> void
+ExSheet.Engine.SheetRefusal.Cell.get -> ExSheet.Engine.CellAddress?
+ExSheet.Engine.SheetRefusal.Cell.init -> void
+ExSheet.Engine.SheetRefusalReason.CellLocked = 11 -> ExSheet.Engine.SheetRefusalReason
+ExSheet.Engine.SheetRefusalReason.SheetProtected = 12 -> ExSheet.Engine.SheetRefusalReason
+ExSheet.Engine.Workbook.Protect(string! sheet) -> bool
+ExSheet.Engine.Workbook.Unprotect(string! sheet) -> bool
+static ExSheet.Engine.SheetEdit.Clear(System.Collections.Generic.IEnumerable<ExSheet.Engine.CellRange>! ranges) -> ExSheet.Engine.SheetEdit!

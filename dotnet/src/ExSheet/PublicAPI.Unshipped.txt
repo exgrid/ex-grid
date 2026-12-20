@@ -1,15 +1,1 @@
 #nullable enable
-ExSheet.Components.ExSheet.AllowSheetProtection.get -> bool
-ExSheet.Components.ExSheet.AllowSheetProtection.set -> void
-ExSheet.Components.ExSheet.Font.get -> ExGrid.GridFont?
-ExSheet.Components.ExSheet.Font.set -> void
-ExSheet.Components.ExSheet.OnFontProblem.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.GridFontProblem!>
-ExSheet.Components.ExSheet.OnFontProblem.set -> void
-ExSheet.Components.ExSheet.ProtectSheetAsync(string? sheet = null) -> System.Threading.Tasks.Task<bool>!
-ExSheet.Components.ExSheet.UnprotectSheetAsync(string? sheet = null) -> System.Threading.Tasks.Task<bool>!
-ExSheet.SheetFormatCellsLabels.Locked.get -> string!
-ExSheet.SheetFormatCellsLabels.Locked.init -> void
-ExSheet.SheetFormatCellsLabels.LockedHint.get -> string!
-ExSheet.SheetFormatCellsLabels.LockedHint.init -> void
-ExSheet.SheetFormatCellsView.Locked.get -> bool?
-ExSheet.SheetFormatCellsView.Locked.init -> void

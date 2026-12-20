@@ -1,13 +1,1 @@
 #nullable enable
-ExPivot.MudBlazor.MudPivotChrome.LabelFilter(ExPivot.Chrome.PivotLabelFilterView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
-ExPivot.MudBlazor.MudPivotChrome.ValueFilter(ExPivot.Chrome.PivotValueFilterView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
-ExPivot.MudBlazor.MudPivotScriptLabelFilter
-ExPivot.MudBlazor.MudPivotScriptLabelFilter.MudPivotScriptLabelFilter() -> void
-ExPivot.MudBlazor.MudPivotScriptLabelFilter.View.get -> ExPivot.Chrome.PivotLabelFilterView!
-ExPivot.MudBlazor.MudPivotScriptLabelFilter.View.set -> void
-ExPivot.MudBlazor.MudPivotScriptValueFilter
-ExPivot.MudBlazor.MudPivotScriptValueFilter.MudPivotScriptValueFilter() -> void
-ExPivot.MudBlazor.MudPivotScriptValueFilter.View.get -> ExPivot.Chrome.PivotValueFilterView!
-ExPivot.MudBlazor.MudPivotScriptValueFilter.View.set -> void
-~override ExPivot.MudBlazor.MudPivotScriptLabelFilter.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void
-~override ExPivot.MudBlazor.MudPivotScriptValueFilter.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void

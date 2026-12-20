@@ -544,3 +544,35 @@ static ExGrid.Data.Xlsx.XlsxWriter.Create(System.IO.Stream! stream, ExGrid.Data.
 ~override ExGrid.Data.Xlsx.XlsxColor.ToString() -> string
 ~override ExGrid.Data.Xlsx.XlsxProgress.Equals(object obj) -> bool
 ~override ExGrid.Data.Xlsx.XlsxProgress.ToString() -> string
+ExGrid.Data.Xlsx.XlsxCellFormat.Protection.get -> ExGrid.Data.Xlsx.XlsxProtection?
+ExGrid.Data.Xlsx.XlsxCellFormat.Protection.init -> void
+ExGrid.Data.Xlsx.XlsxFrozenPanes
+ExGrid.Data.Xlsx.XlsxFrozenPanes.<Clone>$() -> ExGrid.Data.Xlsx.XlsxFrozenPanes!
+ExGrid.Data.Xlsx.XlsxFrozenPanes.Columns.get -> int
+ExGrid.Data.Xlsx.XlsxFrozenPanes.Columns.init -> void
+ExGrid.Data.Xlsx.XlsxFrozenPanes.Deconstruct(out int Rows, out int Columns) -> void
+ExGrid.Data.Xlsx.XlsxFrozenPanes.Equals(ExGrid.Data.Xlsx.XlsxFrozenPanes? other) -> bool
+ExGrid.Data.Xlsx.XlsxFrozenPanes.Rows.get -> int
+ExGrid.Data.Xlsx.XlsxFrozenPanes.Rows.init -> void
+ExGrid.Data.Xlsx.XlsxFrozenPanes.XlsxFrozenPanes(int Rows, int Columns) -> void
+ExGrid.Data.Xlsx.XlsxProtection
+ExGrid.Data.Xlsx.XlsxProtection.<Clone>$() -> ExGrid.Data.Xlsx.XlsxProtection!
+ExGrid.Data.Xlsx.XlsxProtection.Deconstruct(out bool Locked, out bool Hidden) -> void
+ExGrid.Data.Xlsx.XlsxProtection.Equals(ExGrid.Data.Xlsx.XlsxProtection? other) -> bool
+ExGrid.Data.Xlsx.XlsxProtection.Hidden.get -> bool
+ExGrid.Data.Xlsx.XlsxProtection.Hidden.init -> void
+ExGrid.Data.Xlsx.XlsxProtection.Locked.get -> bool
+ExGrid.Data.Xlsx.XlsxProtection.Locked.init -> void
+ExGrid.Data.Xlsx.XlsxProtection.XlsxProtection(bool Locked = true, bool Hidden = false) -> void
+ExGrid.Data.Xlsx.XlsxSheetWriter.Protect() -> void
+ExGrid.Data.Xlsx.XlsxWriter.AddSheet(string! name, ExGrid.Data.Xlsx.XlsxFrozenPanes! frozen, System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxColumn!>? columns = null, ExGrid.Data.Xlsx.XlsxSheetVisibility visibility = ExGrid.Data.Xlsx.XlsxSheetVisibility.Visible) -> ExGrid.Data.Xlsx.XlsxSheetWriter!
+override ExGrid.Data.Xlsx.XlsxFrozenPanes.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxFrozenPanes.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxFrozenPanes.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxProtection.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxProtection.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxProtection.ToString() -> string!
+static ExGrid.Data.Xlsx.XlsxFrozenPanes.operator !=(ExGrid.Data.Xlsx.XlsxFrozenPanes? left, ExGrid.Data.Xlsx.XlsxFrozenPanes? right) -> bool
+static ExGrid.Data.Xlsx.XlsxFrozenPanes.operator ==(ExGrid.Data.Xlsx.XlsxFrozenPanes? left, ExGrid.Data.Xlsx.XlsxFrozenPanes? right) -> bool
+static ExGrid.Data.Xlsx.XlsxProtection.operator !=(ExGrid.Data.Xlsx.XlsxProtection? left, ExGrid.Data.Xlsx.XlsxProtection? right) -> bool
+static ExGrid.Data.Xlsx.XlsxProtection.operator ==(ExGrid.Data.Xlsx.XlsxProtection? left, ExGrid.Data.Xlsx.XlsxProtection? right) -> bool

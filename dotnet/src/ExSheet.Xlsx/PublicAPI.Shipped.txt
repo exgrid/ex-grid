@@ -153,3 +153,4 @@ static ExSheet.Xlsx.XlsxWorkbookReader.ReadAsync(System.IO.Stream! stream, Syste
 static ExSheet.Xlsx.XlsxWorkbookWriter.WriteAsync(ExSheet.Engine.Workbook! workbook, System.IO.Stream! stream, ExSheet.Xlsx.XlsxSaveOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 ~override ExSheet.Xlsx.XlsxSaveProgress.Equals(object obj) -> bool
 ~override ExSheet.Xlsx.XlsxSaveProgress.ToString() -> string
+ExSheet.Xlsx.NotCarriedKind.HiddenFormulas = 34 -> ExSheet.Xlsx.NotCarriedKind

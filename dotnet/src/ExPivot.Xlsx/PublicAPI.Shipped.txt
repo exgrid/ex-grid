@@ -1,1 +1,63 @@
 #nullable enable
+ExPivot.Xlsx.ExcelFormatCode
+ExPivot.Xlsx.PivotReportXlsxWriter
+ExPivot.Xlsx.PivotXlsxException
+ExPivot.Xlsx.PivotXlsxException.PivotXlsxException(ExPivot.Xlsx.PivotXlsxRefusal reason, string! message, ExPivot.Engine.PivotReportRefusal? sourceRefusal = null) -> void
+ExPivot.Xlsx.PivotXlsxException.Reason.get -> ExPivot.Xlsx.PivotXlsxRefusal
+ExPivot.Xlsx.PivotXlsxException.SourceRefusal.get -> ExPivot.Engine.PivotReportRefusal?
+ExPivot.Xlsx.PivotXlsxNotCarried
+ExPivot.Xlsx.PivotXlsxNotCarried.<Clone>$() -> ExPivot.Xlsx.PivotXlsxNotCarried!
+ExPivot.Xlsx.PivotXlsxNotCarried.Caption.get -> string!
+ExPivot.Xlsx.PivotXlsxNotCarried.Caption.init -> void
+ExPivot.Xlsx.PivotXlsxNotCarried.Deconstruct(out int ValueField, out string! Caption, out string! Format) -> void
+ExPivot.Xlsx.PivotXlsxNotCarried.Equals(ExPivot.Xlsx.PivotXlsxNotCarried? other) -> bool
+ExPivot.Xlsx.PivotXlsxNotCarried.Format.get -> string!
+ExPivot.Xlsx.PivotXlsxNotCarried.Format.init -> void
+ExPivot.Xlsx.PivotXlsxNotCarried.PivotXlsxNotCarried(int ValueField, string! Caption, string! Format) -> void
+ExPivot.Xlsx.PivotXlsxNotCarried.ValueField.get -> int
+ExPivot.Xlsx.PivotXlsxNotCarried.ValueField.init -> void
+ExPivot.Xlsx.PivotXlsxOptions
+ExPivot.Xlsx.PivotXlsxOptions.<Clone>$() -> ExPivot.Xlsx.PivotXlsxOptions!
+ExPivot.Xlsx.PivotXlsxOptions.Equals(ExPivot.Xlsx.PivotXlsxOptions? other) -> bool
+ExPivot.Xlsx.PivotXlsxOptions.MaxLeaves.get -> int?
+ExPivot.Xlsx.PivotXlsxOptions.MaxLeaves.init -> void
+ExPivot.Xlsx.PivotXlsxOptions.PivotXlsxOptions() -> void
+ExPivot.Xlsx.PivotXlsxOptions.Settings.get -> ExPivot.Engine.PivotReportSettings?
+ExPivot.Xlsx.PivotXlsxOptions.Settings.init -> void
+ExPivot.Xlsx.PivotXlsxOptions.SheetName.get -> string!
+ExPivot.Xlsx.PivotXlsxOptions.SheetName.init -> void
+ExPivot.Xlsx.PivotXlsxRefusal
+ExPivot.Xlsx.PivotXlsxRefusal.Source = 0 -> ExPivot.Xlsx.PivotXlsxRefusal
+ExPivot.Xlsx.PivotXlsxRefusal.Text = 3 -> ExPivot.Xlsx.PivotXlsxRefusal
+ExPivot.Xlsx.PivotXlsxRefusal.TooManyColumns = 2 -> ExPivot.Xlsx.PivotXlsxRefusal
+ExPivot.Xlsx.PivotXlsxRefusal.TooManyRows = 1 -> ExPivot.Xlsx.PivotXlsxRefusal
+ExPivot.Xlsx.PivotXlsxResult
+ExPivot.Xlsx.PivotXlsxResult.<Clone>$() -> ExPivot.Xlsx.PivotXlsxResult!
+ExPivot.Xlsx.PivotXlsxResult.ColumnCount.get -> int
+ExPivot.Xlsx.PivotXlsxResult.ColumnCount.init -> void
+ExPivot.Xlsx.PivotXlsxResult.Deconstruct(out string! SourceVersion, out int RowCount, out int ColumnCount, out System.Collections.Generic.IReadOnlyList<ExPivot.Xlsx.PivotXlsxNotCarried!>! NotCarried) -> void
+ExPivot.Xlsx.PivotXlsxResult.Equals(ExPivot.Xlsx.PivotXlsxResult? other) -> bool
+ExPivot.Xlsx.PivotXlsxResult.NotCarried.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Xlsx.PivotXlsxNotCarried!>!
+ExPivot.Xlsx.PivotXlsxResult.NotCarried.init -> void
+ExPivot.Xlsx.PivotXlsxResult.PivotXlsxResult(string! SourceVersion, int RowCount, int ColumnCount, System.Collections.Generic.IReadOnlyList<ExPivot.Xlsx.PivotXlsxNotCarried!>! NotCarried) -> void
+ExPivot.Xlsx.PivotXlsxResult.RowCount.get -> int
+ExPivot.Xlsx.PivotXlsxResult.RowCount.init -> void
+ExPivot.Xlsx.PivotXlsxResult.SourceVersion.get -> string!
+ExPivot.Xlsx.PivotXlsxResult.SourceVersion.init -> void
+override ExPivot.Xlsx.PivotXlsxNotCarried.Equals(object? obj) -> bool
+override ExPivot.Xlsx.PivotXlsxNotCarried.GetHashCode() -> int
+override ExPivot.Xlsx.PivotXlsxNotCarried.ToString() -> string!
+override ExPivot.Xlsx.PivotXlsxOptions.Equals(object? obj) -> bool
+override ExPivot.Xlsx.PivotXlsxOptions.GetHashCode() -> int
+override ExPivot.Xlsx.PivotXlsxOptions.ToString() -> string!
+override ExPivot.Xlsx.PivotXlsxResult.Equals(object? obj) -> bool
+override ExPivot.Xlsx.PivotXlsxResult.GetHashCode() -> int
+override ExPivot.Xlsx.PivotXlsxResult.ToString() -> string!
+static ExPivot.Xlsx.ExcelFormatCode.Of(string! format, System.Globalization.NumberFormatInfo! numbers) -> string?
+static ExPivot.Xlsx.PivotReportXlsxWriter.WriteAsync(ExPivot.Engine.PivotReportSource! source, ExPivot.Engine.PivotLayout! layout, System.IO.Stream! stream, ExPivot.Xlsx.PivotXlsxOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<ExPivot.Xlsx.PivotXlsxResult!>
+static ExPivot.Xlsx.PivotXlsxNotCarried.operator !=(ExPivot.Xlsx.PivotXlsxNotCarried? left, ExPivot.Xlsx.PivotXlsxNotCarried? right) -> bool
+static ExPivot.Xlsx.PivotXlsxNotCarried.operator ==(ExPivot.Xlsx.PivotXlsxNotCarried? left, ExPivot.Xlsx.PivotXlsxNotCarried? right) -> bool
+static ExPivot.Xlsx.PivotXlsxOptions.operator !=(ExPivot.Xlsx.PivotXlsxOptions? left, ExPivot.Xlsx.PivotXlsxOptions? right) -> bool
+static ExPivot.Xlsx.PivotXlsxOptions.operator ==(ExPivot.Xlsx.PivotXlsxOptions? left, ExPivot.Xlsx.PivotXlsxOptions? right) -> bool
+static ExPivot.Xlsx.PivotXlsxResult.operator !=(ExPivot.Xlsx.PivotXlsxResult? left, ExPivot.Xlsx.PivotXlsxResult? right) -> bool
+static ExPivot.Xlsx.PivotXlsxResult.operator ==(ExPivot.Xlsx.PivotXlsxResult? left, ExPivot.Xlsx.PivotXlsxResult? right) -> bool
