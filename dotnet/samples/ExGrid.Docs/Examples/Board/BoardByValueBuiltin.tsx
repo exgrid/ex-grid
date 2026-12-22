@@ -1,7 +1,13 @@
-import { useMemo, useState, type ReactElement } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactElement } from 'react';
 import { Temporal } from 'temporal-polyfill';
 import { ExBoard } from '@ex-grid/board-react';
 import { answer, byValueCall } from './BoardToolCall';
+
+// The tone colours are the page's: the Built-in Chrome sets none (ADR-0721).
+const tones: CSSProperties & Record<'--ex-tone-positive-color' | '--ex-tone-negative-color', string> = {
+    '--ex-tone-positive-color': 'light-dark(#1a7f37, #4ac26b)',
+    '--ex-tone-negative-color': 'light-dark(#cf222e, #ff7b72)',
+};
 
 export default function BoardByValueBuiltin(): ReactElement {
     const [call, setCall] = useState(byValueCall);
@@ -14,9 +20,11 @@ export default function BoardByValueBuiltin(): ReactElement {
             <textarea rows={12} style={{ width: '100%', fontFamily: 'monospace', fontSize: 12 }} value={call}
                       onChange={event => { setCall(event.target.value); }} onBlur={() => { setAnswered(answer(call)); }} />
             <p role="status" style={{ fontSize: 13 }}>{answered.text}</p>
-            {answered.accepted && data !== undefined
-                ? <ExBoard board={answered.board} data={data} width={900} temporal={Temporal} />
-                : null}
+            <div style={tones}>
+                {answered.accepted && data !== undefined
+                    ? <ExBoard board={answered.board} data={data} width={900} temporal={Temporal} />
+                    : null}
+            </div>
         </>
     );
 }

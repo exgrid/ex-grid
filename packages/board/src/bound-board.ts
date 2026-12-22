@@ -32,6 +32,10 @@ export interface BindBoardOptions {
     /** What the user changed last time, laid over the Board (ADR-0340, Q7): what still fits applies, and what does not
      * is dropped and named in {@link BoundBoard.dropped}. */
     readonly diff?: BoardDiff;
+    /** The Board `diff` was made on, when it is not the Board bound (ADR-0722): each part the Board bound sets
+     * differently from this one drops the user's change to it ({@link BoardDiff.since}), named in
+     * {@link BoundBoard.dropped}. Left out, the Diff is laid as made on the Board bound. */
+    readonly drawn?: BoardReading;
 }
 
 /** How a Board over sources held where the data lives is bound. */
@@ -143,7 +147,9 @@ function make(board: BoardReading, bound: ReadonlyMap<string, Snapshot>, held: R
     readonly board: BoundBoard;
     readonly thinned: readonly { readonly chart: BoundChartView; readonly at: number }[];
 } {
-    const { locale = 'invariant', diff = BoardDiff.empty } = options;
+    const { locale = 'invariant', diff: handed = BoardDiff.empty, drawn } = options;
+    const since = drawn === undefined || drawn === board ? undefined : handed.since(drawn, board);
+    const diff = since === undefined ? handed : since.diff;
     const inputs = new Map(board.inputs.map(input => [input.name, input]));
     function madeView(view: BoardReading['views'][number], i: number): BoundView {
         switch (view.kind) {
@@ -195,7 +201,7 @@ function make(board: BoardReading, bound: ReadonlyMap<string, Snapshot>, held: R
         throw error;
     }
     const fitted = diff.fitTo(board);
-    const dropped = [...fitted.dropped];
+    const dropped = [...(since === undefined ? [] : since.dropped), ...fitted.dropped];
     for (const view of views) {
         switch (view.kind) {
             case 'grid': {

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using ExChart.Engine;
+using ExGrid;
 using ExGrid.Data;
 using ExPivot.Engine;
 
@@ -33,7 +34,8 @@ public static partial class BoardSpec
         + "returned, which costs no tokens whatever the data's size; only a small table you made yourself is written as its "
         + "rows, each an array of its values in the declared order. The Board, not the data, is what is saved and run again "
         + "without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the "
-        + "Board said in words, to check against what was meant.",
+        + "Board said in words, to check against what was meant. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, "
+        + "and the answer says what was kept and dropped; name views in 'reset' to drop the user's changes on them.",
         Schema);
 
     /// <summary>
@@ -69,16 +71,35 @@ public static partial class BoardSpec
     /// <param name="tables">The host's lookup from a Data Handle to its table, null for a handle it does not know.</param>
     /// <param name="culture">The culture a grid's text is written in.</param>
     public static BoardSpecAnswer Answer(string json, Func<string, Snapshot?> tables, CultureInfo? culture = null)
+        => Answer(json, tables, culture, diff: null, drawn: null);
+
+    /// <summary>
+    /// Reads the tool's input and answers as <see cref="Answer(string, Func{string, Snapshot?}, CultureInfo?)"/> does, for a
+    /// Board sent again over one the user has changed (ADR-0722): <paramref name="diff"/>, made on
+    /// <paramref name="drawn"/>, is laid over the Board, less the views the call's <c>reset</c> names; each part the
+    /// Board sets anew drops the user's change to it, and the answer says what of the user's changes it kept and dropped.
+    /// The host draws the Board bound, with its <see cref="BoundBoard.Diff"/>.
+    /// </summary>
+    /// <param name="json">The tool's input: <c>{"board": {…}, "data": {…}, "reset": ["table"]}</c>.</param>
+    /// <param name="tables">The host's lookup from a Data Handle to its table, null for a handle it does not know.</param>
+    /// <param name="culture">The culture a grid's text is written in.</param>
+    /// <param name="diff">What the user has changed, as the Board last raised it; null for nothing.</param>
+    /// <param name="drawn">The Board <paramref name="diff"/> was made on, the one the host drew last.</param>
+    public static BoardSpecAnswer Answer(string json, Func<string, Snapshot?> tables, CultureInfo? culture, BoardDiff? diff, BoardReading? drawn)
     {
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(tables);
         try
         {
-            var (board, data, byValue) = ReadCall(json, tables);
+            var (board, data, byValue, reset) = ReadCall(json, tables);
+            // The views the call resets lose the user's changes before anything is laid (ADR-0722); a view with none to
+            // lose is not said.
+            var resetting = diff is null ? [] : reset.Where(id => diff.Grids.ContainsKey(id) || diff.Pivots.ContainsKey(id) || diff.Charts.ContainsKey(id)).ToList();
+            var laid = diff?.Without(reset);
             BoundBoard bound;
             try
             {
-                bound = BoundBoard.Bind(board, data, culture);
+                bound = BoundBoard.Bind(board, data, culture, laid, drawn);
             }
             catch (BoardRefusedException e)
             {
@@ -89,7 +110,8 @@ public static partial class BoardSpec
                     ? new BoardRefusedException($"data.{input}", e.Message)
                     : new BoardRefusedException(e.Path.Length == 0 ? "board" : $"board.{e.Path}", e.Message);
             }
-            return new BoardSpecAnswer(true, SayCall(Say(bound), data, byValue), board, bound);
+            var reverted = resetting.Count == 0 ? "" : $" The user's changes to {And(resetting)} are dropped, as the call asks.";
+            return new BoardSpecAnswer(true, SayCall(Say(bound), data, byValue) + reverted, board, bound);
         }
         catch (BoardRefusedException e)
         {
@@ -97,7 +119,7 @@ public static partial class BoardSpec
         }
     }
 
-    private static (BoardReading Board, Dictionary<string, Snapshot> Data, List<string> ByValue) ReadCall(string json, Func<string, Snapshot?> tables)
+    private static (BoardReading Board, Dictionary<string, Snapshot> Data, List<string> ByValue, List<string> Reset) ReadCall(string json, Func<string, Snapshot?> tables)
     {
         JsonDocument document;
         try
@@ -113,7 +135,7 @@ public static partial class BoardSpec
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
                 throw new BoardRefusedException("", "The call is a JSON object of 'board' and 'data'.");
-            Members(root, ["board", "data"], "", "The call");
+            Members(root, ["board", "data", "reset"], "", "The call");
             if (!root.TryGetProperty("board", out var boardValue))
                 throw new BoardRefusedException("board", "The call holds the Board in 'board'.");
             BoardReading board;
@@ -149,8 +171,32 @@ public static partial class BoardSpec
                 if (!data.ContainsKey(input.Name))
                     throw new BoardRefusedException("data", $"Input '{input.Name}' is bound to no Data Handle and to no rows.");
             }
-            return (board, data, byValue);
+            return (board, data, byValue, ResetOf(root, board));
         }
+    }
+
+    // The views a call's `reset` names (ADR-0722): each one of the Board's, named once.
+    private static List<string> ResetOf(JsonElement root, BoardReading board)
+    {
+        var ids = new List<string>();
+        if (!root.TryGetProperty("reset", out var reset))
+            return ids;
+        if (reset.ValueKind != JsonValueKind.Array)
+            throw new BoardRefusedException("reset", "'reset' is a list of the ids of the views whose changes by the user are dropped.");
+        var i = 0;
+        foreach (var item in reset.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String)
+                throw new BoardRefusedException($"reset[{i}]", "A view to reset is named by its id, a string.");
+            var id = item.GetString()!;
+            if (board.View(id) is null)
+                throw new BoardRefusedException($"reset[{i}]", $"The Board has no view '{id}'.");
+            if (ids.Contains(id))
+                throw new BoardRefusedException($"reset[{i}]", $"View '{id}' is named twice.");
+            ids.Add(id);
+            i++;
+        }
+        return ids;
     }
 
     /// <summary>The Board said in words, as the tool answers an accepted one: its views in the layout's
@@ -171,7 +217,57 @@ public static partial class BoardSpec
             text.Append(CultureInfo.InvariantCulture, $" \"{output.Confirm}\" hands on {And(output.On)} of the rows selected in {output.From}, as output {output.Name}.");
         if (reading.Links.Count == 0 && reading.Outputs.Count == 0)
             text.Append(" No view narrows another, and nothing is handed on.");
+        // What the user changed and the Board keeps, then what it dropped (ADR-0722): the AI describes the Board the
+        // user is looking at, not the one it wrote.
+        var diff = board.Diff;
+        var kept = cells.Select(cell => SayKept(diff, board[cell.View])).OfType<string>().ToList();
+        if (kept.Count > 0)
+            text.Append(CultureInfo.InvariantCulture, $" Kept of the user's changes: {string.Join("; ", kept)}.");
+        if (board.Dropped.Count > 0)
+            text.Append(CultureInfo.InvariantCulture, $" Dropped of the user's changes: {string.Join(' ', board.Dropped)}");
         return text.ToString();
+    }
+
+    // What of the user's change to `view` the Board keeps, in what changes a figure the user reads: a grid's sort,
+    // filter and hidden columns, a pivot's layout, a chart's hidden series, range and scale. Null where there is none.
+    private static string? SayKept(BoardDiff diff, BoundView view)
+    {
+        var id = view.View.Id;
+        switch (view)
+        {
+            case BoundGridView grid when diff.Grids.TryGetValue(id, out var change):
+            {
+                var spec = grid.Spec;
+                string Header(string name) => spec.Columns.First(c => c.Column == name).Header;
+                var parts = new List<string>();
+                var state = change.ViewState;
+                if (!state.Sorts.SequenceEqual(spec.ViewState.Sorts))
+                {
+                    parts.Add(state.Sorts.Count == 0 ? "unsorted"
+                        : $"sorted by {string.Join(", then ", state.Sorts.Select(s => $"{Header(s.Column)} {(s.Direction == SortDirection.Ascending ? "ascending" : "descending")}"))}");
+                }
+                if (new GridViewState([], [], state.Filter) != new GridViewState([], [], spec.ViewState.Filter))
+                    parts.Add(state.Filter is null ? "unfiltered" : $"filtered on {And(state.Filter.Columns.Keys.Select(Header))}");
+                if (change.Hidden.Count > 0)
+                    parts.Add($"hiding {And(change.Hidden.Select(Header))}");
+                return parts.Count == 0 ? null : $"{id} {And(parts)}";
+            }
+            case BoundPivotView when diff.Pivots.ContainsKey(id):
+                return $"{id} laid out by the user";
+            case BoundChartView when diff.Charts.TryGetValue(id, out var change):
+            {
+                var parts = new List<string>();
+                if (change.HiddenSeries.Count > 0)
+                    parts.Add($"hiding series {And(change.HiddenSeries.Order(StringComparer.Ordinal))}");
+                if (change.Range is not null)
+                    parts.Add("narrowed to a range");
+                if (change.Scale is { } scale)
+                    parts.Add($"on a {scale switch { AxisScale.Proportional => "proportional", AxisScale.Categories => "categories", AxisScale.Logarithmic => "logarithmic", _ => throw new System.Diagnostics.UnreachableException($"Scale {scale} has no name.") }} axis");
+                return parts.Count == 0 ? null : $"{id} {And(parts)}";
+            }
+            default:
+                return null;
+        }
     }
 
     private static string SayView(BoundView view)
@@ -181,7 +277,10 @@ public static partial class BoardSpec
         switch (view)
         {
             case BoundGridView grid:
-                return $"{named} is a grid of {(grid.Grid is { } held ? Count(held.Snapshot.RowCount, "row") : "rows fetched")} over {grid.View.Data[0]}, showing {And(grid.Columns.Select(c => c.Header))}.";
+                // A tone is said, since a host whose theme sets no tone colour shows none (ADR-0721).
+                var tones = grid.Spec.Columns.Where(c => c.Tone is not null)
+                    .Select(c => $"{c.Header} toned {(c.Tone == ShapedTone.Sign ? "by its sign" : "below zero")}").ToList();
+                return $"{named} is a grid of {(grid.Grid is { } held ? Count(held.Snapshot.RowCount, "row") : "rows fetched")} over {grid.View.Data[0]}, showing {And(grid.Columns.Select(c => c.Header))}{(tones.Count == 0 ? "" : $"; {And(tones)}")}.";
             case BoundPivotView pivot:
                 var layout = pivot.Layout;
                 var parts = new List<string>();
@@ -375,6 +474,7 @@ public static partial class BoardSpec
                             "properties": {
                               "column": { "type": "string" }, "header": { "type": "string" },
                               "format": { "type": "string", "description": "An Excel format code; a decimal or double column always gives one, as its places are yours to choose." },
+                              "tone": { "enum": ["sign", "negative"], "description": "A number column toned by its sign: a gain and a loss each, or a loss alone; the colours are the host's theme's." },
                               "width": { "type": "number" }, "pinned": { "type": "boolean" } } } },
                           "sorts": { "type": "array", "items": { "type": "object", "properties": { "column": { "type": "string" }, "direction": { "enum": ["Ascending", "Descending"] } } } },
                           "filter": { "type": "object", "description": "A grid filter, in the View State's JSON." }
@@ -411,6 +511,10 @@ public static partial class BoardSpec
             "data": {
               "type": "object", "description": "Each input by name: the Data Handle it is bound to now, or its rows.",
               "additionalProperties": { "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "array" } }] }
+            },
+            "reset": {
+              "type": "array", "items": { "type": "string" },
+              "description": "Views, by id, whose changes by the user are dropped as the Board is drawn again: to show again what the user hid, or undo their sort."
             }
           }
         }

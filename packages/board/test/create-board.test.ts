@@ -21,6 +21,19 @@ const views = [
     '{"id": "curve", "chart": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "trades", "x": "day", "y": "pnl"}]}}',
 ];
 
+// The Board's JSON as an object, to send again with a view written anew.
+function boardJson(): Record<string, unknown> {
+    return JSON.parse(`{"version": 1, "title": "Desk review",
+      "inputs": {"trades": {"columns": [{"name": "desk", "type": "text"}, {"name": "pnl", "type": "decimal"}, {"name": "day", "type": "date"}]}},
+      "views": [], "layout": [{"views": ["blotter", "byDesk"], "height": 300}, {"views": ["curve"], "height": 200}]}`) as Record<string, unknown>;
+}
+
+// The Board sent again with its blotter written as `blotter` (ADR-0722).
+function sent(blotter: string): BoardReading {
+    const written: unknown[] = [blotter, ...views.slice(1)].map(view => JSON.parse(view) as unknown);
+    return readBoard(JSON.stringify({ ...boardJson(), views: written }));
+}
+
 function board(extra = ''): BoardReading {
     return readBoard(`{"version": 1, "title": "Desk review",
       "inputs": {"trades": {"columns": [{"name": "desk", "type": "text"}, {"name": "pnl", "type": "decimal"}, {"name": "day", "type": "date"}]}},
@@ -258,6 +271,24 @@ describe('createBoard (ADR-0340)', () => {
 
         view.update({ ...options, diff: BoardDiff.empty, data: data(options.board) });
         expect(mounts.charts[2]?.options.hiddenSeries).toEqual([]);
+    });
+
+    it('ADR-0722: keeps the user\'s sort through a Board sent again, unless that Board sorts anew, and says what it dropped', () => {
+        const { element, view, mounts, diffs, options } = draw({ board: board() });
+        const first = only(mounts.grids).options.source;
+        if (first === undefined) throw new Error('No source.');
+        first.setSorts([{ column: 'pnl', direction: 'descending' }]);
+        first.publishGathered?.();
+
+        view.update({ ...options, board: sent('{"id": "blotter", "title": "Blotter", "grid": {"data": "trades", "columns": [{"column": "desk"}, {"column": "pnl", "format": "#,##0", "width": 90, "tone": "sign"}]}}') });
+        expect(mounts.grids.at(-1)?.options.source?.snapshot().sorts).toEqual([{ column: 'pnl', direction: 'descending' }]);
+        expect(element.querySelector('.ex-board-dropped')).toBeNull();
+
+        view.update({ ...options, board: sent('{"id": "blotter", "title": "Blotter", "grid": {"data": "trades", "sorts": [{"column": "desk", "direction": "Ascending"}], "columns": [{"column": "desk"}, {"column": "pnl", "format": "#,##0", "width": 90}]}}') });
+        expect(mounts.grids.at(-1)?.options.source?.snapshot().sorts).toEqual([{ column: 'desk', direction: 'ascending' }]);
+        expect(element.querySelector('.ex-board-dropped-part')?.textContent).toContain('views.blotter.grid.sorts');
+        // What applied is raised: the user's sort is gone from it.
+        expect(diffs.at(-1)?.grids.get('blotter')).toBeUndefined();
     });
 
     it('keeps the user\'s changes through a refusal between two bindings, and raises no Diff for them again', () => {

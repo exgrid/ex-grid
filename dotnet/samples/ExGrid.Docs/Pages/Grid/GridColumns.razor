@@ -485,6 +485,13 @@
             rate, is not caught: it is written in the spec, where a person reading it sees it.
         </p>
         <p>
+            <strong>A number column may be toned by its sign</strong> with <code>"tone": "sign"</code>, a loss Negative and
+            a gain Positive, or <code>"tone": "negative"</code>, a loss alone; zero and a Blank are toned none. A tone names
+            a meaning, not a colour: <code>"tone": "red"</code> is refused, and the colours are the theme's, the
+            <code>--ex-tone-negative-color</code> and <code>--ex-tone-positive-color</code> tokens, which each Wrapper maps
+            onto its palette and a page on the Built-in Chrome sets itself. A tone on text, a date or a boolean is refused.
+        </p>
+        <p>
             The data itself may arrive as JSON, which tells no decimal from a double and has no dates. A
             <code>BoardInput</code> declares each column's kind, and <code>FromJson</code> converts by the declaration;
             a value that does not convert is refused by its row and column, never dropped or read as zero. Edit the

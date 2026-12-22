@@ -1,0 +1,42 @@
+@using ExBoard
+@using ExBoard.Components
+@using ExChart.MudBlazor
+@using ExPivot.MudBlazor
+
+<MudTextField T="string" Label="The model's next draw_board call" Lines="10" Variant="Variant.Outlined" @bind-Value="_call" />
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="my-2" OnClick="Send">Send the call again</MudButton>
+<MudAlert Severity="@(_accepted ? Severity.Info : Severity.Warning)" Dense="true" Class="my-2" role="status">@_said</MudAlert>
+@* The Wrapper's surface maps the views' colours, a tone's among them, onto the palette (ADR-0721). *@
+<MudExGridPaper Elevation="0" Class="mud-ex-chart">
+    <ExBoard Board="_bound.Board" Data="_bound.Data" Diff="_diff" OnDiff="_onDiff" Width="900" Chrome="_chrome" PivotChrome="MudPivotChrome.Default" ChartChrome="MudChartChrome.Default" />
+</MudExGridPaper>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+    private static readonly BoardSpecAnswer First = BoardToolCall.Answer(BoardToolCall.ByValueCall);
+
+    // The Board drawn now: the first call's, then each accepted call's after it.
+    private BoundBoard _bound = First.Bound ?? throw new InvalidOperationException(First.Text);
+    private string _said = First.Text;
+    private bool _accepted = true;
+    private string _call = BoardToolCall.NextCall;
+    // The Diff the answer bound, read once per answer, and what the user has changed since, as the Board last raised it.
+    private BoardDiff _diff = BoardDiff.Empty;
+    private BoardDiff _changed = BoardDiff.Empty;
+    private EventCallback<BoardDiff> _onDiff;
+
+    protected override void OnInitialized() => _onDiff = EventCallback.Factory.Create<BoardDiff>(this, diff => _changed = diff);
+
+    // The Board is sent again whole, with what the user changed on the Board drawn (ADR-0722).
+    private void Send()
+    {
+        var answered = BoardToolCall.Answer(_call, _changed, _bound.Board);
+        _said = answered.Text;
+        _accepted = answered.Accepted;
+        if (answered.Bound is not { } bound)
+            return;
+        _bound = bound;
+        _diff = bound.Diff;
+        _changed = _diff;
+    }
+}

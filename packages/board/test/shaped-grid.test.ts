@@ -25,4 +25,17 @@ describe('shapedGrid', () => {
         expect(() => shapedGrid(snapshot, spec)).toThrow(expect.objectContaining({ path: 'sorts[0]' }));
         expect(() => shapedGrid(snapshot, spec, 'invariant', 'views[0].grid')).toThrow(expect.objectContaining({ path: 'views[0].grid.sorts[0]' }));
     });
+
+    it('ADR-0721: a number column toned by its sign tones a loss negative and a gain positive, and one toned negative a loss alone', () => {
+        const grid = shapedGrid(snapshot, read(`{"data": "trades", "columns": [{"column": "notional", "format": "#,##0", "tone": "sign"},
+            {"column": "desk"}]}`));
+        const [notional, desk] = grid.columns;
+        const tone = notional?.tone;
+        if (tone === undefined) throw new Error('The toned column has no tone rule.');
+        expect([tone(-1), tone(0), tone(2), tone(Number.NaN)]).toEqual(['negative', 'none', 'positive', 'none']);
+        expect(desk?.tone).toBeUndefined();
+        const losses = shapedGrid(snapshot, read('{"data": "trades", "columns": [{"column": "notional", "format": "#,##0", "tone": "negative"}]}')).columns[0]?.tone;
+        if (losses === undefined) throw new Error('The toned column has no tone rule.');
+        expect([losses(-1), losses(0), losses(2)]).toEqual(['negative', 'none', 'none']);
+    });
 });

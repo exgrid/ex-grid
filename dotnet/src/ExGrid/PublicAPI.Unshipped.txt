@@ -1,4 +1,9 @@
 #nullable enable
+ExGrid.ShapedColumn.Tone.get -> ExGrid.ShapedTone?
+ExGrid.ShapedColumn.Tone.init -> void
+ExGrid.ShapedTone
+ExGrid.ShapedTone.Negative = 1 -> ExGrid.ShapedTone
+ExGrid.ShapedTone.Sign = 0 -> ExGrid.ShapedTone
 static ExGrid.GridViewStateJson.Read<TRow>(string! json, System.Collections.Generic.IEnumerable<ExGrid.GridColumn<TRow>!>! columns) -> ExGrid.GridViewState!
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.Rows.RowToggled<TRow!>!>
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.set -> void

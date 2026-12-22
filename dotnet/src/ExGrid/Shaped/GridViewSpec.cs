@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ExGrid.Cells;
 using ExGrid.Columns;
 using ExGrid.Data;
 
@@ -21,7 +22,22 @@ public sealed record GridViewSpecReading(string Data, IReadOnlyList<ShapedColumn
 /// <param name="Format">The Excel format code the spec writes, in the invariant spelling (ADR-0120);
 /// null where the kind's default applies: an integer <c>#,##0</c>, a date <c>yyyy-mm-dd</c>, text and
 /// a boolean as they are. A decimal or a double column always carries one.</param>
-public sealed record ShapedColumn(string Column, SnapshotKind Kind, string Header, string? Format);
+public sealed record ShapedColumn(string Column, SnapshotKind Kind, string Header, string? Format)
+{
+    /// <summary>How a number column is toned by its value's sign (ADR-0721); null for no tone. The colours are the
+    /// theme's, by the tone tokens (ADR-0006).</summary>
+    public ShapedTone? Tone { get; init; }
+}
+
+/// <summary>How a Board's number column is toned by its value's sign (ADR-0721).</summary>
+public enum ShapedTone
+{
+    /// <summary>A gain is toned <see cref="CellTone.Positive"/> and a loss <see cref="CellTone.Negative"/>; zero, none. Written <c>"sign"</c>.</summary>
+    Sign,
+
+    /// <summary>A loss alone is toned <see cref="CellTone.Negative"/>. Written <c>"negative"</c>.</summary>
+    Negative,
+}
 
 /// <summary>
 /// The grid's view in a Board (ADR-0342), as an AI writes it:
@@ -34,12 +50,13 @@ public sealed record ShapedColumn(string Column, SnapshotKind Kind, string Heade
 /// or one shown twice; a decimal or double column with no format — the places are the composer's to
 /// choose, knowing whether it is yen, basis points or an FX rate, never guessed from the type; a format
 /// outside the subset a grid shows, or a date format on a number and the reverse; a format on text or
-/// a boolean; and whatever the View State's reader refuses.</para>
+/// a boolean; a tone other than <c>sign</c> or <c>negative</c>, or one on a column that is not a number; and
+/// whatever the View State's reader refuses.</para>
 /// </summary>
 public static class GridViewSpec
 {
     private static readonly string[] SpecKeys = ["data", "columns", "sorts", "filter"];
-    private static readonly string[] ColumnKeys = ["column", "header", "format", "width", "pinned"];
+    private static readonly string[] ColumnKeys = ["column", "header", "format", "tone", "width", "pinned"];
 
     /// <summary>Reads <paramref name="json"/>, taking each input's shape from <paramref name="inputs"/>,
     /// which returns null for an input the Board does not declare.</summary>
@@ -113,7 +130,7 @@ public static class GridViewSpec
                 format = formatValue.GetString()!;
             }
             CheckFormat(name, declared.Kind, format, $"{at}.format");
-            columns.Add(new ShapedColumn(name, declared.Kind, header, format));
+            columns.Add(new ShapedColumn(name, declared.Kind, header, format) { Tone = ToneOf(name, declared.Kind, column, $"{at}.tone") });
             viewColumns.Add(new JsonObject
             {
                 ["column"] = name,
@@ -147,6 +164,24 @@ public static class GridViewSpec
             }
         }
         return new GridViewSpecReading(data, columns, state);
+    }
+
+    // A column's tone (ADR-0721): a number column's alone, since only a number has a sign.
+    private static ShapedTone? ToneOf(string name, SnapshotKind kind, JsonElement column, string path)
+    {
+        if (!column.TryGetProperty("tone", out var value))
+            return null;
+        var tone = value.ValueKind == JsonValueKind.String ? value.GetString() switch
+        {
+            "sign" => ShapedTone.Sign,
+            "negative" => ShapedTone.Negative,
+            _ => (ShapedTone?)null,
+        } : null;
+        if (tone is null)
+            throw new BoardRefusedException(path, $"Column '{name}': a tone is \"sign\", a gain and a loss each toned, or \"negative\", a loss alone.");
+        if (kind is not (SnapshotKind.Decimal or SnapshotKind.Integer or SnapshotKind.Double))
+            throw new BoardRefusedException(path, $"Column '{name}' is {BoardInput.NameOf(kind)}, and only a number has a sign to tone.");
+        return tone;
     }
 
     private static void CheckFormat(string name, SnapshotKind kind, string? format, string path)

@@ -4,7 +4,7 @@
 
 import type { AxisScale, ChartRange } from '@ex-grid/chart';
 import {
-    GridViewState, GridViewStateJsonError, readGridViewStateJson, writeGridViewStateJson,
+    GridViewState, GridViewStateJsonError, readGridViewStateJson, sameGridFilter, writeGridViewStateJson,
     type ColumnViewState, type FilterSpec, type GridFilter, type SortSpec,
 } from '@ex-grid/core';
 import {
@@ -271,6 +271,135 @@ export class BoardDiff {
         }
         return Object.freeze({ diff: new BoardDiff({ grids, pivots, charts }), dropped: Object.freeze(dropped) });
     }
+
+    /**
+     * This Diff, made on the Board `drawn`, laid against `board`, the Board sent since (ADR-0722): each part `board` sets
+     * differently from `drawn` is the Board's newer word and drops the user's change to it — a grid's sorts, its filter,
+     * its columns' order, a column's width or pin; a pivot's layout; a chart's range and scale, when its axis changed —
+     * and every other part is kept. A part dropped where the user had changed it is named; one where the user had not is
+     * the Board's own and goes unsaid. What no longer fits `board` at all is {@link BoardDiff.fitTo}'s, laid after this.
+     */
+    since(drawn: BoardReading, board: BoardReading): BoardDiffReading {
+        const dropped: string[] = [];
+        const grids = new Map<string, BoardGridChange>();
+        const pivots = new Map<string, BoardPivotChange>();
+        const charts = new Map<string, BoardChartChange>();
+        for (const [id, change] of this.grids) {
+            const was = drawn.views.find(view => view.id === id);
+            const now = board.views.find(view => view.id === id);
+            grids.set(id, was?.kind === 'grid' && now?.kind === 'grid' ? gridSince(id, change, was.grid.viewState, now.grid.viewState, dropped) : change);
+        }
+        for (const [id, change] of this.pivots) {
+            const was = drawn.views.find(view => view.id === id);
+            const now = board.views.find(view => view.id === id);
+            if (was?.kind === 'pivot' && now?.kind === 'pivot' && writePivotLayoutJson(was.layout) !== writePivotLayoutJson(now.layout)) {
+                if (writePivotLayoutJson(change.layout) !== writePivotLayoutJson(was.layout)) dropped.push(`views.${id}.pivot.layout: the Board lays this pivot out anew.`);
+            } else pivots.set(id, change);
+        }
+        for (const [id, change] of this.charts) {
+            const was = drawn.views.find(view => view.id === id);
+            const now = board.views.find(view => view.id === id);
+            if (was?.kind === 'chart' && now?.kind === 'chart' && axisOf(was.spec) !== axisOf(now.spec)
+                && (change.range !== undefined || change.scale !== undefined)) {
+                dropped.push(`views.${id}.chart.axis: the Board sets this chart's axis anew, so the range and the scale the user chose are dropped.`);
+                charts.set(id, new BoardChartChange(change.hiddenSeries));
+            } else charts.set(id, change);
+        }
+        return Object.freeze({ diff: new BoardDiff({ grids, pivots, charts }), dropped: Object.freeze(dropped) });
+    }
+
+    /** This Diff without the parts of the views `ids` names: what the user changed there is dropped, as a call's `reset`
+     * asks (ADR-0722). */
+    without(ids: Iterable<string>): BoardDiff {
+        const gone = new Set(ids);
+        const kept = <T>(parts: ReadonlyMap<string, T>) => new Map([...parts].filter(([id]) => !gone.has(id)));
+        return new BoardDiff({ grids: kept(this.grids), pivots: kept(this.pivots), charts: kept(this.charts) });
+    }
+}
+
+// A grid's part laid against a Board that sets its grid as `now`, where it set it as `was` when the user changed it.
+function gridSince(id: string, change: BoardGridChange, was: GridViewState, now: GridViewState, dropped: string[]): BoardGridChange {
+    const path = `views.${id}.grid`;
+    const state = change.viewState;
+    let sorts = state.sorts;
+    if (!sameSorts(was.sorts, now.sorts)) {
+        if (!sameSorts(state.sorts, was.sorts)) dropped.push(`${path}.sorts: the Board sorts this grid anew.`);
+        sorts = now.sorts;
+    }
+    let filter = state.filter;
+    if (!sameGridFilter(was.filter, now.filter)) {
+        if (!sameGridFilter(state.filter, was.filter)) dropped.push(`${path}.filter: the Board filters this grid anew.`);
+        filter = now.filter;
+    }
+    const wasColumn = new Map(was.columns.map(column => [column.column, column]));
+    const nowColumn = new Map(now.columns.map(column => [column.column, column]));
+    let columns = state.columns.map(column => {
+        const before = wasColumn.get(column.column);
+        const after = nowColumn.get(column.column);
+        if (before === undefined || after === undefined) return column;
+        let { width, pinned } = column;
+        if (!sameWidth(before.width, after.width)) {
+            if (!sameWidth(column.width, before.width)) dropped.push(`${path}.columns.${column.column}.width: the Board sets this column's width anew.`);
+            width = after.width;
+        }
+        if (before.pinned !== after.pinned) {
+            if (column.pinned !== before.pinned) dropped.push(`${path}.columns.${column.column}.pinned: the Board pins this column anew.`);
+            pinned = after.pinned;
+        }
+        return { column: column.column, width, pinned };
+    });
+    // The order of the columns both Boards show: one the Board reorders is laid out in its new order.
+    const wasNames = new Set(wasColumn.keys());
+    const nowNames = new Set(nowColumn.keys());
+    if (orderOf(was.columns, nowNames) !== orderOf(now.columns, wasNames)) {
+        // The user reordered when the columns they show stand otherwise than the Board drawn stood them.
+        const userNames = new Set(columns.map(column => column.column));
+        if (orderOf(columns, wasNames, nowNames) !== orderOf(was.columns, nowNames, userNames)) dropped.push(`${path}.columns: the Board orders this grid's columns anew.`);
+        // A column the new Board no longer shows goes last, where fitTo drops it by name.
+        const byName = new Map(columns.map(column => [column.column, column]));
+        columns = [
+            ...now.columns.flatMap(column => { const user = byName.get(column.column); return user === undefined ? [] : [user]; }),
+            ...columns.filter(column => !nowColumn.has(column.column)),
+        ];
+    }
+    // The pinned columns are the leading ones (ADR-0004): a pin the new order leaves behind a column not pinned is let go.
+    let unpinnedSeen = false;
+    columns = columns.map(column => {
+        if (!column.pinned) {
+            unpinnedSeen = true;
+            return column;
+        }
+        if (!unpinnedSeen) return column;
+        if (nowColumn.get(column.column)?.pinned !== true) dropped.push(`${path}.columns.${column.column}.pinned: the Board orders the columns anew, and a pinned column stands before every other.`);
+        return { ...column, pinned: false };
+    });
+    const viewState = new GridViewState(filter === undefined ? { columns, sorts } : { columns, sorts, filter });
+    const filtered = new Set(filter === undefined ? [] : Object.keys(filter.columns));
+    return new BoardGridChange(viewState, change.hidden, new Map([...change.kinds].filter(([column]) => filtered.has(column))));
+}
+
+// The order of the columns of `list` that every set of `among` names, as one text.
+function orderOf(list: readonly ColumnViewState[], ...among: readonly ReadonlySet<string>[]): string {
+    return list.filter(column => among.every(names => names.has(column.column))).map(column => column.column).join('\u0000');
+}
+
+/** @internal Whether two lists of sort levels are the same, level by level. */
+export function sameSorts(a: readonly SortSpec[], b: readonly SortSpec[]): boolean {
+    return a.length === b.length && a.every((sort, i) => {
+        const other = b[i];
+        return other !== undefined && sort.column === other.column && sort.direction === other.direction;
+    });
+}
+
+function sameWidth(a: ColumnViewState['width'], b: ColumnViewState['width']): boolean {
+    return 'px' in a ? 'px' in b && a.px === b.px : !('px' in b);
+}
+
+// A Chart Spec's axis, as text to compare: none is the empty text.
+function axisOf(spec: string): string {
+    const root = readJsonText(spec);
+    const axis = isJsonObject(root) ? jsonMember(root, 'axis') : undefined;
+    return axis === undefined ? '' : writeJsonText(axis);
 }
 
 /** The fields a layout places: its filters, rows, columns and values, in that order. */

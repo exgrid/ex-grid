@@ -1,3 +1,4 @@
+using ExGrid.Cells;
 using ExGrid.Columns;
 using ExGrid.Data;
 using Xunit;
@@ -40,6 +41,33 @@ public sealed class ShapedGridTests
     {
         var refused = Assert.Throws<BoardRefusedException>(() => Read(json));
         Assert.Equal(path, refused.Path);
+        Assert.Equal(message, refused.Message);
+    }
+
+    [Fact] // ADR-0721: a number column toned by its sign tones a loss negative and a gain positive; toned negative, a loss alone
+    public void A_number_column_is_toned_by_its_sign()
+    {
+        var grid = ShapedGrid.Of(Trades(), Read("""
+            {"data": "trades", "columns": [{"column": "notional", "format": "#,##0", "tone": "sign"},
+                                           {"column": "count", "tone": "negative"}, {"column": "rate", "format": "0.00", "tone": "sign"},
+                                           {"column": "desk"}]}
+            """));
+        var sign = grid.Columns[0].Tone!;
+        Assert.Equal([CellTone.Negative, CellTone.None, CellTone.Positive], new object[] { -1m, 0m, 2m }.Select(sign));
+        var losses = grid.Columns[1].Tone!;
+        Assert.Equal([CellTone.Negative, CellTone.None, CellTone.None], new object[] { -1L, 0L, 2L }.Select(losses));
+        Assert.Equal(CellTone.None, grid.Columns[2].Tone!(double.NaN));
+        Assert.Null(grid.Columns[3].Tone);
+    }
+
+    [Theory] // ADR-0721: a tone is a number column's, and a colour is not one
+    [InlineData("""{"data": "trades", "columns": [{"column": "desk", "tone": "sign"}]}""", "Column 'desk' is text, and only a number has a sign to tone.")]
+    [InlineData("""{"data": "trades", "columns": [{"column": "count", "tone": "red"}]}""",
+        "Column 'count': a tone is \"sign\", a gain and a loss each toned, or \"negative\", a loss alone.")]
+    public void A_tone_that_cannot_be_drawn_is_refused(string json, string message)
+    {
+        var refused = Assert.Throws<BoardRefusedException>(() => Read(json));
+        Assert.Equal("columns[0].tone", refused.Path);
         Assert.Equal(message, refused.Message);
     }
 

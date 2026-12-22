@@ -4,10 +4,10 @@
 
 import {
     engineFilterOf, exactDecimalDigits, FormatCode, gridNumberOf, GridViewStateJsonError, InMemoryGridSource, plainDateTimeOf, significantDigits,
-    type GridColumn, type GridColumnWidth, type GridFilter, type SortSpec,
+    type CellTone, type GridColumn, type GridColumnWidth, type GridFilter, type SortSpec,
 } from '@ex-grid/core';
 import { BoardRefusedError, ticksOfTemporal, type DataShapeColumn, type Snapshot, type SnapshotColumn, type SnapshotKind } from '@ex-grid/data';
-import { refusedAt, type GridViewSpecReading, type ShapedColumn } from './grid-view-spec';
+import { refusedAt, type GridViewSpecReading, type ShapedColumn, type ShapedTone } from './grid-view-spec';
 
 /** The format of an Integer column that writes none. */
 export const integerFormat = '#,##0';
@@ -201,6 +201,7 @@ function shapedColumn(shown: ShapedColumn, withTime: boolean, width: GridColumnW
                     return value === null ? null : gridNumberOf(value);
                 },
                 format: (value: unknown) => code.format(numberOf(value), locale),
+                ...toned(shown.tone),
             });
         }
         case 'double': {
@@ -208,6 +209,7 @@ function shapedColumn(shown: ShapedColumn, withTime: boolean, width: GridColumnW
             const code = parsed(shown, required(shown));
             return Object.freeze({
                 ...named, type: 'number', value: (row: ShapedRow) => at(row).valueAt(row.at), format: (value: unknown) => code.format(numberOf(value), locale),
+                ...toned(shown.tone),
             });
         }
         case 'integer': {
@@ -215,6 +217,7 @@ function shapedColumn(shown: ShapedColumn, withTime: boolean, width: GridColumnW
             const code = parsed(shown, shown.format ?? integerFormat);
             return Object.freeze({
                 ...named, type: 'number', value: (row: ShapedRow) => at(row).valueAt(row.at), format: (value: unknown) => code.format(integerOf(value), locale),
+                ...toned(shown.tone),
             });
         }
         default: throw new Error(`Internal: ${String(shown.kind satisfies never)} is not a kind.`);
@@ -263,6 +266,18 @@ function ticksOf(value: unknown): bigint {
     const ticks = typeof value === 'object' && value !== null ? ticksOfTemporal(value) : undefined;
     if (ticks === undefined) throw new TypeError('A Date column writes the dates it reads, and was handed another value.');
     return ticks;
+}
+
+// A number column's tone rule (ADR-0721), spread into its column: none where the spec writes no tone. A NaN has no
+// sign and is toned none; a Blank is never offered to the rule (ADR-0006).
+function toned(tone: ShapedTone | undefined): { readonly tone?: (value: unknown) => CellTone } {
+    if (tone === undefined) return {};
+    return {
+        tone: (value: unknown): CellTone => {
+            const sign = typeof value === 'bigint' ? Number(value > 0n) - Number(value < 0n) : Math.sign(numberOf(value));
+            return sign < 0 ? 'negative' : sign > 0 && tone === 'sign' ? 'positive' : 'none';
+        },
+    };
 }
 
 function numberOf(value: unknown): number {

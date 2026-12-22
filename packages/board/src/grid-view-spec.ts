@@ -32,10 +32,16 @@ export interface ShapedColumn {
      * default applies: an integer `#,##0`, a date `yyyy-mm-dd`, text and a boolean as they are. A decimal or a
      * double column always carries one. */
     readonly format: string | undefined;
+    /** How a number column is toned by its value's sign (ADR-0721): `sign`, a gain positive and a loss negative;
+     * `negative`, a loss alone; undefined, no tone. The colours are the theme's, by the tone tokens (ADR-0006). */
+    readonly tone: ShapedTone | undefined;
 }
 
+/** How a Board's number column is toned by its value's sign (ADR-0721). */
+export type ShapedTone = 'sign' | 'negative';
+
 const specKeys = ['data', 'columns', 'sorts', 'filter'];
-const columnKeys = ['column', 'header', 'format', 'width', 'pinned'];
+const columnKeys = ['column', 'header', 'format', 'tone', 'width', 'pinned'];
 
 /** The least width a column is drawn at, C#'s ColumnWidthSpec.DefaultMinWidthPx. */
 const leastWidth = 40;
@@ -46,7 +52,8 @@ const leastWidth = 40;
  * path: a member the spec does not have; an input the Board does not declare; a column the input does not
  * declare, or one shown twice; a decimal or double column with no format, its places being the composer's to
  * choose; a format outside the subset a grid shows, or a date format on a number and the reverse; a format on
- * text or a boolean; and whatever the View State's reader refuses.
+ * text or a boolean; a tone other than `sign` or `negative`, or one on a column that is not a number; and whatever
+ * the View State's reader refuses.
  */
 export function readGridViewSpec(spec: JsonValue, inputs: (name: string) => DataShape | undefined, path: string): GridViewSpecReading {
     const at = (member: string): string => path === '' ? member : `${path}.${member}`;
@@ -88,7 +95,8 @@ export function readGridViewSpec(spec: JsonValue, inputs: (name: string) => Data
             format = formatValue;
         }
         checkFormat(name, declared.kind, format, `${where}.format`);
-        columns.push(Object.freeze({ column: name, kind: declared.kind, header, format }));
+        const tone = toneOf(name, declared.kind, jsonMember(column, 'tone'), `${where}.tone`);
+        columns.push(Object.freeze({ column: name, kind: declared.kind, header, format, tone }));
         const width = jsonMember(column, 'width');
         const pinned = jsonMember(column, 'pinned');
         viewColumns.push(`{"column":${JSON.stringify(name)},"width":${width === undefined ? '"Auto"' : jsonRawText(width)},`
@@ -139,4 +147,16 @@ function checkFormat(name: string, kind: SnapshotKind, format: string | undefine
             ? `Column '${name}' is a number, and "${format}" formats dates.`
             : `Column '${name}' is a date, and "${format}" formats numbers.`);
     }
+}
+
+// A column's tone (ADR-0721): a number column's alone, since only a number has a sign.
+function toneOf(name: string, kind: SnapshotKind, value: JsonValue | undefined, path: string): ShapedTone | undefined {
+    if (value === undefined) return undefined;
+    if (value !== 'sign' && value !== 'negative') {
+        throw new BoardRefusedError(path, `Column '${name}': a tone is "sign", a gain and a loss each toned, or "negative", a loss alone.`);
+    }
+    if (kind !== 'decimal' && kind !== 'integer' && kind !== 'double') {
+        throw new BoardRefusedError(path, `Column '${name}' is ${kind}, and only a number has a sign to tone.`);
+    }
+    return value;
 }

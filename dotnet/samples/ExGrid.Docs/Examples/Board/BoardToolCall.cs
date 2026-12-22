@@ -22,7 +22,7 @@ public static class BoardToolCall
           "inputs": {"daily": {"columns": [{"name": "day", "type": "date"}, {"name": "pnl", "type": "decimal"}]}},
           "views": [
             {"id": "table", "title": "By day", "grid": {"data": "daily",
-              "columns": [{"column": "day", "header": "Day"}, {"column": "pnl", "header": "P&L", "format": "#,##0;(#,##0)"}]}},
+              "columns": [{"column": "day", "header": "Day"}, {"column": "pnl", "header": "P&L", "format": "#,##0;(#,##0)", "tone": "sign"}]}},
             {"id": "line", "title": "P&L by day", "chart": {"version": 1, "axis": {"values": "dates"},
               "series": [{"id": "pnl", "name": "P&L", "kind": "observation", "data": "daily", "x": "day", "y": "pnl"}]}}],
           "layout": [{"views": ["table"], "height": 200}, {"views": ["line"], "height": 280}]},
@@ -32,4 +32,14 @@ public static class BoardToolCall
 
     /// <summary>What the tool answers the model, with the Board bound to draw when it is accepted.</summary>
     public static BoardSpecAnswer Answer(string call) => BoardSpec.Answer(call, handle => handle == "h-7f3a" ? Trades : null);
+
+    /// <summary>The model's next call, the same Board sent again whole with its views titled anew (ADR-0722).</summary>
+    public static readonly string NextCall = ByValueCall
+        .Replace("\"title\": \"By day\"", "\"title\": \"By day, in USD\"", StringComparison.Ordinal)
+        .Replace("\"title\": \"P&L by day\"", "\"title\": \"P&L by day, in USD\"", StringComparison.Ordinal);
+
+    /// <summary>What the tool answers a call that sends the Board again: <paramref name="diff"/>, what the user changed on
+    /// <paramref name="drawn"/>, is kept where the call sets nothing anew, and the answer says what was kept and dropped.</summary>
+    public static BoardSpecAnswer Answer(string call, BoardDiff? diff, BoardReading? drawn)
+        => BoardSpec.Answer(call, handle => handle == "h-7f3a" ? Trades : null, null, diff, drawn);
 }

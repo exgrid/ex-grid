@@ -1,4 +1,6 @@
 #nullable enable
+ExBoard.BoardDiff.Since(ExBoard.BoardReading! drawn, ExBoard.BoardReading! board) -> ExBoard.BoardDiffReading!
+ExBoard.BoardDiff.Without(System.Collections.Generic.IEnumerable<string!>! ids) -> ExBoard.BoardDiff!
 ExBoard.DataDescriptionAnswer
 ExBoard.DataDescriptionAnswer.<Clone>$() -> ExBoard.DataDescriptionAnswer!
 ExBoard.DataDescriptionAnswer.Accepted.get -> bool
@@ -25,9 +27,11 @@ override ExBoard.DataDescriptionAnswer.ToString() -> string!
 override ExBoard.DescribeDataTool.Equals(object? obj) -> bool
 override ExBoard.DescribeDataTool.GetHashCode() -> int
 override ExBoard.DescribeDataTool.ToString() -> string!
+static ExBoard.BoardSpec.Answer(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables, System.Globalization.CultureInfo? culture, ExBoard.BoardDiff? diff, ExBoard.BoardReading? drawn) -> ExBoard.BoardSpecAnswer!
 static ExBoard.BoardSpec.Describe(ExGrid.Data.Snapshot! snapshot) -> string!
 static ExBoard.BoardSpec.Describe(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables) -> ExBoard.DataDescriptionAnswer!
 static ExBoard.BoardSpec.DescribeTool.get -> ExBoard.DescribeDataTool!
+static ExBoard.BoundBoard.Bind(ExBoard.BoardReading! board, System.Collections.Generic.IReadOnlyDictionary<string!, ExGrid.Data.Snapshot!>! data, System.Globalization.CultureInfo? culture, ExBoard.BoardDiff? diff, ExBoard.BoardReading? drawn) -> ExBoard.BoundBoard!
 static ExBoard.DataDescriptionAnswer.operator !=(ExBoard.DataDescriptionAnswer? left, ExBoard.DataDescriptionAnswer? right) -> bool
 static ExBoard.DataDescriptionAnswer.operator ==(ExBoard.DataDescriptionAnswer? left, ExBoard.DataDescriptionAnswer? right) -> bool
 static ExBoard.DescribeDataTool.operator !=(ExBoard.DescribeDataTool? left, ExBoard.DescribeDataTool? right) -> bool

@@ -15,7 +15,9 @@ function view(shown: BoardView): Json {
     const base = { id: shown.id, kind: shown.kind, title: shown.title, data: [...shown.data] };
     switch (shown.kind) {
         case 'grid':
-            return { ...base, columns: shown.grid.columns.map(c => ({ column: c.column, kind: c.kind, header: c.header, format: c.format === undefined ? null : c.format })) };
+            return { ...base, columns: shown.grid.columns.map(c => ({
+                column: c.column, kind: c.kind, header: c.header, format: c.format === undefined ? null : c.format, ...(c.tone === undefined ? {} : { tone: c.tone }),
+            })) };
         case 'pivot':
             return {
                 ...base, rows: shown.layout.rows.map(f => f.field), columns: shown.layout.columns.map(f => f.field), values: shown.layout.values.map(f => f.field),

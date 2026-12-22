@@ -5,13 +5,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { answerBoardSpec } from '../src/index';
+import { answerBoardSpec, BoardDiff } from '../src/index';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../tests/cases/board');
 
 interface CallCase {
     readonly name: string;
     readonly call: string;
+    /** The call drawn before, on which `diff` was made (ADR-0722). */
+    readonly drawn?: string;
+    /** The Board Diff the user made on `drawn`. */
+    readonly diff?: string;
     readonly accepted: boolean;
     readonly text: string;
 }
@@ -24,7 +28,9 @@ for (const file of files) {
         for (const entry of document.cases) {
             it(entry.name, () => {
                 // These cases' host knows no Data Handle: every input is bound by value, or refused.
-                const answer = answerBoardSpec(entry.call, () => undefined);
+                const drawn = entry.drawn === undefined ? undefined : answerBoardSpec(entry.drawn, () => undefined).board;
+                const options = drawn === undefined || entry.diff === undefined ? {} : { drawn, diff: BoardDiff.read(entry.diff) };
+                const answer = answerBoardSpec(entry.call, () => undefined, options);
                 expect({ accepted: answer.accepted, text: answer.text }).toEqual({ accepted: entry.accepted, text: entry.text });
             });
         }
