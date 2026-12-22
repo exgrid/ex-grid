@@ -60,3 +60,28 @@ export function expensesWorkbook(): WorkbookDocument {
     workbook.do('Summary', SheetEdit.setNumberFormat(CellRange.parse('B1:B4'), NumberFormat.parse('#,##0.00')));
     return workbook.toDocument();
 }
+
+/** The claim and its summary with coloured tabs, the summary reading its limit from a third Sheet, Limits, which is
+ * hidden (ADR-0735). */
+export function tabbedExpenses(): WorkbookDocument {
+    const workbook = Workbook.open(expensesWorkbook());
+    workbook.do('Summary', SheetEdit.insertSheet('Limits'));
+    workbook.do('Limits', SheetEdit.enter(new CellAddress(0, 0), 'Approved limit'));
+    workbook.do('Limits', SheetEdit.enter(new CellAddress(0, 1), '6000'));
+    workbook.do('Limits', SheetEdit.setColumnWidth(CellRange.parse('A:A'), 18));
+    workbook.do('Summary', SheetEdit.enter(new CellAddress(2, 1), '=Limits!B1'));
+    // A tab's colour and whether its Sheet is hidden are the Sheet's, recorded in its document. Neither is a step on
+    // the undo stack.
+    workbook.setTabColour('Claim', '#00B050');
+    workbook.setTabColour('Summary', '#0070C0');
+    workbook.setTabColour('Limits', '#FFC000');
+    workbook.hideSheet('Limits');
+    return workbook.toDocument();
+}
+
+/** What the tabs carry, read from a Workbook Document: the Sheets hidden and each tab's colour. */
+export function tabsSaid(document: WorkbookDocument): string {
+    const hidden = document.sheets.filter(sheet => sheet.isHidden).map(sheet => sheet.name);
+    const coloured = document.sheets.flatMap(sheet => (sheet.tabColour === undefined ? [] : [`${sheet.name} ${sheet.tabColour}`]));
+    return `Hidden: ${hidden.length === 0 ? 'none' : hidden.join(', ')}. Colours: ${coloured.length === 0 ? 'none' : coloured.join(', ')}.`;
+}

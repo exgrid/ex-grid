@@ -167,7 +167,7 @@ describe('switching a Sheet\'s protection (ADR-0650 sections 2, 8 and 9)', () =>
     it('SH-79: a Sheet Tab\'s menu offers neither command unless the application allows it', async () => {
         const { element } = await sheetOf({ document: inputs(false) });
         openMenu(element);
-        expect(commands(element)).toEqual(['Rename', 'Delete', 'Move Left', 'Move Right', 'Copy']);
+        expect(commands(element)).toEqual(['Rename', 'Delete', 'Move Left', 'Move Right', 'Copy', 'Tab Color', 'Hide', 'Unhide…']);
     });
 
     it('SH-79: Protect Sheet from the tab\'s menu protects it, marks and names its tab, empties the undo stack and raises the document; the menu then offers Unprotect Sheet', async () => {
@@ -178,14 +178,14 @@ describe('switching a Sheet\'s protection (ADR-0650 sections 2, 8 and 9)', () =>
         const [tab] = tabs(element);
         expect([tab?.hasAttribute('data-ex-protected'), tab?.getAttribute('aria-label')]).toEqual([false, null]);
         openMenu(element);
-        expect(commands(element).at(-1)).toBe('Protect Sheet');
+        expect(commands(element)[5]).toBe('Protect Sheet');
         command(element, 'Protect Sheet');
         expect([tab?.getAttribute('data-ex-protected'), tab?.getAttribute('aria-label'), tab?.textContent]).toEqual(['true', 'Sheet1, protected', 'Sheet1']);
         expect([sheet.workbook.shown.isProtected, sheet.canUndo, noticeOf(element)])
             .toEqual([true, false, "Sheet 'Sheet1' is protected: its locked cells cannot be changed. Undo starts again from here."]);
         expect(JSON.parse(raised.at(-1)?.toJson() ?? '{}')).toMatchObject({ sheets: [{ name: 'Sheet1', protected: true }] }); // oxlint-disable-line ex-grid/no-stand-in-default -- no document raised reads as an empty one, which the expectation refuses
         openMenu(element);
-        expect(commands(element).at(-1)).toBe('Unprotect Sheet');
+        expect(commands(element)[5]).toBe('Unprotect Sheet');
         command(element, 'Unprotect Sheet');
         expect([sheet.workbook.shown.isProtected, tab?.hasAttribute('data-ex-protected'), tab?.getAttribute('aria-label'), noticeOf(element)])
             .toEqual([false, false, null, "Sheet 'Sheet1' is no longer protected. Undo starts again from here."]);

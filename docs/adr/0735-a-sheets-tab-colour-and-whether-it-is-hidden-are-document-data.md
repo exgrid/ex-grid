@@ -45,8 +45,13 @@ nothing of it, and the Sheet stays hidden.
   least one, as Excel's must.
 - Hiding the Sheet shown shows the next Sheet shown after it, or the one before where it was the last, as
   Excel does.
-- **Code**: the handle's `setTabColour(colour, sheet?)`, `hideSheet(sheet?)` and `showSheet(sheet)`, and the
-  Blazor component's `…Async`.
+- **Code**: the handle's `setTabColour(colour, sheet?)`, `hideSheet(sheet)` and `unhideSheet(sheet)`, and the
+  Blazor component's `…Async`; the engine's `Workbook.setTabColour`, `hideSheet` and `showSheet`.
+  *(As built, 2026-12-22: the handle's names follow its `hideRows` and `unhideRows`, since its `show` already means the
+  Sheet the grid shows; and Hide names its Sheet, since the only Sheet of a Workbook, the one a call naming none
+  would reach, can never be hidden.)*
+- Tab Color's palette and Unhide…'s list open where the Sheet's other lists open, the Toolbar's, in the grid's popover:
+  the keys, the dismissal and the Chromes' faces are theirs.
 
 ### 4. What a hidden Sheet is not
 

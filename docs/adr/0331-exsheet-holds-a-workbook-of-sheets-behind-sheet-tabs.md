@@ -212,3 +212,11 @@ Excel does; the draw names its Sheet, decided with the user and recorded in ADR-
 commands, and the commands a Chrome's tabs call back with gain `protect` and `unprotect`. A Protected
 Sheet's tab carries a lock mark and says "protected" in its accessible name, whether or not the menu
 offers the command. Protecting is not a step of section 3's stack: it empties it.
+
+## Tab colours and hidden Sheets are decided; grouped Sheets stay Later *(2026-12-22)*
+
+[ADR-0735](./0735-a-sheets-tab-colour-and-whether-it-is-hidden-are-document-data.md) decides two of section 4's
+Later rows: a tab's colour and whether its Sheet is hidden are the Sheet's, recorded in its Sheet Document and its
+`.xlsx`, and the tab's menu gains Tab Color, Hide and Unhide…, after the commands of section 4 and of the note above.
+A hidden Sheet's tab is not drawn, and section 4's Ctrl+PageUp and Ctrl+PageDown, section 6's Name Box and section 8's
+Find pass over it. Grouped Sheets stay Later.

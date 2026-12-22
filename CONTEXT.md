@@ -1174,6 +1174,19 @@ The tab at an ExSheet's foot that names one Sheet of its Workbook and shows it w
 where a Sheet is added, renamed, moved, copied and deleted ([ADR-0331](./docs/adr/0331-exsheet-holds-a-workbook-of-sheets-behind-sheet-tabs.md)).
 _Avoid_: page, worksheet tab, a details tab (that is ExPivot's Show Details)
 
+**Tab Colour**:
+The colour a **Sheet Tab** is drawn in, as Excel's Tab Color gives it: `#RRGGBB` or none, **state of the Sheet**,
+recorded in its Sheet Document and its `.xlsx`
+([ADR-0735](./docs/adr/0735-a-sheets-tab-colour-and-whether-it-is-hidden-are-document-data.md)).
+_Avoid_: tab color (in prose), sheet colour (a cell's Fill is a colour on a Sheet)
+
+**Hidden Sheet**:
+A **Sheet** of a **Workbook** whose **Sheet Tab** is not drawn, as Excel's Hide hides one: **state of the Sheet**,
+recorded in its Sheet Document and its `.xlsx`. Its cells are as they were and Formulas read them; Ctrl+PageUp and
+Ctrl+PageDown, the Name Box and Find pass over it. A Workbook always shows one Sheet that is not hidden
+([ADR-0735](./docs/adr/0735-a-sheets-tab-colour-and-whether-it-is-hidden-are-document-data.md)).
+_Avoid_: very hidden (the file's state for a sheet only code can show, which ExSheet opens as hidden), closed
+
 **3D Reference**:
 A Reference that reads one range on every Sheet from one to another in tab order
 (`Sheet1:Sheet3!B2`): the Sheets between its two end Sheets, whatever moves between them. Only the functions Excel reads one in take it ([ADR-0331](./docs/adr/0331-exsheet-holds-a-workbook-of-sheets-behind-sheet-tabs.md)).

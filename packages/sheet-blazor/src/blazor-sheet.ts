@@ -454,6 +454,17 @@ export function attach(root: HTMLElement, bridge: DotNetHandle, json: string): B
             if (rows) return hide ? made.hideRows(start, count, named) : made.unhideRows(start, count, named);
             return hide ? made.hideColumns(start, count, named) : made.unhideColumns(start, count, named);
         })),
+        // A tab's colour, and a Sheet hidden or shown again (ADR-0735).
+        tabs: (sheet: string | null, act: string, colour: string | null) => answer(answered(() => {
+            switch (act) {
+                case 'colour': return made.setTabColour(colour === null ? undefined : colour, sheet === null ? undefined : sheet);
+                case 'hide':
+                case 'unhide':
+                    if (sheet === null) throw new Error('Internal: .NET names the Sheet it hides or unhides.');
+                    return act === 'hide' ? made.hideSheet(sheet) : made.unhideSheet(sheet);
+                default: throw new Error(`Internal: '${act}' is not a tab command of the bridge.`);
+            }
+        })),
         // The AutoFilter (ADR-0733 section 4): set over a range or taken away, a column's criterion, or Reapply.
         autoFilter: (sheet: string | null, act: string, range: string | null, column: number, criterion: string | null) => answer(answered(() => {
             const named = sheet === null ? undefined : sheet;

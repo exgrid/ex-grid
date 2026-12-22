@@ -92,6 +92,20 @@ interface DrawnFace {
     readonly cleanup: () => void;
 }
 
+// Draws `colour`, `#RRGGBB`, on `tab`, or takes it away. Set through the CSSOM, which a strict policy allows (ADR-0590).
+function drawTabColour(tab: HTMLElement, colour: string | undefined): void {
+    if (colour === undefined) {
+        tab.removeAttribute('data-ex-tab-coloured');
+        tab.style.removeProperty('--ex-sheet-tab-colour');
+        return;
+    }
+    const rgb = Number.parseInt(colour.slice(1), 16);
+    // Rec. 601's luma, as a dark ground is told from a light one for its text.
+    const luma = 0.299 * ((rgb >> 16) & 0xFF) + 0.587 * ((rgb >> 8) & 0xFF) + 0.114 * (rgb & 0xFF);
+    setAttr(tab, 'data-ex-tab-coloured', luma < 128 ? 'dark' : 'light');
+    if (tab.style.getPropertyValue('--ex-sheet-tab-colour') !== colour) tab.style.setProperty('--ex-sheet-tab-colour', colour);
+}
+
 /** The tab areas made so far, so each menu's ids are its own. */
 let tabAreas = 0;
 
@@ -171,6 +185,10 @@ export class SheetTabs {
             // not on its face, so every Chrome shows it, and its name says so (ADR-0650 section 9).
             if (sheet.isProtected) setAttr(tab, 'data-ex-protected', 'true');
             else tab.removeAttribute('data-ex-protected');
+            // A tab's colour is the Sheet's (ADR-0735 section 5): a custom property the stylesheet fills an unselected tab
+            // with, and draws as a bar under the selected one, on the tab the Sheet keeps, so every Chrome shows it. The
+            // text over it is black or white, whichever the colour leaves readable, as Excel's is.
+            drawTabColour(tab, sheet.tabColour);
             this.#drawTabFace(tab, paint.tabFace, sheet.name, selected, sheet.isProtected ? paint.protectedName(sheet.name) : undefined);
             const renaming = this.#renaming?.sheet === sheet ? this.#renaming.element : undefined;
             // The tab keeps its place in the Tab order while its name is edited, as the field's frame.

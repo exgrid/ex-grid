@@ -404,6 +404,7 @@ export interface SheetHandle {
     freezePanes(rows: number, columns: number, sheet?: string): boolean;
     hideColumns(start: number, count: number, sheet?: string): boolean;
     hideRows(start: number, count: number, sheet?: string): boolean;
+    hideSheet(sheet: string): boolean;
     holdSettled(): () => void;
     inOrder(handling: (turn: SheetTurn) => void | PromiseLike<void>): Promise<void>;
     readonly isEditing: boolean;
@@ -419,10 +420,12 @@ export interface SheetHandle {
     setCellFormat(change: CellFormatChange): boolean;
     setCellFormatFrom(reading: FocusFormatReading, change: CellFormatChange): boolean;
     setCellFormatFromFocus(changeOf: (focus: CellFormat) => CellFormatChange): boolean;
+    setTabColour(colour: string | undefined, sheet?: string): boolean;
     tell(sentence: string): void;
     undo(): boolean;
     unhideColumns(start: number, count: number, sheet?: string): boolean;
     unhideRows(start: number, count: number, sheet?: string): boolean;
+    unhideSheet(sheet: string): boolean;
     unprotectSheet(sheet?: string): boolean;
     update(options: SheetOptions): void;
     readonly workbook: Workbook;
@@ -540,7 +543,7 @@ export function sheetSummaryDeclined(refused: {
 export type SheetTabAddSlot = (slot: HTMLElement) => () => void;
 
 // @public
-export type SheetTabCommand = 'rename' | 'delete' | 'moveLeft' | 'moveRight' | 'copy' | 'protect' | 'unprotect';
+export type SheetTabCommand = 'rename' | 'delete' | 'moveLeft' | 'moveRight' | 'copy' | 'protect' | 'unprotect' | 'tabColour' | 'hide' | 'unhide';
 
 // @public
 export const sheetTabKeys: Readonly<{
@@ -646,7 +649,7 @@ export interface SheetTurn {
 }
 
 // @public
-export type SheetWordId = 'formulaUnreadable' | 'addressUnreadable' | 'addressPastEdge' | 'sheetNotNamed' | 'editIsOpen' | 'selectionMoved' | 'focusFormatChanged' | 'saveWhileEditing' | 'opening' | 'openWhileEditing' | 'opened' | 'openingCancelled' | 'openingRefused' | 'openingAlreadyLanded' | 'openingNothingToCancel' | 'editDiscardedByOpening' | 'formatKeyWhileEditing' | 'structureKeyWhileEditing.insert' | 'structureKeyWhileEditing.delete' | 'hidingWhileEditing' | 'hideEveryRow' | 'hideEveryColumn' | 'goToHiddenRow' | 'goToHiddenColumn' | `sort.${SheetSortChoice}` | 'sortWhileEditing' | 'sortMultipleSelections' | 'sortNothing' | 'sortCutsArray' | 'sortProtected' | 'sortWarning.title' | 'sortWarning.said' | 'sortWarning.expand' | 'sortWarning.continue' | `sortDialog.${SheetSortDialogWord}` | 'sortDialog.columnName' | 'sortDialog.sameColumnTwice' | `filterPanel.${SheetFilterWord}` | 'filterPanel.clearFrom' | 'filterPanel.showRowsWhere' | `filterOperator.${AutoFilterOperator}` | 'filterButton' | 'filterRecords' | 'filterWhileEditing' | 'filterNothing' | 'filterProtected' | 'filterPasteRefused' | 'filterFillRefused' | `filterChoice.${SheetFilterChoice}` | 'filterChoiceUnavailable' | 'filterChoiceNothingToClear' | 'structureKeyNeedsWholeRowsOrColumns.insert' | 'structureKeyNeedsWholeRowsOrColumns.delete' | 'toolbarName' | 'toolbarWhileEditing' | 'toolbar.row.home' | 'toolbar.withShortcut' | `toolbar.item.${SheetToolbarCommand}` | 'toolbar.more' | 'toolbar.automatic' | 'toolbar.noFill' | `toolbar.border.${SheetToolbarBorder}` | 'toolbar.moreNumberFormats' | `freeze.${SheetFreezeChoice}` | 'nothingToFreeze' | 'panesFixed' | 'sheetTabsName' | 'editSheetGone' | 'sheetSwitchWhileEditing' | 'sheetOperationWhileEditing' | 'sheetAdded' | 'sheetRenamed' | 'sheetDeleted' | 'sheetMoved' | 'sheetCopied' | 'cellLocked' | 'sheetProtected' | 'writeCoversLocked' | 'sheetNowProtected' | 'sheetNowUnprotected' | 'protectedSheetTabName' | 'sheetNotRenamed' | 'newSheetName' | 'sheetNameField' | 'sheetMenuName' | `tabCommand.${SheetTabCommand}` | 'onlySheet' | 'sheetGone' | 'sheetNotChanged' | 'firstSheet' | 'lastSheet' | 'commaStyleUnread' | 'editDiscardedByNewDocument' | `editDiscarded.${EditDiscardReason}` | 'pasteReadsDifferently' | 'pasteRefusedFormula' | 'summaryRefused' | 'pasteTooNarrowToShow' | `pasteRefused.${PasteRefusalReason}` | `commitRefused.${CommitRefusalReason}` | `placementRefused.${PlacementRefusalReason}` | 'overwritten' | `copyRefused.${CopyRefusalReason}` | `pointingRefused.${PointingRefusalWordCase}` | 'pointingExtendedByKey' | 'nothingToUndo' | 'nothingToRedo' | `command.${SheetContextCommand}` | `find.${SheetFindWithinWord}` | 'formatCellsTitle' | `formatCells.tab.${FormatCellsTab}` | `formatCells.category.${NumberFormatCategory}` | `formatCells.disabled.${DisabledNumberFormatCategory}` | 'formatCells.noNumberFormatCode' | 'formatCells.numberFormatNotRead' | 'formatCells.notAColour' | `formatCells.alignment.${HorizontalAlignment}` | `formatCells.fontStyle.${FontStyle}` | `formatCells.edge.${BorderEdge}` | `formatCells.preset.${BorderPreset}` | `formatCells.lineStyle.${BorderLineStyle}` | `formatCells.colour.${ThemeColourName | StandardColourName}` | 'formatCells.colourDarker' | 'formatCells.colourLighter' | 'formatCells.colourStep' | `formatCells.label.${FormatCellsLabel}` | 'formatCells.symbol';
+export type SheetWordId = 'formulaUnreadable' | 'addressUnreadable' | 'addressPastEdge' | 'sheetNotNamed' | 'editIsOpen' | 'selectionMoved' | 'focusFormatChanged' | 'saveWhileEditing' | 'opening' | 'openWhileEditing' | 'opened' | 'openingCancelled' | 'openingRefused' | 'openingAlreadyLanded' | 'openingNothingToCancel' | 'editDiscardedByOpening' | 'formatKeyWhileEditing' | 'structureKeyWhileEditing.insert' | 'structureKeyWhileEditing.delete' | 'hidingWhileEditing' | 'hideEveryRow' | 'hideEveryColumn' | 'goToHiddenRow' | 'goToHiddenColumn' | 'goToHiddenSheet' | `sort.${SheetSortChoice}` | 'sortWhileEditing' | 'sortMultipleSelections' | 'sortNothing' | 'sortCutsArray' | 'sortProtected' | 'sortWarning.title' | 'sortWarning.said' | 'sortWarning.expand' | 'sortWarning.continue' | `sortDialog.${SheetSortDialogWord}` | 'sortDialog.columnName' | 'sortDialog.sameColumnTwice' | `filterPanel.${SheetFilterWord}` | 'filterPanel.clearFrom' | 'filterPanel.showRowsWhere' | `filterOperator.${AutoFilterOperator}` | 'filterButton' | 'filterRecords' | 'filterWhileEditing' | 'filterNothing' | 'filterProtected' | 'filterPasteRefused' | 'filterFillRefused' | `filterChoice.${SheetFilterChoice}` | 'filterChoiceUnavailable' | 'filterChoiceNothingToClear' | 'structureKeyNeedsWholeRowsOrColumns.insert' | 'structureKeyNeedsWholeRowsOrColumns.delete' | 'toolbarName' | 'toolbarWhileEditing' | 'toolbar.row.home' | 'toolbar.withShortcut' | `toolbar.item.${SheetToolbarCommand}` | 'toolbar.more' | 'toolbar.automatic' | 'toolbar.noFill' | `toolbar.border.${SheetToolbarBorder}` | 'toolbar.moreNumberFormats' | `freeze.${SheetFreezeChoice}` | 'nothingToFreeze' | 'panesFixed' | 'sheetTabsName' | 'editSheetGone' | 'sheetSwitchWhileEditing' | 'sheetOperationWhileEditing' | 'sheetAdded' | 'sheetRenamed' | 'sheetDeleted' | 'sheetMoved' | 'sheetCopied' | 'cellLocked' | 'sheetProtected' | 'writeCoversLocked' | 'sheetNowProtected' | 'sheetNowUnprotected' | 'protectedSheetTabName' | 'sheetNotRenamed' | 'newSheetName' | 'sheetNameField' | 'sheetMenuName' | `tabCommand.${SheetTabCommand}` | 'onlySheet' | 'sheetGone' | 'sheetNotChanged' | 'firstSheet' | 'onlyShownSheet' | 'noHiddenSheet' | 'sheetHidden' | 'sheetUnhidden' | 'tabColourNone' | 'unhideSheetTitle' | 'lastSheet' | 'commaStyleUnread' | 'editDiscardedByNewDocument' | `editDiscarded.${EditDiscardReason}` | 'pasteReadsDifferently' | 'pasteRefusedFormula' | 'summaryRefused' | 'pasteTooNarrowToShow' | `pasteRefused.${PasteRefusalReason}` | `commitRefused.${CommitRefusalReason}` | `placementRefused.${PlacementRefusalReason}` | 'overwritten' | `copyRefused.${CopyRefusalReason}` | `pointingRefused.${PointingRefusalWordCase}` | 'pointingExtendedByKey' | 'nothingToUndo' | 'nothingToRedo' | `command.${SheetContextCommand}` | `find.${SheetFindWithinWord}` | 'formatCellsTitle' | `formatCells.tab.${FormatCellsTab}` | `formatCells.category.${NumberFormatCategory}` | `formatCells.disabled.${DisabledNumberFormatCategory}` | 'formatCells.noNumberFormatCode' | 'formatCells.numberFormatNotRead' | 'formatCells.notAColour' | `formatCells.alignment.${HorizontalAlignment}` | `formatCells.fontStyle.${FontStyle}` | `formatCells.edge.${BorderEdge}` | `formatCells.preset.${BorderPreset}` | `formatCells.lineStyle.${BorderLineStyle}` | `formatCells.colour.${ThemeColourName | StandardColourName}` | 'formatCells.colourDarker' | 'formatCells.colourLighter' | 'formatCells.colourStep' | `formatCells.label.${FormatCellsLabel}` | 'formatCells.symbol';
 
 // @public
 export function sheetWordIdList(): readonly SheetWordId[];
@@ -698,15 +701,18 @@ export class SheetWords {
     freezeChoice(choice: SheetFreezeChoice): string;
     goToHiddenColumn(column: string): string;
     goToHiddenRow(row: number): string;
+    goToHiddenSheet(sheet: string): string;
     hideEvery(rows: boolean): string;
     get hidingWhileEditing(): string;
     get lastSheet(): string;
     lineStyleName(style: BorderLineStyle): string;
     get newSheetName(): string;
+    get noHiddenSheet(): string;
     get nothingToFreeze(): string;
     get nothingToRedo(): string;
     get nothingToUndo(): string;
     get onlySheet(): string;
+    get onlyShownSheet(): string;
     get opened(): string;
     get opening(): string;
     get openingAlreadyLanded(): string;
@@ -732,6 +738,7 @@ export class SheetWords {
     sheetCopied(name: string, copy: string): string;
     sheetDeleted(name: string): string;
     get sheetGone(): string;
+    sheetHidden(sheet: string): string;
     sheetMenuName(sheet: string): string;
     sheetMoved(name: string, position: number, count: number): string;
     get sheetNameField(): string;
@@ -745,6 +752,7 @@ export class SheetWords {
     sheetRenamed(from: string, to: string): string;
     get sheetSwitchWhileEditing(): string;
     get sheetTabsName(): string;
+    sheetUnhidden(sheet: string): string;
     sortChoice(choice: SheetSortChoice): string;
     sortColumnName(letters: string): string;
     get sortCutsArray(): string;
@@ -760,6 +768,7 @@ export class SheetWords {
     summaryRefused(refused: CellAddress, shown: string): string;
     static readonly summaryRefusedEnglish: string;
     swatchName(swatch: PaletteSwatch): string;
+    get tabColourNone(): string;
     tabCommand(command: SheetTabCommand): string;
     tabName(tab: FormatCellsTab): string;
     get toolbarAutomatic(): string;
@@ -772,6 +781,7 @@ export class SheetWords {
     get toolbarName(): string;
     get toolbarNoFill(): string;
     get toolbarWhileEditing(): string;
+    get unhideSheetTitle(): string;
     word(id: SheetWordId): string;
     writeCoversLocked(sheet: string): string;
 }

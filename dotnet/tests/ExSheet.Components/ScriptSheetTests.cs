@@ -514,6 +514,20 @@ public class ScriptSheetTests : BunitContext
             _sheet.Invocations["hide"].Select(call => call.Arguments.ToArray()));
     }
 
+    [Fact] // ADR-0735 section 3: a tab's colour, Hide and Unhide cross to the Sheet named, the colour or none with them
+    public async Task ADR0735_tab_colour_hide_and_unhide_cross_to_the_browsers_sheet()
+    {
+        var cut = Sheet();
+        _sheet.Setup<JsonElement>("tabs", _ => true).SetResult(Parsed("""{"done":true}"""));
+        Assert.True(await cut.InvokeAsync(() => cut.Instance.SetTabColourAsync("#C00000")));
+        Assert.True(await cut.InvokeAsync(() => cut.Instance.SetTabColourAsync(null, "Prices")));
+        Assert.True(await cut.InvokeAsync(() => cut.Instance.HideSheetAsync("Prices")));
+        Assert.True(await cut.InvokeAsync(() => cut.Instance.UnhideSheetAsync("Prices")));
+        Assert.Equal(
+            [[null, "colour", "#C00000"], ["Prices", "colour", null], ["Prices", "hide", null], ["Prices", "unhide", null]],
+            _sheet.Invocations["tabs"].Select(call => call.Arguments.ToArray()));
+    }
+
     [Fact] // ADR-0370 section 1, ADR-0048, ADR-0331 §6: an edit crosses as SheetWire writes it, to the one Sheet or to the Sheet it names
     public async Task ADR0370_an_edit_crosses_as_SheetWire_writes_it()
     {

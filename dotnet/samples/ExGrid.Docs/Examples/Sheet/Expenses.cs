@@ -67,4 +67,32 @@ public static class Expenses
         workbook.Do("Summary", SheetEdit.SetNumberFormat(CellRange.Parse("B1:B4"), NumberFormat.Parse("#,##0.00")));
         return workbook.ToDocument();
     }
+
+    /// <summary>The claim and its summary with coloured tabs, the summary reading its limit from a third Sheet, Limits,
+    /// which is hidden (ADR-0735).</summary>
+    public static WorkbookDocument Tabbed()
+    {
+        var workbook = global::ExSheet.Engine.Workbook.Open(Workbook());
+        workbook.Do("Summary", SheetEdit.InsertSheet("Limits"));
+        workbook.Do("Limits", SheetEdit.Enter(new CellAddress(0, 0), "Approved limit"));
+        workbook.Do("Limits", SheetEdit.Enter(new CellAddress(0, 1), "6000"));
+        workbook.Do("Limits", SheetEdit.SetColumnWidth(CellRange.Parse("A:A"), 18));
+        workbook.Do("Summary", SheetEdit.Enter(new CellAddress(2, 1), "=Limits!B1"));
+        // A tab's colour and whether its Sheet is hidden are the Sheet's, recorded in its document. Neither is a step
+        // on the undo stack.
+        workbook.SetTabColour("Claim", "#00B050");
+        workbook.SetTabColour("Summary", "#0070C0");
+        workbook.SetTabColour("Limits", "#FFC000");
+        workbook.HideSheet("Limits");
+        return workbook.ToDocument();
+    }
+
+    /// <summary>What the tabs carry, read from a Workbook Document: the Sheets hidden and each tab's colour.</summary>
+    public static string TabsSaid(WorkbookDocument document)
+    {
+        var hidden = document.Sheets.Where(sheet => sheet.IsHidden).Select(sheet => sheet.Name).ToList();
+        var coloured = document.Sheets.Where(sheet => sheet.TabColour is not null).Select(sheet => $"{sheet.Name} {sheet.TabColour}").ToList();
+        return $"Hidden: {(hidden.Count == 0 ? "none" : string.Join(", ", hidden))}. "
+            + $"Colours: {(coloured.Count == 0 ? "none" : string.Join(", ", coloured))}.";
+    }
 }

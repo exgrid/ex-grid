@@ -191,10 +191,11 @@ await sheet.DoAsync("Totals", SheetEdit.MoveSheet(0));</code></pre>
             </li>
             <li>
                 <b>The tab's menu.</b> Right-click a tab, or press <kbd>Shift</kbd> + <kbd>F10</kbd> or the menu key on
-                it, for Rename, Delete, Move Left, Move Right and Copy. <kbd>&uarr;</kbd> and <kbd>&darr;</kbd> move among
-                the commands that can be done, <kbd>Enter</kbd> does one, <kbd>Escape</kbd> closes the menu. Delete cannot
-                be done on the Workbook's only Sheet, nor Move Left on the first or Move Right on the last, and each says
-                why. Copy places <code>Name (2)</code> after the Sheet, with its Entries, formats and widths, and shows it.
+                it, for Rename, Delete, Move Left, Move Right and Copy, then Tab Color, Hide and Unhide…, which
+                <a href="exsheet/workbook#tab-colours-and-hidden-sheets">Tab colours and hidden Sheets</a> describes.
+                <kbd>&uarr;</kbd> and <kbd>&darr;</kbd> move among the commands that can be done, <kbd>Enter</kbd> does
+                one, <kbd>Escape</kbd> closes the menu. Delete cannot be done on the Workbook's only Sheet shown, nor Move
+                Left on the first tab or Move Right on the last, and each says why. Copy places <code>Name (2)</code> after the Sheet, with its Entries, formats and widths, and shows it.
             </li>
             <li>
                 <b>Drag.</b> Press a tab and release it on another: it takes that tab's place, and its Sheet is shown.
@@ -262,6 +263,66 @@ await sheet.DoAsync("Totals", SheetEdit.MoveSheet(0));</code></pre>
                 <kbd>Page Up</kbd> and <kbd>Ctrl</kbd> + <kbd>Page Down</kbd> still show them.
             </li>
         </ul>
+    </DocsSection>
+
+    <DocsSection Title="Tab colours and hidden Sheets">
+        <p>
+            A Sheet's tab can be given a colour, and a Sheet can be hidden, as Excel's Tab Color and Hide do. Both are
+            the Sheet's: its document records them (<code>SheetDocument.TabColour</code>, <code>#RRGGBB</code> or none,
+            and <code>IsHidden</code>), and an <code>.xlsx</code> carries them both ways. Nothing a cell holds changes,
+            and a Formula reads a hidden Sheet's cells as any other's.
+        </p>
+        <ul>
+            <li>
+                <b>The user colours and hides from the tab's menu.</b> <b>Tab Color</b> lists No Color, the theme's
+                colours and their tints and shades, and the standard colours, as Excel's palette does; <kbd>&uarr;</kbd>
+                and <kbd>&darr;</kbd> move among them and <kbd>Enter</kbd> takes one. <b>Hide</b> hides the Sheet whose
+                tab was pressed. <b>Unhide…</b> lists the hidden Sheets and shows the one chosen. Excel binds no key to
+                any of them, and neither does ExSheet.
+            </li>
+            <li>
+                <b>Your code does the same</b> with <code>SetTabColourAsync(colour, sheet)</code>,
+                <code>HideSheetAsync(sheet)</code> and <code>UnhideSheetAsync(sheet)</code> (<code>setTabColour</code>,
+                <code>hideSheet</code> and <code>unhideSheet</code> on a React ref). On the engine,
+                <code>workbook.SetTabColour(sheet, colour)</code>, <code>HideSheet</code> and <code>ShowSheet</code>.
+            </li>
+            <li>
+                <b>A coloured tab is drawn in its colour.</b> Not selected, the tab is filled with it and its name written
+                in black or white, whichever reads on it; selected, the tab keeps the selected face and its colour runs
+                along its foot, as in Excel. In forced colours the fill stays, since the colour is what the author
+                meant the user to see.
+            </li>
+            <li>
+                <b>A hidden Sheet's tab is not drawn.</b> <kbd>Ctrl</kbd> + <kbd>Page Up</kbd> and <kbd>Ctrl</kbd> +
+                <kbd>Page Down</kbd> pass over it, Find and Replace do not look in it, and the Name Box will not go to
+                it: the notice says to unhide it first. Hiding the Sheet shown shows the next one not hidden, or the one
+                before where none follows.
+            </li>
+            <li>
+                <b>One Sheet always stays shown.</b> Hide, and Delete, on the only Sheet not hidden are refused, and the
+                notice says why. A copy of a Sheet is shown, whatever the Sheet copied is.
+            </li>
+            <li>
+                <b>Neither is undone.</b> A colour and a hidden Sheet are no step on the undo stack, which stays as it
+                is, and each raises <code>WorkbookChanged</code>; the notice says a Sheet hidden or shown again. A
+                Protected Sheet can still be coloured and hidden, as in Excel, where only Protect Workbook stops that.
+            </li>
+            <li>
+                <b>An <code>.xlsx</code> opens as Excel opens it.</b> A sheet Excel hides is hidden; one it makes
+                "very hidden", which only code can show, opens hidden too and the Open Report says so. A file whose
+                every sheet is hidden opens its active one shown, and the Open Report says that as well. Grouped Sheets
+                are not offered.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(TabColours)" Mud="typeof(TabColoursMud)" CodeOpen="true"
+                     Files="@(["Examples/Sheet/Expenses.cs"])">
+            The claim and its summary, with green and blue tabs. The summary's Approved limit reads
+            <code>=Limits!B1</code> from a third Sheet, Limits, which is hidden. Right-click Summary and choose
+            Tab Color to pick another colour, or No Color. Right-click any tab and choose Unhide…, then Limits:
+            its amber tab comes back and it is shown. Right-click Claim and choose Hide: Summary is shown and
+            <kbd>Ctrl</kbd> + <kbd>Page Up</kbd> no longer reaches Claim. The line above the Sheet reads the
+            tabs from the document the Sheet raises.
+        </DocsExample>
     </DocsSection>
 
     <DocsSection Title="Protecting a Sheet">

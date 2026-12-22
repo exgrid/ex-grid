@@ -1212,6 +1212,47 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
         (await AnswerAsync("hide", sheet, false, false, start, count)).GetBoolean();
 
     /// <summary>
+    /// Gives a Sheet's tab the colour <paramref name="colour"/>, <c>#RRGGBB</c> in either case, or takes it away when
+    /// <see langword="null"/> (ADR-0735): Excel's Tab Color. The Sheet named, or with no name the only Sheet of the
+    /// Workbook, as <see cref="HideRowsAsync(int, int, string?)"/> names it. The colour is recorded in the Sheet Document
+    /// and the <c>.xlsx</c>. It is no step on the undo stack, and the document is raised. Answers whether it changed
+    /// anything.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">No Sheet of the Workbook is named so, or the colour is not
+    /// <c>#RRGGBB</c>; nothing changed.</exception>
+    /// <exception cref="SheetRefusedException">An edit is open, or the Workbook holds several Sheets and none is named;
+    /// nothing changed.</exception>
+    public async Task<bool> SetTabColourAsync(string? colour, string? sheet = null) =>
+        (await AnswerAsync("tabs", sheet, "colour", colour)).GetBoolean();
+
+    /// <summary>
+    /// Hides the Sheet named <paramref name="sheet"/> (ADR-0735): its tab is not drawn, Ctrl+PageUp and Ctrl+PageDown pass
+    /// over it, and Find does not look in it; its cells, and every Formula reading them, are as they were. Where it was
+    /// shown, the next Sheet not hidden is shown, or the one before where none is. It is recorded in the Sheet Document
+    /// and the <c>.xlsx</c>. It is no step on the undo stack, and the document is raised. Answers whether it changed
+    /// anything.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">No Sheet of the Workbook is named so; nothing changed.</exception>
+    /// <exception cref="SheetRefusedException">An edit is open, or it is the only Sheet shown
+    /// (<see cref="SheetRefusalReason.LastSheet"/>); nothing changed.</exception>
+    public async Task<bool> HideSheetAsync(string sheet)
+    {
+        ArgumentNullException.ThrowIfNull(sheet);
+        return (await AnswerAsync("tabs", sheet, "hide", null)).GetBoolean();
+    }
+
+    /// <summary>Shows again the Sheet named <paramref name="sheet"/>, hidden by <see cref="HideSheetAsync(string)"/>
+    /// (ADR-0735): its tab is drawn in its place, and the Sheet shown stays as it is. As
+    /// <see cref="HideSheetAsync(string)"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">No Sheet of the Workbook is named so; nothing changed.</exception>
+    /// <exception cref="SheetRefusedException">An edit is open; nothing changed.</exception>
+    public async Task<bool> UnhideSheetAsync(string sheet)
+    {
+        ArgumentNullException.ThrowIfNull(sheet);
+        return (await AnswerAsync("tabs", sheet, "unhide", null)).GetBoolean();
+    }
+
+    /// <summary>
     /// Gives a Sheet an AutoFilter over <paramref name="range"/> (ADR-0733), its first row the header with a button in each
     /// of its cells, and no criterion; or takes it away, every row it filtered shown, when <paramref name="range"/> is
     /// <see langword="null"/>. The Sheet named, or with no name the only Sheet of the Workbook, as

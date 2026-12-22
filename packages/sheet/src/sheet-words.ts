@@ -42,7 +42,7 @@ export type FormatCellsLabel =
 export type SheetFindWithinWord = 'within' | 'withinSheet' | 'withinWorkbook';
 
 /** One of the commands of a Sheet Tab's menu (ADR-0331 §4), in the order the menu offers them. */
-export type SheetTabCommand = 'rename' | 'delete' | 'moveLeft' | 'moveRight' | 'copy' | 'protect' | 'unprotect';
+export type SheetTabCommand = 'rename' | 'delete' | 'moveLeft' | 'moveRight' | 'copy' | 'protect' | 'unprotect' | 'tabColour' | 'hide' | 'unhide';
 
 /** One of ExSheet's own Context Menu commands (ADR-0036). */
 export type SheetContextCommand = 'insertRows' | 'deleteRows' | 'insertColumns' | 'deleteColumns' | 'hideRows' | 'unhideRows' | 'hideColumns'
@@ -84,7 +84,7 @@ export type SheetWordId =
     | 'openingCancelled' | 'openingRefused' | 'openingAlreadyLanded'
     | 'openingNothingToCancel' | 'editDiscardedByOpening' | 'formatKeyWhileEditing'
     | 'structureKeyWhileEditing.insert' | 'structureKeyWhileEditing.delete' | 'hidingWhileEditing' | 'hideEveryRow' | 'hideEveryColumn'
-    | 'goToHiddenRow' | 'goToHiddenColumn'
+    | 'goToHiddenRow' | 'goToHiddenColumn' | 'goToHiddenSheet'
     | `sort.${SheetSortChoice}` | 'sortWhileEditing' | 'sortMultipleSelections' | 'sortNothing' | 'sortCutsArray' | 'sortProtected' | 'sortWarning.title'
     | 'sortWarning.said' | 'sortWarning.expand' | 'sortWarning.continue' | `sortDialog.${SheetSortDialogWord}` | 'sortDialog.columnName'
     | 'sortDialog.sameColumnTwice' | `filterPanel.${SheetFilterWord}` | 'filterPanel.clearFrom' | 'filterPanel.showRowsWhere'
@@ -98,6 +98,7 @@ export type SheetWordId =
     | 'cellLocked' | 'sheetProtected' | 'writeCoversLocked' | 'sheetNowProtected' | 'sheetNowUnprotected' | 'protectedSheetTabName'
     | 'sheetNotRenamed' | 'newSheetName' | 'sheetNameField' | 'sheetMenuName' | `tabCommand.${SheetTabCommand}`
     | 'onlySheet' | 'sheetGone' | 'sheetNotChanged' | 'firstSheet'
+    | 'onlyShownSheet' | 'noHiddenSheet' | 'sheetHidden' | 'sheetUnhidden' | 'tabColourNone' | 'unhideSheetTitle'
     | 'lastSheet' | 'commaStyleUnread' | 'editDiscardedByNewDocument'
     | `editDiscarded.${EditDiscardReason}`
     | 'pasteReadsDifferently' | 'pasteRefusedFormula' | 'summaryRefused'
@@ -215,6 +216,11 @@ export class SheetWords {
     /** What was typed into the Name Box is a place past the Sheet Size, whose last cell is `edge` (ADR-0460). */
     addressPastEdge(typed: string, edge: CellAddress): string {
         return this.#say('addressPastEdge', typed, edge.toString());
+    }
+
+    /** Said where a place typed names a hidden Sheet (ADR-0735 section 4). */
+    goToHiddenSheet(sheet: string): string {
+        return this.#say('goToHiddenSheet', sheet);
     }
 
     /** The Name Box's or Go To's place starts on a row the Sheet hides, numbered from 1 (ADR-0731 section 4). */
@@ -612,6 +618,36 @@ export class SheetWords {
     /** Why the only Sheet cannot be deleted. */
     get onlySheet(): string {
         return this.word('onlySheet');
+    }
+
+    /** Why Hide or Delete cannot be done on the only Sheet shown (ADR-0735 section 3). */
+    get onlyShownSheet(): string {
+        return this.word('onlyShownSheet');
+    }
+
+    /** Why Unhide… cannot be done: no Sheet is hidden (ADR-0735 section 3). */
+    get noHiddenSheet(): string {
+        return this.word('noHiddenSheet');
+    }
+
+    /** Said when a Sheet is hidden (ADR-0735). */
+    sheetHidden(sheet: string): string {
+        return this.#say('sheetHidden', sheet);
+    }
+
+    /** Said when a Sheet is shown again (ADR-0735). */
+    sheetUnhidden(sheet: string): string {
+        return this.#say('sheetUnhidden', sheet);
+    }
+
+    /** Tab Color's choice that takes the colour away (ADR-0735 section 3). */
+    get tabColourNone(): string {
+        return this.word('tabColourNone');
+    }
+
+    /** The title of Unhide's list of hidden Sheets (ADR-0735 section 3). */
+    get unhideSheetTitle(): string {
+        return this.word('unhideSheetTitle');
     }
 
     /** A Sheet that left the Workbook. */

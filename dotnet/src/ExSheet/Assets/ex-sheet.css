@@ -145,6 +145,8 @@
     .ex-sheet .ex-focus::after, .ex-sheet .ex-range-single::after { box-shadow: none; }
     /* The lock mark is a mask over a background, which forced colours would take away (ADR-0582). */
     .ex-sheet-tab[data-ex-protected]::before { forced-color-adjust: none; background-color: ButtonText; }
+    /* A tab's colour is document data, kept as a cell's Fill is (ADR-0583), with its own black or white text. */
+    .ex-sheet-tab[data-ex-tab-coloured]:not([aria-selected="true"]) { forced-color-adjust: none; }
     /* No wash is painted under forced colors (ADR-0206): the core paints no tint, and nothing here
        blends the system colours the browser forces, the bands' outlines among them. */
     .ex-sheet .ex-selection > .ex-focus-row,
@@ -527,6 +529,18 @@
 .ex-sheet-tab:focus-visible {
     outline: 2px solid var(--ex-focus-color, Highlight);
     outline-offset: -2px;
+}
+/* A tab's colour (ADR-0735 section 5), the Sheet's own, given by the Script Core as --ex-sheet-tab-colour: an
+   unselected tab is filled with it, its text black or white as the colour leaves it readable; the selected
+   tab keeps the tabs' own ground and wears the colour as a bar along its foot, as Excel's does. */
+.ex-sheet-tab[data-ex-tab-coloured]:not([aria-selected="true"]) {
+    background: var(--ex-sheet-tab-colour);
+    color: #000;
+}
+.ex-sheet-tab[data-ex-tab-coloured="dark"]:not([aria-selected="true"]) { color: #fff; }
+.ex-sheet-tab[data-ex-tab-coloured][aria-selected="true"] {
+    border-bottom-color: var(--ex-sheet-tab-colour);
+    box-shadow: inset 0 -4px 0 var(--ex-sheet-tab-colour);
 }
 /* A Protected Sheet's tab carries a lock mark before its name (ADR-0650 section 9): on the tab the Sheet
    keeps, so every Chrome's face shows it. Painted as a mask in the tab's own colour; a Consumer's icon
