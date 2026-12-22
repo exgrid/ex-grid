@@ -37,7 +37,7 @@ namespace ExGrid;
 /// <see cref="Version"/> — an earlier one or a later one; a member this version does not have, a
 /// member it requires that is missing or null, a member of the wrong JSON type, and a member named
 /// twice; a column the grid does not have, in the View State's columns, its sort or its
-/// filter (<see cref="Read"/> is told the grid's columns); a column named twice among the columns, or
+/// filter (<see cref="Read(string, IEnumerable{string})"/> is told the grid's columns); a column named twice among the columns, or
 /// pinned after one that is not; a width that is neither <c>"Auto"</c> nor a finite, positive number;
 /// a sort direction, a combinator or an operator this version does not name; an operand whose tag
 /// is none of the above, whose value does not parse as its tag's type in the invariant culture — a
@@ -264,7 +264,156 @@ public static class GridViewStateJson
     }
 
     /// <summary>
-    /// A Query read back from <see cref="WriteQuery"/>'s JSON. Refuses what <see cref="Read"/>
+    /// A View State read back from <see cref="Write"/>'s JSON, as
+    /// <see cref="Read(string, IEnumerable{string})"/> reads it against the columns' names, and each part it
+    /// holds checked against what <paramref name="columns"/> declare (ADR-0207's note of 2026-12-22). Refuses
+    /// besides, with a <see cref="JsonException"/> naming the part: a sort or a filter on a column that
+    /// carries no value (an Action or Mark Column, ADR-0020); a column sorted twice; an operator the column's
+    /// <see cref="ColumnType"/> does not offer (ADR-0023); a comparison or a text match without its
+    /// <c>value</c>, <c>In</c> without its <c>values</c>, and <c>IsBlank</c> and <c>IsNotBlank</c> with
+    /// either; and an operand not of the column's type: a <c>String</c> for text, a <c>Boolean</c> for a
+    /// boolean, a number type for a number, and a date column's own <see cref="ExGrid.DateType"/>. So a view
+    /// read this way is one the grid's source can execute as it was meant, never one it refuses later or that
+    /// matches nothing.
+    /// </summary>
+    /// <typeparam name="TRow">The grid's row type.</typeparam>
+    /// <param name="json">The JSON <see cref="Write"/> wrote.</param>
+    /// <param name="columns">Every column the grid can show, hidden ones included.</param>
+    public static GridViewState Read<TRow>(string json, IEnumerable<GridColumn<TRow>> columns)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        ArgumentNullException.ThrowIfNull(columns);
+        var declared = new Dictionary<string, GridColumn<TRow>>(StringComparer.Ordinal);
+        var i = 0;
+        foreach (var column in columns)
+        {
+            i++;
+            if (column is null)
+                throw new ArgumentException($"Column {i} the reader is told is null.", nameof(columns));
+            if (!declared.TryAdd(column.Name, column))
+                throw new ArgumentException($"Column '{column.Name}' is told to the reader twice.", nameof(columns));
+        }
+        var view = Read(json, declared.Keys);
+        CheckSortsMean(view.Sorts, declared);
+        if (view.Filter is not null)
+            CheckFilterMeans(view.Filter, declared);
+        return view;
+    }
+
+    // ---- What a part means, against the columns' declarations (ADR-0207's note of 2026-12-22) ----
+
+    private static void CheckSortsMean<TRow>(IReadOnlyList<SortSpec> sorts, Dictionary<string, GridColumn<TRow>> declared)
+    {
+        var sorted = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < sorts.Count; i++)
+        {
+            var column = sorts[i].Column;
+            if (!declared[column].IsQueryable)
+                throw Refused($"Sort level {i + 1} is on column '{column}', which carries no value to sort by (ADR-0020).");
+            if (!sorted.Add(column))
+                throw Refused($"Sort level {i + 1} sorts column '{column}' again; a column has one level in the sort.");
+        }
+    }
+
+    private static void CheckFilterMeans<TRow>(GridFilter filter, Dictionary<string, GridColumn<TRow>> declared)
+    {
+        foreach (var (name, spec) in filter.Columns)
+        {
+            var column = declared[name];
+            if (!column.IsQueryable)
+                throw Refused($"The filter is on column '{name}', which carries no value to filter by (ADR-0020).");
+            var offered = FilterOperators.AllowedFor(column.Type);
+            for (var j = 0; j < spec.Clauses.Count; j++)
+            {
+                var clause = spec.Clauses[j];
+                var at = $"The filter on '{name}', clause {j + 1}";
+                var op = OperatorName(clause.Operator);
+                if (!offered.Contains(clause.Operator))
+                {
+                    throw Refused($"{at}: {op} is not an operator of a {TypeWord(column.Type)} column; it offers "
+                        + $"{Listed([.. offered.Select(OperatorName)])} (ADR-0023).");
+                }
+                var hasValue = clause.Value is not null;
+                var hasValues = clause.Values is not null;
+                if (clause.Operator == FilterOperator.In)
+                {
+                    if (!hasValues || hasValue)
+                        throw Refused($"{at}: In takes its operands in 'values', and no 'value'.");
+                }
+                else if (clause.Operator is FilterOperator.IsBlank or FilterOperator.IsNotBlank)
+                {
+                    if (hasValue || hasValues)
+                        throw Refused($"{at}: {op} takes no operand.");
+                }
+                else if (!hasValue || hasValues)
+                {
+                    throw Refused($"{at}: {op} takes its operand in 'value', and no 'values'.");
+                }
+                if (clause.Value is { } value)
+                    CheckOperandType(value, column, name, at);
+                if (clause.Values is { } values)
+                {
+                    for (var k = 0; k < values.Count; k++)
+                    {
+                        if (values[k] is { } one)
+                            CheckOperandType(one, column, name, $"{at}, value {k + 1}");
+                    }
+                }
+            }
+        }
+    }
+
+    private static void CheckOperandType<TRow>(object operand, GridColumn<TRow> column, string name, string at)
+    {
+        var fits = column.Type switch
+        {
+            ColumnType.Text => operand is string,
+            ColumnType.Boolean => operand is bool,
+            ColumnType.Number => operand is decimal or double or float or long or int or short or sbyte or ulong or uint or ushort or byte,
+            ColumnType.Date => column.DateType switch
+            {
+                DateType.DateOnly => operand is DateOnly,
+                DateType.DateTimeOffset => operand is DateTimeOffset,
+                _ => operand is DateTime,
+            },
+            _ => throw new InvalidOperationException($"Internal: {column.Type} is not a column type."),
+        };
+        if (fits)
+            return;
+        var holds = column.Type switch
+        {
+            ColumnType.Text => "text",
+            ColumnType.Boolean => "true or false",
+            ColumnType.Number => "numbers",
+            _ => $"{column.DateType} dates",
+        };
+        throw Refused($"{at}: column '{name}' holds {holds}, and a {operand.GetType().Name} is not one (ADR-0023).");
+    }
+
+    private static string TypeWord(ColumnType type) => type switch
+    {
+        ColumnType.Text => "text",
+        ColumnType.Number => "number",
+        ColumnType.Date => "date",
+        ColumnType.Boolean => "boolean",
+        _ => throw new InvalidOperationException($"Internal: {type} is not a column type."),
+    };
+
+    private static string OperatorName(FilterOperator value)
+    {
+        foreach (var (member, name) in Operators)
+        {
+            if (member == value)
+                return name;
+        }
+        throw new InvalidOperationException($"Internal: {value} is not an operator the reader reads.");
+    }
+
+    private static string Listed(IReadOnlyList<string> items)
+        => items.Count <= 1 ? string.Concat(items) : $"{string.Join(", ", items.Take(items.Count - 1))} and {items[^1]}";
+
+    /// <summary>
+    /// A Query read back from <see cref="WriteQuery"/>'s JSON. Refuses what <see cref="Read(string, IEnumerable{string})"/>
     /// refuses, with a <see cref="JsonException"/> naming the part, and a range no grid could ask
     /// for (ADR-0001). The column names it carries are not checked here — a server reading it has no
     /// grid — but where it is applied: <c>GridSource.From</c> refuses an unknown column by name

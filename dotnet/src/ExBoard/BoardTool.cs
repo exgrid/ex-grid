@@ -29,9 +29,10 @@ public static partial class BoardSpec
     public static BoardSpecTool Tool { get; } = new("draw_board",
         "Draws a Board: grids, pivots and charts laid out in rows over data capabilities already made, with links that "
         + "narrow one view by what is selected in another, and outputs the user hands on with a confirm. Declare each input's "
-        + "columns and types as the capability said its shape, bind each input to the Data Handle the capability returned in "
-        + "'data', and never write the values themselves. The Board, not the handles, is what is saved and run again without "
-        + "you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the "
+        + "columns and types as the capability or describe_data said its shape. In 'data', bind each input to the Data Handle the capability "
+        + "returned, which costs no tokens whatever the data's size; only a small table you made yourself is written as its "
+        + "rows, each an array of its values in the declared order. The Board, not the data, is what is saved and run again "
+        + "without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the "
         + "Board said in words, to check against what was meant.",
         Schema);
 
@@ -73,7 +74,7 @@ public static partial class BoardSpec
         ArgumentNullException.ThrowIfNull(tables);
         try
         {
-            var (board, data) = ReadCall(json, tables);
+            var (board, data, byValue) = ReadCall(json, tables);
             BoundBoard bound;
             try
             {
@@ -88,7 +89,7 @@ public static partial class BoardSpec
                     ? new BoardRefusedException($"data.{input}", e.Message)
                     : new BoardRefusedException(e.Path.Length == 0 ? "board" : $"board.{e.Path}", e.Message);
             }
-            return new BoardSpecAnswer(true, Say(bound), board, bound);
+            return new BoardSpecAnswer(true, SayCall(Say(bound), data, byValue), board, bound);
         }
         catch (BoardRefusedException e)
         {
@@ -96,7 +97,7 @@ public static partial class BoardSpec
         }
     }
 
-    private static (BoardReading Board, Dictionary<string, Snapshot> Data) ReadCall(string json, Func<string, Snapshot?> tables)
+    private static (BoardReading Board, Dictionary<string, Snapshot> Data, List<string> ByValue) ReadCall(string json, Func<string, Snapshot?> tables)
     {
         JsonDocument document;
         try
@@ -125,23 +126,30 @@ public static partial class BoardSpec
                 throw new BoardRefusedException(e.Path.Length == 0 ? "board" : $"board.{e.Path}", e.Message);
             }
             if (!root.TryGetProperty("data", out var dataValue) || dataValue.ValueKind != JsonValueKind.Object)
-                throw new BoardRefusedException("data", "The call binds each input to a Data Handle in 'data'.");
+                throw new BoardRefusedException("data", "The call binds each input to a Data Handle or to its rows in 'data'.");
             var data = new Dictionary<string, Snapshot>(StringComparer.Ordinal);
+            var byValue = new List<string>();
             foreach (var member in dataValue.EnumerateObject())
             {
-                if (board.Input(member.Name) is null)
+                if (board.Input(member.Name) is not { } input)
                     throw new BoardRefusedException($"data.{member.Name}", $"The call binds input '{member.Name}', which the Board does not declare.");
+                if (member.Value.ValueKind == JsonValueKind.Array)
+                {
+                    data[member.Name] = RowsOf(input, member.Value);
+                    byValue.Add(member.Name);
+                    continue;
+                }
                 if (member.Value.ValueKind != JsonValueKind.String || member.Value.GetString() is not { Length: > 0 } handle)
-                    throw new BoardRefusedException($"data.{member.Name}", $"Input '{member.Name}' is bound to a Data Handle, a string.");
+                    throw new BoardRefusedException($"data.{member.Name}", $"Input '{member.Name}' is bound to a Data Handle, a string, or to its rows, an array.");
                 data[member.Name] = tables(handle)
                     ?? throw new BoardRefusedException($"data.{member.Name}", $"\"{handle}\" is not known: name a Data Handle a capability returned.");
             }
             foreach (var input in board.Inputs)
             {
                 if (!data.ContainsKey(input.Name))
-                    throw new BoardRefusedException("data", $"Input '{input.Name}' is bound to no Data Handle.");
+                    throw new BoardRefusedException("data", $"Input '{input.Name}' is bound to no Data Handle and to no rows.");
             }
-            return (board, data);
+            return (board, data, byValue);
         }
     }
 
@@ -199,6 +207,118 @@ public static partial class BoardSpec
             default:
                 return $"{named}.";
         }
+    }
+
+    /// <summary>
+    /// The rows an AI wrote for <paramref name="input"/> (ADR-0720): each an array of its values in the order the input
+    /// declares its columns, read by the column's kind as data that arrives as JSON is read (ADR-0341). A row that is
+    /// not an array, or holds another number of values than the input has columns, is refused by its path, as is a
+    /// value not of its kind.
+    /// </summary>
+    private static Snapshot RowsOf(BoardInput input, JsonElement rows)
+    {
+        var name = input.Name;
+        var named = input.Columns.Select(c => c.Name).ToList();
+        // The rows made the objects ADR-0341 reads, each value's own text kept as the AI wrote it.
+        var objects = new StringBuilder("[");
+        var index = 0;
+        foreach (var row in rows.EnumerateArray())
+        {
+            if (row.ValueKind != JsonValueKind.Array)
+                throw new BoardRefusedException($"data.{name}[{index}]", string.Create(CultureInfo.InvariantCulture,
+                    $"Input '{name}', row {index + 1:N0}: is not an array of its values in the order {And(named)}."));
+            var length = row.GetArrayLength();
+            if (length != named.Count)
+                throw new BoardRefusedException($"data.{name}[{index}]", string.Create(CultureInfo.InvariantCulture,
+                    $"Input '{name}', row {index + 1:N0}: holds {Count(length, "value")}, where the input has {Count(named.Count, "column")}, {And(named)}."));
+            objects.Append(index == 0 ? "{" : ",{");
+            var c = 0;
+            foreach (var value in row.EnumerateArray())
+                objects.Append(c == 0 ? "" : ",").Append(JsonSerializer.Serialize(named[c++])).Append(':').Append(value.GetRawText());
+            objects.Append('}');
+            index++;
+        }
+        try
+        {
+            return input.FromJson(objects.Append(']').ToString());
+        }
+        catch (BoardRefusedException e) when (Place(e.Path[name.Length..], named) is { } at)
+        {
+            // A value refused by its row and column is said at its place in the array the AI wrote (ADR-0720).
+            throw new BoardRefusedException($"data.{name}[{at.Row}][{at.Column}]", e.Message);
+        }
+    }
+
+    private static (string Row, int Column)? Place(string path, List<string> named)
+    {
+        var close = path.IndexOf("].", StringComparison.Ordinal);
+        if (!path.StartsWith('[') || close < 0)
+            return null;
+        var column = named.IndexOf(path[(close + 2)..]);
+        return column < 0 ? null : (path[1..close], column);
+    }
+
+    /// <summary>
+    /// The answer to an accepted call: the Board said in words, and after its first sentence what the call bound by
+    /// value (ADR-0720), each input's rows and the sum of each number column, so that the AI checks what was read
+    /// against what it meant to write.
+    /// </summary>
+    private static string SayCall(string said, Dictionary<string, Snapshot> data, List<string> byValue)
+    {
+        if (byValue.Count == 0)
+            return said;
+        var first = said.IndexOf(". ", StringComparison.Ordinal) + 1;
+        var read = string.Join(" ", byValue.Select(name => SayRead(name, data[name])));
+        return first == 0 ? $"{said} {read}" : $"{said[..first]} {read}{said[first..]}";
+    }
+
+    private static string SayRead(string name, Snapshot snapshot)
+    {
+        var parts = new List<string> { $"{name}, by value: {Count(snapshot.RowCount, "row")}" };
+        if (snapshot.RowCount == 0)
+            return $"{string.Join("; ", parts)}.";
+        var blanks = new List<string>();
+        foreach (var column in snapshot.Columns)
+        {
+            var blank = snapshot.Rows.Count(row => snapshot.IsBlank(row, column));
+            if (blank > 0)
+                blanks.Add(string.Create(CultureInfo.InvariantCulture, $"{column.Name} {blank:N0}"));
+            var values = snapshot.Rows.Select(row => snapshot.ValueAt(row, column)).Where(v => v is not null);
+            switch (column)
+            {
+                case DecimalColumn:
+                    try
+                    {
+                        var sum = values.Aggregate(0m, (total, v) => total + (decimal)v!);
+                        parts.Add($"{column.Name} sums to {Canonical(sum)}");
+                    }
+                    catch (OverflowException)
+                    {
+                        parts.Add($"{column.Name} sums past a decimal's range");
+                    }
+                    break;
+                case IntegerColumn:
+                    var whole = values.Aggregate(System.Numerics.BigInteger.Zero, (total, v) => total + (long)v!);
+                    parts.Add($"{column.Name} sums to {whole.ToString(CultureInfo.InvariantCulture)}");
+                    break;
+                case DoubleColumn:
+                    var about = values.Aggregate(0d, (total, v) => total + (double)v!);
+                    parts.Add(double.IsFinite(about)
+                        ? $"{column.Name} sums to about {about.ToString("R", CultureInfo.InvariantCulture)}"
+                        : $"{column.Name} sums to no finite number");
+                    break;
+            }
+        }
+        if (blanks.Count > 0)
+            parts.Add($"Blanks: {string.Join(", ", blanks)}");
+        return $"{string.Join("; ", parts)}.";
+    }
+
+    /// <summary>A decimal's digits without trailing zeros, as the Script Core writes a canonical decimal.</summary>
+    private static string Canonical(decimal value)
+    {
+        var text = value.ToString(CultureInfo.InvariantCulture);
+        return text.Contains('.', StringComparison.Ordinal) ? text.TrimEnd('0').TrimEnd('.') : text;
     }
 
     private static string Count(int count, string noun) => string.Create(CultureInfo.InvariantCulture, $"{count:N0} {noun}{(count == 1 ? "" : "s")}");
@@ -289,8 +409,8 @@ public static partial class BoardSpec
               }
             },
             "data": {
-              "type": "object", "description": "The Data Handle each input is bound to now, by the input's name.",
-              "additionalProperties": { "type": "string" }
+              "type": "object", "description": "Each input by name: the Data Handle it is bound to now, or its rows.",
+              "additionalProperties": { "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "array" } }] }
             }
           }
         }

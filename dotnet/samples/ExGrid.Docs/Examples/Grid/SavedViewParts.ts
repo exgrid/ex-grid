@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
-    GridSource, GridViewState, GridViewStateJson, GridViewStateJsonError, type GridColumn, type GridColumnWidth, type GridColumnWidthChange,
+    engineFilterOf, GridSource, GridViewState, GridViewStateJson, GridViewStateJsonError, taggedFilterOf,
+    type GridColumn, type GridColumnWidth, type GridColumnWidthChange,
 } from '@ex-grid/core';
 import { samplePositions, type Position } from './Positions';
 
@@ -18,6 +19,7 @@ const all: readonly GridColumn<Position>[] = [
     { name: 'Hedged', type: 'boolean', value: p => p.hedged, width: 96 },
 ];
 const names = all.map(column => column.name);
+const columnOf = (name: string) => all.find(column => column.name === name);
 
 /** The View State on screen and the gestures that change it. The View State is the page's: the order, the widths
  * and the pinned count here, the sort and the filter in the source. The grid only reports the gestures. */
@@ -39,17 +41,18 @@ export function useSavedView() {
         return width === undefined ? column : { ...column, width };
     }), [order, widths]);
 
-    // The view on screen now.
+    // The view on screen now. The source holds the filter's operands as the values it compares; taggedFilterOf gives
+    // each the type its column's JSON writes.
     const shown = useCallback(() => {
         const { sorts, filter } = source.snapshot();
-        return GridViewState.of(columns, pinned, sorts, filter);
+        return GridViewState.of(columns, pinned, sorts, taggedFilterOf(filter, columnOf));
     }, [source, columns, pinned]);
 
     const save = useCallback(() => {
         const now = shown();
         // A View State compares by what it holds, so the stored one, read back, equals what it was saved from until
         // the user changes something.
-        if (saved !== undefined && GridViewStateJson.read(saved, names).equals(now)) {
+        if (saved !== undefined && GridViewStateJson.read(saved, all).equals(now)) {
             setSaid('Nothing has changed since the view was saved.');
             return;
         }
@@ -61,9 +64,9 @@ export function useSavedView() {
         if (saved === undefined) return;
         let view: GridViewState;
         try {
-            // Told every column the grid can show: a stored view that names one it no longer has, or holds anything
-            // else it cannot read, is refused by name.
-            view = GridViewStateJson.read(saved, names);
+            // Told every column the grid can show: a stored view that names one it no longer has, filters a column with
+            // an operator or a value its type does not take, or holds anything else it cannot read, is refused by name.
+            view = GridViewStateJson.read(saved, all);
         } catch (refused) {
             if (!(refused instanceof GridViewStateJsonError)) throw refused;
             setSaid(refused.message);
@@ -77,7 +80,8 @@ export function useSavedView() {
         setWidths(new Map(view.columns.map(c => [c.column, 'px' in c.width ? c.width.px : { auto: true }])));
         setPinned(view.pinnedColumnCount);
         source.setSorts(view.sorts);
-        source.setFilter(view.filter);
+        // The stored operands, made the values the source compares.
+        source.setFilter(engineFilterOf(view.filter, columnOf));
         setSaid('Restored.');
     }, [source, saved, shown]);
 

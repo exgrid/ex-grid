@@ -54,7 +54,7 @@
         var shown = Shown();
         // A View State compares by what it holds, so the stored one, read back, equals what it was
         // saved from until the user changes something.
-        if (_saved is not null && GridViewStateJson.Read(_saved, All.Select(c => c.Name)) == shown)
+        if (_saved is not null && GridViewStateJson.Read(_saved, All) == shown)
         {
             _said = "Nothing has changed since the view was saved.";
             return;
@@ -69,8 +69,9 @@
         try
         {
             // Told every column the grid can show: a stored view that names one it no longer has,
-            // or holds anything else it cannot read, is refused by name.
-            view = GridViewStateJson.Read(_saved!, All.Select(c => c.Name));
+            // filters a column with an operator or a value its type does not take, or holds anything
+            // else it cannot read, is refused by name.
+            view = GridViewStateJson.Read(_saved!, All);
         }
         catch (JsonException refused)
         {

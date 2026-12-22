@@ -3,7 +3,7 @@
 @using ExChart.MudBlazor
 @using ExPivot.MudBlazor
 
-<MudText Typo="Typo.body2">The capability said of <code>h-7f3a</code>: <code>@BoardToolCall.Told</code></MudText>
+<MudText Typo="Typo.body2">describe_data said of <code>h-7f3a</code>: <code>@BoardToolCall.Told</code></MudText>
 <MudTextField T="string" Label="draw_board call" Lines="8" Variant="Variant.Outlined" @bind-Value="_call" @bind-Value:after="Answer" />
 <MudAlert Severity="@(_answer.Accepted ? Severity.Info : Severity.Warning)" Dense="true" Class="my-2" role="status">@_answer.Text</MudAlert>
 @if (_answer is { Board: { } board, Bound: { } bound })

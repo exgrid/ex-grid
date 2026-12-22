@@ -43,6 +43,9 @@ import { TemporalLike } from '@ex-grid/core';
 export function answerBoardSpec(json: string, tables: (handle: string) => Snapshot | undefined, options?: Pick<BindBoardOptions, 'locale'>): BoardSpecAnswer;
 
 // @public
+export function answerDescribeData(json: string, tables: (handle: string) => Snapshot | undefined): DataDescriptionAnswer;
+
+// @public
 export function bindBoard(board: BoardReading, data: Readonly<Record<string, Snapshot>>, options?: BindBoardOptions): BoundBoard;
 
 // @public
@@ -463,10 +466,29 @@ export function createBoard(element: HTMLElement, options: BoardOptions): BoardH
 export function createBoardWith(element: HTMLElement, options: BoardOptions, mounts: BoardMounts): BoardHandle;
 
 // @public
+export interface DataDescriptionAnswer {
+    readonly accepted: boolean;
+    readonly text: string;
+}
+
+// @public
 export const dateFormat = "yyyy-mm-dd";
 
 // @public
 export const dateTimeFormat = "yyyy-mm-dd hh:mm:ss";
+
+// @public
+export interface DescribeDataTool {
+    readonly description: string;
+    readonly inputSchema: string;
+    readonly name: string;
+}
+
+// @public
+export const describeDataTool: DescribeDataTool;
+
+// @public
+export function describeSnapshot(snapshot: Snapshot): string;
 
 // @public
 export const familyMounts: BoardMounts;

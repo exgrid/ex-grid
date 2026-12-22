@@ -22,6 +22,8 @@ export type { BoardCellsQuery, BoardChartQuery, BoardQuery, BoardSource, PivotCe
 export { valuesUnder } from './board-source';
 export type { BoardSpecAnswer, BoardSpecTool } from './board-tool';
 export { answerBoardSpec, boardChartViewId, boardDeclarationOf, boardOfChart, boardSpecTool, sayBoard } from './board-tool';
+export type { DataDescriptionAnswer, DescribeDataTool } from './describe-data';
+export { answerDescribeData, describeDataTool, describeSnapshot } from './describe-data';
 export type { BoardColumnKinds, BoardDiffParts, BoardDiffReading } from './board-diff';
 export { BoardChartChange, BoardDiff, BoardGridChange, BoardPivotChange } from './board-diff';
 export type { BoardChrome, BoardHandle, BoardMounts, BoardOptions } from './create-board';

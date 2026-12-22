@@ -5,7 +5,9 @@
 
 import { JsonNumber, JsonTextError, isJsonArray, isJsonObject, jsonMember, jsonMemberNames, jsonRawText, readJsonText } from '@ex-grid/data';
 import type { JsonObject, JsonValue } from '@ex-grid/data';
+import { filterOperatorsFor } from '../query/filter';
 import type { FilterClause, FilterCombinator, FilterOperator, FilterSpec, GridFilter } from '../query/filter';
+import type { QueryColumn } from '../query/columns';
 import type { SortDirection, SortSpec } from '../query/sort';
 import type { GridQuery } from '../source/fetching-source';
 import { roundTripText } from './float-text';
@@ -41,6 +43,11 @@ export class GridViewStateJsonError extends Error {
         this.path = path;
     }
 }
+
+/** A column as the View State's reader may be told it, to hold what a part means against it (ADR-0207's note of
+ * 2026-12-22): its name, its declared type and date type, and whether it carries a value to sort and filter by. A
+ * {@link GridColumn} is one. */
+export type ViewStateColumnDeclaration = Pick<QueryColumn<never>, 'name' | 'type' | 'dateType' | 'queryable'>;
 
 // ---- Names --------------------------------------------------------------------------------------------
 //
@@ -459,9 +466,18 @@ function presentOf(object: JsonObject, name: string): JsonValue | undefined {
  * not; a width that is neither `"Auto"` nor a finite, positive number; a direction, a combinator or an
  * operator this version does not name; and an operand whose tag is not one of the sixteen, whose value does
  * not parse as its tag's type in the invariant culture, a DateTime with no kind, and a kind on another type.
+ *
+ * `columns` are the grid's column names, or its columns themselves (a {@link GridColumn} is a
+ * {@link ViewStateColumnDeclaration}); told the columns, the reader also refuses what a part means against their
+ * declarations (ADR-0207's note of 2026-12-22): a sort or a filter on a column that carries no value (ADR-0020), a
+ * column sorted twice, an operator the column's type does not offer (ADR-0023), a comparison without its `value`,
+ * `In` without its `values`, `IsBlank` and `IsNotBlank` with either, and an operand not of the column's type: a
+ * String for text, a Boolean for a boolean, a number type for a number, and a date column's own date type. Told
+ * only names, it refuses none of these, as before.
  */
-export function readGridViewStateJson(json: string, columns: Iterable<string>): GridViewState {
-    const known = new Set(columns);
+export function readGridViewStateJson(json: string, columns: Iterable<string> | Iterable<ViewStateColumnDeclaration>): GridViewState {
+    const told = toldColumns(columns);
+    const known = new Set(told.names);
     const document = parse(json, 'A View State', viewStateShape);
     const read: ColumnViewState[] = [];
     const seen = new Set<string>();
@@ -479,7 +495,105 @@ export function readGridViewStateJson(json: string, columns: Iterable<string>): 
     });
     const sorts = readSorts(listOf(document, 'sorts'), known);
     const filter = readFilter(presentOf(document, 'filter'), known);
+    if (told.declared !== undefined) {
+        checkSortsMean(sorts, told.declared);
+        if (filter !== undefined) checkFilterMeans(filter, told.declared);
+    }
     return new GridViewState(filter === undefined ? { columns: read, sorts } : { columns: read, sorts, filter });
+}
+
+/** The columns a reader is told: their names, and their declarations where it is told those. */
+function toldColumns(columns: Iterable<string> | Iterable<ViewStateColumnDeclaration>): {
+    readonly names: readonly string[]; readonly declared: ReadonlyMap<string, ViewStateColumnDeclaration> | undefined;
+} {
+    const list: unknown[] = [...columns];
+    const names = list.filter((column): column is string => typeof column === 'string');
+    if (names.length === list.length) return { names, declared: undefined };
+    const declared = new Map<string, ViewStateColumnDeclaration>();
+    list.forEach((column, i) => {
+        if (typeof column !== 'object' || column === null) {
+            throw new TypeError(`Column ${i + 1} the reader is told is ${typeof column}; the columns are all names or all declared columns.`);
+        }
+        const name: unknown = Reflect.get(column, 'name');
+        const type: unknown = Reflect.get(column, 'type');
+        if (typeof name !== 'string' || name === '') throw new TypeError(`Column ${i + 1} the reader is told has no name.`);
+        if (declared.has(name)) throw new TypeError(`Column '${name}' is told to the reader twice.`);
+        if (type !== 'text' && type !== 'number' && type !== 'date' && type !== 'boolean') {
+            throw new TypeError(`Column '${name}': a type is text, number, date or boolean, not ${String(type)} (ADR-0002).`);
+        }
+        const dateType: unknown = Reflect.get(column, 'dateType');
+        if (dateType !== undefined && (type !== 'date' || (dateType !== 'dateTime' && dateType !== 'dateOnly' && dateType !== 'dateTimeOffset'))) {
+            throw new TypeError(`Column '${name}' (${type}) declares the date type ${JSON.stringify(dateType)}; only a Date column holds dates, of dateTime, dateOnly or dateTimeOffset (ADR-0023).`);
+        }
+        declared.set(name, column as ViewStateColumnDeclaration); // oxlint-disable-line typescript/no-unsafe-type-assertion -- its name, type and date type were just checked
+    });
+    return { names: [...declared.keys()], declared };
+}
+
+// ---- What a part means, against the columns' declarations (ADR-0207's note of 2026-12-22) ----------------------
+
+function checkSortsMean(sorts: readonly SortSpec[], declared: ReadonlyMap<string, ViewStateColumnDeclaration>): void {
+    const sorted = new Set<string>();
+    sorts.forEach((sort, i) => {
+        if (declared.get(sort.column)?.queryable === false) {
+            throw refused(`Sort level ${i + 1} is on column '${sort.column}', which carries no value to sort by (ADR-0020).`);
+        }
+        if (sorted.has(sort.column)) throw refused(`Sort level ${i + 1} sorts column '${sort.column}' again; a column has one level in the sort.`);
+        sorted.add(sort.column);
+    });
+}
+
+function checkFilterMeans(filter: GridFilter, declared: ReadonlyMap<string, ViewStateColumnDeclaration>): void {
+    for (const name of columnOrder(filter.columns)) {
+        const column = declared.get(name);
+        if (column === undefined) throw new Error(`Internal: the reader took column '${name}', which it was not told.`);
+        if (column.queryable === false) throw refused(`The filter is on column '${name}', which carries no value to filter by (ADR-0020).`);
+        const offered = filterOperatorsFor(column.type);
+        const spec = filter.columns[name] as FilterSpec; // oxlint-disable-line typescript/no-unsafe-type-assertion -- the name is one of the filter's own
+        spec.clauses.forEach((clause, j) => {
+            const at = `The filter on '${name}', clause ${j + 1}`;
+            const operator = operatorNames[clause.operator];
+            if (!offered.includes(clause.operator)) {
+                throw refused(`${at}: ${operator} is not an operator of a ${column.type} column; it offers ${listed(offered.map(o => operatorNames[o]))} (ADR-0023).`);
+            }
+            const hasValue = clause.value !== undefined && clause.value !== null;
+            const hasValues = clause.values !== undefined;
+            if (clause.operator === 'in') {
+                if (!hasValues || hasValue) throw refused(`${at}: In takes its operands in 'values', and no 'value'.`);
+            } else if (clause.operator === 'isBlank' || clause.operator === 'isNotBlank') {
+                if (hasValue || hasValues) throw refused(`${at}: ${operator} takes no operand.`);
+            } else if (!hasValue || hasValues) {
+                throw refused(`${at}: ${operator} takes its operand in 'value', and no 'values'.`);
+            }
+            if (hasValue) checkOperandType(clause.value, column, name, at);
+            clause.values?.forEach((one, k) => {
+                if (one !== null) checkOperandType(one, column, name, `${at}, value ${k + 1}`);
+            });
+        });
+    }
+}
+
+function checkOperandType(operand: unknown, column: ViewStateColumnDeclaration, name: string, at: string): void {
+    if (!isTagged(operand)) throw new Error(`Internal: the reader put an operand without its type in the filter on '${name}'.`);
+    const dateType = column.dateType ?? 'dateTime'; // oxlint-disable-line ex-grid/no-stand-in-default -- a Date column's dates are dateTime unless declared (QueryColumn.dateType)
+    const fits = column.type === 'text' ? operand.type === 'string'
+        : column.type === 'boolean' ? operand.type === 'boolean'
+            : column.type === 'number' ? numberTypes.includes(operand.type)
+                : operand.type === dateType;
+    if (fits) return;
+    const holds = column.type === 'text' ? 'text'
+        : column.type === 'boolean' ? 'true or false'
+            : column.type === 'number' ? 'numbers'
+                : `${operandTags[dateType]} dates`;
+    throw refused(`${at}: column '${name}' holds ${holds}, and a ${operandTags[operand.type]} is not one (ADR-0023).`);
+}
+
+const numberTypes: readonly ViewStateOperand['type'][] = Object.freeze([
+    'decimal', 'double', 'single', 'int64', 'int32', 'int16', 'sByte', 'uInt64', 'uInt32', 'uInt16', 'byte',
+] as const);
+
+function listed(items: readonly string[]): string {
+    return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.slice(-1).join('')}`;
 }
 
 /**

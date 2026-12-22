@@ -40,7 +40,7 @@ One directory per area, one file per group of cases. Each file is an object:
 | Key | Meaning |
 |---|---|
 | `about` | What the file covers, and where its cases came from |
-| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `fetch`, `displayText`, `operand`, `find`, `replace`, `summary`, `aggregation`, `arrowRead`, `arrowShape`, `arrowWrite`, `changeBatch`, `csvRead`, `csvSuggest`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotXlsxFormat`, `boardInput`, `boardSpec`, `boardDiff`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
+| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `fetch`, `displayText`, `operand`, `find`, `replace`, `summary`, `aggregation`, `arrowRead`, `arrowShape`, `arrowWrite`, `changeBatch`, `csvRead`, `csvSuggest`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotXlsxFormat`, `boardInput`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
 | `extent` | `[rows, columns]`, the grid every case of the file runs against unless it names its own |
 | `cases` | The cases. Each has a `name`, which starts with the ADR it holds to (CLAUDE.md, "Put the ADR number in the test name") |
 
@@ -824,6 +824,23 @@ Board's text.
 case with `fitTo` lays the Diff against the Board of that name first, and says in `dropped` the sentences of what no
 longer fits, in order, and in `writes` the Diff that still does. A refusal is `refused`, its `path` and its `message`
 whole, or `saying`, the words before a platform's own message.
+
+## `boardCall`
+
+A call of the `draw_board` tool whose inputs are bound by value
+([ADR-0720](../../docs/adr/0720-an-ai-hands-a-board-its-data-by-value-or-by-name.md)), under `board/`: xUnit runs them
+against ExBoard's `BoardSpec.Answer` (`dotnet/tests/ExBoard.Tests/Cases/BoardCallCaseTests.cs`) and Vitest against
+`@ex-grid/board`'s `answerBoardSpec` (`packages/board/test/board-call-cases.test.ts`). The host of these cases knows no
+Data Handle. `call` is the tool's input as text; `accepted` and `text` are its answer whole: the Board said in words, with
+each input read by value said by its rows, its number columns' sums and its Blanks, or the refusal with its path.
+
+## `dataDescription`
+
+What `describe_data` tells the AI of a table without its rows (ADR-0720), under `board/`: xUnit runs them against
+ExBoard's `BoardSpec.Describe` (`dotnet/tests/ExBoard.Tests/Cases/DescribeDataCaseTests.cs`) and Vitest against
+`@ex-grid/board`'s `describeSnapshot` and `answerDescribeData` (`packages/board/test/describe-data-cases.test.ts`). A case
+with `declared` and `rows` makes the table as a `boardInput` case's `fromJson` does and says in `text` its description, byte
+for byte. A case with `call` answers the tool's input for a host that knows no Data Handle, `accepted` and `text`.
 
 ## ExPivot's engine, under `pivot/`
 

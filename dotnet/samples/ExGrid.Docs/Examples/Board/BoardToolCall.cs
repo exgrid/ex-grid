@@ -9,11 +9,26 @@ public static class BoardToolCall
 {
     public static readonly string Call = "{\"board\": " + DeskBoard.Json + ", \"data\": {\"trades\": \"h-7f3a\"}}";
 
-    // The table behind the handle; what the model was told of it is its declaration alone, never its rows.
+    // The table behind the handle; what the model is told of it is its description, never its rows.
     private static readonly Snapshot Trades = BoardSpec.Read(DeskBoard.Json).Input("trades")!.FromJson(DeskBoard.Data);
 
-    /// <summary>What the model was told of the table: its shape, as a Board declares an input.</summary>
-    public static readonly string Told = BoardSpec.DeclarationOf(DataShape.Of(Trades));
+    /// <summary>What describe_data told the model of the table: its rows counted, and each column's type and range.</summary>
+    public static readonly string Told = BoardSpec.Describe(Trades);
+
+    /// <summary>A call whose input is a small table the model worked out itself, written by value: each row an array of
+    /// its values in the order the input declares its columns.</summary>
+    public static readonly string ByValueCall = """
+        {"board": {"version": 1, "title": "Daily P&L",
+          "inputs": {"daily": {"columns": [{"name": "day", "type": "date"}, {"name": "pnl", "type": "decimal"}]}},
+          "views": [
+            {"id": "table", "title": "By day", "grid": {"data": "daily",
+              "columns": [{"column": "day", "header": "Day"}, {"column": "pnl", "header": "P&L", "format": "#,##0;(#,##0)"}]}},
+            {"id": "line", "title": "P&L by day", "chart": {"version": 1, "axis": {"values": "dates"},
+              "series": [{"id": "pnl", "name": "P&L", "kind": "observation", "data": "daily", "x": "day", "y": "pnl"}]}}],
+          "layout": [{"views": ["table"], "height": 200}, {"views": ["line"], "height": 280}]},
+         "data": {"daily": [["2026-10-14", "120500"], ["2026-10-15", "-42000"], ["2026-10-16", "88250"],
+                            ["2026-10-19", null], ["2026-10-20", "61000"]]}}
+        """;
 
     /// <summary>What the tool answers the model, with the Board bound to draw when it is accepted.</summary>
     public static BoardSpecAnswer Answer(string call) => BoardSpec.Answer(call, handle => handle == "h-7f3a" ? Trades : null);

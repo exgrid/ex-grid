@@ -2165,7 +2165,7 @@ export type QueryInForce = Omit<GridQuery, 'range'>;
 export function readGridQueryJson(json: string): GridQuery;
 
 // @public
-export function readGridViewStateJson(json: string, columns: Iterable<string>): GridViewState;
+export function readGridViewStateJson(json: string, columns: Iterable<string> | Iterable<ViewStateColumnDeclaration>): GridViewState;
 
 // @public
 export type ReferenceColour = 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -2395,6 +2395,9 @@ export function summaryOf<Row>(rows: readonly Row[], request: GridSummaryRequest
 export const systemClock: GridClock;
 
 // @public
+export function taggedFilterOf(filter: GridFilter | undefined, columnOf: (column: string) => FilteredColumn | undefined): GridFilter | undefined;
+
+// @public
 export function takeFilterFocus(context: GridFilterPanelSlotContext, control: (target: 'first' | 'last' | 'search') => HTMLElement | undefined): void;
 
 // @public
@@ -2446,6 +2449,9 @@ export interface ViewPlace {
 
 // @public
 export type ViewportSize = number | 'stretch';
+
+// @public
+export type ViewStateColumnDeclaration = Pick<QueryColumn<never>, 'name' | 'type' | 'dateType' | 'queryable'>;
 
 // @public
 export interface ViewStateColumnSource {

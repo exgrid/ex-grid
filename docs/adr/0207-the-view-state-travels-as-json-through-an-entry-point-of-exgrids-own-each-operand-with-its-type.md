@@ -84,3 +84,29 @@ A saved view is a format users' data is kept in. Once it ships, changing it brea
 - **Writing refuses what reading would refuse.** A sort level or filter key with no column name, a
   null part, or a value outside its enum is refused on the way out with the part named, so nothing is
   written that cannot be read back.
+
+## Note *(2026-12-22)*: what a part means, read against the columns, and the view on screen written in TypeScript
+
+*Found while preparing a View State that an AI may write (the project thread "Add a View State schema for AI
+agents"); additive, so no behaviour a Consumer relies on changes.*
+
+- **The reader may be told the columns themselves.** Told only names, it checks names: it took `Contains` on a
+  number column, a `String` operand on a date column, `GreaterThan` with no operand, a sort on an Action Column.
+  The source then refused the query, or the condition matched nothing, after the view had been restored: a view
+  that looks restored and is not (principle 1). Told the grid's columns (`GridViewStateJson.Read<TRow>(json,
+  IEnumerable<GridColumn<TRow>>)`; in TypeScript the same `read`, given `GridColumn`s), it also refuses, by the
+  part and in one sentence: a sort or a filter on a column that carries no value
+  ([ADR-0020](./0020-action-and-template-columns.md)), a column sorted twice, an operator the column's type does
+  not offer ([ADR-0023](./0023-filter-and-sort-semantics-of-the-reference-implementation.md)'s table), a
+  comparison or a text match without its `value`, `In` without its `values`, `IsBlank` and `IsNotBlank` with
+  either, and an operand not of the column's type (a number column takes any number type; a date column only its
+  own date type). The form does not change; told names alone, the reader reads as before.
+  `tests/cases/view-state/read-declared.json` holds both platforms to it.
+- **A filter set in a grid could not be written in TypeScript.** A source holds a condition's operands as the
+  values its engine compares (a `number`, a Temporal date), and the writer takes only typed operands, so
+  `GridViewStateJson.write` threw on any filter the user had set; the Docs Site's "Save and restore a view" Example
+  in React threw on Save after the filter its text asks for. `@ex-grid/core` had `engineFilterOf` one way and nothing
+  the other (`@ex-grid/board` kept a private one). It gains `taggedFilterOf`, the inverse: a text operand a
+  `String`, a boolean a `Boolean`, a number the `Decimal` its shortest text names (a `Double` where that text has
+  more significant digits than a grid compares a Decimal at), a `bigint` an `Int64`, and a date its column's date
+  type, an instant at its own offset or at +00:00. The C# core needs none: its source holds typed values already.

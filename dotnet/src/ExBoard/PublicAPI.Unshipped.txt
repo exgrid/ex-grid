@@ -1,1 +1,34 @@
 #nullable enable
+ExBoard.DataDescriptionAnswer
+ExBoard.DataDescriptionAnswer.<Clone>$() -> ExBoard.DataDescriptionAnswer!
+ExBoard.DataDescriptionAnswer.Accepted.get -> bool
+ExBoard.DataDescriptionAnswer.Accepted.init -> void
+ExBoard.DataDescriptionAnswer.DataDescriptionAnswer(bool Accepted, string! Text) -> void
+ExBoard.DataDescriptionAnswer.Deconstruct(out bool Accepted, out string! Text) -> void
+ExBoard.DataDescriptionAnswer.Equals(ExBoard.DataDescriptionAnswer? other) -> bool
+ExBoard.DataDescriptionAnswer.Text.get -> string!
+ExBoard.DataDescriptionAnswer.Text.init -> void
+ExBoard.DescribeDataTool
+ExBoard.DescribeDataTool.<Clone>$() -> ExBoard.DescribeDataTool!
+ExBoard.DescribeDataTool.Deconstruct(out string! Name, out string! Description, out string! InputSchema) -> void
+ExBoard.DescribeDataTool.DescribeDataTool(string! Name, string! Description, string! InputSchema) -> void
+ExBoard.DescribeDataTool.Description.get -> string!
+ExBoard.DescribeDataTool.Description.init -> void
+ExBoard.DescribeDataTool.Equals(ExBoard.DescribeDataTool? other) -> bool
+ExBoard.DescribeDataTool.InputSchema.get -> string!
+ExBoard.DescribeDataTool.InputSchema.init -> void
+ExBoard.DescribeDataTool.Name.get -> string!
+ExBoard.DescribeDataTool.Name.init -> void
+override ExBoard.DataDescriptionAnswer.Equals(object? obj) -> bool
+override ExBoard.DataDescriptionAnswer.GetHashCode() -> int
+override ExBoard.DataDescriptionAnswer.ToString() -> string!
+override ExBoard.DescribeDataTool.Equals(object? obj) -> bool
+override ExBoard.DescribeDataTool.GetHashCode() -> int
+override ExBoard.DescribeDataTool.ToString() -> string!
+static ExBoard.BoardSpec.Describe(ExGrid.Data.Snapshot! snapshot) -> string!
+static ExBoard.BoardSpec.Describe(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables) -> ExBoard.DataDescriptionAnswer!
+static ExBoard.BoardSpec.DescribeTool.get -> ExBoard.DescribeDataTool!
+static ExBoard.DataDescriptionAnswer.operator !=(ExBoard.DataDescriptionAnswer? left, ExBoard.DataDescriptionAnswer? right) -> bool
+static ExBoard.DataDescriptionAnswer.operator ==(ExBoard.DataDescriptionAnswer? left, ExBoard.DataDescriptionAnswer? right) -> bool
+static ExBoard.DescribeDataTool.operator !=(ExBoard.DescribeDataTool? left, ExBoard.DescribeDataTool? right) -> bool
+static ExBoard.DescribeDataTool.operator ==(ExBoard.DescribeDataTool? left, ExBoard.DescribeDataTool? right) -> bool
