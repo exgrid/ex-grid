@@ -130,7 +130,7 @@ function toolbarFace(element: HTMLElement, name: string): HTMLButtonElement {
 const filterRow = [{ label: 'Data', items: ['filter'] as const }];
 
 describe('turning the AutoFilter on and off (ADR-0733 section 4)', () => {
-    it('SH-101: Filter over one cell takes its current region, and each header cell carries a button named by its header; pressed again, it goes', async () => {
+    it('SH-103: Filter over one cell takes its current region, and each header cell carries a button named by its header; pressed again, it goes', async () => {
         const { element, sheet, selected } = await sheetOf({ document: workbookOf(), showToolbar: true, toolbar: filterRow });
         press(element, 2, 0);
         await selected('2,0 1x1');
@@ -142,7 +142,7 @@ describe('turning the AutoFilter on and off (ADR-0733 section 4)', () => {
         expect(sheet.workbook.shown.autoFilter).toBeUndefined();
     });
 
-    it('SH-101: Ctrl+Shift+L turns it on and off as the item does', async () => {
+    it('SH-103: Ctrl+Shift+L turns it on and off as the item does', async () => {
         const { element, sheet, selected } = await sheetOf({ document: workbookOf() });
         press(element, 1, 1);
         await selected('1,1 1x1');
@@ -152,7 +152,7 @@ describe('turning the AutoFilter on and off (ADR-0733 section 4)', () => {
         await vi.waitFor(() => { expect(sheet.workbook.shown.autoFilter).toBeUndefined(); });
     });
 
-    it('SH-101: an empty cell with nothing round it has nothing to filter, and the notice says so', async () => {
+    it('SH-103: an empty cell with nothing round it has nothing to filter, and the notice says so', async () => {
         const { element, selected } = await sheetOf({ document: workbookOf() });
         press(element, 2, 4);
         await selected('2,4 1x1');
@@ -160,7 +160,7 @@ describe('turning the AutoFilter on and off (ADR-0733 section 4)', () => {
         await vi.waitFor(() => { expect(noticeOf(element)).toMatch(/^Nothing was filtered: select a cell in a table/u); });
     });
 
-    it('SH-101: a Protected Sheet refuses the filter and says so; from code it throws', async () => {
+    it('SH-103: a Protected Sheet refuses the filter and says so; from code it throws', async () => {
         const { element, sheet, selected } = await sheetOf({ document: workbookOf(true) });
         press(element, 1, 0);
         await selected('1,0 1x1');
@@ -171,7 +171,7 @@ describe('turning the AutoFilter on and off (ADR-0733 section 4)', () => {
 });
 
 describe("a header cell's popover (ADR-0733 sections 2 to 5)", () => {
-    it('SH-100: the value list lists the shown texts with every one ticked; OK without one filters its rows, says how many are found, and marks the button', async () => {
+    it('SH-103: the value list lists the shown texts with every one ticked; OK without one filters its rows, says how many are found, and marks the button', async () => {
         const { element, sheet } = await sheetOf({ document: workbookOf() });
         sheet.setAutoFilter(CellRange.parse('A1:B6'));
         await vi.waitFor(() => { expect(buttonNames(element)).toHaveLength(2); });
@@ -186,7 +186,7 @@ describe("a header cell's popover (ADR-0733 sections 2 to 5)", () => {
         expect(element.querySelector('.ex-popover .ex-sheet-filter')).toBeNull();
     });
 
-    it("SH-100: Number Filters keep the rows a condition keeps; Clear Filter From shows them again", async () => {
+    it("SH-103: Number Filters keep the rows a condition keeps; Clear Filter From shows them again", async () => {
         const { element, sheet } = await sheetOf({ document: workbookOf() });
         sheet.setAutoFilter(CellRange.parse('A1:B6'));
         await vi.waitFor(() => { expect(buttonNames(element)).toHaveLength(2); });
@@ -206,7 +206,7 @@ describe("a header cell's popover (ADR-0733 sections 2 to 5)", () => {
         await vi.waitFor(() => { expect(rowLabels(element, 6)).toEqual(['1', '2', '3', '4', '5', '6']); });
     });
 
-    it('SH-100: Sort A to Z sorts the rows below the header by the column, and Cancel filters nothing', async () => {
+    it('SH-103: Sort A to Z sorts the rows below the header by the column, and Cancel filters nothing', async () => {
         const { element, sheet } = await sheetOf({ document: workbookOf() });
         sheet.setAutoFilter(CellRange.parse('A1:B6'));
         await vi.waitFor(() => { expect(buttonNames(element)).toHaveLength(2); });
@@ -222,7 +222,7 @@ describe("a header cell's popover (ADR-0733 sections 2 to 5)", () => {
 });
 
 describe('what crosses rows the AutoFilter leaves out (ADR-0733 section 5)', () => {
-    it('SH-100: Delete clears the shown cells only, and the rows left out between them keep their values', async () => {
+    it('SH-104: Delete clears the shown cells only, and the rows left out between them keep their values', async () => {
         const { element, sheet, selected } = await sheetOf({ document: workbookOf() });
         sheet.setAutoFilter(CellRange.parse('A1:B6'));
         sheet.filterColumn(0, { kind: 'values', values: ['North'], blanks: false });
@@ -241,7 +241,7 @@ describe('what crosses rows the AutoFilter leaves out (ADR-0733 section 5)', () 
         expect(on.getValue(new CellAddress(4, 1))?.toString()).toBe('40');
     });
 
-    it('SH-100: the handle filters, clears and filters again by code, and Reapply shows a row whose value stopped matching', async () => {
+    it('SH-103: the handle filters, clears and filters again by code, and Reapply shows a row whose value stopped matching', async () => {
         const { element, sheet } = await sheetOf({ document: workbookOf() });
         expect(sheet.setAutoFilter(CellRange.parse('A1:B6'))).toBe(true);
         expect(sheet.filterColumn(0, { kind: 'values', values: ['North'], blanks: false })).toBe(true);

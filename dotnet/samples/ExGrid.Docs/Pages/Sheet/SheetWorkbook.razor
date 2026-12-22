@@ -511,6 +511,75 @@ await sheet.DoAsync("Totals", SheetEdit.MoveSheet(0));</code></pre>
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Filtering">
+        <p>
+            A Sheet filters as Excel's AutoFilter does: a range whose first row is its header, a button in each header
+            cell, and per column a criterion that leaves rows out. A Sheet holds one AutoFilter. It is part of the Sheet:
+            the document raised records the range, each column's criterion and the rows left out, and an
+            <code>.xlsx</code> carries them both ways. Nothing is filtered in a view: the rows left out are the Sheet's
+            own, so the Row Headings keep the Sheet's numbers and skip theirs, and ExGrid's own column filter is never
+            used on a Sheet.
+        </p>
+        <ul>
+            <li>
+                <b>The user turns it on and off from the toolbar or with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd>.</b>
+                From one cell it covers the current region round it; from a range of several cells, that range. The
+                toolbar's <code>FilterItem</code> (<code>'filter'</code> on a React toolbar), which the default row does
+                not hold, is a split control, as Excel's Sort &amp; Filter is: its face turns the AutoFilter on and off,
+                and its list holds <b>Filter</b>, <b>Clear</b>, which takes every criterion away and keeps the
+                AutoFilter, and <b>Reapply</b>.
+            </li>
+            <li>
+                <b>Each header cell carries a button</b> at its right edge; a click or <kbd>Alt</kbd>+<kbd>↓</kbd> on the
+                header cell opens its column's filter. It holds Sort A to Z and Sort Z to A over the AutoFilter's range
+                (Smallest to Largest and Largest to Smallest for a column of numbers), Clear Filter From the column, and
+                then either Excel's value list, every value the column shows checked, with a search box, Select All and
+                (Blanks), or, by <b>Text Filters…</b> or <b>Number Filters…</b>, one or two conditions joined by And or Or,
+                with <code>*</code> and <code>?</code> as wildcards in text. OK filters the rows. A column that filters
+                shows the funnel on its button, and while any does the notice says how many records are shown, as Excel's
+                status bar does. The button is ExGrid's Cell Button, so it looks right under each Chrome.
+            </li>
+            <li>
+                <b>Rows are filtered when a criterion is set, cleared or reapplied</b>, never on an edit: change an
+                Amount so its row no longer matches and the row stays until Reapply, as in Excel. Criteria on several
+                columns must all hold. Setting one is no undo step, as hiding is not; <kbd>Ctrl</kbd>+<kbd>Z</kbd> still
+                undoes the edits before it.
+            </li>
+            <li>
+                <b>Rows left out are not rows hidden by hand.</b> A row can be both, and Unhide does not show a row the
+                AutoFilter leaves out. Copy copies the shown rows only; Delete and <kbd>Ctrl</kbd>+<kbd>Enter</kbd> write
+                the shown cells only; a sort sorts the shown rows among the others; SUBTOTAL and AGGREGATE's options that
+                skip hidden rows skip them too.
+            </li>
+            <li>
+                <b>Your code filters</b> with <code>SetAutoFilterAsync(range)</code>,
+                <code>FilterColumnAsync(column, criterion)</code>, <code>ClearAutoFilterAsync()</code> and
+                <code>ReapplyAutoFilterAsync()</code> (<code>setAutoFilter</code>, <code>filterColumn</code>,
+                <code>clearAutoFilter</code> and <code>reapplyAutoFilter</code> on a React ref), on the Sheet named or the
+                one Sheet. A criterion is an <code>AutoFilterValueList</code> of shown texts or
+                <code>AutoFilterConditions</code> (<code>{ kind: 'values' }</code> or <code>{ kind: 'conditions' }</code>
+                in TypeScript); a number in an operand is read in the Sheet's culture.
+            </li>
+            <li>
+                <b>What is refused.</b> Nothing is filtered, and the notice says why, while an edit is open and on a
+                Protected Sheet. A paste over rows the AutoFilter leaves out is refused, where Excel pastes into them too
+                and seems to have pasted into the rows shown; so is a fill across them, since how Excel continues a series
+                over the rows it skips is not settled. From code the same refusals are thrown.
+            </li>
+            <li>
+                <b>From an <code>.xlsx</code></b> a criterion ExSheet does not hold (by colour, Top 10, dynamic dates,
+                icons) opens as none, and the Open Report says so; the AutoFilter's range still opens.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(FilterRows)" Mud="typeof(FilterRowsMud)" CodeOpen="true"
+                     Files="@(["Examples/Sheet/OrderBook.cs"])">
+            The same week's orders, with an AutoFilter over them. Click the button on Region, clear Select All, check
+            North and East and press OK: the other rows are left out, the Row Headings skip their numbers and the notice
+            says 6 of 10 records found. On Amount choose Number Filters…, pick is greater than, type 50 and press OK: 4 rows are left. The
+            buttons filter from code, and the line above the Sheet reads the rows shown from the document the Sheet raises.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Find and Replace">
         <p>
             <kbd>Ctrl</kbd> + <kbd>F</kbd> on a Sheet opens its find panel, and <kbd>Ctrl</kbd> + <kbd>H</kbd> opens it with

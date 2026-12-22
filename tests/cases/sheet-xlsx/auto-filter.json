@@ -4,7 +4,7 @@
   "culture": "en-US",
   "cases": [
     {
-      "name": "ADR-0733 §1: a Sheet's AutoFilter is saved as Excel writes it, its left-out rows hidden and its range a hidden name, and opens again as it was; the rows a file hides under it open filtered",
+      "name": "ADR-0733 §1 (SH-102): a Sheet's AutoFilter is saved as Excel writes it, its left-out rows hidden and its range a hidden name, and opens again as it was; the rows a file hides under it open filtered",
       "sheets": [
         "Trades"
       ],
@@ -342,7 +342,7 @@
       ]
     },
     {
-      "name": "ADR-0733 §1: an AutoFilter's numbers are invariant in the file and the Sheet's culture's in the Sheet, and Text Filters keep their text as typed",
+      "name": "ADR-0733 §1 (SH-102): an AutoFilter's numbers are invariant in the file and the Sheet's culture's in the Sheet, and Text Filters keep their text as typed",
       "culture": "de-DE",
       "sheets": [
         "Trades"
@@ -560,7 +560,7 @@
       ]
     },
     {
-      "name": "ADR-0733 §1: an AutoFilter opens with the criteria ExSheet has, Text Filters read from Excel's patterns; the rest is said, and the rows the file hides under it open filtered, those outside it hidden",
+      "name": "ADR-0733 §1 (SH-102): an AutoFilter opens with the criteria ExSheet has, Text Filters read from Excel's patterns; the rest is said, and the rows the file hides under it open filtered, those outside it hidden",
       "steps": [
         {
           "open": {
@@ -886,7 +886,7 @@
       ]
     },
     {
-      "name": "ADR-0733 §1: where a file's AutoFilter opens with no criterion ExSheet has, the rows the file hides under it stay hidden, and an AutoFilter over its header alone opens as none",
+      "name": "ADR-0733 §1 (SH-102): where a file's AutoFilter opens with no criterion ExSheet has, the rows the file hides under it stay hidden, and an AutoFilter over its header alone opens as none",
       "steps": [
         {
           "open": {

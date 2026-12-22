@@ -121,7 +121,7 @@
       ]
     },
     {
-      "name": "ADR-0733 \u00a75: a sort inside the AutoFilter's range sorts the rows it shows, and the rows it leaves out keep their places",
+      "name": "ADR-0733 \u00a75 (SH-104): a sort inside the AutoFilter's range sorts the rows it shows, and the rows it leaves out keep their places",
       "steps": [
         {
           "do": {

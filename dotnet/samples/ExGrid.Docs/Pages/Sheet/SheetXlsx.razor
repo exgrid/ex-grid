@@ -77,6 +77,14 @@
                 listing the rows it shows. A file that hides every row or every column opens with them shown, since a
                 Sheet shows at least one, and the Open Report says so.
             </li>
+            <li>
+                <b>An AutoFilter is carried</b>: its range opens as <a href="exsheet/workbook#filtering">the Sheet's
+                AutoFilter</a>, with each column's value list or Text and Number Filters, and is written again as Excel
+                writes it. A file cannot tell rows an AutoFilter hid from rows hidden by hand, so where a criterion opens,
+                the hidden rows under the header are read as left out by it, and the others as hidden. A criterion
+                ExSheet does not hold (by colour, Top 10, dynamic dates, icons) opens as none, and the Open Report says
+                so; so does a sort state the file keeps beside it.
+            </li>
         </ul>
     </DocsSection>
 

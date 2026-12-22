@@ -58,7 +58,8 @@ filter panel only draws the choices. Criteria on several columns combine with An
 
 ### 3. When rows are filtered
 
-Rows are filtered when a criterion is set (OK), cleared, or the user chooses **Reapply** (Ctrl+Alt+L).
+Rows are filtered when a criterion is set (OK), cleared, or the user chooses **Reapply** (Excel's Ctrl+Alt+L, which ExSheet does not declare: see the note of
+2026-12-22 under section 4).
 An edit does **not** filter again: a row whose value stops matching stays shown until Reapply, as in Excel.
 Setting a criterion is **no undo step**, as ADR-0731 decided for hiding; the stack is left as it was.
 

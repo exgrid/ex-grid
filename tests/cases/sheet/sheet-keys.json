@@ -1,5 +1,5 @@
 {
-  "about": "The keys ExSheet takes (ADR-0071, ADR-0050 item 14, ADR-0100, ADR-0331 §4, ADR-0731 §5), which the Keyboard page's ExSheet rows are held to (ADR-0110). `declared` are those @ex-grid/sheet declares to its grid, held to its declared keys by packages/sheet/test/sheet-keys.test.ts; `toolbar` are those the Sheet Toolbar's own listener answers: Alt released alone and F10 for the KeyTips, while the toolbar is shown, and Ctrl+F1 to hide and show it, each held to what it does by packages/sheet/test/create-sheet.test.ts. The Docs Site's KeyboardCompletenessTests reads both. Not a case for a runner: the Script Core's alone, written once for both languages.",
+  "about": "The keys ExSheet takes (ADR-0071, ADR-0050 item 14, ADR-0100, ADR-0331 §4, ADR-0731 §5, ADR-0733 §4), which the Keyboard page's ExSheet rows are held to (ADR-0110). `declared` are those @ex-grid/sheet declares to its grid, held to its declared keys by packages/sheet/test/sheet-keys.test.ts; `toolbar` are those the Sheet Toolbar's own listener answers: Alt released alone and F10 for the KeyTips, while the toolbar is shown, and Ctrl+F1 to hide and show it, each held to what it does by packages/sheet/test/create-sheet.test.ts. The Docs Site's KeyboardCompletenessTests reads both. Not a case for a runner: the Script Core's alone, written once for both languages.",
   "kind": "sheetKeys",
   "declared": [
     "Control+b", "Control+B", "Control+i", "Control+I", "Control+u", "Control+U",
@@ -11,6 +11,7 @@
     "Control+1", "Control+Shift+1",
     "Control++", "Control+Shift++", "Control+-",
     "Control+9", "Control+0", "Control+(", "Control+Shift+(",
+    "Control+Shift+L", "Control+Shift+l",
     "Control+PageUp", "Control+PageDown", "Shift+F11"
   ],
   "toolbar": ["Alt+Alt", "F10", "Control+F1"]

@@ -456,6 +456,46 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Cell Buttons">
+        <p>
+            A value cell can carry a button at its right edge, as an Excel table's header cell carries its drop-down.
+            You name the cells that carry one with the option <code>cellButton(row, column)</code>, which answers a
+            <code>GridCellButton</code> or nothing: its <code>label</code> is the button's accessible name, never empty;
+            <code>filtered</code> draws the funnel and <code>sorted</code> (<code>'ascending'</code> or
+            <code>'descending'</code>) the arrow, beside the funnel when both; otherwise it shows the ▾. Hand a new function
+            when the buttons, or what they show, change: its identity is what tells the grid to paint again.
+        </p>
+        <p>
+            The button stands in the same band as a header cell's column menu button, and the cell's text keeps out from
+            under it: a number that does not fit beside it becomes <code>####</code>, where Excel lets its drop-down cover
+            the end of the number. Copy, Find and the Cell Editor read the value, never the button.
+        </p>
+        <p>
+            A click, a tap, a click made by a script, or <kbd>Alt+↓</kbd> on the Focus's cell presses it, in place of
+            opening the column's menu there. A press moves neither the Focus nor the Selection and calls
+            <code>onCellButtonPress(press)</code> with the row as it is now, the column's name, and
+            <code>openPopover(content, label, closed?)</code>, which stands your popover under the cell in the grid's own
+            popover frame: <kbd>Escape</kbd> or a press elsewhere closes it, and the keyboard returns to the grid. A press
+            whose row left the Window, or whose order moved, is refused, and reaches <code>onRefused</code> with kind
+            <code>'cellButton'</code>, as an action's press is.
+        </p>
+        <pre class="docs-code"><code>&lt;ExGrid source={source} columns={columns}
+    cellButton={(row, column) =&gt; column === 'status'
+        ? { label: `Status: ${row.status}`, filtered: statusFilter !== undefined }
+        : undefined}
+    onCellButtonPress={press =&gt; {
+        const list = document.createElement('div');
+        // … your own list of statuses, or anything else
+        press.openPopover(list, 'Status');
+    }} /&gt;</code></pre>
+        <p>
+            The option is ExGrid for React's, and every Script Core's that draws its own grid: ExSheet's AutoFilter
+            buttons are Cell Buttons, under Blazor too, and its
+            <a href="exsheet/workbook#filtering">Filtering Example</a> shows them pressed. ExGrid's own Blazor component
+            does not take it yet: a per-cell answer there would cross the circuit per cell.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="Columns built at run time">
         <p>
             When the data's columns are not known until the program runs, as when an AI has just fetched it or a saved

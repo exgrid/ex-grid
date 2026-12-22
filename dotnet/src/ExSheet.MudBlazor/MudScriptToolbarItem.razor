@@ -34,8 +34,17 @@
             break;
         case ToolbarItemKind.Split:
             <span class="mud-ex-sheet-toolbar-split" role="group" aria-label="@View.Name">
-                <MudIconButton Icon="@MudToolbarIcons.IconOf(View.Icon)" Size="Size.Small" Disabled="!View.Enabled" title="@Title"
-                               aria-label="@View.Name" Style="@SwatchStyle" Class="mud-ex-sheet-toolbar-face" data-ex-sheet-press="invoke" />
+                @if (MudToolbarIcons.IconOf(View.Icon) is { } face)
+                {
+                    <MudIconButton Icon="@face" Size="Size.Small" Disabled="!View.Enabled" title="@Title"
+                                   aria-label="@View.Name" Style="@SwatchStyle" Class="mud-ex-sheet-toolbar-face" data-ex-sheet-press="invoke" />
+                }
+                else
+                {
+                    @* A face with no picture, as Filter's, shows its words, as the built-in Chrome's does. *@
+                    <MudButton Variant="Variant.Text" Size="Size.Small" Disabled="!View.Enabled" title="@Title" aria-label="@View.Name"
+                               Class="mud-ex-sheet-toolbar-face" data-ex-sheet-press="invoke">@(View.Text ?? View.Name)</MudButton>
+                }
                 <MudIconButton Icon="@Icons.Material.Filled.ArrowDropDown" Size="Size.Small" Disabled="!View.Enabled"
                                aria-label="@(View.MoreName ?? View.Name)" aria-haspopup="menu" Class="mud-ex-sheet-toolbar-arrow"
                                data-ex-sheet-press="list" />

@@ -106,6 +106,10 @@ Framework Adapter, Blazor's included. **ExGrid's own Blazor component does not t
 answer there would cross the circuit per cell or ride on each row, and no Blazor Consumer of ExGrid has
 asked for one. That is Later, by an ADR of its own.
 
+*Note, 2026-12-22, settled while writing the Docs Site:* the site's Examples run a Blazor component first, so
+ExGrid's Columns page says the seam with the React code that declares it, and its live Example is ExSheet's
+Filtering Example, whose header buttons are Cell Buttons under every Framework Adapter.
+
 ## Questions to Excel (ADR-0208)
 
 - Whether a press on a header cell's drop-down moves the active cell to that cell.

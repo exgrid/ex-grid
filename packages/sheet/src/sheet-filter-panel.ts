@@ -125,8 +125,11 @@ export class SheetFilterPanel {
         else this.#buildValueList();
         const actions = this.#doc.createElement('div');
         actions.className = 'ex-popover-actions';
-        const ok = this.#button(this.#words.filterPanel('ok'), () => { this.#apply(); });
+        // OK submits the form, so Enter in a field is OK too; the submit applies, and a click of its own would apply
+        // first and leave the browser submitting a form already taken away.
+        const ok = this.#doc.createElement('button');
         ok.type = 'submit';
+        ok.textContent = this.#words.filterPanel('ok');
         const cancel = this.#button(this.#words.filterPanel('cancel'), () => { this.#hooks.cancel(); });
         actions.append(ok, cancel);
         this.#form.append(this.#refusal, actions);
@@ -242,6 +245,7 @@ export class SheetFilterPanel {
                 operator.append(option);
             }
             const operand = doc.createElement('input');
+            operand.type = 'text';
             operand.setAttribute('aria-label', this.#words.filterPanel(at === 0 ? 'firstValue' : 'secondValue'));
             operand.value = held[at]?.operand ?? ''; // oxlint-disable-line -- a condition the criterion does not hold opens with nothing typed
             operand.addEventListener('input', () => { this.#refusal.textContent = ''; });
