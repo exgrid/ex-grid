@@ -17,7 +17,7 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 
 | Package | Product | Line | Branch | Lines |
 |---|---|---|---|---|
-| `packages/core` | ExGrid | 95.1% | 86.7% | 16862 |
+| `packages/core` | ExGrid | 95.2% | 86.7% | 16862 |
 | `packages/react` | ExGrid | 88.8% | 83.6% | 198 |
 | `packages/mantine` | ExGrid | 83.5% | 73.7% | 97 |
 | `packages/mui` | ExGrid | 85.8% | 75.7% | 106 |
@@ -54,18 +54,18 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 
 |||
 |:---|:---|
-| Generated on: | 12/22/2026 - 03:53:31 |
+| Generated on: | 12/22/2026 - 07:42:05 |
 | Parser: | MultiReport (44x Cobertura) |
 | Assemblies: | 16 |
 | Classes: | 1190 |
 | Files: | 522 |
-| **Line coverage:** | 86.5% (64493 of 74529) |
-| Covered lines: | 64493 |
-| Uncovered lines: | 10036 |
+| **Line coverage:** | 86.5% (64494 of 74529) |
+| Covered lines: | 64494 |
+| Uncovered lines: | 10035 |
 | Coverable lines: | 74529 |
 | Total lines: | 111855 |
-| **Branch coverage:** | 82.1% (38093 of 46389) |
-| Covered branches: | 38093 |
+| **Branch coverage:** | 82.1% (38094 of 46389) |
+| Covered branches: | 38094 |
 | Total branches: | 46389 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
@@ -568,7 +568,7 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExGrid.Data**|**96.2%**|**92.6%**|
+|**ExGrid.Data**|**96.2%**|**92.7%**|
 |ExGrid.Cultures.ConventionsName|100%|75%|
 |ExGrid.Cultures.CulturesWithConventions|98.3%|97%|
 |ExGrid.Cultures.CulturesWithConventions.Carried|100%||
@@ -677,7 +677,7 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExGrid.Data.Storage.DoubleColumnWriter|100%||
 |ExGrid.Data.Storage.DoubleData|100%||
 |ExGrid.Data.Storage.DoubleObjectColumn<T>|100%|100%|
-|ExGrid.Data.Storage.FixedCodes|93.5%|75%|
+|ExGrid.Data.Storage.FixedCodes|96.7%|87.5%|
 |ExGrid.Data.Storage.Gather|98.8%|96.1%|
 |ExGrid.Data.Storage.Int32ObjectColumn<T>|82.3%|100%|
 |ExGrid.Data.Storage.IntegerColumnWriter|100%||
