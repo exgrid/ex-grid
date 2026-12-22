@@ -85,7 +85,8 @@ block on `main` before it uses the first number.
 | 0700–0709 | `claude/project-thread-4ah6ep` | Touch for 0.6.0: the touch path is the Script Core's, every Chrome (Built-in, MudBlazor, Mantine, MUI) carries it, and 0.6.0 ships all three products whole (ADR-0700, decided with the user 2026-12-18). Reserved in the branch's own pull request: a session cannot push to `main` |
 | 0710–0719 | `claude/project-thread-va16w8` | The bundled source groups its rows and the grid draws a row's toggle (ADR-0710, asked for by the user 2026-12-22), and an open group's row is held under the header (ADR-0711). Reserved in the branch's own pull request: a session cannot push to `main` |
 | 0720–0729 | `claude/project-thread-hpqv1f` | An AI hands the family its data and its instructions as JSON, by value or by name, and changes what it drew (ADR-0720, asked for by the user 2026-12-22). Reserved in the branch's own pull request: a session cannot push to `main` |
-| 0730–0749 | other threads of the same project | Reserved by the project's coordinator on 2026-12-22 (ExSheet's Later rows, 0730–0739; .NET 11, 0740–0749); those branches write their own rows |
+| 0730–0739 | `claude/project-thread-rzf89q` | ExSheet's remaining Later rows, one pull request each: a Sheet's Frozen Panes first (ADR-0730). Given by the project's coordinator on 2026-12-22, with 0710–0729 and 0740–0749 to other threads of the same project, which write their own rows. Reserved in the branch's own pull request: a session cannot push to `main` |
+| 0740–0749 | other threads of the same project | Reserved by the project's coordinator on 2026-12-22 (.NET 11); that branch writes its own row |
 | 0750– | free | reserve a block of ten |
 
 ## ExSheet tickets (`docs/specs/exsheet/issues/`)
@@ -132,4 +133,5 @@ reserved here.
 | 8 | `claude/exsheet-cell-format` | Font, Fill and Borders (ADR-0071, numbered 0063 before) |
 | 9 | `claude/excel-formulas-management-4clj80` | a Linked Table's key of several columns (ADR-0058, amended 2026-10-03) |
 | 10 | `claude/project-thread-hpiagg` | a Sheet's protection and a Cell Format's Locked (ADR-0650) |
-| 11– | free | reserve one at a time |
+| 11 | `claude/project-thread-rzf89q` | a Sheet's Frozen Panes (ADR-0730) |
+| 12– | free | reserve one at a time |

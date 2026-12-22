@@ -1,1 +1,8 @@
 #nullable enable
+ExSheet.Components.ExSheet.FreezePanesAsync(int rows, int columns, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
+*REMOVED*ExSheet.Components.ExSheet.PinnedColumnCount.get -> int
+ExSheet.Components.ExSheet.PinnedColumnCount.get -> int?
+ExSheet.Components.ExSheet.PinnedRowCount.get -> int?
+ExSheet.Components.ExSheet.PinnedRowCount.set -> void
+ExSheet.FreezePanesItem
+ExSheet.FreezePanesItem.FreezePanesItem() -> void

@@ -625,6 +625,8 @@ export class Sheet {
     }[];
     // @internal
     formulaShownAt(address: CellAddress): Node_2 | undefined;
+    get frozenColumns(): number;
+    get frozenRows(): number;
     getAlignment(address: CellAddress): HorizontalAlignment;
     getBorders(address: CellAddress): CellBorders;
     getCellFormat(address: CellAddress): CellFormat;
@@ -741,6 +743,8 @@ export class Sheet {
     setEntries(entries: Iterable<EntryOfCell>): SheetChange;
     // @internal
     setEntry(address: CellAddress, entry: Entry | undefined): SheetChange;
+    // @internal
+    setFrozen(rows: number, columns: number): boolean;
     // @internal
     setName(name: string): void;
     // @internal
@@ -867,8 +871,10 @@ export class SheetDocument {
     readonly columns: readonly SheetDocumentAxisFormat[];
     readonly columnWidths: readonly SheetDocumentColumnWidth[];
     readonly culture: string;
-    static readonly currentVersion = 10;
+    static readonly currentVersion = 11;
     static fromJson(text: string): SheetDocument;
+    readonly frozenColumns: number;
+    readonly frozenRows: number;
     readonly isProtected: boolean;
     readonly linkedTables: readonly SheetDocumentTable[];
     readonly name: string;
@@ -944,6 +950,8 @@ export class SheetDocumentError extends Error {
 export interface SheetDocumentLayout {
     readonly columns?: readonly SheetDocumentAxisFormat[];
     readonly columnWidths?: readonly SheetDocumentColumnWidth[];
+    readonly frozenColumns?: number;
+    readonly frozenRows?: number;
     readonly isProtected?: boolean;
     readonly rows?: readonly SheetDocumentAxisFormat[];
 }
@@ -1115,6 +1123,7 @@ export class Workbook {
     find(name: string): Sheet | undefined;
     // @internal
     forgetChanges(): void;
+    freezePanes(sheet: string, rows: number, columns: number): boolean;
     get hasVolatileFormulas(): boolean;
     // @internal
     indexOf(sheet: Sheet): number;

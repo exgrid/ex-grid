@@ -108,7 +108,7 @@
             (<a href="exgrid/editing#editing-by-touch">Editing by touch</a>).
         </p>
         <ul>
-            <li><code>PinnedColumnCount</code> freezes leading columns.</li>
+            <li>Each Sheet shows its own <a href="exsheet/workbook#frozen-panes">Frozen Panes</a>, which the user sets with Freeze Panes and a document records. <code>PinnedRowCount</code> and <code>PinnedColumnCount</code> (<code>pinnedRowCount</code>, <code>pinnedColumnCount</code>) fix the panes for every Sheet instead.</li>
             <li><code>ShowRowHeadings</code>, <code>ShowColumnHeadings</code> and <code>ShowFormulaBar</code> hide the Headings or the Formula Bar; the cells are still addressed A1.</li>
             <li>For a screen reader the Column Headings are the table's row 1, so the grid numbers a Sheet row as its number plus one, near the top and far down: A1 is in row 2. With <code>ShowColumnHeadings</code> off, the two numbers agree.</li>
             <li>Name the Sheet with <code>AriaLabel</code> (<code>ariaLabel</code> in React): a screen reader is given the name as the keyboard arrives, and without it the Sheet is called "Grid", as an unnamed grid is.</li>
@@ -214,7 +214,7 @@
         <DocsExample Builtin="typeof(ScriptCoreSheet)" Mud="typeof(ScriptCoreSheetMud)" Files="@(["Examples/Sheet/Expenses.cs"])" />
         <p>
             It carries <code>Document</code>, <code>Workbook</code> and their events, <code>SheetsChanged</code>,
-            <code>Culture</code>, <code>PinnedColumnCount</code>, <code>RowHeight</code>, the sizes, the Headings,
+            <code>Culture</code>, <code>PinnedRowCount</code>, <code>PinnedColumnCount</code>, <code>FreezePanesAsync</code>, <code>RowHeight</code>, the sizes, the Headings,
             the Formula Bar, the Sheet Tabs, <code>ShowToolbar</code> with Excel's default row, the status-bar
             figures' <code>SummaryFigures</code>, <code>ShowSelectionSummary</code> and <code>SummaryFiguresChanged</code>,
             <code>SelectionChanged</code>, <code>AllowCopyWithHeaders</code>, <code>EditingChanged</code> and

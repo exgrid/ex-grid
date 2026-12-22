@@ -56,7 +56,10 @@ public enum NotCarriedKind
     /// <summary>Columns that are hidden: they open shown.</summary>
     HiddenColumns,
 
-    /// <summary>Panes frozen in the Sheet's view.</summary>
+    /// <summary>
+    /// Panes not carried as they were: split and not frozen (<c>split</c>), or frozen from below row 1 or right of column A
+    /// (<c>scrolled</c>). Frozen panes themselves are carried (ADR-0730).
+    /// </summary>
     FrozenPanes,
 
     /// <summary>Merged cells: each cell is carried on its own.</summary>

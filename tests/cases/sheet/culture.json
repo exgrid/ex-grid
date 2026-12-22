@@ -6,7 +6,7 @@
     {
       "name": "ADR-0048 (SH-11): 1,234.5 under en-US is recorded as the number, not as the text typed",
       "steps": [
-        {"enter": {"A1": "1,234.5"}, "expect": {"entries": {"A1": {"constant": 1234.5}}, "entryTexts": {"A1": "1234.5"}, "documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":1234.5,\"format\":\"#,##0.00\"}]}"}}
+        {"enter": {"A1": "1,234.5"}, "expect": {"entries": {"A1": {"constant": 1234.5}}, "entryTexts": {"A1": "1234.5"}, "documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":1234.5,\"format\":\"#,##0.00\"}]}"}}
       ]
     },
     {
@@ -53,7 +53,7 @@
       "culture": "en-US",
       "steps": [
         {"enter": {"A1": "=1234.5"}},
-        {"setNumberFormat": {"A1": "$#,##0.00_);[Red]($#,##0.00)"}, "expect": {"displays": {"A1": {"width": null, "text": "$1,234.50 ", "cannotShow": false, "alignment": "right", "colour": null, "isNumber": true}}, "numberFormats": {"A1": "$#,##0.00_);[Red]($#,##0.00)"}, "documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=1234.5\",\"format\":\"$#,##0.00_);[Red]($#,##0.00)\"}]}"}}
+        {"setNumberFormat": {"A1": "$#,##0.00_);[Red]($#,##0.00)"}, "expect": {"displays": {"A1": {"width": null, "text": "$1,234.50 ", "cannotShow": false, "alignment": "right", "colour": null, "isNumber": true}}, "numberFormats": {"A1": "$#,##0.00_);[Red]($#,##0.00)"}, "documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=1234.5\",\"format\":\"$#,##0.00_);[Red]($#,##0.00)\"}]}"}}
       ]
     },
     {
@@ -61,7 +61,7 @@
       "culture": "en-US",
       "steps": [
         {"enter": {"A1": "=-1234.5"}},
-        {"setNumberFormat": {"A1": "$#,##0.00_);[Red]($#,##0.00)"}, "expect": {"displays": {"A1": {"width": null, "text": "($1,234.50)", "cannotShow": false, "alignment": "right", "colour": "red", "isNumber": true}}, "numberFormats": {"A1": "$#,##0.00_);[Red]($#,##0.00)"}, "documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=-1234.5\",\"format\":\"$#,##0.00_);[Red]($#,##0.00)\"}]}"}}
+        {"setNumberFormat": {"A1": "$#,##0.00_);[Red]($#,##0.00)"}, "expect": {"displays": {"A1": {"width": null, "text": "($1,234.50)", "cannotShow": false, "alignment": "right", "colour": "red", "isNumber": true}}, "numberFormats": {"A1": "$#,##0.00_);[Red]($#,##0.00)"}, "documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=-1234.5\",\"format\":\"$#,##0.00_);[Red]($#,##0.00)\"}]}"}}
       ]
     },
     {
@@ -69,7 +69,7 @@
       "culture": "en-GB",
       "steps": [
         {"enter": {"A1": "=1234.5"}},
-        {"setNumberFormat": {"A1": "$#,##0.00_);[Red]($#,##0.00)"}, "expect": {"displays": {"A1": {"width": null, "text": "£1,234.50", "cannotShow": false, "alignment": "right", "colour": null, "isNumber": true}}, "numberFormats": {"A1": "$#,##0.00_);[Red]($#,##0.00)"}, "documentJson": "{\"version\":10,\"culture\":\"en-GB\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=1234.5\",\"format\":\"$#,##0.00_);[Red]($#,##0.00)\"}]}"}}
+        {"setNumberFormat": {"A1": "$#,##0.00_);[Red]($#,##0.00)"}, "expect": {"displays": {"A1": {"width": null, "text": "£1,234.50", "cannotShow": false, "alignment": "right", "colour": null, "isNumber": true}}, "numberFormats": {"A1": "$#,##0.00_);[Red]($#,##0.00)"}, "documentJson": "{\"version\":11,\"culture\":\"en-GB\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=1234.5\",\"format\":\"$#,##0.00_);[Red]($#,##0.00)\"}]}"}}
       ]
     },
     {
@@ -77,7 +77,7 @@
       "culture": "en-GB",
       "steps": [
         {"enter": {"A1": "=-1234.5"}},
-        {"setNumberFormat": {"A1": "$#,##0.00_);[Red]($#,##0.00)"}, "expect": {"displays": {"A1": {"width": null, "text": "-£1,234.50", "cannotShow": false, "alignment": "right", "colour": "red", "isNumber": true}}, "numberFormats": {"A1": "$#,##0.00_);[Red]($#,##0.00)"}, "documentJson": "{\"version\":10,\"culture\":\"en-GB\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=-1234.5\",\"format\":\"$#,##0.00_);[Red]($#,##0.00)\"}]}"}}
+        {"setNumberFormat": {"A1": "$#,##0.00_);[Red]($#,##0.00)"}, "expect": {"displays": {"A1": {"width": null, "text": "-£1,234.50", "cannotShow": false, "alignment": "right", "colour": "red", "isNumber": true}}, "numberFormats": {"A1": "$#,##0.00_);[Red]($#,##0.00)"}, "documentJson": "{\"version\":11,\"culture\":\"en-GB\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=-1234.5\",\"format\":\"$#,##0.00_);[Red]($#,##0.00)\"}]}"}}
       ]
     },
     {
@@ -85,7 +85,7 @@
       "culture": "ja-JP",
       "steps": [
         {"enter": {"A1": "=1234.5"}},
-        {"setNumberFormat": {"A1": "$#,##0_);[Red]($#,##0)"}, "expect": {"displays": {"A1": {"width": null, "text": "¥1,235", "cannotShow": false, "alignment": "right", "colour": null, "isNumber": true}}, "numberFormats": {"A1": "$#,##0_);[Red]($#,##0)"}, "documentJson": "{\"version\":10,\"culture\":\"ja-JP\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=1234.5\",\"format\":\"$#,##0_);[Red]($#,##0)\"}]}"}}
+        {"setNumberFormat": {"A1": "$#,##0_);[Red]($#,##0)"}, "expect": {"displays": {"A1": {"width": null, "text": "¥1,235", "cannotShow": false, "alignment": "right", "colour": null, "isNumber": true}}, "numberFormats": {"A1": "$#,##0_);[Red]($#,##0)"}, "documentJson": "{\"version\":11,\"culture\":\"ja-JP\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=1234.5\",\"format\":\"$#,##0_);[Red]($#,##0)\"}]}"}}
       ]
     },
     {
@@ -93,7 +93,7 @@
       "culture": "ja-JP",
       "steps": [
         {"enter": {"A1": "=-1234.5"}},
-        {"setNumberFormat": {"A1": "$#,##0_);[Red]($#,##0)"}, "expect": {"displays": {"A1": {"width": null, "text": "-¥1,235", "cannotShow": false, "alignment": "right", "colour": "red", "isNumber": true}}, "numberFormats": {"A1": "$#,##0_);[Red]($#,##0)"}, "documentJson": "{\"version\":10,\"culture\":\"ja-JP\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=-1234.5\",\"format\":\"$#,##0_);[Red]($#,##0)\"}]}"}}
+        {"setNumberFormat": {"A1": "$#,##0_);[Red]($#,##0)"}, "expect": {"displays": {"A1": {"width": null, "text": "-¥1,235", "cannotShow": false, "alignment": "right", "colour": "red", "isNumber": true}}, "numberFormats": {"A1": "$#,##0_);[Red]($#,##0)"}, "documentJson": "{\"version\":11,\"culture\":\"ja-JP\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=-1234.5\",\"format\":\"$#,##0_);[Red]($#,##0)\"}]}"}}
       ]
     },
     {
@@ -101,7 +101,7 @@
       "culture": "en-GB",
       "steps": [
         {"enter": {"A1": "=46027+545/1440"}},
-        {"setNumberFormat": {"A1": "d-mmm-yy"}, "expect": {"texts": {"A1": "05-Jan-26"}, "numberFormats": {"A1": "d-mmm-yy"}, "documentJson": "{\"version\":10,\"culture\":\"en-GB\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=46027\\u002B545/1440\",\"format\":\"d-mmm-yy\"}]}"}}
+        {"setNumberFormat": {"A1": "d-mmm-yy"}, "expect": {"texts": {"A1": "05-Jan-26"}, "numberFormats": {"A1": "d-mmm-yy"}, "documentJson": "{\"version\":11,\"culture\":\"en-GB\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=46027\\u002B545/1440\",\"format\":\"d-mmm-yy\"}]}"}}
       ]
     },
     {
@@ -109,7 +109,7 @@
       "culture": "en-US",
       "steps": [
         {"enter": {"A1": "=46027+545/1440"}},
-        {"setNumberFormat": {"A1": "d-mmm-yy"}, "expect": {"texts": {"A1": "5-Jan-26"}, "numberFormats": {"A1": "d-mmm-yy"}, "documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=46027\\u002B545/1440\",\"format\":\"d-mmm-yy\"}]}"}}
+        {"setNumberFormat": {"A1": "d-mmm-yy"}, "expect": {"texts": {"A1": "5-Jan-26"}, "numberFormats": {"A1": "d-mmm-yy"}, "documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=46027\\u002B545/1440\",\"format\":\"d-mmm-yy\"}]}"}}
       ]
     },
     {
@@ -117,7 +117,7 @@
       "culture": "ja-JP",
       "steps": [
         {"enter": {"A1": "=46027+545/1440"}},
-        {"setNumberFormat": {"A1": "d-mmm-yy"}, "expect": {"texts": {"A1": "05-1-26"}, "numberFormats": {"A1": "d-mmm-yy"}, "documentJson": "{\"version\":10,\"culture\":\"ja-JP\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=46027\\u002B545/1440\",\"format\":\"d-mmm-yy\"}]}"}}
+        {"setNumberFormat": {"A1": "d-mmm-yy"}, "expect": {"texts": {"A1": "05-1-26"}, "numberFormats": {"A1": "d-mmm-yy"}, "documentJson": "{\"version\":11,\"culture\":\"ja-JP\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=46027\\u002B545/1440\",\"format\":\"d-mmm-yy\"}]}"}}
       ]
     },
     {
@@ -125,7 +125,7 @@
       "culture": "en-GB",
       "steps": [
         {"enter": {"A1": "=46027+545/1440"}},
-        {"setNumberFormat": {"A1": "h:mm"}, "expect": {"texts": {"A1": "09:05"}, "numberFormats": {"A1": "h:mm"}, "documentJson": "{\"version\":10,\"culture\":\"en-GB\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=46027\\u002B545/1440\",\"format\":\"h:mm\"}]}"}}
+        {"setNumberFormat": {"A1": "h:mm"}, "expect": {"texts": {"A1": "09:05"}, "numberFormats": {"A1": "h:mm"}, "documentJson": "{\"version\":11,\"culture\":\"en-GB\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=46027\\u002B545/1440\",\"format\":\"h:mm\"}]}"}}
       ]
     },
     {
@@ -133,7 +133,7 @@
       "culture": "en-US",
       "steps": [
         {"enter": {"A1": "=46027+545/1440"}},
-        {"setNumberFormat": {"A1": "h:mm"}, "expect": {"texts": {"A1": "9:05"}, "numberFormats": {"A1": "h:mm"}, "documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=46027\\u002B545/1440\",\"format\":\"h:mm\"}]}"}}
+        {"setNumberFormat": {"A1": "h:mm"}, "expect": {"texts": {"A1": "9:05"}, "numberFormats": {"A1": "h:mm"}, "documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=46027\\u002B545/1440\",\"format\":\"h:mm\"}]}"}}
       ]
     },
     {
@@ -141,7 +141,7 @@
       "culture": "ja-JP",
       "steps": [
         {"enter": {"A1": "=46027+545/1440"}},
-        {"setNumberFormat": {"A1": "h:mm"}, "expect": {"texts": {"A1": "9:05"}, "numberFormats": {"A1": "h:mm"}, "documentJson": "{\"version\":10,\"culture\":\"ja-JP\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=46027\\u002B545/1440\",\"format\":\"h:mm\"}]}"}}
+        {"setNumberFormat": {"A1": "h:mm"}, "expect": {"texts": {"A1": "9:05"}, "numberFormats": {"A1": "h:mm"}, "documentJson": "{\"version\":11,\"culture\":\"ja-JP\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=46027\\u002B545/1440\",\"format\":\"h:mm\"}]}"}}
       ]
     },
     {
@@ -149,7 +149,7 @@
       "culture": "en-US",
       "steps": [
         {"enter": {"A1": "=46027+545/1440"}},
-        {"setNumberFormat": {"A1": "h:mm AM/PM"}, "expect": {"texts": {"A1": "9:05 AM"}, "numberFormats": {"A1": "h:mm AM/PM"}, "documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=46027\\u002B545/1440\",\"format\":\"h:mm AM/PM\"}]}"}}
+        {"setNumberFormat": {"A1": "h:mm AM/PM"}, "expect": {"texts": {"A1": "9:05 AM"}, "numberFormats": {"A1": "h:mm AM/PM"}, "documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=46027\\u002B545/1440\",\"format\":\"h:mm AM/PM\"}]}"}}
       ]
     },
     {
@@ -365,14 +365,14 @@
     {
       "name": "ADR-0048 (SH-11): the same Sheet under en-US, whose readings the document opened under de-DE keeps",
       "steps": [
-        {"enter": {"A1": "1,234.5", "A2": "9/26/2026", "A3": "=A1*2", "A4": "=\"1,5\"+1"}, "expect": {"values": {"A4": {"error": "#VALUE!"}}, "displays": {"A1": {"width": null, "text": "1,234.50", "cannotShow": false, "alignment": "right", "colour": null, "isNumber": true}, "A2": {"width": null, "text": "9/26/2026", "cannotShow": false, "alignment": "right", "colour": null, "isNumber": true}, "A3": {"width": null, "text": "2,469.00", "cannotShow": false, "alignment": "right", "colour": null, "isNumber": true}, "A4": {"width": null, "text": "#VALUE!", "cannotShow": false, "alignment": "center", "colour": null, "isNumber": false}}, "documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":1234.5,\"format\":\"#,##0.00\"},{\"at\":\"A2\",\"number\":46291,\"format\":\"m/d/yyyy\"},{\"at\":\"A3\",\"formula\":\"=A1*2\",\"format\":\"#,##0.00\"},{\"at\":\"A4\",\"formula\":\"=\\u00221,5\\u0022\\u002B1\"}]}"}}
+        {"enter": {"A1": "1,234.5", "A2": "9/26/2026", "A3": "=A1*2", "A4": "=\"1,5\"+1"}, "expect": {"values": {"A4": {"error": "#VALUE!"}}, "displays": {"A1": {"width": null, "text": "1,234.50", "cannotShow": false, "alignment": "right", "colour": null, "isNumber": true}, "A2": {"width": null, "text": "9/26/2026", "cannotShow": false, "alignment": "right", "colour": null, "isNumber": true}, "A3": {"width": null, "text": "2,469.00", "cannotShow": false, "alignment": "right", "colour": null, "isNumber": true}, "A4": {"width": null, "text": "#VALUE!", "cannotShow": false, "alignment": "center", "colour": null, "isNumber": false}}, "documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":1234.5,\"format\":\"#,##0.00\"},{\"at\":\"A2\",\"number\":46291,\"format\":\"m/d/yyyy\"},{\"at\":\"A3\",\"formula\":\"=A1*2\",\"format\":\"#,##0.00\"},{\"at\":\"A4\",\"formula\":\"=\\u00221,5\\u0022\\u002B1\"}]}"}}
       ]
     },
     {
       "name": "ADR-0048: the culture is recorded in the document, because it is part of what the Entries meant",
       "culture": "de-DE",
       "steps": [
-        {"enter": {"A1": "1,5"}, "expect": {"documentJson": "{\"version\":10,\"culture\":\"de-DE\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":1.5}]}"}},
+        {"enter": {"A1": "1,5"}, "expect": {"documentJson": "{\"version\":11,\"culture\":\"de-DE\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":1.5}]}"}},
         {"reopen": "json", "expect": {"values": {"A1": 1.5}, "texts": {"A1": "1,5"}}}
       ]
     },

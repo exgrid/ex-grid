@@ -14,7 +14,7 @@
       "name": "ADR-0125: a spill is not recorded in a Sheet Document, and reopening lays it out again",
       "steps": [
         {"enterAll": {"A1": "1", "A2": "2"}},
-        {"enter": {"C1": "=A1:A2"}, "expect": {"documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":1},{\"at\":\"C1\",\"formula\":\"=A1:A2\"},{\"at\":\"A2\",\"number\":2}]}"}},
+        {"enter": {"C1": "=A1:A2"}, "expect": {"documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":1},{\"at\":\"C1\",\"formula\":\"=A1:A2\"},{\"at\":\"A2\",\"number\":2}]}"}},
         {"reopen": "json", "expect": {"values": {"C2": 2}, "spilledFrom": {"C2": "C1"}}}
       ]
     },
