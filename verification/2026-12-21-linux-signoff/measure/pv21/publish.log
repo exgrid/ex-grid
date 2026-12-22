@@ -1,0 +1,31 @@
+dotnet 11.0.100-rc.1.26425.128 (nix-managed)
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/samples/ExGrid.DemoHost/ExGrid.DemoHost.csproj]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/samples/ExChart.Showcases/ExChart.Showcases.csproj]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExChart.MudBlazor/ExChart.MudBlazor.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data/ExGrid.Data.csproj::TargetFramework=net10.0]
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExSheet.Engine -> /home/claude/ex-grid/dotnet/src/ExSheet.Engine/bin/Release/net10.0/ExSheet.Engine.dll
+  ExChart.Engine -> /home/claude/ex-grid/dotnet/src/ExChart.Engine/bin/Release/net10.0/ExChart.Engine.dll
+  ExPivot.Engine -> /home/claude/ex-grid/dotnet/src/ExPivot.Engine/bin/Release/net10.0/ExPivot.Engine.dll
+  ExGrid.Data.Arrow -> /home/claude/ex-grid/dotnet/src/ExGrid.Data.Arrow/bin/Release/net10.0/ExGrid.Data.Arrow.dll
+  ExGrid.Data.Xlsx -> /home/claude/ex-grid/dotnet/src/ExGrid.Data.Xlsx/bin/Release/net10.0/ExGrid.Data.Xlsx.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Release/net10.0/ExGrid.dll
+  ExSheet.Xlsx -> /home/claude/ex-grid/dotnet/src/ExSheet.Xlsx/bin/Release/net10.0/ExSheet.Xlsx.dll
+  ExSheet -> /home/claude/ex-grid/dotnet/src/ExSheet/bin/Release/net10.0/ExSheet.dll
+  ExPivot -> /home/claude/ex-grid/dotnet/src/ExPivot/bin/Release/net10.0/ExPivot.dll
+  ExGrid.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExGrid.MudBlazor/bin/Release/net10.0/ExGrid.MudBlazor.dll
+  ExChart -> /home/claude/ex-grid/dotnet/src/ExChart/bin/Release/net10.0/ExChart.dll
+  ExPivot.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExPivot.MudBlazor/bin/Release/net10.0/ExPivot.MudBlazor.dll
+  ExBoard -> /home/claude/ex-grid/dotnet/src/ExBoard/bin/Release/net10.0/ExBoard.dll
+  ExChart.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExChart.MudBlazor/bin/Release/net10.0/ExChart.MudBlazor.dll
+  ExSheet.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExSheet.MudBlazor/bin/Release/net10.0/ExSheet.MudBlazor.dll
+  ExChart.Showcases -> /home/claude/ex-grid/dotnet/samples/ExChart.Showcases/bin/Release/net10.0/ExChart.Showcases.dll
+  ExGrid.DemoPages -> /home/claude/ex-grid/dotnet/samples/ExGrid.DemoPages/bin/Release/net10.0/ExGrid.DemoPages.dll
+  ExGrid.DemoHost -> /home/claude/ex-grid/dotnet/samples/ExGrid.DemoHost/bin/Release/net10.0/ExGrid.DemoHost.dll
+  ExGrid.DemoHost (Blazor output) -> /home/claude/ex-grid/dotnet/samples/ExGrid.DemoHost/bin/Release/net10.0/wwwroot
+  Optimizing assemblies for size may change the behavior of the app. Be sure to test after publishing. See: https://aka.ms/dotnet-illink
+  Optimizing assemblies for size. This process might take a while.
+  Publishing without optimizations. Although it's optional for Blazor, we strongly recommend using `wasm-tools` workload! You can install it by running `dotnet workload install wasm-tools` from the command line.
+  ExGrid.DemoHost -> /tmp/signoff/m-x060/hosts/wasm/

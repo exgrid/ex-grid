@@ -1,0 +1,26 @@
+dotnet 11.0.100-rc.1.26425.128 (nix-managed)
+  Determining projects to restore...
+/tmp/signoff/old/spikes/render-bench/Bench.Live/Bench.Live.csproj : warning NU1903: Package 'Microsoft.Extensions.Validation' 10.0.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-rqwp-67g9-2w53 [/tmp/signoff/old/spikes/render-bench/Bench.Client/Bench.Client.csproj]
+/tmp/signoff/old/spikes/render-bench/Bench.Client/Bench.Client.csproj : warning NU1903: Package 'Microsoft.Extensions.Validation' 10.0.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-rqwp-67g9-2w53
+  Restored /tmp/signoff/old/spikes/render-bench/Bench.Live/Bench.Live.csproj (in 30 ms).
+  Restored /tmp/signoff/old/spikes/render-bench/Bench.Client/Bench.Client.csproj (in 31 ms).
+  6 of 8 projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/tmp/signoff/old/spikes/render-bench/Bench.Client/Bench.Client.csproj]
+/tmp/signoff/old/spikes/render-bench/Bench.Client/Bench.Client.csproj : warning NU1903: Package 'Microsoft.Extensions.Validation' 10.0.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-rqwp-67g9-2w53
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/tmp/signoff/old/spikes/render-bench/Bench.Live/Bench.Live.csproj]
+/tmp/signoff/old/spikes/render-bench/Bench.Live/Bench.Live.csproj : warning NU1903: Package 'Microsoft.Extensions.Validation' 10.0.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-rqwp-67g9-2w53
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/tmp/signoff/old/dotnet/src/ExGrid.Data/ExGrid.Data.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/tmp/signoff/old/dotnet/src/ExSheet.Engine/ExSheet.Engine.csproj::TargetFramework=net10.0]
+  ExGrid.Data -> /tmp/signoff/old/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExSheet.Engine -> /tmp/signoff/old/dotnet/src/ExSheet.Engine/bin/Release/net10.0/ExSheet.Engine.dll
+  ExPivot.Engine -> /tmp/signoff/old/dotnet/src/ExPivot.Engine/bin/Release/net10.0/ExPivot.Engine.dll
+  ExGrid -> /tmp/signoff/old/dotnet/src/ExGrid/bin/Release/net10.0/ExGrid.dll
+  ExPivot -> /tmp/signoff/old/dotnet/src/ExPivot/bin/Release/net10.0/ExPivot.dll
+  ExSheet -> /tmp/signoff/old/dotnet/src/ExSheet/bin/Release/net10.0/ExSheet.dll
+  Bench.Live -> /tmp/signoff/old/spikes/render-bench/Bench.Live/bin/Release/net10.0/Bench.Live.dll
+  Bench.Client -> /tmp/signoff/old/spikes/render-bench/Bench.Client/bin/Release/net10.0/Bench.Client.dll
+  Bench.Client (Blazor output) -> /tmp/signoff/old/spikes/render-bench/Bench.Client/bin/Release/net10.0/wwwroot
+  Optimizing assemblies for size may change the behavior of the app. Be sure to test after publishing. See: https://aka.ms/dotnet-illink
+  Optimizing assemblies for size. This process might take a while.
+  Publishing without optimizations. Although it's optional for Blazor, we strongly recommend using `wasm-tools` workload! You can install it by running `dotnet workload install wasm-tools` from the command line.
+  Bench.Client -> /tmp/signoff/m-old/bench-client/

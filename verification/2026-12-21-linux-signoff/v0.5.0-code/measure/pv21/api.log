@@ -1,0 +1,41 @@
+dotnet 11.0.100-rc.1.26425.128 (nix-managed)
+info: ExGrid.DemoApi.TradeStore[0]
+      Generating 1000000 trades into /tmp/signoff/m-old/api-data/trades-v1-1000000.sqlite: the first start for this count.
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://localhost:8440
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Development
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: /tmp/signoff/m-old/hosts/api
+info: ExGrid.DemoApi.TradeStore[0]
+      Generated 100000 of 1000000 trades (10%).
+info: ExGrid.DemoApi.TradeStore[0]
+      Generated 200000 of 1000000 trades (20%).
+info: ExGrid.DemoApi.TradeStore[0]
+      Generated 300000 of 1000000 trades (30%).
+info: ExGrid.DemoApi.TradeStore[0]
+      Generated 400000 of 1000000 trades (40%).
+info: ExGrid.DemoApi.TradeStore[0]
+      Generated 500000 of 1000000 trades (50%).
+info: ExGrid.DemoApi.TradeStore[0]
+      Generated 600000 of 1000000 trades (60%).
+info: ExGrid.DemoApi.TradeStore[0]
+      Generated 700000 of 1000000 trades (70%).
+info: ExGrid.DemoApi.TradeStore[0]
+      Generated 800000 of 1000000 trades (80%).
+info: ExGrid.DemoApi.TradeStore[0]
+      Generated 900000 of 1000000 trades (90%).
+info: ExGrid.DemoApi.TradeStore[0]
+      Generated 1000000 trades in 5.3 s: 76.8 MB.
+info: ExGrid.DemoApi.TradeStore[0]
+      Serving 1000000 trades at version 253c7a64-0 from /tmp/signoff/m-old/api-data/runs/trades-v1-1000000.5860.253c7a64.sqlite.
+info: ExGrid.DemoApi.LiveUpdater[0]
+      Live updates on: 20 trades every 250 ms.
+info: ExGrid.DemoApi.LiveUpdater[0]
+      Live updates off.
+info: ExGrid.DemoApi.TradeArrow[0]
+      The trades' Arrow stream at version 253c7a64-1: 1000000 trades read into a Snapshot in 5321 ms and written in 492 ms, 81.3 MB.
+info: Microsoft.Hosting.Lifetime[0]
+      Application is shutting down...

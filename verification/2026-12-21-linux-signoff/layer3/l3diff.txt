@@ -1,0 +1,72 @@
+== Layer 3 against the React host on chrome (Linux, headed) +15 -0
+   + ✓ fonts.spec.mjs  › FN-12k: ExSheet and ExPivot given 18px size their columns by it, and every figure shown whole fits (ADR-0630, #637) @behaviour
+   + ✓ sheet-protection.spec.mjs  › SH-78: on a Protected Sheet a key, F2 and a double click open nothing on a Locked cell and the notice names it, while an 
+   + ✓ sheet-protection.spec.mjs  › SH-79: the tab of a Protected Sheet paints its lock mark, and Unprotect Sheet from its menu lets a Locked cell open (ADR-
+   + ✓ touch.spec.mjs  › ADR-0045 Q11 / ADR-0262: on a phone narrower than the grid, a long press's menu stands inside the screen, not where the grid's box w
+   + ✓ touch.spec.mjs  › ADR-0700 section 5: a long press opens the Selection's actions, whose Copy and Paste go through the real clipboard @behaviour
+   + ✓ touch.spec.mjs  › RT-10 / ADR-0700 section 13: on a phone, the Field List covers the report, and its grips drag a field into Rows and an entry back ou
+   + ✓ touch.spec.mjs  › RT-11 / ADR-0700 section 10: by touch, Move by dragging stands a handle whose drag reports the order, and a header swipe pans withou
+   + ✓ touch.spec.mjs  › RT-11 / ADR-0700 section 10: by touch, Resize by dragging stands a handle whose drag reports the width once @behaviour
+   + ✓ touch.spec.mjs  › RT-2 / ADR-0700 section 4: a tap selects its cell and the field it focuses asks for no software keyboard; a double tap edits @behavi
+   + ✓ touch.spec.mjs  › RT-3 / ADR-0700 section 14: the Selection's actions button opens its menu over the range as it stands, whose Clear contents and Edit
+   + ✓ touch.spec.mjs  › RT-5 / ADR-0045 Q6: the Selection Handle a tap shows moves the Extent under the finger, and a long press copies the range it made @b
+   + ✓ touch.spec.mjs  › RT-6 / ADR-0700 section 11: on a Sheet, Fill from a long press previews under the handle, writes nothing on the lift, and Apply fill
+   + ✓ touch.spec.mjs  › RT-7 / ADR-0045 Q11: on a phone, a double tap edits in a dialog inside the screen, and its OK commits what was typed @behaviour
+   + ✓ touch.spec.mjs  › RT-9 / ADR-0058: Select cells reaches another grid of the Pointing Scope, a tap there writing what reads its row by key @behaviour
+   + ✓ touch.spec.mjs  › RT-9 / ADR-0700 section 12: on a Sheet, Select cells points by tap and handle inside the same edit; Done goes back to it, Cancel put
+== Layer 3 against the React host on msedge (Linux, headed) +15 -0
+   + ✓ fonts.spec.mjs  › FN-12k: ExSheet and ExPivot given 18px size their columns by it, and every figure shown whole fits (ADR-0630, #637) @behaviour
+   + ✓ sheet-protection.spec.mjs  › SH-78: on a Protected Sheet a key, F2 and a double click open nothing on a Locked cell and the notice names it, while an 
+   + ✓ sheet-protection.spec.mjs  › SH-79: the tab of a Protected Sheet paints its lock mark, and Unprotect Sheet from its menu lets a Locked cell open (ADR-
+   + ✓ touch.spec.mjs  › ADR-0045 Q11 / ADR-0262: on a phone narrower than the grid, a long press's menu stands inside the screen, not where the grid's box w
+   + ✓ touch.spec.mjs  › ADR-0700 section 5: a long press opens the Selection's actions, whose Copy and Paste go through the real clipboard @behaviour
+   + ✓ touch.spec.mjs  › RT-10 / ADR-0700 section 13: on a phone, the Field List covers the report, and its grips drag a field into Rows and an entry back ou
+   + ✓ touch.spec.mjs  › RT-11 / ADR-0700 section 10: by touch, Move by dragging stands a handle whose drag reports the order, and a header swipe pans withou
+   + ✓ touch.spec.mjs  › RT-11 / ADR-0700 section 10: by touch, Resize by dragging stands a handle whose drag reports the width once @behaviour
+   + ✓ touch.spec.mjs  › RT-2 / ADR-0700 section 4: a tap selects its cell and the field it focuses asks for no software keyboard; a double tap edits @behavi
+   + ✓ touch.spec.mjs  › RT-3 / ADR-0700 section 14: the Selection's actions button opens its menu over the range as it stands, whose Clear contents and Edit
+   + ✓ touch.spec.mjs  › RT-5 / ADR-0045 Q6: the Selection Handle a tap shows moves the Extent under the finger, and a long press copies the range it made @b
+   + ✓ touch.spec.mjs  › RT-6 / ADR-0700 section 11: on a Sheet, Fill from a long press previews under the handle, writes nothing on the lift, and Apply fill
+   + ✓ touch.spec.mjs  › RT-7 / ADR-0045 Q11: on a phone, a double tap edits in a dialog inside the screen, and its OK commits what was typed @behaviour
+   + ✓ touch.spec.mjs  › RT-9 / ADR-0058: Select cells reaches another grid of the Pointing Scope, a tap there writing what reads its row by key @behaviour
+   + ✓ touch.spec.mjs  › RT-9 / ADR-0700 section 12: on a Sheet, Select cells points by tap and handle inside the same edit; Done goes back to it, Cancel put
+== Layer 3 against the Server host on chrome (Linux, headed) +6 -0
+   + - measure-touch.spec.mjs  › RT-19: a touch pan and a tap beside the wheel and a click, at 0 and 150 ms round trip, on /virtual @blazor
+   + ✓ touch-blazor.spec.mjs  › RT-10 / ADR-0700 section 13: on a phone, a grip drags a field of the Built-in Field List into Rows, and the layout .NET binds
+   + ✓ touch-blazor.spec.mjs  › RT-10 / ADR-0700 section 13: on a phone, a grip drags a field of the MudBlazor Field List into Rows, and the layout .NET bind
+   + ✓ touch-blazor.spec.mjs  › RT-13 / ADR-0700 section 9: on the MudBlazor Chrome, a double tap edits in a frame inside the screen, and its OK commits thro
+   + ✓ touch-blazor.spec.mjs  › RT-6 / ADR-0700 section 11: on a Blazor Sheet over a slow circuit, Fill's Apply writes once, and .NET's Undo takes the whole 
+   + ✓ touch-blazor.spec.mjs  › RT-8 / ADR-0045 Q25: over a slow circuit, text typed the moment a double tap lands goes into that edit whole and once, and a 
+== Layer 3 against the Server host on msedge (Linux, headed) +6 -0
+   + - measure-touch.spec.mjs  › RT-19: a touch pan and a tap beside the wheel and a click, at 0 and 150 ms round trip, on /virtual @blazor
+   + ✓ touch-blazor.spec.mjs  › RT-10 / ADR-0700 section 13: on a phone, a grip drags a field of the Built-in Field List into Rows, and the layout .NET binds
+   + ✓ touch-blazor.spec.mjs  › RT-10 / ADR-0700 section 13: on a phone, a grip drags a field of the MudBlazor Field List into Rows, and the layout .NET bind
+   + ✓ touch-blazor.spec.mjs  › RT-13 / ADR-0700 section 9: on the MudBlazor Chrome, a double tap edits in a frame inside the screen, and its OK commits thro
+   + ✓ touch-blazor.spec.mjs  › RT-6 / ADR-0700 section 11: on a Blazor Sheet over a slow circuit, Fill's Apply writes once, and .NET's Undo takes the whole 
+   + ✓ touch-blazor.spec.mjs  › RT-8 / ADR-0045 Q25: over a slow circuit, text typed the moment a double tap lands goes into that edit whole and once, and a 
+== Layer 3 on chrome (Linux, headed) +6 -0
+   + - measure-touch.spec.mjs  › RT-19: a touch pan and a tap beside the wheel and a click, at 0 and 150 ms round trip, on /virtual @blazor
+   + ✓ touch-blazor.spec.mjs  › RT-10 / ADR-0700 section 13: on a phone, a grip drags a field of the Built-in Field List into Rows, and the layout .NET binds
+   + ✓ touch-blazor.spec.mjs  › RT-10 / ADR-0700 section 13: on a phone, a grip drags a field of the MudBlazor Field List into Rows, and the layout .NET bind
+   + ✓ touch-blazor.spec.mjs  › RT-13 / ADR-0700 section 9: on the MudBlazor Chrome, a double tap edits in a frame inside the screen, and its OK commits thro
+   + ✓ touch-blazor.spec.mjs  › RT-6 / ADR-0700 section 11: on a Blazor Sheet over a slow circuit, Fill's Apply writes once, and .NET's Undo takes the whole 
+   + ✓ touch-blazor.spec.mjs  › RT-8 / ADR-0045 Q25: over a slow circuit, text typed the moment a double tap lands goes into that edit whole and once, and a 
+== Layer 3 on msedge (Linux, headed) +6 -0
+   + - measure-touch.spec.mjs  › RT-19: a touch pan and a tap beside the wheel and a click, at 0 and 150 ms round trip, on /virtual @blazor
+   + ✓ touch-blazor.spec.mjs  › RT-10 / ADR-0700 section 13: on a phone, a grip drags a field of the Built-in Field List into Rows, and the layout .NET binds
+   + ✓ touch-blazor.spec.mjs  › RT-10 / ADR-0700 section 13: on a phone, a grip drags a field of the MudBlazor Field List into Rows, and the layout .NET bind
+   + ✓ touch-blazor.spec.mjs  › RT-13 / ADR-0700 section 9: on the MudBlazor Chrome, a double tap edits in a frame inside the screen, and its OK commits thro
+   + ✓ touch-blazor.spec.mjs  › RT-6 / ADR-0700 section 11: on a Blazor Sheet over a slow circuit, Fill's Apply writes once, and .NET's Undo takes the whole 
+   + ✓ touch-blazor.spec.mjs  › RT-8 / ADR-0045 Q25: over a slow circuit, text typed the moment a double tap lands goes into that edit whole and once, and a 
+== WR-10, layer 3 at the MudBlazor floor against server on chrome (Linux, headed) +2 -0
+   + ✓ touch-blazor.spec.mjs  › RT-10 / ADR-0700 section 13: on a phone, a grip drags a field of the MudBlazor Field List into Rows, and the layout .NET bind
+   + ✓ touch-blazor.spec.mjs  › RT-13 / ADR-0700 section 9: on the MudBlazor Chrome, a double tap edits in a frame inside the screen, and its OK commits thro
+== WR-10, layer 3 at the MudBlazor floor against server on msedge (Linux, headed) +2 -0
+   + ✓ touch-blazor.spec.mjs  › RT-10 / ADR-0700 section 13: on a phone, a grip drags a field of the MudBlazor Field List into Rows, and the layout .NET bind
+   + ✓ touch-blazor.spec.mjs  › RT-13 / ADR-0700 section 9: on the MudBlazor Chrome, a double tap edits in a frame inside the screen, and its OK commits thro
+== WR-10, layer 3 at the MudBlazor floor against wasm on chrome (Linux, headed) +2 -0
+   + ✓ touch-blazor.spec.mjs  › RT-10 / ADR-0700 section 13: on a phone, a grip drags a field of the MudBlazor Field List into Rows, and the layout .NET bind
+   + ✓ touch-blazor.spec.mjs  › RT-13 / ADR-0700 section 9: on the MudBlazor Chrome, a double tap edits in a frame inside the screen, and its OK commits thro
+== WR-10, layer 3 at the MudBlazor floor against wasm on msedge (Linux, headed) +2 -0
+   + ✓ touch-blazor.spec.mjs  › RT-10 / ADR-0700 section 13: on a phone, a grip drags a field of the MudBlazor Field List into Rows, and the layout .NET bind
+   + ✓ touch-blazor.spec.mjs  › RT-13 / ADR-0700 section 9: on the MudBlazor Chrome, a double tap edits in a frame inside the screen, and its OK commits thro

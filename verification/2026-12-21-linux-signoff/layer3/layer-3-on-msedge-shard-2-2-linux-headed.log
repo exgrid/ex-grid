@@ -1,0 +1,1012 @@
+﻿2026-12-20T09:40:24.0223740Z Current runner version: '2.338.2'
+2026-12-20T09:40:24.0246325Z ##[group]Runner Image Provisioner
+2026-12-20T09:40:24.0247140Z Hosted Compute Agent
+2026-12-20T09:40:24.0247768Z Version: 20261111.635
+2026-12-20T09:40:24.0248353Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-20T09:40:24.0249030Z Build Date: 2026-11-11T01:49:01Z
+2026-12-20T09:40:24.0249706Z Worker ID: {542a9b43-4761-40a8-a790-211c5c22abdc}
+2026-12-20T09:40:24.0250378Z Region: centralus
+2026-12-20T09:40:24.0250954Z Cloud: Azure
+2026-12-20T09:40:24.0251790Z ##[endgroup]
+2026-12-20T09:40:24.0253402Z ##[group]Operating System
+2026-12-20T09:40:24.0254093Z Ubuntu
+2026-12-20T09:40:24.0254575Z 24.04.5
+2026-12-20T09:40:24.0255059Z LTS
+2026-12-20T09:40:24.0255549Z ##[endgroup]
+2026-12-20T09:40:24.0256059Z ##[group]Runner Image
+2026-12-20T09:40:24.0256658Z Image: ubuntu-24.04
+2026-12-20T09:40:24.0257187Z Version: 20261129.29.1
+2026-12-20T09:40:24.0258437Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-20T09:40:24.0259950Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-20T09:40:24.0261190Z ##[endgroup]
+2026-12-20T09:40:24.0262587Z ##[group]GITHUB_TOKEN Permissions
+2026-12-20T09:40:24.0264768Z Contents: read
+2026-12-20T09:40:24.0265301Z Metadata: read
+2026-12-20T09:40:24.0265801Z ##[endgroup]
+2026-12-20T09:40:24.0267848Z Secret source: Actions
+2026-12-20T09:40:24.0268645Z Cache mode: write
+2026-12-20T09:40:24.0269532Z Prepare workflow directory
+2026-12-20T09:40:24.0808899Z Prepare all required actions
+2026-12-20T09:40:24.0904660Z Getting action download info
+2026-12-20T09:40:24.4553175Z Download action repository 'actions/checkout@v7' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+2026-12-20T09:40:24.6096814Z Download action repository 'actions/download-artifact@v8' (SHA:9000827ccba6bdab643e8b6fd33ac0654aef8333)
+2026-12-20T09:40:24.9972637Z Download action repository 'actions/upload-artifact@v7' (SHA:cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+2026-12-20T09:40:25.1657853Z Uses: exgrid/ex-grid/.github/workflows/ci.yml@refs/tags/v0.6.0-rc.2 (040a625cf1e342b0577fb870d3d864c263f44965)
+2026-12-20T09:40:25.1662740Z ##[group] Inputs
+2026-12-20T09:40:25.1663412Z   version: 0.6.0-rc.2
+2026-12-20T09:40:25.1664379Z   long: true
+2026-12-20T09:40:25.1664922Z ##[endgroup]
+2026-12-20T09:40:25.1665792Z Complete job name: Every layer, and the packages / Layer 3 on msedge, shard 2/2 (Linux, headed)
+2026-12-20T09:40:25.2390113Z ##[group]Run actions/checkout@v7
+2026-12-20T09:40:25.2390985Z with:
+2026-12-20T09:40:25.2391882Z   repository: exgrid/ex-grid
+2026-12-20T09:40:25.2396448Z   token: ***
+2026-12-20T09:40:25.2396974Z   ssh-strict: true
+2026-12-20T09:40:25.2397605Z   ssh-user: git
+2026-12-20T09:40:25.2398180Z   persist-credentials: true
+2026-12-20T09:40:25.2398797Z   clean: true
+2026-12-20T09:40:25.2399410Z   sparse-checkout-cone-mode: true
+2026-12-20T09:40:25.2400047Z   fetch-depth: 1
+2026-12-20T09:40:25.2400655Z   fetch-tags: false
+2026-12-20T09:40:25.2401372Z   show-progress: true
+2026-12-20T09:40:25.2401981Z   lfs: false
+2026-12-20T09:40:25.2402521Z   submodules: false
+2026-12-20T09:40:25.2403093Z   set-safe-directory: true
+2026-12-20T09:40:25.2403762Z   allow-unsafe-pr-checkout: false
+2026-12-20T09:40:25.2404591Z env:
+2026-12-20T09:40:25.2405548Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:40:25.2406266Z   DOTNET_NOLOGO: 1
+2026-12-20T09:40:25.2406815Z   LONG_RUN: true
+2026-12-20T09:40:25.2407484Z ##[endgroup]
+2026-12-20T09:40:25.5452758Z Syncing repository: exgrid/ex-grid
+2026-12-20T09:40:25.5456509Z ##[group]Getting Git version info
+2026-12-20T09:40:25.5458608Z Working directory is '/home/runner/work/ex-grid/ex-grid'
+2026-12-20T09:40:25.5462207Z [command]/usr/bin/git version
+2026-12-20T09:40:25.5534826Z git version 2.56.1
+2026-12-20T09:40:25.5559546Z ##[endgroup]
+2026-12-20T09:40:25.5572236Z Temporarily overriding HOME='/home/runner/work/_temp/1abdfed1-b988-42ec-aa39-fbdf3d6e1ff2' before making global git config changes
+2026-12-20T09:40:25.5579519Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-20T09:40:25.5583603Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/ex-grid/ex-grid
+2026-12-20T09:40:25.5625023Z Deleting the contents of '/home/runner/work/ex-grid/ex-grid'
+2026-12-20T09:40:25.5629498Z ##[group]Determining repository object format
+2026-12-20T09:40:25.5633539Z ##[endgroup]
+2026-12-20T09:40:25.5636013Z ##[group]Initializing the repository
+2026-12-20T09:40:25.5639736Z [command]/usr/bin/git init /home/runner/work/ex-grid/ex-grid
+2026-12-20T09:40:25.5769626Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-20T09:40:25.5772927Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-20T09:40:25.5775704Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-20T09:40:25.5778584Z hint: call:
+2026-12-20T09:40:25.5780101Z hint:
+2026-12-20T09:40:25.5782046Z hint: 	git config --global init.defaultBranch <name>
+2026-12-20T09:40:25.5783779Z hint:
+2026-12-20T09:40:25.5785335Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-20T09:40:25.5788229Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-20T09:40:25.5790991Z hint:
+2026-12-20T09:40:25.5792755Z hint: 	git branch -m <name>
+2026-12-20T09:40:25.5805826Z hint:
+2026-12-20T09:40:25.5808303Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-20T09:40:25.5812074Z Initialized empty Git repository in /home/runner/work/ex-grid/ex-grid/.git/
+2026-12-20T09:40:25.5817835Z [command]/usr/bin/git remote add origin https://github.com/exgrid/ex-grid
+2026-12-20T09:40:25.5894469Z ##[endgroup]
+2026-12-20T09:40:25.5897370Z ##[group]Disabling automatic garbage collection
+2026-12-20T09:40:25.5899095Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-20T09:40:25.5936649Z ##[endgroup]
+2026-12-20T09:40:25.5940766Z ##[group]Setting up auth
+2026-12-20T09:40:25.5943021Z Removing SSH command configuration
+2026-12-20T09:40:25.5946136Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-20T09:40:25.5987998Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-20T09:40:25.6362145Z Removing HTTP extra header
+2026-12-20T09:40:25.6368803Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-20T09:40:25.6403762Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-20T09:40:25.6612563Z Removing includeIf entries pointing to credentials config files
+2026-12-20T09:40:25.6617752Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-20T09:40:25.6658676Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-20T09:40:25.6850100Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-132912f3-2982-4ef1-bf47-fc4d03174e4a.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-20T09:40:25.6886768Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/ex-grid/ex-grid/.git.path /home/runner/work/_temp/git-credentials-132912f3-2982-4ef1-bf47-fc4d03174e4a.config
+2026-12-20T09:40:25.6921090Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/ex-grid/ex-grid/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-132912f3-2982-4ef1-bf47-fc4d03174e4a.config
+2026-12-20T09:40:25.6956550Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-132912f3-2982-4ef1-bf47-fc4d03174e4a.config
+2026-12-20T09:40:25.6989815Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-132912f3-2982-4ef1-bf47-fc4d03174e4a.config
+2026-12-20T09:40:25.7023821Z ##[endgroup]
+2026-12-20T09:40:25.7026232Z ##[group]Fetching the repository
+2026-12-20T09:40:25.7030998Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +refs/tags/v0.6.0-rc.2:refs/tags/v0.6.0-rc.2
+2026-12-20T09:40:30.6324616Z From https://github.com/exgrid/ex-grid
+2026-12-20T09:40:30.6326036Z  * [new tag]         v0.6.0-rc.2 -> v0.6.0-rc.2
+2026-12-20T09:40:30.6332833Z [command]/usr/bin/git tag --list v0.6.0-rc.2
+2026-12-20T09:40:30.6372978Z v0.6.0-rc.2
+2026-12-20T09:40:30.6384889Z [command]/usr/bin/git rev-parse refs/tags/v0.6.0-rc.2^{commit}
+2026-12-20T09:40:30.6407275Z 040a625cf1e342b0577fb870d3d864c263f44965
+2026-12-20T09:40:30.6411527Z ##[endgroup]
+2026-12-20T09:40:30.6412708Z ##[group]Determining the checkout info
+2026-12-20T09:40:30.6413816Z ##[endgroup]
+2026-12-20T09:40:30.6418647Z [command]/usr/bin/git sparse-checkout disable
+2026-12-20T09:40:30.6483704Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-20T09:40:30.6516540Z ##[group]Checking out the ref
+2026-12-20T09:40:30.6519823Z [command]/usr/bin/git checkout --progress --force refs/tags/v0.6.0-rc.2
+2026-12-20T09:40:31.6733614Z Updating files:  49% (8588/17302)
+2026-12-20T09:40:31.7035018Z Updating files:  50% (8651/17302)
+2026-12-20T09:40:31.7462607Z Updating files:  51% (8825/17302)
+2026-12-20T09:40:31.7700611Z Updating files:  52% (8998/17302)
+2026-12-20T09:40:31.8076987Z Updating files:  53% (9171/17302)
+2026-12-20T09:40:31.8747580Z Updating files:  54% (9344/17302)
+2026-12-20T09:40:31.8901858Z Updating files:  55% (9517/17302)
+2026-12-20T09:40:31.9040068Z Updating files:  56% (9690/17302)
+2026-12-20T09:40:31.9167931Z Updating files:  57% (9863/17302)
+2026-12-20T09:40:31.9305956Z Updating files:  58% (10036/17302)
+2026-12-20T09:40:31.9386000Z Updating files:  59% (10209/17302)
+2026-12-20T09:40:31.9442279Z Updating files:  60% (10382/17302)
+2026-12-20T09:40:31.9506442Z Updating files:  61% (10555/17302)
+2026-12-20T09:40:31.9562957Z Updating files:  62% (10728/17302)
+2026-12-20T09:40:32.0144225Z Updating files:  63% (10901/17302)
+2026-12-20T09:40:32.0486077Z Updating files:  64% (11074/17302)
+2026-12-20T09:40:32.0652230Z Updating files:  65% (11247/17302)
+2026-12-20T09:40:32.0946978Z Updating files:  66% (11420/17302)
+2026-12-20T09:40:32.1234154Z Updating files:  67% (11593/17302)
+2026-12-20T09:40:32.1332447Z Updating files:  68% (11766/17302)
+2026-12-20T09:40:32.1484087Z Updating files:  69% (11939/17302)
+2026-12-20T09:40:32.1576405Z Updating files:  70% (12112/17302)
+2026-12-20T09:40:32.1704831Z Updating files:  71% (12285/17302)
+2026-12-20T09:40:32.1872190Z Updating files:  72% (12458/17302)
+2026-12-20T09:40:32.2346393Z Updating files:  73% (12631/17302)
+2026-12-20T09:40:32.2712636Z Updating files:  74% (12804/17302)
+2026-12-20T09:40:32.2939974Z Updating files:  75% (12977/17302)
+2026-12-20T09:40:32.3104151Z Updating files:  76% (13150/17302)
+2026-12-20T09:40:32.3312920Z Updating files:  77% (13323/17302)
+2026-12-20T09:40:32.3559235Z Updating files:  78% (13496/17302)
+2026-12-20T09:40:32.3653061Z Updating files:  79% (13669/17302)
+2026-12-20T09:40:32.3788125Z Updating files:  80% (13842/17302)
+2026-12-20T09:40:32.3855969Z Updating files:  81% (14015/17302)
+2026-12-20T09:40:32.4126039Z Updating files:  82% (14188/17302)
+2026-12-20T09:40:32.5424333Z Updating files:  83% (14361/17302)
+2026-12-20T09:40:32.5797316Z Updating files:  84% (14534/17302)
+2026-12-20T09:40:32.6214496Z Updating files:  85% (14707/17302)
+2026-12-20T09:40:32.6494458Z Updating files:  86% (14880/17302)
+2026-12-20T09:40:32.6681940Z Updating files:  87% (15053/17302)
+2026-12-20T09:40:32.7184693Z Updating files:  87% (15125/17302)
+2026-12-20T09:40:32.7518148Z Updating files:  88% (15226/17302)
+2026-12-20T09:40:32.7797379Z Updating files:  89% (15399/17302)
+2026-12-20T09:40:32.8473411Z Updating files:  90% (15572/17302)
+2026-12-20T09:40:32.8703720Z Updating files:  91% (15745/17302)
+2026-12-20T09:40:32.9098644Z Updating files:  92% (15918/17302)
+2026-12-20T09:40:32.9250454Z Updating files:  93% (16091/17302)
+2026-12-20T09:40:33.0378661Z Updating files:  94% (16264/17302)
+2026-12-20T09:40:33.1616674Z Updating files:  95% (16437/17302)
+2026-12-20T09:40:33.2232075Z Updating files:  96% (16610/17302)
+2026-12-20T09:40:33.2999634Z Updating files:  97% (16783/17302)
+2026-12-20T09:40:33.3274303Z Updating files:  98% (16956/17302)
+2026-12-20T09:40:33.4174300Z Updating files:  99% (17129/17302)
+2026-12-20T09:40:33.4174754Z Updating files: 100% (17302/17302)
+2026-12-20T09:40:33.4175520Z Updating files: 100% (17302/17302), done.
+2026-12-20T09:40:33.4329906Z Note: switching to 'refs/tags/v0.6.0-rc.2'.
+2026-12-20T09:40:33.4330431Z 
+2026-12-20T09:40:33.4330876Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-20T09:40:33.4331709Z changes and commit them, and you can discard any commits you make in this
+2026-12-20T09:40:33.4332555Z state without impacting any branches by switching back to a branch.
+2026-12-20T09:40:33.4333006Z 
+2026-12-20T09:40:33.4333354Z If you want to create a new branch to retain commits you create, you may
+2026-12-20T09:40:33.4333985Z do so (now or later) by using -c with the switch command. Example:
+2026-12-20T09:40:33.4334259Z 
+2026-12-20T09:40:33.4334438Z   git switch -c <new-branch-name>
+2026-12-20T09:40:33.4334667Z 
+2026-12-20T09:40:33.4334822Z Or undo this operation with:
+2026-12-20T09:40:33.4335075Z 
+2026-12-20T09:40:33.4335203Z   git switch -
+2026-12-20T09:40:33.4335390Z 
+2026-12-20T09:40:33.4335617Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-20T09:40:33.4335960Z 
+2026-12-20T09:40:33.4336254Z HEAD is now at 040a625 Release notes for 0.6.0-rc.2: the release counts ExPivot.Xlsx (#672)
+2026-12-20T09:40:33.4400997Z ##[endgroup]
+2026-12-20T09:40:33.4448862Z [command]/usr/bin/git log -1 --format=%H
+2026-12-20T09:40:33.4481757Z 040a625cf1e342b0577fb870d3d864c263f44965
+2026-12-20T09:40:33.4810962Z Prepare all required actions
+2026-12-20T09:40:33.4811884Z Getting action download info
+2026-12-20T09:40:33.6991571Z Download action repository 'actions/setup-node@v7' (SHA:8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce)
+2026-12-20T09:40:34.1357677Z ##[group]Run ./.github/actions/dotnet
+2026-12-20T09:40:34.1358065Z with:
+2026-12-20T09:40:34.1358346Z   runtimes: 10.0
+2026-12-20T09:40:34.1358690Z   fallback: true
+2026-12-20T09:40:34.1358985Z env:
+2026-12-20T09:40:34.1359292Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:40:34.1359721Z   DOTNET_NOLOGO: 1
+2026-12-20T09:40:34.1360007Z   LONG_RUN: true
+2026-12-20T09:40:34.1360335Z ##[endgroup]
+2026-12-20T09:40:34.1424312Z ##[start-action display=global.json rolls forward across feature bands;id=__self.__run]
+2026-12-20T09:40:34.1472431Z ##[group]Run set -euo pipefail
+2026-12-20T09:40:34.1472893Z [36;1mset -euo pipefail[0m
+2026-12-20T09:40:34.1473432Z [36;1mroll=$(jq -r '.sdk.rollForward' global.json)[0m
+2026-12-20T09:40:34.1474440Z [36;1m[[ "$roll" == latestFeature ]] || { echo "::error::global.json rolls forward by '$roll': .github/actions/dotnet installs the newest SDK of its major.minor, which only latestFeature accepts."; exit 1; }[0m
+2026-12-20T09:40:34.1510424Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-20T09:40:34.1510978Z env:
+2026-12-20T09:40:34.1511436Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:40:34.1511869Z   DOTNET_NOLOGO: 1
+2026-12-20T09:40:34.1512385Z   LONG_RUN: true
+2026-12-20T09:40:34.1512686Z ##[endgroup]
+2026-12-20T09:40:34.1627919Z ##[end-action id=__self.__run;outcome=success;conclusion=success;duration_ms=20]
+2026-12-20T09:40:34.1630858Z ##[start-action display=Run set -euo pipefail;id=__self.install]
+2026-12-20T09:40:34.1653349Z ##[group]Run set -euo pipefail
+2026-12-20T09:40:34.1653737Z [36;1mset -euo pipefail[0m
+2026-12-20T09:40:34.1654154Z [36;1mfeed=https://builds.dotnet.microsoft.com/dotnet[0m
+2026-12-20T09:40:34.1654743Z [36;1mchannel=$(jq -r '.sdk.version | split(".")[0:2] | join(".")' global.json)[0m
+2026-12-20T09:40:34.1655509Z [36;1mversion=$(curl -fsSL --retry 3 "$feed/Sdk/$channel/latest.version" | tail -n 1 | tr -d '\r')[0m
+2026-12-20T09:40:34.1656347Z [36;1m[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::warning::$feed/Sdk/$channel/latest.version names no version: '$version'"; exit 1; }[0m
+2026-12-20T09:40:34.1657006Z [36;1mscript="$RUNNER_TEMP/dotnet-install.sh"[0m
+2026-12-20T09:40:34.1657535Z [36;1mcurl -fsSL --retry 3 -o "$script" "$feed/scripts/v1/dotnet-install.sh"[0m
+2026-12-20T09:40:34.1658114Z [36;1mbash "$script" --version "$version" --install-dir "$HOME/.dotnet"[0m
+2026-12-20T09:40:34.1658617Z [36;1mecho "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"[0m
+2026-12-20T09:40:34.1659054Z [36;1mecho "$HOME/.dotnet" >> "$GITHUB_PATH"[0m
+2026-12-20T09:40:34.1659498Z [36;1mecho "version=$version" >> "$GITHUB_OUTPUT"[0m
+2026-12-20T09:40:34.1686811Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-20T09:40:34.1687271Z env:
+2026-12-20T09:40:34.1687648Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:40:34.1688006Z   DOTNET_NOLOGO: 1
+2026-12-20T09:40:34.1688314Z   LONG_RUN: true
+2026-12-20T09:40:34.1688612Z ##[endgroup]
+2026-12-20T09:40:35.3235201Z dotnet-install: Attempting to download using primary link https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/dotnet-sdk-11.0.101-linux-x64.tar.gz
+2026-12-20T09:40:38.0245745Z dotnet-install: Remote file https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/dotnet-sdk-11.0.101-linux-x64.tar.gz size is 211478232 bytes.
+2026-12-20T09:40:38.0248435Z dotnet-install: Extracting archive from https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/dotnet-sdk-11.0.101-linux-x64.tar.gz
+2026-12-20T09:40:42.3270885Z dotnet-install: Downloaded file size is 211478232 bytes.
+2026-12-20T09:40:42.3271885Z dotnet-install: The remote and local file sizes are equal.
+2026-12-20T09:40:42.4863814Z dotnet-install: Installed version is 11.0.101
+2026-12-20T09:40:42.4920122Z dotnet-install: Adding to current process PATH: `/home/runner/.dotnet`. Note: This change will be visible only when sourcing script.
+2026-12-20T09:40:42.4921518Z dotnet-install: Note that the script does not resolve dependencies during installation.
+2026-12-20T09:40:42.4922796Z dotnet-install: To check the list of dependencies, go to https://learn.microsoft.com/dotnet/core/install, select your operating system and check the "Dependencies" section.
+2026-12-20T09:40:42.4923710Z dotnet-install: Installation finished successfully.
+2026-12-20T09:40:42.4954366Z ##[end-action id=__self.install;outcome=success;conclusion=success;duration_ms=8332]
+2026-12-20T09:40:42.4961754Z ##[start-action display=The SDK global.json resolves;id=__self.__run_2]
+2026-12-20T09:40:42.5034519Z ##[group]Run set -euo pipefail
+2026-12-20T09:40:42.5034820Z [36;1mset -euo pipefail[0m
+2026-12-20T09:40:42.5035072Z [36;1mif [[ -z "$INSTALLED" ]]; then[0m
+2026-12-20T09:40:42.5035354Z [36;1m  if [[ "$FALLBACK" != true ]]; then[0m
+2026-12-20T09:40:42.5035969Z [36;1m    echo "::error::The newest .NET SDK could not be installed from builds.dotnet.microsoft.com, and this job does not run on the runner's own."[0m
+2026-12-20T09:40:42.5036537Z [36;1m    exit 1[0m
+2026-12-20T09:40:42.5036744Z [36;1m  fi[0m
+2026-12-20T09:40:42.5037389Z [36;1m  resolved=$(dotnet --version) || { echo "::error::The newest .NET SDK could not be installed from builds.dotnet.microsoft.com, and the runner holds none that global.json accepts."; exit 1; }[0m
+2026-12-20T09:40:42.5038386Z [36;1m  echo "::warning::The newest .NET SDK could not be installed from builds.dotnet.microsoft.com; this job runs on the runner's own $resolved."[0m
+2026-12-20T09:40:42.5038932Z [36;1melse[0m
+2026-12-20T09:40:42.5039142Z [36;1m  resolved=$(dotnet --version)[0m
+2026-12-20T09:40:42.5039439Z [36;1m  if [[ "$resolved" != "$INSTALLED" ]]; then[0m
+2026-12-20T09:40:42.5039852Z [36;1m    echo "::error::.NET $INSTALLED was installed, and global.json resolves $resolved."[0m
+2026-12-20T09:40:42.5040333Z [36;1m    exit 1[0m
+2026-12-20T09:40:42.5040532Z [36;1m  fi[0m
+2026-12-20T09:40:42.5040718Z [36;1mfi[0m
+2026-12-20T09:40:42.5040919Z [36;1mecho ".NET SDK $resolved"[0m
+2026-12-20T09:40:42.5041583Z [36;1m# The compiler's errors and warnings as annotations on the lines they name, as[0m
+2026-12-20T09:40:42.5042053Z [36;1m# actions/setup-dotnet registered them (its csc.json).[0m
+2026-12-20T09:40:42.5042425Z [36;1mecho "::add-matcher::$GITHUB_ACTION_PATH/csc.json"[0m
+2026-12-20T09:40:42.5072252Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-20T09:40:42.5072594Z env:
+2026-12-20T09:40:42.5072807Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:40:42.5073053Z   DOTNET_NOLOGO: 1
+2026-12-20T09:40:42.5073261Z   LONG_RUN: true
+2026-12-20T09:40:42.5073475Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:40:42.5073727Z   INSTALLED: 11.0.101
+2026-12-20T09:40:42.5073940Z   FALLBACK: true
+2026-12-20T09:40:42.5074137Z ##[endgroup]
+2026-12-20T09:40:42.5369504Z .NET SDK 11.0.101
+2026-12-20T09:40:42.5395568Z ##[end-action id=__self.__run_2;outcome=success;conclusion=success;duration_ms=43]
+2026-12-20T09:40:42.5399181Z ##[start-action display=The runtimes beside the SDK;id=__self.__run_3]
+2026-12-20T09:40:42.5416667Z ##[group]Run set -euo pipefail
+2026-12-20T09:40:42.5416980Z [36;1mset -euo pipefail[0m
+2026-12-20T09:40:42.5417239Z [36;1m[[ -n "$INSTALLED" ]] || exit 0[0m
+2026-12-20T09:40:42.5417588Z [36;1mfeed=https://builds.dotnet.microsoft.com/dotnet[0m
+2026-12-20T09:40:42.5417975Z [36;1mscript="$RUNNER_TEMP/dotnet-install-runtimes.sh"[0m
+2026-12-20T09:40:42.5418418Z [36;1mcurl -fsSL --retry 3 -o "$script" "$feed/scripts/v1/dotnet-install.sh"[0m
+2026-12-20T09:40:42.5418807Z [36;1mfor channel in $RUNTIMES; do[0m
+2026-12-20T09:40:42.5419101Z [36;1m  for runtime in dotnet aspnetcore; do[0m
+2026-12-20T09:40:42.5419530Z [36;1m    if [[ "$runtime" == dotnet ]]; then path=Runtime; else path=aspnetcore/Runtime; fi[0m
+2026-12-20T09:40:42.5420591Z [36;1m    version=$(curl -fsSL --retry 3 "$feed/$path/$channel/latest.version" | tail -n 1 | tr -d '\r')[0m
+2026-12-20T09:40:42.5421892Z [36;1m    [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$feed/$path/$channel/latest.version names no version: '$version'"; exit 1; }[0m
+2026-12-20T09:40:42.5423033Z [36;1m    bash "$script" --runtime "$runtime" --version "$version" --install-dir "$HOME/.dotnet"[0m
+2026-12-20T09:40:42.5423717Z [36;1m  done[0m
+2026-12-20T09:40:42.5424001Z [36;1mdone[0m
+2026-12-20T09:40:42.5424346Z [36;1m"$HOME/.dotnet/dotnet" --list-runtimes[0m
+2026-12-20T09:40:42.5456302Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-20T09:40:42.5456636Z env:
+2026-12-20T09:40:42.5456843Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:40:42.5457087Z   DOTNET_NOLOGO: 1
+2026-12-20T09:40:42.5457289Z   LONG_RUN: true
+2026-12-20T09:40:42.5457504Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:40:42.5457793Z   RUNTIMES: 10.0
+2026-12-20T09:40:42.5458053Z   INSTALLED: 11.0.101
+2026-12-20T09:40:42.5458276Z ##[endgroup]
+2026-12-20T09:40:43.6779867Z dotnet-install: Attempting to download using primary link https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.16/dotnet-runtime-10.0.16-linux-x64.tar.gz
+2026-12-20T09:40:44.4089753Z dotnet-install: Remote file https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.16/dotnet-runtime-10.0.16-linux-x64.tar.gz size is 36689690 bytes.
+2026-12-20T09:40:44.4093426Z dotnet-install: Extracting archive from https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.16/dotnet-runtime-10.0.16-linux-x64.tar.gz
+2026-12-20T09:40:45.1288104Z dotnet-install: Downloaded file size is 36689690 bytes.
+2026-12-20T09:40:45.1289044Z dotnet-install: The remote and local file sizes are equal.
+2026-12-20T09:40:45.1514232Z dotnet-install: Installed version is 10.0.16
+2026-12-20T09:40:45.1566078Z dotnet-install: Adding to current process PATH: `/home/runner/.dotnet`. Note: This change will be visible only when sourcing script.
+2026-12-20T09:40:45.1567577Z dotnet-install: Note that the script does not resolve dependencies during installation.
+2026-12-20T09:40:45.1569812Z dotnet-install: To check the list of dependencies, go to https://learn.microsoft.com/dotnet/core/install, select your operating system and check the "Dependencies" section.
+2026-12-20T09:40:45.1571838Z dotnet-install: Installation finished successfully.
+2026-12-20T09:40:46.0411782Z dotnet-install: Attempting to download using primary link https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.16/aspnetcore-runtime-10.0.16-linux-x64.tar.gz
+2026-12-20T09:40:46.9447854Z dotnet-install: Remote file https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.16/aspnetcore-runtime-10.0.16-linux-x64.tar.gz size is 49497588 bytes.
+2026-12-20T09:40:46.9450178Z dotnet-install: Extracting archive from https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.16/aspnetcore-runtime-10.0.16-linux-x64.tar.gz
+2026-12-20T09:40:47.9225584Z dotnet-install: Downloaded file size is 49497588 bytes.
+2026-12-20T09:40:47.9226789Z dotnet-install: The remote and local file sizes are equal.
+2026-12-20T09:40:47.9543694Z dotnet-install: Installed version is 10.0.16
+2026-12-20T09:40:47.9595763Z dotnet-install: Adding to current process PATH: `/home/runner/.dotnet`. Note: This change will be visible only when sourcing script.
+2026-12-20T09:40:47.9596670Z dotnet-install: Note that the script does not resolve dependencies during installation.
+2026-12-20T09:40:47.9598053Z dotnet-install: To check the list of dependencies, go to https://learn.microsoft.com/dotnet/core/install, select your operating system and check the "Dependencies" section.
+2026-12-20T09:40:47.9599611Z dotnet-install: Installation finished successfully.
+2026-12-20T09:40:47.9614386Z Microsoft.AspNetCore.App 10.0.16 [/home/runner/.dotnet/shared/Microsoft.AspNetCore.App]
+2026-12-20T09:40:47.9615452Z Microsoft.AspNetCore.App 11.0.1 [/home/runner/.dotnet/shared/Microsoft.AspNetCore.App]
+2026-12-20T09:40:47.9616435Z Microsoft.NETCore.App 10.0.16 [/home/runner/.dotnet/shared/Microsoft.NETCore.App]
+2026-12-20T09:40:47.9617768Z Microsoft.NETCore.App 11.0.1 [/home/runner/.dotnet/shared/Microsoft.NETCore.App]
+2026-12-20T09:40:47.9626947Z ##[end-action id=__self.__run_3;outcome=success;conclusion=success;duration_ms=5422]
+2026-12-20T09:40:47.9631890Z ##[start-action display=Run actions/setup-node@v7;id=__self.__actions_setup-node]
+2026-12-20T09:40:47.9728975Z ##[group]Run actions/setup-node@v7
+2026-12-20T09:40:47.9729371Z with:
+2026-12-20T09:40:47.9729696Z   node-version-file: .node-version
+2026-12-20T09:40:47.9730058Z   cache: npm
+2026-12-20T09:40:47.9730417Z   cache-dependency-path: package-lock.json
+2026-12-20T09:40:47.9730826Z   check-latest: false
+2026-12-20T09:40:47.9731162Z   allow-alpha: false
+2026-12-20T09:40:47.9733961Z   token: ***
+2026-12-20T09:40:47.9734298Z   package-manager-cache: true
+2026-12-20T09:40:47.9734641Z env:
+2026-12-20T09:40:47.9735004Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:40:47.9735366Z   DOTNET_NOLOGO: 1
+2026-12-20T09:40:47.9735668Z   LONG_RUN: true
+2026-12-20T09:40:47.9736030Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:40:47.9736378Z ##[endgroup]
+2026-12-20T09:40:48.0919717Z Node version file is not JSON file
+2026-12-20T09:40:48.0924950Z Node version file is not TOML file
+2026-12-20T09:40:48.0925754Z Resolved .node-version as 26.12.1
+2026-12-20T09:40:48.0946972Z Attempting to download 26.12.1...
+2026-12-20T09:40:48.7358130Z Acquiring 26.12.1 - x64 from https://github.com/actions/node-versions/releases/download/26.12.1-39618969937/node-26.12.1-linux-x64.tar.gz
+2026-12-20T09:40:49.4255802Z Extracting ...
+2026-12-20T09:40:49.4388680Z [command]/usr/bin/tar xz --strip 1 --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/fd057594-503b-4481-991e-77abb5a91877 -f /home/runner/work/_temp/2a4cf15b-f283-4ce4-a5e0-a2e04874a666
+2026-12-20T09:40:50.9483982Z Adding to the cache ...
+2026-12-20T09:40:53.0597626Z ##[group]Environment details
+2026-12-20T09:40:53.2748441Z node: v26.12.1
+2026-12-20T09:40:53.2748817Z npm: 11.20.0
+2026-12-20T09:40:53.2749304Z yarn: 1.22.22
+2026-12-20T09:40:53.2750021Z ##[endgroup]
+2026-12-20T09:40:53.2767110Z [command]/opt/hostedtoolcache/node/26.12.1/x64/bin/npm config get cache
+2026-12-20T09:40:53.3603233Z /home/runner/.npm
+2026-12-20T09:40:53.5175329Z Cache hit for: node-cache-Linux-x64-npm-8c091275df30b15c6070a041349ca5baf7250bf4c6212e17f9c3809969402828
+2026-12-20T09:40:54.6108297Z Received 81406467 of 81406467 (100.0%), 83.0 MBs/sec
+2026-12-20T09:40:54.6108945Z Cache Size: ~78 MB (81406467 B)
+2026-12-20T09:40:54.6140667Z [command]/usr/bin/tar -xf /home/runner/work/_temp/0ebbb047-7a17-4042-a203-c149bfd021d1/cache.tzst -P -C /home/runner/work/ex-grid/ex-grid --use-compress-program unzstd
+2026-12-20T09:40:54.7279658Z Cache restored successfully
+2026-12-20T09:40:54.7317802Z Cache restored from key: node-cache-Linux-x64-npm-8c091275df30b15c6070a041349ca5baf7250bf4c6212e17f9c3809969402828
+2026-12-20T09:40:54.7470502Z ##[end-action id=__self.__actions_setup-node;outcome=success;conclusion=success;duration_ms=6783]
+2026-12-20T09:40:54.7473132Z ##[start-action display=The npm workspace's dependencies;id=__self.__run_4]
+2026-12-20T09:40:54.7492022Z ##[group]Run npm ci --no-audit --no-fund
+2026-12-20T09:40:54.7492448Z [36;1mnpm ci --no-audit --no-fund[0m
+2026-12-20T09:40:54.7519818Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-20T09:40:54.7520176Z env:
+2026-12-20T09:40:54.7520459Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:40:54.7520719Z   DOTNET_NOLOGO: 1
+2026-12-20T09:40:54.7520931Z   LONG_RUN: true
+2026-12-20T09:40:54.7521164Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:40:54.7521558Z ##[endgroup]
+2026-12-20T09:41:00.2258598Z 
+2026-12-20T09:41:00.2268724Z added 284 packages in 5s
+2026-12-20T09:41:00.2668158Z ##[end-action id=__self.__run_4;outcome=success;conclusion=success;duration_ms=5519]
+2026-12-20T09:41:00.2706284Z ##[group]Run google-chrome --version
+2026-12-20T09:41:00.2706626Z [36;1mgoogle-chrome --version[0m
+2026-12-20T09:41:00.2706910Z [36;1mmicrosoft-edge --version[0m
+2026-12-20T09:41:00.2735117Z shell: /usr/bin/bash -e {0}
+2026-12-20T09:41:00.2735393Z env:
+2026-12-20T09:41:00.2735616Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:41:00.2735874Z   DOTNET_NOLOGO: 1
+2026-12-20T09:41:00.2736082Z   LONG_RUN: true
+2026-12-20T09:41:00.2736296Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:41:00.2736545Z ##[endgroup]
+2026-12-20T09:41:03.2963213Z Google Chrome 158.0.8127.88 
+2026-12-20T09:41:07.0074879Z Microsoft Edge 158.0.4370.45 
+2026-12-20T09:41:07.1088618Z ##[group]Run actions/download-artifact@v8
+2026-12-20T09:41:07.1088910Z with:
+2026-12-20T09:41:07.1089115Z   name: layer3-hosts
+2026-12-20T09:41:07.1089342Z   path: hosts
+2026-12-20T09:41:07.1089559Z   merge-multiple: false
+2026-12-20T09:41:07.1089798Z   repository: exgrid/ex-grid
+2026-12-20T09:41:07.1090038Z   run-id: 50607913476
+2026-12-20T09:41:07.1090269Z   skip-decompress: false
+2026-12-20T09:41:07.1090499Z   digest-mismatch: error
+2026-12-20T09:41:07.1090716Z env:
+2026-12-20T09:41:07.1090920Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:41:07.1091190Z   DOTNET_NOLOGO: 1
+2026-12-20T09:41:07.1091636Z   LONG_RUN: true
+2026-12-20T09:41:07.1091868Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:41:07.1092132Z ##[endgroup]
+2026-12-20T09:41:07.2426607Z Downloading single artifact
+2026-12-20T09:41:07.4543546Z Preparing to download the following artifacts:
+2026-12-20T09:41:07.4553277Z - layer3-hosts (ID: 17358911847, Size: 83286446, Expected Digest: sha256:0d9313b742bdf7c20f2c97be9c6219cf44427ddc12b5fbec6d89a4a5831015a2)
+2026-12-20T09:41:07.7961844Z Redirecting to blob download url: https://productionresultssa2.blob.core.windows.net/actions-results/a1f9d276-2a2e-4572-9b05-000bd94d5441/workflow-job-run-8aea863f-73e8-5b97-b6e5-7c5d0ccd286e/artifacts/e5d39098aaa4cdedd7a5cb3ae8e8192302bf1bdbb24aa0ad756940b26e2a3812.zip
+2026-12-20T09:41:07.7964027Z Starting download of artifact to: /home/runner/work/ex-grid/ex-grid/hosts
+2026-12-20T09:41:08.0132359Z (node:3242) [DEP0005] DeprecationWarning: Buffer() is deprecated due to security and usability issues. Please use the Buffer.alloc(), Buffer.allocUnsafe(), or Buffer.from() methods instead.
+2026-12-20T09:41:08.0134563Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-20T09:41:09.6010870Z SHA256 digest of downloaded artifact is 0d9313b742bdf7c20f2c97be9c6219cf44427ddc12b5fbec6d89a4a5831015a2
+2026-12-20T09:41:09.6011908Z Artifact download completed successfully.
+2026-12-20T09:41:09.6012533Z Total of 1 artifact(s) downloaded
+2026-12-20T09:41:09.6016581Z Download artifact has finished successfully
+2026-12-20T09:41:09.6159466Z ##[group]Run xvfb-run --auto-servernum --server-args="-screen 0 2560x1600x24" npx playwright test --project=msedge --shard=2/2
+2026-12-20T09:41:09.6160315Z [36;1mxvfb-run --auto-servernum --server-args="-screen 0 2560x1600x24" npx playwright test --project=msedge --shard=2/2[0m
+2026-12-20T09:41:09.6187378Z shell: /usr/bin/bash -e {0}
+2026-12-20T09:41:09.6187670Z env:
+2026-12-20T09:41:09.6187946Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:41:09.6188244Z   DOTNET_NOLOGO: 1
+2026-12-20T09:41:09.6188483Z   LONG_RUN: true
+2026-12-20T09:41:09.6188722Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:41:09.6189045Z   EXGRID_HOSTS: /home/runner/work/ex-grid/ex-grid/hosts
+2026-12-20T09:41:09.6189391Z   EXGRID_SOAK: 1
+2026-12-20T09:41:09.6189614Z ##[endgroup]
+2026-12-20T09:41:11.1091707Z [WebServer] Serving /home/runner/work/ex-grid/ex-grid/hosts/wasm/wwwroot at http://localhost:5299
+2026-12-20T09:41:11.3350981Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-20T09:41:11.3353070Z [DemoApi]       Generating 20000 trades into /tmp/exgrid-demo-api/trades-v1-20000.sqlite: the first start for this count.
+2026-12-20T09:41:11.4629454Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-20T09:41:11.4630505Z [DemoApi]       Generated 10000 of 20000 trades (50%).
+2026-12-20T09:41:11.5028403Z [DemoApi] info: Microsoft.Hosting.Lifetime[14]
+2026-12-20T09:41:11.5029674Z [DemoApi]       Now listening on: http://localhost:8299
+2026-12-20T09:41:11.5037085Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-20T09:41:11.5038106Z [DemoApi]       Application started. Press Ctrl+C to shut down.
+2026-12-20T09:41:11.5039117Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-20T09:41:11.5039959Z [DemoApi]       Hosting environment: Development
+2026-12-20T09:41:11.5040596Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-20T09:41:11.5041561Z [DemoApi]       Content root path: /home/runner/work/ex-grid/ex-grid/hosts/api
+2026-12-20T09:41:11.5375324Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-20T09:41:11.5376607Z [DemoApi]       Generated 20000 trades in 0.2 s: 1.6 MB.
+2026-12-20T09:41:11.6039179Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-20T09:41:11.6041002Z [DemoApi]       Serving 20000 trades at version e6c3b436-0 from /tmp/exgrid-demo-api/runs/trades-v1-20000.3309.e6c3b436.sqlite.
+2026-12-20T09:41:14.4697187Z 
+2026-12-20T09:41:14.4698071Z Running 385 tests using 1 worker, shard 2 of 2
+2026-12-20T09:41:14.4698347Z 
+2026-12-20T09:42:01.0388201Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:01.0390662Z [DemoApi]       Live updates off.
+2026-12-20T09:42:01.0686544Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-20T09:42:01.0688170Z [DemoApi]       Reset to the generated trades at version e6c3b436-1: 0 trades put back.
+2026-12-20T09:42:04.0814954Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:04.0818047Z [DemoApi]       Live updates on: 20 trades every 250 ms.
+2026-12-20T09:42:04.3130699Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:04.3137688Z [DemoApi]       Live updates off.
+2026-12-20T09:42:07.5758744Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:07.5759387Z [DemoApi]       Live updates off.
+2026-12-20T09:42:07.5945522Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:07.5946588Z [DemoApi]       Live updates off.
+2026-12-20T09:42:07.7838771Z   ✓    1 [msedge] › pivot-live.spec.mjs:156:9 › under the mud Chrome › PV-36/ADR-0067: Change Batches folded into the bundled source mark the values they changed, and a collapse marks nothing (mud) @blazor (7.0s)
+2026-12-20T09:42:07.8079999Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:07.8082290Z [DemoApi]       Live updates off.
+2026-12-20T09:42:07.8299232Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-20T09:42:07.8299960Z [DemoApi]       Reset to the generated trades at version e6c3b436-3: 20 trades put back.
+2026-12-20T09:42:08.3786779Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:08.3805077Z [DemoApi]       Live updates on: 20 trades every 250 ms.
+2026-12-20T09:42:09.1676106Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:09.1677199Z [DemoApi]       Live updates off.
+2026-12-20T09:42:12.6433344Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:12.6434387Z [DemoApi]       Live updates off.
+2026-12-20T09:42:12.6572851Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:12.6578086Z [DemoApi]       Live updates off.
+2026-12-20T09:42:12.7987954Z   ✓    2 [msedge] › pivot-live.spec.mjs:199:13 › under the mud Chrome › PV-37/ADR-0067/UX-8: a server cut off leaves a Stale Report whose value cells paint muted and readable, its labels as they were, until Retry brings the newest back (mud, light) @blazor (5.0s)
+2026-12-20T09:42:12.8130934Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:12.8132042Z [DemoApi]       Live updates off.
+2026-12-20T09:42:12.8383611Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-20T09:42:12.8384639Z [DemoApi]       Reset to the generated trades at version e6c3b436-8: 78 trades put back.
+2026-12-20T09:42:13.3104329Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:13.3113419Z [DemoApi]       Live updates on: 20 trades every 250 ms.
+2026-12-20T09:42:14.0373067Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:14.0373900Z [DemoApi]       Live updates off.
+2026-12-20T09:42:17.3037188Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:17.3037877Z [DemoApi]       Live updates off.
+2026-12-20T09:42:17.3221630Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:17.3252882Z [DemoApi]       Live updates off.
+2026-12-20T09:42:17.4980560Z   ✓    3 [msedge] › pivot-live.spec.mjs:199:13 › under the mud Chrome › PV-37/ADR-0067/UX-8: a server cut off leaves a Stale Report whose value cells paint muted and readable, its labels as they were, until Retry brings the newest back (mud, dark) @blazor (4.7s)
+2026-12-20T09:42:17.5126758Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:17.5127597Z [DemoApi]       Live updates off.
+2026-12-20T09:42:17.5345324Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-20T09:42:17.5353145Z [DemoApi]       Reset to the generated trades at version e6c3b436-12: 58 trades put back.
+2026-12-20T09:42:17.9580165Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:17.9592825Z [DemoApi]       Live updates on: 20 trades every 250 ms.
+2026-12-20T09:42:18.2520753Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:18.2521866Z [DemoApi]       Live updates off.
+2026-12-20T09:42:19.6211752Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:19.6212349Z [DemoApi]       Live updates on: 20 trades every 250 ms.
+2026-12-20T09:42:19.6864850Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:19.6907048Z [DemoApi]       Live updates off.
+2026-12-20T09:42:19.7799468Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:19.7799935Z [DemoApi]       Live updates off.
+2026-12-20T09:42:19.9104824Z   ✓    4 [msedge] › pivot-live.spec.mjs:289:9 › under the mud Chrome › PV-36/ADR-0067: the server's changing data marks the values it changed, and the page turns its live updates off (mud) @blazor (2.4s)
+2026-12-20T09:42:19.9333102Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:19.9334197Z [DemoApi]       Live updates off.
+2026-12-20T09:42:19.9559269Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-20T09:42:19.9560601Z [DemoApi]       Reset to the generated trades at version e6c3b436-16: 59 trades put back.
+2026-12-20T09:42:20.1378631Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:20.1402469Z [DemoApi]       Live updates on: 20 trades every 250 ms.
+2026-12-20T09:42:20.3389132Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:20.3412545Z [DemoApi]       Live updates off.
+2026-12-20T09:42:20.3481530Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:42:20.3482811Z [DemoApi]       Live updates off.
+2026-12-20T09:42:20.5112541Z   ✓    5 [msedge] › pivot-live.spec.mjs:313:1 › ADR-0069/0067: the code the page shows is the code it runs: a Change Batch by Record Key, and a notice passed on @blazor (587ms)
+2026-12-20T09:42:23.5296265Z   ✓    6 [msedge] › pivot-risk.spec.mjs:71:9 › under the mud Chrome › ADR-0060: the tenors stand in the Order Key's order, ON to 30Y, with 18M and 1Y6M two Items side by side (mud) @blazor (3.0s)
+2026-12-20T09:42:24.8097512Z   ✓    7 [msedge] › pivot-risk.spec.mjs:87:9 › under the mud Chrome › ADR-0060: the tenor's Filter… lists its Items in the Order Key's order (mud) @blazor (1.3s)
+2026-12-20T09:42:25.4099846Z   ✓    8 [msedge] › pivot-risk.spec.mjs:109:9 › under the mud Chrome › ADR-0060: without the Order Key the tenors fall back to the order of their labels (mud) @blazor (587ms)
+2026-12-20T09:42:25.8952568Z   ✓    9 [msedge] › pivot-risk.spec.mjs:124:9 › under the mud Chrome › ADR-0060: every total painted is the sum of what it totals, and the report's is the page's own sum of the positions (mud) @blazor (474ms)
+2026-12-20T09:42:26.2098869Z   ✓   10 [msedge] › pivot-risk.spec.mjs:162:1 › ADR-0069: the code the page shows is the code it runs, the README's Order Key among it @blazor (304ms)
+2026-12-20T09:42:29.0473092Z   ✓   11 [msedge] › pivot.spec.mjs:318:9 › under the builtin Chrome › ADR-0059/ADR-0011 (PV-13): a double click on an Item's label collapses and expands it over a round trip, and the Focus stays on it (builtin) @blazor (2.8s)
+2026-12-20T09:42:29.5774666Z   ✓   12 [msedge] › pivot.spec.mjs:459:9 › under the builtin Chrome › ADR-0070 (decided with the user, 2026-10-13): Escape in the dialog's grid, then ↓ typed at once, closes the dialog and moves the report's Focus, as typed slowly (builtin) @blazor (517ms)
+2026-12-20T09:42:30.0264672Z   ✓   13 [msedge] › pivot.spec.mjs:483:9 › under the builtin Chrome › ADR-0070 (decided with the user, 2026-10-13): Escape on the dialog's Close, then ↓, → typed at once, closes it and moves the report's Focus down and right, in that order (builtin) @blazor (439ms)
+2026-12-20T09:42:30.4615867Z   ✓   14 [msedge] › pivot.spec.mjs:687:9 › under the builtin Chrome › ADR-0061 (decided with the user, 2026-10-13): Escape in a field's menu, then Enter typed at once, runs no command and opens the menu again from its entry, as typed slowly (builtin) @blazor (424ms)
+2026-12-20T09:42:30.6088697Z   -   15 [msedge] › pivot.spec.mjs:709:9 › under the builtin Chrome › ADR-0061 (decided with the user, 2026-10-13): with a 150 ms round trip, Enter on a field's entry and Enter typed at once press the menu's first command, as typed slowly (builtin) @blazor
+2026-12-20T09:42:30.7594757Z   -   16 [msedge] › pivot.spec.mjs:737:9 › under the builtin Chrome › ADR-0061 (decided with the user, 2026-10-13): with a 150 ms round trip, letters typed straight after Enter on a report filter are typed into its Filter…'s search, as typed slowly (builtin) @blazor
+2026-12-20T09:42:31.3424184Z   ✓   17 [msedge] › pivot.spec.mjs:856:9 › under the builtin Chrome › ADR-0061 (PV-11): a press on a pane caption dismisses only the field menu (builtin) @blazor (569ms)
+2026-12-20T09:42:31.7930275Z   ✓   18 [msedge] › pivot.spec.mjs:882:9 › under the builtin Chrome › ADR-0061 (PV-11): back-to-back field menu dismissal and opening keep the new keyboard behind a round trip (builtin) @blazor (440ms)
+2026-12-20T09:42:32.1750883Z   ✓   19 [msedge] › pivot.spec.mjs:899:9 › under the builtin Chrome › ADR-0061: a menu drops down under its entry, as wide as the pane and over what follows (builtin) @blazor (371ms)
+2026-12-20T09:42:32.5930430Z   ✓   20 [msedge] › pivot.spec.mjs:1026:9 › under the builtin Chrome › ADR-0240 §6: a click on Layout ▾ and Enter typed at once press the menu's first enabled choice, and the keyboard goes back to Layout, as typed slowly (builtin) @blazor (407ms)
+2026-12-20T09:42:33.3108656Z   ✓   21 [msedge] › pivot.spec.mjs:1048:9 › under the builtin Chrome › ADR-0061: a cramped Field List keeps its heading close button reachable while scrolling (builtin) @blazor (706ms)
+2026-12-20T09:42:34.2843445Z   ✓   22 [msedge] › pivot.spec.mjs:140:9 › under the mud Chrome › ADR-0061: a field dragged from the list onto an Area stands there (mud) @blazor (962ms)
+2026-12-20T09:42:37.3004438Z   ✓   23 [msedge] › pivot.spec.mjs:151:9 › under the mud Chrome › ADR-0061: an entry dragged before another reorders, and dragged to the list of fields is removed (mud) @blazor (3.0s)
+2026-12-20T09:42:40.1344053Z   ✓   24 [msedge] › pivot.spec.mjs:164:9 › under the mud Chrome › ADR-0061: entries dropped on the report are removed from Rows and Columns (mud) @blazor (2.8s)
+2026-12-20T09:42:42.8723879Z   ✓   25 [msedge] › pivot.spec.mjs:180:9 › under the mud Chrome › ADR-0061: a report removal waits for Defer Layout Update (mud) @blazor (2.7s)
+2026-12-20T09:42:45.7676755Z   ✓   26 [msedge] › pivot.spec.mjs:194:9 › under the mud Chrome › ADR-0061: an unused field and a details grid do not accept report removal (mud) @blazor (2.9s)
+2026-12-20T09:42:48.2874251Z   ✓   27 [msedge] › pivot.spec.mjs:208:9 › under the mud Chrome › ADR-0061: cancelling over the report clears the removal indication without removing (mud) @blazor (2.5s)
+2026-12-20T09:42:51.0236531Z   ✓   28 [msedge] › pivot.spec.mjs:220:9 › under the mud Chrome › PV-10 / ADR-0061: Σ Values dropped on the report stays where it is, and so does every other field (mud) @blazor (2.7s)
+2026-12-20T09:42:54.4805312Z   ✓   29 [msedge] › pivot.spec.mjs:242:13 › under the mud Chrome › with room for the whole page › PV-10 / ADR-0061: a drag from outside the pivot, dropped on the report, an Area or the list of fields, changes nothing — after a cancelled drag too (mud) @blazor (3.4s)
+2026-12-20T09:42:59.2874534Z   ✓   30 [msedge] › pivot.spec.mjs:265:13 › under the mud Chrome › with room for the whole page › PV-10 / ADR-0061: a field or an entry dragged from another pivot changes neither pivot (mud) @blazor (4.8s)
+2026-12-20T09:43:01.6749746Z   ✓   31 [msedge] › pivot.spec.mjs:305:9 › under the mud Chrome › ADR-0059: the − button collapses an Item, and the Focus stays on it (mud) @blazor (2.4s)
+2026-12-20T09:43:02.6738692Z   ✓   32 [msedge] › pivot.spec.mjs:318:9 › under the mud Chrome › ADR-0059/ADR-0011 (PV-13): a double click on an Item's label collapses and expands it over a round trip, and the Focus stays on it (mud) @blazor (987ms)
+2026-12-20T09:43:03.9761783Z   ✓   33 [msedge] › pivot.spec.mjs:341:9 › under the mud Chrome › ADR-0059/0063: a double click on a value opens a tab at the report's foot, titled by the cell, holding the trades behind it (mud) @blazor (1.3s)
+2026-12-20T09:43:04.6740701Z   ✓   34 [msedge] › pivot.spec.mjs:400:9 › under the mud Chrome › ADR-0059: Show Details opens ExPivot's dialog when the page asks for one, which takes the keyboard and closes on Escape (mud) @blazor (687ms)
+2026-12-20T09:43:05.4900629Z   ✓   35 [msedge] › pivot.spec.mjs:422:9 › under the mud Chrome › ADR-0070: Escape in the dialog's grid peels the grid's own layers, then closes the dialog, and the arrows move the report's Focus again (mud) @blazor (805ms)
+2026-12-20T09:43:06.1742245Z   ✓   36 [msedge] › pivot.spec.mjs:459:9 › under the mud Chrome › ADR-0070 (decided with the user, 2026-10-13): Escape in the dialog's grid, then ↓ typed at once, closes the dialog and moves the report's Focus, as typed slowly (mud) @blazor (672ms)
+2026-12-20T09:43:06.8240275Z   ✓   37 [msedge] › pivot.spec.mjs:483:9 › under the mud Chrome › ADR-0070 (decided with the user, 2026-10-13): Escape on the dialog's Close, then ↓, → typed at once, closes it and moves the report's Focus down and right, in that order (mud) @blazor (639ms)
+2026-12-20T09:43:07.4908784Z   ✓   38 [msedge] › pivot.spec.mjs:500:9 › under the mud Chrome › ADR-0070/0012: Escape held in the dialog's grid closes the dialog once, and its repeats leave the report the keyboard (mud) @blazor (656ms)
+2026-12-20T09:43:08.5627310Z   ✓   39 [msedge] › pivot.spec.mjs:529:9 › under the mud Chrome › ADR-0070: however the dialog closes — Escape on Close, Close, the backdrop — the arrows move the report's Focus again (mud) @blazor (1.1s)
+2026-12-20T09:43:09.7416729Z   ✓   40 [msedge] › pivot.spec.mjs:554:9 › under the mud Chrome › ADR-0070: Escape in a details tab's grid closes nothing; the selected tab closed hands the keyboard to the tab selected next, and the last one back to the report (mud) @blazor (1.2s)
+2026-12-20T09:43:10.3737487Z   ✓   41 [msedge] › pivot.spec.mjs:618:9 › under the mud Chrome › ADR-0070/0033 (PV-41): the keyboard put in the dialog's records before Close's request lands stays there, on their grid element (mud) @blazor (621ms)
+2026-12-20T09:43:10.9907490Z   ✓   42 [msedge] › pivot.spec.mjs:639:9 › under the mud Chrome › ADR-0070/0033 (PV-41): the keyboard put in a new tab's records before the tab's request lands stays there, on their grid element (mud) @blazor (607ms)
+2026-12-20T09:43:11.5898898Z   ✓   43 [msedge] › pivot.spec.mjs:658:9 › under the mud Chrome › ADR-0063: a page that listens to Show Details takes the trades, and neither a tab nor a dialog opens (mud) @blazor (589ms)
+2026-12-20T09:43:12.1782027Z   ✓   44 [msedge] › pivot.spec.mjs:670:9 › under the mud Chrome › ADR-0039/0061: the keyboard goes into a field's menu and back to its entry (mud) @blazor (576ms)
+2026-12-20T09:43:12.8400851Z   ✓   45 [msedge] › pivot.spec.mjs:687:9 › under the mud Chrome › ADR-0061 (decided with the user, 2026-10-13): Escape in a field's menu, then Enter typed at once, runs no command and opens the menu again from its entry, as typed slowly (mud) @blazor (650ms)
+2026-12-20T09:43:12.9732087Z   -   46 [msedge] › pivot.spec.mjs:709:9 › under the mud Chrome › ADR-0061 (decided with the user, 2026-10-13): with a 150 ms round trip, Enter on a field's entry and Enter typed at once press the menu's first command, as typed slowly (mud) @blazor
+2026-12-20T09:43:13.1061166Z   -   47 [msedge] › pivot.spec.mjs:737:9 › under the mud Chrome › ADR-0061 (decided with the user, 2026-10-13): with a 150 ms round trip, letters typed straight after Enter on a report filter are typed into its Filter…'s search, as typed slowly (mud) @blazor
+2026-12-20T09:43:13.6895942Z   ✓   48 [msedge] › pivot.spec.mjs:763:9 › under the mud Chrome › ADR-0061 (PV-11): pressing the report dismisses a field menu and keeps the cell and keyboard (mud) @blazor (571ms)
+2026-12-20T09:43:14.5252076Z   ✓   49 [msedge] › pivot.spec.mjs:784:13 › under the mud Chrome › ADR-0061 (PV-11): a disabled item or padding keeps Escape inside the field menu (mud) @blazor (824ms)
+2026-12-20T09:43:15.4570892Z   ✓   50 [msedge] › pivot.spec.mjs:805:9 › under the mud Chrome › ADR-0061 (PV-11): focus outside a field menu dismisses it without taking the keyboard back (mud) @blazor (921ms)
+2026-12-20T09:43:16.4567936Z   ✓   51 [msedge] › pivot.spec.mjs:824:9 › under the mud Chrome › ADR-0061 (PV-11): the field menu opener still toggles and another entry opens its own menu (mud) @blazor (989ms)
+2026-12-20T09:43:17.4411187Z   ✓   52 [msedge] › pivot.spec.mjs:856:9 › under the mud Chrome › ADR-0061 (PV-11): a press on a pane caption dismisses only the field menu (mud) @blazor (973ms)
+2026-12-20T09:43:18.1576404Z   ✓   53 [msedge] › pivot.spec.mjs:882:9 › under the mud Chrome › ADR-0061 (PV-11): back-to-back field menu dismissal and opening keep the new keyboard behind a round trip (mud) @blazor (704ms)
+2026-12-20T09:43:18.7414859Z   ✓   54 [msedge] › pivot.spec.mjs:899:9 › under the mud Chrome › ADR-0061: a menu drops down under its entry, as wide as the pane and over what follows (mud) @blazor (572ms)
+2026-12-20T09:43:19.3068176Z   ✓   55 [msedge] › pivot.spec.mjs:923:9 › under the mud Chrome › ADR-0061: a command from a field's menu moves the field (mud) @blazor (555ms)
+2026-12-20T09:43:19.7568854Z   ✓   56 [msedge] › pivot.spec.mjs:934:9 › under the mud Chrome › ADR-0061: the Pivot Toolbar above the report holds the report filter band on its left, then Layout and the Field List's toggle on its right (mud) @blazor (440ms)
+2026-12-20T09:43:20.6909634Z   ✓   57 [msedge] › pivot.spec.mjs:950:9 › under the mud Chrome › ADR-0061: the report filter band filters the report (mud) @blazor (923ms)
+2026-12-20T09:43:21.4585586Z   ✓   58 [msedge] › pivot.spec.mjs:970:9 › under the mud Chrome › ADR-0061: the band's Filter… opens under the Pivot Toolbar, over the report, and a press beside it closes it (mud) @blazor (756ms)
+2026-12-20T09:43:22.2886807Z   ✓   59 [msedge] › pivot.spec.mjs:995:9 › under the mud Chrome › ADR-0061: the Layout menu opens under its button, over the report; a choice lays the report out again and the keyboard goes back to Layout (mud) @blazor (819ms)
+2026-12-20T09:43:22.9244197Z   ✓   60 [msedge] › pivot.spec.mjs:1026:9 › under the mud Chrome › ADR-0240 §6: a click on Layout ▾ and Enter typed at once press the menu's first enabled choice, and the keyboard goes back to Layout, as typed slowly (mud) @blazor (625ms)
+2026-12-20T09:43:24.0233844Z   ✓   61 [msedge] › pivot.spec.mjs:1048:9 › under the mud Chrome › ADR-0061: a cramped Field List keeps its heading close button reachable while scrolling (mud) @blazor (1.1s)
+2026-12-20T09:43:25.0904564Z   ✓   62 [msedge] › pivot.spec.mjs:1094:9 › under the mud Chrome › ADR-0060: Month is the month of the trade date, painted Jan to Sep in the calendar's order, in either words (mud) @blazor (1.1s)
+2026-12-20T09:43:25.6567770Z   ✓   63 [msedge] › pivot.spec.mjs:1124:1 › ADR-0070 (DC-61): a control focused while the report's keyboard is on its way back keeps it @blazor (555ms)
+2026-12-20T09:43:25.6797789Z [DemoApi] info: ExGrid.DemoApi.LiveUpdater[0]
+2026-12-20T09:43:25.6798387Z [DemoApi]       Live updates off.
+2026-12-20T09:43:25.7013382Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-20T09:43:25.7023246Z [DemoApi]       Reset to the generated trades at version e6c3b436-18: 20 trades put back.
+2026-12-20T09:43:26.0982199Z [DemoApi] info: ExGrid.DemoApi.TradeArrow[0]
+2026-12-20T09:43:26.0983360Z [DemoApi]       The trades' Arrow stream at version e6c3b436-18: 20000 trades read into a Snapshot in 206 ms and written in 77 ms, 1.6 MB.
+2026-12-20T09:43:26.9063077Z   ✓   64 [msedge] › pivot.spec.mjs:1152:1 › ADR-0070/0018 (DC-61): a second grid pressed while the keyboard is on its way back to the first keeps it @blazor (1.2s)
+2026-12-20T09:43:27.6735230Z   ✓   65 [msedge] › pivot.spec.mjs:1185:5 › PV-7 / ADR-0060: a number format the engine cannot write is refused by name, in the sample and on OK, and the report keeps its own (mud) @blazor (756ms)
+2026-12-20T09:43:28.1724041Z   ✓   66 [msedge] › pivot.spec.mjs:1205:5 › ADR-0360: with no report drawn, Field Settings' first control takes the keyboard (builtin) @blazor (488ms)
+2026-12-20T09:43:28.9061905Z   ✓   67 [msedge] › pivot.spec.mjs:1205:5 › ADR-0360: with no report drawn, Field Settings' first control takes the keyboard (mud) @blazor (722ms)
+2026-12-20T09:43:29.4074980Z   ✓   68 [msedge] › pivot.spec.mjs:1236:1 › ADR-0062/0030: the palette reaches the pane, the entries and the − button, light and dark @blazor (489ms)
+2026-12-20T09:43:30.1409675Z   ✓   69 [msedge] › pivot.spec.mjs:1268:1 › PV-18 / ADR-0062/0030: every Visual Token ExPivot reads is the palette entry the Wrapper maps it to, inside the report, light and dark @blazor (722ms)
+2026-12-20T09:43:31.6388914Z   ✓   70 [msedge] › pivot.spec.mjs:1410:9 › ADR-0362 (mud) › ADR-0362: a field ticked straight after Layout ▾ and Enter keeps the keyboard, behind the menu's command (mud) @blazor (1.5s)
+2026-12-20T09:43:33.0568589Z   ✓   71 [msedge] › pivot.spec.mjs:1425:9 › ADR-0362 (mud) › ADR-0362: a field's caption pressed straight after Layout ▾ and Enter waits for the menu's command, as its tick does (mud) @blazor (1.4s)
+2026-12-20T09:43:34.5405680Z   ✓   72 [msedge] › pivot.spec.mjs:1439:9 › ADR-0362 (mud) › ADR-0362: Space typed straight after Layout ▾, pressed from a ticked field, presses the menu's choice and not the tick (mud) @blazor (1.5s)
+2026-12-20T09:43:36.1056002Z   ✓   73 [msedge] › pivot.spec.mjs:1454:5 › ADR-0362: a field ticked straight after a command pressed in a field's menu waits for that command, and its press does not dismiss the menu ahead of it (mud) @blazor (1.6s)
+2026-12-20T09:43:36.7892780Z   ✓   74 [msedge] › pivot.spec.mjs:1492:5 › ADR-0362: Enter on a Layout ▾ choice, which closes the menu it stands in, is answered and the pivot settles (mud) @blazor (673ms)
+2026-12-20T09:43:37.1225528Z   ✓   75 [msedge] › pivot.spec.mjs:1510:1 › ADR-0069: the code the page shows is the code it runs: the fields declared with PivotFields.Of, Month a part of the trade date @blazor (322ms)
+2026-12-20T09:43:41.7734735Z   ✓   76 [msedge] › pointing-scope.spec.mjs:249:5 › /sheet › ADR-0058/DC-54: with a 150 ms round trip, =, a press on a PV cell and * at once give the lookup and the * @blazor (4.6s)
+2026-12-20T09:43:44.0723837Z   ✓   77 [msedge] › pointing-scope.spec.mjs:351:5 › /sheet › ADR-0058: with a 150 ms round trip, the Cell Editor taking the keyboard from the Sheet's root does not stop the pointing @blazor (2.3s)
+2026-12-20T09:43:46.6220804Z   ✓   78 [msedge] › pointing-scope.spec.mjs:386:5 › /sheet › ADR-0058/DC-54: with a 150 ms round trip, =SUM(1,, a press, then ) and Enter at once commit the lookup inside the SUM @blazor (2.5s)
+2026-12-20T09:43:49.3230716Z   ✓   79 [msedge] › pointing-scope.spec.mjs:420:9 › /sheet › ADR-0058/DC-54: with a 150 ms round trip, =-( typed and a press at once give =-( and the lookup, never the lookup ahead of -( nor =-( alone @blazor (2.7s)
+2026-12-20T09:43:49.6393361Z   -   80 [msedge] › pointing-scope.spec.mjs:735:5 › /pointing › ADR-0058/SH-35/DC-54: with a 150 ms round trip, a press and Shift+↓ at once: the Shift+↓ is refused, and the page says why @blazor
+2026-12-20T09:43:50.1218571Z   ✓   81 [msedge] › pointing-scope.spec.mjs:829:5 › /pointing › ADR-0058/SH-35: with a 150 ms round trip, ↓ and *2 typed at once give R-2's lookup and the *2 @blazor (472ms)
+2026-12-20T09:43:52.5903550Z   ✓   82 [msedge] › popovers.spec.mjs:263:9 › under the builtin Chrome › a grid that goes while keys wait for its popover leaves nothing running (ADR-0010, CON-2) @blazor (2.4s)
+2026-12-20T09:43:53.3558902Z   ✓   83 [msedge] › popovers.spec.mjs:332:9 › under the builtin Chrome › keys typed while Escape closes a menu are the grid's, in order: ↓, ↓ typed at once move the Focus (ADR-0044, 2026-10-12) @blazor (754ms)
+2026-12-20T09:43:53.7722927Z   ✓   84 [msedge] › popovers.spec.mjs:361:9 › under the builtin Chrome › keys typed while Escape closes a filter panel from its search box are the grid's, in order: ↓, ↓ typed at once move the Focus (ADR-0044, 2026-10-12) @blazor (405ms)
+2026-12-20T09:43:54.5040998Z   ✓   85 [msedge] › popovers.spec.mjs:388:9 › under the builtin Chrome › a key typed while a command pressed in a menu closes it is the grid's: ↓ typed at once moves the Focus (ADR-0044, 2026-10-12) @blazor (721ms)
+2026-12-20T09:43:55.0735730Z   ✓   86 [msedge] › popovers.spec.mjs:438:9 › under the builtin Chrome › keys typed while Enter on OK closes a filter panel are the grid's, in order: ↓, ↓ typed at once move the Focus (ADR-0010, ADR-0044, 2026-10-12) @blazor (557ms)
+2026-12-20T09:43:55.5544580Z   ✓   87 [msedge] › popovers.spec.mjs:467:9 › under the builtin Chrome › keys typed while Space on Cancel closes a filter panel are the grid's, in order: ↓, ↓ typed at once move the Focus (ADR-0010, ADR-0044, 2026-10-12) @blazor (468ms)
+2026-12-20T09:43:56.0213196Z   ✓   88 [msedge] › popovers.spec.mjs:494:9 › under the builtin Chrome › a key typed while a press on OK closes a filter panel is the grid's: ↓ typed at once moves the Focus (ADR-0039, ADR-0044, 2026-10-12) @blazor (456ms)
+2026-12-20T09:43:56.4884162Z   ✓   89 [msedge] › popovers.spec.mjs:152:9 › under the mud Chrome › a secondary click opens the grid's menu, not the browser's (CTX-1/CTX-5, ADR-0036) @blazor (455ms)
+2026-12-20T09:43:56.8890329Z   ✓   90 [msedge] › popovers.spec.mjs:178:9 › under the mud Chrome › a secondary click outside the selection moves it first (CTX-1, ADR-0036) @blazor (389ms)
+2026-12-20T09:43:57.2558380Z   ✓   91 [msedge] › popovers.spec.mjs:190:9 › under the mud Chrome › the ContextMenu key opens it on the Focus (CTX-4, ADR-0036) @blazor (356ms)
+2026-12-20T09:43:57.9715620Z   ✓   92 [msedge] › popovers.spec.mjs:201:9 › under the mud Chrome › popovers are not clipped by the scroll container and stay per instance (UX-11) @blazor (704ms)
+2026-12-20T09:43:58.4404287Z   ✓   93 [msedge] › popovers.spec.mjs:223:9 › under the mud Chrome › a popover taller than its grid stays inside the grid's box and scrolls (UX-11, ADR-0040) @blazor (456ms)
+2026-12-20T09:43:58.9717523Z   ✓   94 [msedge] › popovers.spec.mjs:241:9 › under the mud Chrome › every popover takes the keyboard when it opens, by pointer or by key (KB-29, ADR-0039) @blazor (520ms)
+2026-12-20T09:43:59.4230727Z   ✓   95 [msedge] › popovers.spec.mjs:263:9 › under the mud Chrome › a grid that goes while keys wait for its popover leaves nothing running (ADR-0010, CON-2) @blazor (440ms)
+2026-12-20T09:44:00.3380763Z   ✓   96 [msedge] › popovers.spec.mjs:283:9 › under the mud Chrome › however a popover closes, the keyboard is back on the grid and the arrows move the Focus (KB-32, ADR-0039) @blazor (902ms)
+2026-12-20T09:44:01.1390648Z   ✓   97 [msedge] › popovers.spec.mjs:332:9 › under the mud Chrome › keys typed while Escape closes a menu are the grid's, in order: ↓, ↓ typed at once move the Focus (ADR-0044, 2026-10-12) @blazor (790ms)
+2026-12-20T09:44:01.6211181Z   ✓   98 [msedge] › popovers.spec.mjs:361:9 › under the mud Chrome › keys typed while Escape closes a filter panel from its search box are the grid's, in order: ↓, ↓ typed at once move the Focus (ADR-0044, 2026-10-12) @blazor (470ms)
+2026-12-20T09:44:02.3739212Z   ✓   99 [msedge] › popovers.spec.mjs:388:9 › under the mud Chrome › a key typed while a command pressed in a menu closes it is the grid's: ↓ typed at once moves the Focus (ADR-0044, 2026-10-12) @blazor (740ms)
+2026-12-20T09:44:03.3879416Z   ✓  100 [msedge] › popovers.spec.mjs:438:9 › under the mud Chrome › keys typed while Enter on OK closes a filter panel are the grid's, in order: ↓, ↓ typed at once move the Focus (ADR-0010, ADR-0044, 2026-10-12) @blazor (1.0s)
+2026-12-20T09:44:04.3566630Z   ✓  101 [msedge] › popovers.spec.mjs:467:9 › under the mud Chrome › keys typed while Space on Cancel closes a filter panel are the grid's, in order: ↓, ↓ typed at once move the Focus (ADR-0010, ADR-0044, 2026-10-12) @blazor (957ms)
+2026-12-20T09:44:05.3208828Z   ✓  102 [msedge] › popovers.spec.mjs:494:9 › under the mud Chrome › a key typed while a press on OK closes a filter panel is the grid's: ↓ typed at once moves the Focus (ADR-0039, ADR-0044, 2026-10-12) @blazor (954ms)
+2026-12-20T09:44:05.8402786Z   ✓  103 [msedge] › popovers.spec.mjs:514:9 › under the mud Chrome › in a menu the arrows, Home and End move among the enabled items and wrap (KB-30, ADR-0039) @blazor (506ms)
+2026-12-20T09:44:06.1881102Z   ✓  104 [msedge] › popovers.spec.mjs:541:9 › under the mud Chrome › a press 24 CSS pixels wide opens a column's menu: the band left of its ▾, in the header's padding, is the button's (A11Y-25, ADR-0583) @blazor (336ms)
+2026-12-20T09:44:07.0725600Z   ✓  105 [msedge] › popovers.spec.mjs:553:9 › under the mud Chrome › the column menu moves and sizes a column with keys alone: Move right, Move left, and a width typed in Column width… (KB-50, A11Y-24, ADR-0581) @blazor (873ms)
+2026-12-20T09:44:07.5039618Z   ✓  106 [msedge] › popovers.spec.mjs:600:13 › under the mud Chrome › in a menu Enter runs the item and closes it (KB-30, ADR-0039) @blazor (420ms)
+2026-12-20T09:44:08.0042210Z   ✓  107 [msedge] › popovers.spec.mjs:600:13 › under the mud Chrome › in a menu Space runs the item and closes it (KB-30, ADR-0039) @blazor (489ms)
+2026-12-20T09:44:08.4055086Z   ✓  108 [msedge] › popovers.spec.mjs:616:13 › under the mud Chrome › over a filter, Tab on a command moves to the search box — nothing runs, nothing closes (FL-12, KB-30, ADR-0044) @blazor (389ms)
+2026-12-20T09:44:08.7891779Z   ✓  109 [msedge] › popovers.spec.mjs:616:13 › under the mud Chrome › over a filter, Shift+Tab on a command moves to Cancel — nothing runs, nothing closes (FL-12, KB-30, ADR-0044) @blazor (371ms)
+2026-12-20T09:44:09.1717145Z   ✓  110 [msedge] › popovers.spec.mjs:634:9 › under the mud Chrome › the Context Menu answers the same keys, and Tab closes it (KB-30, ADR-0039) @blazor (369ms)
+2026-12-20T09:44:09.7706967Z   ✓  111 [msedge] › popovers.spec.mjs:649:9 › under the mud Chrome › Tab and Shift+Tab wrap through both halves of the popover (KB-31, FL-12, ADR-0044) @blazor (586ms)
+2026-12-20T09:44:10.5882134Z   ✓  112 [msedge] › popovers.spec.mjs:679:9 › under the mud Chrome › the letters: S sorts, E goes to the search box where "e" is text, C clears (FL-15, FL-16, ADR-0044) @blazor (805ms)
+2026-12-20T09:44:11.0867957Z   ✓  113 [msedge] › popovers.spec.mjs:726:9 › under the mud Chrome › on the value list the letters act too: E goes back to the search box, O sorts (FL-15, ADR-0044) @blazor (486ms)
+2026-12-20T09:44:11.4718084Z   ✓  114 [msedge] › popovers.spec.mjs:761:9 › under the mud Chrome › where no value list stands, E goes to the condition's value, where a search is typed (FL-15, ADR-0044) @blazor (374ms)
+2026-12-20T09:44:12.5043920Z   ✓  115 [msedge] › popovers.spec.mjs:778:9 › under the mud Chrome › E on a checkbox outside the value list holds nothing: a Space after it ticks at once (ADR-0010/0044) @blazor (1.0s)
+2026-12-20T09:44:15.0990528Z   ✓  116 [msedge] › popovers.spec.mjs:812:9 › under the mud Chrome › Enter in the value field applies exactly what OK applies (KB-31, ADR-0039) @blazor (2.6s)
+2026-12-20T09:44:18.7389287Z   ✓  117 [msedge] › popovers.spec.mjs:826:13 › under the mud Chrome › with nothing ticked the value filter is not applied: Apply shows it is unavailable, and neither Apply nor Enter applies it (ADR-0009/0023, WR-2, ticket 76) @blazor (3.6s)
+2026-12-20T09:44:19.2556954Z   ✓  118 [msedge] › popovers.spec.mjs:864:9 › under the mud Chrome › a pointer-down elsewhere in the instance dismisses a popover and keeps its own meaning (KB-17, ADR-0010/0039) @blazor (505ms)
+2026-12-20T09:44:22.8903050Z   ✓  119 [msedge] › presentation.spec.mjs:616:1 › a drag that leaves the grid before its press is answered stops the auto-scroll at its turn (SL-14, ADR-0240) @blazor (3.6s)
+2026-12-20T09:44:23.2211583Z   ✓  120 [msedge] › presentation.spec.mjs:644:1 › the Blazor error UI never appears (CON-5) @blazor (320ms)
+2026-12-20T09:44:28.5061147Z   ✓  121 [msedge] › reference-text.spec.mjs:136:5 › DC-47: a burst of typing on a 150 ms circuit never shows transparent field text over a layer that differs, and the colours come back when it pauses (builtin Chrome) @blazor (5.3s)
+2026-12-20T09:44:31.3362129Z   ✓  122 [msedge] › reference-text.spec.mjs:260:5 › DC-47: an IME composition shows the field's own text while it lasts, never the layer over it, and the colours come back when it ends (builtin Chrome) @blazor (2.8s)
+2026-12-20T09:44:38.6872604Z   ✓  123 [msedge] › reference-text.spec.mjs:136:5 › DC-47: a burst of typing on a 150 ms circuit never shows transparent field text over a layer that differs, and the colours come back when it pauses (mud Chrome) @blazor (7.3s)
+2026-12-20T09:44:43.9878794Z   ✓  124 [msedge] › reference-text.spec.mjs:163:5 › DC-47: the colours follow each keystroke, each Reference in a colour of its own (mud Chrome) @blazor (5.3s)
+2026-12-20T09:44:48.8704217Z   ✓  125 [msedge] › reference-text.spec.mjs:194:5 › DC-47: an edit opened on a Formula, by F2 or by a press into the Formula Bar, is coloured in that surface before anything is typed, and the other stays plain (mud Chrome) @blazor (4.9s)
+2026-12-20T09:44:53.8042634Z   ✓  126 [msedge] › reference-text.spec.mjs:228:5 › DC-47: the colours follow the edit from the Cell Editor into the Formula Bar and back, the other surface plain (mud Chrome) @blazor (4.9s)
+2026-12-20T09:44:58.8108343Z   ✓  127 [msedge] › reference-text.spec.mjs:260:5 › DC-47: an IME composition shows the field's own text while it lasts, never the layer over it, and the colours come back when it ends (mud Chrome) @blazor (5.0s)
+2026-12-20T09:45:05.5360667Z   ✓  128 [msedge] › reference-text.spec.mjs:333:5 › ADR-0051/0057: after =SUM( the Reference Point writes is shown selected in the Cell Editor, and the Formula Bar stays plain (mud Chrome) @blazor (6.7s)
+2026-12-20T09:45:10.4196489Z   ✓  129 [msedge] › reference-text.spec.mjs:351:5 › ADR-0051/0057: pointed from the Formula Bar after =SUM(, the Reference is shown selected there, and the Cell Editor stays plain (mud Chrome) @blazor (4.9s)
+2026-12-20T09:45:15.1193804Z   ✓  130 [msedge] › reference-text.spec.mjs:374:5 › ADR-0057/0051: = ↓ writes =D11 on the grey in the Cell Editor, and = ↓ ↓ =D12, the Formula Bar plain (run 18a, answer 6; mud Chrome) @blazor (4.7s)
+2026-12-20T09:45:19.8520081Z   ✓  131 [msedge] › reference-text.spec.mjs:399:5 › ADR-0051/0057: 5 typed after =D11+ ↓ ↓ follows the Reference, and the grey goes with Point (mud Chrome) @blazor (4.7s)
+2026-12-20T09:45:24.8727011Z   ✓  132 [msedge] › reference-text.spec.mjs:421:5 › DC-56: the pointed Reference's text is Excel's shade of its colour — #0401a2 for the first, #630101 for the second — on #c6c6c6 (mud Chrome) @blazor (5.0s)
+2026-12-20T09:45:30.1359954Z   ✓  133 [msedge] › reference-text.spec.mjs:540:9 › DC-48: a Formula longer than the Cell Editor keeps its colours over the right characters at either end (mud Chrome) @blazor (5.3s)
+2026-12-20T09:45:35.4347637Z   ✓  134 [msedge] › reference-text.spec.mjs:540:9 › DC-48: a Formula longer than the Formula Bar keeps its colours over the right characters at either end (mud Chrome) @blazor (5.3s)
+2026-12-20T09:45:41.3343553Z   ✓  135 [msedge] › reference-text.spec.mjs:584:9 › DC-48: the comparison finds a layer half a pixel out, in another font or with other letter spacing, in the Cell Editor (mud Chrome) @blazor (5.9s)
+2026-12-20T09:45:47.2508181Z   ✓  136 [msedge] › reference-text.spec.mjs:584:9 › DC-48: the comparison finds a layer half a pixel out, in another font or with other letter spacing, in the Formula Bar (mud Chrome) @blazor (5.9s)
+2026-12-20T09:45:59.2837762Z   ✓  137 [msedge] › responsive-family.spec.mjs:48:9 › RT-1 family grid builtin: parent sizing preserves precision, geometry and View State (ADR-0045) @blazor (12.0s)
+2026-12-20T09:46:09.6324445Z   ✓  138 [msedge] › responsive-family.spec.mjs:48:9 › RT-1 family grid mud: parent sizing preserves precision, geometry and View State (ADR-0045) @blazor (10.3s)
+2026-12-20T09:46:21.6184579Z   ✓  139 [msedge] › responsive-family.spec.mjs:48:9 › RT-1 family sheet builtin: parent sizing preserves precision, geometry and View State (ADR-0045) @blazor (12.0s)
+2026-12-20T09:46:33.0977804Z   ✓  140 [msedge] › responsive-family.spec.mjs:48:9 › RT-1 family sheet mud: parent sizing preserves precision, geometry and View State (ADR-0045) @blazor (11.5s)
+2026-12-20T09:46:38.2644666Z   ✓  141 [msedge] › responsive-family.spec.mjs:48:9 › RT-1 family pivot builtin: parent sizing preserves precision, geometry and View State (ADR-0045) @blazor (5.2s)
+2026-12-20T09:46:43.7312498Z   ✓  142 [msedge] › responsive-family.spec.mjs:48:9 › RT-1 family pivot mud: parent sizing preserves precision, geometry and View State (ADR-0045) @blazor (5.5s)
+2026-12-20T09:46:46.5529015Z   ✓  143 [msedge] › responsive.spec.mjs:3:1 › RT-1 (ADR-0045): a container narrows and widens without changing columns or saved pinning @blazor (2.8s)
+2026-12-20T09:46:49.1838406Z   ✓  144 [msedge] › row-command-order.spec.mjs:4:5 › ADR-0240/0160: builtin row commands wait, refuse departed rows and continue after refusal @blazor (2.6s)
+2026-12-20T09:46:49.5638860Z   ✓  145 [msedge] › row-command-order.spec.mjs:26:5 › ADR-0240: builtin row commands follow keys held behind a Consumer @blazor (369ms)
+2026-12-20T09:46:50.2482317Z   ✓  146 [msedge] › row-command-order.spec.mjs:4:5 › ADR-0240/0160: mud row commands wait, refuse departed rows and continue after refusal @blazor (673ms)
+2026-12-20T09:46:50.6825278Z   ✓  147 [msedge] › row-command-order.spec.mjs:26:5 › ADR-0240: mud row commands follow keys held behind a Consumer @blazor (423ms)
+2026-12-20T09:46:53.2341527Z   ✓  148 [msedge] › script-chart.spec.mjs:28:1 › ADR-0370 section 1: the chart the Script Core draws from .NET's definition reads as the Razor component's, and a legend click crosses to .NET and back @blazor (2.5s)
+2026-12-20T09:46:53.5975159Z   ✓  149 [msedge] › script-chart.spec.mjs:45:1 › ADR-0274, ADR-0370 section 1: a click on the surface reaches .NET as the axis' own value, and the slice it hands back is drawn in its written digits @blazor (353ms)
+2026-12-20T09:46:53.9314593Z   ✓  150 [msedge] › script-chart.spec.mjs:62:1 › ADR-0420 section 3: a chart is written and sampled by the page's own module, imported from where the application serves it @blazor (323ms)
+2026-12-20T09:46:54.7156442Z   ✓  151 [msedge] › script-chart.spec.mjs:71:1 › ADR-0410, ADR-0281: MudBlazor's toolbar and menu stand in the chart's slots, and a range typed and applied at once over a slow circuit is the one read @blazor (773ms)
+2026-12-20T09:46:55.5650516Z   ✓  152 [msedge] › script-chart.spec.mjs:108:1 › ADR-0421, ADR-0258: the Chart Dock over the Script grid opens a chart from the grid's menu, and the menu opened at once after it offers that chart @blazor (839ms)
+2026-12-20T09:46:58.1818357Z   ✓  153 [msedge] › script-formula-entry.spec.mjs:13:1 › ADR-0431: a grid given the page's script points, cycles with F4 and outlines each Reference, with the keys typed at once @blazor (2.6s)
+2026-12-20T09:46:58.7824720Z   ✓  154 [msedge] › script-formula-entry.spec.mjs:38:1 › ADR-0431: a Sheet in no Pointing Scope tells its linked columns' colours, and the grid the page hands them outlines the column @blazor (589ms)
+2026-12-20T09:47:01.2322260Z   ✓  155 [msedge] › script-grid-chrome.spec.mjs:24:1 › ADR-0030: in MudExGridPaper the Script grid takes the paper's cascaded defaults, its Density and Row Stripes, under its Roboto @blazor (2.4s)
+2026-12-20T09:47:02.8979714Z   ✓  156 [msedge] › script-grid-chrome.spec.mjs:36:1 › ADR-0410: the column menu is MudBlazor's, and keys typed as it opens are the menu's before its Razor arrives @blazor (1.7s)
+2026-12-20T09:47:04.1642248Z   ✓  157 [msedge] › script-grid-chrome.spec.mjs:65:1 › ADR-0410: the filter panel is MudBlazor's, and what is typed and chosen in it at machine speed over a slow circuit is what applies @blazor (1.3s)
+2026-12-20T09:47:04.6640533Z   ✓  158 [msedge] › script-grid-chrome.spec.mjs:104:1 › ADR-0410 / ADR-0055: Ctrl+F opens MudBlazor's find panel, and a text typed and entered at machine speed over a slow circuit is what the source finds @blazor (488ms)
+2026-12-20T09:47:05.1160143Z   ✓  159 [msedge] › script-grid-chrome.spec.mjs:128:1 › ADR-0410 / SRV-7: the Cell Editor is MudBlazor's field, and a text typed and entered at machine speed over a slow circuit is what commits @blazor (440ms)
+2026-12-20T09:47:05.5973074Z   ✓  160 [msedge] › script-grid-chrome.spec.mjs:150:1 › ADR-0410 / ADR-0051: the completion list is MudBlazor's, the arrows move its choice without waiting on a slow circuit, and a click accepts a candidate @blazor (469ms)
+2026-12-20T09:47:06.0976065Z   ✓  161 [msedge] › script-grid-chrome.spec.mjs:179:1 › ADR-0410 / ADR-0051: the Formula Bar's fields are MudBlazor's, and what is typed in either and entered at machine speed over a slow circuit is what the grid hears @blazor (488ms)
+2026-12-20T09:47:06.5008238Z   ✓  162 [msedge] › script-grid-chrome.spec.mjs:208:1 › ADR-0410 section 6 / ADR-0037: a Template cell is drawn in Razor from its row, and Space pressed at once over a slow circuit hands its field the keyboard through the grid @blazor (390ms)
+2026-12-20T09:47:09.1657763Z   ✓  163 [msedge] › script-grid.spec.mjs:20:1 › ADR-0350 section 7: an edit reaches the Consumer in .NET, and the cell paints the row its source then holds @blazor (2.6s)
+2026-12-20T09:47:09.5634856Z   ✓  164 [msedge] › script-grid.spec.mjs:33:1 › ADR-0350 section 7, ADR-0001: a header click sorts through the source in .NET, and the rows come back in its order @blazor (386ms)
+2026-12-20T09:47:09.9147658Z   ✓  165 [msedge] › script-grid.spec.mjs:44:1 › DC-61, ADR-0070: the grid hands the keyboard on to a control of the page's, and takes it back from there, across the bridge @blazor (338ms)
+2026-12-20T09:47:11.2633994Z   ✓  166 [msedge] › script-grid.spec.mjs:86:9 › ADR-0380: a commit .NET answers, with 150 ms injected on the Server host › ED-33: 150 Enter 200 Enter typed at once ends as the same keys typed after each answer @blazor (1.3s)
+2026-12-20T09:47:12.6458489Z   ✓  167 [msedge] › script-grid.spec.mjs:86:9 › ADR-0380: a commit .NET answers, with 150 ms injected on the Server host › ED-33: 1500 Enter 2000 Enter typed at once ends as the same keys typed after each answer @blazor (1.4s)
+2026-12-20T09:47:13.3300813Z   ✓  168 [msedge] › script-grid.spec.mjs:112:5 › ADR-0380: a commit .NET answers, with 150 ms injected on the Server host › ED-35 / ED-15: a Reject .NET answers holds the editor under Enter, Tab and a press, and Escape alone leaves @blazor (673ms)
+2026-12-20T09:47:14.7790013Z   ✓  169 [msedge] › script-grid.spec.mjs:133:5 › ADR-0380: a commit .NET answers, with 150 ms injected on the Server host › ED-35: a Flag .NET answers is booked painted as an error, and its reason opens when the Focus stands on it @blazor (1.4s)
+2026-12-20T09:47:18.2305626Z   ✓  170 [msedge] › script-grid.spec.mjs:145:5 › ADR-0380: a commit .NET answers, with 150 ms injected on the Server host › ED-38 / ADR-0381: F8 asked of .NET brings the Focus to a flagged trade outside the Window, and Shift+F8 goes back @blazor (3.4s)
+2026-12-20T09:47:18.9634308Z   ✓  171 [msedge] › script-grid.spec.mjs:172:5 › ADR-0380: a commit .NET answers, with 150 ms injected on the Server host › ED-35 / ED-20: a Ctrl+Enter fill is judged once, and a Reject holds the editor and pastes nothing @blazor (721ms)
+2026-12-20T09:47:19.5298138Z   ✓  172 [msedge] › script-grid.spec.mjs:191:5 › ADR-0380: a commit .NET answers, with 150 ms injected on the Server host › CP-21, ADR-0005: a commit and a fill past a Server hub's message limit reach the Consumer in .NET @blazor (555ms)
+2026-12-20T09:47:21.9823321Z   ✓  173 [msedge] › script-pivot.spec.mjs:35:1 › ADR-0370 section 1: a new source of the Consumer's in .NET is asked again, and the report built in the browser follows it @blazor (2.4s)
+2026-12-20T09:47:22.4630375Z   ✓  174 [msedge] › script-pivot.spec.mjs:46:1 › ADR-0059, ADR-0370 section 1: a field ticked reaches the Consumer's layout in .NET, and the Consumer's own layout replaces it @blazor (469ms)
+2026-12-20T09:47:22.9795536Z   ✓  175 [msedge] › script-pivot.spec.mjs:59:1 › ADR-0060, ADR-0063, ADR-0130, ADR-0201, ADR-0370 section 10: the Consumer's words, its Show Details handler, its Selection handler and its Selection Summary handler, all in .NET, reach the pivot in the browser @blazor (506ms)
+2026-12-20T09:47:24.0801013Z   ✓  176 [msedge] › script-pivot.spec.mjs:78:1 › ADR-0410: MudPivotChrome draws the Script pivot's report filter and its Filter…, where an Item unticked with Space on MudBlazor's checkbox and OK reach the pivot @blazor (1.1s)
+2026-12-20T09:47:24.8124608Z   ✓  177 [msedge] › script-pivot.spec.mjs:97:1 › ADR-0410: MudPivotChrome draws the Script pivot's Value Field Settings…, whose caption follows the Aggregation chosen in its native select, and OK reaches the pivot @blazor (722ms)
+2026-12-20T09:47:25.3796650Z   ✓  178 [msedge] › script-pivot.spec.mjs:110:1 › ADR-0410: MudPivotChrome draws the Script pivot's sheet tabs, and Show Details opens one that takes a key typed as it opens over a slow circuit @blazor (557ms)
+2026-12-20T09:47:25.8965573Z   ✓  179 [msedge] › script-pivot.spec.mjs:130:1 › ADR-0410: MudPivotChrome draws the Script pivot's Show Details dialog, and Enter typed as it opens over a slow circuit presses its Close @blazor (506ms)
+2026-12-20T09:47:28.5145758Z   ✓  180 [msedge] › script-pointing.spec.mjs:11:1 › ADR-0430: a press on a Script grid of the Scope writes the key .NET read from its row, and a refusal reaches .NET @blazor (2.6s)
+2026-12-20T09:47:31.6475220Z   ✓  181 [msedge] › script-sheet.spec.mjs:10:1 › ADR-0370 section 1, ADR-0048, ADR-0005: the Sheet Document crosses both ways between .NET and the Sheet in the browser, and .NET's Undo, its own document, its own edit, a save and an opening reach the Sheet, a document too large for a circuit's message included @blazor (3.1s)
+2026-12-20T09:47:36.4655387Z   ✓  182 [msedge] › selection-look.spec.mjs:77:5 › UX-17 (MudBlazor Chrome): the header's rule runs under the Headings' corner and a pinned header as under any other (ADR-0029/0050) @blazor (4.8s)
+2026-12-20T09:47:39.0958797Z   ✓  183 [msedge] › selection-look.spec.mjs:182:5 › UX-19 (MudBlazor Chrome): one cell selected is the Focus outline alone, with no selection tint (ADR-0008) @blazor (2.6s)
+2026-12-20T09:47:41.9791039Z   ✓  184 [msedge] › selection-look.spec.mjs:195:5 › UX-19 (MudBlazor Chrome): a single range carries one outline round it, and its tint leaves out the Focus inside it, which has no outline (ADR-0008/0029) @blazor (2.9s)
+2026-12-20T09:47:45.2133313Z   ✓  185 [msedge] › selection-look.spec.mjs:227:5 › UX-19 (MudBlazor Chrome): several ranges are each tinted with no outline and no fill handle, and the Focus among them is untinted, with a thin border of one Device Pixel inside its cell in the Focus outline's colour (ADR-0008, 2026-10-12) @blazor (3.2s)
+2026-12-20T09:47:48.1966503Z   ✓  186 [msedge] › selection-look.spec.mjs:276:5 › UX-19 (MudBlazor Chrome): a single range across the pinned boundary shows no seam there, and slides beneath the pinned block (ADR-0008/0004) @blazor (3.0s)
+2026-12-20T09:47:50.6616876Z   ✓  187 [msedge] › selection-look.spec.mjs:477:5 › DC-12 (MudBlazor Chrome): a whole column's handle stands at its first row's top-right, beside its Heading and wholly below it, where Excel's straddles the Heading's edge (ADR-0050; the seventeenth Windows run, h3; the readings of 2026-10-12, R5 (2)) @blazor (2.5s)
+2026-12-20T09:47:53.1859366Z   ✓  188 [msedge] › selection-look.spec.mjs:498:5 › DC-12 (MudBlazor Chrome): a whole row's handle stands at its first column's bottom-left, beside its Heading and wholly right of it, where Excel's stands on the Heading's edge (ADR-0050; the seventeenth Windows run, h3; the readings of 2026-10-12, R5 (2)) @blazor (2.5s)
+2026-12-20T09:47:55.6960743Z   ✓  189 [msedge] › selection-look.spec.mjs:519:5 › DC-12 (MudBlazor Chrome): with row 1 scrolled away, a whole column's handle stays at the top-right of the part in view, beside the header and uncovered (ADR-0050; the readings of 2026-10-12, R5 (5)) @blazor (2.5s)
+2026-12-20T09:47:58.3140962Z   ✓  190 [msedge] › selection-summary.spec.mjs:44:9 › under the mud Chrome › a selection of numbers shows Average, Count and Sum from every selected cell (SM-9/SM-11, ADR-0130) @blazor (2.6s)
+2026-12-20T09:47:58.7443512Z   ✓  191 [msedge] › selection-summary.spec.mjs:64:9 › under the mud Chrome › selecting does not move the Viewport: the strip stands before the first selection (SM-9, ADR-0130) @blazor (419ms)
+2026-12-20T09:48:03.2445757Z   ✓  192 [msedge] › selection-summary.spec.mjs:100:9 › a Sheet under the mud Chrome › an error among the cells leaves Count and Numerical Count, as Excel's status bar (SM-7, ADR-0130, run 17 b5 and b6) @blazor (4.5s)
+2026-12-20T09:48:03.8114108Z   ✓  193 [msedge] › selection-summary.spec.mjs:165:9 › a summary the page answers, under the mud Chrome › SM-11 / ADR-0130 (SM-2): a change of selection clears the figures at once for the pending mark, and the question it replaced is cancelled (mud) @blazor (556ms)
+2026-12-20T09:48:04.4788238Z   ✓  194 [msedge] › selection-summary.spec.mjs:224:9 › a summary the page answers, under the mud Chrome › SM-11 / ADR-0130 (SM-2): the answer to a question a new selection replaced, given after the grid cancelled it, is shown nowhere (mud) @blazor (656ms)
+2026-12-20T09:48:04.9986970Z   ✓  195 [msedge] › selection-summary.spec.mjs:258:9 › a summary the page answers, under the mud Chrome › SM-11 / ADR-0130 (SM-4): a declined question shows its reason in place of the figures, and no figure with it (mud) @blazor (504ms)
+2026-12-20T09:48:09.5964486Z   ✓  196 [msedge] › settled-mark.spec.mjs:76:1 › ADR-0220: an edit opened by a key and committed by Enter is read once after the mark @blazor (4.6s)
+2026-12-20T09:48:11.8448971Z   ✓  197 [msedge] › settled-mark.spec.mjs:95:1 › ASY-7 / ADR-0220: a press on the rows is read once after the mark @blazor (2.2s)
+2026-12-20T09:48:14.2942272Z   ✓  198 [msedge] › settled-mark.spec.mjs:107:1 › ASY-7 / ADR-0220: a paste, and the copy of what it wrote, are each read once after the mark @blazor (2.4s)
+2026-12-20T09:48:16.5011109Z   ✓  199 [msedge] › settled-mark.spec.mjs:133:1 › ASY-7 / ADR-0220/0080: a composition on a selected cell is read once after the mark, and so is its commit @blazor (2.2s)
+2026-12-20T09:48:19.0118524Z   ✓  200 [msedge] › sheet-borders.spec.mjs:260:5 › SH-46: Fills and lines beside Excel's › SH-46/DC-59: the Selection's outline lies on the gridline and a pixel outside the range on all four sides, over the outer lines, and the lines inside stay drawn over its shade (ADR-0071, ADR-0008, case 11) @blazor (2.5s)
+2026-12-20T09:48:21.8790671Z   ✓  201 [msedge] › sheet-find.spec.mjs:64:9 › ADR-0332 Find and Replace on a Sheet (mud) › SF-1: within the Sheet, the default, a step searches the Sheet shown alone and says no match (ADR-0332 §5) @blazor (2.9s)
+2026-12-20T09:48:22.7617606Z   ✓  202 [msedge] › sheet-find.spec.mjs:77:9 › ADR-0332 Find and Replace on a Sheet (mud) › SF-2: within the Workbook, a step goes on to the next Sheet, shows it and selects the match there, marked as current (ADR-0332 §4, §5) @blazor (871ms)
+2026-12-20T09:48:23.6438129Z   ✓  203 [msedge] › sheet-find.spec.mjs:100:9 › ADR-0332 Find and Replace on a Sheet (mud) › SF-3: Replace All within the Workbook writes every Sheet, says the count, and is one undo step (ADR-0332 §2, §5) @blazor (871ms)
+2026-12-20T09:48:31.0463053Z   ✓  204 [msedge] › sheet-observed-functions.spec.mjs:10:9 › observed functions under mud › ADR-0047/0051: observed function completion commits and recalculates the extended SUMIF range @blazor (7.4s)
+2026-12-20T09:48:34.8268810Z   ✓  205 [msedge] › sheet-observed-functions.spec.mjs:39:9 › observed functions under mud › ADR-0058: the lookup mode list writes the chosen value with Tab @blazor (3.8s)
+2026-12-20T09:48:38.0959196Z   ✓  206 [msedge] › sheet-paper.spec.mjs:57:9 › SH-39/SH-40/DC-58 (MudBlazor Chrome, light scheme): the Paper is white, the Ink black, and recorded colours read as recorded (ADR-0071, ticket 48) @blazor (3.2s)
+2026-12-20T09:48:38.9437377Z   ✓  207 [msedge] › sheet-paper.spec.mjs:57:9 › SH-39/SH-40/DC-58 (MudBlazor Chrome, dark scheme): the Paper is white, the Ink black, and recorded colours read as recorded (ADR-0071, ticket 48) @blazor (837ms)
+2026-12-20T09:48:40.9439766Z   ✓  208 [msedge] › sheet-paper.spec.mjs:121:5 › SH-39 (MudBlazor Chrome): on the Paper the Selection and the Cell Editor keep their light-scheme look in the dark scheme (ADR-0071, ticket 48) @blazor (2.0s)
+2026-12-20T09:48:42.0933696Z   ✓  209 [msedge] › sheet-paper.spec.mjs:158:5 › SH-39 (MudBlazor Chrome): Reference Outlines and the pointed shade keep their light-scheme colours on the Paper, and the Formula Bar's References follow the scheme (ADR-0071, ADR-0057) @blazor (1.1s)
+2026-12-20T09:48:45.2590427Z   ✓  210 [msedge] › sheet-paper.spec.mjs:209:5 › UX-19/SH-39 (MudBlazor Chrome): on the Paper the Focus among several ranges is one Device Pixel inside its cell in the Focus outline's colour, beside the Headings, a Pinned Column and the header and in the open, in either scheme (ADR-0008, 2026-10-12; ADR-0071) @blazor (3.2s)
+2026-12-20T09:48:45.7424951Z   ✓  211 [msedge] › sheet-paper.spec.mjs:476:5 › SH-39 (MudBlazor Chrome): a pinned cell that draws a line layer keeps its row gridline beneath it (ADR-0071, ADR-0050 item 15, ticket 90) @blazor (473ms)
+2026-12-20T09:48:47.5132367Z   ✓  212 [msedge] › sheet-paper.spec.mjs:524:9 › DC-58/SH-39 (MudBlazor Chrome, light scheme): the Cell Editor keeps the edited cell's Font, in the Font's own colour, and its box (ADR-0050 item 15, ADR-0071, ticket 88) @blazor (1.8s)
+2026-12-20T09:48:49.3430335Z   ✓  213 [msedge] › sheet-paper.spec.mjs:524:9 › DC-58/SH-39 (MudBlazor Chrome, dark scheme): the Cell Editor keeps the edited cell's Font, in the Font's own colour, and its box (ADR-0050 item 15, ADR-0071, ticket 88) @blazor (1.8s)
+2026-12-20T09:48:50.1596394Z   ✓  214 [msedge] › sheet-paper.spec.mjs:563:5 › DC-58/SH-39 (MudBlazor Chrome): the Cell Editor keeps a Fill as its ground, and ADR-0057's coloured References read over it (ADR-0050 item 15, ADR-0071, ticket 88) @blazor (805ms)
+2026-12-20T09:48:51.0425708Z   ✓  215 [msedge] › sheet-paper.spec.mjs:697:5 › SH-41 (MudBlazor Chrome): a bold number is #### exactly when it does not fit at the bold widths (ADR-0071, ADR-0016) @blazor (872ms)
+2026-12-20T09:48:53.4087315Z   ✓  216 [msedge] › sheet-paper.spec.mjs:714:5 › SH-41/VZ-19 (MudBlazor Chrome): a bold number shown a hundredth over the bold edge is painted whole, wherever its column's edges fall on Device Pixels (ADR-0071, ADR-0016, ADR-0090) @blazor (2.4s)
+2026-12-20T09:48:54.3584068Z   ✓  217 [msedge] › sheet-paper.spec.mjs:736:5 › SH-41 (MudBlazor Chrome): General fits a bold number to the bold widths, and both are painted whole (ADR-0071, ADR-0047) @blazor (937ms)
+2026-12-20T09:48:55.2589790Z   ✓  218 [msedge] › sheet-paper.spec.mjs:750:5 › SH-41 (MudBlazor Chrome): an italic number that fits is not cut at either edge (ADR-0071, ADR-0016) @blazor (889ms)
+2026-12-20T09:48:58.2280677Z   ✓  219 [msedge] › sheet-spill.spec.mjs:12:9 › mud Chrome › ADR-0125: a spill paints, and a spilled cell's bar shows the Anchor's Formula dimmed (mud) @blazor (3.0s)
+2026-12-20T09:48:58.9110352Z   ✓  220 [msedge] › sheet-spill.spec.mjs:30:9 › mud Chrome › ADR-0125: typing into a spilled cell makes the Anchor #SPILL!, and Delete lets it spill again (mud) @blazor (672ms)
+2026-12-20T09:49:04.7268818Z   ✓  221 [msedge] › sheet-toolbar.spec.mjs:265:9 › under the builtin Chrome › ADR-0100/ADR-0044: Ctrl+Z typed straight after a Font Colour choice undoes its colour and width while the list closes (builtin) @blazor (5.8s)
+2026-12-20T09:49:07.3430864Z   ✓  222 [msedge] › sheet-toolbar.spec.mjs:109:9 › under the mud Chrome › SH-48/ADR-0100: the toolbar stands above the Formula Bar, outside the grid's root, and the grid below it (mud) @blazor (2.6s)
+2026-12-20T09:49:10.1249449Z   ✓  223 [msedge] › sheet-toolbar.spec.mjs:132:9 › under the mud Chrome › SH-50/ADR-0100: Bold sets bold, is shown pressed over a bold Focus, and the keyboard stays on the Sheet (mud) @blazor (2.8s)
+2026-12-20T09:49:12.6924640Z   ✓  224 [msedge] › sheet-toolbar.spec.mjs:153:9 › under the mud Chrome › SH-50/ADR-0100: while a cell is edited every item is greyed out, the page's own included (mud) @blazor (2.6s)
+2026-12-20T09:49:15.4746988Z   ✓  225 [msedge] › sheet-toolbar.spec.mjs:170:9 › under the mud Chrome › ADR-0100: a Fill chosen from the palette is painted, and the face then sets it again (mud) @blazor (2.8s)
+2026-12-20T09:49:20.1425773Z   ✓  226 [msedge] › sheet-toolbar.spec.mjs:189:9 › under the mud Chrome › ADR-0100/ADR-0071 (decided 2026-10-12): over #### Italic and Bold widen no column; Underline and Strikethrough widen one at the standard width, never one sized by its grip, each taken back by one Ctrl+Z (mud) @blazor (4.7s)
+2026-12-20T09:49:24.7087053Z   ✓  227 [msedge] › sheet-toolbar.spec.mjs:227:9 › under the mud Chrome › ADR-0100/ADR-0071 (decided with the user, 2026-10-14): over #### the Font Colour, by its face and from its list, widens the column at the standard width and leaves a sized one, each taken back by one Ctrl+Z; the Fill Colour face widens no column (mud) @blazor (4.6s)
+2026-12-20T09:49:28.7409584Z   ✓  228 [msedge] › sheet-toolbar.spec.mjs:265:9 › under the mud Chrome › ADR-0100/ADR-0044: Ctrl+Z typed straight after a Font Colour choice undoes its colour and width while the list closes (mud) @blazor (4.0s)
+2026-12-20T09:49:31.2157565Z   ✓  229 [msedge] › sheet-toolbar.spec.mjs:288:9 › under the mud Chrome › ADR-0100: the page's own action runs over the Selection (mud) @blazor (2.5s)
+2026-12-20T09:49:33.7415053Z   ✓  230 [msedge] › sheet-toolbar.spec.mjs:329:5 › SH-52/ADR-0100: Alt released alone shows the rows' KeyTips, H shows Excel's letters, and 1 sets bold with the keyboard back on the Sheet (mud) @blazor (2.5s)
+2026-12-20T09:49:36.1273671Z   ✓  231 [msedge] › sheet-toolbar.spec.mjs:426:5 › ADR-0039 (2026-10-13)/ADR-0100: More Number Formats… opens Format Cells with the keyboard in it, and Escape typed straight after the choice closes it, as typed slowly (builtin) @blazor (2.4s)
+2026-12-20T09:49:38.3717819Z   ✓  232 [msedge] › sheet-toolbar.spec.mjs:469:5 › ADR-0100 (the seventeenth Windows run, Part D): the keyboard handed back from the toolbar leaves no console warning while the accessibility tree is on (builtin) @blazor (2.2s)
+2026-12-20T09:49:43.1417413Z   ✓  233 [msedge] › sheet-toolbar.spec.mjs:361:5 › SH-52/ADR-0100/ADR-0039 (R2 (b), 2026-10-12): Alt, H, F, C puts the keyboard in the Font Colour list; Escape goes back to the Home row's KeyTips, Escape to the rows', Escape to the Sheet, and the next list is the only one (mud) @blazor (4.8s)
+2026-12-20T09:49:45.8076799Z   ✓  234 [msedge] › sheet-toolbar.spec.mjs:407:5 › SH-52/ADR-0100 (2026-10-12; R2 (a), observed): Format Cells is Alt, H, O, E, as Excel's Format menu reaches it — O narrows the KeyTips, E opens it (mud) @blazor (2.7s)
+2026-12-20T09:49:48.6079907Z   ✓  235 [msedge] › sheet-toolbar.spec.mjs:426:5 › ADR-0039 (2026-10-13)/ADR-0100: More Number Formats… opens Format Cells with the keyboard in it, and Escape typed straight after the choice closes it, as typed slowly (mud) @blazor (2.8s)
+2026-12-20T09:49:51.1117681Z   ✓  236 [msedge] › sheet-toolbar.spec.mjs:469:5 › ADR-0100 (the seventeenth Windows run, Part D): the keyboard handed back from the toolbar leaves no console warning while the accessibility tree is on (mud) @blazor (2.5s)
+2026-12-20T09:49:55.6572511Z   ✓  237 [msedge] › sheet-toolbar.spec.mjs:501:5 › ADR-0100: Tab goes through every control of the toolbar and out of it; the keys typed on each are that control's, nothing is held, and the band's own keys work after (mud) @blazor (4.5s)
+2026-12-20T09:49:58.0730877Z   ✓  238 [msedge] › sheet-toolbar.spec.mjs:616:9 › keys typed at machine speed under the builtin Chrome (2026-10-12) › SH-52/ADR-0100/ADR-0050: Alt, H, 1 typed at once sets bold, with no edit opened and the KeyTips gone (builtin) @blazor (2.4s)
+2026-12-20T09:50:00.4742995Z   ✓  239 [msedge] › sheet-toolbar.spec.mjs:640:9 › keys typed at machine speed under the builtin Chrome (2026-10-12) › ADR-0240/ADR-0100: Alt, H, 1, ↓ typed at once sets bold on the Focus cell, then moves the Focus (builtin) @blazor (2.4s)
+2026-12-20T09:50:02.8234984Z   ✓  240 [msedge] › sheet-toolbar.spec.mjs:664:9 › keys typed at machine speed under the builtin Chrome (2026-10-12) › ADR-0240/ADR-0100: Bold pressed, then ↓ at once, sets bold where the Focus was and then moves it (builtin) @blazor (2.3s)
+2026-12-20T09:50:05.1907094Z   ✓  241 [msedge] › sheet-toolbar.spec.mjs:681:9 › keys typed at machine speed under the builtin Chrome (2026-10-12) › SH-52/ADR-0100/ADR-0050: F10, H, 2 typed at once sets italic, with no edit opened and the KeyTips gone (builtin) @blazor (2.4s)
+2026-12-20T09:50:07.5227295Z   ✓  242 [msedge] › sheet-toolbar.spec.mjs:714:13 › keys typed at machine speed under the builtin Chrome (2026-10-12) › SH-52/ADR-0100/ADR-0050: F10, H, Escape, H, A, C typed at once centres the Focus cell, with no edit opened and the KeyTips gone (builtin, 0 ms) @blazor (2.3s)
+2026-12-20T09:50:09.9055965Z   ✓  243 [msedge] › sheet-toolbar.spec.mjs:714:13 › keys typed at machine speed under the builtin Chrome (2026-10-12) › SH-52/ADR-0100/ADR-0050: F10, H, Escape, H, A, C typed at once centres the Focus cell, with no edit opened and the KeyTips gone (builtin, 80 ms) @blazor (2.4s)
+2026-12-20T09:50:12.2396763Z   ✓  244 [msedge] › sheet-toolbar.spec.mjs:739:9 › keys typed at machine speed under the builtin Chrome (2026-10-12) › SH-52/ADR-0100 (R2 (b)): Alt, H, F, C, Escape, Escape, Escape typed at once leaves no list and no KeyTips, with the keyboard on the Sheet (builtin) @blazor (2.3s)
+2026-12-20T09:50:14.6076301Z   ✓  245 [msedge] › sheet-toolbar.spec.mjs:755:9 › keys typed at machine speed under the builtin Chrome (2026-10-12) › SH-52/ADR-0100 (R2 (b)): Alt, H, F, C, Escape, 1 typed at once sets bold from the Home row's KeyTips, as typed slowly (builtin) @blazor (2.4s)
+2026-12-20T09:50:17.0069625Z   ✓  246 [msedge] › sheet-toolbar.spec.mjs:773:9 › keys typed at machine speed under the builtin Chrome (2026-10-12) › SH-52/ADR-0100 (R2 (b), decided with the user 2026-10-12): Escape typed in a list a KeyTip opened, then 1 at once, sets bold: the 1 typed while the list closes is the KeyTips' (builtin) @blazor (2.4s)
+2026-12-20T09:50:19.3390659Z   ✓  247 [msedge] › sheet-toolbar.spec.mjs:799:9 › keys typed at machine speed under the builtin Chrome (2026-10-12) › SH-52/ADR-0100/ADR-0050: Escape three times in a list a KeyTip opened, then Alt, H, H, all typed at once, opens the next list, the only one (builtin) @blazor (2.3s)
+2026-12-20T09:50:21.5444872Z   ✓  248 [msedge] › sheet-toolbar.spec.mjs:829:9 › keys typed at machine speed under the builtin Chrome (2026-10-12) › SH-52/ADR-0100/ADR-0050 (ticket 07): Escape three times in a list a KeyTip opened, then Alt held down until the keyboard is back on the Sheet, then H, H, opens the next list, as typed slowly (builtin) @blazor (2.2s)
+2026-12-20T09:50:25.6569750Z   ✓  249 [msedge] › sheet-toolbar.spec.mjs:865:9 › keys typed at machine speed under the builtin Chrome (2026-10-12) › SH-52/ADR-0100 (decided with the user, 2026-10-13): Enter on an edit, then Alt, H, 1, all typed at once, commits the edit and sets bold below it, as typed slowly (builtin) @blazor (4.1s)
+2026-12-20T09:50:28.1061126Z   ✓  250 [msedge] › sheet-toolbar.spec.mjs:888:9 › keys typed at machine speed under the builtin Chrome (2026-10-12) › SH-52/ADR-0100 (decided with the user, 2026-10-13): Alt, Alt, H, 1 typed at once turns the KeyTips on and off and types h1 into the cell, as typed slowly (builtin) @blazor (2.4s)
+2026-12-20T09:50:30.5053385Z   ✓  251 [msedge] › sheet-toolbar.spec.mjs:919:9 › keys typed at machine speed under the builtin Chrome (2026-10-12) › ADR-0100 (decided with the user, 2026-10-13): Alt, H, H, then ↓, →, Enter typed at once fills the cell from the list, the keys typed before it had the keyboard being its own (builtin) @blazor (2.4s)
+2026-12-20T09:50:32.8064231Z   ✓  252 [msedge] › sheet-toolbar.spec.mjs:938:9 › keys typed at machine speed under the builtin Chrome (2026-10-12) › ADR-0100 (decided with the user, 2026-10-13): Alt, H, N, then End, Enter typed at once open Format Cells from More Number Formats…, as typed slowly (builtin) @blazor (2.3s)
+2026-12-20T09:50:35.1399299Z   ✓  253 [msedge] › sheet-toolbar.spec.mjs:962:9 › keys typed at machine speed under the builtin Chrome (2026-10-12) › ADR-0100/ADR-0050: Enter typed at once after a KeyTip's command reaches the Sheet, not the toolbar (builtin) @blazor (2.3s)
+2026-12-20T09:50:37.5386842Z   ✓  254 [msedge] › sheet-toolbar.spec.mjs:979:9 › keys typed at machine speed under the builtin Chrome (2026-10-12) › ADR-0100/ADR-0050: Enter typed at once after Enter on a toolbar item reaches the Sheet, not the item (builtin) @blazor (2.4s)
+2026-12-20T09:50:39.9221920Z   ✓  255 [msedge] › sheet-toolbar.spec.mjs:1000:9 › keys typed at machine speed under the builtin Chrome (2026-10-12) › ADR-0100/ADR-0050 (decided with the user, 2026-10-12): a colour chosen in a list, then Enter and ↓ typed in the list as it closes, fills the cell once and moves the Focus twice (builtin) @blazor (2.4s)
+2026-12-20T09:50:42.7875394Z   ✓  256 [msedge] › sheet-toolbar.spec.mjs:616:9 › keys typed at machine speed under the mud Chrome (2026-10-12) › SH-52/ADR-0100/ADR-0050: Alt, H, 1 typed at once sets bold, with no edit opened and the KeyTips gone (mud) @blazor (2.9s)
+2026-12-20T09:50:45.4733316Z   ✓  257 [msedge] › sheet-toolbar.spec.mjs:640:9 › keys typed at machine speed under the mud Chrome (2026-10-12) › ADR-0240/ADR-0100: Alt, H, 1, ↓ typed at once sets bold on the Focus cell, then moves the Focus (mud) @blazor (2.7s)
+2026-12-20T09:50:48.0878667Z   ✓  258 [msedge] › sheet-toolbar.spec.mjs:664:9 › keys typed at machine speed under the mud Chrome (2026-10-12) › ADR-0240/ADR-0100: Bold pressed, then ↓ at once, sets bold where the Focus was and then moves it (mud) @blazor (2.6s)
+2026-12-20T09:50:50.7375578Z   ✓  259 [msedge] › sheet-toolbar.spec.mjs:681:9 › keys typed at machine speed under the mud Chrome (2026-10-12) › SH-52/ADR-0100/ADR-0050: F10, H, 2 typed at once sets italic, with no edit opened and the KeyTips gone (mud) @blazor (2.6s)
+2026-12-20T09:50:53.3559978Z   ✓  260 [msedge] › sheet-toolbar.spec.mjs:714:13 › keys typed at machine speed under the mud Chrome (2026-10-12) › SH-52/ADR-0100/ADR-0050: F10, H, Escape, H, A, C typed at once centres the Focus cell, with no edit opened and the KeyTips gone (mud, 0 ms) @blazor (2.6s)
+2026-12-20T09:50:55.9746051Z   ✓  261 [msedge] › sheet-toolbar.spec.mjs:714:13 › keys typed at machine speed under the mud Chrome (2026-10-12) › SH-52/ADR-0100/ADR-0050: F10, H, Escape, H, A, C typed at once centres the Focus cell, with no edit opened and the KeyTips gone (mud, 80 ms) @blazor (2.6s)
+2026-12-20T09:50:58.5229060Z   ✓  262 [msedge] › sheet-toolbar.spec.mjs:739:9 › keys typed at machine speed under the mud Chrome (2026-10-12) › SH-52/ADR-0100 (R2 (b)): Alt, H, F, C, Escape, Escape, Escape typed at once leaves no list and no KeyTips, with the keyboard on the Sheet (mud) @blazor (2.5s)
+2026-12-20T09:51:01.1039236Z   ✓  263 [msedge] › sheet-toolbar.spec.mjs:755:9 › keys typed at machine speed under the mud Chrome (2026-10-12) › SH-52/ADR-0100 (R2 (b)): Alt, H, F, C, Escape, 1 typed at once sets bold from the Home row's KeyTips, as typed slowly (mud) @blazor (2.6s)
+2026-12-20T09:51:03.6744990Z   ✓  264 [msedge] › sheet-toolbar.spec.mjs:773:9 › keys typed at machine speed under the mud Chrome (2026-10-12) › SH-52/ADR-0100 (R2 (b), decided with the user 2026-10-12): Escape typed in a list a KeyTip opened, then 1 at once, sets bold: the 1 typed while the list closes is the KeyTips' (mud) @blazor (2.6s)
+2026-12-20T09:51:06.2563418Z   ✓  265 [msedge] › sheet-toolbar.spec.mjs:799:9 › keys typed at machine speed under the mud Chrome (2026-10-12) › SH-52/ADR-0100/ADR-0050: Escape three times in a list a KeyTip opened, then Alt, H, H, all typed at once, opens the next list, the only one (mud) @blazor (2.6s)
+2026-12-20T09:51:08.6768050Z   ✓  266 [msedge] › sheet-toolbar.spec.mjs:829:9 › keys typed at machine speed under the mud Chrome (2026-10-12) › SH-52/ADR-0100/ADR-0050 (ticket 07): Escape three times in a list a KeyTip opened, then Alt held down until the keyboard is back on the Sheet, then H, H, opens the next list, as typed slowly (mud) @blazor (2.4s)
+2026-12-20T09:51:13.4087981Z   ✓  267 [msedge] › sheet-toolbar.spec.mjs:865:9 › keys typed at machine speed under the mud Chrome (2026-10-12) › SH-52/ADR-0100 (decided with the user, 2026-10-13): Enter on an edit, then Alt, H, 1, all typed at once, commits the edit and sets bold below it, as typed slowly (mud) @blazor (4.7s)
+2026-12-20T09:51:16.2882543Z   ✓  268 [msedge] › sheet-toolbar.spec.mjs:888:9 › keys typed at machine speed under the mud Chrome (2026-10-12) › SH-52/ADR-0100 (decided with the user, 2026-10-13): Alt, Alt, H, 1 typed at once turns the KeyTips on and off and types h1 into the cell, as typed slowly (mud) @blazor (2.9s)
+2026-12-20T09:51:18.9218504Z   ✓  269 [msedge] › sheet-toolbar.spec.mjs:919:9 › keys typed at machine speed under the mud Chrome (2026-10-12) › ADR-0100 (decided with the user, 2026-10-13): Alt, H, H, then ↓, →, Enter typed at once fills the cell from the list, the keys typed before it had the keyboard being its own (mud) @blazor (2.6s)
+2026-12-20T09:51:21.5542146Z   ✓  270 [msedge] › sheet-toolbar.spec.mjs:938:9 › keys typed at machine speed under the mud Chrome (2026-10-12) › ADR-0100 (decided with the user, 2026-10-13): Alt, H, N, then End, Enter typed at once open Format Cells from More Number Formats…, as typed slowly (mud) @blazor (2.6s)
+2026-12-20T09:51:24.1203764Z   ✓  271 [msedge] › sheet-toolbar.spec.mjs:962:9 › keys typed at machine speed under the mud Chrome (2026-10-12) › ADR-0100/ADR-0050: Enter typed at once after a KeyTip's command reaches the Sheet, not the toolbar (mud) @blazor (2.6s)
+2026-12-20T09:51:26.7226884Z   ✓  272 [msedge] › sheet-toolbar.spec.mjs:979:9 › keys typed at machine speed under the mud Chrome (2026-10-12) › ADR-0100/ADR-0050: Enter typed at once after Enter on a toolbar item reaches the Sheet, not the item (mud) @blazor (2.6s)
+2026-12-20T09:51:29.3539674Z   ✓  273 [msedge] › sheet-toolbar.spec.mjs:1000:9 › keys typed at machine speed under the mud Chrome (2026-10-12) › ADR-0100/ADR-0050 (decided with the user, 2026-10-12): a colour chosen in a list, then Enter and ↓ typed in the list as it closes, fills the cell once and moves the Focus twice (mud) @blazor (2.6s)
+2026-12-20T09:51:31.7723911Z   ✓  274 [msedge] › sheet-toolbar.spec.mjs:1039:5 › the Sheet's own markup that claims nothing (input-order ticket 04) › ADR-0240: a press on unclaimed markup in the Sheet while a toolbar press is held reaches its handler, release and click too @blazor (2.4s)
+2026-12-20T09:51:36.1045953Z   -  275 [msedge] › sheet.spec.mjs:281:9 › ticket 78 under the builtin Chrome › ticket 78/ADR-0051: on a 150 ms circuit, a render that renames the Name Box after the press leaves what is typed replacing the name @blazor
+2026-12-20T09:51:41.1030364Z   ✓  276 [msedge] › sheet.spec.mjs:214:9 › ticket 78 under the mud Chrome › ticket 78/ADR-0051: a press into the Name Box selects its text, B2 typed replaces it and Enter goes there; a second press places the caret @blazor (5.0s)
+2026-12-20T09:51:46.4364841Z   ✓  277 [msedge] › sheet.spec.mjs:243:9 › ticket 78 under the mud Chrome › ticket 78/ADR-0051: the commit a press into the Name Box makes renames it, and what is typed replaces the new name; a Reject still takes the keyboard back @blazor (5.3s)
+2026-12-20T09:51:50.7687923Z   -  278 [msedge] › sheet.spec.mjs:281:9 › ticket 78 under the mud Chrome › ticket 78/ADR-0051: on a 150 ms circuit, a render that renames the Name Box after the press leaves what is typed replacing the name @blazor
+2026-12-20T09:51:52.8694695Z   -  279 [msedge] › sheet.spec.mjs:615:1 › SH-29 (ADR-0048): the insert pressed on a 150 ms circuit before the button greys out is refused, and 99 lands in Plums' row @blazor
+2026-12-20T09:51:54.9684395Z   -  280 [msedge] › sheet.spec.mjs:698:9 › ST-2 (ADR-0007): an edit opened with F2 and not typed into closes when its row leaves the Window, and the next key is the grid's (150 ms) @blazor
+2026-12-20T09:51:57.0857862Z   -  281 [msedge] › sheet.spec.mjs:698:9 › ST-2 (ADR-0007): an edit opened by a press into the Formula Bar and not typed into closes when its row leaves the Window, and the next key is the grid's (150 ms) @blazor
+2026-12-20T09:51:59.2027985Z   -  282 [msedge] › sheet.spec.mjs:743:1 › ST-2 (ADR-0007, refined): a character typed as the Window moves off an F2 edit, on a 150 ms circuit, keeps the edit with it, and Enter writes it @blazor
+2026-12-20T09:52:04.0180109Z   ✓  283 [msedge] › sheet.spec.mjs:820:5 › KB-8 under the mud Chrome: a character, Escape, Escape, a character opens an edit in the selected cell @blazor (4.8s)
+2026-12-20T09:52:09.3853624Z   ✓  284 [msedge] › sheet.spec.mjs:848:5 › KB-8 under the mud Chrome: after Escape and an arrow, or a press, Tab cycles; after Escape alone it leaves the Sheet @blazor (5.4s)
+2026-12-20T09:52:12.1874689Z   ✓  285 [msedge] › sheets.spec.mjs:135:1 › ADR-0018: a Sheet the user has pressed keeps the keyboard when the other one finishes a cancel late @blazor (2.8s)
+2026-12-20T09:52:13.7734811Z   ✓  286 [msedge] › shipped-files.spec.mjs:112:5 › ERR-9: the address of each file › ERR-9 / ADR-0123: the script and the stylesheets are asked for at the plain path with the file's version @blazor (1.6s)
+2026-12-20T09:52:15.6775863Z   ✓  287 [msedge] › shipped-files.spec.mjs:147:5 › ERR-9: the address of each file › ERR-9 / ADR-0123: a page with a HeadContent of its own keeps the packages' stylesheets, and adds its own @blazor (1.9s)
+2026-12-20T09:52:17.4803497Z   ✓  288 [msedge] › shipped-files.spec.mjs:186:9 › ERR-10: a script that is not the one the grid was built with › ERR-10 / ADR-0123: another version's script is refused before anything attaches, said in place of the rows and once in the live region @blazor (1.8s)
+2026-12-20T09:52:19.2585246Z   ✓  289 [msedge] › shipped-files.spec.mjs:186:9 › ERR-10: a script that is not the one the grid was built with › ERR-10 / ADR-0123: a script older than the stamp is refused before anything attaches, said in place of the rows and once in the live region @blazor (1.8s)
+2026-12-20T09:52:20.8606904Z   ✓  290 [msedge] › shipped-files.spec.mjs:197:5 › ERR-10: a script that is not the one the grid was built with › ERR-10 / ADR-0123: the script the grid was built with attaches, and nothing is refused @blazor (1.6s)
+2026-12-20T09:52:21.0197694Z   -  291 [msedge] › shipped-files.spec.mjs:213:9 › ERR-10: a script that is not the one the grid was built with › where the host pins the script by integrity › ERR-10 / ADR-0123: another version's script is blocked by the browser, and the grid says so as for a script that did not load, attaching nothing @blazor
+2026-12-20T09:52:22.3523074Z   ✓  292 [msedge] › shipped-files.spec.mjs:226:1 › ADR-0411 / ADR-0123: a Shared Script of another build is refused by ExPivot over the Script Core, said in place of the pivot @blazor (1.3s)
+2026-12-20T09:52:23.9352138Z   ✓  293 [msedge] › shipped-files.spec.mjs:262:9 › ERR-11: each product's stylesheet notice › ERR-11 / ADR-0123: ExGrid's own stylesheet hides its notice @blazor (1.6s)
+2026-12-20T09:52:25.5478295Z   ✓  294 [msedge] › shipped-files.spec.mjs:276:9 › ERR-11: each product's stylesheet notice › ERR-11 / ADR-0123: another version's stylesheet shows ExGrid's notice, with no script @blazor (1.6s)
+2026-12-20T09:52:27.1984174Z   ✓  295 [msedge] › shipped-files.spec.mjs:262:9 › ERR-11: each product's stylesheet notice › ERR-11 / ADR-0123: ExSheet's own stylesheet hides its notice @blazor (1.6s)
+2026-12-20T09:52:28.8926636Z   ✓  296 [msedge] › shipped-files.spec.mjs:276:9 › ERR-11: each product's stylesheet notice › ERR-11 / ADR-0123: another version's stylesheet shows ExSheet's notice, with no script @blazor (1.7s)
+2026-12-20T09:52:30.3550918Z   ✓  297 [msedge] › shipped-files.spec.mjs:262:9 › ERR-11: each product's stylesheet notice › ERR-11 / ADR-0123: ExPivot's own stylesheet hides its notice @blazor (1.4s)
+2026-12-20T09:52:31.8394248Z   ✓  298 [msedge] › shipped-files.spec.mjs:276:9 › ERR-11: each product's stylesheet notice › ERR-11 / ADR-0123: another version's stylesheet shows ExPivot's notice, with no script @blazor (1.5s)
+2026-12-20T09:52:33.4494084Z   ✓  299 [msedge] › shipped-files.spec.mjs:262:9 › ERR-11: each product's stylesheet notice › ERR-11 / ADR-0123: ExGrid.MudBlazor's own stylesheet hides its notice @blazor (1.6s)
+2026-12-20T09:52:35.0873676Z   ✓  300 [msedge] › shipped-files.spec.mjs:276:9 › ERR-11: each product's stylesheet notice › ERR-11 / ADR-0123: another version's stylesheet shows ExGrid.MudBlazor's notice, with no script @blazor (1.6s)
+2026-12-20T09:52:37.1637031Z   ✓  301 [msedge] › shipped-files.spec.mjs:262:9 › ERR-11: each product's stylesheet notice › ERR-11 / ADR-0123: ExSheet.MudBlazor's own stylesheet hides its notice @blazor (2.1s)
+2026-12-20T09:52:39.2820510Z   ✓  302 [msedge] › shipped-files.spec.mjs:276:9 › ERR-11: each product's stylesheet notice › ERR-11 / ADR-0123: another version's stylesheet shows ExSheet.MudBlazor's notice, with no script @blazor (2.1s)
+2026-12-20T09:52:41.3037085Z   ✓  303 [msedge] › shipped-files.spec.mjs:262:9 › ERR-11: each product's stylesheet notice › ERR-11 / ADR-0123: ExPivot.MudBlazor's own stylesheet hides its notice @blazor (2.0s)
+2026-12-20T09:52:43.3120191Z   ✓  304 [msedge] › shipped-files.spec.mjs:276:9 › ERR-11: each product's stylesheet notice › ERR-11 / ADR-0123: another version's stylesheet shows ExPivot.MudBlazor's notice, with no script @blazor (2.0s)
+2026-12-20T09:52:44.9722225Z   ✓  305 [msedge] › shipped-files.spec.mjs:289:5 › ERR-11: each product's stylesheet notice › ERR-11 / ADR-0123: while the stylesheet has not arrived, the notice shows nothing @blazor (1.6s)
+2026-12-20T09:52:47.5866026Z   ✓  306 [msedge] › stretch.spec.mjs:56:5 › in parents with a definite height › inside the paper: the Stretch grid takes what the toolbar leaves; a declared grid is unchanged (WR-7a, ADR-0030) @blazor (2.6s)
+2026-12-20T09:52:48.4018307Z   ✓  307 [msedge] › stretch.spec.mjs:74:5 › in a parent with no height › nothing is painted and the grid names the parent (VZ-12b, ADR-0028) @blazor (804ms)
+2026-12-20T09:52:50.6159584Z   ✓  308 [msedge] › touch-blazor.spec.mjs:22:1 › RT-8 / ADR-0045 Q25: over a slow circuit, text typed the moment a double tap lands goes into that edit whole and once, and a double tap on a cell that takes no write opens nothing @blazor (2.2s)
+2026-12-20T09:52:53.0900003Z   ✓  309 [msedge] › touch-blazor.spec.mjs:51:1 › RT-13 / ADR-0700 section 9: on the MudBlazor Chrome, a double tap edits in a frame inside the screen, and its OK commits through .NET @blazor (2.4s)
+2026-12-20T09:52:56.7372134Z   ✓  310 [msedge] › touch-blazor.spec.mjs:73:1 › RT-6 / ADR-0700 section 11: on a Blazor Sheet over a slow circuit, Fill's Apply writes once, and .NET's Undo takes the whole Fill back @blazor (3.6s)
+2026-12-20T09:52:58.9723954Z   ✓  311 [msedge] › touch-blazor.spec.mjs:122:5 › RT-10 / ADR-0700 section 13: on a phone, a grip drags a field of the Built-in Field List into Rows, and the layout .NET binds follows @blazor (2.2s)
+2026-12-20T09:53:01.7811103Z   ✓  312 [msedge] › touch-blazor.spec.mjs:122:5 › RT-10 / ADR-0700 section 13: on a phone, a grip drags a field of the MudBlazor Field List into Rows, and the layout .NET binds follows @blazor (2.8s)
+2026-12-20T09:53:08.5179776Z   ✓  313 [msedge] › virtualisation.spec.mjs:505:1 › a scroll frame makes at most one interop call, whatever is painted (PF-1) @blazor (6.7s)
+2026-12-20T09:53:08.5384399Z   -  314 [msedge] › windows-desktop.spec.mjs:122:5 › SH-52/ADR-0100/ADR-0450: Alt released alone, and F10, through the OS show the KeyTips and leave the browser's menu shut (mud) @blazor
+2026-12-20T09:53:08.5527152Z   -  315 [msedge] › windows-desktop.spec.mjs:141:5 › SH-52/ADR-0100/ADR-0450: while an edit is open, Alt and F10 through the OS start no KeyTips, and the edit keeps the keyboard (mud) @blazor
+2026-12-20T09:53:08.5706626Z   -  316 [msedge] › windows-ime.spec.mjs:85:9 › /sheet under the mud Chrome › ED-30/ADR-0080/ADR-0450 (k1, k2): the IME switched on over a selected cell composes from the first key in the Keyboard Field drawn over it; nothing moves while it lasts; its end opens the Cell Editor holding it; Enter commits (mud) @blazor
+2026-12-20T09:53:08.5775943Z   -  317 [msedge] › windows-ime.spec.mjs:116:9 › /sheet under the mud Chrome › ED-30/ADR-0080/ADR-0450 (k3): Escape during a composition ends it empty and leaves the edit open and empty; Escape again cancels it (mud) @blazor
+2026-12-20T09:53:08.5850838Z   -  318 [msedge] › windows-ime.spec.mjs:134:9 › /sheet under the mud Chrome › ED-30/ADR-0080/ADR-0450 (k4): Down while a composition is converted is the IME's: the Focus stays and nothing is written (mud) @blazor
+2026-12-20T09:53:08.5930200Z   -  319 [msedge] › windows-ime.spec.mjs:152:9 › /sheet under the mud Chrome › ED-30/ADR-0080/ADR-0450 (k5): with the IME left on by an earlier edit, a press on the cell, then keys at machine speed, compose from the first key (mud) @blazor
+2026-12-20T09:53:08.5993870Z   -  320 [msedge] › windows-ime.spec.mjs:170:9 › /sheet under the mud Chrome › ED-30/ADR-0080/ADR-0450 (k6, k6y): a second clause typed after the first was converted is one entry with it, read key by key and typed at machine speed alike (mud) @blazor
+2026-12-20T09:53:08.6060178Z   -  321 [msedge] › windows-ime.spec.mjs:195:9 › /sheet under the mud Chrome › ED-30/ADR-0080/ADR-0450 (k7): two compositions and the keys after them at machine speed are typed in order, nothing lost, doubled or reordered (mud) @blazor
+2026-12-20T09:53:08.6131088Z   -  322 [msedge] › windows-ime.spec.mjs:208:13 › /sheet under the mud Chrome › ED-30/ADR-0080/ADR-0450 (k8): a press on D12 during a composition puts it in D10, commits it there and selects D12 (mud) @blazor
+2026-12-20T09:53:08.6211519Z   -  323 [msedge] › windows-ime.spec.mjs:208:13 › /sheet under the mud Chrome › ED-30/ADR-0080/ADR-0450 (k8x): a press on D8 during a composition puts it in D10, commits it there and selects D8 (mud) @blazor
+2026-12-20T09:53:08.6279381Z   -  324 [msedge] › windows-ime.spec.mjs:223:9 › /sheet under the mud Chrome › ED-30/ADR-0080/ADR-0450 (k9): a press on the Formula Bar during a composition puts it in the edit, and the bar takes the keyboard holding it (mud) @blazor
+2026-12-20T09:53:08.6347473Z   -  325 [msedge] › windows-ime.spec.mjs:248:9 › /sheet under the mud Chrome › ED-30/ADR-0080/ADR-0450 (k10): a press on a column's header during a composition ends it in D10 first, then selects the column (mud) @blazor
+2026-12-20T09:53:08.6423879Z   -  326 [msedge] › windows-ime.spec.mjs:265:9 › /sheet under the mud Chrome › ED-30/ADR-0080/ADR-0450 (k12): Space with the IME on and nothing composed is the IME's ideographic space, and opens an edit holding it (mud) @blazor
+2026-12-20T09:53:08.6501841Z   -  327 [msedge] › windows-ime.spec.mjs:275:9 › /sheet under the mud Chrome › ED-30/ADR-0080/ADR-0450 (k13, k13x): with the IME on and nothing composed, the arrows, Tab, Enter, Delete, and the copy and the paste are the grid's (mud) @blazor
+2026-12-20T09:53:08.6570737Z   -  328 [msedge] › windows-ime.spec.mjs:301:9 › /sheet under the mud Chrome › ED-30/ADR-0080/ADR-0450 (k16): a press on the composition's own text loses nothing: what it composed reaches D10 (mud) @blazor
+2026-12-20T09:53:08.6647504Z   -  329 [msedge] › windows-ime.spec.mjs:319:9 › /sheet under the mud Chrome › DC-47/ED-30/ADR-0057/ADR-0450: a composition after =A1+ shows the field's own text while it lasts, and A1's colour comes back when it ends (mud) @blazor
+2026-12-20T09:53:08.6715183Z   -  330 [msedge] › windows-ime.spec.mjs:85:9 › /sheet under the mud Chrome, 150 ms behind › ED-30/ADR-0080/ADR-0450 (k1, k2): the IME switched on over a selected cell composes from the first key in the Keyboard Field drawn over it; nothing moves while it lasts; its end opens the Cell Editor holding it; Enter commits (mud, 150 ms) @blazor
+2026-12-20T09:53:08.6786154Z   -  331 [msedge] › windows-ime.spec.mjs:116:9 › /sheet under the mud Chrome, 150 ms behind › ED-30/ADR-0080/ADR-0450 (k3): Escape during a composition ends it empty and leaves the edit open and empty; Escape again cancels it (mud, 150 ms) @blazor
+2026-12-20T09:53:08.6851003Z   -  332 [msedge] › windows-ime.spec.mjs:134:9 › /sheet under the mud Chrome, 150 ms behind › ED-30/ADR-0080/ADR-0450 (k4): Down while a composition is converted is the IME's: the Focus stays and nothing is written (mud, 150 ms) @blazor
+2026-12-20T09:53:08.6917778Z   -  333 [msedge] › windows-ime.spec.mjs:152:9 › /sheet under the mud Chrome, 150 ms behind › ED-30/ADR-0080/ADR-0450 (k5): with the IME left on by an earlier edit, a press on the cell, then keys at machine speed, compose from the first key (mud, 150 ms) @blazor
+2026-12-20T09:53:08.6979735Z   -  334 [msedge] › windows-ime.spec.mjs:170:9 › /sheet under the mud Chrome, 150 ms behind › ED-30/ADR-0080/ADR-0450 (k6, k6y): a second clause typed after the first was converted is one entry with it, read key by key and typed at machine speed alike (mud, 150 ms) @blazor
+2026-12-20T09:53:08.7052737Z   -  335 [msedge] › windows-ime.spec.mjs:195:9 › /sheet under the mud Chrome, 150 ms behind › ED-30/ADR-0080/ADR-0450 (k7): two compositions and the keys after them at machine speed are typed in order, nothing lost, doubled or reordered (mud, 150 ms) @blazor
+2026-12-20T09:53:08.7118996Z   -  336 [msedge] › windows-ime.spec.mjs:208:13 › /sheet under the mud Chrome, 150 ms behind › ED-30/ADR-0080/ADR-0450 (k8): a press on D12 during a composition puts it in D10, commits it there and selects D12 (mud, 150 ms) @blazor
+2026-12-20T09:53:08.7184809Z   -  337 [msedge] › windows-ime.spec.mjs:208:13 › /sheet under the mud Chrome, 150 ms behind › ED-30/ADR-0080/ADR-0450 (k8x): a press on D8 during a composition puts it in D10, commits it there and selects D8 (mud, 150 ms) @blazor
+2026-12-20T09:53:08.7254893Z   -  338 [msedge] › windows-ime.spec.mjs:223:9 › /sheet under the mud Chrome, 150 ms behind › ED-30/ADR-0080/ADR-0450 (k9): a press on the Formula Bar during a composition puts it in the edit, and the bar takes the keyboard holding it (mud, 150 ms) @blazor
+2026-12-20T09:53:08.7332038Z   -  339 [msedge] › windows-ime.spec.mjs:248:9 › /sheet under the mud Chrome, 150 ms behind › ED-30/ADR-0080/ADR-0450 (k10): a press on a column's header during a composition ends it in D10 first, then selects the column (mud, 150 ms) @blazor
+2026-12-20T09:53:08.7399891Z   -  340 [msedge] › windows-ime.spec.mjs:265:9 › /sheet under the mud Chrome, 150 ms behind › ED-30/ADR-0080/ADR-0450 (k12): Space with the IME on and nothing composed is the IME's ideographic space, and opens an edit holding it (mud, 150 ms) @blazor
+2026-12-20T09:53:08.7465361Z   -  341 [msedge] › windows-ime.spec.mjs:275:9 › /sheet under the mud Chrome, 150 ms behind › ED-30/ADR-0080/ADR-0450 (k13, k13x): with the IME on and nothing composed, the arrows, Tab, Enter, Delete, and the copy and the paste are the grid's (mud, 150 ms) @blazor
+2026-12-20T09:53:08.7537991Z   -  342 [msedge] › windows-ime.spec.mjs:301:9 › /sheet under the mud Chrome, 150 ms behind › ED-30/ADR-0080/ADR-0450 (k16): a press on the composition's own text loses nothing: what it composed reaches D10 (mud, 150 ms) @blazor
+2026-12-20T09:53:08.7609729Z   -  343 [msedge] › windows-ime.spec.mjs:319:9 › /sheet under the mud Chrome, 150 ms behind › DC-47/ED-30/ADR-0057/ADR-0450: a composition after =A1+ shows the field's own text while it lasts, and A1's colour comes back when it ends (mud, 150 ms) @blazor
+2026-12-20T09:53:08.7678461Z   -  344 [msedge] › windows-ime.spec.mjs:344:5 › ED-30/ADR-0080/ADR-0450 (k11): over a cell that does not edit nothing composes and nothing opens; over one that does, the IME composes (mud) @blazor
+2026-12-20T09:53:08.7748208Z   -  345 [msedge] › windows-ime.spec.mjs:374:5 › ED-30/ADR-0080/ADR-0450 (k14): a composition in the second Sheet is its own: the first Sheet's open edit stands, and nothing reaches it (mud) @blazor
+2026-12-20T09:53:11.0673650Z   ✓  346 [msedge] › workbook.spec.mjs:24:9 › ADR-0331 Sheet Tabs (mud) › WB-1: Ctrl+PageDown and Ctrl+PageUp show the Sheet after and before, and stop at the last and the first @blazor (2.3s)
+2026-12-20T09:53:12.0161213Z   ✓  347 [msedge] › workbook.spec.mjs:42:9 › ADR-0331 Sheet Tabs (mud) › WB-2: keys typed at once after Ctrl+PageDown land on the Sheet shown, at its own Focus, and nothing on the Sheet left @blazor (938ms)
+2026-12-20T09:53:12.8702401Z   ✓  348 [msedge] › workbook.spec.mjs:66:9 › ADR-0331 Sheet Tabs (mud) › WB-3: each Sheet keeps where it was scrolled @blazor (843ms)
+2026-12-20T09:53:13.3655574Z   ✓  349 [msedge] › workbook.spec.mjs:82:9 › ADR-0331 Sheet Tabs (mud) › WB-4: a press on a tab shows its Sheet and leaves the keyboard in the grid @blazor (485ms)
+2026-12-20T09:53:14.2654120Z   ✓  350 [msedge] › workbook.spec.mjs:97:9 › ADR-0331 Sheet Tabs (mud) › WB-5/ADR-0240: keys typed at once after a press on a tab land on the Sheet shown, at its own Focus @blazor (889ms)
+2026-12-20T09:53:14.8324265Z   ✓  351 [msedge] › workbook.spec.mjs:124:9 › ADR-0331 Sheet Tabs (mud) › WB-6/ADR-0240: Escape on the tab list, then ↓ at once, moves the Focus in the grid @blazor (555ms)
+2026-12-20T09:53:15.3492054Z   ✓  352 [msedge] › workbook.spec.mjs:144:9 › ADR-0331 Sheet Tabs (mud) › WB-6/ADR-0240: → on the tab list selects the next tab without scrolling the page @blazor (507ms)
+2026-12-20T09:53:16.1480854Z   ✓  353 [msedge] › workbook.spec.mjs:175:9 › ADR-0331 Sheet Tabs (mud) › WB-5: the Name Box goes to a cell on another Sheet, shows that Sheet and scrolls the cell into view @blazor (789ms)
+2026-12-20T09:53:16.9332595Z   ✓  354 [msedge] › workbook.spec.mjs:191:9 › ADR-0331 Sheet Tabs (mud) › WB-6: a Formula typed at once across Ctrl+PageUp points at the Sheet before, and Enter commits it on its own Sheet @blazor (775ms)
+2026-12-20T09:53:17.6326979Z   ✓  355 [msedge] › workbook.spec.mjs:215:9 › ADR-0331 Sheet Tabs (mud) › WB-7: a press on a tab while a Formula is typed keeps the edit, and a press on a cell there writes its Reference @blazor (689ms)
+2026-12-20T09:53:18.1335944Z   ✓  356 [msedge] › workbook.spec.mjs:242:9 › ADR-0331 Sheet Tabs (mud) › WB-8/ADR-0331: + adds a Sheet after the one shown and shows it, and Ctrl+PageDown typed at once steps from it @blazor (487ms)
+2026-12-20T09:53:18.6158856Z   ✓  357 [msedge] › workbook.spec.mjs:258:9 › ADR-0331 Sheet Tabs (mud) › WB-8/ADR-0331: Shift+F11 adds a Sheet before the one shown, and Ctrl+PageDown typed at once steps from it @blazor (472ms)
+2026-12-20T09:53:19.1658581Z   ✓  358 [msedge] › workbook.spec.mjs:273:9 › ADR-0331 Sheet Tabs (mud) › WB-9/ADR-0331: a double click renames on the tab, typed and committed at machine speed, and the Formulas follow @blazor (539ms)
+2026-12-20T09:53:19.7818935Z   ✓  359 [msedge] › workbook.spec.mjs:293:9 › ADR-0331 Sheet Tabs (mud) › WB-9/ADR-0331: a name Excel refuses is refused by name and stays open; Escape keeps the old name and ↓ typed at once moves in the grid @blazor (605ms)
+2026-12-20T09:53:20.3652724Z   ✓  360 [msedge] › workbook.spec.mjs:317:9 › ADR-0331 Sheet Tabs (mud) › WB-10/ADR-0331: Delete on the tab's menu, from the keys, and Ctrl+Z typed at once gives the Sheet back @blazor (573ms)
+2026-12-20T09:53:20.8828367Z   ✓  361 [msedge] › workbook.spec.mjs:343:9 › ADR-0331 Sheet Tabs (mud) › WB-11/ADR-0331: Shift+F10 on a tab opens its menu, Move Right moves it, and Ctrl+PageUp typed at once steps from it @blazor (507ms)
+2026-12-20T09:53:21.4979092Z   ✓  362 [msedge] › workbook.spec.mjs:364:9 › ADR-0331 Sheet Tabs (mud) › WB-12/ADR-0331: Copy on the tab's menu places the copy after the Sheet and shows it, and Ctrl+PageUp typed at once steps from it @blazor (606ms)
+2026-12-20T09:53:22.0494625Z   ✓  363 [msedge] › workbook.spec.mjs:382:9 › ADR-0331 Sheet Tabs (mud) › WB-13/ADR-0331: a tab dragged onto another takes its place, and Ctrl+PageUp typed at once steps from it @blazor (541ms)
+2026-12-20T09:53:22.8155023Z   ✓  364 [msedge] › workbook.spec.mjs:402:9 › ADR-0331 Sheet Tabs (mud) › WB-13/ADR-0331: a press on a tab that leaves the strip at once ends the drag, and a release on a tab from a press elsewhere moves nothing @blazor (756ms)
+2026-12-20T09:53:23.3159492Z   ✓  365 [msedge] › workbook.spec.mjs:430:9 › ADR-0331 Sheet Tabs (mud) › WB-14/ADR-0331: a rename begun from the keys on a tab gives the keyboard back to the tab, so → typed at once selects the next @blazor (490ms)
+2026-12-20T09:53:23.8666087Z   ✓  366 [msedge] › workbook.spec.mjs:450:9 › ADR-0331 Sheet Tabs (mud) › WB-15/ADR-0331: a press on another tab while a name is edited commits it, and ↓ typed at once moves in the grid @blazor (539ms)
+2026-12-20T09:53:24.4154157Z   ✓  367 [msedge] › workbook.spec.mjs:469:9 › ADR-0331 Sheet Tabs (mud) › WB-16/ADR-0331: + pressed while a name is edited commits it and gives the keyboard to the grid, so Ctrl+PageDown typed at once steps from the Sheet added @blazor (538ms)
+2026-12-20T09:53:25.2021801Z   ✓  368 [msedge] › workbook.spec.mjs:488:9 › ADR-0331 Sheet Tabs (mud) › WB-17/ADR-0331: Ctrl+Z typed at once after a press on another tab shows the Sheet of the step and selects its cell; Ctrl+Y does again @blazor (776ms)
+2026-12-20T09:53:25.8822503Z   ✓  369 [msedge] › workbook.spec.mjs:519:9 › ADR-0331 Sheet Tabs (mud) › WB-18/ADR-0331: Ctrl+Z typed at once after a press on another tab takes a Sheet added away and shows the Sheet it was added beside @blazor (670ms)
+2026-12-20T09:53:28.5330851Z   ✓  370 [msedge] › write-lands.spec.mjs:92:1 › LV-11/LV-21: a commit over a cell that changed under the editor lands, and the Overwrite Notice in the live region names what was seen and what was replaced (ADR-0142) @blazor (2.6s)
+2026-12-20T09:53:28.9831767Z   ✓  371 [msedge] › write-lands.spec.mjs:119:1 › LV-11: Escape over a cell that changed under the editor writes nothing, and tells nothing (ADR-0142) @blazor (438ms)
+2026-12-20T09:53:29.4158805Z   ✓  372 [msedge] › write-lands.spec.mjs:141:1 › LV-11: a change to another cell of the row refuses nothing, and tells nothing (ADR-0142) @blazor (422ms)
+2026-12-20T09:53:29.7332073Z   -  373 [msedge] › write-lands.spec.mjs:157:1 › LV-12: an Action press taken on a render whose row has changed since acts on that row as it is now, once (ADR-0142, ADR-0020) @blazor
+2026-12-20T09:53:30.2149633Z   ✓  374 [msedge] › write-lands.spec.mjs:183:1 › LV-13/LV-14: a Ctrl+V pressed on a render a newer one replaced before it landed, under the same order, pastes where it was aimed (ADR-0142) @blazor (470ms)
+2026-12-20T09:53:30.4981523Z   -  375 [msedge] › write-lands.spec.mjs:215:1 › LV-13: a Ctrl+Enter fill whose target changed since the key was pressed lands as entered (ADR-0142, ADR-0035) @blazor
+2026-12-20T09:53:30.7486838Z   -  376 [msedge] › write-lands.spec.mjs:240:1 › LV-13: a fill-handle drag released on a render whose target has changed since lands (ADR-0142, ADR-0050 item 5) @blazor
+2026-12-20T09:53:31.0151992Z   -  377 [msedge] › write-lands.spec.mjs:281:5 › LV-17: 5 Enter ↑ Ctrl+V typed at once pastes over the cell the commit just wrote (ADR-0142, 150 ms) @blazor
+2026-12-20T09:53:31.2820843Z   -  378 [msedge] › write-lands.spec.mjs:311:5 › LV-11/LV-17: 1 Enter ↑ 2 Enter typed at once commits both, the second over the cell the first wrote, with no notice (ADR-0142 D1, 150 ms) @blazor
+2026-12-20T09:53:31.5308391Z   -  379 [msedge] › write-lands.spec.mjs:340:1 › LV-11: a change in the round trip between the key that opens the editor and the open is not told, and the commit lands (ADR-0142) @blazor
+2026-12-20T09:53:31.8166942Z   -  380 [msedge] › write-lands.spec.mjs:366:1 › LV-13: a Delete whose target changed since the key was pressed clears it (ADR-0142, ADR-0054) @blazor
+2026-12-20T09:53:32.0814516Z   -  381 [msedge] › write-lands.spec.mjs:385:1 › LV-13: a Ctrl+R whose target changed since the key was pressed fills it (ADR-0142, ADR-0035) @blazor
+2026-12-20T09:53:32.3316337Z   -  382 [msedge] › write-lands.spec.mjs:405:1 › LV-13: a Ctrl+D whose source changed since the key was pressed fills with the source as it is now (ADR-0142, ADR-0035) @blazor
+2026-12-20T09:53:35.2331964Z   ✓  383 [msedge] › xlsx.spec.mjs:36:9 › ADR-0330 .xlsx in the Input Order (mud) › XL-1: a key typed while a file opens waits for it, and lands on the Workbook it opened @blazor (2.9s)
+2026-12-20T09:53:35.7161879Z   ✓  384 [msedge] › xlsx.spec.mjs:61:9 › ADR-0330 .xlsx in the Input Order (mud) › XL-2: Escape typed as a file is chosen cancels the opening, says so, and leaves the Workbook as it was @blazor (472ms)
+2026-12-20T09:53:36.3503300Z   ✓  385 [msedge] › xlsx.spec.mjs:86:9 › ADR-0330 .xlsx in the Input Order (mud) › XL-3: a Workbook saved, then opened again, comes back as it was saved @blazor (622ms)
+2026-12-20T09:53:37.0968759Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-20T09:53:37.0969917Z [DemoApi]       Application is shutting down...
+2026-12-20T09:53:37.1405053Z 
+2026-12-20T09:53:37.1412451Z   53 skipped
+2026-12-20T09:53:37.1413000Z   332 passed (12.4m)
+2026-12-20T09:53:37.1739646Z ##[group]Run actions/upload-artifact@v7
+2026-12-20T09:53:37.1740042Z with:
+2026-12-20T09:53:37.1740394Z   name: layer3-records-msedge-2
+2026-12-20T09:53:37.1740792Z   path: verification/
+tests/browser/test-results/
+
+2026-12-20T09:53:37.1741370Z   if-no-files-found: ignore
+2026-12-20T09:53:37.1741894Z   retention-days: 30
+2026-12-20T09:53:37.1742230Z   compression-level: 6
+2026-12-20T09:53:37.1742595Z   overwrite: false
+2026-12-20T09:53:37.1742903Z   include-hidden-files: false
+2026-12-20T09:53:37.1743246Z   archive: true
+2026-12-20T09:53:37.1743556Z env:
+2026-12-20T09:53:37.1743884Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:53:37.1744237Z   DOTNET_NOLOGO: 1
+2026-12-20T09:53:37.1744577Z   LONG_RUN: true
+2026-12-20T09:53:37.1744885Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:53:37.1745263Z ##[endgroup]
+2026-12-20T09:53:38.4254517Z Multiple search paths detected. Calculating the least common ancestor of all paths
+2026-12-20T09:53:38.4256496Z The least common ancestor is /home/runner/work/ex-grid/ex-grid. This will be the root directory of the artifact
+2026-12-20T09:53:38.4257172Z With the provided path, there will be 12138 files uploaded
+2026-12-20T09:53:38.4261881Z Artifact name is valid!
+2026-12-20T09:53:38.4262311Z Root directory input is valid!
+2026-12-20T09:53:38.7542965Z Uploading artifact: layer3-records-msedge-2.zip
+2026-12-20T09:53:38.7562398Z Beginning upload of artifact content to blob storage
+2026-12-20T09:53:39.9686814Z Uploaded bytes 8388608
+2026-12-20T09:53:40.2797522Z Uploaded bytes 16777216
+2026-12-20T09:53:40.4001006Z Uploaded bytes 25165824
+2026-12-20T09:53:40.8342275Z Uploaded bytes 33554432
+2026-12-20T09:53:41.2802713Z Uploaded bytes 41943040
+2026-12-20T09:53:41.8317222Z Uploaded bytes 50331648
+2026-12-20T09:53:42.3065726Z Uploaded bytes 58720256
+2026-12-20T09:53:42.8045346Z Uploaded bytes 67108864
+2026-12-20T09:53:43.3980362Z Uploaded bytes 75497472
+2026-12-20T09:53:43.7986127Z Uploaded bytes 83886080
+2026-12-20T09:53:44.3279167Z Uploaded bytes 92274688
+2026-12-20T09:53:44.6472614Z Uploaded bytes 100663296
+2026-12-20T09:53:45.4713403Z Uploaded bytes 109051904
+2026-12-20T09:53:46.0639074Z Uploaded bytes 117440512
+2026-12-20T09:53:46.5232634Z Uploaded bytes 125829120
+2026-12-20T09:53:47.4146590Z Uploaded bytes 134217728
+2026-12-20T09:53:47.7948874Z Uploaded bytes 142606336
+2026-12-20T09:53:48.3466152Z Uploaded bytes 150994944
+2026-12-20T09:53:48.9028823Z Uploaded bytes 159383552
+2026-12-20T09:53:50.0330727Z Uploaded bytes 167772160
+2026-12-20T09:53:50.2865616Z Uploaded bytes 176160768
+2026-12-20T09:53:50.6606566Z Uploaded bytes 184549376
+2026-12-20T09:53:51.1561862Z Uploaded bytes 192937984
+2026-12-20T09:53:51.5282788Z Uploaded bytes 201326592
+2026-12-20T09:53:51.8783911Z Uploaded bytes 209715200
+2026-12-20T09:53:52.4782163Z Uploaded bytes 218103808
+2026-12-20T09:53:52.8465388Z Uploaded bytes 226492416
+2026-12-20T09:53:53.1857183Z Uploaded bytes 234881024
+2026-12-20T09:53:53.8010493Z Uploaded bytes 243269632
+2026-12-20T09:53:54.9186316Z Uploaded bytes 251658240
+2026-12-20T09:53:56.1326402Z Uploaded bytes 260046848
+2026-12-20T09:53:56.1985133Z Uploaded bytes 261049390
+2026-12-20T09:53:56.2429762Z Finished uploading artifact content to blob storage!
+2026-12-20T09:53:56.2433066Z SHA256 digest of uploaded artifact is 3f0a804060b9f2cc94d0cc4ca1d9d7119e44d9b47c997692d0f93e23b15a7533
+2026-12-20T09:53:56.2435002Z Finalizing artifact upload
+2026-12-20T09:53:56.6788622Z Artifact layer3-records-msedge-2 successfully finalized. Artifact ID 17359865777
+2026-12-20T09:53:56.6790065Z Artifact layer3-records-msedge-2 has been successfully uploaded! Final size is 261049390 bytes. Artifact ID is 17359865777
+2026-12-20T09:53:56.6794962Z Artifact download URL: https://github.com/exgrid/ex-grid/actions/runs/50607913476/artifacts/17359865777
+2026-12-20T09:53:56.7197220Z Post job cleanup.
+2026-12-20T09:53:56.7200653Z ##[start-action display=Run actions/setup-node@v7;id=__b607cd0f-48c6-404d-a592-0f8e0e3c5479.__actions_setup-node]
+2026-12-20T09:53:56.7239941Z Post job cleanup.
+2026-12-20T09:53:56.8326111Z Cache hit occurred on the primary key node-cache-Linux-x64-npm-8c091275df30b15c6070a041349ca5baf7250bf4c6212e17f9c3809969402828, not saving cache.
+2026-12-20T09:53:56.8374765Z ##[end-action id=__b607cd0f-48c6-404d-a592-0f8e0e3c5479.__actions_setup-node;outcome=success;conclusion=success;duration_ms=117]
+2026-12-20T09:53:56.8472996Z Post job cleanup.
+2026-12-20T09:53:56.9372573Z [command]/usr/bin/git version
+2026-12-20T09:53:56.9392422Z git version 2.56.1
+2026-12-20T09:53:56.9475468Z Temporarily overriding HOME='/home/runner/work/_temp/7cff207d-5c3c-4545-a553-05a72e7e86a0' before making global git config changes
+2026-12-20T09:53:56.9476804Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-20T09:53:56.9477977Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/ex-grid/ex-grid
+2026-12-20T09:53:56.9479303Z Removing SSH command configuration
+2026-12-20T09:53:56.9480043Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-20T09:53:56.9503263Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-20T09:53:56.9779100Z Removing HTTP extra header
+2026-12-20T09:53:56.9786074Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-20T09:53:56.9816368Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-20T09:53:57.0063817Z Removing includeIf entries pointing to credentials config files
+2026-12-20T09:53:57.0068612Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-20T09:53:57.0094215Z includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git.path
+2026-12-20T09:53:57.0095475Z includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git/worktrees/*.path
+2026-12-20T09:53:57.0096593Z includeif.gitdir:/github/workspace/.git.path
+2026-12-20T09:53:57.0097661Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-20T09:53:57.0103300Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git.path
+2026-12-20T09:53:57.0123296Z /home/runner/work/_temp/git-credentials-132912f3-2982-4ef1-bf47-fc4d03174e4a.config
+2026-12-20T09:53:57.0132488Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-132912f3\-2982\-4ef1\-bf47\-fc4d03174e4a\.config
+2026-12-20T09:53:57.0169945Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git/worktrees/*.path
+2026-12-20T09:53:57.0196328Z /home/runner/work/_temp/git-credentials-132912f3-2982-4ef1-bf47-fc4d03174e4a.config
+2026-12-20T09:53:57.0213878Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-132912f3\-2982\-4ef1\-bf47\-fc4d03174e4a\.config
+2026-12-20T09:53:57.0246310Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+2026-12-20T09:53:57.0273341Z /github/runner_temp/git-credentials-132912f3-2982-4ef1-bf47-fc4d03174e4a.config
+2026-12-20T09:53:57.0291922Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-132912f3\-2982\-4ef1\-bf47\-fc4d03174e4a\.config
+2026-12-20T09:53:57.0326243Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-20T09:53:57.0347993Z /github/runner_temp/git-credentials-132912f3-2982-4ef1-bf47-fc4d03174e4a.config
+2026-12-20T09:53:57.0353782Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-132912f3\-2982\-4ef1\-bf47\-fc4d03174e4a\.config
+2026-12-20T09:53:57.0387729Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-20T09:53:57.0612514Z Removing credentials config '/home/runner/work/_temp/git-credentials-132912f3-2982-4ef1-bf47-fc4d03174e4a.config'
+2026-12-20T09:53:57.0777578Z Cleaning up orphan processes

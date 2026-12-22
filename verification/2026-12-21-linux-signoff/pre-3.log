@@ -1,0 +1,318 @@
+dotnet 11.0.100-rc.1.26425.128 (nix-managed)
+== pack 0.0.0-smoke.1797814867
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/src/ExGrid.Data/ExGrid.Data.csproj (in 997 ms).
+  Restored /home/claude/ex-grid/dotnet/src/ExGrid/ExGrid.csproj (in 992 ms).
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid/ExGrid.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid/ExGrid.csproj::TargetFramework=net11.0]
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net11.0/ExGrid.Data.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Release/net11.0/ExGrid.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Release/net10.0/ExGrid.dll
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExGrid.0.0.0-smoke.1797814867.nupkg'.
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExGrid.0.0.0-smoke.1797814867.snupkg'.
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/src/ExGrid.MudBlazor/ExGrid.MudBlazor.csproj (in 462 ms).
+  2 of 3 projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.MudBlazor/ExGrid.MudBlazor.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.MudBlazor/ExGrid.MudBlazor.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data/ExGrid.Data.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data/ExGrid.Data.csproj::TargetFramework=net11.0]
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net11.0/ExGrid.Data.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Release/net10.0/ExGrid.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Release/net11.0/ExGrid.dll
+  ExGrid.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExGrid.MudBlazor/bin/Release/net10.0/ExGrid.MudBlazor.dll
+  ExGrid.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExGrid.MudBlazor/bin/Release/net11.0/ExGrid.MudBlazor.dll
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExGrid.MudBlazor.0.0.0-smoke.1797814867.nupkg'.
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExGrid.MudBlazor.0.0.0-smoke.1797814867.snupkg'.
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/src/ExSheet.Engine/ExSheet.Engine.csproj (in 14 ms).
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExSheet.Engine/ExSheet.Engine.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExSheet.Engine/ExSheet.Engine.csproj::TargetFramework=net11.0]
+  ExSheet.Engine -> /home/claude/ex-grid/dotnet/src/ExSheet.Engine/bin/Release/net11.0/ExSheet.Engine.dll
+  ExSheet.Engine -> /home/claude/ex-grid/dotnet/src/ExSheet.Engine/bin/Release/net10.0/ExSheet.Engine.dll
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExSheet.Engine.0.0.0-smoke.1797814867.nupkg'.
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExSheet.Engine.0.0.0-smoke.1797814867.snupkg'.
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/src/ExSheet/ExSheet.csproj (in 424 ms).
+  3 of 4 projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExSheet.Engine/ExSheet.Engine.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data/ExGrid.Data.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExSheet.Engine/ExSheet.Engine.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid/ExGrid.csproj::TargetFramework=net10.0]
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExSheet.Engine -> /home/claude/ex-grid/dotnet/src/ExSheet.Engine/bin/Release/net11.0/ExSheet.Engine.dll
+  ExSheet.Engine -> /home/claude/ex-grid/dotnet/src/ExSheet.Engine/bin/Release/net10.0/ExSheet.Engine.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net11.0/ExGrid.Data.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Release/net10.0/ExGrid.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Release/net11.0/ExGrid.dll
+  ExSheet -> /home/claude/ex-grid/dotnet/src/ExSheet/bin/Release/net11.0/ExSheet.dll
+  ExSheet -> /home/claude/ex-grid/dotnet/src/ExSheet/bin/Release/net10.0/ExSheet.dll
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExSheet.0.0.0-smoke.1797814867.nupkg'.
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExSheet.0.0.0-smoke.1797814867.snupkg'.
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/src/ExSheet.MudBlazor/ExSheet.MudBlazor.csproj (in 22 ms).
+  5 of 6 projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExSheet.MudBlazor/ExSheet.MudBlazor.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExSheet.MudBlazor/ExSheet.MudBlazor.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExSheet.Engine/ExSheet.Engine.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data/ExGrid.Data.csproj::TargetFramework=net11.0]
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net11.0/ExGrid.Data.dll
+  ExSheet.Engine -> /home/claude/ex-grid/dotnet/src/ExSheet.Engine/bin/Release/net11.0/ExSheet.Engine.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExSheet.Engine -> /home/claude/ex-grid/dotnet/src/ExSheet.Engine/bin/Release/net10.0/ExSheet.Engine.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Release/net11.0/ExGrid.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Release/net10.0/ExGrid.dll
+  ExGrid.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExGrid.MudBlazor/bin/Release/net11.0/ExGrid.MudBlazor.dll
+  ExGrid.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExGrid.MudBlazor/bin/Release/net10.0/ExGrid.MudBlazor.dll
+  ExSheet -> /home/claude/ex-grid/dotnet/src/ExSheet/bin/Release/net11.0/ExSheet.dll
+  ExSheet -> /home/claude/ex-grid/dotnet/src/ExSheet/bin/Release/net10.0/ExSheet.dll
+  ExSheet.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExSheet.MudBlazor/bin/Release/net11.0/ExSheet.MudBlazor.dll
+  ExSheet.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExSheet.MudBlazor/bin/Release/net10.0/ExSheet.MudBlazor.dll
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExSheet.MudBlazor.0.0.0-smoke.1797814867.nupkg'.
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExSheet.MudBlazor.0.0.0-smoke.1797814867.snupkg'.
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/src/ExSheet.Xlsx/ExSheet.Xlsx.csproj (in 18 ms).
+  Restored /home/claude/ex-grid/dotnet/src/ExGrid.Data.Xlsx/ExGrid.Data.Xlsx.csproj (in 14 ms).
+  2 of 4 projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExSheet.Xlsx/ExSheet.Xlsx.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExSheet.Xlsx/ExSheet.Xlsx.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data/ExGrid.Data.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExSheet.Engine/ExSheet.Engine.csproj::TargetFramework=net10.0]
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net11.0/ExGrid.Data.dll
+  ExSheet.Engine -> /home/claude/ex-grid/dotnet/src/ExSheet.Engine/bin/Release/net10.0/ExSheet.Engine.dll
+  ExSheet.Engine -> /home/claude/ex-grid/dotnet/src/ExSheet.Engine/bin/Release/net11.0/ExSheet.Engine.dll
+  ExGrid.Data.Xlsx -> /home/claude/ex-grid/dotnet/src/ExGrid.Data.Xlsx/bin/Release/net11.0/ExGrid.Data.Xlsx.dll
+  ExGrid.Data.Xlsx -> /home/claude/ex-grid/dotnet/src/ExGrid.Data.Xlsx/bin/Release/net10.0/ExGrid.Data.Xlsx.dll
+  ExSheet.Xlsx -> /home/claude/ex-grid/dotnet/src/ExSheet.Xlsx/bin/Release/net10.0/ExSheet.Xlsx.dll
+  ExSheet.Xlsx -> /home/claude/ex-grid/dotnet/src/ExSheet.Xlsx/bin/Release/net11.0/ExSheet.Xlsx.dll
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExSheet.Xlsx.0.0.0-smoke.1797814867.nupkg'.
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExSheet.Xlsx.0.0.0-smoke.1797814867.snupkg'.
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data/ExGrid.Data.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data/ExGrid.Data.csproj::TargetFramework=net11.0]
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net11.0/ExGrid.Data.dll
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExGrid.Data.0.0.0-smoke.1797814867.nupkg'.
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExGrid.Data.0.0.0-smoke.1797814867.snupkg'.
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/src/ExGrid.Data.Arrow/ExGrid.Data.Arrow.csproj (in 68 ms).
+  1 of 2 projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data.Arrow/ExGrid.Data.Arrow.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data.Arrow/ExGrid.Data.Arrow.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data/ExGrid.Data.csproj::TargetFramework=net11.0]
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net11.0/ExGrid.Data.dll
+  ExGrid.Data.Arrow -> /home/claude/ex-grid/dotnet/src/ExGrid.Data.Arrow/bin/Release/net10.0/ExGrid.Data.Arrow.dll
+  ExGrid.Data.Arrow -> /home/claude/ex-grid/dotnet/src/ExGrid.Data.Arrow/bin/Release/net11.0/ExGrid.Data.Arrow.dll
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExGrid.Data.Arrow.0.0.0-smoke.1797814867.nupkg'.
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExGrid.Data.Arrow.0.0.0-smoke.1797814867.snupkg'.
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data.Xlsx/ExGrid.Data.Xlsx.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data.Xlsx/ExGrid.Data.Xlsx.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data/ExGrid.Data.csproj::TargetFramework=net11.0]
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net11.0/ExGrid.Data.dll
+  ExGrid.Data.Xlsx -> /home/claude/ex-grid/dotnet/src/ExGrid.Data.Xlsx/bin/Release/net10.0/ExGrid.Data.Xlsx.dll
+  ExGrid.Data.Xlsx -> /home/claude/ex-grid/dotnet/src/ExGrid.Data.Xlsx/bin/Release/net11.0/ExGrid.Data.Xlsx.dll
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExGrid.Data.Xlsx.0.0.0-smoke.1797814867.nupkg'.
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExGrid.Data.Xlsx.0.0.0-smoke.1797814867.snupkg'.
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/src/ExPivot.Engine/ExPivot.Engine.csproj (in 13 ms).
+  1 of 2 projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExPivot.Engine/ExPivot.Engine.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExPivot.Engine/ExPivot.Engine.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data/ExGrid.Data.csproj::TargetFramework=net11.0]
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net11.0/ExGrid.Data.dll
+  ExPivot.Engine -> /home/claude/ex-grid/dotnet/src/ExPivot.Engine/bin/Release/net10.0/ExPivot.Engine.dll
+  ExPivot.Engine -> /home/claude/ex-grid/dotnet/src/ExPivot.Engine/bin/Release/net11.0/ExPivot.Engine.dll
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExPivot.Engine.0.0.0-smoke.1797814867.nupkg'.
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExPivot.Engine.0.0.0-smoke.1797814867.snupkg'.
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/src/ExPivot/ExPivot.csproj (in 21 ms).
+  3 of 4 projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExPivot.Engine/ExPivot.Engine.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data/ExGrid.Data.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExPivot.Engine/ExPivot.Engine.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid/ExGrid.csproj::TargetFramework=net10.0]
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net11.0/ExGrid.Data.dll
+  ExPivot.Engine -> /home/claude/ex-grid/dotnet/src/ExPivot.Engine/bin/Release/net11.0/ExPivot.Engine.dll
+  ExPivot.Engine -> /home/claude/ex-grid/dotnet/src/ExPivot.Engine/bin/Release/net10.0/ExPivot.Engine.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Release/net11.0/ExGrid.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Release/net10.0/ExGrid.dll
+  ExPivot -> /home/claude/ex-grid/dotnet/src/ExPivot/bin/Release/net10.0/ExPivot.dll
+  ExPivot -> /home/claude/ex-grid/dotnet/src/ExPivot/bin/Release/net11.0/ExPivot.dll
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExPivot.0.0.0-smoke.1797814867.nupkg'.
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExPivot.0.0.0-smoke.1797814867.snupkg'.
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/src/ExPivot.MudBlazor/ExPivot.MudBlazor.csproj (in 22 ms).
+  5 of 6 projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExPivot.MudBlazor/ExPivot.MudBlazor.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExPivot.MudBlazor/ExPivot.MudBlazor.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.MudBlazor/ExGrid.MudBlazor.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid/ExGrid.csproj::TargetFramework=net10.0]
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net11.0/ExGrid.Data.dll
+  ExPivot.Engine -> /home/claude/ex-grid/dotnet/src/ExPivot.Engine/bin/Release/net11.0/ExPivot.Engine.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Release/net11.0/ExGrid.dll
+  ExPivot.Engine -> /home/claude/ex-grid/dotnet/src/ExPivot.Engine/bin/Release/net10.0/ExPivot.Engine.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Release/net10.0/ExGrid.dll
+  ExGrid.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExGrid.MudBlazor/bin/Release/net11.0/ExGrid.MudBlazor.dll
+  ExPivot -> /home/claude/ex-grid/dotnet/src/ExPivot/bin/Release/net10.0/ExPivot.dll
+  ExGrid.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExGrid.MudBlazor/bin/Release/net10.0/ExGrid.MudBlazor.dll
+  ExPivot -> /home/claude/ex-grid/dotnet/src/ExPivot/bin/Release/net11.0/ExPivot.dll
+  ExPivot.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExPivot.MudBlazor/bin/Release/net11.0/ExPivot.MudBlazor.dll
+  ExPivot.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExPivot.MudBlazor/bin/Release/net10.0/ExPivot.MudBlazor.dll
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExPivot.MudBlazor.0.0.0-smoke.1797814867.nupkg'.
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExPivot.MudBlazor.0.0.0-smoke.1797814867.snupkg'.
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/src/ExPivot.Xlsx/ExPivot.Xlsx.csproj (in 13 ms).
+  3 of 4 projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExPivot.Xlsx/ExPivot.Xlsx.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExPivot.Xlsx/ExPivot.Xlsx.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data/ExGrid.Data.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data/ExGrid.Data.csproj::TargetFramework=net10.0]
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net11.0/ExGrid.Data.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExGrid.Data.Xlsx -> /home/claude/ex-grid/dotnet/src/ExGrid.Data.Xlsx/bin/Release/net10.0/ExGrid.Data.Xlsx.dll
+  ExPivot.Engine -> /home/claude/ex-grid/dotnet/src/ExPivot.Engine/bin/Release/net10.0/ExPivot.Engine.dll
+  ExPivot.Engine -> /home/claude/ex-grid/dotnet/src/ExPivot.Engine/bin/Release/net11.0/ExPivot.Engine.dll
+  ExPivot.Xlsx -> /home/claude/ex-grid/dotnet/src/ExPivot.Xlsx/bin/Release/net10.0/ExPivot.Xlsx.dll
+  ExGrid.Data.Xlsx -> /home/claude/ex-grid/dotnet/src/ExGrid.Data.Xlsx/bin/Release/net11.0/ExGrid.Data.Xlsx.dll
+  ExPivot.Xlsx -> /home/claude/ex-grid/dotnet/src/ExPivot.Xlsx/bin/Release/net11.0/ExPivot.Xlsx.dll
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExPivot.Xlsx.0.0.0-smoke.1797814867.nupkg'.
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExPivot.Xlsx.0.0.0-smoke.1797814867.snupkg'.
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/src/ExChart.Engine/ExChart.Engine.csproj (in 25 ms).
+  1 of 2 projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExChart.Engine/ExChart.Engine.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExChart.Engine/ExChart.Engine.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data/ExGrid.Data.csproj::TargetFramework=net11.0]
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net11.0/ExGrid.Data.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExChart.Engine -> /home/claude/ex-grid/dotnet/src/ExChart.Engine/bin/Release/net11.0/ExChart.Engine.dll
+  ExChart.Engine -> /home/claude/ex-grid/dotnet/src/ExChart.Engine/bin/Release/net10.0/ExChart.Engine.dll
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExChart.Engine.0.0.0-smoke.1797814867.nupkg'.
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExChart.Engine.0.0.0-smoke.1797814867.snupkg'.
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/src/ExChart/ExChart.csproj (in 146 ms).
+  3 of 4 projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExChart.Engine/ExChart.Engine.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExChart.Engine/ExChart.Engine.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data/ExGrid.Data.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid/ExGrid.csproj::TargetFramework=net10.0]
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net11.0/ExGrid.Data.dll
+  ExChart.Engine -> /home/claude/ex-grid/dotnet/src/ExChart.Engine/bin/Release/net10.0/ExChart.Engine.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Release/net10.0/ExGrid.dll
+  ExChart.Engine -> /home/claude/ex-grid/dotnet/src/ExChart.Engine/bin/Release/net11.0/ExChart.Engine.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Release/net11.0/ExGrid.dll
+  ExChart -> /home/claude/ex-grid/dotnet/src/ExChart/bin/Release/net11.0/ExChart.dll
+  ExChart -> /home/claude/ex-grid/dotnet/src/ExChart/bin/Release/net10.0/ExChart.dll
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExChart.0.0.0-smoke.1797814867.nupkg'.
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExChart.0.0.0-smoke.1797814867.snupkg'.
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/src/ExChart.MudBlazor/ExChart.MudBlazor.csproj (in 310 ms).
+  5 of 6 projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExChart.MudBlazor/ExChart.MudBlazor.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExChart.MudBlazor/ExChart.MudBlazor.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExChart.Engine/ExChart.Engine.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExChart.Engine/ExChart.Engine.csproj::TargetFramework=net10.0]
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net11.0/ExGrid.Data.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExChart.Engine -> /home/claude/ex-grid/dotnet/src/ExChart.Engine/bin/Release/net11.0/ExChart.Engine.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Release/net11.0/ExGrid.dll
+  ExChart.Engine -> /home/claude/ex-grid/dotnet/src/ExChart.Engine/bin/Release/net10.0/ExChart.Engine.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Release/net10.0/ExGrid.dll
+  ExChart -> /home/claude/ex-grid/dotnet/src/ExChart/bin/Release/net11.0/ExChart.dll
+  ExGrid.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExGrid.MudBlazor/bin/Release/net11.0/ExGrid.MudBlazor.dll
+  ExGrid.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExGrid.MudBlazor/bin/Release/net10.0/ExGrid.MudBlazor.dll
+  ExChart -> /home/claude/ex-grid/dotnet/src/ExChart/bin/Release/net10.0/ExChart.dll
+  ExChart.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExChart.MudBlazor/bin/Release/net11.0/ExChart.MudBlazor.dll
+  ExChart.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExChart.MudBlazor/bin/Release/net10.0/ExChart.MudBlazor.dll
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExChart.MudBlazor.0.0.0-smoke.1797814867.nupkg'.
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExChart.MudBlazor.0.0.0-smoke.1797814867.snupkg'.
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/src/ExBoard/ExBoard.csproj (in 506 ms).
+  7 of 8 projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Data.Arrow/ExGrid.Data.Arrow.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid/ExGrid.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid/ExGrid.csproj::TargetFramework=net11.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExChart.Engine/ExChart.Engine.csproj::TargetFramework=net10.0]
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net11.0/ExGrid.Data.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExGrid.Data.Arrow -> /home/claude/ex-grid/dotnet/src/ExGrid.Data.Arrow/bin/Release/net11.0/ExGrid.Data.Arrow.dll
+  ExPivot.Engine -> /home/claude/ex-grid/dotnet/src/ExPivot.Engine/bin/Release/net11.0/ExPivot.Engine.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Release/net11.0/ExGrid.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Release/net10.0/ExGrid.dll
+  ExPivot.Engine -> /home/claude/ex-grid/dotnet/src/ExPivot.Engine/bin/Release/net10.0/ExPivot.Engine.dll
+  ExChart.Engine -> /home/claude/ex-grid/dotnet/src/ExChart.Engine/bin/Release/net10.0/ExChart.Engine.dll
+  ExChart.Engine -> /home/claude/ex-grid/dotnet/src/ExChart.Engine/bin/Release/net11.0/ExChart.Engine.dll
+  ExGrid.Data.Arrow -> /home/claude/ex-grid/dotnet/src/ExGrid.Data.Arrow/bin/Release/net10.0/ExGrid.Data.Arrow.dll
+  ExPivot -> /home/claude/ex-grid/dotnet/src/ExPivot/bin/Release/net10.0/ExPivot.dll
+  ExChart -> /home/claude/ex-grid/dotnet/src/ExChart/bin/Release/net10.0/ExChart.dll
+  ExPivot -> /home/claude/ex-grid/dotnet/src/ExPivot/bin/Release/net11.0/ExPivot.dll
+  ExChart -> /home/claude/ex-grid/dotnet/src/ExChart/bin/Release/net11.0/ExChart.dll
+  ExBoard -> /home/claude/ex-grid/dotnet/src/ExBoard/bin/Release/net11.0/ExBoard.dll
+  ExBoard -> /home/claude/ex-grid/dotnet/src/ExBoard/bin/Release/net10.0/ExBoard.dll
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExBoard.0.0.0-smoke.1797814867.nupkg'.
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExBoard.0.0.0-smoke.1797814867.snupkg'.
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/starters/ExGrid.Templates/ExGrid.Templates.csproj (in 10 ms).
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/starters/ExGrid.Templates/ExGrid.Templates.csproj]
+  ExGrid.Templates -> /home/claude/ex-grid/dotnet/starters/ExGrid.Templates/bin/Release/net10.0/ExGrid.Templates.dll
+  Successfully created package '/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.feed/ExGrid.Templates.0.0.0-smoke.1797814867.nupkg'.
+== what the packages declare
+== an application that takes them, on each target
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/ExGrid.PackageSmoke.csproj (in 6.56 sec).
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/ExGrid.PackageSmoke.csproj]
+  ExGrid.PackageSmoke -> /home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/bin/Release/net10.0/PackageSmoke.dll
+  ExGrid.PackageSmoke (Blazor output) -> /home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/bin/Release/net10.0/wwwroot
+  Optimizing assemblies for size may change the behavior of the app. Be sure to test after publishing. See: https://aka.ms/dotnet-illink
+  Optimizing assemblies for size. This process might take a while.
+  Publishing without optimizations. Although it's optional for Blazor, we strongly recommend using `wasm-tools` workload! You can install it by running `dotnet workload install wasm-tools` from the command line.
+  ExGrid.PackageSmoke -> /home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.publish/net10.0/
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/ExGrid.PackageSmoke.csproj (in 3.69 sec).
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/ExGrid.PackageSmoke.csproj]
+  ExGrid.PackageSmoke -> /home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/bin/Release/net11.0/PackageSmoke.dll
+  ExGrid.PackageSmoke (Blazor output) -> /home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/bin/Release/net11.0/wwwroot
+  Optimizing assemblies for size may change the behavior of the app. Be sure to test after publishing. See: https://aka.ms/dotnet-illink
+  Optimizing assemblies for size. This process might take a while.
+  Publishing without optimizations. Although it's optional for Blazor, we strongly recommend using `wasm-tools` workload! You can install it by running `dotnet workload install wasm-tools` from the command line.
+  ExGrid.PackageSmoke -> /home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.publish/net11.0/
+== trimmed packed Consumer: Arrow, xlsx and report protocol round trips
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/RoundTrip/RoundTrip.csproj (in 1.74 sec).
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/RoundTrip/RoundTrip.csproj]
+  RoundTrip -> /home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/RoundTrip/bin/Release/net10.0/linux-x64/PackageSmoke.RoundTrip.dll
+  Optimizing assemblies for size. This process might take a while.
+  RoundTrip -> /home/claude/ex-grid/dotnet/tests/ExGrid.PackageSmoke/.publish/roundtrip/
+Arrow round trip: the Snapshot read back through the packed packages is the one written
+Xlsx round trip: the workbook read back through the packed package is the one written
+Report protocol: trimmed packed Consumer preserves Windows, Window Changes and every versioned operation
+== the applications the Starter writes
+Failed to check update for ExGrid.Templates@0.0.0-smoke.1797814867: no NuGet feeds are configured or they are invalid.
+
+  Determining projects to restore...
+  Restored /tmp/nix-shell.5u8BZ6/ex-grid-starter-8zfFKL/StarterAppBuiltin/StarterAppBuiltin.csproj (in 12 ms).
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/tmp/nix-shell.5u8BZ6/ex-grid-starter-8zfFKL/StarterAppBuiltin/StarterAppBuiltin.csproj]
+  StarterAppBuiltin -> /tmp/nix-shell.5u8BZ6/ex-grid-starter-8zfFKL/StarterAppBuiltin/bin/Release/net10.0/StarterAppBuiltin.dll
+  StarterAppBuiltin -> /tmp/nix-shell.5u8BZ6/ex-grid-starter-8zfFKL/StarterAppBuiltin/.publish/
+   builtin: written, published and opened in Chrome
+Failed to check update for ExGrid.Templates@0.0.0-smoke.1797814867: no NuGet feeds are configured or they are invalid.
+
+  Determining projects to restore...
+  Restored /tmp/nix-shell.5u8BZ6/ex-grid-starter-8zfFKL/StarterAppMudblazor/StarterAppMudblazor.csproj (in 700 ms).
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/tmp/nix-shell.5u8BZ6/ex-grid-starter-8zfFKL/StarterAppMudblazor/StarterAppMudblazor.csproj]
+  StarterAppMudblazor -> /tmp/nix-shell.5u8BZ6/ex-grid-starter-8zfFKL/StarterAppMudblazor/bin/Release/net10.0/StarterAppMudblazor.dll
+  StarterAppMudblazor -> /tmp/nix-shell.5u8BZ6/ex-grid-starter-8zfFKL/StarterAppMudblazor/.publish/
+   mudblazor: written, published and opened in Chrome
+package check: 0.0.0-smoke.1797814867 passed

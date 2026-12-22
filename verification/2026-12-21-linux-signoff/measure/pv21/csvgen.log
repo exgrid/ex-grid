@@ -1,0 +1,13 @@
+dotnet 11.0.100-rc.1.26425.128 (nix-managed)
+/tmp/signoff/m-x060/csvgen/csvgen.csproj : warning NU1903: Package 'Microsoft.Extensions.Validation' 10.0.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-rqwp-67g9-2w53
+/tmp/signoff/m-x060/csvgen/csvgen.csproj : warning NU1903: Package 'Microsoft.Extensions.Validation' 10.0.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-rqwp-67g9-2w53
+
+Build succeeded.
+
+/tmp/signoff/m-x060/csvgen/csvgen.csproj : warning NU1903: Package 'Microsoft.Extensions.Validation' 10.0.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-rqwp-67g9-2w53
+/tmp/signoff/m-x060/csvgen/csvgen.csproj : warning NU1903: Package 'Microsoft.Extensions.Validation' 10.0.7 has a known high severity vulnerability, https://github.com/advisories/GHSA-rqwp-67g9-2w53
+    2 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:11.11
+94055079 bytes

@@ -1,0 +1,595 @@
+﻿2026-12-20T09:32:22.7277866Z Current runner version: '2.338.2'
+2026-12-20T09:32:22.7302702Z ##[group]Runner Image Provisioner
+2026-12-20T09:32:22.7303522Z Hosted Compute Agent
+2026-12-20T09:32:22.7304254Z Version: 20261111.635
+2026-12-20T09:32:22.7304919Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-20T09:32:22.7305693Z Build Date: 2026-11-11T01:49:01Z
+2026-12-20T09:32:22.7306338Z Worker ID: {9cd1b699-1f23-4cd3-b1ff-7a9490d1eff2}
+2026-12-20T09:32:22.7307009Z Region: us-east-1
+2026-12-20T09:32:22.7307536Z Cloud: AWS
+2026-12-20T09:32:22.7308301Z ##[endgroup]
+2026-12-20T09:32:22.7310192Z ##[group]Operating System
+2026-12-20T09:32:22.7310804Z Ubuntu
+2026-12-20T09:32:22.7311338Z 24.04.5
+2026-12-20T09:32:22.7311851Z LTS
+2026-12-20T09:32:22.7312383Z ##[endgroup]
+2026-12-20T09:32:22.7312923Z ##[group]Runner Image
+2026-12-20T09:32:22.7313475Z Image: ubuntu-24.04
+2026-12-20T09:32:22.7314032Z Version: 20261129.29.1
+2026-12-20T09:32:22.7315324Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-20T09:32:22.7316934Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-20T09:32:22.7317953Z ##[endgroup]
+2026-12-20T09:32:22.7319328Z ##[group]GITHUB_TOKEN Permissions
+2026-12-20T09:32:22.7321751Z Contents: read
+2026-12-20T09:32:22.7322378Z Metadata: read
+2026-12-20T09:32:22.7322900Z ##[endgroup]
+2026-12-20T09:32:22.7325028Z Secret source: Actions
+2026-12-20T09:32:22.7325970Z Cache mode: write
+2026-12-20T09:32:22.7326868Z Prepare workflow directory
+2026-12-20T09:32:22.7852968Z Prepare all required actions
+2026-12-20T09:32:22.7930839Z Getting action download info
+2026-12-20T09:32:23.0700900Z Download action repository 'actions/checkout@v7' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+2026-12-20T09:32:23.9244665Z Download action repository 'actions/upload-artifact@v7' (SHA:cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+2026-12-20T09:32:24.1000774Z Uses: exgrid/ex-grid/.github/workflows/ci.yml@refs/tags/v0.6.0-rc.2 (040a625cf1e342b0577fb870d3d864c263f44965)
+2026-12-20T09:32:24.1005045Z ##[group] Inputs
+2026-12-20T09:32:24.1005889Z   version: 0.6.0-rc.2
+2026-12-20T09:32:24.1006915Z   long: true
+2026-12-20T09:32:24.1007653Z ##[endgroup]
+2026-12-20T09:32:24.1009263Z Complete job name: Every layer, and the packages / Layer 3's Blazor hosts at the Wrappers' MudBlazor floor
+2026-12-20T09:32:24.1702614Z ##[group]Run actions/checkout@v7
+2026-12-20T09:32:24.1703830Z with:
+2026-12-20T09:32:24.1704644Z   repository: exgrid/ex-grid
+2026-12-20T09:32:24.1711203Z   token: ***
+2026-12-20T09:32:24.1711961Z   ssh-strict: true
+2026-12-20T09:32:24.1712720Z   ssh-user: git
+2026-12-20T09:32:24.1713477Z   persist-credentials: true
+2026-12-20T09:32:24.1714334Z   clean: true
+2026-12-20T09:32:24.1715091Z   sparse-checkout-cone-mode: true
+2026-12-20T09:32:24.1715959Z   fetch-depth: 1
+2026-12-20T09:32:24.1716722Z   fetch-tags: false
+2026-12-20T09:32:24.1717474Z   show-progress: true
+2026-12-20T09:32:24.1718228Z   lfs: false
+2026-12-20T09:32:24.1718913Z   submodules: false
+2026-12-20T09:32:24.1719926Z   set-safe-directory: true
+2026-12-20T09:32:24.1720813Z   allow-unsafe-pr-checkout: false
+2026-12-20T09:32:24.1721951Z env:
+2026-12-20T09:32:24.1722703Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:32:24.1723545Z   DOTNET_NOLOGO: 1
+2026-12-20T09:32:24.1724258Z   LONG_RUN: true
+2026-12-20T09:32:24.1725096Z ##[endgroup]
+2026-12-20T09:32:26.7127635Z Syncing repository: exgrid/ex-grid
+2026-12-20T09:32:26.7129379Z ##[group]Getting Git version info
+2026-12-20T09:32:26.7129992Z Working directory is '/home/runner/work/ex-grid/ex-grid'
+2026-12-20T09:32:26.7130823Z [command]/usr/bin/git version
+2026-12-20T09:32:26.9736567Z git version 2.56.1
+2026-12-20T09:32:26.9752219Z ##[endgroup]
+2026-12-20T09:32:26.9759997Z Temporarily overriding HOME='/home/runner/work/_temp/c3cbca81-0ea3-424b-996e-16d8a2ce56e2' before making global git config changes
+2026-12-20T09:32:26.9760864Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-20T09:32:26.9764152Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/ex-grid/ex-grid
+2026-12-20T09:32:27.0177008Z Deleting the contents of '/home/runner/work/ex-grid/ex-grid'
+2026-12-20T09:32:27.0179260Z ##[group]Determining repository object format
+2026-12-20T09:32:27.0180671Z ##[endgroup]
+2026-12-20T09:32:27.0181267Z ##[group]Initializing the repository
+2026-12-20T09:32:27.0183982Z [command]/usr/bin/git init /home/runner/work/ex-grid/ex-grid
+2026-12-20T09:32:27.0640326Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-20T09:32:27.0641395Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-20T09:32:27.0641983Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-20T09:32:27.0642501Z hint: call:
+2026-12-20T09:32:27.0642888Z hint:
+2026-12-20T09:32:27.0643307Z hint: 	git config --global init.defaultBranch <name>
+2026-12-20T09:32:27.0643719Z hint:
+2026-12-20T09:32:27.0644185Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-20T09:32:27.0644769Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-20T09:32:27.0645266Z hint:
+2026-12-20T09:32:27.0645643Z hint: 	git branch -m <name>
+2026-12-20T09:32:27.0646099Z hint:
+2026-12-20T09:32:27.0646709Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-20T09:32:27.0647761Z Initialized empty Git repository in /home/runner/work/ex-grid/ex-grid/.git/
+2026-12-20T09:32:27.0654892Z [command]/usr/bin/git remote add origin https://github.com/exgrid/ex-grid
+2026-12-20T09:32:27.0702412Z ##[endgroup]
+2026-12-20T09:32:27.0703184Z ##[group]Disabling automatic garbage collection
+2026-12-20T09:32:27.0705018Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-20T09:32:27.0728291Z ##[endgroup]
+2026-12-20T09:32:27.0728865Z ##[group]Setting up auth
+2026-12-20T09:32:27.0729495Z Removing SSH command configuration
+2026-12-20T09:32:27.0733472Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-20T09:32:27.0759853Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-20T09:32:27.4424258Z Removing HTTP extra header
+2026-12-20T09:32:27.4430185Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-20T09:32:27.4455269Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-20T09:32:27.4602484Z Removing includeIf entries pointing to credentials config files
+2026-12-20T09:32:27.4606858Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-20T09:32:27.4634421Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-20T09:32:27.4781849Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-a6a7d224-fc17-44d5-a48b-a69e22ec8f1e.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-20T09:32:27.4811997Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/ex-grid/ex-grid/.git.path /home/runner/work/_temp/git-credentials-a6a7d224-fc17-44d5-a48b-a69e22ec8f1e.config
+2026-12-20T09:32:27.4835004Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/ex-grid/ex-grid/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-a6a7d224-fc17-44d5-a48b-a69e22ec8f1e.config
+2026-12-20T09:32:27.4857912Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-a6a7d224-fc17-44d5-a48b-a69e22ec8f1e.config
+2026-12-20T09:32:27.4881611Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-a6a7d224-fc17-44d5-a48b-a69e22ec8f1e.config
+2026-12-20T09:32:27.4902710Z ##[endgroup]
+2026-12-20T09:32:27.4903171Z ##[group]Fetching the repository
+2026-12-20T09:32:27.4907091Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +refs/tags/v0.6.0-rc.2:refs/tags/v0.6.0-rc.2
+2026-12-20T09:32:35.5924683Z From https://github.com/exgrid/ex-grid
+2026-12-20T09:32:35.5925521Z  * [new tag]         v0.6.0-rc.2 -> v0.6.0-rc.2
+2026-12-20T09:32:35.5933361Z [command]/usr/bin/git tag --list v0.6.0-rc.2
+2026-12-20T09:32:35.5971140Z v0.6.0-rc.2
+2026-12-20T09:32:35.5977161Z [command]/usr/bin/git rev-parse refs/tags/v0.6.0-rc.2^{commit}
+2026-12-20T09:32:35.5996739Z 040a625cf1e342b0577fb870d3d864c263f44965
+2026-12-20T09:32:35.5998924Z ##[endgroup]
+2026-12-20T09:32:35.5999825Z ##[group]Determining the checkout info
+2026-12-20T09:32:35.6000455Z ##[endgroup]
+2026-12-20T09:32:35.6002886Z [command]/usr/bin/git sparse-checkout disable
+2026-12-20T09:32:35.6059623Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-20T09:32:35.6081838Z ##[group]Checking out the ref
+2026-12-20T09:32:35.6083894Z [command]/usr/bin/git checkout --progress --force refs/tags/v0.6.0-rc.2
+2026-12-20T09:32:36.6593488Z Updating files:  63% (10967/17302)
+2026-12-20T09:32:36.6860443Z Updating files:  64% (11074/17302)
+2026-12-20T09:32:36.6989804Z Updating files:  65% (11247/17302)
+2026-12-20T09:32:36.7224825Z Updating files:  66% (11420/17302)
+2026-12-20T09:32:36.7464684Z Updating files:  67% (11593/17302)
+2026-12-20T09:32:36.7538495Z Updating files:  68% (11766/17302)
+2026-12-20T09:32:36.7654620Z Updating files:  69% (11939/17302)
+2026-12-20T09:32:36.7725511Z Updating files:  70% (12112/17302)
+2026-12-20T09:32:36.7822599Z Updating files:  71% (12285/17302)
+2026-12-20T09:32:36.7952729Z Updating files:  72% (12458/17302)
+2026-12-20T09:32:36.8322111Z Updating files:  73% (12631/17302)
+2026-12-20T09:32:36.8621021Z Updating files:  74% (12804/17302)
+2026-12-20T09:32:36.8805680Z Updating files:  75% (12977/17302)
+2026-12-20T09:32:36.8933030Z Updating files:  76% (13150/17302)
+2026-12-20T09:32:36.9094025Z Updating files:  77% (13323/17302)
+2026-12-20T09:32:36.9286442Z Updating files:  78% (13496/17302)
+2026-12-20T09:32:36.9357163Z Updating files:  79% (13669/17302)
+2026-12-20T09:32:36.9464628Z Updating files:  80% (13842/17302)
+2026-12-20T09:32:36.9514496Z Updating files:  81% (14015/17302)
+2026-12-20T09:32:36.9726560Z Updating files:  82% (14188/17302)
+2026-12-20T09:32:37.0790620Z Updating files:  83% (14361/17302)
+2026-12-20T09:32:37.1085230Z Updating files:  84% (14534/17302)
+2026-12-20T09:32:37.1416702Z Updating files:  85% (14707/17302)
+2026-12-20T09:32:37.1633537Z Updating files:  86% (14880/17302)
+2026-12-20T09:32:37.2175439Z Updating files:  87% (15053/17302)
+2026-12-20T09:32:37.2436002Z Updating files:  88% (15226/17302)
+2026-12-20T09:32:37.2653612Z Updating files:  89% (15399/17302)
+2026-12-20T09:32:37.3175121Z Updating files:  90% (15572/17302)
+2026-12-20T09:32:37.3355502Z Updating files:  91% (15745/17302)
+2026-12-20T09:32:37.3664198Z Updating files:  92% (15918/17302)
+2026-12-20T09:32:37.3784627Z Updating files:  93% (16091/17302)
+2026-12-20T09:32:37.4691700Z Updating files:  94% (16264/17302)
+2026-12-20T09:32:37.5708617Z Updating files:  95% (16437/17302)
+2026-12-20T09:32:37.6198528Z Updating files:  96% (16610/17302)
+2026-12-20T09:32:37.6198889Z Updating files:  97% (16783/17302)
+2026-12-20T09:32:37.6821259Z Updating files:  97% (16784/17302)
+2026-12-20T09:32:37.7043368Z Updating files:  98% (16956/17302)
+2026-12-20T09:32:37.7769158Z Updating files:  99% (17129/17302)
+2026-12-20T09:32:37.7769644Z Updating files: 100% (17302/17302)
+2026-12-20T09:32:37.7770073Z Updating files: 100% (17302/17302), done.
+2026-12-20T09:32:37.7899853Z Note: switching to 'refs/tags/v0.6.0-rc.2'.
+2026-12-20T09:32:37.7900192Z 
+2026-12-20T09:32:37.7900532Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-20T09:32:37.7901105Z changes and commit them, and you can discard any commits you make in this
+2026-12-20T09:32:37.7901731Z state without impacting any branches by switching back to a branch.
+2026-12-20T09:32:37.7901998Z 
+2026-12-20T09:32:37.7902186Z If you want to create a new branch to retain commits you create, you may
+2026-12-20T09:32:37.7902701Z do so (now or later) by using -c with the switch command. Example:
+2026-12-20T09:32:37.7902913Z 
+2026-12-20T09:32:37.7903036Z   git switch -c <new-branch-name>
+2026-12-20T09:32:37.7903217Z 
+2026-12-20T09:32:37.7903309Z Or undo this operation with:
+2026-12-20T09:32:37.7903479Z 
+2026-12-20T09:32:37.7903559Z   git switch -
+2026-12-20T09:32:37.7903697Z 
+2026-12-20T09:32:37.7903903Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-20T09:32:37.7904140Z 
+2026-12-20T09:32:37.7904371Z HEAD is now at 040a625 Release notes for 0.6.0-rc.2: the release counts ExPivot.Xlsx (#672)
+2026-12-20T09:32:37.7956545Z ##[endgroup]
+2026-12-20T09:32:37.7992951Z [command]/usr/bin/git log -1 --format=%H
+2026-12-20T09:32:37.8025481Z 040a625cf1e342b0577fb870d3d864c263f44965
+2026-12-20T09:32:37.8286360Z Prepare all required actions
+2026-12-20T09:32:37.8286987Z Getting action download info
+2026-12-20T09:32:38.0283843Z Download action repository 'actions/setup-node@v7' (SHA:8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce)
+2026-12-20T09:32:38.1920594Z ##[group]Run ./.github/actions/dotnet
+2026-12-20T09:32:38.1920854Z with:
+2026-12-20T09:32:38.1921115Z   runtimes: 10.0
+2026-12-20T09:32:38.1921324Z   fallback: true
+2026-12-20T09:32:38.1921526Z env:
+2026-12-20T09:32:38.1921750Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:32:38.1921978Z   DOTNET_NOLOGO: 1
+2026-12-20T09:32:38.1922222Z   LONG_RUN: true
+2026-12-20T09:32:38.1922424Z ##[endgroup]
+2026-12-20T09:32:38.1972933Z ##[start-action display=global.json rolls forward across feature bands;id=__self.__run]
+2026-12-20T09:32:38.2003752Z ##[group]Run set -euo pipefail
+2026-12-20T09:32:38.2004075Z [36;1mset -euo pipefail[0m
+2026-12-20T09:32:38.2004401Z [36;1mroll=$(jq -r '.sdk.rollForward' global.json)[0m
+2026-12-20T09:32:38.2005164Z [36;1m[[ "$roll" == latestFeature ]] || { echo "::error::global.json rolls forward by '$roll': .github/actions/dotnet installs the newest SDK of its major.minor, which only latestFeature accepts."; exit 1; }[0m
+2026-12-20T09:32:38.6417219Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-20T09:32:38.6417672Z env:
+2026-12-20T09:32:38.6417913Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:32:38.6418163Z   DOTNET_NOLOGO: 1
+2026-12-20T09:32:38.6418388Z   LONG_RUN: true
+2026-12-20T09:32:38.6418636Z ##[endgroup]
+2026-12-20T09:32:38.6519565Z ##[end-action id=__self.__run;outcome=success;conclusion=success;duration_ms=454]
+2026-12-20T09:32:38.6522160Z ##[start-action display=Run set -euo pipefail;id=__self.install]
+2026-12-20T09:32:38.6537637Z ##[group]Run set -euo pipefail
+2026-12-20T09:32:38.6537957Z [36;1mset -euo pipefail[0m
+2026-12-20T09:32:38.6538255Z [36;1mfeed=https://builds.dotnet.microsoft.com/dotnet[0m
+2026-12-20T09:32:38.6538652Z [36;1mchannel=$(jq -r '.sdk.version | split(".")[0:2] | join(".")' global.json)[0m
+2026-12-20T09:32:38.6539367Z [36;1mversion=$(curl -fsSL --retry 3 "$feed/Sdk/$channel/latest.version" | tail -n 1 | tr -d '\r')[0m
+2026-12-20T09:32:38.6539956Z [36;1m[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::warning::$feed/Sdk/$channel/latest.version names no version: '$version'"; exit 1; }[0m
+2026-12-20T09:32:38.6540431Z [36;1mscript="$RUNNER_TEMP/dotnet-install.sh"[0m
+2026-12-20T09:32:38.6540801Z [36;1mcurl -fsSL --retry 3 -o "$script" "$feed/scripts/v1/dotnet-install.sh"[0m
+2026-12-20T09:32:38.6541182Z [36;1mbash "$script" --version "$version" --install-dir "$HOME/.dotnet"[0m
+2026-12-20T09:32:38.6541558Z [36;1mecho "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"[0m
+2026-12-20T09:32:38.6541868Z [36;1mecho "$HOME/.dotnet" >> "$GITHUB_PATH"[0m
+2026-12-20T09:32:38.6542199Z [36;1mecho "version=$version" >> "$GITHUB_OUTPUT"[0m
+2026-12-20T09:32:38.6567407Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-20T09:32:38.6567908Z env:
+2026-12-20T09:32:38.6568139Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:32:38.6568393Z   DOTNET_NOLOGO: 1
+2026-12-20T09:32:38.6568631Z   LONG_RUN: true
+2026-12-20T09:32:38.6568833Z ##[endgroup]
+2026-12-20T09:32:39.8495779Z dotnet-install: Attempting to download using primary link https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/dotnet-sdk-11.0.101-linux-x64.tar.gz
+2026-12-20T09:32:40.4469741Z dotnet-install: Remote file https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/dotnet-sdk-11.0.101-linux-x64.tar.gz size is 211478232 bytes.
+2026-12-20T09:32:40.4470966Z dotnet-install: Extracting archive from https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/dotnet-sdk-11.0.101-linux-x64.tar.gz
+2026-12-20T09:32:43.8341828Z dotnet-install: Downloaded file size is 211478232 bytes.
+2026-12-20T09:32:43.8342268Z dotnet-install: The remote and local file sizes are equal.
+2026-12-20T09:32:43.9331641Z dotnet-install: Installed version is 11.0.101
+2026-12-20T09:32:43.9376483Z dotnet-install: Adding to current process PATH: `/home/runner/.dotnet`. Note: This change will be visible only when sourcing script.
+2026-12-20T09:32:43.9377203Z dotnet-install: Note that the script does not resolve dependencies during installation.
+2026-12-20T09:32:43.9377963Z dotnet-install: To check the list of dependencies, go to https://learn.microsoft.com/dotnet/core/install, select your operating system and check the "Dependencies" section.
+2026-12-20T09:32:43.9378572Z dotnet-install: Installation finished successfully.
+2026-12-20T09:32:43.9406437Z ##[end-action id=__self.install;outcome=success;conclusion=success;duration_ms=5288]
+2026-12-20T09:32:43.9412510Z ##[start-action display=The SDK global.json resolves;id=__self.__run_2]
+2026-12-20T09:32:43.9426816Z ##[group]Run set -euo pipefail
+2026-12-20T09:32:43.9427151Z [36;1mset -euo pipefail[0m
+2026-12-20T09:32:43.9427398Z [36;1mif [[ -z "$INSTALLED" ]]; then[0m
+2026-12-20T09:32:43.9427696Z [36;1m  if [[ "$FALLBACK" != true ]]; then[0m
+2026-12-20T09:32:43.9428282Z [36;1m    echo "::error::The newest .NET SDK could not be installed from builds.dotnet.microsoft.com, and this job does not run on the runner's own."[0m
+2026-12-20T09:32:43.9428797Z [36;1m    exit 1[0m
+2026-12-20T09:32:43.9429335Z [36;1m  fi[0m
+2026-12-20T09:32:43.9429972Z [36;1m  resolved=$(dotnet --version) || { echo "::error::The newest .NET SDK could not be installed from builds.dotnet.microsoft.com, and the runner holds none that global.json accepts."; exit 1; }[0m
+2026-12-20T09:32:43.9430812Z [36;1m  echo "::warning::The newest .NET SDK could not be installed from builds.dotnet.microsoft.com; this job runs on the runner's own $resolved."[0m
+2026-12-20T09:32:43.9431275Z [36;1melse[0m
+2026-12-20T09:32:43.9431483Z [36;1m  resolved=$(dotnet --version)[0m
+2026-12-20T09:32:43.9431808Z [36;1m  if [[ "$resolved" != "$INSTALLED" ]]; then[0m
+2026-12-20T09:32:43.9432178Z [36;1m    echo "::error::.NET $INSTALLED was installed, and global.json resolves $resolved."[0m
+2026-12-20T09:32:43.9432560Z [36;1m    exit 1[0m
+2026-12-20T09:32:43.9432768Z [36;1m  fi[0m
+2026-12-20T09:32:43.9432953Z [36;1mfi[0m
+2026-12-20T09:32:43.9433184Z [36;1mecho ".NET SDK $resolved"[0m
+2026-12-20T09:32:43.9433526Z [36;1m# The compiler's errors and warnings as annotations on the lines they name, as[0m
+2026-12-20T09:32:43.9433954Z [36;1m# actions/setup-dotnet registered them (its csc.json).[0m
+2026-12-20T09:32:43.9434328Z [36;1mecho "::add-matcher::$GITHUB_ACTION_PATH/csc.json"[0m
+2026-12-20T09:32:43.9465447Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-20T09:32:43.9465767Z env:
+2026-12-20T09:32:43.9466005Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:32:43.9466251Z   DOTNET_NOLOGO: 1
+2026-12-20T09:32:43.9466459Z   LONG_RUN: true
+2026-12-20T09:32:43.9466724Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:32:43.9466967Z   INSTALLED: 11.0.101
+2026-12-20T09:32:43.9467179Z   FALLBACK: true
+2026-12-20T09:32:43.9467392Z ##[endgroup]
+2026-12-20T09:32:43.9736793Z .NET SDK 11.0.101
+2026-12-20T09:32:43.9759459Z ##[end-action id=__self.__run_2;outcome=success;conclusion=success;duration_ms=34]
+2026-12-20T09:32:43.9762946Z ##[start-action display=The runtimes beside the SDK;id=__self.__run_3]
+2026-12-20T09:32:43.9775922Z ##[group]Run set -euo pipefail
+2026-12-20T09:32:43.9776250Z [36;1mset -euo pipefail[0m
+2026-12-20T09:32:43.9776502Z [36;1m[[ -n "$INSTALLED" ]] || exit 0[0m
+2026-12-20T09:32:43.9776839Z [36;1mfeed=https://builds.dotnet.microsoft.com/dotnet[0m
+2026-12-20T09:32:43.9777193Z [36;1mscript="$RUNNER_TEMP/dotnet-install-runtimes.sh"[0m
+2026-12-20T09:32:43.9777570Z [36;1mcurl -fsSL --retry 3 -o "$script" "$feed/scripts/v1/dotnet-install.sh"[0m
+2026-12-20T09:32:43.9777949Z [36;1mfor channel in $RUNTIMES; do[0m
+2026-12-20T09:32:43.9778227Z [36;1m  for runtime in dotnet aspnetcore; do[0m
+2026-12-20T09:32:43.9778601Z [36;1m    if [[ "$runtime" == dotnet ]]; then path=Runtime; else path=aspnetcore/Runtime; fi[0m
+2026-12-20T09:32:43.9779771Z [36;1m    version=$(curl -fsSL --retry 3 "$feed/$path/$channel/latest.version" | tail -n 1 | tr -d '\r')[0m
+2026-12-20T09:32:43.9780366Z [36;1m    [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$feed/$path/$channel/latest.version names no version: '$version'"; exit 1; }[0m
+2026-12-20T09:32:43.9780923Z [36;1m    bash "$script" --runtime "$runtime" --version "$version" --install-dir "$HOME/.dotnet"[0m
+2026-12-20T09:32:43.9781320Z [36;1m  done[0m
+2026-12-20T09:32:43.9781522Z [36;1mdone[0m
+2026-12-20T09:32:43.9781756Z [36;1m"$HOME/.dotnet/dotnet" --list-runtimes[0m
+2026-12-20T09:32:43.9807350Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-20T09:32:43.9807751Z env:
+2026-12-20T09:32:43.9808034Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:32:43.9808335Z   DOTNET_NOLOGO: 1
+2026-12-20T09:32:43.9808592Z   LONG_RUN: true
+2026-12-20T09:32:43.9808869Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:32:43.9809563Z   RUNTIMES: 10.0
+2026-12-20T09:32:43.9809825Z   INSTALLED: 11.0.101
+2026-12-20T09:32:43.9810106Z ##[endgroup]
+2026-12-20T09:32:45.5208336Z dotnet-install: Attempting to download using primary link https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.16/dotnet-runtime-10.0.16-linux-x64.tar.gz
+2026-12-20T09:32:45.6729460Z dotnet-install: Remote file https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.16/dotnet-runtime-10.0.16-linux-x64.tar.gz size is 36689690 bytes.
+2026-12-20T09:32:45.6730523Z dotnet-install: Extracting archive from https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.16/dotnet-runtime-10.0.16-linux-x64.tar.gz
+2026-12-20T09:32:46.2294174Z dotnet-install: Downloaded file size is 36689690 bytes.
+2026-12-20T09:32:46.2294728Z dotnet-install: The remote and local file sizes are equal.
+2026-12-20T09:32:46.2449689Z dotnet-install: Installed version is 10.0.16
+2026-12-20T09:32:46.2493783Z dotnet-install: Adding to current process PATH: `/home/runner/.dotnet`. Note: This change will be visible only when sourcing script.
+2026-12-20T09:32:46.2494564Z dotnet-install: Note that the script does not resolve dependencies during installation.
+2026-12-20T09:32:46.2495590Z dotnet-install: To check the list of dependencies, go to https://learn.microsoft.com/dotnet/core/install, select your operating system and check the "Dependencies" section.
+2026-12-20T09:32:46.2496325Z dotnet-install: Installation finished successfully.
+2026-12-20T09:32:48.0221155Z dotnet-install: Attempting to download using primary link https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.16/aspnetcore-runtime-10.0.16-linux-x64.tar.gz
+2026-12-20T09:32:48.2984495Z dotnet-install: Remote file https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.16/aspnetcore-runtime-10.0.16-linux-x64.tar.gz size is 49497588 bytes.
+2026-12-20T09:32:48.2985863Z dotnet-install: Extracting archive from https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.16/aspnetcore-runtime-10.0.16-linux-x64.tar.gz
+2026-12-20T09:32:48.9954135Z dotnet-install: Downloaded file size is 49497588 bytes.
+2026-12-20T09:32:48.9955082Z dotnet-install: The remote and local file sizes are equal.
+2026-12-20T09:32:49.0151623Z dotnet-install: Installed version is 10.0.16
+2026-12-20T09:32:49.0197448Z dotnet-install: Adding to current process PATH: `/home/runner/.dotnet`. Note: This change will be visible only when sourcing script.
+2026-12-20T09:32:49.0198281Z dotnet-install: Note that the script does not resolve dependencies during installation.
+2026-12-20T09:32:49.0199380Z dotnet-install: To check the list of dependencies, go to https://learn.microsoft.com/dotnet/core/install, select your operating system and check the "Dependencies" section.
+2026-12-20T09:32:49.0199997Z dotnet-install: Installation finished successfully.
+2026-12-20T09:32:49.0211486Z Microsoft.AspNetCore.App 10.0.16 [/home/runner/.dotnet/shared/Microsoft.AspNetCore.App]
+2026-12-20T09:32:49.0212189Z Microsoft.AspNetCore.App 11.0.1 [/home/runner/.dotnet/shared/Microsoft.AspNetCore.App]
+2026-12-20T09:32:49.0212798Z Microsoft.NETCore.App 10.0.16 [/home/runner/.dotnet/shared/Microsoft.NETCore.App]
+2026-12-20T09:32:49.0213484Z Microsoft.NETCore.App 11.0.1 [/home/runner/.dotnet/shared/Microsoft.NETCore.App]
+2026-12-20T09:32:49.0219382Z ##[end-action id=__self.__run_3;outcome=success;conclusion=success;duration_ms=5045]
+2026-12-20T09:32:49.0221999Z ##[start-action display=Run actions/setup-node@v7;id=__self.__actions_setup-node]
+2026-12-20T09:32:49.0282313Z ##[group]Run actions/setup-node@v7
+2026-12-20T09:32:49.0282591Z with:
+2026-12-20T09:32:49.0282835Z   node-version-file: .node-version
+2026-12-20T09:32:49.0283069Z   cache: npm
+2026-12-20T09:32:49.0283329Z   cache-dependency-path: package-lock.json
+2026-12-20T09:32:49.0283605Z   check-latest: false
+2026-12-20T09:32:49.0283827Z   allow-alpha: false
+2026-12-20T09:32:49.0285671Z   token: ***
+2026-12-20T09:32:49.0285886Z   package-manager-cache: true
+2026-12-20T09:32:49.0286144Z env:
+2026-12-20T09:32:49.0286358Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:32:49.0286597Z   DOTNET_NOLOGO: 1
+2026-12-20T09:32:49.0286847Z   LONG_RUN: true
+2026-12-20T09:32:49.0287093Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:32:49.0287357Z ##[endgroup]
+2026-12-20T09:32:49.1252023Z Node version file is not JSON file
+2026-12-20T09:32:49.1254916Z Node version file is not TOML file
+2026-12-20T09:32:49.1255288Z Resolved .node-version as 26.12.1
+2026-12-20T09:32:49.1982219Z Attempting to download 26.12.1...
+2026-12-20T09:32:49.8026394Z Acquiring 26.12.1 - x64 from https://github.com/actions/node-versions/releases/download/26.12.1-39618969937/node-26.12.1-linux-x64.tar.gz
+2026-12-20T09:32:50.2816618Z Extracting ...
+2026-12-20T09:32:50.2971261Z [command]/usr/bin/tar xz --strip 1 --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/55911df8-5a4e-4463-af06-be750ab0a5c0 -f /home/runner/work/_temp/ebab3734-0f3a-4f4c-8d84-0c7b25df9dbb
+2026-12-20T09:32:51.4380725Z Adding to the cache ...
+2026-12-20T09:32:52.4412723Z ##[group]Environment details
+2026-12-20T09:32:52.7346608Z node: v26.12.1
+2026-12-20T09:32:52.7346993Z npm: 11.20.0
+2026-12-20T09:32:52.7347482Z yarn: 1.22.22
+2026-12-20T09:32:52.7348147Z ##[endgroup]
+2026-12-20T09:32:52.7361233Z [command]/opt/hostedtoolcache/node/26.12.1/x64/bin/npm config get cache
+2026-12-20T09:32:52.8053306Z /home/runner/.npm
+2026-12-20T09:32:52.8635163Z Cache hit for: node-cache-Linux-x64-npm-8c091275df30b15c6070a041349ca5baf7250bf4c6212e17f9c3809969402828
+2026-12-20T09:32:53.3420550Z Received 81406467 of 81406467 (100.0%), 186.6 MBs/sec
+2026-12-20T09:32:53.3421148Z Cache Size: ~78 MB (81406467 B)
+2026-12-20T09:32:53.3445928Z [command]/usr/bin/tar -xf /home/runner/work/_temp/27c29c16-fa1d-4d61-848a-a6a4c93bafeb/cache.tzst -P -C /home/runner/work/ex-grid/ex-grid --use-compress-program unzstd
+2026-12-20T09:32:53.4060483Z Cache restored successfully
+2026-12-20T09:32:53.4091992Z Cache restored from key: node-cache-Linux-x64-npm-8c091275df30b15c6070a041349ca5baf7250bf4c6212e17f9c3809969402828
+2026-12-20T09:32:53.4216169Z ##[end-action id=__self.__actions_setup-node;outcome=success;conclusion=success;duration_ms=4399]
+2026-12-20T09:32:53.4218644Z ##[start-action display=The npm workspace's dependencies;id=__self.__run_4]
+2026-12-20T09:32:53.4234657Z ##[group]Run npm ci --no-audit --no-fund
+2026-12-20T09:32:53.4234973Z [36;1mnpm ci --no-audit --no-fund[0m
+2026-12-20T09:32:53.4264228Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-20T09:32:53.4264554Z env:
+2026-12-20T09:32:53.4264890Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:32:53.4265151Z   DOTNET_NOLOGO: 1
+2026-12-20T09:32:53.4265414Z   LONG_RUN: true
+2026-12-20T09:32:53.4265644Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:32:53.4265894Z ##[endgroup]
+2026-12-20T09:32:56.9452343Z 
+2026-12-20T09:32:56.9459195Z added 284 packages in 3s
+2026-12-20T09:32:56.9781619Z ##[end-action id=__self.__run_4;outcome=success;conclusion=success;duration_ms=3556]
+2026-12-20T09:32:56.9814142Z ##[group]Run ranges=$(grep -hoE 'Include="MudBlazor" Version="[^"]*"' dotnet/src/*.MudBlazor/*.csproj | sort -u)
+2026-12-20T09:32:56.9814770Z [36;1mranges=$(grep -hoE 'Include="MudBlazor" Version="[^"]*"' dotnet/src/*.MudBlazor/*.csproj | sort -u)[0m
+2026-12-20T09:32:56.9815188Z [36;1mecho "${ranges}"[0m
+2026-12-20T09:32:56.9815619Z [36;1mtest "$(echo "${ranges}" | wc -l)" -eq 1 || { echo "::error::The Wrappers declare different MudBlazor ranges"; exit 1; }[0m
+2026-12-20T09:32:56.9816128Z [36;1mfloor=$(echo "${ranges}" | sed -nE 's/.*Version="\[([0-9]+\.[0-9]+\.[0-9]+),[0-9.]+\)"/\1/p')[0m
+2026-12-20T09:32:56.9816570Z [36;1mtest -n "${floor}" || { echo "::error::The range is not written [floor,ceiling)"; exit 1; }[0m
+2026-12-20T09:32:56.9816969Z [36;1mecho "floor=${floor}" >> "$GITHUB_OUTPUT"[0m
+2026-12-20T09:32:56.9817381Z [36;1mecho "range=$(echo "${ranges}" | sed -E 's/.*Version="([^"]*)"/\1/')" >> "$GITHUB_OUTPUT"[0m
+2026-12-20T09:32:56.9848902Z shell: /usr/bin/bash -e {0}
+2026-12-20T09:32:56.9849400Z env:
+2026-12-20T09:32:56.9849780Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:32:56.9850114Z   DOTNET_NOLOGO: 1
+2026-12-20T09:32:56.9850411Z   LONG_RUN: true
+2026-12-20T09:32:56.9850716Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:32:56.9851020Z ##[endgroup]
+2026-12-20T09:32:56.9916071Z Include="MudBlazor" Version="[9.6.0,10.0.0)"
+2026-12-20T09:32:56.9991370Z ##[group]Run sed -i -E "s|(Include=\"MudBlazor\" Version=\")[^\"]*\"|\1${FLOOR}\"|" dotnet/samples/*/*.csproj
+2026-12-20T09:32:56.9991926Z [36;1msed -i -E "s|(Include=\"MudBlazor\" Version=\")[^\"]*\"|\1${FLOOR}\"|" dotnet/samples/*/*.csproj[0m
+2026-12-20T09:32:56.9992320Z [36;1mgit diff --stat[0m
+2026-12-20T09:32:57.0012954Z shell: /usr/bin/bash -e {0}
+2026-12-20T09:32:57.0013244Z env:
+2026-12-20T09:32:57.0013472Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:32:57.0013741Z   DOTNET_NOLOGO: 1
+2026-12-20T09:32:57.0013961Z   LONG_RUN: true
+2026-12-20T09:32:57.0014217Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:32:57.0014464Z   FLOOR: 9.6.0
+2026-12-20T09:32:57.0014682Z ##[endgroup]
+2026-12-20T09:32:57.7054892Z  dotnet/samples/ExChart.Showcases/ExChart.Showcases.csproj | 2 +-
+2026-12-20T09:32:57.7055578Z  dotnet/samples/ExGrid.DemoPages/ExGrid.DemoPages.csproj   | 2 +-
+2026-12-20T09:32:57.7056029Z  dotnet/samples/ExGrid.Docs/ExGrid.Docs.csproj             | 2 +-
+2026-12-20T09:32:57.7056686Z  3 files changed, 3 insertions(+), 3 deletions(-)
+2026-12-20T09:32:58.4104534Z ##[group]Run dotnet publish samples/ExGrid.DemoHost -c Release -o ../hosts/wasm
+2026-12-20T09:32:58.4105086Z [36;1mdotnet publish samples/ExGrid.DemoHost -c Release -o ../hosts/wasm[0m
+2026-12-20T09:32:58.4105557Z [36;1mdotnet publish samples/ExGrid.DemoHost.Server -c Release -o ../hosts/server[0m
+2026-12-20T09:32:58.4105986Z [36;1mdotnet publish samples/ExGrid.DemoApi -c Release -o ../hosts/api[0m
+2026-12-20T09:32:58.4133650Z shell: /usr/bin/bash -e {0}
+2026-12-20T09:32:58.4133953Z env:
+2026-12-20T09:32:58.4134218Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:32:58.4134516Z   DOTNET_NOLOGO: 1
+2026-12-20T09:32:58.4134735Z   LONG_RUN: true
+2026-12-20T09:32:58.4134967Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:32:58.4135388Z ##[endgroup]
+2026-12-20T09:32:59.2644148Z   Determining projects to restore...
+2026-12-20T09:33:09.8854067Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/samples/ExChart.Showcases/ExChart.Showcases.csproj (in 9.02 sec).
+2026-12-20T09:33:09.8871248Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/samples/ExGrid.DemoPages/ExGrid.DemoPages.csproj (in 9.02 sec).
+2026-12-20T09:33:09.9240519Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/samples/ExGrid.DemoHost/ExGrid.DemoHost.csproj (in 9.02 sec).
+2026-12-20T09:33:09.9241858Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/src/ExBoard/ExBoard.csproj (in 8.94 sec).
+2026-12-20T09:33:09.9242770Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/src/ExChart/ExChart.csproj (in 9 ms).
+2026-12-20T09:33:09.9243892Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/src/ExChart.Engine/ExChart.Engine.csproj (in 5 ms).
+2026-12-20T09:33:09.9687697Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/src/ExSheet/ExSheet.csproj (in 6 ms).
+2026-12-20T09:33:09.9689484Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/src/ExChart.MudBlazor/ExChart.MudBlazor.csproj (in 14 ms).
+2026-12-20T09:33:09.9690790Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/src/ExSheet.Engine/ExSheet.Engine.csproj (in 2 ms).
+2026-12-20T09:33:10.0043820Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/src/ExSheet.MudBlazor/ExSheet.MudBlazor.csproj (in 9 ms).
+2026-12-20T09:33:10.0044915Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/src/ExGrid/ExGrid.csproj (in 4 ms).
+2026-12-20T09:33:10.0045712Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/src/ExGrid.MudBlazor/ExGrid.MudBlazor.csproj (in 7 ms).
+2026-12-20T09:33:10.1644107Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/src/ExGrid.Data/ExGrid.Data.csproj (in 164 ms).
+2026-12-20T09:33:10.1645254Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/src/ExGrid.Data.Xlsx/ExGrid.Data.Xlsx.csproj (in 145 ms).
+2026-12-20T09:33:10.1646257Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/src/ExGrid.Data.Arrow/ExGrid.Data.Arrow.csproj (in 260 ms).
+2026-12-20T09:33:10.1647124Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/src/ExSheet.Xlsx/ExSheet.Xlsx.csproj (in 225 ms).
+2026-12-20T09:33:10.2059922Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/src/ExPivot.Engine/ExPivot.Engine.csproj (in 3 ms).
+2026-12-20T09:33:10.2060922Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/src/ExPivot.MudBlazor/ExPivot.MudBlazor.csproj (in 8 ms).
+2026-12-20T09:33:10.2061835Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/src/ExPivot/ExPivot.csproj (in 7 ms).
+2026-12-20T09:33:12.0961367Z   ../../dotnet/src/ExGrid/wwwroot/ex-grid-core.min.js: 54972 bytes from 10 sources, version b0cdff63da4d
+2026-12-20T09:33:12.1010904Z   ../../dotnet/src/ExGrid/wwwroot/ex-grid-script.min.js: 837113 bytes from 187 sources, version 88326b5274ad
+2026-12-20T09:33:17.4841220Z   ExGrid.Data -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+2026-12-20T09:33:21.3648794Z   ExSheet.Engine -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExSheet.Engine/bin/Release/net10.0/ExSheet.Engine.dll
+2026-12-20T09:33:27.2440596Z   ExPivot.Engine -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExPivot.Engine/bin/Release/net10.0/ExPivot.Engine.dll
+2026-12-20T09:33:27.2851493Z   ExGrid.Data.Xlsx -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExGrid.Data.Xlsx/bin/Release/net10.0/ExGrid.Data.Xlsx.dll
+2026-12-20T09:33:32.2481165Z   ExSheet.Xlsx -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExSheet.Xlsx/bin/Release/net10.0/ExSheet.Xlsx.dll
+2026-12-20T09:33:32.8437855Z   ExChart.Engine -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExChart.Engine/bin/Release/net10.0/ExChart.Engine.dll
+2026-12-20T09:33:33.0490859Z   ExGrid -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExGrid/bin/Release/net10.0/ExGrid.dll
+2026-12-20T09:33:33.0500705Z   ExGrid.Data.Arrow -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExGrid.Data.Arrow/bin/Release/net10.0/ExGrid.Data.Arrow.dll
+2026-12-20T09:33:33.6054391Z   ../../dotnet/src/ExChart/wwwroot/ex-chart-core.min.js: 188400 bytes from 48 sources, version 75d39501afd8
+2026-12-20T09:33:33.8477718Z   ../../dotnet/src/ExPivot/wwwroot/ex-pivot.min.js: 434098 bytes from 86 sources, version 6097d9ce6645
+2026-12-20T09:33:33.8849604Z   ../../dotnet/src/ExSheet/wwwroot/ex-sheet.min.js: 562882 bytes from 112 sources, version 7c63fa5cc060
+2026-12-20T09:33:35.8051283Z   ExSheet -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExSheet/bin/Release/net10.0/ExSheet.dll
+2026-12-20T09:33:35.9252261Z   ExPivot -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExPivot/bin/Release/net10.0/ExPivot.dll
+2026-12-20T09:33:37.2040091Z   ExGrid.MudBlazor -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExGrid.MudBlazor/bin/Release/net10.0/ExGrid.MudBlazor.dll
+2026-12-20T09:33:37.4110823Z   ExChart -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExChart/bin/Release/net10.0/ExChart.dll
+2026-12-20T09:33:38.1281427Z   ../../dotnet/src/ExBoard/wwwroot/ex-board.min.js: 679464 bytes from 149 sources, version 1e3a85af2f87
+2026-12-20T09:33:38.6437240Z   ExSheet.MudBlazor -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExSheet.MudBlazor/bin/Release/net10.0/ExSheet.MudBlazor.dll
+2026-12-20T09:33:40.7249748Z   ExBoard -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExBoard/bin/Release/net10.0/ExBoard.dll
+2026-12-20T09:33:40.7250768Z   ExPivot.MudBlazor -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExPivot.MudBlazor/bin/Release/net10.0/ExPivot.MudBlazor.dll
+2026-12-20T09:33:40.8457694Z   ExChart.MudBlazor -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExChart.MudBlazor/bin/Release/net10.0/ExChart.MudBlazor.dll
+2026-12-20T09:33:42.9652024Z   ExChart.Showcases -> /home/runner/work/ex-grid/ex-grid/dotnet/samples/ExChart.Showcases/bin/Release/net10.0/ExChart.Showcases.dll
+2026-12-20T09:33:47.2053489Z   ExGrid.DemoPages -> /home/runner/work/ex-grid/ex-grid/dotnet/samples/ExGrid.DemoPages/bin/Release/net10.0/ExGrid.DemoPages.dll
+2026-12-20T09:33:48.6049921Z   ExGrid.DemoHost -> /home/runner/work/ex-grid/ex-grid/dotnet/samples/ExGrid.DemoHost/bin/Release/net10.0/ExGrid.DemoHost.dll
+2026-12-20T09:33:48.6050931Z   ExGrid.DemoHost (Blazor output) -> /home/runner/work/ex-grid/ex-grid/dotnet/samples/ExGrid.DemoHost/bin/Release/net10.0/wwwroot
+2026-12-20T09:33:48.8047232Z   Optimizing assemblies for size may change the behavior of the app. Be sure to test after publishing. See: https://aka.ms/dotnet-illink
+2026-12-20T09:33:48.8071860Z   Optimizing assemblies for size. This process might take a while.
+2026-12-20T09:34:30.8083584Z   Publishing without optimizations. Although it's optional for Blazor, we strongly recommend using `wasm-tools` workload! You can install it by running `dotnet workload install wasm-tools` from the command line.
+2026-12-20T09:34:30.8084617Z   ExGrid.DemoHost -> /home/runner/work/ex-grid/ex-grid/hosts/wasm/
+2026-12-20T09:34:31.0623357Z   Determining projects to restore...
+2026-12-20T09:34:32.3477641Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/samples/ExGrid.DemoHost.Server/ExGrid.DemoHost.Server.csproj (in 318 ms).
+2026-12-20T09:34:32.3482276Z   18 of 19 projects are up-to-date for restore.
+2026-12-20T09:34:32.9904574Z   ExGrid.Data -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+2026-12-20T09:34:32.9922203Z   ExSheet.Engine -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExSheet.Engine/bin/Release/net10.0/ExSheet.Engine.dll
+2026-12-20T09:34:33.0301611Z   ExGrid.Data.Arrow -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExGrid.Data.Arrow/bin/Release/net10.0/ExGrid.Data.Arrow.dll
+2026-12-20T09:34:33.0699764Z   ExChart.Engine -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExChart.Engine/bin/Release/net10.0/ExChart.Engine.dll
+2026-12-20T09:34:33.0700942Z   ExGrid.Data.Xlsx -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExGrid.Data.Xlsx/bin/Release/net10.0/ExGrid.Data.Xlsx.dll
+2026-12-20T09:34:33.1101116Z   ExPivot.Engine -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExPivot.Engine/bin/Release/net10.0/ExPivot.Engine.dll
+2026-12-20T09:34:33.1508285Z   ExGrid -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExGrid/bin/Release/net10.0/ExGrid.dll
+2026-12-20T09:34:33.2309403Z   ExChart -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExChart/bin/Release/net10.0/ExChart.dll
+2026-12-20T09:34:33.2705581Z   ExSheet -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExSheet/bin/Release/net10.0/ExSheet.dll
+2026-12-20T09:34:33.2736157Z   ExSheet.Xlsx -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExSheet.Xlsx/bin/Release/net10.0/ExSheet.Xlsx.dll
+2026-12-20T09:34:33.4017558Z   ExGrid.MudBlazor -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExGrid.MudBlazor/bin/Release/net10.0/ExGrid.MudBlazor.dll
+2026-12-20T09:34:33.4415155Z   ExPivot -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExPivot/bin/Release/net10.0/ExPivot.dll
+2026-12-20T09:34:33.4815413Z   ExPivot.MudBlazor -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExPivot.MudBlazor/bin/Release/net10.0/ExPivot.MudBlazor.dll
+2026-12-20T09:34:33.6142631Z   ExChart.MudBlazor -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExChart.MudBlazor/bin/Release/net10.0/ExChart.MudBlazor.dll
+2026-12-20T09:34:33.6183432Z   ExBoard -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExBoard/bin/Release/net10.0/ExBoard.dll
+2026-12-20T09:34:33.6875519Z   ExSheet.MudBlazor -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExSheet.MudBlazor/bin/Release/net10.0/ExSheet.MudBlazor.dll
+2026-12-20T09:34:33.7627902Z   ExChart.Showcases -> /home/runner/work/ex-grid/ex-grid/dotnet/samples/ExChart.Showcases/bin/Release/net10.0/ExChart.Showcases.dll
+2026-12-20T09:34:33.9611577Z   ExGrid.DemoPages -> /home/runner/work/ex-grid/ex-grid/dotnet/samples/ExGrid.DemoPages/bin/Release/net10.0/ExGrid.DemoPages.dll
+2026-12-20T09:34:35.2013172Z   ExGrid.DemoHost.Server -> /home/runner/work/ex-grid/ex-grid/dotnet/samples/ExGrid.DemoHost.Server/bin/Release/net10.0/ExGrid.DemoHost.Server.dll
+2026-12-20T09:34:37.8443023Z   ExGrid.DemoHost.Server -> /home/runner/work/ex-grid/ex-grid/hosts/server/
+2026-12-20T09:34:38.0837758Z   Determining projects to restore...
+2026-12-20T09:34:38.9936730Z   Restored /home/runner/work/ex-grid/ex-grid/dotnet/samples/ExGrid.DemoApi/ExGrid.DemoApi.csproj (in 673 ms).
+2026-12-20T09:34:38.9938014Z   4 of 5 projects are up-to-date for restore.
+2026-12-20T09:34:39.1996482Z   ExGrid.Data -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+2026-12-20T09:34:39.2341154Z   ExGrid.Data.Arrow -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExGrid.Data.Arrow/bin/Release/net10.0/ExGrid.Data.Arrow.dll
+2026-12-20T09:34:39.2342685Z   ExPivot.Engine -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExPivot.Engine/bin/Release/net10.0/ExPivot.Engine.dll
+2026-12-20T09:34:39.2735134Z   ExGrid -> /home/runner/work/ex-grid/ex-grid/dotnet/src/ExGrid/bin/Release/net10.0/ExGrid.dll
+2026-12-20T09:34:40.0333565Z   ExGrid.DemoApi -> /home/runner/work/ex-grid/ex-grid/dotnet/samples/ExGrid.DemoApi/bin/Release/net10.0/ExGrid.DemoApi.dll
+2026-12-20T09:34:40.1928820Z   ExGrid.DemoApi -> /home/runner/work/ex-grid/ex-grid/hosts/api/
+2026-12-20T09:34:40.2178560Z ##[group]Run wasm=$(find hosts/wasm -name 'MudBlazor.*.wasm' | head -1)
+2026-12-20T09:34:40.2179507Z [36;1mwasm=$(find hosts/wasm -name 'MudBlazor.*.wasm' | head -1)[0m
+2026-12-20T09:34:40.2180084Z [36;1mfor f in "${wasm}" hosts/server/MudBlazor.dll; do[0m
+2026-12-20T09:34:40.2180539Z [36;1m  test -f "${f}" || { echo "::error::No ${f}"; exit 1; }[0m
+2026-12-20T09:34:40.2181017Z [36;1m  v=$(strings -el "${f}" | grep -A1 '^FileVersion$' | tail -1)[0m
+2026-12-20T09:34:40.2181468Z [36;1m  echo "${f}: ${v}"[0m
+2026-12-20T09:34:40.2181882Z [36;1m  test "${v}" = "${FLOOR}.0" || { echo "::error::${f} is MudBlazor ${v}, not ${FLOOR}"; exit 1; }[0m
+2026-12-20T09:34:40.2182530Z [36;1mdone[0m
+2026-12-20T09:34:40.2225811Z shell: /usr/bin/bash -e {0}
+2026-12-20T09:34:40.2226215Z env:
+2026-12-20T09:34:40.2226570Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:34:40.2226938Z   DOTNET_NOLOGO: 1
+2026-12-20T09:34:40.2227257Z   LONG_RUN: true
+2026-12-20T09:34:40.2227706Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:34:40.2228223Z   FLOOR: 9.6.0
+2026-12-20T09:34:40.2228545Z ##[endgroup]
+2026-12-20T09:34:40.2398619Z hosts/wasm/wwwroot/_framework/MudBlazor.b4yrvb4fzt.wasm: 9.6.0.0
+2026-12-20T09:34:40.2762902Z hosts/server/MudBlazor.dll: 9.6.0.0
+2026-12-20T09:34:40.2821269Z ##[group]Run actions/upload-artifact@v7
+2026-12-20T09:34:40.2821661Z with:
+2026-12-20T09:34:40.2821986Z   name: mudblazor-floor-hosts
+2026-12-20T09:34:40.2822436Z   path: hosts/
+2026-12-20T09:34:40.2822778Z   if-no-files-found: error
+2026-12-20T09:34:40.2823121Z   retention-days: 7
+2026-12-20T09:34:40.2823473Z   compression-level: 6
+2026-12-20T09:34:40.2823778Z   overwrite: false
+2026-12-20T09:34:40.2824080Z   include-hidden-files: false
+2026-12-20T09:34:40.2824450Z   archive: true
+2026-12-20T09:34:40.2824790Z env:
+2026-12-20T09:34:40.2825126Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:34:40.2825452Z   DOTNET_NOLOGO: 1
+2026-12-20T09:34:40.2825730Z   LONG_RUN: true
+2026-12-20T09:34:40.2826120Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:34:40.2826484Z ##[endgroup]
+2026-12-20T09:34:40.6841481Z With the provided path, there will be 665 files uploaded
+2026-12-20T09:34:40.6842010Z Artifact name is valid!
+2026-12-20T09:34:40.6842329Z Root directory input is valid!
+2026-12-20T09:34:40.8335082Z Uploading artifact: mudblazor-floor-hosts.zip
+2026-12-20T09:34:40.8360350Z Beginning upload of artifact content to blob storage
+2026-12-20T09:34:41.5617673Z Uploaded bytes 8388608
+2026-12-20T09:34:42.0546784Z Uploaded bytes 16777216
+2026-12-20T09:34:42.5832588Z Uploaded bytes 25165824
+2026-12-20T09:34:43.3661248Z Uploaded bytes 33554432
+2026-12-20T09:34:43.8926408Z Uploaded bytes 41943040
+2026-12-20T09:34:44.4371227Z Uploaded bytes 50331648
+2026-12-20T09:34:44.8718836Z Uploaded bytes 58720256
+2026-12-20T09:34:45.3060646Z Uploaded bytes 67108864
+2026-12-20T09:34:45.6671221Z Uploaded bytes 75497472
+2026-12-20T09:34:45.7831827Z Uploaded bytes 78091400
+2026-12-20T09:34:45.7995838Z Finished uploading artifact content to blob storage!
+2026-12-20T09:34:45.7998624Z SHA256 digest of uploaded artifact is 954779d142ed4b4aa1dcdaec4debe1f01ecc21673d1c8a8cd776021a44f6f2c3
+2026-12-20T09:34:45.8001105Z Finalizing artifact upload
+2026-12-20T09:34:46.1268380Z Artifact mudblazor-floor-hosts successfully finalized. Artifact ID 17358826388
+2026-12-20T09:34:46.1269379Z Artifact mudblazor-floor-hosts has been successfully uploaded! Final size is 78091400 bytes. Artifact ID is 17358826388
+2026-12-20T09:34:46.1274524Z Artifact download URL: https://github.com/exgrid/ex-grid/actions/runs/50607913476/artifacts/17358826388
+2026-12-20T09:34:46.1625112Z Post job cleanup.
+2026-12-20T09:34:46.1628597Z ##[start-action display=Run actions/setup-node@v7;id=__d08cedd7-9ecc-4ac5-b486-15b4c8a404fd.__actions_setup-node]
+2026-12-20T09:34:46.1659662Z Post job cleanup.
+2026-12-20T09:34:46.2555588Z Cache hit occurred on the primary key node-cache-Linux-x64-npm-8c091275df30b15c6070a041349ca5baf7250bf4c6212e17f9c3809969402828, not saving cache.
+2026-12-20T09:34:46.2597113Z ##[end-action id=__d08cedd7-9ecc-4ac5-b486-15b4c8a404fd.__actions_setup-node;outcome=success;conclusion=success;duration_ms=96]
+2026-12-20T09:34:46.2647945Z Post job cleanup.
+2026-12-20T09:34:46.3329806Z [command]/usr/bin/git version
+2026-12-20T09:34:46.3392163Z git version 2.56.1
+2026-12-20T09:34:46.3434706Z Temporarily overriding HOME='/home/runner/work/_temp/5285bdd3-ebf0-491f-8da1-e35fd139e241' before making global git config changes
+2026-12-20T09:34:46.3435859Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-20T09:34:46.3437762Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/ex-grid/ex-grid
+2026-12-20T09:34:46.3475993Z Removing SSH command configuration
+2026-12-20T09:34:46.3483058Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-20T09:34:46.3521779Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-20T09:34:46.3860410Z Removing HTTP extra header
+2026-12-20T09:34:46.3861363Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-20T09:34:46.3921459Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-20T09:34:46.4141435Z Removing includeIf entries pointing to credentials config files
+2026-12-20T09:34:46.4146601Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-20T09:34:46.4172990Z includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git.path
+2026-12-20T09:34:46.4179373Z includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git/worktrees/*.path
+2026-12-20T09:34:46.4180220Z includeif.gitdir:/github/workspace/.git.path
+2026-12-20T09:34:46.4180777Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-20T09:34:46.4182469Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git.path
+2026-12-20T09:34:46.4192759Z /home/runner/work/_temp/git-credentials-a6a7d224-fc17-44d5-a48b-a69e22ec8f1e.config
+2026-12-20T09:34:46.4201262Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-a6a7d224\-fc17\-44d5\-a48b\-a69e22ec8f1e\.config
+2026-12-20T09:34:46.4245828Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git/worktrees/*.path
+2026-12-20T09:34:46.4275641Z /home/runner/work/_temp/git-credentials-a6a7d224-fc17-44d5-a48b-a69e22ec8f1e.config
+2026-12-20T09:34:46.4282463Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-a6a7d224\-fc17\-44d5\-a48b\-a69e22ec8f1e\.config
+2026-12-20T09:34:46.4305792Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+2026-12-20T09:34:46.4326496Z /github/runner_temp/git-credentials-a6a7d224-fc17-44d5-a48b-a69e22ec8f1e.config
+2026-12-20T09:34:46.4329835Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-a6a7d224\-fc17\-44d5\-a48b\-a69e22ec8f1e\.config
+2026-12-20T09:34:46.4352477Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-20T09:34:46.4368587Z /github/runner_temp/git-credentials-a6a7d224-fc17-44d5-a48b-a69e22ec8f1e.config
+2026-12-20T09:34:46.4373415Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-a6a7d224\-fc17\-44d5\-a48b\-a69e22ec8f1e\.config
+2026-12-20T09:34:46.4395972Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-20T09:34:46.4621548Z Removing credentials config '/home/runner/work/_temp/git-credentials-a6a7d224-fc17-44d5-a48b-a69e22ec8f1e.config'
+2026-12-20T09:34:46.4751759Z Evaluate and set job outputs
+2026-12-20T09:34:46.4756234Z Set output 'range'
+2026-12-20T09:34:46.4757547Z Cleaning up orphan processes
+2026-12-20T09:34:46.4963510Z Terminate orphan process: pid (3003) (MSBuild)
+2026-12-20T09:34:46.4981815Z Terminate orphan process: pid (3028) (MSBuild)
+2026-12-20T09:34:46.4998360Z Terminate orphan process: pid (3029) (MSBuild)
+2026-12-20T09:34:46.5014498Z Terminate orphan process: pid (3030) (MSBuild)
+2026-12-20T09:34:46.5032559Z Terminate orphan process: pid (3155) (VBCSCompiler)

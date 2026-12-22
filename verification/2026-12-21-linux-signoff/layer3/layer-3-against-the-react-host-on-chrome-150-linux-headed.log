@@ -1,0 +1,645 @@
+﻿2026-12-20T09:35:11.5440911Z Current runner version: '2.338.2'
+2026-12-20T09:35:11.5458938Z ##[group]Runner Image Provisioner
+2026-12-20T09:35:11.5459508Z Hosted Compute Agent
+2026-12-20T09:35:11.5459874Z Version: 20261111.635
+2026-12-20T09:35:11.5460715Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-20T09:35:11.5461162Z Build Date: 2026-11-11T01:49:01Z
+2026-12-20T09:35:11.5461646Z Worker ID: {8fdbb1f7-4fe9-4f88-81c2-e6d797f9e607}
+2026-12-20T09:35:11.5462092Z Region: centralus
+2026-12-20T09:35:11.5462438Z Cloud: Azure
+2026-12-20T09:35:11.5462810Z ##[endgroup]
+2026-12-20T09:35:11.5463853Z ##[group]Operating System
+2026-12-20T09:35:11.5464464Z Ubuntu
+2026-12-20T09:35:11.5464852Z 24.04.5
+2026-12-20T09:35:11.5465175Z LTS
+2026-12-20T09:35:11.5465559Z ##[endgroup]
+2026-12-20T09:35:11.5465898Z ##[group]Runner Image
+2026-12-20T09:35:11.5466285Z Image: ubuntu-24.04
+2026-12-20T09:35:11.5466682Z Version: 20261129.29.1
+2026-12-20T09:35:11.5467446Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-20T09:35:11.5468386Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-20T09:35:11.5468916Z ##[endgroup]
+2026-12-20T09:35:11.5469890Z ##[group]GITHUB_TOKEN Permissions
+2026-12-20T09:35:11.5471290Z Contents: read
+2026-12-20T09:35:11.5471706Z Metadata: read
+2026-12-20T09:35:11.5472091Z ##[endgroup]
+2026-12-20T09:35:11.5473644Z Secret source: Actions
+2026-12-20T09:35:11.5474359Z Cache mode: write
+2026-12-20T09:35:11.5474945Z Prepare workflow directory
+2026-12-20T09:35:11.5834506Z Prepare all required actions
+2026-12-20T09:35:11.5881715Z Getting action download info
+2026-12-20T09:35:11.9235326Z Download action repository 'actions/checkout@v7' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+2026-12-20T09:35:12.0377683Z Download action repository 'actions/download-artifact@v8' (SHA:9000827ccba6bdab643e8b6fd33ac0654aef8333)
+2026-12-20T09:35:12.3877641Z Download action repository 'actions/upload-artifact@v7' (SHA:cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+2026-12-20T09:35:12.5425188Z Uses: exgrid/ex-grid/.github/workflows/ci.yml@refs/tags/v0.6.0-rc.2 (040a625cf1e342b0577fb870d3d864c263f44965)
+2026-12-20T09:35:12.5428177Z ##[group] Inputs
+2026-12-20T09:35:12.5428469Z   version: 0.6.0-rc.2
+2026-12-20T09:35:12.5428905Z   long: true
+2026-12-20T09:35:12.5429144Z ##[endgroup]
+2026-12-20T09:35:12.5429591Z Complete job name: Every layer, and the packages / Layer 3 against the React host on chrome-150 (Linux, headed)
+2026-12-20T09:35:12.5901044Z ##[group]Run actions/checkout@v7
+2026-12-20T09:35:12.5901430Z with:
+2026-12-20T09:35:12.5901661Z   repository: exgrid/ex-grid
+2026-12-20T09:35:12.5903668Z   token: ***
+2026-12-20T09:35:12.5903891Z   ssh-strict: true
+2026-12-20T09:35:12.5904256Z   ssh-user: git
+2026-12-20T09:35:12.5904494Z   persist-credentials: true
+2026-12-20T09:35:12.5904750Z   clean: true
+2026-12-20T09:35:12.5904988Z   sparse-checkout-cone-mode: true
+2026-12-20T09:35:12.5905265Z   fetch-depth: 1
+2026-12-20T09:35:12.5905496Z   fetch-tags: false
+2026-12-20T09:35:12.5905744Z   show-progress: true
+2026-12-20T09:35:12.5905979Z   lfs: false
+2026-12-20T09:35:12.5906195Z   submodules: false
+2026-12-20T09:35:12.5906434Z   set-safe-directory: true
+2026-12-20T09:35:12.5906704Z   allow-unsafe-pr-checkout: false
+2026-12-20T09:35:12.5907267Z env:
+2026-12-20T09:35:12.5907491Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:35:12.5907759Z   DOTNET_NOLOGO: 1
+2026-12-20T09:35:12.5907988Z   LONG_RUN: true
+2026-12-20T09:35:12.5908237Z ##[endgroup]
+2026-12-20T09:35:12.7783029Z Syncing repository: exgrid/ex-grid
+2026-12-20T09:35:12.7784785Z ##[group]Getting Git version info
+2026-12-20T09:35:12.7785246Z Working directory is '/home/runner/work/ex-grid/ex-grid'
+2026-12-20T09:35:12.7786006Z [command]/usr/bin/git version
+2026-12-20T09:35:12.7841139Z git version 2.56.1
+2026-12-20T09:35:12.7854595Z ##[endgroup]
+2026-12-20T09:35:12.7862410Z Temporarily overriding HOME='/home/runner/work/_temp/bdd6764f-19ba-4e37-b4fa-c4b21f23ea50' before making global git config changes
+2026-12-20T09:35:12.7864183Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-20T09:35:12.7867192Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/ex-grid/ex-grid
+2026-12-20T09:35:12.7907722Z Deleting the contents of '/home/runner/work/ex-grid/ex-grid'
+2026-12-20T09:35:12.7910090Z ##[group]Determining repository object format
+2026-12-20T09:35:12.7911161Z ##[endgroup]
+2026-12-20T09:35:12.7911797Z ##[group]Initializing the repository
+2026-12-20T09:35:12.7913789Z [command]/usr/bin/git init /home/runner/work/ex-grid/ex-grid
+2026-12-20T09:35:12.8051874Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-20T09:35:12.8053247Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-20T09:35:12.8054666Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-20T09:35:12.8055731Z hint: call:
+2026-12-20T09:35:12.8056376Z hint:
+2026-12-20T09:35:12.8057238Z hint: 	git config --global init.defaultBranch <name>
+2026-12-20T09:35:12.8057928Z hint:
+2026-12-20T09:35:12.8058582Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-20T09:35:12.8059538Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-20T09:35:12.8060644Z hint:
+2026-12-20T09:35:12.8061160Z hint: 	git branch -m <name>
+2026-12-20T09:35:12.8061711Z hint:
+2026-12-20T09:35:12.8062428Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-20T09:35:12.8063606Z Initialized empty Git repository in /home/runner/work/ex-grid/ex-grid/.git/
+2026-12-20T09:35:12.8069784Z [command]/usr/bin/git remote add origin https://github.com/exgrid/ex-grid
+2026-12-20T09:35:12.8192909Z ##[endgroup]
+2026-12-20T09:35:12.8195658Z ##[group]Disabling automatic garbage collection
+2026-12-20T09:35:12.8202034Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-20T09:35:12.8248662Z ##[endgroup]
+2026-12-20T09:35:12.8249259Z ##[group]Setting up auth
+2026-12-20T09:35:12.8249743Z Removing SSH command configuration
+2026-12-20T09:35:12.8250270Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-20T09:35:12.8279489Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-20T09:35:12.8596721Z Removing HTTP extra header
+2026-12-20T09:35:12.8601779Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-20T09:35:12.8640482Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-20T09:35:12.8833409Z Removing includeIf entries pointing to credentials config files
+2026-12-20T09:35:12.8837942Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-20T09:35:12.8878787Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-20T09:35:12.9080971Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-caf0f9cc-6b6d-4f14-84f4-fd005896039b.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-20T09:35:12.9126203Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/ex-grid/ex-grid/.git.path /home/runner/work/_temp/git-credentials-caf0f9cc-6b6d-4f14-84f4-fd005896039b.config
+2026-12-20T09:35:12.9165580Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/ex-grid/ex-grid/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-caf0f9cc-6b6d-4f14-84f4-fd005896039b.config
+2026-12-20T09:35:12.9203585Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-caf0f9cc-6b6d-4f14-84f4-fd005896039b.config
+2026-12-20T09:35:12.9242508Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-caf0f9cc-6b6d-4f14-84f4-fd005896039b.config
+2026-12-20T09:35:12.9280831Z ##[endgroup]
+2026-12-20T09:35:12.9281453Z ##[group]Fetching the repository
+2026-12-20T09:35:12.9286354Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +refs/tags/v0.6.0-rc.2:refs/tags/v0.6.0-rc.2
+2026-12-20T09:35:16.6138070Z From https://github.com/exgrid/ex-grid
+2026-12-20T09:35:16.6139148Z  * [new tag]         v0.6.0-rc.2 -> v0.6.0-rc.2
+2026-12-20T09:35:16.6144865Z [command]/usr/bin/git tag --list v0.6.0-rc.2
+2026-12-20T09:35:16.6184617Z v0.6.0-rc.2
+2026-12-20T09:35:16.6190737Z [command]/usr/bin/git rev-parse refs/tags/v0.6.0-rc.2^{commit}
+2026-12-20T09:35:16.6223682Z 040a625cf1e342b0577fb870d3d864c263f44965
+2026-12-20T09:35:16.6228009Z ##[endgroup]
+2026-12-20T09:35:16.6229280Z ##[group]Determining the checkout info
+2026-12-20T09:35:16.6230697Z ##[endgroup]
+2026-12-20T09:35:16.6231561Z [command]/usr/bin/git sparse-checkout disable
+2026-12-20T09:35:16.6288008Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-20T09:35:16.6326442Z ##[group]Checking out the ref
+2026-12-20T09:35:16.6328667Z [command]/usr/bin/git checkout --progress --force refs/tags/v0.6.0-rc.2
+2026-12-20T09:35:17.6573810Z Updating files:  63% (11018/17302)
+2026-12-20T09:35:17.6781959Z Updating files:  64% (11074/17302)
+2026-12-20T09:35:17.6900340Z Updating files:  65% (11247/17302)
+2026-12-20T09:35:17.7095962Z Updating files:  66% (11420/17302)
+2026-12-20T09:35:17.7336531Z Updating files:  67% (11593/17302)
+2026-12-20T09:35:17.7422611Z Updating files:  68% (11766/17302)
+2026-12-20T09:35:17.7548572Z Updating files:  69% (11939/17302)
+2026-12-20T09:35:17.7634967Z Updating files:  70% (12112/17302)
+2026-12-20T09:35:17.7743540Z Updating files:  71% (12285/17302)
+2026-12-20T09:35:17.7873667Z Updating files:  72% (12458/17302)
+2026-12-20T09:35:17.8176507Z Updating files:  73% (12631/17302)
+2026-12-20T09:35:17.8398721Z Updating files:  74% (12804/17302)
+2026-12-20T09:35:17.8564037Z Updating files:  75% (12977/17302)
+2026-12-20T09:35:17.8696061Z Updating files:  76% (13150/17302)
+2026-12-20T09:35:17.8835840Z Updating files:  77% (13323/17302)
+2026-12-20T09:35:17.9005027Z Updating files:  78% (13496/17302)
+2026-12-20T09:35:17.9085252Z Updating files:  79% (13669/17302)
+2026-12-20T09:35:17.9205878Z Updating files:  80% (13842/17302)
+2026-12-20T09:35:17.9269612Z Updating files:  81% (14015/17302)
+2026-12-20T09:35:17.9453656Z Updating files:  82% (14188/17302)
+2026-12-20T09:35:18.0332103Z Updating files:  83% (14361/17302)
+2026-12-20T09:35:18.0639774Z Updating files:  84% (14534/17302)
+2026-12-20T09:35:18.0900363Z Updating files:  85% (14707/17302)
+2026-12-20T09:35:18.1088979Z Updating files:  86% (14880/17302)
+2026-12-20T09:35:18.1493347Z Updating files:  87% (15053/17302)
+2026-12-20T09:35:18.1721203Z Updating files:  88% (15226/17302)
+2026-12-20T09:35:18.1899507Z Updating files:  89% (15399/17302)
+2026-12-20T09:35:18.2282744Z Updating files:  90% (15572/17302)
+2026-12-20T09:35:18.2472021Z Updating files:  91% (15745/17302)
+2026-12-20T09:35:18.2721251Z Updating files:  92% (15918/17302)
+2026-12-20T09:35:18.2837424Z Updating files:  93% (16091/17302)
+2026-12-20T09:35:18.3558706Z Updating files:  94% (16264/17302)
+2026-12-20T09:35:18.4379962Z Updating files:  95% (16437/17302)
+2026-12-20T09:35:18.4800688Z Updating files:  96% (16610/17302)
+2026-12-20T09:35:18.5310480Z Updating files:  97% (16783/17302)
+2026-12-20T09:35:18.5502131Z Updating files:  98% (16956/17302)
+2026-12-20T09:35:18.6126177Z Updating files:  99% (17129/17302)
+2026-12-20T09:35:18.6126534Z Updating files: 100% (17302/17302)
+2026-12-20T09:35:18.6126938Z Updating files: 100% (17302/17302), done.
+2026-12-20T09:35:18.6227791Z Note: switching to 'refs/tags/v0.6.0-rc.2'.
+2026-12-20T09:35:18.6228075Z 
+2026-12-20T09:35:18.6228238Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-20T09:35:18.6229251Z changes and commit them, and you can discard any commits you make in this
+2026-12-20T09:35:18.6229712Z state without impacting any branches by switching back to a branch.
+2026-12-20T09:35:18.6229968Z 
+2026-12-20T09:35:18.6230138Z If you want to create a new branch to retain commits you create, you may
+2026-12-20T09:35:18.6230595Z do so (now or later) by using -c with the switch command. Example:
+2026-12-20T09:35:18.6230857Z 
+2026-12-20T09:35:18.6230979Z   git switch -c <new-branch-name>
+2026-12-20T09:35:18.6231166Z 
+2026-12-20T09:35:18.6231296Z Or undo this operation with:
+2026-12-20T09:35:18.6231492Z 
+2026-12-20T09:35:18.6231575Z   git switch -
+2026-12-20T09:35:18.6231687Z 
+2026-12-20T09:35:18.6231882Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-20T09:35:18.6232169Z 
+2026-12-20T09:35:18.6232391Z HEAD is now at 040a625 Release notes for 0.6.0-rc.2: the release counts ExPivot.Xlsx (#672)
+2026-12-20T09:35:18.6354572Z ##[endgroup]
+2026-12-20T09:35:18.6407452Z [command]/usr/bin/git log -1 --format=%H
+2026-12-20T09:35:18.6442191Z 040a625cf1e342b0577fb870d3d864c263f44965
+2026-12-20T09:35:18.6765684Z Prepare all required actions
+2026-12-20T09:35:18.6766091Z Getting action download info
+2026-12-20T09:35:18.7411408Z Download action repository 'actions/setup-node@v7' (SHA:8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce)
+2026-12-20T09:35:19.1392879Z ##[group]Run ./.github/actions/dotnet
+2026-12-20T09:35:19.1393041Z with:
+2026-12-20T09:35:19.1393150Z   runtimes: 10.0
+2026-12-20T09:35:19.1393272Z   fallback: true
+2026-12-20T09:35:19.1393381Z env:
+2026-12-20T09:35:19.1393496Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:35:19.1393633Z   DOTNET_NOLOGO: 1
+2026-12-20T09:35:19.1393744Z   LONG_RUN: true
+2026-12-20T09:35:19.1393857Z ##[endgroup]
+2026-12-20T09:35:19.1433455Z ##[start-action display=global.json rolls forward across feature bands;id=__self.__run]
+2026-12-20T09:35:19.1458836Z ##[group]Run set -euo pipefail
+2026-12-20T09:35:19.1459057Z [36;1mset -euo pipefail[0m
+2026-12-20T09:35:19.1459252Z [36;1mroll=$(jq -r '.sdk.rollForward' global.json)[0m
+2026-12-20T09:35:19.1459738Z [36;1m[[ "$roll" == latestFeature ]] || { echo "::error::global.json rolls forward by '$roll': .github/actions/dotnet installs the newest SDK of its major.minor, which only latestFeature accepts."; exit 1; }[0m
+2026-12-20T09:35:19.1498348Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-20T09:35:19.1498542Z env:
+2026-12-20T09:35:19.1498662Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:35:19.1498800Z   DOTNET_NOLOGO: 1
+2026-12-20T09:35:19.1498913Z   LONG_RUN: true
+2026-12-20T09:35:19.1499026Z ##[endgroup]
+2026-12-20T09:35:19.1597758Z ##[end-action id=__self.__run;outcome=success;conclusion=success;duration_ms=16]
+2026-12-20T09:35:19.1599273Z ##[start-action display=Run set -euo pipefail;id=__self.install]
+2026-12-20T09:35:19.1611563Z ##[group]Run set -euo pipefail
+2026-12-20T09:35:19.1611738Z [36;1mset -euo pipefail[0m
+2026-12-20T09:35:19.1611928Z [36;1mfeed=https://builds.dotnet.microsoft.com/dotnet[0m
+2026-12-20T09:35:19.1612207Z [36;1mchannel=$(jq -r '.sdk.version | split(".")[0:2] | join(".")' global.json)[0m
+2026-12-20T09:35:19.1612513Z [36;1mversion=$(curl -fsSL --retry 3 "$feed/Sdk/$channel/latest.version" | tail -n 1 | tr -d '\r')[0m
+2026-12-20T09:35:19.1612910Z [36;1m[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::warning::$feed/Sdk/$channel/latest.version names no version: '$version'"; exit 1; }[0m
+2026-12-20T09:35:19.1613222Z [36;1mscript="$RUNNER_TEMP/dotnet-install.sh"[0m
+2026-12-20T09:35:19.1613454Z [36;1mcurl -fsSL --retry 3 -o "$script" "$feed/scripts/v1/dotnet-install.sh"[0m
+2026-12-20T09:35:19.1613718Z [36;1mbash "$script" --version "$version" --install-dir "$HOME/.dotnet"[0m
+2026-12-20T09:35:19.1613946Z [36;1mecho "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"[0m
+2026-12-20T09:35:19.1614336Z [36;1mecho "$HOME/.dotnet" >> "$GITHUB_PATH"[0m
+2026-12-20T09:35:19.1614511Z [36;1mecho "version=$version" >> "$GITHUB_OUTPUT"[0m
+2026-12-20T09:35:19.1646816Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-20T09:35:19.1646994Z env:
+2026-12-20T09:35:19.1647114Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:35:19.1647251Z   DOTNET_NOLOGO: 1
+2026-12-20T09:35:19.1647380Z   LONG_RUN: true
+2026-12-20T09:35:19.1647494Z ##[endgroup]
+2026-12-20T09:35:20.4078803Z dotnet-install: Attempting to download using primary link https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/dotnet-sdk-11.0.101-linux-x64.tar.gz
+2026-12-20T09:35:24.1697469Z dotnet-install: Remote file https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/dotnet-sdk-11.0.101-linux-x64.tar.gz size is 211478232 bytes.
+2026-12-20T09:35:24.1699664Z dotnet-install: Extracting archive from https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/dotnet-sdk-11.0.101-linux-x64.tar.gz
+2026-12-20T09:35:27.2506414Z dotnet-install: Downloaded file size is 211478232 bytes.
+2026-12-20T09:35:27.2506916Z dotnet-install: The remote and local file sizes are equal.
+2026-12-20T09:35:27.4509259Z dotnet-install: Installed version is 11.0.101
+2026-12-20T09:35:27.4564318Z dotnet-install: Adding to current process PATH: `/home/runner/.dotnet`. Note: This change will be visible only when sourcing script.
+2026-12-20T09:35:27.4564977Z dotnet-install: Note that the script does not resolve dependencies during installation.
+2026-12-20T09:35:27.4565775Z dotnet-install: To check the list of dependencies, go to https://learn.microsoft.com/dotnet/core/install, select your operating system and check the "Dependencies" section.
+2026-12-20T09:35:27.4566402Z dotnet-install: Installation finished successfully.
+2026-12-20T09:35:27.4592667Z ##[end-action id=__self.install;outcome=success;conclusion=success;duration_ms=8299]
+2026-12-20T09:35:27.4599369Z ##[start-action display=The SDK global.json resolves;id=__self.__run_2]
+2026-12-20T09:35:27.4616988Z ##[group]Run set -euo pipefail
+2026-12-20T09:35:27.4617168Z [36;1mset -euo pipefail[0m
+2026-12-20T09:35:27.4617310Z [36;1mif [[ -z "$INSTALLED" ]]; then[0m
+2026-12-20T09:35:27.4617486Z [36;1m  if [[ "$FALLBACK" != true ]]; then[0m
+2026-12-20T09:35:27.4617835Z [36;1m    echo "::error::The newest .NET SDK could not be installed from builds.dotnet.microsoft.com, and this job does not run on the runner's own."[0m
+2026-12-20T09:35:27.4618164Z [36;1m    exit 1[0m
+2026-12-20T09:35:27.4618278Z [36;1m  fi[0m
+2026-12-20T09:35:27.4618652Z [36;1m  resolved=$(dotnet --version) || { echo "::error::The newest .NET SDK could not be installed from builds.dotnet.microsoft.com, and the runner holds none that global.json accepts."; exit 1; }[0m
+2026-12-20T09:35:27.4619246Z [36;1m  echo "::warning::The newest .NET SDK could not be installed from builds.dotnet.microsoft.com; this job runs on the runner's own $resolved."[0m
+2026-12-20T09:35:27.4619573Z [36;1melse[0m
+2026-12-20T09:35:27.4619692Z [36;1m  resolved=$(dotnet --version)[0m
+2026-12-20T09:35:27.4619863Z [36;1m  if [[ "$resolved" != "$INSTALLED" ]]; then[0m
+2026-12-20T09:35:27.4620113Z [36;1m    echo "::error::.NET $INSTALLED was installed, and global.json resolves $resolved."[0m
+2026-12-20T09:35:27.4620342Z [36;1m    exit 1[0m
+2026-12-20T09:35:27.4620455Z [36;1m  fi[0m
+2026-12-20T09:35:27.4620558Z [36;1mfi[0m
+2026-12-20T09:35:27.4620673Z [36;1mecho ".NET SDK $resolved"[0m
+2026-12-20T09:35:27.4620897Z [36;1m# The compiler's errors and warnings as annotations on the lines they name, as[0m
+2026-12-20T09:35:27.4621169Z [36;1m# actions/setup-dotnet registered them (its csc.json).[0m
+2026-12-20T09:35:27.4621390Z [36;1mecho "::add-matcher::$GITHUB_ACTION_PATH/csc.json"[0m
+2026-12-20T09:35:27.4660175Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-20T09:35:27.4660364Z env:
+2026-12-20T09:35:27.4660488Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:35:27.4660626Z   DOTNET_NOLOGO: 1
+2026-12-20T09:35:27.4660740Z   LONG_RUN: true
+2026-12-20T09:35:27.4660862Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:35:27.4661003Z   INSTALLED: 11.0.101
+2026-12-20T09:35:27.4661122Z   FALLBACK: true
+2026-12-20T09:35:27.4661389Z ##[endgroup]
+2026-12-20T09:35:27.5030675Z .NET SDK 11.0.101
+2026-12-20T09:35:27.5058546Z ##[end-action id=__self.__run_2;outcome=success;conclusion=success;duration_ms=45]
+2026-12-20T09:35:27.5061902Z ##[start-action display=The runtimes beside the SDK;id=__self.__run_3]
+2026-12-20T09:35:27.5173269Z ##[group]Run set -euo pipefail
+2026-12-20T09:35:27.5173474Z [36;1mset -euo pipefail[0m
+2026-12-20T09:35:27.5173619Z [36;1m[[ -n "$INSTALLED" ]] || exit 0[0m
+2026-12-20T09:35:27.5173826Z [36;1mfeed=https://builds.dotnet.microsoft.com/dotnet[0m
+2026-12-20T09:35:27.5174046Z [36;1mscript="$RUNNER_TEMP/dotnet-install-runtimes.sh"[0m
+2026-12-20T09:35:27.5174516Z [36;1mcurl -fsSL --retry 3 -o "$script" "$feed/scripts/v1/dotnet-install.sh"[0m
+2026-12-20T09:35:27.5174732Z [36;1mfor channel in $RUNTIMES; do[0m
+2026-12-20T09:35:27.5174897Z [36;1m  for runtime in dotnet aspnetcore; do[0m
+2026-12-20T09:35:27.5175138Z [36;1m    if [[ "$runtime" == dotnet ]]; then path=Runtime; else path=aspnetcore/Runtime; fi[0m
+2026-12-20T09:35:27.5175669Z [36;1m    version=$(curl -fsSL --retry 3 "$feed/$path/$channel/latest.version" | tail -n 1 | tr -d '\r')[0m
+2026-12-20T09:35:27.5176077Z [36;1m    [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$feed/$path/$channel/latest.version names no version: '$version'"; exit 1; }[0m
+2026-12-20T09:35:27.5176460Z [36;1m    bash "$script" --runtime "$runtime" --version "$version" --install-dir "$HOME/.dotnet"[0m
+2026-12-20T09:35:27.5176692Z [36;1m  done[0m
+2026-12-20T09:35:27.5176801Z [36;1mdone[0m
+2026-12-20T09:35:27.5176932Z [36;1m"$HOME/.dotnet/dotnet" --list-runtimes[0m
+2026-12-20T09:35:27.5214714Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-20T09:35:27.5214994Z env:
+2026-12-20T09:35:27.5215173Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:35:27.5215393Z   DOTNET_NOLOGO: 1
+2026-12-20T09:35:27.5215573Z   LONG_RUN: true
+2026-12-20T09:35:27.5215761Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:35:27.5215999Z   RUNTIMES: 10.0
+2026-12-20T09:35:27.5216176Z   INSTALLED: 11.0.101
+2026-12-20T09:35:27.5216361Z ##[endgroup]
+2026-12-20T09:35:28.3279163Z dotnet-install: Attempting to download using primary link https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.16/dotnet-runtime-10.0.16-linux-x64.tar.gz
+2026-12-20T09:35:28.9651428Z dotnet-install: Remote file https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.16/dotnet-runtime-10.0.16-linux-x64.tar.gz size is 36689690 bytes.
+2026-12-20T09:35:28.9653766Z dotnet-install: Extracting archive from https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.16/dotnet-runtime-10.0.16-linux-x64.tar.gz
+2026-12-20T09:35:29.4618517Z dotnet-install: Downloaded file size is 36689690 bytes.
+2026-12-20T09:35:29.4619006Z dotnet-install: The remote and local file sizes are equal.
+2026-12-20T09:35:29.4892820Z dotnet-install: Installed version is 10.0.16
+2026-12-20T09:35:29.4943609Z dotnet-install: Adding to current process PATH: `/home/runner/.dotnet`. Note: This change will be visible only when sourcing script.
+2026-12-20T09:35:29.4944542Z dotnet-install: Note that the script does not resolve dependencies during installation.
+2026-12-20T09:35:29.4945363Z dotnet-install: To check the list of dependencies, go to https://learn.microsoft.com/dotnet/core/install, select your operating system and check the "Dependencies" section.
+2026-12-20T09:35:29.4946000Z dotnet-install: Installation finished successfully.
+2026-12-20T09:35:30.5502050Z dotnet-install: Attempting to download using primary link https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.16/aspnetcore-runtime-10.0.16-linux-x64.tar.gz
+2026-12-20T09:35:31.4345955Z dotnet-install: Remote file https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.16/aspnetcore-runtime-10.0.16-linux-x64.tar.gz size is 49497588 bytes.
+2026-12-20T09:35:31.4348748Z dotnet-install: Extracting archive from https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.16/aspnetcore-runtime-10.0.16-linux-x64.tar.gz
+2026-12-20T09:35:32.0713752Z dotnet-install: Downloaded file size is 49497588 bytes.
+2026-12-20T09:35:32.0714520Z dotnet-install: The remote and local file sizes are equal.
+2026-12-20T09:35:32.1062365Z dotnet-install: Installed version is 10.0.16
+2026-12-20T09:35:32.1113599Z dotnet-install: Adding to current process PATH: `/home/runner/.dotnet`. Note: This change will be visible only when sourcing script.
+2026-12-20T09:35:32.1114286Z dotnet-install: Note that the script does not resolve dependencies during installation.
+2026-12-20T09:35:32.1114847Z dotnet-install: To check the list of dependencies, go to https://learn.microsoft.com/dotnet/core/install, select your operating system and check the "Dependencies" section.
+2026-12-20T09:35:32.1115267Z dotnet-install: Installation finished successfully.
+2026-12-20T09:35:32.1131645Z Microsoft.AspNetCore.App 10.0.16 [/home/runner/.dotnet/shared/Microsoft.AspNetCore.App]
+2026-12-20T09:35:32.1132187Z Microsoft.AspNetCore.App 11.0.1 [/home/runner/.dotnet/shared/Microsoft.AspNetCore.App]
+2026-12-20T09:35:32.1132700Z Microsoft.NETCore.App 10.0.16 [/home/runner/.dotnet/shared/Microsoft.NETCore.App]
+2026-12-20T09:35:32.1133549Z Microsoft.NETCore.App 11.0.1 [/home/runner/.dotnet/shared/Microsoft.NETCore.App]
+2026-12-20T09:35:32.1141629Z ##[end-action id=__self.__run_3;outcome=success;conclusion=success;duration_ms=4607]
+2026-12-20T09:35:32.1143883Z ##[start-action display=Run actions/setup-node@v7;id=__self.__actions_setup-node]
+2026-12-20T09:35:32.1186985Z ##[group]Run actions/setup-node@v7
+2026-12-20T09:35:32.1238190Z with:
+2026-12-20T09:35:32.1238438Z   node-version-file: .node-version
+2026-12-20T09:35:32.1238671Z   cache: npm
+2026-12-20T09:35:32.1238861Z   cache-dependency-path: package-lock.json
+2026-12-20T09:35:32.1239101Z   check-latest: false
+2026-12-20T09:35:32.1239279Z   allow-alpha: false
+2026-12-20T09:35:32.1240888Z   token: ***
+2026-12-20T09:35:32.1241013Z   package-manager-cache: true
+2026-12-20T09:35:32.1241153Z env:
+2026-12-20T09:35:32.1241268Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:35:32.1241435Z   DOTNET_NOLOGO: 1
+2026-12-20T09:35:32.1241547Z   LONG_RUN: true
+2026-12-20T09:35:32.1241683Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:35:32.1241846Z ##[endgroup]
+2026-12-20T09:35:32.2132363Z Node version file is not JSON file
+2026-12-20T09:35:32.2135883Z Node version file is not TOML file
+2026-12-20T09:35:32.2136205Z Resolved .node-version as 26.12.1
+2026-12-20T09:35:32.2148016Z Attempting to download 26.12.1...
+2026-12-20T09:35:32.7037971Z Acquiring 26.12.1 - x64 from https://github.com/actions/node-versions/releases/download/26.12.1-39618969937/node-26.12.1-linux-x64.tar.gz
+2026-12-20T09:35:33.2398278Z Extracting ...
+2026-12-20T09:35:33.2528818Z [command]/usr/bin/tar xz --strip 1 --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/84560574-9387-4b4d-8830-3db6d39c0602 -f /home/runner/work/_temp/6865162e-aa64-4257-a4e8-2d0236eb981c
+2026-12-20T09:35:34.3648485Z Adding to the cache ...
+2026-12-20T09:35:39.5715491Z ##[group]Environment details
+2026-12-20T09:35:39.7231549Z node: v26.12.1
+2026-12-20T09:35:39.7231810Z npm: 11.20.0
+2026-12-20T09:35:39.7231933Z yarn: 1.22.22
+2026-12-20T09:35:39.7232729Z ##[endgroup]
+2026-12-20T09:35:39.7244966Z [command]/opt/hostedtoolcache/node/26.12.1/x64/bin/npm config get cache
+2026-12-20T09:35:39.7933004Z /home/runner/.npm
+2026-12-20T09:35:39.9367508Z Cache hit for: node-cache-Linux-x64-npm-8c091275df30b15c6070a041349ca5baf7250bf4c6212e17f9c3809969402828
+2026-12-20T09:35:40.9781903Z Received 81406467 of 81406467 (100.0%), 88.8 MBs/sec
+2026-12-20T09:35:40.9782266Z Cache Size: ~78 MB (81406467 B)
+2026-12-20T09:35:40.9801461Z [command]/usr/bin/tar -xf /home/runner/work/_temp/366ea744-84c6-4bf9-a4c3-5c7c012e3ae0/cache.tzst -P -C /home/runner/work/ex-grid/ex-grid --use-compress-program unzstd
+2026-12-20T09:35:41.0936254Z Cache restored successfully
+2026-12-20T09:35:41.0979897Z Cache restored from key: node-cache-Linux-x64-npm-8c091275df30b15c6070a041349ca5baf7250bf4c6212e17f9c3809969402828
+2026-12-20T09:35:41.1177104Z ##[end-action id=__self.__actions_setup-node;outcome=success;conclusion=success;duration_ms=9003]
+2026-12-20T09:35:41.1179434Z ##[start-action display=The npm workspace's dependencies;id=__self.__run_4]
+2026-12-20T09:35:41.1193833Z ##[group]Run npm ci --no-audit --no-fund
+2026-12-20T09:35:41.1194037Z [36;1mnpm ci --no-audit --no-fund[0m
+2026-12-20T09:35:41.1230150Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-20T09:35:41.1230348Z env:
+2026-12-20T09:35:41.1230473Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:35:41.1230618Z   DOTNET_NOLOGO: 1
+2026-12-20T09:35:41.1230739Z   LONG_RUN: true
+2026-12-20T09:35:41.1230866Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:35:41.1231013Z ##[endgroup]
+2026-12-20T09:35:44.7530282Z 
+2026-12-20T09:35:44.7536081Z added 284 packages in 4s
+2026-12-20T09:35:44.8216695Z ##[end-action id=__self.__run_4;outcome=success;conclusion=success;duration_ms=3703]
+2026-12-20T09:35:44.8247443Z ##[group]Run google-chrome --version
+2026-12-20T09:35:44.8247665Z [36;1mgoogle-chrome --version[0m
+2026-12-20T09:35:44.8247837Z [36;1mmicrosoft-edge --version[0m
+2026-12-20T09:35:44.8283961Z shell: /usr/bin/bash -e {0}
+2026-12-20T09:35:44.8284254Z env:
+2026-12-20T09:35:44.8284389Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:35:44.8284532Z   DOTNET_NOLOGO: 1
+2026-12-20T09:35:44.8284649Z   LONG_RUN: true
+2026-12-20T09:35:44.8284769Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:35:44.8284915Z ##[endgroup]
+2026-12-20T09:35:46.5479947Z Google Chrome 158.0.8127.88 
+2026-12-20T09:35:48.5546543Z Microsoft Edge 158.0.4370.45 
+2026-12-20T09:35:48.6582921Z ##[group]Run actions/download-artifact@v8
+2026-12-20T09:35:48.6583082Z with:
+2026-12-20T09:35:48.6583192Z   name: layer3-hosts
+2026-12-20T09:35:48.6583312Z   path: hosts
+2026-12-20T09:35:48.6583428Z   merge-multiple: false
+2026-12-20T09:35:48.6583559Z   repository: exgrid/ex-grid
+2026-12-20T09:35:48.6583688Z   run-id: 50607913476
+2026-12-20T09:35:48.6583809Z   skip-decompress: false
+2026-12-20T09:35:48.6583940Z   digest-mismatch: error
+2026-12-20T09:35:48.6584251Z env:
+2026-12-20T09:35:48.6584415Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:35:48.6584595Z   DOTNET_NOLOGO: 1
+2026-12-20T09:35:48.6584705Z   LONG_RUN: true
+2026-12-20T09:35:48.6584825Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:35:48.6584964Z ##[endgroup]
+2026-12-20T09:35:48.7509895Z Downloading single artifact
+2026-12-20T09:35:48.9433619Z Preparing to download the following artifacts:
+2026-12-20T09:35:48.9434859Z - layer3-hosts (ID: 17358911847, Size: 83286446, Expected Digest: sha256:0d9313b742bdf7c20f2c97be9c6219cf44427ddc12b5fbec6d89a4a5831015a2)
+2026-12-20T09:35:49.2462694Z Redirecting to blob download url: https://productionresultssa2.blob.core.windows.net/actions-results/a1f9d276-2a2e-4572-9b05-000bd94d5441/workflow-job-run-8aea863f-73e8-5b97-b6e5-7c5d0ccd286e/artifacts/e5d39098aaa4cdedd7a5cb3ae8e8192302bf1bdbb24aa0ad756940b26e2a3812.zip
+2026-12-20T09:35:49.2463589Z Starting download of artifact to: /home/runner/work/ex-grid/ex-grid/hosts
+2026-12-20T09:35:49.4401478Z (node:2910) [DEP0005] DeprecationWarning: Buffer() is deprecated due to security and usability issues. Please use the Buffer.alloc(), Buffer.allocUnsafe(), or Buffer.from() methods instead.
+2026-12-20T09:35:49.4402543Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-20T09:35:50.7062664Z SHA256 digest of downloaded artifact is 0d9313b742bdf7c20f2c97be9c6219cf44427ddc12b5fbec6d89a4a5831015a2
+2026-12-20T09:35:50.7063090Z Artifact download completed successfully.
+2026-12-20T09:35:50.7063348Z Total of 1 artifact(s) downloaded
+2026-12-20T09:35:50.7067450Z Download artifact has finished successfully
+2026-12-20T09:35:50.7227248Z ##[group]Run xvfb-run --auto-servernum --server-args="-screen 0 2560x1600x24" npx playwright test --project=chrome-150
+2026-12-20T09:35:50.7227725Z [36;1mxvfb-run --auto-servernum --server-args="-screen 0 2560x1600x24" npx playwright test --project=chrome-150[0m
+2026-12-20T09:35:50.7263265Z shell: /usr/bin/bash -e {0}
+2026-12-20T09:35:50.7263563Z env:
+2026-12-20T09:35:50.7263688Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:35:50.7263833Z   DOTNET_NOLOGO: 1
+2026-12-20T09:35:50.7263951Z   LONG_RUN: true
+2026-12-20T09:35:50.7264223Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:35:50.7264405Z   EXGRID_HOSTS: /home/runner/work/ex-grid/ex-grid/hosts
+2026-12-20T09:35:50.7264586Z   EXGRID_HOSTING: react
+2026-12-20T09:35:50.7264714Z ##[endgroup]
+2026-12-20T09:35:51.6413296Z [WebServer] Serving /home/runner/work/ex-grid/ex-grid/hosts/react at http://localhost:5297
+2026-12-20T09:35:51.8386830Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-20T09:35:51.8388063Z [DemoApi]       Generating 20000 trades into /tmp/exgrid-demo-api/trades-v1-20000.sqlite: the first start for this count.
+2026-12-20T09:35:51.9141911Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-20T09:35:51.9142751Z [DemoApi]       Generated 10000 of 20000 trades (50%).
+2026-12-20T09:35:51.9523075Z [DemoApi] info: Microsoft.Hosting.Lifetime[14]
+2026-12-20T09:35:51.9531158Z [DemoApi]       Now listening on: http://localhost:8297
+2026-12-20T09:35:51.9532158Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-20T09:35:51.9532834Z [DemoApi]       Application started. Press Ctrl+C to shut down.
+2026-12-20T09:35:51.9533536Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-20T09:35:51.9534308Z [DemoApi]       Hosting environment: Development
+2026-12-20T09:35:51.9534845Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-20T09:35:51.9535557Z [DemoApi]       Content root path: /home/runner/work/ex-grid/ex-grid/hosts/api
+2026-12-20T09:35:51.9658690Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-20T09:35:51.9659230Z [DemoApi]       Generated 20000 trades in 0.1 s: 1.6 MB.
+2026-12-20T09:35:52.0435874Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-20T09:35:52.0437056Z [DemoApi]       Serving 20000 trades at version 6eaf5111-0 from /tmp/exgrid-demo-api/runs/trades-v1-20000.2978.6eaf5111.sqlite.
+2026-12-20T09:35:53.9072437Z 
+2026-12-20T09:35:53.9073198Z Running 99 tests using 1 worker
+2026-12-20T09:35:53.9073508Z 
+2026-12-20T09:36:03.3747018Z   ✓   1 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a Hair line on a cell's bottom edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (1.1s)
+2026-12-20T09:36:04.3346451Z   ✓   2 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a Hair line on a cell's right edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (947ms)
+2026-12-20T09:36:05.3039306Z   ✓   3 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a Thin line on a cell's bottom edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (965ms)
+2026-12-20T09:36:06.2305587Z   ✓   4 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a Thin line on a cell's right edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (918ms)
+2026-12-20T09:36:07.1680421Z   ✓   5 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a Medium line on a cell's bottom edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (920ms)
+2026-12-20T09:36:08.1156694Z   ✓   6 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a Medium line on a cell's right edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (924ms)
+2026-12-20T09:36:09.0662185Z   ✓   7 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a Thick line on a cell's bottom edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (943ms)
+2026-12-20T09:36:10.0372208Z   ✓   8 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a Thick line on a cell's right edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (958ms)
+2026-12-20T09:36:11.0528660Z   ✓   9 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a Double line on a cell's bottom edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (999ms)
+2026-12-20T09:36:11.9976828Z   ✓  10 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a Double line on a cell's right edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (939ms)
+2026-12-20T09:36:12.8816823Z   ✓  11 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a Dotted line on a cell's bottom edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (872ms)
+2026-12-20T09:36:13.8310294Z   ✓  12 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a Dotted line on a cell's right edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (945ms)
+2026-12-20T09:36:14.7450820Z   ✓  13 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a Dashed line on a cell's bottom edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (905ms)
+2026-12-20T09:36:15.6452106Z   ✓  14 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a Dashed line on a cell's right edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (895ms)
+2026-12-20T09:36:16.5644290Z   ✓  15 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a DashDot line on a cell's bottom edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (909ms)
+2026-12-20T09:36:17.4686555Z   ✓  16 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a DashDot line on a cell's right edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (887ms)
+2026-12-20T09:36:18.3316388Z   ✓  17 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a DashDotDot line on a cell's bottom edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (856ms)
+2026-12-20T09:36:19.2267709Z   ✓  18 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a DashDotDot line on a cell's right edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (891ms)
+2026-12-20T09:36:20.1624901Z   ✓  19 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a MediumDashed line on a cell's bottom edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (929ms)
+2026-12-20T09:36:21.0807182Z   ✓  20 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a MediumDashed line on a cell's right edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (901ms)
+2026-12-20T09:36:22.0139963Z   ✓  21 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a MediumDashDot line on a cell's bottom edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (917ms)
+2026-12-20T09:36:22.9955888Z   ✓  22 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a MediumDashDot line on a cell's right edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (966ms)
+2026-12-20T09:36:23.9306489Z   ✓  23 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a MediumDashDotDot line on a cell's bottom edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (923ms)
+2026-12-20T09:36:24.8773227Z   ✓  24 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a MediumDashDotDot line on a cell's right edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (933ms)
+2026-12-20T09:36:25.7630773Z   ✓  25 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a SlantedDashDot line on a cell's bottom edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (878ms)
+2026-12-20T09:36:26.6630215Z   ✓  26 [chrome-150] › appearance.spec.mjs:137:13 › DC-59: lines › DC-59: a SlantedDashDot line on a cell's right edge is drawn as Excel draws it, centred on the gridline (ADR-0050 item 15, case 9) @behaviour (885ms)
+2026-12-20T09:36:27.4617076Z   ✓  27 [chrome-150] › appearance.spec.mjs:175:5 › DC-59: lines › DC-59: a line lies above the Fill, and a thick one reaches one pixel into the filled cell below (ADR-0071, case 10) @behaviour (792ms)
+2026-12-20T09:36:28.5288155Z   ✓  28 [chrome-150] › appearance.spec.mjs:187:5 › DC-59: lines › DC-59: the Focus and the Selection are drawn above a line (ADR-0071, case 11) @behaviour (1.1s)
+2026-12-20T09:36:29.4845804Z   ✓  29 [chrome-150] › appearance.spec.mjs:242:1 › DC-58: a Split Fill paints fill above and left of the corner-to-corner diagonal and lowerRightFill below and right, each gridline at its edges in the half that meets it (ADR-0490) @behaviour (944ms)
+2026-12-20T09:36:30.5506290Z   ✓  30 [chrome-150] › chart-files.spec.mjs:58:1 › ADR-0282, CH-10, CH-12: one click saves the PNG, painted at the Device Pixel @behaviour (1.0s)
+2026-12-20T09:36:31.8017304Z   ✓  31 [chrome-150] › chart-files.spec.mjs:70:1 › ADR-0282, ADR-0274, CH-10: the 3D surface saves its drawing as it stands, as SVG and as PNG at the Device Pixel @behaviour (1.2s)
+2026-12-20T09:36:35.1237228Z   ✓  32 [chrome-150] › heading-mark.spec.mjs:76:5 › UX-21 (built-in Chrome): on the Sheet the Headings of the columns and rows several ranges hold carry a line of two Device Pixels on their edge toward the cells, in the outline's colour, and the Headings between them none (ADR-0008, 2026-10-13; R4) @behaviour (3.3s)
+2026-12-20T09:36:36.7129183Z   ✓  33 [chrome-150] › heading-mark.spec.mjs:273:1 › UX-21 at the display's scale: ExGrid's own header is marked in the Focus outline's colour, which a Theme recolours, and its own token wins (ADR-0008, 2026-10-13; ADR-0090) @behaviour (1.6s)
+2026-12-20T09:36:38.0486355Z   ✓  34 [chrome-150] › heading-mark.spec.mjs:448:5 › UX-21 D2 at the display's scale: a bare grid's four outline sides are two Device Pixels at the header (normal colours, ADR-0008/0090) @behaviour (1.3s)
+2026-12-20T09:36:39.3572529Z   ✓  35 [chrome-150] › heading-mark.spec.mjs:448:5 › UX-21 D2 at the display's scale: a bare grid's four outline sides are two Device Pixels at the header (forced colours, ADR-0008/0090) @behaviour (1.3s)
+2026-12-20T09:36:40.4257680Z   ✓  36 [chrome-150] › marks.spec.mjs:41:1 › after "mark all", rows scrolled to far away paint ticked (MK-6) @behaviour (1.1s)
+2026-12-20T09:36:41.4978485Z   ✓  37 [chrome-150] › part-c.spec.mjs:85:1 › SH-54/DC-59 (built-in Chrome): the outline is 2 Device Pixels of #217346 with a white line inside, the shade #C7C7C7, and a black line inside stays black (ADR-0071, case 11) @behaviour (1.0s)
+2026-12-20T09:36:42.5476492Z   ✓  38 [chrome-150] › part-c.spec.mjs:232:5 › SH-54/DC-59 (built-in Chrome): in a Pinned Column, the shade is #C7C7C7, a black line inside stays black, and the Focus is unshaded (ADR-0206, case 11) @behaviour (1.0s)
+2026-12-20T09:36:43.6127056Z   ✓  39 [chrome-150] › part-c.spec.mjs:232:5 › SH-54/DC-59 (built-in Chrome): across the pinned boundary, the shade is #C7C7C7, a black line inside stays black, and the Focus is unshaded (ADR-0206, case 11) @behaviour (1.1s)
+2026-12-20T09:36:45.4977472Z   ✓  40 [chrome-150] › part-c.spec.mjs:253:1 › DC-59: a Consumer's coloured --ex-selection-fill multiplies over a pinned Fill and a pinned line, in a Pinned Column and across the boundary (ADR-0206, ADR-0071) @behaviour (1.9s)
+2026-12-20T09:36:49.4670353Z   ✓  41 [chrome-150] › part-c.spec.mjs:332:1 › DC-59: with a pinned tint on screen and the page a third of a pixel across and down, the lines outside the range keep their exact Device Pixels (ADR-0206, the sub-pixel gate) @behaviour (4.0s)
+2026-12-20T09:36:51.1146542Z   ✓  42 [chrome-150] › part-c.spec.mjs:372:1 › DC-59: scrolling with column A selected, its shade stays on column A down and across, and never over the cells that pass beneath it (ADR-0206) @behaviour (1.6s)
+2026-12-20T09:36:52.1836319Z   ✓  43 [chrome-150] › part-c.spec.mjs:416:1 › DC-59: under forced colors no tint is painted over a pinned range, and its outline is (ADR-0206) @behaviour (1.1s)
+2026-12-20T09:36:53.2650021Z   ✓  44 [chrome-150] › part-c.spec.mjs:435:5 › DC-59/SH-39 (built-in Chrome, dark scheme): across the pinned boundary the shade is the same on both sides and a black line inside stays black, as in the light scheme (ADR-0206, ADR-0071) @behaviour (1.1s)
+2026-12-20T09:36:54.2486659Z   ✓  45 [chrome-150] › part-c.spec.mjs:455:1 › VZ-17/DC-59: a vertical gridline is one Device Pixel of #E0E0E0, and every column edge lies on a Device Pixel (ADR-0090) @behaviour (970ms)
+2026-12-20T09:36:55.4323763Z   ✓  46 [chrome-150] › scrollbar.spec.mjs:230:5 › the Focus is never behind a scrollbar (ADR-0012/0013) › with the platform's own scrollbars @behaviour (1.2s)
+2026-12-20T09:36:56.6127171Z   ✓  47 [chrome-150] › scrollbar.spec.mjs:240:5 › the Focus is never behind a scrollbar (ADR-0012/0013) › with scrollbars that occupy layout @behaviour (1.2s)
+2026-12-20T09:36:58.1496749Z   ✓  48 [chrome-150] › scrollbar.spec.mjs:266:5 › the Focus is never behind a scrollbar (ADR-0012/0013) › at every zoom level, after moving again @behaviour (1.5s)
+2026-12-20T09:36:59.3342885Z   -  49 [chrome-150] › scrollbar.spec.mjs:345:5 › on a Windows desktop at fractional display scaling (VZ-14) › the Focus stays readable with the OS doing the scaling @behaviour
+2026-12-20T09:37:00.7361999Z   ✓  50 [chrome-150] › selection-look.spec.mjs:317:1 › UX-19 at the display's scale: ExGrid's own Focus among several ranges is one Device Pixel inside its cell in the Focus outline's colour, and its own token recolours it (ADR-0008, 2026-10-12; ADR-0090) @behaviour (1.4s)
+2026-12-20T09:37:01.7640169Z   ✓  51 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a Hair line on a Sheet cell's bottom edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.0s)
+2026-12-20T09:37:02.8310123Z   ✓  52 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a Hair line on a Sheet cell's right edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.1s)
+2026-12-20T09:37:03.8846918Z   ✓  53 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a Thin line on a Sheet cell's bottom edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.0s)
+2026-12-20T09:37:04.9299815Z   ✓  54 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a Thin line on a Sheet cell's right edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.0s)
+2026-12-20T09:37:06.0117866Z   ✓  55 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a Medium line on a Sheet cell's bottom edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.1s)
+2026-12-20T09:37:07.1160314Z   ✓  56 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a Medium line on a Sheet cell's right edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.1s)
+2026-12-20T09:37:08.2105791Z   ✓  57 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a Thick line on a Sheet cell's bottom edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.1s)
+2026-12-20T09:37:09.3288873Z   ✓  58 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a Thick line on a Sheet cell's right edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.1s)
+2026-12-20T09:37:10.4455309Z   ✓  59 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a Double line on a Sheet cell's bottom edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.1s)
+2026-12-20T09:37:11.5310368Z   ✓  60 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a Double line on a Sheet cell's right edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.1s)
+2026-12-20T09:37:12.6132906Z   ✓  61 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a Dotted line on a Sheet cell's bottom edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.1s)
+2026-12-20T09:37:13.5966644Z   ✓  62 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a Dotted line on a Sheet cell's right edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (974ms)
+2026-12-20T09:37:14.6439836Z   ✓  63 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a Dashed line on a Sheet cell's bottom edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.0s)
+2026-12-20T09:37:15.6950479Z   ✓  64 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a Dashed line on a Sheet cell's right edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.0s)
+2026-12-20T09:37:16.7797346Z   ✓  65 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a DashDot line on a Sheet cell's bottom edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.1s)
+2026-12-20T09:37:17.9646589Z   ✓  66 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a DashDot line on a Sheet cell's right edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.2s)
+2026-12-20T09:37:19.1648209Z   ✓  67 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a DashDotDot line on a Sheet cell's bottom edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.2s)
+2026-12-20T09:37:20.1934832Z   ✓  68 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a DashDotDot line on a Sheet cell's right edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.0s)
+2026-12-20T09:37:21.2101275Z   ✓  69 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a MediumDashed line on a Sheet cell's bottom edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.0s)
+2026-12-20T09:37:22.2327400Z   ✓  70 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a MediumDashed line on a Sheet cell's right edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.0s)
+2026-12-20T09:37:23.3687059Z   ✓  71 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a MediumDashDot line on a Sheet cell's bottom edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.1s)
+2026-12-20T09:37:24.4616812Z   ✓  72 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a MediumDashDot line on a Sheet cell's right edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.1s)
+2026-12-20T09:37:25.5094925Z   ✓  73 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a MediumDashDotDot line on a Sheet cell's bottom edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.0s)
+2026-12-20T09:37:26.5427352Z   ✓  74 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a MediumDashDotDot line on a Sheet cell's right edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.0s)
+2026-12-20T09:37:27.5297572Z   ✓  75 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a SlantedDashDot line on a Sheet cell's bottom edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (974ms)
+2026-12-20T09:37:28.5807831Z   ✓  76 [chrome-150] › sheet-borders.spec.mjs:84:13 › DC-59: lines on the Sheet › DC-59/SH-46: a SlantedDashDot line on a Sheet cell's right edge is drawn as Excel draws it, centred on the gridline, at the run's scale (ADR-0071, case 9) @behaviour (1.0s)
+2026-12-20T09:37:32.2954296Z   ✓  77 [chrome-150] › sheet-borders.spec.mjs:95:5 › DC-59: lines on the Sheet › DC-59: the lines stay on the device pixels wherever the page puts the Sheet, a third of a pixel across and down (ADR-0071, case 9) @behaviour (3.7s)
+2026-12-20T09:37:33.1316959Z   ✓  78 [chrome-150] › sheet-borders.spec.mjs:111:5 › DC-59: lines on the Sheet › DC-59: rows keep their one height where Excel raises them for a medium or a thick line (ADR-0071, ADR-0013, cases 8 and 9) @behaviour (825ms)
+2026-12-20T09:37:34.2977502Z   ✓  79 [chrome-150] › sheet-borders.spec.mjs:158:5 › SH-46: Fills and lines beside Excel's › SH-46/DC-59: between two filled cells one above the other the gridline is the lower cell's Fill, and each Fill still covers its other gridlines (ADR-0071, the fourteenth run's case 16) @behaviour (1.2s)
+2026-12-20T09:37:35.1506863Z   ✓  80 [chrome-150] › sheet-borders.spec.mjs:191:5 › SH-46: Fills and lines beside Excel's › SH-46/DC-59: between two filled cells side by side the gridline is the right cell's Fill (ADR-0071, read from the fourteenth run's case 16) @behaviour (835ms)
+2026-12-20T09:37:35.9933621Z   ✓  81 [chrome-150] › sheet-borders.spec.mjs:199:5 › SH-46: Fills and lines beside Excel's › SH-46/DC-59: a double line's middle pixel is the Fill its gridline would show — dark, the Fill, dark (ADR-0071, the fourteenth run's case 17) @behaviour (832ms)
+2026-12-20T09:37:36.9626184Z   ✓  82 [chrome-150] › sheet-borders.spec.mjs:209:5 › SH-46: Fills and lines beside Excel's › SH-46/DC-59: a double line between Fills shows the lower or right cell's in its middle, else the upper or left cell's (ADR-0071, read from the fourteenth run's cases 16 and 17) @behaviour (961ms)
+2026-12-20T09:37:37.9287254Z   ✓  83 [chrome-150] › sheet-borders.spec.mjs:228:5 › SH-46: Fills and lines beside Excel's › SH-46/DC-59: medium dashed is 9 on and 3 off, and dashed 3 on and 1 off, in device pixels at the run's scale (ADR-0071, the fourteenth run's case 18) @behaviour (955ms)
+2026-12-20T09:37:38.7955470Z   ✓  84 [chrome-150] › sheet-borders.spec.mjs:241:5 › SH-46: Fills and lines beside Excel's › SH-46/DC-59: a thick line lies above the Fill below it, a pixel into the filled cell (ADR-0071, case 10) @behaviour (858ms)
+2026-12-20T09:37:41.8140909Z   ✓  85 [chrome-150] › sheet-paper.spec.mjs:209:5 › UX-19/SH-39 (built-in Chrome): on the Paper the Focus among several ranges is one Device Pixel inside its cell in the Focus outline's colour, beside the Headings, a Pinned Column and the header and in the open, in either scheme (ADR-0008, 2026-10-12; ADR-0071) @behaviour (3.0s)
+2026-12-20T09:37:43.3266723Z   ✓  86 [chrome-150] › sheet-paper.spec.mjs:269:1 › UX-19/SH-54 (built-in Chrome): R4's three selections on the Paper: the active cell's border, the white line outside it and what lies past its gridline (ADR-0008, 2026-10-12; ADR-0071) @behaviour (1.5s)
+2026-12-20T09:37:44.7400700Z   ✓  87 [chrome-150] › sheet-paper.spec.mjs:339:1 › UX-19/SH-54 (built-in Chrome): run 18a's D4 filled yellow among several ranges: the border, a white line outside it on the top and the left, the Fill on the right and the bottom, and no outline round the Cell Editor until the keyboard leaves (ADR-0008, run 18a; ADR-0018 section 6, ED-27; ADR-0071) @behaviour (1.4s)
+2026-12-20T09:37:47.1856999Z   ✓  88 [chrome-150] › sheet-paper.spec.mjs:714:5 › SH-41/VZ-19 (built-in Chrome): a bold number shown a hundredth over the bold edge is painted whole, wherever its column's edges fall on Device Pixels (ADR-0071, ADR-0016, ADR-0090) @behaviour (2.4s)
+2026-12-20T09:37:48.7445059Z   ✓  89 [chrome-150] › sheet-vs-excel.spec.mjs:168:1 › item 3: a column letter selects the column, Shift+click extends, the Focus on the top visible row (ADR-0050 §1, ADR-0052, ticket 06) @behaviour (1.5s)
+2026-12-20T09:37:50.2835944Z   ✓  90 [chrome-150] › sheet-vs-excel.spec.mjs:204:1 › item 5: the corner selects every cell, the Focus on the top-left visible cell (ADR-0050 §1, ADR-0052, ticket 06) @behaviour (1.5s)
+2026-12-20T09:37:51.8311848Z   ✓  91 [chrome-150] › sheet-vs-excel.spec.mjs:320:1 › active cell, cases 7 and 8: Ctrl+. walks the corners, Ctrl+Backspace scrolls back to the Focus, Shift+Backspace collapses (ADR-0052) @behaviour (1.5s)
+2026-12-20T09:37:52.9486941Z   ✓  92 [chrome-150] › sheet-vs-excel.spec.mjs:616:1 › fourth run, active cell item 3: one value of plain text over a range goes into its top-left alone, and the Selection collapses to it (ADR-0014, amended 2026-09-29) @behaviour (1.1s)
+2026-12-20T09:37:56.4036942Z   ✓  93 [chrome-150] › sheet.spec.mjs:52:1 › SH-18/DC-7: Ctrl+arrow stops at the end of each block, Ctrl+Shift+arrow extends to it @behaviour (3.4s)
+2026-12-20T09:37:58.8838633Z   ✓  94 [chrome-150] › sheet.spec.mjs:77:1 › SH-18/DC-2/DC-3: a column heading, a Row Heading and the corner select, and nothing sorts @behaviour (2.5s)
+2026-12-20T09:38:01.4009049Z   ✓  95 [chrome-150] › sheet.spec.mjs:784:1 › SH-2: the Focus reaches XFD1048576 and the DOM does not grow with the extent @behaviour (2.5s)
+2026-12-20T09:38:02.5232843Z   ✓  96 [chrome-150] › virtualisation.spec.mjs:39:1 › the far corner is reachable and painted at 10⁶ rows (BIG-1) @behaviour (1.1s)
+2026-12-20T09:38:03.8406333Z   ✓  97 [chrome-150] › virtualisation.spec.mjs:154:1 › the spacer is laid out as declared under the Layout Ceiling, and the last row ends flush (VZ-15) @behaviour (1.3s)
+2026-12-20T09:38:05.4928356Z   ✓  98 [chrome-150] › virtualisation.spec.mjs:228:1 › the first and the last row paint their own data, there and back again (BIG-5) @behaviour (1.6s)
+2026-12-20T09:38:06.9719906Z   ✓  99 [chrome-150] › virtualisation.spec.mjs:261:1 › a scroll to the end made as the grid becomes ready is not undone by the Layout Ceiling (BIG-5, ADR-0053) @behaviour (1.5s)
+2026-12-20T09:38:07.1566484Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-20T09:38:07.1567014Z [DemoApi]       Application is shutting down...
+2026-12-20T09:38:07.1841905Z 
+2026-12-20T09:38:07.1847620Z   1 skipped
+2026-12-20T09:38:07.1847906Z   98 passed (2.3m)
+2026-12-20T09:38:07.2228769Z ##[group]Run actions/upload-artifact@v7
+2026-12-20T09:38:07.2228941Z with:
+2026-12-20T09:38:07.2229074Z   name: layer3-records-react-chrome-150
+2026-12-20T09:38:07.2229263Z   path: verification/
+tests/browser/test-results/
+
+2026-12-20T09:38:07.2229443Z   if-no-files-found: ignore
+2026-12-20T09:38:07.2229583Z   retention-days: 30
+2026-12-20T09:38:07.2229727Z   compression-level: 6
+2026-12-20T09:38:07.2229857Z   overwrite: false
+2026-12-20T09:38:07.2229984Z   include-hidden-files: false
+2026-12-20T09:38:07.2230122Z   archive: true
+2026-12-20T09:38:07.2230240Z env:
+2026-12-20T09:38:07.2230357Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-20T09:38:07.2230498Z   DOTNET_NOLOGO: 1
+2026-12-20T09:38:07.2230617Z   LONG_RUN: true
+2026-12-20T09:38:07.2230742Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-20T09:38:07.2230891Z ##[endgroup]
+2026-12-20T09:38:08.0654404Z Multiple search paths detected. Calculating the least common ancestor of all paths
+2026-12-20T09:38:08.0656776Z The least common ancestor is /home/runner/work/ex-grid/ex-grid. This will be the root directory of the artifact
+2026-12-20T09:38:08.0657390Z With the provided path, there will be 12138 files uploaded
+2026-12-20T09:38:08.0661058Z Artifact name is valid!
+2026-12-20T09:38:08.0661425Z Root directory input is valid!
+2026-12-20T09:38:08.3715868Z Uploading artifact: layer3-records-react-chrome-150.zip
+2026-12-20T09:38:08.3740643Z Beginning upload of artifact content to blob storage
+2026-12-20T09:38:09.3880326Z Uploaded bytes 8388608
+2026-12-20T09:38:09.5980590Z Uploaded bytes 16777216
+2026-12-20T09:38:09.6011583Z Uploaded bytes 25165824
+2026-12-20T09:38:09.8315722Z Uploaded bytes 33554432
+2026-12-20T09:38:10.1558028Z Uploaded bytes 41943040
+2026-12-20T09:38:10.5888545Z Uploaded bytes 50331648
+2026-12-20T09:38:10.8586047Z Uploaded bytes 58720256
+2026-12-20T09:38:11.2094657Z Uploaded bytes 67108864
+2026-12-20T09:38:11.6167470Z Uploaded bytes 75497472
+2026-12-20T09:38:11.8492347Z Uploaded bytes 83886080
+2026-12-20T09:38:12.1580675Z Uploaded bytes 92274688
+2026-12-20T09:38:12.4140367Z Uploaded bytes 100663296
+2026-12-20T09:38:12.9405764Z Uploaded bytes 109051904
+2026-12-20T09:38:13.2860915Z Uploaded bytes 117440512
+2026-12-20T09:38:13.6475771Z Uploaded bytes 125829120
+2026-12-20T09:38:14.1621650Z Uploaded bytes 134217728
+2026-12-20T09:38:14.4861473Z Uploaded bytes 142606336
+2026-12-20T09:38:14.7946949Z Uploaded bytes 150994944
+2026-12-20T09:38:15.1263741Z Uploaded bytes 159383552
+2026-12-20T09:38:15.7588167Z Uploaded bytes 167772160
+2026-12-20T09:38:15.9990448Z Uploaded bytes 176160768
+2026-12-20T09:38:16.2825321Z Uploaded bytes 184549376
+2026-12-20T09:38:16.5789685Z Uploaded bytes 192937984
+2026-12-20T09:38:16.9045747Z Uploaded bytes 201326592
+2026-12-20T09:38:17.0958830Z Uploaded bytes 209715200
+2026-12-20T09:38:17.4834210Z Uploaded bytes 218103808
+2026-12-20T09:38:17.7387742Z Uploaded bytes 226492416
+2026-12-20T09:38:17.9997204Z Uploaded bytes 234881024
+2026-12-20T09:38:18.4667023Z Uploaded bytes 243269632
+2026-12-20T09:38:19.1055135Z Uploaded bytes 251658240
+2026-12-20T09:38:19.9551335Z Uploaded bytes 260046848
+2026-12-20T09:38:20.0102853Z Uploaded bytes 261048980
+2026-12-20T09:38:20.0441546Z Finished uploading artifact content to blob storage!
+2026-12-20T09:38:20.0443931Z SHA256 digest of uploaded artifact is 4f36564300bb279e77e5be56ea72715da193ba9a5844e9a523e55c9a62a277d4
+2026-12-20T09:38:20.0445293Z Finalizing artifact upload
+2026-12-20T09:38:20.4499467Z Artifact layer3-records-react-chrome-150 successfully finalized. Artifact ID 17358537912
+2026-12-20T09:38:20.4500358Z Artifact layer3-records-react-chrome-150 has been successfully uploaded! Final size is 261048980 bytes. Artifact ID is 17358537912
+2026-12-20T09:38:20.4503985Z Artifact download URL: https://github.com/exgrid/ex-grid/actions/runs/50607913476/artifacts/17358537912
+2026-12-20T09:38:20.5026656Z Post job cleanup.
+2026-12-20T09:38:20.5028966Z ##[start-action display=Run actions/setup-node@v7;id=__2c6d9930-bccc-43b4-a9e1-95d47ec83378.__actions_setup-node]
+2026-12-20T09:38:20.5111761Z Post job cleanup.
+2026-12-20T09:38:20.6374683Z Cache hit occurred on the primary key node-cache-Linux-x64-npm-8c091275df30b15c6070a041349ca5baf7250bf4c6212e17f9c3809969402828, not saving cache.
+2026-12-20T09:38:20.6439655Z ##[end-action id=__2c6d9930-bccc-43b4-a9e1-95d47ec83378.__actions_setup-node;outcome=success;conclusion=success;duration_ms=140]
+2026-12-20T09:38:20.6485252Z Post job cleanup.
+2026-12-20T09:38:20.7122016Z [command]/usr/bin/git version
+2026-12-20T09:38:20.7188351Z git version 2.56.1
+2026-12-20T09:38:20.7209602Z Temporarily overriding HOME='/home/runner/work/_temp/0eab36b1-3245-426d-9e81-77db99ffe83a' before making global git config changes
+2026-12-20T09:38:20.7210558Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-20T09:38:20.7211251Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/ex-grid/ex-grid
+2026-12-20T09:38:20.7254569Z Removing SSH command configuration
+2026-12-20T09:38:20.7259920Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-20T09:38:20.7316620Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-20T09:38:20.7657188Z Removing HTTP extra header
+2026-12-20T09:38:20.7663725Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-20T09:38:20.7744235Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-20T09:38:20.8001546Z Removing includeIf entries pointing to credentials config files
+2026-12-20T09:38:20.8008146Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-20T09:38:20.8041077Z includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git.path
+2026-12-20T09:38:20.8041636Z includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git/worktrees/*.path
+2026-12-20T09:38:20.8042084Z includeif.gitdir:/github/workspace/.git.path
+2026-12-20T09:38:20.8042505Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-20T09:38:20.8048336Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git.path
+2026-12-20T09:38:20.8079032Z /home/runner/work/_temp/git-credentials-caf0f9cc-6b6d-4f14-84f4-fd005896039b.config
+2026-12-20T09:38:20.8086341Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-caf0f9cc\-6b6d\-4f14\-84f4\-fd005896039b\.config
+2026-12-20T09:38:20.8129182Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git/worktrees/*.path
+2026-12-20T09:38:20.8164359Z /home/runner/work/_temp/git-credentials-caf0f9cc-6b6d-4f14-84f4-fd005896039b.config
+2026-12-20T09:38:20.8170821Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-caf0f9cc\-6b6d\-4f14\-84f4\-fd005896039b\.config
+2026-12-20T09:38:20.8209890Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+2026-12-20T09:38:20.8240807Z /github/runner_temp/git-credentials-caf0f9cc-6b6d-4f14-84f4-fd005896039b.config
+2026-12-20T09:38:20.8245516Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-caf0f9cc\-6b6d\-4f14\-84f4\-fd005896039b\.config
+2026-12-20T09:38:20.8320111Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-20T09:38:20.8349727Z /github/runner_temp/git-credentials-caf0f9cc-6b6d-4f14-84f4-fd005896039b.config
+2026-12-20T09:38:20.8356075Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-caf0f9cc\-6b6d\-4f14\-84f4\-fd005896039b\.config
+2026-12-20T09:38:20.8394977Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-20T09:38:20.8603948Z Removing credentials config '/home/runner/work/_temp/git-credentials-caf0f9cc-6b6d-4f14-84f4-fd005896039b.config'
+2026-12-20T09:38:20.8725812Z Cleaning up orphan processes
