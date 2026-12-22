@@ -147,3 +147,58 @@ describe('a bound Board\'s Diff (ADR-0340 Q7)', () => {
         expect(blotter.columns.map(column => column.name)).toEqual(['pnl']);
     });
 });
+
+describe('a Diff laid over a Board sent again (ADR-0722)', () => {
+    // The Board sent again: its grid sorted, reordered, widened and unpinned anew, its pivot laid out anew, its chart's
+    // axis titled anew.
+    const anew: BoardReading = readBoard(`{"version": 1,
+      "inputs": {"trades": {"columns": [{"name": "id", "type": "text"}, {"name": "desk", "type": "text"},
+                                        {"name": "pnl", "type": "decimal"}, {"name": "day", "type": "date"}]}},
+      "views": [
+        {"id": "blotter", "grid": {"data": "trades", "sorts": [{"column": "desk", "direction": "Ascending"}],
+          "columns": [{"column": "pnl", "format": "#,##0", "width": 120}, {"column": "id"}, {"column": "desk"}]}},
+        {"id": "byDesk", "pivot": {"data": "trades", "layout": {"version": 1, "columns": [{"field": "desk"}], "values": [{"field": "pnl", "aggregation": "sum"}]}}},
+        {"id": "curve", "chart": {"version": 1, "axis": {"values": "dates", "title": "Day"}, "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "trades", "x": "day", "y": "pnl"}]}}],
+      "layout": [{"views": ["blotter", "byDesk"]}, {"views": ["curve"]}]}`);
+
+    it('ADR-0722: keeps every change of the user\'s where the Board sent again sets nothing anew', () => {
+        const diff = changed().diff;
+        // The same Board, its P&L given a header and a tone: nothing the user changed.
+        const toned = readBoard(`{"version": 1,
+          "inputs": {"trades": {"columns": [{"name": "id", "type": "text"}, {"name": "desk", "type": "text"},
+                                            {"name": "pnl", "type": "decimal"}, {"name": "day", "type": "date"}]}},
+          "views": [${grid.replace('"format": "#,##0"', '"header": "P&L", "format": "#,##0", "tone": "sign"')}, ${pivot}, ${chart}],
+          "layout": [{"views": ["blotter", "byDesk"]}, {"views": ["curve"]}]}`);
+        const again = bindBoard(toned, data(), { diff, drawn: board });
+        expect(again.dropped).toEqual([]);
+        expect(again.diff.sameAs(diff)).toBe(true);
+    });
+
+    it('ADR-0722: drops each change of the user\'s that the Board sets anew, by its path, and keeps the rest', () => {
+        const again = bindBoard(anew, data(), { diff: changed().diff, drawn: board });
+
+        expect(again.dropped).toEqual([
+            'views.blotter.grid.sorts: the Board sorts this grid anew.',
+            'views.byDesk.pivot.layout: the Board lays this pivot out anew.',
+            "views.curve.chart.axis: the Board sets this chart's axis anew, so the range and the scale the user chose are dropped.",
+        ]);
+        const blotter = view(again, 'blotter', 'grid');
+        // The Board's order and width; the user's hidden column and their pin of pnl, which the Board did not set anew.
+        expect(blotter.columns.map(column => column.name)).toEqual(['pnl', 'id']);
+        expect(blotter.hidden).toEqual(['desk']);
+        expect(blotter.source.snapshot().sorts).toEqual([{ column: 'desk', direction: 'ascending' }]);
+        expect(view(again, 'byDesk', 'pivot').layout.columns.map(field => field.field)).toEqual(['desk']);
+        const curve = view(again, 'curve', 'chart');
+        expect(curve.range).toBeUndefined();
+        expect(curve.hiddenSeries).toEqual(['pnl']);
+    });
+
+    it('ADR-0722: says nothing of a part the user left as the Board drew it, which the Board then set anew', () => {
+        const bound = bindBoard(board, data());
+        view(bound, 'curve', 'chart').changeVisibility('pnl', true);
+        const again = bindBoard(anew, data(), { diff: bound.diff, drawn: board });
+
+        expect(again.dropped).toEqual([]);
+        expect(view(again, 'curve', 'chart').hiddenSeries).toEqual(['pnl']);
+    });
+});

@@ -3,6 +3,7 @@
 // the reason, in the words C# uses. And a Chart Spec as a Board of one view, as draw_chart draws it while an AI
 // composes. A host in TypeScript answers the model as a .NET host does (ADR-0370 section 3).
 
+import { sameGridFilter } from '@ex-grid/core';
 import { buildScene, chartSummary, ChartRefusedError, ChartSpecRefusedError, readChartSpec, type ChartScene } from '@ex-grid/chart';
 import {
     BoardRefusedError, decimalAdd, decimalCanonical, decimalText, decimalZero, isJsonArray, isJsonObject, jsonDoubleText, jsonMember, jsonMemberNames,
@@ -10,6 +11,7 @@ import {
     type SnapshotDecimal,
 } from '@ex-grid/data';
 import { aggregationTitle } from '@ex-grid/pivot-engine';
+import { sameSorts } from './board-diff';
 import { bindBoard, type BindBoardOptions, type BoundBoard, type BoundView } from './bound-board';
 import { boardInput, boardVersion, readBoard, type BoardReading } from './board-spec';
 import { declarationOf, surfaceRefusal } from './chart-view';
@@ -110,12 +112,21 @@ export function boardOfChart(chartSpec: string, tables: (handle: string) => Data
  * handle the host does not know), its grids' text written in `locale`. Anything thrown but a refusal is thrown on.
  * The counterpart of C#'s `BoardSpec.Answer`.
  */
-export function answerBoardSpec(json: string, tables: (handle: string) => Snapshot | undefined, options: Pick<BindBoardOptions, 'locale'> = {}): BoardSpecAnswer {
+export function answerBoardSpec(
+    json: string, tables: (handle: string) => Snapshot | undefined, options: Pick<BindBoardOptions, 'locale' | 'diff' | 'drawn'> = {},
+): BoardSpecAnswer {
     try {
-        const { board, data, byValue } = readCall(json, tables);
+        const { board, data, byValue, reset } = readCall(json, tables);
+        const { locale, diff, drawn } = options;
+        // The views the call resets lose the user's changes before anything is laid (ADR-0722); a view with none to
+        // lose is not said.
+        const resetting = diff === undefined ? [] : reset.filter(id => diff.grids.has(id) || diff.pivots.has(id) || diff.charts.has(id));
+        const laid = diff?.without(reset);
         let bound: BoundBoard;
         try {
-            bound = bindBoard(board, data, options);
+            bound = bindBoard(board, data, {
+                ...(locale === undefined ? {} : { locale }), ...(laid === undefined ? {} : { diff: laid }), ...(drawn === undefined ? {} : { drawn }),
+            });
         } catch (error) {
             if (!(error instanceof BoardRefusedError)) throw error;
             // A table whose shape is not its input's is said of the binding the AI wrote; anything else the binding
@@ -124,7 +135,8 @@ export function answerBoardSpec(json: string, tables: (handle: string) => Snapsh
             if (boardInput(board, input) !== undefined) throw new BoardRefusedError(`data.${input}`, error.message, { cause: error });
             throw new BoardRefusedError(error.path === '' ? 'board' : `board.${error.path}`, error.message, { cause: error });
         }
-        return { accepted: true, text: sayCall(sayBoard(bound), data, byValue), board, bound };
+        const reverted = resetting.length === 0 ? '' : ` The user's changes to ${and(resetting)} are dropped, as the call asks.`;
+        return { accepted: true, text: sayCall(sayBoard(bound), data, byValue) + reverted, board, bound };
     } catch (error) { // oxlint-disable-line ex-grid/no-catch -- ADR-0340: a refused Board is the tool's answer, said to the AI; anything else is rethrown
         if (!(error instanceof BoardRefusedError)) throw error;
         return { accepted: false, text: error.path === '' ? error.message : `${error.path}: ${error.message}`, board: undefined, bound: undefined };
@@ -136,6 +148,8 @@ interface CallRead {
     readonly data: Readonly<Record<string, Snapshot>>;
     /** The inputs the call bound by value, in the order it wrote them (ADR-0720). */
     readonly byValue: readonly string[];
+    /** The views whose user changes the call drops (ADR-0722), in the order it wrote them. */
+    readonly reset: readonly string[];
 }
 
 function readCall(json: string, tables: (handle: string) => Snapshot | undefined): CallRead {
@@ -147,7 +161,7 @@ function readCall(json: string, tables: (handle: string) => Snapshot | undefined
         throw new BoardRefusedError('', `The call is not JSON: ${error.message}`, { cause: error });
     }
     if (!isJsonObject(root)) throw new BoardRefusedError('', "The call is a JSON object of 'board' and 'data'.");
-    members(root, ['board', 'data'], '', 'The call');
+    members(root, ['board', 'data', 'reset'], '', 'The call');
     const boardValue = jsonMember(root, 'board');
     if (boardValue === undefined) throw new BoardRefusedError('board', "The call holds the Board in 'board'.");
     let board: BoardReading;
@@ -181,7 +195,21 @@ function readCall(json: string, tables: (handle: string) => Snapshot | undefined
     for (const input of board.inputs) {
         if (!data.has(input.name)) throw new BoardRefusedError('data', `Input '${input.name}' is bound to no Data Handle and to no rows.`);
     }
-    return { board, data: Object.fromEntries(data), byValue };
+    return { board, data: Object.fromEntries(data), byValue, reset: resetOf(jsonMember(root, 'reset'), board) };
+}
+
+// The views a call's `reset` names (ADR-0722): each one of the Board's, named once.
+function resetOf(node: JsonValue | undefined, board: BoardReading): readonly string[] {
+    if (node === undefined) return [];
+    if (!isJsonArray(node)) throw new BoardRefusedError('reset', "'reset' is a list of the ids of the views whose changes by the user are dropped.");
+    const ids: string[] = [];
+    node.forEach((id, i) => {
+        if (typeof id !== 'string') throw new BoardRefusedError(`reset[${String(i)}]`, 'A view to reset is named by its id, a string.');
+        if (!board.views.some(view => view.id === id)) throw new BoardRefusedError(`reset[${String(i)}]`, `The Board has no view '${id}'.`);
+        if (ids.includes(id)) throw new BoardRefusedError(`reset[${String(i)}]`, `View '${id}' is named twice.`);
+        ids.push(id);
+    });
+    return ids;
 }
 
 /**
@@ -288,7 +316,50 @@ export function sayBoard(bound: BoundBoard): string {
     for (const link of reading.links) text += ` A selection in ${link.from} narrows ${and(link.to)} on ${and(link.on)}.`;
     for (const output of reading.outputs) text += ` "${output.confirm}" hands on ${and(output.on)} of the rows selected in ${output.from}, as output ${output.name}.`;
     if (reading.links.length === 0 && reading.outputs.length === 0) text += ' No view narrows another, and nothing is handed on.';
+    // What the user changed and the Board keeps, then what it dropped (ADR-0722): the AI describes the Board the user
+    // is looking at, not the one it wrote.
+    const kept = cells.flatMap(cell => { const said = sayKept(bound, bound.view(cell.view)); return said === undefined ? [] : [said]; });
+    if (kept.length > 0) text += ` Kept of the user's changes: ${kept.join('; ')}.`;
+    if (bound.dropped.length > 0) text += ` Dropped of the user's changes: ${bound.dropped.join(' ')}`;
     return text;
+}
+
+// What of the user's change to `view` the Board keeps, in what changes a figure the user reads: a grid's sort, filter
+// and hidden columns, a pivot's layout, a chart's hidden series, range and scale. Undefined where there is none.
+function sayKept(bound: BoundBoard, view: BoundView): string | undefined {
+    const { id } = view.view;
+    const diff = bound.diff;
+    switch (view.kind) {
+        case 'grid': {
+            const change = diff.grids.get(id);
+            if (change === undefined) return undefined;
+            const spec = view.view.grid;
+            const header = (name: string) => defined(spec.columns.find(column => column.column === name), `column '${name}'`).header;
+            const parts: string[] = [];
+            const { sorts, filter } = change.viewState;
+            if (!sameSorts(sorts, spec.viewState.sorts)) {
+                parts.push(sorts.length === 0 ? 'unsorted' : `sorted by ${sorts.map(sort => `${header(sort.column)} ${sort.direction}`).join(', then ')}`);
+            }
+            if (!sameGridFilter(filter, spec.viewState.filter)) {
+                parts.push(filter === undefined ? 'unfiltered' : `filtered on ${and(Object.keys(filter.columns).map(header))}`);
+            }
+            if (change.hidden.length > 0) parts.push(`hiding ${and(change.hidden.map(header))}`);
+            return parts.length === 0 ? undefined : `${id} ${and(parts)}`;
+        }
+        case 'pivot':
+            return diff.pivots.has(id) ? `${id} laid out by the user` : undefined;
+        case 'chart': {
+            const change = diff.charts.get(id);
+            if (change === undefined) return undefined;
+            const parts: string[] = [];
+            if (change.hiddenSeries.length > 0) parts.push(`hiding series ${and(change.hiddenSeries)}`);
+            if (change.range !== undefined) parts.push('narrowed to a range');
+            if (change.scale !== undefined) parts.push(`on a ${change.scale} axis`);
+            return parts.length === 0 ? undefined : `${id} ${and(parts)}`;
+        }
+        default:
+            return unreachable(view);
+    }
 }
 
 function sayView(view: BoundView): string {
@@ -351,7 +422,8 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
         + 'returned, which costs no tokens whatever the data\'s size; only a small table you made yourself is written as its '
         + 'rows, each an array of its values in the declared order. The Board, not the data, is what is saved and run again '
         + 'without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the '
-        + 'Board said in words, to check against what was meant.',
+        + 'Board said in words, to check against what was meant. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, '
+        + 'and the answer says what was kept and dropped; name views in \'reset\' to drop the user\'s changes on them.',
     inputSchema: String.raw`{
   "type": "object",
   "required": ["board", "data"],
@@ -429,6 +501,10 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
     "data": {
       "type": "object", "description": "Each input by name: the Data Handle it is bound to now, or its rows.",
       "additionalProperties": { "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "array" } }] }
+    },
+    "reset": {
+      "type": "array", "items": { "type": "string" },
+      "description": "Views, by id, whose changes by the user are dropped as the Board is drawn again: to show again what the user hid, or undo their sort."
     }
   }
 }`,

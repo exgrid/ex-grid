@@ -11,7 +11,7 @@ namespace ExBoard;
 
 /// <summary>
 /// A Board with every input bound to its data (ADR-0341): each input's shape checked against its
-/// declaration, and each view made what it draws. Built by <see cref="Bind"/>; drawn by the
+/// declaration, and each view made what it draws. Built by <see cref="Bind(BoardReading, IReadOnlyDictionary{string, Snapshot}, CultureInfo?, BoardDiff?)"/>; drawn by the
 /// <c>ExBoard</c> component.
 /// </summary>
 public sealed class BoundBoard
@@ -29,7 +29,7 @@ public sealed class BoundBoard
         Dropped = dropped;
     }
 
-    /// <summary>What of the Diff laid over at <see cref="Bind"/> no longer fit the Board, one sentence
+    /// <summary>What of the Diff laid over at <see cref="Bind(BoardReading, IReadOnlyDictionary{string, Snapshot}, CultureInfo?, BoardDiff?)"/> no longer fit the Board, one sentence
     /// per part naming its path (<see cref="BoardDiff.FitTo"/>); empty when everything applied.</summary>
     public IReadOnlyList<string> Dropped { get; }
 
@@ -433,11 +433,28 @@ public sealed class BoundBoard
     /// still fits applies, and what does not is dropped and named in <see cref="Dropped"/>.</param>
     /// <exception cref="BoardRefusedException">An input or a view is refused.</exception>
     public static BoundBoard Bind(BoardReading board, IReadOnlyDictionary<string, Snapshot> data, CultureInfo? culture = null, BoardDiff? diff = null)
+        => Bind(board, data, culture, diff, drawn: null);
+
+    /// <summary>
+    /// Binds <paramref name="board"/> as <see cref="Bind(BoardReading, IReadOnlyDictionary{string, Snapshot}, CultureInfo?, BoardDiff?)"/>
+    /// does, laying over it a Diff made on another Board, <paramref name="drawn"/> (ADR-0722): each part
+    /// <paramref name="board"/> sets differently from <paramref name="drawn"/> drops the user's change to it
+    /// (<see cref="BoardDiff.Since"/>), named in <see cref="Dropped"/>.
+    /// </summary>
+    /// <param name="board">The Board.</param>
+    /// <param name="data">The Snapshot for each input, by the input's name.</param>
+    /// <param name="culture">The culture a grid's text is written in; the invariant culture when null.</param>
+    /// <param name="diff">What the user changed, made on <paramref name="drawn"/>.</param>
+    /// <param name="drawn">The Board <paramref name="diff"/> was made on; null, or <paramref name="board"/> itself, for
+    /// a Diff made on the Board bound.</param>
+    /// <exception cref="BoardRefusedException">An input or a view is refused.</exception>
+    public static BoundBoard Bind(BoardReading board, IReadOnlyDictionary<string, Snapshot> data, CultureInfo? culture, BoardDiff? diff, BoardReading? drawn)
     {
         ArgumentNullException.ThrowIfNull(board);
         ArgumentNullException.ThrowIfNull(data);
         var held = new Dictionary<string, BoardSource>(StringComparer.Ordinal);
-        return Make(board, BindData(board, data, held), held, culture, diff);
+        BoardDiffReading? since = drawn is null || ReferenceEquals(drawn, board) || diff is null ? null : diff.Since(drawn, board);
+        return Make(board, BindData(board, data, held), held, culture, since?.Diff ?? diff, since?.Dropped);
     }
 
     /// <summary>
@@ -590,7 +607,8 @@ public sealed class BoundBoard
         return bound;
     }
 
-    private static BoundBoard Make(BoardReading board, Dictionary<string, Snapshot> bound, Dictionary<string, BoardSource> held, CultureInfo? culture, BoardDiff? diff)
+    private static BoundBoard Make(BoardReading board, Dictionary<string, Snapshot> bound, Dictionary<string, BoardSource> held, CultureInfo? culture, BoardDiff? diff,
+        IReadOnlyList<string>? droppedSince = null)
     {
         var inputs = board.Inputs.ToDictionary(i => i.Name, StringComparer.Ordinal);
         var views = new List<BoundView>();
@@ -637,7 +655,7 @@ public sealed class BoundBoard
                     break;
             }
         }
-        var made = new BoundBoard(board, bound, held, views, fitted.Dropped);
+        var made = new BoundBoard(board, bound, held, views, droppedSince is null ? fitted.Dropped : [.. droppedSince, .. fitted.Dropped]);
         foreach (var chart in views.OfType<BoundChartView>().Where(c => c.Thinned))
             chart.Ask = () => made.AskAsync(chart, default);
         return made;

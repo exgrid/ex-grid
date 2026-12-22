@@ -1,6 +1,6 @@
 # A Board's grid tones a number column by its sign
 
-*Decided 2026-12-22, inside the work the user asked for in [ADR-0720](0720-an-ai-hands-a-board-its-data-by-name-or-by-value-when-it-wrote-the-data-itself.md): an AI that shows
+*Decided 2026-12-22, inside the work the user asked for in [ADR-0720](0720-an-ai-hands-a-board-its-data-by-value-or-by-name.md): an AI that shows
 data in the family answers a request such as "show the losses in red" by writing the Board, with no code. A grid
 built in code already says this with a tone rule
 ([ADR-0006](0006-grid-owns-a-generic-cell-state-vocabulary.md)), a delegate an AI cannot write in JSON; a Board's grid

@@ -151,6 +151,8 @@ export class BoardDrawing {
     // The inline style the Board writes on its root, and what the root held there before.
     readonly #ownStyle: Readonly<Record<'display' | 'flexDirection' | 'gap', string>>;
     #raised: BoardDiff | undefined;
+    // The Board last bound, on which the user's changes kept are made, through a refusal between too (ADR-0722).
+    #drawn: BoardReading | undefined;
     #mounted: Mounted[] = [];
     #unsubscribe: (() => void)[] = [];
     // Set while a binding is under way, and left set by one that threw, so the next update binds again rather than
@@ -195,8 +197,10 @@ export class BoardDrawing {
             return;
         }
         // Bound again for a new Board or new data, the user's changes since are kept, through a refusal between too (the
-        // Diff last raised is them): only a new Diff replaces them.
-        this.#bind(newDiff ? options.diff : bound?.diff ?? this.#raised ?? options.diff);
+        // Diff last raised is them): only a new Diff replaces them. Kept over a new Board, they were made on the Board
+        // shown, and each part the new one sets anew is its own (ADR-0722).
+        if (newDiff) this.#bind(options.diff);
+        else this.#bind(bound?.diff ?? this.#raised ?? options.diff, options.board === was.board ? undefined : this.#drawn);
     }
 
     destroy(): void {
@@ -222,13 +226,13 @@ export class BoardDrawing {
         this.#bound = undefined;
     }
 
-    #bind(laid: BoardDiff | undefined): void {
+    #bind(laid: BoardDiff | undefined, drawn?: BoardReading): void {
         this.#clear();
         this.#binding = true;
         const { board, data, sources, locale = 'invariant' } = this.#options;
         const root = this.#element;
         if (board.title !== '') root.append(made('h2', 'ex-board-title', board.title));
-        const options = laid === undefined ? { locale } : { locale, diff: laid };
+        const options = laid === undefined ? { locale } : drawn === undefined ? { locale, diff: laid } : { locale, diff: laid, drawn };
         if (sources !== undefined && Object.keys(sources).length > 0) {
             // Its sources are asked their shapes before anything is drawn (ADR-0341), and the Board says so meanwhile.
             const generation = this.#generation;
@@ -293,6 +297,7 @@ export class BoardDrawing {
             return;
         }
         this.#bound = bound;
+        this.#drawn = bound.board;
         if (bound.dropped.length > 0) {
             // What of the user's last changes no longer fits is said, never applied to something else (ADR-0340, Q7;
             // spine rule 1).

@@ -151,6 +151,23 @@
         </p>
         <DocsExample Builtin="typeof(BoardByValueBuiltin)" Mud="typeof(BoardByValueMud)" Files="@(["Examples/Board/BoardToolCall.cs"])" />
         <p>
+            To change what it drew ("sort it by P&amp;L", "show the losses in red"), the model sends the Board again,
+            whole, through the same tool: the data travels by name, so the Board costs the few hundred tokens of its
+            instructions, and no second tool sits in the model's context. The host hands the answer what the user has
+            changed since, the last Board Diff the Board raised, and the Board it drew:
+            <code>BoardSpec.Answer(call, tables, culture, diff, drawn)</code>, <code>answerBoardSpec(call, tables, {"{"} diff, drawn {"}"})</code>
+            in TypeScript. What the user changed is kept wherever the new Board sets nothing anew, and the new Board wins
+            where it does: a sort, a filter, the columns' order, a width or a pin, a pivot's layout, a chart's axis. The
+            answer says both, <code>Kept of the user's changes: table sorted by P&amp;L descending.</code> and
+            <code>Dropped of the user's changes: views.table.grid.sorts: the Board sorts this grid anew.</code>, so the
+            model describes the Board the user is looking at. A call naming views in <code>"reset"</code> drops the
+            user's changes there, the way to show again a column the user hid. The host then draws the Board bound with
+            its Diff. Below, sort or hide a column of the Board, then send the call again; add
+            <code>"sorts": [{"{"}"column": "day", "direction": "Ascending"{"}"}]</code> to the grid, or
+            <code>"reset": ["table"]</code> beside <code>"data"</code>, and send it once more.
+        </p>
+        <DocsExample Builtin="typeof(BoardRedrawBuiltin)" Mud="typeof(BoardRedrawMud)" Files="@(["Examples/Board/BoardToolCall.cs"])" />
+        <p>
             In TypeScript the tools are <code>boardSpecTool</code> and <code>describeDataTool</code>,
             <code>answerBoardSpec(call, handle =&gt; snapshot)</code> answers with <code>accepted</code>,
             <code>text</code>, <code>board</code> and <code>bound</code>, and <code>answerDescribeData</code> and

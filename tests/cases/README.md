@@ -833,6 +833,10 @@ against ExBoard's `BoardSpec.Answer` (`dotnet/tests/ExBoard.Tests/Cases/BoardCal
 `@ex-grid/board`'s `answerBoardSpec` (`packages/board/test/board-call-cases.test.ts`). The host of these cases knows no
 Data Handle. `call` is the tool's input as text; `accepted` and `text` are its answer whole: the Board said in words, with
 each input read by value said by its rows, its number columns' sums and its Blanks, or the refusal with its path.
+A case with `drawn` and `diff` answers a Board sent again
+([ADR-0722](../../docs/adr/0722-an-ai-redraws-a-board-whole-and-keeps-what-the-user-changed-unless-it-changed-it-too.md)):
+`drawn` is the call drawn before, read as `call` is, and `diff` the Board Diff the user made on it, as the host hands both
+to the answer.
 
 ## `dataDescription`
 

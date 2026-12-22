@@ -104,7 +104,7 @@ public sealed class BoardDiff
 
     /// <summary>
     /// The Diff <paramref name="json"/> holds, as <see cref="ToJson"/> wrote it. It is not yet laid
-    /// against a Board: <see cref="BoundBoard.Bind"/> and the <c>ExBoard</c> component do that
+    /// against a Board: <see cref="BoundBoard.Bind(BoardReading, IReadOnlyDictionary{string, Snapshot}, CultureInfo?, BoardDiff?)"/> and the <c>ExBoard</c> component do that
     /// (<see cref="FitTo"/>), and say what no longer fits.
     /// </summary>
     /// <exception cref="BoardRefusedException">The JSON is not a Diff this reader reads: not JSON, a
@@ -206,6 +206,159 @@ public sealed class BoardDiff
         }
         return new BoardDiffReading(new BoardDiff(grids, pivots, charts), dropped.AsReadOnly());
     }
+
+    /// <summary>
+    /// This Diff, made on the Board <paramref name="drawn"/>, laid against <paramref name="board"/>, the Board sent
+    /// since (ADR-0722): each part <paramref name="board"/> sets differently from <paramref name="drawn"/> is the
+    /// Board's newer word and drops the user's change to it — a grid's sorts, its filter, its columns' order, a
+    /// column's width or pin; a pivot's layout; a chart's range and scale, when its axis changed — and every other part
+    /// is kept. A part dropped where the user had changed it is named; one where the user had not is the Board's own
+    /// and goes unsaid. What no longer fits <paramref name="board"/> at all is <see cref="FitTo"/>'s, laid after this.
+    /// </summary>
+    /// <param name="drawn">The Board this Diff was made on.</param>
+    /// <param name="board">The Board sent since.</param>
+    public BoardDiffReading Since(BoardReading drawn, BoardReading board)
+    {
+        ArgumentNullException.ThrowIfNull(drawn);
+        ArgumentNullException.ThrowIfNull(board);
+        var dropped = new List<string>();
+        var grids = new Dictionary<string, BoardGridChange>(StringComparer.Ordinal);
+        var pivots = new Dictionary<string, BoardPivotChange>(StringComparer.Ordinal);
+        var charts = new Dictionary<string, BoardChartChange>(StringComparer.Ordinal);
+        foreach (var (id, change) in Grids)
+        {
+            grids[id] = drawn.View(id) is BoardGridView was && board.View(id) is BoardGridView now
+                ? GridSince(id, change, was.Grid.ViewState, now.Grid.ViewState, dropped)
+                : change;
+        }
+        foreach (var (id, change) in Pivots)
+        {
+            if (drawn.View(id) is BoardPivotView was && board.View(id) is BoardPivotView now
+                && PivotLayoutJson.Write(was.Layout) != PivotLayoutJson.Write(now.Layout))
+            {
+                if (PivotLayoutJson.Write(change.Layout) != PivotLayoutJson.Write(was.Layout))
+                    dropped.Add($"views.{id}.pivot.layout: the Board lays this pivot out anew.");
+            }
+            else
+            {
+                pivots[id] = change;
+            }
+        }
+        foreach (var (id, change) in Charts)
+        {
+            if (drawn.View(id) is BoardChartView was && board.View(id) is BoardChartView now
+                && !JsonNode.DeepEquals(AxisOf(was.Spec), AxisOf(now.Spec)) && (change.Range is not null || change.Scale is not null))
+            {
+                dropped.Add($"views.{id}.chart.axis: the Board sets this chart's axis anew, so the range and the scale the user chose are dropped.");
+                charts[id] = new BoardChartChange(change.HiddenSeries, null, null);
+            }
+            else
+            {
+                charts[id] = change;
+            }
+        }
+        return new BoardDiffReading(new BoardDiff(grids, pivots, charts), dropped.AsReadOnly());
+    }
+
+    /// <summary>This Diff without the parts of the views <paramref name="ids"/> names: what the user changed there
+    /// is dropped, as a call's <c>reset</c> asks (ADR-0722).</summary>
+    /// <param name="ids">The views whose parts are dropped.</param>
+    public BoardDiff Without(IEnumerable<string> ids)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var gone = ids.ToHashSet(StringComparer.Ordinal);
+        return new BoardDiff(
+            Grids.Where(p => !gone.Contains(p.Key)).ToDictionary(StringComparer.Ordinal),
+            Pivots.Where(p => !gone.Contains(p.Key)).ToDictionary(StringComparer.Ordinal),
+            Charts.Where(p => !gone.Contains(p.Key)).ToDictionary(StringComparer.Ordinal));
+    }
+
+    // A grid's part laid against a Board that sets its grid as `now`, where it set it as `was` when the user changed it.
+    private static BoardGridChange GridSince(string id, BoardGridChange change, GridViewState was, GridViewState now, List<string> dropped)
+    {
+        var path = $"views.{id}.grid";
+        var state = change.ViewState;
+        var sorts = state.Sorts;
+        if (!was.Sorts.SequenceEqual(now.Sorts))
+        {
+            if (!state.Sorts.SequenceEqual(was.Sorts))
+                dropped.Add($"{path}.sorts: the Board sorts this grid anew.");
+            sorts = now.Sorts;
+        }
+        var filter = state.Filter;
+        if (!SameFilter(was.Filter, now.Filter))
+        {
+            if (!SameFilter(state.Filter, was.Filter))
+                dropped.Add($"{path}.filter: the Board filters this grid anew.");
+            filter = now.Filter;
+        }
+        var wasColumn = was.Columns.ToDictionary(c => c.Column, StringComparer.Ordinal);
+        var nowColumn = now.Columns.ToDictionary(c => c.Column, StringComparer.Ordinal);
+        var columns = state.Columns.Select(column =>
+        {
+            if (!wasColumn.TryGetValue(column.Column, out var before) || !nowColumn.TryGetValue(column.Column, out var after))
+                return column;
+            var width = column.Width;
+            var pinned = column.Pinned;
+            if (before.Width != after.Width)
+            {
+                if (column.Width != before.Width)
+                    dropped.Add($"{path}.columns.{column.Column}.width: the Board sets this column's width anew.");
+                width = after.Width;
+            }
+            if (before.Pinned != after.Pinned)
+            {
+                if (column.Pinned != before.Pinned)
+                    dropped.Add($"{path}.columns.{column.Column}.pinned: the Board pins this column anew.");
+                pinned = after.Pinned;
+            }
+            return new ColumnViewState(column.Column, width, pinned);
+        }).ToList();
+        // The order of the columns both Boards show: one the Board reorders is laid out in its new order.
+        static string Order(IEnumerable<ColumnViewState> list, params IReadOnlyCollection<string>[] among)
+            => string.Join('\0', list.Where(c => among.All(names => names.Contains(c.Column))).Select(c => c.Column));
+        var wasNames = wasColumn.Keys.ToHashSet(StringComparer.Ordinal);
+        var nowNames = nowColumn.Keys.ToHashSet(StringComparer.Ordinal);
+        if (Order(was.Columns, nowNames) != Order(now.Columns, wasNames))
+        {
+            // The user reordered when the columns they show stand otherwise than the Board drawn stood them.
+            var userNames = columns.Select(c => c.Column).ToHashSet(StringComparer.Ordinal);
+            if (Order(columns, wasNames, nowNames) != Order(was.Columns, nowNames, userNames))
+                dropped.Add($"{path}.columns: the Board orders this grid's columns anew.");
+            // A column the new Board no longer shows goes last, where FitTo drops it by name.
+            var byName = columns.ToDictionary(c => c.Column, StringComparer.Ordinal);
+            columns = [
+                .. now.Columns.Where(c => byName.ContainsKey(c.Column)).Select(c => byName[c.Column]),
+                .. columns.Where(c => !nowColumn.ContainsKey(c.Column)),
+            ];
+        }
+        // The pinned columns are the leading ones (ADR-0004): a pin the new order leaves behind a column not pinned is
+        // let go.
+        var unpinnedSeen = false;
+        for (var i = 0; i < columns.Count; i++)
+        {
+            var column = columns[i];
+            if (!column.Pinned)
+            {
+                unpinnedSeen = true;
+                continue;
+            }
+            if (!unpinnedSeen)
+                continue;
+            if (!(nowColumn.TryGetValue(column.Column, out var after) && after.Pinned))
+                dropped.Add($"{path}.columns.{column.Column}.pinned: the Board orders the columns anew, and a pinned column stands before every other.");
+            columns[i] = new ColumnViewState(column.Column, column.Width, pinned: false);
+        }
+        var filtered = filter is null ? [] : filter.Columns.Keys.ToHashSet(StringComparer.Ordinal);
+        return new BoardGridChange(new GridViewState(columns, sorts, filter), change.Hidden,
+            change.Kinds.Where(k => filtered.Contains(k.Key)).ToDictionary(StringComparer.Ordinal));
+    }
+
+    // Whether two filters are the same condition, as a View State compares them.
+    private static bool SameFilter(GridFilter? a, GridFilter? b) => new GridViewState([], [], a) == new GridViewState([], [], b);
+
+    // A Chart Spec's axis, null where it has none.
+    private static JsonNode? AxisOf(string spec) => JsonNode.Parse(spec) is JsonObject root ? root["axis"] : null;
 
     internal static IEnumerable<string> Placed(PivotLayout layout) => layout.Filters.Select(f => f.Field)
         .Concat(layout.Rows.Select(f => f.Field)).Concat(layout.Columns.Select(f => f.Field)).Concat(layout.Values.Select(v => v.Field));

@@ -40,7 +40,7 @@ import { SnapshotKind } from '@ex-grid/data';
 import { TemporalLike } from '@ex-grid/core';
 
 // @public
-export function answerBoardSpec(json: string, tables: (handle: string) => Snapshot | undefined, options?: Pick<BindBoardOptions, 'locale'>): BoardSpecAnswer;
+export function answerBoardSpec(json: string, tables: (handle: string) => Snapshot | undefined, options?: Pick<BindBoardOptions, 'locale' | 'diff' | 'drawn'>): BoardSpecAnswer;
 
 // @public
 export function answerDescribeData(json: string, tables: (handle: string) => Snapshot | undefined): DataDescriptionAnswer;
@@ -51,6 +51,7 @@ export function bindBoard(board: BoardReading, data: Readonly<Record<string, Sna
 // @public
 export interface BindBoardOptions {
     readonly diff?: BoardDiff;
+    readonly drawn?: BoardReading;
     readonly locale?: string;
 }
 
@@ -135,8 +136,10 @@ export class BoardDiff {
     readonly pivots: ReadonlyMap<string, BoardPivotChange>;
     static read(json: string): BoardDiff;
     sameAs(other: BoardDiff | undefined): boolean;
+    since(drawn: BoardReading, board: BoardReading): BoardDiffReading;
     toJson(): string;
     static readonly version = 1;
+    without(ids: Iterable<string>): BoardDiff;
 }
 
 // @public

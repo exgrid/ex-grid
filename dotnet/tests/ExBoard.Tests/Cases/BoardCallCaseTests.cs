@@ -31,7 +31,10 @@ public class BoardCallCaseTests
     {
         var entry = Read(Path.Combine(Root, file))["cases"]!.AsArray().Single(c => (string?)c!["name"] == name)!.AsObject();
         // These cases' host knows no Data Handle: every input is bound by value, or refused.
-        var answer = BoardSpec.Answer((string)entry["call"]!, _ => null);
+        // A case with `drawn` and `diff` answers a Board sent again over one the user changed (ADR-0722).
+        var drawn = entry["drawn"] is { } previous ? BoardSpec.Answer((string)previous!, _ => null).Board : null;
+        var diff = entry["diff"] is { } changed ? BoardDiff.Read((string)changed!) : null;
+        var answer = BoardSpec.Answer((string)entry["call"]!, _ => null, null, diff, drawn);
         Assert.Equal((string)entry["text"]!, answer.Text);
         Assert.Equal((bool)entry["accepted"]!, answer.Accepted);
     }

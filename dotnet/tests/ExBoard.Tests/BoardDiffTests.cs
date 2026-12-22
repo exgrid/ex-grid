@@ -211,4 +211,54 @@ public sealed class BoardDiffTests : BunitContext
         Assert.Equal(["pnl"], grid.Columns.Select(c => c.Name));
     }
 
+    // The Board sent again (ADR-0722): its grid sorted, reordered, widened and unpinned anew, its pivot laid out anew,
+    // its chart's axis titled anew.
+    private const string Anew = """
+        {"version": 1,
+         "inputs": {"trades": {"columns": [{"name": "id", "type": "text"}, {"name": "desk", "type": "text"},
+                                           {"name": "pnl", "type": "decimal"}, {"name": "day", "type": "date"}]}},
+         "views": [
+           {"id": "blotter", "grid": {"data": "trades", "sorts": [{"column": "desk", "direction": "Ascending"}],
+             "columns": [{"column": "pnl", "format": "#,##0", "width": 120}, {"column": "id"}, {"column": "desk"}]}},
+           {"id": "byDesk", "pivot": {"data": "trades", "layout": {"version": 1, "columns": [{"field": "desk"}], "values": [{"field": "pnl", "aggregation": "sum"}]}}},
+           {"id": "curve", "chart": {"version": 1, "axis": {"values": "dates", "title": "Day"}, "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "trades", "x": "day", "y": "pnl"}]}}],
+         "layout": [{"views": ["blotter", "byDesk"]}, {"views": ["curve"]}]}
+        """;
+
+    [Fact] // ADR-0722: a Board sent again that sets nothing the user changed keeps every change
+    public void A_board_sent_again_keeps_what_it_does_not_set_anew()
+    {
+        var drawn = BoardSpec.Read(Board());
+        var diff = Changed(drawn).Diff;
+        var toned = BoardSpec.Read(Board(grid: Grid.Replace("\"format\": \"#,##0\"", "\"header\": \"P&L\", \"format\": \"#,##0\", \"tone\": \"sign\"", StringComparison.Ordinal)));
+
+        var again = BoundBoard.Bind(toned, Data(toned), null, diff, drawn);
+
+        Assert.Empty(again.Dropped);
+        Assert.True(again.Diff.SameAs(diff));
+    }
+
+    [Fact] // ADR-0722: each change of the user's that the Board sets anew is dropped by its path, and the rest kept
+    public void A_board_sent_again_drops_what_it_sets_anew_by_path()
+    {
+        var drawn = BoardSpec.Read(Board());
+        var anew = BoardSpec.Read(Anew);
+
+        var again = BoundBoard.Bind(anew, Data(anew), null, Changed(drawn).Diff, drawn);
+
+        Assert.Equal([
+            "views.blotter.grid.sorts: the Board sorts this grid anew.",
+            "views.byDesk.pivot.layout: the Board lays this pivot out anew.",
+            "views.curve.chart.axis: the Board sets this chart's axis anew, so the range and the scale the user chose are dropped.",
+        ], again.Dropped);
+        var grid = (BoundGridView)again["blotter"];
+        Assert.Equal(["pnl", "id"], grid.Columns.Select(c => c.Name));
+        Assert.Equal(["desk"], grid.Hidden);
+        Assert.Equal([new SortSpec("desk", SortDirection.Ascending)], grid.Grid!.Source.Sorts);
+        Assert.Equal(["desk"], ((BoundPivotView)again["byDesk"]).Layout.Columns.Select(f => f.Field));
+        var chart = (BoundChartView)again["curve"];
+        Assert.Null(chart.Range);
+        Assert.Equal(new[] { "pnl" }, chart.HiddenSeries);
+    }
+
 }
