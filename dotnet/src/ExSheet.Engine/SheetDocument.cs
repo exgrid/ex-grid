@@ -9,13 +9,13 @@ namespace ExSheet.Engine;
 /// name (ADR-0046), the Linked Tables declared on it — each one's name, column names and key, never
 /// its rows (ADR-0049) — its Entries — constants already parsed, Formulas in invariant syntax — the
 /// Cell Formats recorded on its columns, rows and cells (ADR-0047, ADR-0071) and the widths set on
-/// its columns (ADR-0046) and whether it is protected (ADR-0650), and never a Value: opening one
+/// its columns (ADR-0046), whether it is protected (ADR-0650) and its Frozen Panes (ADR-0730), and never a Value: opening one
 /// computes every Value again. The Consumer persists it; ExSheet never does.
 /// </summary>
 /// <remarks>
 /// The document is a format with a version. A reader meeting a version it does not know refuses
 /// the document rather than guess at it (ADR-0048); so does a reader meeting anything it does not
-/// understand. This engine writes version 10 and reads versions 1 to 10: version 1 recorded no
+/// understand. This engine writes version 11 and reads versions 1 to 11: version 1 recorded no
 /// name and no Linked Table, and a Sheet opened from one is named <see cref="Sheet.DefaultName"/>
 /// and declares none; versions 1 and 2 recorded formats on cells only, where General meant the
 /// cell set nothing; versions 1 to 3 recorded no column width, and every column of a Sheet
@@ -28,12 +28,13 @@ namespace ExSheet.Engine;
 /// from one has none (ADR-0071, ADR-0048); versions 7 and 8 recorded a key of one column only, which
 /// version 9 still writes as a name, and a key of several as a list (ADR-0058, amended 2026-10-03);
 /// versions 1 to 9 recorded no protection and no Locked, and a Sheet opened from one is not protected,
-/// with every cell Locked as nothing records otherwise (ADR-0650).
+/// with every cell Locked as nothing records otherwise (ADR-0650); versions 1 to 10 recorded no Frozen
+/// Panes, and a Sheet opened from one has none frozen (ADR-0730).
 /// </remarks>
 public sealed class SheetDocument
 {
     /// <summary>The version this engine writes.</summary>
-    public const int CurrentVersion = 10;
+    public const int CurrentVersion = 11;
 
     /// <summary>The oldest version this engine reads.</summary>
     public const int OldestReadableVersion = 1;
@@ -139,10 +140,37 @@ public sealed class SheetDocument
     /// <summary>Whether the Sheet is protected (ADR-0650): <see langword="false"/> for a document read from versions 1 to 9.</summary>
     public bool IsProtected { get; init; }
 
+    /// <summary>How many leading rows are frozen (ADR-0730): 0 for none, and for a document read from versions 1 to 10.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Set to a count a Sheet cannot freeze: below 0, or 1,048,576 or more.</exception>
+    public int FrozenRows
+    {
+        get;
+        init
+        {
+            Sheet.CheckFrozenPanes(value, 0);
+            field = value;
+        }
+    }
+
+    /// <summary>How many leading columns are frozen (ADR-0730): 0 for none, and for a document read from versions 1 to 10.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Set to a count a Sheet cannot freeze: below 0, or 16,384 or more.</exception>
+    public int FrozenColumns
+    {
+        get;
+        init
+        {
+            Sheet.CheckFrozenPanes(0, value);
+            field = value;
+        }
+    }
+
     /// <summary>The document declaring <paramref name="linkedTables"/> and holding <paramref name="cells"/>, in
     /// row-major order, in place of its own, and recording everything else it records.</summary>
     internal SheetDocument With(IReadOnlyList<SheetDocumentTable> linkedTables, IReadOnlyList<SheetDocumentCell> cells) =>
-        new(Culture, Name, linkedTables, cells) { Columns = Columns, Rows = Rows, ColumnWidths = ColumnWidths, IsProtected = IsProtected };
+        new(Culture, Name, linkedTables, cells)
+        {
+            Columns = Columns, Rows = Rows, ColumnWidths = ColumnWidths, IsProtected = IsProtected, FrozenRows = FrozenRows, FrozenColumns = FrozenColumns,
+        };
 
     /// <summary>Writes the document as JSON.</summary>
     public string ToJson()
@@ -196,6 +224,14 @@ public sealed class SheetDocument
     {
         // Written only for a Protected Sheet (version 10; ADR-0650).
         if (IsProtected) json.WriteBoolean("protected", true);
+        // Written only where a pane is frozen (version 11; ADR-0730).
+        if (FrozenRows > 0 || FrozenColumns > 0)
+        {
+            json.WriteStartObject("frozen");
+            json.WriteNumber("rows", FrozenRows);
+            json.WriteNumber("columns", FrozenColumns);
+            json.WriteEndObject();
+        }
         WriteAxis(json, "columns", Columns, run => CellAddress.ColumnName(run.First) + ":" + CellAddress.ColumnName(run.Last));
         WriteAxis(json, "rows", Rows, run => (run.First + 1).ToString(CultureInfo.InvariantCulture) + ":" + (run.Last + 1).ToString(CultureInfo.InvariantCulture));
         if (ColumnWidths.Count > 0)
@@ -370,6 +406,7 @@ public sealed class SheetDocument
         var rows = new List<SheetDocumentAxisFormat>();
         var widths = new List<SheetDocumentColumnWidth>();
         var isProtected = false;
+        var frozen = (Rows: 0, Columns: 0);
         foreach (var property in root.EnumerateObject())
         {
             switch (property.Name)
@@ -393,6 +430,9 @@ public sealed class SheetDocument
                         JsonValueKind.False => false,
                         _ => throw new SheetDocumentException($"'{property.Value}' does not say whether the Sheet is protected."),
                     };
+                    break;
+                case "frozen" when number >= 11:
+                    frozen = ReadFrozen(property.Value);
                     break;
                 case "columns" when number >= 3:
                     // The whole Sheet is recorded as whole columns (A:XFD), so a column run may span every row and every column.
@@ -423,7 +463,36 @@ public sealed class SheetDocument
         if (number >= 2 && name is null) throw new SheetDocumentException(workbookCulture is null ? "The Sheet Document records no name." : "A Sheet of the Workbook Document records no name.");
         ResolveCulture(culture);
         cells.Sort((a, b) => a.Address.CompareTo(b.Address));
-        return new SheetDocument(culture, name ?? Sheet.DefaultName, tables, cells) { Columns = columns, Rows = rows, ColumnWidths = widths, IsProtected = isProtected };
+        return new SheetDocument(culture, name ?? Sheet.DefaultName, tables, cells)
+        {
+            Columns = columns, Rows = rows, ColumnWidths = widths, IsProtected = isProtected, FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns,
+        };
+    }
+
+    /// <summary>A Sheet's <c>"frozen"</c>: <c>rows</c> and <c>columns</c>, each a count a Sheet can freeze, at least one above 0 (ADR-0730).</summary>
+    private static (int Rows, int Columns) ReadFrozen(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object) throw new SheetDocumentException($"'{element}' does not say which panes are frozen.");
+        int? rows = null;
+        int? columns = null;
+        foreach (var property in element.EnumerateObject())
+        {
+            var count = property.Value.ValueKind == JsonValueKind.Number && property.Value.TryGetInt32(out var whole) ? whole : -1;
+            if (property.Name == "rows" && rows is null) rows = count;
+            else if (property.Name == "columns" && columns is null) columns = count;
+            else throw new SheetDocumentException($"'{property.Name}' is not part of a Sheet's frozen panes.");
+        }
+        if (rows is not { } r || columns is not { } c) throw new SheetDocumentException("The frozen panes record their rows and their columns.");
+        try
+        {
+            Sheet.CheckFrozenPanes(r, c);
+        }
+        catch (ArgumentOutOfRangeException e)
+        {
+            throw new SheetDocumentException($"'{element.GetRawText()}' are not panes a Sheet can freeze.", e);
+        }
+        if (r == 0 && c == 0) throw new SheetDocumentException("The frozen panes freeze nothing; a Sheet with none records none.");
+        return (r, c);
     }
 
     /// <summary>The Linked Tables' declarations, as a Sheet Document and a Workbook Document both read them; none declared twice.</summary>

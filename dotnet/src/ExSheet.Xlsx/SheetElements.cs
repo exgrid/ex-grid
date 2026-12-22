@@ -1,5 +1,6 @@
 using System.Globalization;
 using ExGrid.Data.Xlsx;
+using ExSheet.Engine;
 
 namespace ExSheet.Xlsx;
 
@@ -31,6 +32,34 @@ internal static class SheetElements
     /// <summary>Whether the worksheet's elements say the sheet is protected (<c>&lt;sheetProtection sheet="1"&gt;</c>; ADR-0650).</summary>
     public static bool ProtectsSheet(IEnumerable<XlsxElement> elements) =>
         elements.Any(e => e.Name == "sheetProtection" && True(e.Attribute("sheet")));
+
+    /// <summary>
+    /// The panes the worksheet's first <c>&lt;sheetView&gt;</c> freezes (ADR-0730 §5), read from its <c>&lt;pane&gt;</c>: a
+    /// <c>frozen</c> or <c>frozenSplit</c> pane freezes the rows above its split, <c>ySplit</c> rows below the view's
+    /// top-left cell, and the columns left of it, <c>xSplit</c> columns right of that cell. A view with no pane freezes
+    /// nothing. <c>NotCarried</c> is what the Open Report says of the file's panes: <c>split</c> for panes split and not
+    /// frozen, which open unsplit; <c>scrolled</c> for frozen panes whose view starts below row 1 or right of column A, whose
+    /// rows and columns before it open frozen too; <see langword="null"/> where they are carried as they were.
+    /// </summary>
+    public static (int Rows, int Columns, string? NotCarried) FrozenPanesOf(IEnumerable<XlsxElement> elements)
+    {
+        var view = elements.FirstOrDefault(e => e.Name == "sheetViews")?.Children.FirstOrDefault(v => v.Name == "sheetView");
+        var pane = view?.Children.FirstOrDefault(p => p.Name == "pane");
+        if (view is null || pane is null) return (0, 0, null);
+        if (pane.Attribute("state") is not ("frozen" or "frozenSplit")) return (0, 0, "split");
+        CellAddress? origin = ExSheet.Engine.CellAddress.TryParse(view.Attribute("topLeftCell"), out var topLeft) ? topLeft : null;
+        // A count of rows or columns, as a frozen pane writes it; anything else freezes nothing on that axis.
+        int Split(string name) =>
+            pane.Attribute(name) is { Length: >= 1 and <= 7 } value && value.All(char.IsAsciiDigit)
+                ? int.Parse(value, NumberStyles.None, CultureInfo.InvariantCulture) : 0;
+        var ySplit = Split("ySplit");
+        var xSplit = Split("xSplit");
+        var above = ySplit > 0 && origin is { } a ? a.Row : 0;
+        var left = xSplit > 0 && origin is { } l ? l.Column : 0;
+        var rows = Math.Min(ySplit == 0 ? 0 : above + ySplit, Sheet.RowCount - 1);
+        var columns = Math.Min(xSplit == 0 ? 0 : left + xSplit, Sheet.ColumnCount - 1);
+        return (rows, columns, above > 0 || left > 0 ? "scrolled" : null);
+    }
 
     /// <summary>What <paramref name="element"/> holds that is not carried, each kind with a detail; nothing when it holds none.</summary>
     public static IEnumerable<(NotCarriedKind Kind, string? Detail)> NotCarried(XlsxElement element)
@@ -104,7 +133,7 @@ internal static class SheetElements
     /// <summary>
     /// Whether a <c>&lt;sheetView&gt;</c> changes how the Sheet looks beyond what is carried: gridlines, headings or zeros
     /// hidden, Formulas shown, right to left, a zoom, a page layout. The selection and the scroll position change nothing;
-    /// frozen panes are said on their own (<see cref="NotCarriedKind.FrozenPanes"/>).
+    /// panes are carried, and what of them is not is said on its own (<see cref="NotCarriedKind.FrozenPanes"/>; ADR-0730).
     /// </summary>
     private static bool ViewSetsAnything(XlsxElement view) =>
         view.Name == "sheetView"

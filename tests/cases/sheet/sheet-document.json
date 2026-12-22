@@ -6,13 +6,13 @@
     {
       "name": "ADR-0048 (SH-12), ADR-0046: the document carries its version, its culture and the Sheet's name",
       "steps": [
-        {"read": true, "expect": {"documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[]}"}}
+        {"read": true, "expect": {"documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[]}"}}
       ]
     },
     {
-      "name": "ADR-0048 (SH-12): a document of an unknown version is refused, not guessed at: {\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[]}",
+      "name": "ADR-0048 (SH-12): a document of an unknown version is refused, not guessed at: {\"version\":12,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[]}",
       "steps": [
-        {"reopen": {"sheetJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "documentVersion": 11}}}
+        {"reopen": {"sheetJson": "{\"version\":12,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "documentVersion": 12}}}
       ]
     },
     {
@@ -22,9 +22,9 @@
       ]
     },
     {
-      "name": "ADR-0048 (SH-12): a document of an unknown version is refused, not guessed at: {\"version\":11,\"culture\":\"en-US\",\"cells\":[{\"at\":\"A1\",\"number\":1}],\"sheets\":[]}",
+      "name": "ADR-0048 (SH-12): a document of an unknown version is refused, not guessed at: {\"version\":12,\"culture\":\"en-US\",\"cells\":[{\"at\":\"A1\",\"number\":1}],\"sheets\":[]}",
       "steps": [
-        {"reopen": {"sheetJson": "{\"version\":11,\"culture\":\"en-US\",\"cells\":[{\"at\":\"A1\",\"number\":1}],\"sheets\":[]}"}, "expect": {"throws": {"refusal": "document", "documentVersion": 11}}}
+        {"reopen": {"sheetJson": "{\"version\":12,\"culture\":\"en-US\",\"cells\":[{\"at\":\"A1\",\"number\":1}],\"sheets\":[]}"}, "expect": {"throws": {"refusal": "document", "documentVersion": 12}}}
       ]
     },
     {
@@ -368,7 +368,7 @@
     {
       "name": "ADR-0048 (SH-12, SH-17): a document holds no Values; the engine alone computes the same ones again",
       "steps": [
-        {"enter": {"A1": "3", "A2": "4", "A3": "=SUM(A1:A2)*ROUND(1.25,1)", "A4": "=XLOOKUP(4,A1:A2,A1:A2)&\" found\""}, "expect": {"documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":3},{\"at\":\"A2\",\"number\":4},{\"at\":\"A3\",\"formula\":\"=SUM(A1:A2)*ROUND(1.25,1)\"},{\"at\":\"A4\",\"formula\":\"=XLOOKUP(4,A1:A2,A1:A2)\\u0026\\u0022 found\\u0022\"}]}", "values": {"A3": 9.1}}},
+        {"enter": {"A1": "3", "A2": "4", "A3": "=SUM(A1:A2)*ROUND(1.25,1)", "A4": "=XLOOKUP(4,A1:A2,A1:A2)&\" found\""}, "expect": {"documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":3},{\"at\":\"A2\",\"number\":4},{\"at\":\"A3\",\"formula\":\"=SUM(A1:A2)*ROUND(1.25,1)\"},{\"at\":\"A4\",\"formula\":\"=XLOOKUP(4,A1:A2,A1:A2)\\u0026\\u0022 found\\u0022\"}]}", "values": {"A3": 9.1}}},
         {"reopen": {"sheet": "Sheet1"}, "expect": {"values": {"A3": 9.1, "A4": "4 found"}}}
       ]
     },
@@ -389,13 +389,13 @@
     {
       "name": "ADR-0048, ADR-0046: a version 1 document still opens, as a Sheet named Sheet1, and is written at the current version",
       "steps": [
-        {"reopen": {"sheetJson": "{\"version\":1,\"culture\":\"en-US\",\"cells\":[{\"at\":\"A1\",\"number\":2},{\"at\":\"A2\",\"formula\":\"=A1*3\"}]}"}, "expect": {"sheets": ["Sheet1"], "values": {"A2": 6}, "documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":2},{\"at\":\"A2\",\"formula\":\"=A1*3\"}]}"}}
+        {"reopen": {"sheetJson": "{\"version\":1,\"culture\":\"en-US\",\"cells\":[{\"at\":\"A1\",\"number\":2},{\"at\":\"A2\",\"formula\":\"=A1*3\"}]}"}, "expect": {"sheets": ["Sheet1"], "values": {"A2": 6}, "documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":2},{\"at\":\"A2\",\"formula\":\"=A1*3\"}]}"}}
       ]
     },
     {
       "name": "ADR-0048, ADR-0047: a version 2 document still opens; its cells' formats are the cells' own",
       "steps": [
-        {"reopen": {"sheetJson": "{\"version\":2,\"culture\":\"en-US\",\"name\":\"Book\",\"cells\":[{\"at\":\"A1\",\"number\":0.25,\"format\":\"0%\",\"align\":\"center\"},{\"at\":\"B1\",\"format\":\"General\",\"align\":\"right\"}]}"}, "expect": {"texts": {"A1": "25%"}, "alignments": {"A1": "center"}, "documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Book\",\"cells\":[{\"at\":\"A1\",\"number\":0.25,\"format\":\"0%\",\"align\":\"center\"},{\"at\":\"B1\",\"align\":\"right\"}]}"}}
+        {"reopen": {"sheetJson": "{\"version\":2,\"culture\":\"en-US\",\"name\":\"Book\",\"cells\":[{\"at\":\"A1\",\"number\":0.25,\"format\":\"0%\",\"align\":\"center\"},{\"at\":\"B1\",\"format\":\"General\",\"align\":\"right\"}]}"}, "expect": {"texts": {"A1": "25%"}, "alignments": {"A1": "center"}, "documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Book\",\"cells\":[{\"at\":\"A1\",\"number\":0.25,\"format\":\"0%\",\"align\":\"center\"},{\"at\":\"B1\",\"align\":\"right\"}]}"}}
       ]
     },
     {
@@ -405,8 +405,8 @@
         {"setAlignment": {"F:F": "center"}},
         {"setNumberFormat": {"3:4": "0%"}},
         {"enter": {"C3": "50%", "C5": "0.5"}},
-        {"setNumberFormat": {"C5": "General"}, "expect": {"documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columns\":[{\"at\":\"B:D\",\"format\":\"0.00\"},{\"at\":\"F:F\",\"align\":\"center\"}],\"rows\":[{\"at\":\"3:4\",\"format\":\"0%\"}],\"cells\":[{\"at\":\"C3\",\"number\":0.5},{\"at\":\"C5\",\"number\":0.5,\"format\":\"General\"}]}"}},
-        {"reopen": {"sheet": "Sheet1"}, "expect": {"texts": {"C3": "50%", "C5": "0.5"}, "numberFormats": {"D1000": "0.00"}, "alignments": {"F7": "center"}, "documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columns\":[{\"at\":\"B:D\",\"format\":\"0.00\"},{\"at\":\"F:F\",\"align\":\"center\"}],\"rows\":[{\"at\":\"3:4\",\"format\":\"0%\"}],\"cells\":[{\"at\":\"C3\",\"number\":0.5},{\"at\":\"C5\",\"number\":0.5,\"format\":\"General\"}]}"}}
+        {"setNumberFormat": {"C5": "General"}, "expect": {"documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columns\":[{\"at\":\"B:D\",\"format\":\"0.00\"},{\"at\":\"F:F\",\"align\":\"center\"}],\"rows\":[{\"at\":\"3:4\",\"format\":\"0%\"}],\"cells\":[{\"at\":\"C3\",\"number\":0.5},{\"at\":\"C5\",\"number\":0.5,\"format\":\"General\"}]}"}},
+        {"reopen": {"sheet": "Sheet1"}, "expect": {"texts": {"C3": "50%", "C5": "0.5"}, "numberFormats": {"D1000": "0.00"}, "alignments": {"F7": "center"}, "documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columns\":[{\"at\":\"B:D\",\"format\":\"0.00\"},{\"at\":\"F:F\",\"align\":\"center\"}],\"rows\":[{\"at\":\"3:4\",\"format\":\"0%\"}],\"cells\":[{\"at\":\"C3\",\"number\":0.5},{\"at\":\"C5\",\"number\":0.5,\"format\":\"General\"}]}"}}
       ]
     },
     {

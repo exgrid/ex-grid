@@ -221,6 +221,9 @@ export interface StructuralOutcome {
     readonly columnsBefore: ReadonlyMap<number, AxisFormat>;
     readonly widthsBefore: ReadonlyMap<number, SheetColumnWidth>;
     readonly rewrittenElsewhere: readonly RewrittenEntry[];
+    /** The Frozen Panes before the edit and after it, as rows then columns (ADR-0730 section 2). */
+    readonly frozenBefore: readonly [number, number];
+    readonly frozenAfter: readonly [number, number];
 }
 
 /** The formats a fill from whole columns (`columns`) or whole rows writes on its target's columns (rows), by index. @internal */
@@ -571,6 +574,10 @@ export class Sheet {
     /** Whether the Sheet is protected (ADR-0650). */
     #protected = false;
 
+    /** How many leading rows and columns are frozen (ADR-0730). */
+    #frozenRows = 0;
+    #frozenColumns = 0;
+
     /** How many passes the last recalculation made (ADR-0124). Layer 1 reads it. @internal */
     recalculationPasses = 0;
 
@@ -586,6 +593,8 @@ export class Sheet {
     /** Records what a document records on this Sheet's columns, rows and cells besides Entries. @internal */
     openFormats(document: SheetDocument): void {
         this.#protected = document.isProtected;
+        this.#frozenRows = document.frozenRows;
+        this.#frozenColumns = document.frozenColumns;
         for (const run of document.columns) {
             for (let column = run.first; column <= run.last; column++) this.#columnFormats.set(column, this.#opened(run.level));
         }
@@ -1093,6 +1102,40 @@ export class Sheet {
     /** Locked as the whole column records it, or `undefined` when it records none (ADR-0650). */
     getColumnLocked(column: number): boolean | undefined {
         return this.#columnFormats.get(checkColumn(column))?.locked;
+    }
+
+    // ---- Frozen Panes (Sheet.FrozenPanes.cs; ADR-0730) ----
+
+    /**
+     * How many of the Sheet's leading rows are frozen (CONTEXT.md, Frozen Panes; ADR-0730): 0 for none. ExSheet shows
+     * them as the grid's leading Pinned Rows. `Workbook.freezePanes` sets it, and the Sheet Document records it.
+     */
+    get frozenRows(): number {
+        return this.#frozenRows;
+    }
+
+    /** How many of the Sheet's leading columns are frozen (ADR-0730): 0 for none, shown as the grid's Pinned Columns. */
+    get frozenColumns(): number {
+        return this.#frozenColumns;
+    }
+
+    /** Sets the Frozen Panes; whether that changed anything. The Workbook checks the counts. @internal */
+    setFrozen(rows: number, columns: number): boolean {
+        if (this.#frozenRows === rows && this.#frozenColumns === columns) return false;
+        this.#frozenRows = rows;
+        this.#frozenColumns = columns;
+        return true;
+    }
+
+    // Where the split lies after `edit` (ADR-0730 section 2): rows inserted above it are frozen with the rows around
+    // them, and rows deleted above it take the count with them; at the split or below it nothing moves.
+    #frozenAfter(edit: StructuralEdit): readonly [number, number] {
+        const shift = (count: number): number => {
+            if (edit.isInsert) return edit.start < count ? count + edit.count : count;
+            const deleted = Math.max(0, Math.min(count, edit.start + edit.count) - edit.start);
+            return count - deleted;
+        };
+        return edit.axis === 'rows' ? [shift(this.#frozenRows), this.#frozenColumns] : [this.#frozenRows, shift(this.#frozenColumns)];
     }
 
     // ---- Protection (Sheet.Protection.cs; ADR-0650) ----
@@ -2557,6 +2600,7 @@ export class Sheet {
         const rowsBefore = new Map(this.#rowFormats);
         const columnsBefore = new Map(this.#columnFormats);
         const widthsBefore = this.columnWidthsNow();
+        const frozenBefore = [this.#frozenRows, this.#frozenColumns] as const;
         const dropped: AddressedState[] = [];
         const rewritten: { address: CellAddress; entry: Entry }[] = [];
         const moved: Cell[] = [];
@@ -2601,6 +2645,8 @@ export class Sheet {
         if (edit.isInsert && formatInserted && edit.start > 0) this.#formatInserted(edit, moved);
         this.#shiftAxisFormats(edit, formatInserted);
         this.#shiftColumnWidths(edit, formatInserted);
+        const frozenAfter = this.#frozenAfter(edit);
+        [this.#frozenRows, this.#frozenColumns] = frozenAfter;
         this.rebuildDependencies();
         for (const r of elsewhere.rewritten) r.sheet.#reregister(r.address, r.entry);
         const changed = new SheetCellSet([...dirty].map(key => new SheetCell(this, CellAddress.fromKey(key))));
@@ -2615,6 +2661,7 @@ export class Sheet {
         return {
             change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore,
             rewrittenElsewhere: elsewhere.rewritten.map(r => ({ sheet: r.sheet, address: r.address, entry: r.before })),
+            frozenBefore, frozenAfter,
         };
     }
 
@@ -2720,7 +2767,12 @@ export class Sheet {
         const before = this.snapshot();
         const shownBefore = this.#shownSnapshot();
         const widthsBefore = this.columnWidthsNow();
+        const frozenNow = [this.#frozenRows, this.#frozenColumns] as const;
         const recalculated = [...this.restructure(edit.inverse, false).change.recalculated];
+        // The counts the edit found come back only where they are still the ones it left: a Freeze Panes made since
+        // is the user's later choice, and stands (ADR-0730 section 2).
+        [this.#frozenRows, this.#frozenColumns] = frozenNow[0] === outcome.frozenAfter[0] && frozenNow[1] === outcome.frozenAfter[1]
+            ? outcome.frozenBefore : frozenNow;
         this.#rowFormats = new Map(outcome.rowsBefore);
         this.#columnFormats = new Map(outcome.columnsBefore);
         this.#columnWidths = new Map(outcome.widthsBefore);

@@ -66,7 +66,7 @@
       "steps": [
         {"declareTable": {"name": "Positions", "columns": ["Id", "PV", "Desk"]}},
         {"pushTable": {"name": "Positions", "rows": [["R-1001", 100, "Rates"], ["R-4471", 250.5, "FX"], ["R-2002", -50, "Rates"]]}},
-        {"enter": {"A1": "=SUM(Positions[PV])"}, "expect": {"documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"linkedTables\":[{\"name\":\"Positions\",\"columns\":[\"Id\",\"PV\",\"Desk\"]}],\"cells\":[{\"at\":\"A1\",\"formula\":\"=SUM(Positions[PV])\"}]}"}}
+        {"enter": {"A1": "=SUM(Positions[PV])"}, "expect": {"documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"linkedTables\":[{\"name\":\"Positions\",\"columns\":[\"Id\",\"PV\",\"Desk\"]}],\"cells\":[{\"at\":\"A1\",\"formula\":\"=SUM(Positions[PV])\"}]}"}}
       ]
     },
     {
@@ -519,7 +519,7 @@
         {"declareTable": {"name": "Positions", "columns": ["Id", "PV", "Desk"], "key": "Id"}},
         {"enter": {"A1": "=SUM(Positions[PV])", "A2": "=XLOOKUP(\"R-1\", Positions[Id], Positions[PV])", "A3": "=IFERROR(XLOOKUP(\"R-1\", Positions[Id], Positions[PV]), 0)", "A4": "=A1+1"}},
         {"declareTable": {"name": "Rates", "columns": ["Pair", "Mid"]}},
-        {"read": true, "expect": {"documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"linkedTables\":[{\"name\":\"Positions\",\"columns\":[\"Id\",\"PV\",\"Desk\"],\"key\":\"Id\"},{\"name\":\"Rates\",\"columns\":[\"Pair\",\"Mid\"]}],\"cells\":[{\"at\":\"A1\",\"formula\":\"=SUM(Positions[PV])\"},{\"at\":\"A2\",\"formula\":\"=XLOOKUP(\\u0022R-1\\u0022, Positions[Id], Positions[PV])\"},{\"at\":\"A3\",\"formula\":\"=IFERROR(XLOOKUP(\\u0022R-1\\u0022, Positions[Id], Positions[PV]), 0)\"},{\"at\":\"A4\",\"formula\":\"=A1\\u002B1\"}]}"}},
+        {"read": true, "expect": {"documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"linkedTables\":[{\"name\":\"Positions\",\"columns\":[\"Id\",\"PV\",\"Desk\"],\"key\":\"Id\"},{\"name\":\"Rates\",\"columns\":[\"Pair\",\"Mid\"]}],\"cells\":[{\"at\":\"A1\",\"formula\":\"=SUM(Positions[PV])\"},{\"at\":\"A2\",\"formula\":\"=XLOOKUP(\\u0022R-1\\u0022, Positions[Id], Positions[PV])\"},{\"at\":\"A3\",\"formula\":\"=IFERROR(XLOOKUP(\\u0022R-1\\u0022, Positions[Id], Positions[PV]), 0)\"},{\"at\":\"A4\",\"formula\":\"=A1\\u002B1\"}]}"}},
         {"reopen": "json", "expect": {"workbook": {"linkedTables": [{"keyColumns": ["Id"], "key": "Id"}, {"keyColumns": [], "key": null}]}}},
         {"pushTable": {"name": "Positions", "rows": [["R-1", 1, "FX"], ["R-1", 2, "FX"]]}, "expect": {"throws": {"refusal": "repeatedKey"}}},
         {"declareTable": {"name": "Positions", "columns": ["Id", "PV", "Desk"], "key": "Id"}, "expect": {"change": {"valueChanges": []}}}
@@ -602,7 +602,7 @@
       "steps": [
         {"declareTable": {"name": "Cds", "columns": ["Entity", "Tenor", "Spread"], "key": ["Entity", "Tenor"]}},
         {"declareTable": {"name": "Positions", "columns": ["Id", "PV"], "key": "Id"}},
-        {"read": true, "expect": {"documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"linkedTables\":[{\"name\":\"Cds\",\"columns\":[\"Entity\",\"Tenor\",\"Spread\"],\"key\":[\"Entity\",\"Tenor\"]},{\"name\":\"Positions\",\"columns\":[\"Id\",\"PV\"],\"key\":\"Id\"}],\"cells\":[]}"}},
+        {"read": true, "expect": {"documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"linkedTables\":[{\"name\":\"Cds\",\"columns\":[\"Entity\",\"Tenor\",\"Spread\"],\"key\":[\"Entity\",\"Tenor\"]},{\"name\":\"Positions\",\"columns\":[\"Id\",\"PV\"],\"key\":\"Id\"}],\"cells\":[]}"}},
         {"reopen": "json", "expect": {"workbook": {"linkedTables": [{"keyColumns": ["Entity", "Tenor"], "key": null}, {"keyColumns": ["Id"], "key": "Id"}]}}}
       ]
     },

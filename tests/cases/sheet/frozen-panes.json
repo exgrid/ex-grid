@@ -1,0 +1,130 @@
+{
+  "about": "A Sheet's Frozen Panes (ADR-0730, SH-83 and SH-84): the leading rows and columns the Workbook's Freeze Panes sets, which is no step and leaves the steps made before it good; the counts a Sheet can hold; what an insertion or a deletion does to the split, and what its undo puts back; and what the Sheet Document of version 11 records. The rules are ExSheet's own, decided in ADR-0730: no case here is a claim about what Excel answers.",
+  "kind": "sheet",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0730 (SH-83): Freeze Panes sets the leading rows and columns together, says whether it changed anything, and changes no cell",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "B2": "=A1+1"}}, "expect": {"frozen": [0, 0]}},
+        {"freeze": [2, 1], "expect": {"switched": true, "frozen": [2, 1], "values": {"A1": 1, "B2": 2}}},
+        {"freeze": [2, 1], "expect": {"switched": false, "frozen": [2, 1]}},
+        {"freeze": [1, 0], "expect": {"switched": true, "frozen": [1, 0]}},
+        {"freeze": [0, 0], "expect": {"switched": true, "frozen": [0, 0]}}
+      ]
+    },
+    {
+      "name": "ADR-0730 (SH-83): a count below 0, or at Excel's edge or past it, is refused and nothing is frozen; the last row and column but one may be",
+      "steps": [
+        {"freeze": [-1, 0], "expect": {"throws": {"refusal": "argument"}}},
+        {"freeze": [0, -1], "expect": {"throws": {"refusal": "argument"}}},
+        {"freeze": [1048576, 0], "expect": {"throws": {"refusal": "argument"}}},
+        {"freeze": [0, 16384], "expect": {"throws": {"refusal": "argument"}}},
+        {"read": true, "expect": {"frozen": [0, 0]}},
+        {"freeze": [1048575, 16383], "expect": {"switched": true, "frozen": [1048575, 16383]}}
+      ]
+    },
+    {
+      "name": "ADR-0730 (SH-83): freezing is no step, and a step made before it is undone and redone as it was",
+      "steps": [
+        {"do": {"enter": {"A1": "1"}}},
+        {"freeze": [1, 1]},
+        {"undo": "last", "expect": {"values": {"A1": null}, "frozen": [1, 1]}},
+        {"redo": "last", "expect": {"values": {"A1": 1}, "frozen": [1, 1]}}
+      ]
+    },
+    {
+      "name": "ADR-0730 (SH-83), ADR-0650: a Protected Sheet may be frozen and unfrozen",
+      "steps": [
+        {"protect": true},
+        {"freeze": [3, 0], "expect": {"switched": true, "frozen": [3, 0], "protected": true}},
+        {"freeze": [0, 0], "expect": {"switched": true, "frozen": [0, 0]}}
+      ]
+    },
+    {
+      "name": "ADR-0730 (SH-84): rows inserted above the split are frozen with the rows around them, and rows inserted at it or below it are not",
+      "steps": [
+        {"freeze": [3, 2]},
+        {"do": {"insertRows": [1, 2]}, "expect": {"frozen": [5, 2]}},
+        {"do": {"insertRows": [5, 1]}, "expect": {"frozen": [5, 2]}},
+        {"do": {"insertRows": [9, 4]}, "expect": {"frozen": [5, 2]}},
+        {"do": {"insertColumns": [0, 1]}, "expect": {"frozen": [5, 3]}},
+        {"do": {"insertColumns": [3, 1]}, "expect": {"frozen": [5, 3]}}
+      ]
+    },
+    {
+      "name": "ADR-0730 (SH-84): rows deleted above the split take the count with them, those across it only the part above it, and those below it nothing",
+      "steps": [
+        {"freeze": [4, 3]},
+        {"do": {"deleteRows": [10, 2]}, "expect": {"frozen": [4, 3]}},
+        {"do": {"deleteRows": [0, 1]}, "expect": {"frozen": [3, 3]}},
+        {"do": {"deleteRows": [2, 5]}, "expect": {"frozen": [2, 3]}},
+        {"do": {"deleteColumns": [1, 1]}, "expect": {"frozen": [2, 2]}},
+        {"do": {"deleteRows": [0, 2]}, "expect": {"frozen": [0, 2]}}
+      ]
+    },
+    {
+      "name": "ADR-0730 (SH-84): undoing an insertion or a deletion puts back the counts it found, and redoing it moves them again",
+      "steps": [
+        {"freeze": [4, 0]},
+        {"do": {"deleteRows": [2, 5]}, "expect": {"frozen": [2, 0]}},
+        {"undo": "last", "expect": {"frozen": [4, 0]}},
+        {"redo": "last", "expect": {"frozen": [2, 0]}},
+        {"undo": "last"},
+        {"do": {"insertRows": [0, 3]}, "expect": {"frozen": [7, 0]}},
+        {"undo": "last", "expect": {"frozen": [4, 0]}}
+      ]
+    },
+    {
+      "name": "ADR-0730 (SH-84): where Freeze Panes changed the counts after an insertion, undoing the insertion leaves the user's later choice",
+      "steps": [
+        {"freeze": [2, 0]},
+        {"do": {"insertRows": [0, 1]}, "expect": {"frozen": [3, 0]}},
+        {"freeze": [1, 1]},
+        {"undo": "last", "expect": {"frozen": [1, 1]}}
+      ]
+    },
+    {
+      "name": "ADR-0730 (SH-83): a Sheet Document of version 11 records the panes after protection, only where a pane is frozen, and opens with them",
+      "steps": [
+        {"do": {"enter": {"A1": "1"}}},
+        {"freeze": [2, 1], "expect": {"documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":2,\"columns\":1},\"cells\":[{\"at\":\"A1\",\"number\":1}]}"}},
+        {"protect": true, "expect": {"documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"protected\":true,\"frozen\":{\"rows\":2,\"columns\":1},\"cells\":[{\"at\":\"A1\",\"number\":1}]}"}},
+        {"reopen": "json", "expect": {"frozen": [2, 1], "protected": true}},
+        {"reopen": {"sheet": "Sheet1"}, "expect": {"frozen": [2, 1]}},
+        {"reopen": "document", "expect": {"frozen": [2, 1]}},
+        {"freeze": [0, 0], "expect": {"documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"protected\":true,\"cells\":[{\"at\":\"A1\",\"number\":1}]}"}}
+      ]
+    },
+    {
+      "name": "ADR-0730 (SH-83), ADR-0048: a document of version 10 freezes nothing and one that says panes is refused, as is a version 11 document whose panes cannot be",
+      "steps": [
+        {"reopen": {"sheetJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[]}"}, "expect": {"frozen": [0, 0]}},
+        {"reopen": {"sheetJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":1,\"columns\":0},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":0,\"columns\":0},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "The frozen panes freeze nothing; a Sheet with none records none."}}},
+        {"reopen": {"sheetJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":1},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "The frozen panes record their rows and their columns."}}},
+        {"reopen": {"sheetJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":1,\"columns\":0,\"split\":true},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "'split' is not part of a Sheet's frozen panes."}}},
+        {"reopen": {"sheetJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":-1,\"columns\":0},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":1.5,\"columns\":0},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":1048576,\"columns\":0},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"columns\":3,\"rows\":0},\"cells\":[]}"}, "expect": {"frozen": [0, 3], "documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":0,\"columns\":3},\"cells\":[]}"}}
+      ]
+    },
+    {
+      "name": "ADR-0730 (SH-83), ADR-0331: each Sheet of a Workbook freezes its own panes, a Workbook Document records each, and a copy of a Sheet is frozen as its original",
+      "sheets": ["Data", "Report"],
+      "steps": [
+        {"on": "Report", "freeze": [1, 0]},
+        {"on": "Data", "read": true, "expect": {"frozen": [0, 0]}},
+        {"on": "Data", "freeze": [0, 2]},
+        {"reopen": "json"},
+        {"on": "Report", "read": true, "expect": {"frozen": [1, 0]}},
+        {"on": "Data", "read": true, "expect": {"frozen": [0, 2]}},
+        {"on": "Report", "do": {"copySheet": true}, "expect": {"stepSheet": "Report (2)"}},
+        {"on": "Report (2)", "read": true, "expect": {"frozen": [1, 0]}},
+        {"on": "Data", "do": {"insertRows": [0, 1]}},
+        {"on": "Report", "read": true, "expect": {"frozen": [1, 0]}}
+      ]
+    }
+  ]
+}

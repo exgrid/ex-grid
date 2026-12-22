@@ -304,6 +304,23 @@ public sealed partial class Workbook
     /// <exception cref="ArgumentException">No Sheet of the Workbook is named <paramref name="sheet"/>.</exception>
     public bool Unprotect(string sheet) => Named(sheet).SetProtected(false);
 
+    /// <summary>
+    /// Freezes the leading <paramref name="rows"/> rows and <paramref name="columns"/> columns of the Sheet
+    /// named <paramref name="sheet"/> (<c>CONTEXT.md</c>, Frozen Panes; ADR-0730), 0 and 0 for none: Excel's
+    /// Freeze Panes. Whether that changed anything. Nothing a cell holds changes, and nothing is
+    /// recalculated. It is not an operation a user undoes, and returns no step; unlike <see cref="Protect"/>,
+    /// a step made before it stays good, since the panes change only what is shown. A Protected Sheet may be
+    /// frozen.
+    /// </summary>
+    /// <exception cref="ArgumentException">No Sheet of the Workbook is named <paramref name="sheet"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A count is not from 0 to one less than Excel's edge (1,048,575 rows, 16,383 columns); nothing changed.</exception>
+    public bool FreezePanes(string sheet, int rows, int columns)
+    {
+        var target = Named(sheet);
+        Sheet.CheckFrozenPanes(rows, columns);
+        return target.SetFrozen(rows, columns);
+    }
+
     /// <summary>Whether <see cref="Do(string, SheetEdit)"/> would refuse <paramref name="edit"/> on the Sheet named <paramref name="sheet"/> as it stands, and why; <see langword="null"/> when it would not.</summary>
     /// <exception cref="ArgumentException">No Sheet of the Workbook is named <paramref name="sheet"/>.</exception>
     public SheetRefusal? Check(string sheet, SheetEdit edit) => Named(sheet).Check(edit);

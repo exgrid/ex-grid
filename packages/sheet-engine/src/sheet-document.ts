@@ -11,6 +11,7 @@ import { FormulaSyntaxError } from './formula-syntax-error';
 import { JsonSyntaxError, JsonWriter, jsonDouble, jsonInt32, jsonText, parseJson, type JsonElement } from './json-element';
 import { NumberFormat } from './number-format';
 import { Sheet } from './sheet';
+import { checkFrozenPanes } from './sheet-size';
 import type { SheetColumnWidthKind } from './sheet-change';
 import { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetDocumentError, SheetDocumentTable } from './sheet-document-parts';
 import { parseTypedError, Value } from './value';
@@ -25,21 +26,25 @@ export interface SheetDocumentLayout {
     readonly columnWidths?: readonly SheetDocumentColumnWidth[];
     /** Whether the Sheet is protected (ADR-0650); not, unless `true`. */
     readonly isProtected?: boolean;
+    /** How many leading rows are frozen (ADR-0730); none unless given. */
+    readonly frozenRows?: number;
+    /** How many leading columns are frozen (ADR-0730); none unless given. */
+    readonly frozenColumns?: number;
 }
 
 /**
  * The serialisable form of a Sheet (CONTEXT.md, ADR-0048): its culture, its name (ADR-0046), the Linked Tables declared
  * on it — names, columns and keys, never rows (ADR-0049) — its Entries, the Cell Formats recorded on its columns, rows
- * and cells (ADR-0047, ADR-0071), the widths set on its columns (ADR-0046) and whether it is protected (ADR-0650), and
- * never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
+ * and cells (ADR-0047, ADR-0071), the widths set on its columns (ADR-0046), whether it is protected (ADR-0650) and its
+ * Frozen Panes (ADR-0730), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
  *
  * The document is a format with a version. A reader meeting a version it does not know refuses the document rather
- * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 10
- * and reads versions 1 to 10, each as the C# engine's remarks on SheetDocument describe.
+ * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 11
+ * and reads versions 1 to 11, each as the C# engine's remarks on SheetDocument describe.
  */
 export class SheetDocument {
     /** The version this engine writes. */
-    static readonly currentVersion = 10;
+    static readonly currentVersion = 11;
 
     /** The oldest version this engine reads. */
     static readonly oldestReadableVersion = 1;
@@ -68,6 +73,12 @@ export class SheetDocument {
     /** Whether the Sheet is protected (ADR-0650): `false` for a document read from versions 1 to 9. */
     readonly isProtected: boolean;
 
+    /** How many leading rows are frozen (ADR-0730): 0 for none, and for a document read from versions 1 to 10. */
+    readonly frozenRows: number;
+
+    /** How many leading columns are frozen (ADR-0730): 0 for none, and for a document read from versions 1 to 10. */
+    readonly frozenColumns: number;
+
     /** @internal */
     constructor(
         culture: string,
@@ -84,6 +95,9 @@ export class SheetDocument {
         this.rows = layout.rows ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- none recorded is none
         this.columnWidths = layout.columnWidths ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- none recorded is none
         this.isProtected = layout.isProtected === true;
+        this.frozenRows = layout.frozenRows ?? 0; // oxlint-disable-line ex-grid/no-stand-in-default -- none frozen is the state of a Sheet never frozen
+        this.frozenColumns = layout.frozenColumns ?? 0; // oxlint-disable-line ex-grid/no-stand-in-default -- none frozen is none
+        checkFrozenPanes(this.frozenRows, this.frozenColumns);
     }
 
     /**
@@ -150,6 +164,13 @@ export class SheetDocument {
     writeBody(json: JsonWriter): void {
         // Written only for a Protected Sheet (version 10; ADR-0650).
         if (this.isProtected) json.boolean('protected', true);
+        // Written only where a pane is frozen (version 11; ADR-0730).
+        if (this.frozenRows > 0 || this.frozenColumns > 0) {
+            json.startObject('frozen');
+            json.number('rows', this.frozenRows);
+            json.number('columns', this.frozenColumns);
+            json.endObject();
+        }
         writeAxis(json, 'columns', this.columns, run => `${CellAddress.columnName(run.first)}:${CellAddress.columnName(run.last)}`);
         writeAxis(json, 'rows', this.rows, run => `${String(run.first + 1)}:${String(run.last + 1)}`);
         if (this.columnWidths.length > 0) {
@@ -246,7 +267,8 @@ export function property(object: JsonElement & { kind: 'object' }, name: string)
 /** The Sheet as a Sheet Document declaring `tables`: none for a Sheet of a Workbook Document, which records them once (ADR-0331). @internal */
 export function sheetDocumentOf(sheet: Sheet, tables: readonly SheetDocumentTable[] = sheet.tableDeclarations): SheetDocument {
     const parts = sheet.toDocumentParts();
-    return new SheetDocument(sheet.culture.name, sheet.name, tables, parts.cells, { ...parts, isProtected: sheet.isProtected });
+    return new SheetDocument(sheet.culture.name, sheet.name, tables, parts.cells,
+        { ...parts, isProtected: sheet.isProtected, frozenRows: sheet.frozenRows, frozenColumns: sheet.frozenColumns });
 }
 
 /** A cell as a Sheet Document records it, one object of its `"cells"`. */
@@ -341,6 +363,7 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     let rows: SheetDocumentAxisFormat[] = [];
     let widths: SheetDocumentColumnWidth[] = [];
     let isProtected = false;
+    let frozen: readonly [number, number] = [0, 0];
     for (const [key, value] of root.properties) {
         if (key === 'version' && workbookCulture === undefined) continue;
         if (key === 'culture' && workbookCulture === undefined) {
@@ -356,6 +379,8 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
         } else if (key === 'protected' && number >= 10) {
             if (value.kind !== 'true' && value.kind !== 'false') throw new SheetDocumentError(`'${jsonText(value)}' does not say whether the Sheet is protected.`);
             isProtected = value.kind === 'true';
+        } else if (key === 'frozen' && number >= 11) {
+            frozen = readFrozen(value);
         } else if (key === 'columns' && number >= 3) {
             // The whole Sheet is recorded as whole columns (A:XFD), so a column run may span every row and every column.
             columns = readAxis(value, 'column', number, text => {
@@ -389,7 +414,29 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     }
     SheetDocument.resolveCulture(culture);
     cells.sort((a, b) => a.address.compareTo(b.address));
-    return new SheetDocument(culture, name ?? Sheet.defaultName, tables, cells, { columns, rows, columnWidths: widths, isProtected });
+    return new SheetDocument(culture, name ?? Sheet.defaultName, tables, cells,
+        { columns, rows, columnWidths: widths, isProtected, frozenRows: frozen[0], frozenColumns: frozen[1] });
+}
+
+/** A Sheet's `"frozen"`: `rows` and `columns`, each a count a Sheet can freeze, at least one above 0 (ADR-0730). */
+function readFrozen(element: JsonElement): readonly [number, number] {
+    if (element.kind !== 'object') throw new SheetDocumentError(`'${jsonText(element)}' does not say which panes are frozen.`);
+    let rows: number | undefined;
+    let columns: number | undefined;
+    for (const [key, value] of element.properties) {
+        const count = jsonInt32(value);
+        if (key === 'rows' && rows === undefined) rows = count ?? Number.NaN;
+        else if (key === 'columns' && columns === undefined) columns = count ?? Number.NaN;
+        else throw new SheetDocumentError(`'${key}' is not part of a Sheet's frozen panes.`);
+    }
+    if (rows === undefined || columns === undefined) throw new SheetDocumentError('The frozen panes record their rows and their columns.');
+    try {
+        checkFrozenPanes(rows, columns);
+    } catch (e) {
+        throw new SheetDocumentError(`'${jsonText(element)}' are not panes a Sheet can freeze.`, { cause: e });
+    }
+    if (rows === 0 && columns === 0) throw new SheetDocumentError('The frozen panes freeze nothing; a Sheet with none records none.');
+    return [rows, columns];
 }
 
 function readAxis(

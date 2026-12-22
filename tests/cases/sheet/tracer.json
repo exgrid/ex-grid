@@ -70,7 +70,7 @@
     {
       "name": "ADR-0048: a Sheet Document holds Entries and never Values",
       "steps": [
-        {"enter": {"A1": "2", "B1": "=A1*21"}, "expect": {"documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":2},{\"at\":\"B1\",\"formula\":\"=A1*21\"}]}"}}
+        {"enter": {"A1": "2", "B1": "=A1*21"}, "expect": {"documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":2},{\"at\":\"B1\",\"formula\":\"=A1*21\"}]}"}}
       ]
     }
   ]

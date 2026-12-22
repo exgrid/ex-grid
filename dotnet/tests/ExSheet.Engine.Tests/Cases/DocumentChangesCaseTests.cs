@@ -74,7 +74,7 @@ public class DocumentChangesCaseTests
     {
         var one = WorkbookDocument.FromJson("""{"workbookVersion":1,"culture":"en-US","shown":"Prices","linkedTables":[{"name":"Positions","columns":["Id","PV"],"key":"Id"}],"sheets":[{"name":"Prices","columnWidths":[{"at":"B:B","width":20,"kind":"setByUser"}],"cells":[{"at":"A1","number":1}]}]}""");
         Assert.Equal(
-            """{"version":10,"culture":"en-US","name":"Prices","linkedTables":[{"name":"Positions","columns":["Id","PV"],"key":"Id"}],"columnWidths":[{"at":"B:B","width":20,"kind":"setByUser"}],"cells":[{"at":"A1","number":1}]}""",
+            """{"version":11,"culture":"en-US","name":"Prices","linkedTables":[{"name":"Positions","columns":["Id","PV"],"key":"Id"}],"columnWidths":[{"at":"B:B","width":20,"kind":"setByUser"}],"cells":[{"at":"A1","number":1}]}""",
             one.ToSheetDocument().ToJson());
         var several = WorkbookDocument.FromJson("""{"workbookVersion":1,"culture":"en-US","shown":"A","sheets":[{"name":"A","cells":[]},{"name":"B","cells":[]}]}""");
         Assert.Throws<InvalidOperationException>(() => several.ToSheetDocument());

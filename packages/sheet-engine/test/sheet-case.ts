@@ -348,7 +348,7 @@ export function cultureOf(name: string): Culture {
 const verbs = new Set([
     'enter', 'enterAll', 'enterRun', 'do', 'doWire', 'check', 'undo', 'redo', 'reopen', 'remember', 'read', 'copy',
     'setNumberFormat', 'setAlignment', 'declareTable', 'pushTable', 'setToday', 'setSeed', 'setClock', 'recalculateVolatile', 'getDisplay', 'setCellFormat', 'show',
-    'doAll', 'readTable', 'setColumnWidth', 'setAutomaticColumnWidth', 'rename', 'retype', 'protect',
+    'doAll', 'readTable', 'setColumnWidth', 'setAutomaticColumnWidth', 'rename', 'retype', 'protect', 'freeze',
 ]);
 const modifiers = new Set(['on', 'expect', 'note']);
 
@@ -372,7 +372,7 @@ interface Outcome {
     workbookChange: WorkbookChange | undefined;
     /** A Linked Table's columns as `readTable` read them (`undefined` while it waits), or `false` when no table was read. */
     tableColumns: Columns | undefined | false;
-    /** Whether `protect` changed the Sheet's protection, or `undefined` when the step was another. */
+    /** Whether `protect` changed the Sheet's protection, or `freeze` its panes, or `undefined` when the step was another. */
     switched?: boolean;
 }
 
@@ -604,6 +604,12 @@ export class Run {
                 if (typeof argument !== 'boolean') throw new CaseError("'protect' takes true or false.");
                 outcome.switched = argument ? this.workbook.protect(sheet.name) : this.workbook.unprotect(sheet.name);
                 break;
+            case 'freeze': {
+                // The Workbook's Freeze Panes (ADR-0730): [rows, columns]; whether it changed anything is read as "switched".
+                if (!Array.isArray(argument) || argument.length !== 2) throw new CaseError("'freeze' takes [rows, columns].");
+                outcome.switched = this.workbook.freezePanes(sheet.name, caseNumber(argument[0], 'rows'), caseNumber(argument[1], 'columns'));
+                break;
+            }
             case 'rename':
                 // The Sheet's own rename, outside any step.
                 outcome.change = sheet.rename(text(argument, 'rename'));
@@ -895,8 +901,12 @@ export class Run {
             case 'protected':
                 actual = sheet.isProtected;
                 break;
+            case 'frozen':
+                // The Frozen Panes as [rows, columns] (ADR-0730).
+                actual = [sheet.frozenRows, sheet.frozenColumns];
+                break;
             case 'switched':
-                if (outcome.switched === undefined) throw new CaseError(`${where}: only 'protect' reads whether it switched.`);
+                if (outcome.switched === undefined) throw new CaseError(`${where}: only 'protect' and 'freeze' read whether they switched.`);
                 actual = outcome.switched;
                 break;
             case 'clockReads':

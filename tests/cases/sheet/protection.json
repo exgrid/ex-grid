@@ -166,7 +166,7 @@
         {"do": {"setCellFormat": {"ranges": ["B:B"], "change": {"locked": false}}}},
         {"do": {"setCellFormat": {"ranges": ["2:2"], "change": {"locked": false}}}},
         {"do": {"setCellFormat": {"ranges": ["B2"], "change": {"locked": true, "bold": true}}}},
-        {"protect": true, "expect": {"documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"protected\":true,\"columns\":[{\"at\":\"B:B\",\"locked\":false}],\"rows\":[{\"at\":\"2:2\",\"locked\":false}],\"cells\":[{\"at\":\"A1\",\"number\":1},{\"at\":\"B2\",\"font\":{\"bold\":true},\"locked\":true}]}"}},
+        {"protect": true, "expect": {"documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"protected\":true,\"columns\":[{\"at\":\"B:B\",\"locked\":false}],\"rows\":[{\"at\":\"2:2\",\"locked\":false}],\"cells\":[{\"at\":\"A1\",\"number\":1},{\"at\":\"B2\",\"font\":{\"bold\":true},\"locked\":true}]}"}},
         {"reopen": "json", "expect": {"protected": true, "locked": {"A1": true, "B1": false, "A2": false, "B2": true, "B3": false}}},
         {"do": {"enter": {"A1": "2"}}, "expect": {"throws": {"refusal": "refused", "reason": "cellLocked", "saying": "Nothing was changed: A1 is locked, and Sheet1 is protected.", "cell": "A1"}}},
         {"do": {"enter": {"B3": "2"}}, "expect": {"values": {"B3": 2}}},
@@ -182,7 +182,7 @@
         {"reopen": {"sheetJson": "{\"version\":9,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"locked\":false}]}"}, "expect": {"throws": {"refusal": "document"}}},
         {"reopen": {"sheetJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"protected\":1,\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "'1' does not say whether the Sheet is protected."}}},
         {"reopen": {"sheetJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"locked\":\"no\"}]}"}, "expect": {"throws": {"refusal": "document", "saying": "'no' does not say whether a cell is locked."}}},
-        {"reopen": {"sheetJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"protected\":false,\"cells\":[{\"at\":\"A1\",\"locked\":false}]}"}, "expect": {"protected": false, "locked": {"A1": false}, "documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"locked\":false}]}"}}
+        {"reopen": {"sheetJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"protected\":false,\"cells\":[{\"at\":\"A1\",\"locked\":false}]}"}, "expect": {"protected": false, "locked": {"A1": false}, "documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"locked\":false}]}"}}
       ]
     },
     {

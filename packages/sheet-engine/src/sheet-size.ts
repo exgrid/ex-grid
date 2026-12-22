@@ -58,3 +58,15 @@ export class SheetSize {
         return this.rows === other.rows && this.columns === other.columns;
     }
 }
+
+/** Throws a RangeError for counts of Frozen Panes a Sheet cannot hold: each a whole number from 0 to one less than
+ * Excel's edge, whatever the Sheet Size (ADR-0730 section 1). @internal */
+export function checkFrozenPanes(rows: number, columns: number): void {
+    const edge = SheetSize.excel;
+    if (!Number.isInteger(rows) || rows < 0 || rows >= edge.rows) {
+        throw new RangeError(`A Sheet freezes 0 to ${String(edge.rows - 1)} rows, not ${String(rows)} (ADR-0730).`);
+    }
+    if (!Number.isInteger(columns) || columns < 0 || columns >= edge.columns) {
+        throw new RangeError(`A Sheet freezes 0 to ${String(edge.columns - 1)} columns, not ${String(columns)} (ADR-0730).`);
+    }
+}

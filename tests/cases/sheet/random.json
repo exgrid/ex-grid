@@ -310,7 +310,7 @@
       "name": "ADR-0180, ADR-0048, SH-66: the Sheet Document records neither seed nor draw, and a Sheet opened from one counts its changes from 0",
       "steps": [
         {"setSeed": 42},
-        {"enter": {"A1": "=RAND()", "B1": "1"}, "expect": {"documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=RAND()\"},{\"at\":\"B1\",\"number\":1}]}"}},
+        {"enter": {"A1": "=RAND()", "B1": "1"}, "expect": {"documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=RAND()\"},{\"at\":\"B1\",\"number\":1}]}"}},
         {"reopen": {"sheet": "Sheet1"}, "expect": {"workbook": {"changes": 0, "seed": null}, "values": {"A1": {"error": "#GETTING_DATA"}}}}
       ]
     },

@@ -14,7 +14,7 @@ import { SheetCell, SheetCellSet } from './sheet-cell';
 import { SheetChange, SheetRefusal, SheetRefusedError } from './sheet-change';
 import { SheetDocument, sheetDocumentOf } from './sheet-document';
 import { SheetEdit, WorkbookEdit, type WorkbookEditDone } from './sheet-edit';
-import { SheetSize } from './sheet-size';
+import { checkFrozenPanes, SheetSize } from './sheet-size';
 import { quoteSheetName } from './formulas/reference';
 import type { Value } from './value';
 import { WorkbookDocument } from './workbook-document';
@@ -339,6 +339,21 @@ export class Workbook {
     /** Takes the protection off the Sheet named `sheet`, as `protect` puts it on (ADR-0650). */
     unprotect(sheet: string): boolean {
         return this.#named(sheet).setProtected(false);
+    }
+
+    /**
+     * Freezes the leading `rows` rows and `columns` columns of the Sheet named `sheet` (CONTEXT.md, Frozen Panes;
+     * ADR-0730), 0 and 0 for none: Excel's Freeze Panes. Whether that changed anything. Nothing a cell holds changes,
+     * and nothing is recalculated. It is not an operation a user undoes, and returns no step; unlike `protect`, a step
+     * made before it stays good, since the panes change only what is shown. A Protected Sheet may be frozen.
+     *
+     * Throws a RangeError when no Sheet is named so, or a count is not a whole number from 0 to one less than Excel's
+     * edge (1,048,575 rows, 16,383 columns); nothing changes then.
+     */
+    freezePanes(sheet: string, rows: number, columns: number): boolean {
+        const target = this.#named(sheet);
+        checkFrozenPanes(rows, columns);
+        return target.setFrozen(rows, columns);
     }
 
     /** Whether `do` would refuse `edit` on the Sheet named `sheet` as it stands, and why; `undefined` when it would not. */

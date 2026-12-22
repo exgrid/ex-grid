@@ -88,6 +88,7 @@ public sealed partial class Sheet
     internal void OpenFormats(SheetDocument document)
     {
         IsProtected = document.IsProtected;
+        (FrozenRows, FrozenColumns) = (document.FrozenRows, document.FrozenColumns);
         foreach (var run in document.Columns)
         {
             for (var column = run.First; column <= run.Last; column++) _columnFormats[column] = Opened(run.Level);
@@ -143,6 +144,8 @@ public sealed partial class Sheet
             .Select(c => new SheetDocumentCell(c.Address, c.Entry, c.NumberFormat, c.Alignment, c.Font, c.Fill, c.Borders) { Locked = c.Locked })])
         {
             IsProtected = IsProtected,
+            FrozenRows = FrozenRows,
+            FrozenColumns = FrozenColumns,
             Columns = Runs(_columnFormats),
             Rows = Runs(_rowFormats),
             ColumnWidths = WidthRuns(),

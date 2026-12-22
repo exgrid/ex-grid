@@ -16,7 +16,7 @@ import { defined, elementAt, unreachable } from './must';
 import { XlsxOpenError } from './open-error';
 import { OpenReport, type NotCarried, type NotCarriedKind, type UnsupportedFunctionCell, type XlsxOpenResult } from './open-report';
 import { partsOf } from './sheet-format-plan';
-import { elementNotCarried, protectsSheet } from './sheet-elements';
+import { elementNotCarried, frozenPanesOf, protectsSheet } from './sheet-elements';
 import { readStoredFormula, stripPrefixes } from './stored-formula';
 import { StyleReading, type ReadFormat } from './style-reading';
 import { equalsIgnoreCase, foldCase, startsWithIgnoreCase } from './text-casing';
@@ -252,8 +252,10 @@ class Mapping {
             }
             columns ??= this.#readColumns(name, sheet.columns, formats);
             this.#sheetElements(name, sheet, richCells, firstRich, printNames, formats);
+            const frozen = frozenPanesOf(sheet.otherElements);
             return SheetDocument.of(this.#culture, name, cells, {
                 columns: columns.runs, rows: rowRuns, columnWidths: widths(sheet.columns), isProtected: protectsSheet(sheet.otherElements),
+                frozenRows: frozen.rows, frozenColumns: frozen.columns,
             });
         } finally {
             await sheet.close();
@@ -477,7 +479,9 @@ class Mapping {
         if (read.customRowHeights) add('rowHeights');
         if (read.hiddenRows) add('hiddenRows');
         if (read.columns.some(c => c.hidden || (c.width !== null && c.width <= 0))) add('hiddenColumns');
-        if (read.frozenPanes) add('frozenPanes');
+        // Frozen panes are carried (ADR-0730 §5); a split that is not frozen, or frozen panes scrolled from the top, is not as it was.
+        const panes = frozenPanesOf(read.otherElements).notCarried;
+        if (panes !== undefined) add('frozenPanes', panes);
         for (const element of read.otherElements) {
             for (const { kind, detail } of elementNotCarried(element)) add(kind, detail);
         }
@@ -569,7 +573,10 @@ function describe(kind: NotCarriedKind, sheet: string, detail: string | undefine
         case 'rowHeights': return `Rows of '${sheet}' have heights of their own, which are not carried.`;
         case 'hiddenRows': return `Rows of '${sheet}' are hidden in the file, and open shown.`;
         case 'hiddenColumns': return `Columns of '${sheet}' are hidden in the file, and open shown.`;
-        case 'frozenPanes': return `'${sheet}' has frozen panes, which are not carried.`;
+        case 'frozenPanes':
+            // Frozen panes are carried (ADR-0730 §5); what is said is how they were not.
+            if (detail === 'split') return `'${sheet}' has its window split into panes, which are not carried; it opens unsplit.`;
+            return `The frozen panes of '${sheet}' begin below its first row or right of its first column; the rows and columns before them open frozen too.`;
         case 'mergedCells': return `'${sheet}' has merged cells; each cell is carried on its own.`;
         case 'conditionalFormatting': return `'${sheet}' has conditional formatting, which is not carried.`;
         case 'dataValidation': return `'${sheet}' has data validation, which is not carried.`;

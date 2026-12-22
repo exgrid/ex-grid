@@ -6,7 +6,7 @@
     {
       "name": "ADR-0046 (SH-22): a width the user never set stays default and is not recorded",
       "steps": [
-        {"read": true, "expect": {"columnWidths": {"A": null, "XFD": null}, "document": {"columnWidths": []}, "documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[]}"}}
+        {"read": true, "expect": {"columnWidths": {"A": null, "XFD": null}, "document": {"columnWidths": []}, "documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[]}"}}
       ]
     },
     {
@@ -129,8 +129,8 @@
         {"setColumnWidth": {"columns": "B:D", "width": 20}},
         {"setColumnWidth": {"columns": "E:E", "width": 12.5}},
         {"setColumnWidth": {"columns": "G:G", "width": 20}},
-        {"enter": {"B2": "1"}, "expect": {"documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columnWidths\":[{\"at\":\"B:D\",\"width\":20,\"kind\":\"setByUser\"},{\"at\":\"E:E\",\"width\":12.5,\"kind\":\"setByUser\"},{\"at\":\"G:G\",\"width\":20,\"kind\":\"setByUser\"}],\"cells\":[{\"at\":\"B2\",\"number\":1}]}"}},
-        {"reopen": {"sheetJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columnWidths\":[{\"at\":\"B:D\",\"width\":20,\"kind\":\"setByUser\"},{\"at\":\"E:E\",\"width\":12.5,\"kind\":\"setByUser\"},{\"at\":\"G:G\",\"width\":20,\"kind\":\"setByUser\"}],\"cells\":[{\"at\":\"B2\",\"number\":1}]}"}, "expect": {"columnWidths": {"C": {"width": 20, "kind": "setByUser"}, "E": {"width": 12.5, "kind": "setByUser"}, "F": null}, "documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columnWidths\":[{\"at\":\"B:D\",\"width\":20,\"kind\":\"setByUser\"},{\"at\":\"E:E\",\"width\":12.5,\"kind\":\"setByUser\"},{\"at\":\"G:G\",\"width\":20,\"kind\":\"setByUser\"}],\"cells\":[{\"at\":\"B2\",\"number\":1}]}"}}
+        {"enter": {"B2": "1"}, "expect": {"documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columnWidths\":[{\"at\":\"B:D\",\"width\":20,\"kind\":\"setByUser\"},{\"at\":\"E:E\",\"width\":12.5,\"kind\":\"setByUser\"},{\"at\":\"G:G\",\"width\":20,\"kind\":\"setByUser\"}],\"cells\":[{\"at\":\"B2\",\"number\":1}]}"}},
+        {"reopen": {"sheetJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columnWidths\":[{\"at\":\"B:D\",\"width\":20,\"kind\":\"setByUser\"},{\"at\":\"E:E\",\"width\":12.5,\"kind\":\"setByUser\"},{\"at\":\"G:G\",\"width\":20,\"kind\":\"setByUser\"}],\"cells\":[{\"at\":\"B2\",\"number\":1}]}"}, "expect": {"columnWidths": {"C": {"width": 20, "kind": "setByUser"}, "E": {"width": 12.5, "kind": "setByUser"}, "F": null}, "documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columnWidths\":[{\"at\":\"B:D\",\"width\":20,\"kind\":\"setByUser\"},{\"at\":\"E:E\",\"width\":12.5,\"kind\":\"setByUser\"},{\"at\":\"G:G\",\"width\":20,\"kind\":\"setByUser\"}],\"cells\":[{\"at\":\"B2\",\"number\":1}]}"}}
       ]
     },
     {
@@ -144,7 +144,7 @@
     {
       "name": "ADR-0048 (SH-22): a version 3 document still opens, every column at the default width",
       "steps": [
-        {"reopen": {"sheetJson": "{\"version\":3,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columns\":[{\"at\":\"B:B\",\"format\":\"0.00\"}],\"cells\":[]}"}, "expect": {"document": {"columnWidths": []}, "columnWidths": {"B": null}, "documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columns\":[{\"at\":\"B:B\",\"format\":\"0.00\"}],\"cells\":[]}"}}
+        {"reopen": {"sheetJson": "{\"version\":3,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columns\":[{\"at\":\"B:B\",\"format\":\"0.00\"}],\"cells\":[]}"}, "expect": {"document": {"columnWidths": []}, "columnWidths": {"B": null}, "documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columns\":[{\"at\":\"B:B\",\"format\":\"0.00\"}],\"cells\":[]}"}}
       ]
     },
     {
@@ -232,20 +232,20 @@
         {"setAutomaticColumnWidth": {"columns": "B:C", "width": 11}},
         {"setColumnWidth": {"columns": "D:D", "width": 11}},
         {"setAutomaticColumnWidth": {"columns": "E:E", "width": 11}},
-        {"read": true, "expect": {"documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columnWidths\":[{\"at\":\"B:C\",\"width\":11,\"kind\":\"widenedByEntry\"},{\"at\":\"D:D\",\"width\":11,\"kind\":\"setByUser\"},{\"at\":\"E:E\",\"width\":11,\"kind\":\"widenedByEntry\"}],\"cells\":[]}"}},
-        {"reopen": {"sheetJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columnWidths\":[{\"at\":\"B:C\",\"width\":11,\"kind\":\"widenedByEntry\"},{\"at\":\"D:D\",\"width\":11,\"kind\":\"setByUser\"},{\"at\":\"E:E\",\"width\":11,\"kind\":\"widenedByEntry\"}],\"cells\":[]}"}, "expect": {"columnWidths": {"C": {"width": 11, "kind": "widenedByEntry"}, "D": {"width": 11, "kind": "setByUser"}}, "documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columnWidths\":[{\"at\":\"B:C\",\"width\":11,\"kind\":\"widenedByEntry\"},{\"at\":\"D:D\",\"width\":11,\"kind\":\"setByUser\"},{\"at\":\"E:E\",\"width\":11,\"kind\":\"widenedByEntry\"}],\"cells\":[]}"}}
+        {"read": true, "expect": {"documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columnWidths\":[{\"at\":\"B:C\",\"width\":11,\"kind\":\"widenedByEntry\"},{\"at\":\"D:D\",\"width\":11,\"kind\":\"setByUser\"},{\"at\":\"E:E\",\"width\":11,\"kind\":\"widenedByEntry\"}],\"cells\":[]}"}},
+        {"reopen": {"sheetJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columnWidths\":[{\"at\":\"B:C\",\"width\":11,\"kind\":\"widenedByEntry\"},{\"at\":\"D:D\",\"width\":11,\"kind\":\"setByUser\"},{\"at\":\"E:E\",\"width\":11,\"kind\":\"widenedByEntry\"}],\"cells\":[]}"}, "expect": {"columnWidths": {"C": {"width": 11, "kind": "widenedByEntry"}, "D": {"width": 11, "kind": "setByUser"}}, "documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columnWidths\":[{\"at\":\"B:C\",\"width\":11,\"kind\":\"widenedByEntry\"},{\"at\":\"D:D\",\"width\":11,\"kind\":\"setByUser\"},{\"at\":\"E:E\",\"width\":11,\"kind\":\"widenedByEntry\"}],\"cells\":[]}"}}
       ]
     },
     {
       "name": "ADR-0046, ADR-0048: a version 4 document still opens, and every width it recorded is the user's, as version 4 meant",
       "steps": [
-        {"reopen": {"sheetJson": "{\"version\":4,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columnWidths\":[{\"at\":\"B:C\",\"width\":20}],\"cells\":[]}"}, "expect": {"document": {"columnWidths": [{"first": 1, "last": 2, "isCustom": true}]}, "columnWidths": {"C": {"width": 20, "kind": "setByUser"}}, "documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columnWidths\":[{\"at\":\"B:C\",\"width\":20,\"kind\":\"setByUser\"}],\"cells\":[]}"}}
+        {"reopen": {"sheetJson": "{\"version\":4,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columnWidths\":[{\"at\":\"B:C\",\"width\":20}],\"cells\":[]}"}, "expect": {"document": {"columnWidths": [{"first": 1, "last": 2, "isCustom": true}]}, "columnWidths": {"C": {"width": 20, "kind": "setByUser"}}, "documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columnWidths\":[{\"at\":\"B:C\",\"width\":20,\"kind\":\"setByUser\"}],\"cells\":[]}"}}
       ]
     },
     {
       "name": "ADR-0046 (2026-09-28), ADR-0048: a version 5 document still opens: a custom width is the user's, and any other was widened by entry, as version 5 meant",
       "steps": [
-        {"reopen": {"sheetJson": "{\"version\":5,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columnWidths\":[{\"at\":\"B:B\",\"width\":20,\"custom\":true},{\"at\":\"C:C\",\"width\":11,\"custom\":false}],\"cells\":[]}"}, "expect": {"document": {"columnWidths": [{"isCustom": true}, {"isCustom": true}]}, "columnWidths": {"B": {"width": 20, "kind": "setByUser"}, "C": {"width": 11, "kind": "widenedByEntry"}}, "documentJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columnWidths\":[{\"at\":\"B:B\",\"width\":20,\"kind\":\"setByUser\"},{\"at\":\"C:C\",\"width\":11,\"kind\":\"widenedByEntry\"}],\"cells\":[]}"}}
+        {"reopen": {"sheetJson": "{\"version\":5,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columnWidths\":[{\"at\":\"B:B\",\"width\":20,\"custom\":true},{\"at\":\"C:C\",\"width\":11,\"custom\":false}],\"cells\":[]}"}, "expect": {"document": {"columnWidths": [{"isCustom": true}, {"isCustom": true}]}, "columnWidths": {"B": {"width": 20, "kind": "setByUser"}, "C": {"width": 11, "kind": "widenedByEntry"}}, "documentJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columnWidths\":[{\"at\":\"B:B\",\"width\":20,\"kind\":\"setByUser\"},{\"at\":\"C:C\",\"width\":11,\"kind\":\"widenedByEntry\"}],\"cells\":[]}"}}
       ]
     },
     {

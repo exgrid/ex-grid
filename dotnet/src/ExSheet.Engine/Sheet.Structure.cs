@@ -60,7 +60,9 @@ public sealed partial class Sheet
         Dictionary<int, AxisFormat> RowsBefore,
         Dictionary<int, AxisFormat> ColumnsBefore,
         Dictionary<int, SheetColumnWidth> WidthsBefore,
-        IReadOnlyList<(Sheet Sheet, CellAddress Address, Entry Entry)> RewrittenElsewhere);
+        IReadOnlyList<(Sheet Sheet, CellAddress Address, Entry Entry)> RewrittenElsewhere,
+        (int Rows, int Columns) FrozenBefore,
+        (int Rows, int Columns) FrozenAfter);
 
     /// <summary>Whether <paramref name="edit"/> would be refused, and why; nothing changes either way.</summary>
     internal SheetRefusal? CheckStructural(StructuralEdit edit)
@@ -119,6 +121,7 @@ public sealed partial class Sheet
         var rowsBefore = new Dictionary<int, AxisFormat>(_rowFormats);
         var columnsBefore = new Dictionary<int, AxisFormat>(_columnFormats);
         var widthsBefore = ColumnWidthsNow();
+        var frozenBefore = (FrozenRows, FrozenColumns);
         var dropped = new List<(CellAddress, CellState)>();
         var rewritten = new List<(CellAddress, Entry)>();
         var moved = new List<Cell>();
@@ -165,6 +168,8 @@ public sealed partial class Sheet
         if (edit.IsInsert && formatInserted && edit.Start > 0) FormatInserted(edit, moved);
         ShiftAxisFormats(edit, formatInserted);
         ShiftColumnWidths(edit, formatInserted);
+        var frozenAfter = FrozenAfter(edit);
+        (FrozenRows, FrozenColumns) = frozenAfter;
         RebuildDependencies();
         foreach (var (other, address, entry, _) in elsewhere.Rewritten) other.Reregister(address, entry);
         var changed = dirty.Select(a => new SheetCell(this, a)).ToHashSet();
@@ -178,7 +183,7 @@ public sealed partial class Sheet
         var change = SheetChange.Merge([Diff(before, recalculated, shownBefore), new SheetChange([], [], [], WidthsChangedSince(widthsBefore))])
             .ReformattingUnnamedRows();
         return new StructuralOutcome(change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore,
-            [.. elsewhere.Rewritten.Select(r => (r.Sheet, r.Address, r.Before))]);
+            [.. elsewhere.Rewritten.Select(r => (r.Sheet, r.Address, r.Before))], frozenBefore, frozenAfter);
     }
 
     /// <summary>

@@ -229,9 +229,11 @@ public static class XlsxWorkbookReader
             }
             columns ??= ReadColumns(name, sheet.Columns, formats);
             SheetElements(name, sheet, richCells, firstRich, printNames, formats);
+            var frozen = global::ExSheet.Xlsx.SheetElements.FrozenPanesOf(sheet.OtherElements);
             return new SheetDocument(culture, name, cells)
             {
                 Columns = columns.Runs, Rows = rowRuns, ColumnWidths = Widths(sheet.Columns), IsProtected = global::ExSheet.Xlsx.SheetElements.ProtectsSheet(sheet.OtherElements),
+                FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns,
             };
         }
 
@@ -504,7 +506,8 @@ public static class XlsxWorkbookReader
             if (read.CustomRowHeights) Add(NotCarriedKind.RowHeights);
             if (read.HiddenRows) Add(NotCarriedKind.HiddenRows);
             if (read.Columns.Any(c => c.Hidden || c.Width is <= 0)) Add(NotCarriedKind.HiddenColumns);
-            if (read.FrozenPanes) Add(NotCarriedKind.FrozenPanes);
+            // Frozen panes are carried (ADR-0730 §5); a split that is not frozen, or frozen panes scrolled from the top, is not as it was.
+            if (ExSheet.Xlsx.SheetElements.FrozenPanesOf(read.OtherElements).NotCarried is { } panes) Add(NotCarriedKind.FrozenPanes, panes);
             foreach (var element in read.OtherElements)
             {
                 foreach (var (kind, detail) in ExSheet.Xlsx.SheetElements.NotCarried(element)) Add(kind, detail);
@@ -523,7 +526,9 @@ public static class XlsxWorkbookReader
             NotCarriedKind.RowHeights => $"Rows of '{sheet}' have heights of their own, which are not carried.",
             NotCarriedKind.HiddenRows => $"Rows of '{sheet}' are hidden in the file, and open shown.",
             NotCarriedKind.HiddenColumns => $"Columns of '{sheet}' are hidden in the file, and open shown.",
-            NotCarriedKind.FrozenPanes => $"'{sheet}' has frozen panes, which are not carried.",
+            // Frozen panes are carried (ADR-0730 §5); what is said is how they were not.
+            NotCarriedKind.FrozenPanes when detail == "split" => $"'{sheet}' has its window split into panes, which are not carried; it opens unsplit.",
+            NotCarriedKind.FrozenPanes => $"The frozen panes of '{sheet}' begin below its first row or right of its first column; the rows and columns before them open frozen too.",
             NotCarriedKind.MergedCells => $"'{sheet}' has merged cells; each cell is carried on its own.",
             NotCarriedKind.ConditionalFormatting => $"'{sheet}' has conditional formatting, which is not carried.",
             NotCarriedKind.DataValidation => $"'{sheet}' has data validation, which is not carried.",
