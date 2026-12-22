@@ -1,11 +1,11 @@
 # A Sheet sorts as Excel's Sort command does, rewriting the rows of a range as one step
 
-*Proposed on 2026-12-22, in the project thread "Finish ExSheet's remaining Later rows", the third of the rows
-the user chose to build (ADR-0046's "Sort (rewriting cells)"). The user is asked on a decision card how far
-sorting follows Excel, from three: **Sort A to Z and Z to A, and Excel's Sort dialog with several levels, a
-header row and case sensitivity, sorting by cell values**; Sort A to Z and Z to A alone, the dialog later;
-or the dialog with sorting by a cell's colour and its font's colour too. Built on the first, the one
-recommended, while the card is open. Everything below the frame the choice sets is this ADR's own.*
+*Decided with the user on 2026-12-22, in the project thread "Finish ExSheet's remaining Later rows", the
+third of the rows the user chose to build (ADR-0046's "Sort (rewriting cells)"). The user chose, on a
+decision card, **Sort A to Z and Z to A, and Excel's Sort dialog with several levels, a header row and case
+sensitivity, sorting by cell values**, over Sort A to Z and Z to A alone with the dialog later, and over the
+dialog with sorting by a cell's colour and its font's colour too. Everything below the frame the choice
+sets is this ADR's own.*
 
 ## Context
 
