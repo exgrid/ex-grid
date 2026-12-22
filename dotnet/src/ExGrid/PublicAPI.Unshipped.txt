@@ -1,1 +1,2 @@
 #nullable enable
+static ExGrid.GridViewStateJson.Read<TRow>(string! json, System.Collections.Generic.IEnumerable<ExGrid.GridColumn<TRow>!>! columns) -> ExGrid.GridViewState!

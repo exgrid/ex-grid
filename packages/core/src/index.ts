@@ -133,6 +133,7 @@ export type { FormatCodeReading, FormatCodeValue } from './shaped/format-code';
 export { GridViewState, sameGridFilter, sameGridQuery } from './view-state/view-state';
 export { engineFilterOf, exactDecimalDigits, gridNumberOf, instantOf, plainDateOf, plainDateTimeOf, significantDigits } from './view-state/engine-values';
 export type { FilteredColumn } from './view-state/engine-values';
+export { taggedFilterOf } from './view-state/tagged-filter';
 export type {
     ColumnViewState, ColumnViewStateWidth, GridViewStateOptions, ViewStateColumnSource, ViewStateDateTimeKind, ViewStateIntegerType,
     ViewStateOperand,
@@ -140,3 +141,4 @@ export type {
 export {
     GridViewStateJson, GridViewStateJsonError, readGridQueryJson, readGridViewStateJson, writeGridQueryJson, writeGridViewStateJson,
 } from './view-state/view-state-json';
+export type { ViewStateColumnDeclaration } from './view-state/view-state-json';

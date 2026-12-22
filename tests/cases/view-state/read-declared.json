@@ -1,0 +1,198 @@
+{
+  "about": "Reading a View State's JSON told the grid's columns themselves, not their names alone (ADR-0207's note of 2026-12-22): what each part means is held against the columns' declarations, so a view read this way is one the grid's source executes as it was meant. Written for the note; the reading told names alone is read.json's.",
+  "kind": "viewStateJson",
+  "columns": [
+    {
+      "name": "Desk",
+      "type": "text"
+    },
+    {
+      "name": "Pnl",
+      "type": "number"
+    },
+    {
+      "name": "TradeDate",
+      "type": "date",
+      "dateType": "dateOnly"
+    },
+    {
+      "name": "Stamped",
+      "type": "date"
+    },
+    {
+      "name": "Settles",
+      "type": "date",
+      "dateType": "dateTimeOffset"
+    },
+    {
+      "name": "Hedged",
+      "type": "boolean"
+    },
+    {
+      "name": "Actions",
+      "type": "text",
+      "queryable": false
+    }
+  ],
+  "cases": [
+    {
+      "name": "ADR-0207: told the columns, a view each of whose operands is of its column's type is read as written",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[{\"column\":\"Pnl\",\"direction\":\"Descending\"},{\"column\":\"TradeDate\",\"direction\":\"Ascending\"}],\"filter\":{\"columns\":{\"Desk\":{\"combinator\":\"Or\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"String\",\"value\":\"Rates\"}},{\"operator\":\"In\",\"values\":[{\"type\":\"String\",\"value\":\"Credit\"},null]}]},\"Pnl\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"GreaterThan\",\"value\":{\"type\":\"Decimal\",\"value\":\"1000000.50\"}}]},\"TradeDate\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"GreaterThanOrEqual\",\"value\":{\"type\":\"DateOnly\",\"value\":\"2026-12-01\"}}]},\"Stamped\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"LessThan\",\"value\":{\"type\":\"DateTime\",\"value\":\"2026-12-01T09:30:00.0000000\",\"kind\":\"Unspecified\"}}]},\"Settles\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"In\",\"values\":[{\"type\":\"DateTimeOffset\",\"value\":\"2026-12-01T09:30:00.0000000+09:00\"},null]}]},\"Hedged\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"Boolean\",\"value\":\"true\"}}]}}}}",
+      "writes": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[{\"column\":\"Pnl\",\"direction\":\"Descending\"},{\"column\":\"TradeDate\",\"direction\":\"Ascending\"}],\"filter\":{\"columns\":{\"Desk\":{\"combinator\":\"Or\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"String\",\"value\":\"Rates\"}},{\"operator\":\"In\",\"values\":[{\"type\":\"String\",\"value\":\"Credit\"},null]}]},\"Pnl\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"GreaterThan\",\"value\":{\"type\":\"Decimal\",\"value\":\"1000000.50\"}}]},\"TradeDate\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"GreaterThanOrEqual\",\"value\":{\"type\":\"DateOnly\",\"value\":\"2026-12-01\"}}]},\"Stamped\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"LessThan\",\"value\":{\"type\":\"DateTime\",\"value\":\"2026-12-01T09:30:00.0000000\",\"kind\":\"Unspecified\"}}]},\"Settles\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"In\",\"values\":[{\"type\":\"DateTimeOffset\",\"value\":\"2026-12-01T09:30:00.0000000\\u002B09:00\"},null]}]},\"Hedged\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"Boolean\",\"value\":\"true\"}}]}}}}"
+    },
+    {
+      "name": "ADR-0207: told the columns, a number column compares with every number type, not a Decimal alone",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[],\"filter\":{\"columns\":{\"Pnl\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"NotEquals\",\"value\":{\"type\":\"Int32\",\"value\":\"0\"}},{\"operator\":\"LessThan\",\"value\":{\"type\":\"Double\",\"value\":\"1.5\"}}]}}}}",
+      "writes": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[],\"filter\":{\"columns\":{\"Pnl\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"NotEquals\",\"value\":{\"type\":\"Int32\",\"value\":\"0\"}},{\"operator\":\"LessThan\",\"value\":{\"type\":\"Double\",\"value\":\"1.5\"}}]}}}}"
+    },
+    {
+      "name": "ADR-0207: told the columns, IsBlank and IsNotBlank take no operand, and In takes an empty list",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[],\"filter\":{\"columns\":{\"Desk\":{\"combinator\":\"Or\",\"clauses\":[{\"operator\":\"IsBlank\"},{\"operator\":\"In\",\"values\":[]}]},\"Hedged\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"IsNotBlank\"}]}}}}",
+      "writes": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[],\"filter\":{\"columns\":{\"Desk\":{\"combinator\":\"Or\",\"clauses\":[{\"operator\":\"IsBlank\"},{\"operator\":\"In\",\"values\":[]}]},\"Hedged\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"IsNotBlank\"}]}}}}"
+    },
+    {
+      "name": "ADR-0207: told the columns, a sort on an Action Column is refused, as it carries no value",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[{\"column\":\"Pnl\",\"direction\":\"Ascending\"},{\"column\":\"Actions\",\"direction\":\"Ascending\"}]}",
+      "refused": {
+        "path": null,
+        "says": "Sort level 2 is on column 'Actions', which carries no value to sort by (ADR-0020)."
+      }
+    },
+    {
+      "name": "ADR-0207: told the columns, a column sorted twice is refused",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[{\"column\":\"Pnl\",\"direction\":\"Ascending\"},{\"column\":\"Desk\",\"direction\":\"Ascending\"},{\"column\":\"Pnl\",\"direction\":\"Descending\"}]}",
+      "refused": {
+        "path": null,
+        "says": "Sort level 3 sorts column 'Pnl' again; a column has one level in the sort."
+      }
+    },
+    {
+      "name": "ADR-0207: told the columns, a filter on an Action Column is refused",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[],\"filter\":{\"columns\":{\"Actions\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"IsBlank\"}]}}}}",
+      "refused": {
+        "path": null,
+        "says": "The filter is on column 'Actions', which carries no value to filter by (ADR-0020)."
+      }
+    },
+    {
+      "name": "ADR-0023: told the columns, Contains on a number column is refused, naming the operators it offers",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[],\"filter\":{\"columns\":{\"Pnl\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Contains\",\"value\":{\"type\":\"Decimal\",\"value\":\"1\"}}]}}}}",
+      "refused": {
+        "path": null,
+        "says": "The filter on 'Pnl', clause 1: Contains is not an operator of a number column; it offers Equals, NotEquals, GreaterThan, GreaterThanOrEqual, LessThan, LessThanOrEqual, In, IsBlank and IsNotBlank (ADR-0023)."
+      }
+    },
+    {
+      "name": "ADR-0023: told the columns, GreaterThan on a boolean column is refused",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[],\"filter\":{\"columns\":{\"Hedged\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"GreaterThan\",\"value\":{\"type\":\"Boolean\",\"value\":\"false\"}}]}}}}",
+      "refused": {
+        "path": null,
+        "says": "The filter on 'Hedged', clause 1: GreaterThan is not an operator of a boolean column; it offers Equals, In, IsBlank and IsNotBlank (ADR-0023)."
+      }
+    },
+    {
+      "name": "ADR-0023: told the columns, StartsWith on a date column is refused",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[],\"filter\":{\"columns\":{\"TradeDate\":{\"combinator\":\"Or\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"DateOnly\",\"value\":\"2026-12-01\"}},{\"operator\":\"StartsWith\",\"value\":{\"type\":\"String\",\"value\":\"2026\"}}]}}}}",
+      "refused": {
+        "path": null,
+        "says": "The filter on 'TradeDate', clause 2: StartsWith is not an operator of a date column; it offers Equals, NotEquals, GreaterThan, GreaterThanOrEqual, LessThan, LessThanOrEqual, In, IsBlank and IsNotBlank (ADR-0023)."
+      }
+    },
+    {
+      "name": "ADR-0207: told the columns, a comparison without its value is refused, never read as a Blank",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[],\"filter\":{\"columns\":{\"Pnl\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"GreaterThan\"}]}}}}",
+      "refused": {
+        "path": null,
+        "says": "The filter on 'Pnl', clause 1: GreaterThan takes its operand in 'value', and no 'values'."
+      }
+    },
+    {
+      "name": "ADR-0207: told the columns, a comparison with a list of values is refused",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[],\"filter\":{\"columns\":{\"Desk\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"String\",\"value\":\"Rates\"},\"values\":[{\"type\":\"String\",\"value\":\"Credit\"}]}]}}}}",
+      "refused": {
+        "path": null,
+        "says": "The filter on 'Desk', clause 1: Equals takes its operand in 'value', and no 'values'."
+      }
+    },
+    {
+      "name": "ADR-0207: told the columns, In without its values is refused",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[],\"filter\":{\"columns\":{\"Desk\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"In\",\"value\":{\"type\":\"String\",\"value\":\"Rates\"}}]}}}}",
+      "refused": {
+        "path": null,
+        "says": "The filter on 'Desk', clause 1: In takes its operands in 'values', and no 'value'."
+      }
+    },
+    {
+      "name": "ADR-0207: told the columns, IsBlank with an operand is refused",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[],\"filter\":{\"columns\":{\"Desk\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"IsBlank\",\"value\":{\"type\":\"String\",\"value\":\"Rates\"}}]}}}}",
+      "refused": {
+        "path": null,
+        "says": "The filter on 'Desk', clause 1: IsBlank takes no operand."
+      }
+    },
+    {
+      "name": "ADR-0023: told the columns, a String on a number column is refused, never matching nothing quietly",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[],\"filter\":{\"columns\":{\"Pnl\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"GreaterThan\",\"value\":{\"type\":\"String\",\"value\":\"1000000\"}}]}}}}",
+      "refused": {
+        "path": null,
+        "says": "The filter on 'Pnl', clause 1: column 'Pnl' holds numbers, and a String is not one (ADR-0023)."
+      }
+    },
+    {
+      "name": "ADR-0023: told the columns, a DateTime on a DateOnly column is refused",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[],\"filter\":{\"columns\":{\"TradeDate\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"DateTime\",\"value\":\"2026-12-01T00:00:00.0000000\",\"kind\":\"Unspecified\"}}]}}}}",
+      "refused": {
+        "path": null,
+        "says": "The filter on 'TradeDate', clause 1: column 'TradeDate' holds DateOnly dates, and a DateTime is not one (ADR-0023)."
+      }
+    },
+    {
+      "name": "ADR-0023: told the columns, a DateOnly on a column of DateTime dates is refused",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[],\"filter\":{\"columns\":{\"Stamped\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"LessThan\",\"value\":{\"type\":\"DateOnly\",\"value\":\"2026-12-01\"}}]}}}}",
+      "refused": {
+        "path": null,
+        "says": "The filter on 'Stamped', clause 1: column 'Stamped' holds DateTime dates, and a DateOnly is not one (ADR-0023)."
+      }
+    },
+    {
+      "name": "ADR-0023: told the columns, a DateTime on a DateTimeOffset column is refused",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[],\"filter\":{\"columns\":{\"Settles\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"DateTime\",\"value\":\"2026-12-01T00:00:00.0000000\",\"kind\":\"Utc\"}}]}}}}",
+      "refused": {
+        "path": null,
+        "says": "The filter on 'Settles', clause 1: column 'Settles' holds DateTimeOffset dates, and a DateTime is not one (ADR-0023)."
+      }
+    },
+    {
+      "name": "ADR-0023: told the columns, an operand of In of another type is refused by its place in the list",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[],\"filter\":{\"columns\":{\"Desk\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"In\",\"values\":[{\"type\":\"String\",\"value\":\"Rates\"},null,{\"type\":\"Decimal\",\"value\":\"7\"}]}]}}}}",
+      "refused": {
+        "path": null,
+        "says": "The filter on 'Desk', clause 1, value 3: column 'Desk' holds text, and a Decimal is not one (ADR-0023)."
+      }
+    },
+    {
+      "name": "ADR-0023: told the columns, a String on a boolean column is refused",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[],\"filter\":{\"columns\":{\"Hedged\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"String\",\"value\":\"yes\"}}]}}}}",
+      "refused": {
+        "path": null,
+        "says": "The filter on 'Hedged', clause 1: column 'Hedged' holds true or false, and a String is not one (ADR-0023)."
+      }
+    },
+    {
+      "name": "ADR-0207: told the columns, the sort is checked before the filter",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[{\"column\":\"Actions\",\"direction\":\"Ascending\"}],\"filter\":{\"columns\":{\"Pnl\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Contains\",\"value\":{\"type\":\"Decimal\",\"value\":\"1\"}}]}}}}",
+      "refused": {
+        "path": null,
+        "says": "Sort level 1 is on column 'Actions', which carries no value to sort by (ADR-0020)."
+      }
+    },
+    {
+      "name": "ADR-0207: told the columns, a column the grid does not have is still refused as before",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[],\"filter\":{\"columns\":{\"Book\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"IsBlank\"}]}}}}",
+      "refused": {
+        "path": null,
+        "says": "The filter names column 'Book', which the grid does not have (ADR-0207)."
+      }
+    }
+  ]
+}

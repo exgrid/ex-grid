@@ -274,7 +274,8 @@
             <code>Columns</code> list, <code>PinnedColumnCount</code>, and the sort and the filter in force, a
             <code>Source</code>'s <code>Sorts</code> and <code>Filter</code> when you have one — and
             <code>GridViewStateJson.Write</code> turns it into JSON to store. <code>GridViewStateJson.Read</code>
-            reads it back, told the names of every column you declare. Apply it as you answer the gestures: build the
+            reads it back, told every column you declare: hand it the <code>GridColumn</code> list itself, and it
+            also holds each sort and condition to the column it is on (below). Apply it as you answer the gestures: build the
             <code>Columns</code> list in its order at its widths, set <code>PinnedColumnCount</code>, and hand its
             sort and filter on.
         </p>
@@ -291,7 +292,12 @@
             A stored view that cannot be read is refused with a <code>JsonException</code> that names what is wrong
             — a column you no longer declare, a width that is neither form, an operand that is not its type (a
             <code>decimal</code> with more digits than a <code>decimal</code> holds included, which is refused rather
-            than rounded), a version this release does not read — rather than restored in part. The JSON carries a version from its
+            than rounded), a version this release does not read — rather than restored in part. Told the columns
+            themselves rather than their names, it refuses as well what a part means on the column it is on: a sort
+            or a condition on an Action or Mark Column, a column sorted twice, an operator the column's type does not
+            offer (<em>Contains</em> on a number), a comparison without its operand, and an operand of another type
+            than the column's (text on a number column, a <code>DateTime</code> on a <code>DateOnly</code> column),
+            any of which would otherwise be refused by your source later or match nothing. The JSON carries a version from its
             first release. <code>GridViewStateJson.WriteQuery</code> and <code>ReadQuery</code> do the same for a
             <code>GridQuery</code> alone, for your own server. An Opaque Filter has no JSON form here: its meaning
             is yours, so keep it beside the view. Nor does a view have any other: a <code>GridViewState</code>, a
@@ -307,8 +313,11 @@
             Save or restore again without changing anything, and the Example says so: it compares the view read
             back with the one on screen. In React the same are <code>GridViewState.of</code>,
             <code>GridViewStateJson.write</code> and <code>read</code> from <code>@@ex-grid/core</code>, with the sort
-            and the filter from the source's <code>snapshot()</code>; a stored view that cannot be read throws a
-            <code>GridViewStateJsonError</code>, and two views compare with <code>equals</code>.
+            and the filter from the source's <code>snapshot()</code>. The source holds a condition's operands as the
+            values it compares, so the filter is handed to <code>GridViewState.of</code> through
+            <code>taggedFilterOf</code>, which gives each operand the type its column's JSON writes, and a restored
+            filter goes back to the source through <code>engineFilterOf</code>. A stored view that cannot be read
+            throws a <code>GridViewStateJsonError</code>, and two views compare with <code>equals</code>.
         </DocsExample>
     </DocsSection>
 

@@ -24,25 +24,39 @@ public class ViewStateJsonCaseTests
     public void ViewStateJsonCase(string file, string name)
     {
         var (document, entry) = SharedCases.Find(Area, file, name);
-        var columns = document.GetProperty("columns").EnumerateArray().Select(column => column.GetString()!).ToArray();
+        // Names, as most files tell the reader, or the columns themselves, as read-declared.json does (ADR-0207's
+        // note of 2026-12-22).
+        var told = document.GetProperty("columns").EnumerateArray().ToArray();
+        Func<string, GridViewState> read = told.All(column => column.ValueKind == JsonValueKind.String)
+            ? text => GridViewStateJson.Read(text, told.Select(column => column.GetString()!))
+            : text => GridViewStateJson.Read(text, told.Select(DeclaredColumn));
         foreach (var culture in Cultures)
-            InCulture(culture, () => Run(entry, columns));
+            InCulture(culture, () => Run(entry, read));
     }
 
-    private static void Run(JsonElement entry, string[] columns)
+    private static GridColumn<object> DeclaredColumn(JsonElement declared) => new(
+        declared.GetProperty("name").GetString()!,
+        Enum.Parse<ColumnType>(declared.GetProperty("type").GetString()!, ignoreCase: true),
+        _ => null,
+        dateType: declared.TryGetProperty("dateType", out var dateType) ? Enum.Parse<DateType>(dateType.GetString()!, ignoreCase: true) : null)
     {
-        if (entry.TryGetProperty("read", out var read))
+        IsQueryable = !declared.TryGetProperty("queryable", out var queryable) || queryable.GetBoolean(),
+    };
+
+    private static void Run(JsonElement entry, Func<string, GridViewState> read)
+    {
+        if (entry.TryGetProperty("read", out var readText))
         {
-            var text = read.GetString()!;
+            var text = readText.GetString()!;
             if (entry.TryGetProperty("refused", out var refused))
             {
-                AssertRefused(Assert.Throws<JsonException>(() => GridViewStateJson.Read(text, columns)), refused);
+                AssertRefused(Assert.Throws<JsonException>(() => read(text)), refused);
                 return;
             }
-            var view = GridViewStateJson.Read(text, columns);
+            var view = read(text);
             var written = GridViewStateJson.Write(view);
             Assert.Equal(entry.GetProperty("writes").GetString(), written);
-            Assert.Equal(view, GridViewStateJson.Read(written, columns));
+            Assert.Equal(view, read(written));
         }
         else if (entry.TryGetProperty("readQuery", out var readQuery))
         {
@@ -67,7 +81,7 @@ public class ViewStateJsonCaseTests
             var view = View(write);
             var written = GridViewStateJson.Write(view);
             Assert.Equal(entry.GetProperty("writes").GetString(), written);
-            var back = GridViewStateJson.Read(written, columns);
+            var back = read(written);
             Assert.Equal(view, back);
             Assert.Equal(view.GetHashCode(), back.GetHashCode());
             // What equality does not see, and the form keeps: a decimal's places, a DateTime's kind, an offset.
