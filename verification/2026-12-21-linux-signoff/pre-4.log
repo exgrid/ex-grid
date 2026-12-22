@@ -1,0 +1,78 @@
+dotnet 11.0.100-rc.1.26425.128 (nix-managed)
+== src/ExBoard/ExBoard.csproj
+Project reference(s)
+--------------------
+../ExGrid/ExGrid.csproj
+../ExPivot/ExPivot.csproj
+../ExChart/ExChart.csproj
+../ExGrid.Data.Arrow/ExGrid.Data.Arrow.csproj
+== src/ExChart.Engine/ExChart.Engine.csproj
+Project reference(s)
+--------------------
+../ExGrid.Data/ExGrid.Data.csproj
+== src/ExChart.MudBlazor/ExChart.MudBlazor.csproj
+Project reference(s)
+--------------------
+../ExChart/ExChart.csproj
+../ExGrid.MudBlazor/ExGrid.MudBlazor.csproj
+== src/ExChart/ExChart.csproj
+Project reference(s)
+--------------------
+../ExChart.Engine/ExChart.Engine.csproj
+../ExGrid/ExGrid.csproj
+== src/ExGrid.Data.Arrow/ExGrid.Data.Arrow.csproj
+Project reference(s)
+--------------------
+../ExGrid.Data/ExGrid.Data.csproj
+== src/ExGrid.Data.Xlsx/ExGrid.Data.Xlsx.csproj
+Project reference(s)
+--------------------
+../ExGrid.Data/ExGrid.Data.csproj
+== src/ExGrid.Data/ExGrid.Data.csproj
+There are no Project to Project references in project src/ExGrid.Data/ExGrid.Data.csproj.
+== src/ExGrid.Mcp/ExGrid.Mcp.csproj
+There are no Project to Project references in project src/ExGrid.Mcp/ExGrid.Mcp.csproj.
+== src/ExGrid.MudBlazor/ExGrid.MudBlazor.csproj
+Project reference(s)
+--------------------
+../ExGrid/ExGrid.csproj
+== src/ExGrid/ExGrid.csproj
+Project reference(s)
+--------------------
+../ExGrid.Data/ExGrid.Data.csproj
+== src/ExPivot.Engine/ExPivot.Engine.csproj
+Project reference(s)
+--------------------
+../ExGrid.Data/ExGrid.Data.csproj
+== src/ExPivot.MudBlazor/ExPivot.MudBlazor.csproj
+Project reference(s)
+--------------------
+../ExPivot/ExPivot.csproj
+../ExGrid.MudBlazor/ExGrid.MudBlazor.csproj
+== src/ExPivot.Xlsx/ExPivot.Xlsx.csproj
+Project reference(s)
+--------------------
+../ExGrid.Data.Xlsx/ExGrid.Data.Xlsx.csproj
+../ExPivot.Engine/ExPivot.Engine.csproj
+== src/ExPivot/ExPivot.csproj
+Project reference(s)
+--------------------
+../ExPivot.Engine/ExPivot.Engine.csproj
+../ExGrid/ExGrid.csproj
+== src/ExSheet.Engine/ExSheet.Engine.csproj
+There are no Project to Project references in project src/ExSheet.Engine/ExSheet.Engine.csproj.
+== src/ExSheet.MudBlazor/ExSheet.MudBlazor.csproj
+Project reference(s)
+--------------------
+../ExSheet/ExSheet.csproj
+../ExGrid.MudBlazor/ExGrid.MudBlazor.csproj
+== src/ExSheet.Xlsx/ExSheet.Xlsx.csproj
+Project reference(s)
+--------------------
+../ExGrid.Data.Xlsx/ExGrid.Data.Xlsx.csproj
+../ExSheet.Engine/ExSheet.Engine.csproj
+== src/ExSheet/ExSheet.csproj
+Project reference(s)
+--------------------
+../ExSheet.Engine/ExSheet.Engine.csproj
+../ExGrid/ExGrid.csproj

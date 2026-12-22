@@ -1,0 +1,32 @@
+{
+  "chrome": {
+    "LV-15 1,000 changes, /grid-live-local over 1,000,000 rows": {
+      "rows": 1000000,
+      "load": "1,000,000 trades made in 2,949 ms; GridSource.From took 1,963 ms.",
+      "runs": 12,
+      "appliedMs": {
+        "median": 44,
+        "min": 28,
+        "max": 171
+      },
+      "applyToFrameMs": {
+        "median": 83,
+        "min": 56,
+        "max": 200
+      },
+      "taskStartToFrameMs": {
+        "median": 105,
+        "min": 99,
+        "max": 220
+      },
+      "longestTaskMs": {
+        "median": 0,
+        "min": 0,
+        "max": 190
+      },
+      "gridInTheBatchsFrame": 0,
+      "lastStatus": "Batch 15: 1,000 trades amended, applied in 31 ms.",
+      "against": "PV-21: 0.2 s"
+    }
+  }
+}

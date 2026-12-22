@@ -1,0 +1,15 @@
+dotnet 11.0.100-rc.1.26425.128 (nix-managed)
+info: ExGrid.DemoApi.TradeStore[0]
+      Using the 1000000 trades generated earlier at /tmp/signoff/m-old/api-data/trades-v1-1000000.sqlite.
+info: ExGrid.DemoApi.TradeStore[0]
+      Serving 1000000 trades at version 190a2b1b-0 from /tmp/signoff/m-old/api-data/runs/trades-v1-1000000.20701.190a2b1b.sqlite.
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://localhost:8440
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Development
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: /tmp/signoff/m-old/hosts/api
+info: Microsoft.Hosting.Lifetime[0]
+      Application is shutting down...

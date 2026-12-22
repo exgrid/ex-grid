@@ -1,0 +1,28 @@
+node v26.12.1, dotnet 11.0.100-rc.1.26425.128
+
+added 21 packages, and audited 22 packages in 992ms
+
+8 packages are looking for funding
+  run `npm fund` for details
+
+1 critical severity vulnerability
+
+To address all issues, run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 202 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.31 kB │ gzip:   0.23 kB
+dist/assets/index-CKpj54Ku.css   46.74 kB │ gzip:   8.55 kB
+dist/assets/index-RI3AmRPh.js   820.42 kB │ gzip: 242.59 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 353ms

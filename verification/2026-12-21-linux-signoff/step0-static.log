@@ -1,0 +1,32 @@
+$ grep -n "<TargetFramework" dotnet/src/*/*.csproj   # PRE-2
+dotnet/src/ExBoard/ExBoard.csproj:5:    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+dotnet/src/ExChart.Engine/ExChart.Engine.csproj:5:    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+dotnet/src/ExChart.MudBlazor/ExChart.MudBlazor.csproj:5:    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+dotnet/src/ExChart/ExChart.csproj:5:    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+dotnet/src/ExGrid.Data.Arrow/ExGrid.Data.Arrow.csproj:5:    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+dotnet/src/ExGrid.Data.Xlsx/ExGrid.Data.Xlsx.csproj:5:    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+dotnet/src/ExGrid.Data/ExGrid.Data.csproj:5:    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+dotnet/src/ExGrid.Mcp/ExGrid.Mcp.csproj:9:    <TargetFramework>net10.0</TargetFramework>
+dotnet/src/ExGrid.MudBlazor/ExGrid.MudBlazor.csproj:6:    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+dotnet/src/ExGrid/ExGrid.csproj:5:    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+dotnet/src/ExPivot.Engine/ExPivot.Engine.csproj:5:    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+dotnet/src/ExPivot.MudBlazor/ExPivot.MudBlazor.csproj:5:    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+dotnet/src/ExPivot.Xlsx/ExPivot.Xlsx.csproj:5:    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+dotnet/src/ExPivot/ExPivot.csproj:5:    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+dotnet/src/ExSheet.Engine/ExSheet.Engine.csproj:5:    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+dotnet/src/ExSheet.MudBlazor/ExSheet.MudBlazor.csproj:5:    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+dotnet/src/ExSheet.Xlsx/ExSheet.Xlsx.csproj:5:    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+dotnet/src/ExSheet/ExSheet.csproj:5:    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+(exit 0)
+
+$ grep -rn --include=*.csproj --include=*.props --include=*.targets "<LangVersion" dotnet/src/ dotnet/Directory.Build.props   # PRE-2
+(exit 1)
+
+$ grep -n "projects" tests/browser/playwright.config.mjs   # PRE-5
+19:// What starts the hosts. By default the projects themselves, with `dotnet run`: the
+181:    projects: [
+(exit 0)
+
+$ git status --porcelain -- dotnet/src/   # PRE-6
+(exit 0)
+

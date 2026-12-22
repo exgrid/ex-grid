@@ -1,0 +1,558 @@
+node v26.12.1, dotnet 11.0.100-rc.1.26425.128
+
+> ex-grid@0.0.0 typecheck
+> npm run typecheck -w packages && npm run typecheck -w starters/create
+
+
+> @ex-grid/data@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/data-xlsx@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/core@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/chart@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/pivot-engine@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/pivot@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/pivot-xlsx@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/board@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/react@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/chart-react@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/mantine@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/chart-mantine@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/mui@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/chart-mui@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/blazor@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/pivot-react@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/pivot-mantine@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/pivot-mui@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/pivot-blazor@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/chart-blazor@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/board-react@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/board-blazor@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/sheet-engine@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/sheet-xlsx@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/sheet@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/sheet-react@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/sheet-blazor@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/sheet-mantine@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/sheet-mui@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/mcp@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/create@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> ex-grid@0.0.0 lint
+> node tools/lint/check.mjs
+
+
+> ex-grid@0.0.0 test
+> npm run test -w packages && npm run test -w starters/create
+
+
+> @ex-grid/data@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/data
+
+
+ Test Files  15 passed (15)
+      Tests  525 passed (525)
+   Start at  01:10:33
+   Duration  4.06s (tests 63%, transform 21%, import 14%, worker 2%)
+
+    Isolate  15 workers spawned · ~184ms startup each (spawn + environment, per file)
+             at least ~736ms faster with isolate: false — reuses workers across files instead of one per file
+
+
+> @ex-grid/data-xlsx@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/data-xlsx
+
+
+ Test Files  3 passed (3)
+      Tests  152 passed (152)
+   Start at  01:10:38
+   Duration  3.75s (tests 74%, transform 20%, import 5%, worker 1%)
+
+
+> @ex-grid/core@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/core
+
+
+ Test Files  118 passed (118)
+      Tests  3178 passed | 1 skipped (3179)
+   Start at  01:10:42
+   Duration  31.83s (tests 48%, environment 25%, import 17%, transform 9%, worker 1%)
+
+    Isolate  118 workers spawned · ~296ms startup each (spawn + environment, per file)
+             at least ~11.34s faster with isolate: false — reuses workers across files instead of one per file
+
+
+> @ex-grid/chart@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/chart
+
+
+ Test Files  7 passed (7)
+      Tests  696 passed (696)
+   Start at  01:11:14
+   Duration  4.80s (transform 65%, tests 16%, import 14%, environment 5%)
+
+    Isolate  7 workers spawned · ~270ms startup each (spawn + environment, per file)
+             at least ~360ms faster with isolate: false — reuses workers across files instead of one per file
+
+
+> @ex-grid/pivot-engine@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/pivot-engine
+
+
+ Test Files  24 passed (24)
+      Tests  877 passed (877)
+   Start at  01:11:19
+   Duration  16.05s (tests 84%, transform 8%, import 7%)
+
+    Isolate  24 workers spawned · ~144ms startup each (spawn + environment, per file)
+             at least ~1.01s faster with isolate: false — reuses workers across files instead of one per file
+
+
+> @ex-grid/pivot@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/pivot
+
+
+ Test Files  4 passed (4)
+      Tests  180 passed (180)
+   Start at  01:11:35
+   Duration  8.66s (transform 58%, tests 32%, import 7%, environment 4%)
+
+
+> @ex-grid/pivot-xlsx@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/pivot-xlsx
+
+
+ Test Files  2 passed (2)
+      Tests  31 passed (31)
+   Start at  01:11:45
+   Duration  1.77s (transform 78%, import 13%, tests 9%)
+
+
+> @ex-grid/board@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/board
+
+
+ Test Files  8 passed (8)
+      Tests  220 passed (220)
+   Start at  01:11:47
+   Duration  5.15s (transform 74%, import 19%, tests 5%, environment 2%)
+
+    Isolate  8 workers spawned · ~161ms startup each (spawn + environment, per file)
+             at least ~268ms faster with isolate: false — reuses workers across files instead of one per file
+
+
+> @ex-grid/react@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/react
+
+
+ Test Files  2 passed (2)
+      Tests  40 passed (40)
+   Start at  01:11:52
+   Duration  3.28s (transform 60%, tests 20%, import 11%, environment 8%)
+
+
+> @ex-grid/chart-react@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/chart-react
+
+
+ Test Files  4 passed (4)
+      Tests  14 passed (14)
+   Start at  01:11:56
+   Duration  3.89s (transform 68%, import 16%, environment 10%, tests 6%)
+
+
+> @ex-grid/mantine@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/mantine
+
+
+ Test Files  4 passed (4)
+      Tests  167 passed (167)
+   Start at  01:12:00
+   Duration  4.42s (transform 60%, tests 18%, import 17%, environment 5%)
+
+
+> @ex-grid/chart-mantine@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/chart-mantine
+
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  01:12:05
+   Duration  3.65s (transform 59%, import 22%, tests 13%, environment 7%)
+
+
+> @ex-grid/mui@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/mui
+
+
+ Test Files  3 passed (3)
+      Tests  192 passed (192)
+   Start at  01:12:09
+   Duration  4.93s (transform 56%, import 24%, tests 16%, environment 4%)
+
+
+> @ex-grid/chart-mui@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/chart-mui
+
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  01:12:14
+   Duration  4.26s (transform 53%, import 28%, tests 13%, environment 6%)
+
+
+> @ex-grid/blazor@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/blazor
+
+
+ Test Files  9 passed (9)
+      Tests  162 passed (162)
+   Start at  01:12:19
+   Duration  5.04s (transform 61%, tests 19%, import 12%, environment 7%, worker 1%)
+
+    Isolate  9 workers spawned · ~232ms startup each (spawn + environment, per file)
+             at least ~464ms faster with isolate: false — reuses workers across files instead of one per file
+
+
+> @ex-grid/pivot-react@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/pivot-react
+
+
+ Test Files  2 passed (2)
+      Tests  19 passed (19)
+   Start at  01:12:24
+   Duration  4.51s (transform 67%, tests 15%, import 12%, environment 6%)
+
+
+> @ex-grid/pivot-mantine@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/pivot-mantine
+
+
+ Test Files  2 passed (2)
+      Tests  17 passed (17)
+   Start at  01:12:29
+   Duration  4.95s (transform 50%, tests 22%, import 20%, environment 8%)
+
+
+> @ex-grid/pivot-mui@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/pivot-mui
+
+
+ Test Files  2 passed (2)
+      Tests  19 passed (19)
+   Start at  01:12:35
+   Duration  5.38s (transform 44%, import 27%, tests 24%, environment 5%)
+
+
+> @ex-grid/pivot-blazor@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/pivot-blazor
+
+
+ Test Files  2 passed (2)
+      Tests  33 passed (33)
+   Start at  01:12:40
+   Duration  4.69s (transform 85%, import 9%, environment 3%, tests 2%)
+
+
+> @ex-grid/chart-blazor@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/chart-blazor
+
+
+ Test Files  1 passed (1)
+      Tests  23 passed (23)
+   Start at  01:12:46
+   Duration  3.89s (transform 66%, tests 17%, import 10%, environment 7%)
+
+
+> @ex-grid/board-react@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/board-react
+
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  01:12:50
+   Duration  4.77s (transform 76%, import 13%, tests 6%, environment 5%)
+
+
+> @ex-grid/board-blazor@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/board-blazor
+
+
+ Test Files  3 passed (3)
+      Tests  19 passed (19)
+   Start at  01:12:55
+   Duration  4.45s (transform 81%, import 12%, environment 7%, tests 1%)
+
+
+> @ex-grid/sheet-engine@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/sheet-engine
+
+
+ Test Files  13 passed (13)
+      Tests  7154 passed (7154)
+   Start at  01:13:00
+   Duration  13.85s (tests 79%, transform 13%, import 8%)
+
+
+> @ex-grid/sheet-xlsx@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/sheet-xlsx
+
+
+ Test Files  2 passed (2)
+      Tests  680 passed (680)
+   Start at  01:13:14
+   Duration  8.69s (tests 81%, transform 17%, import 3%)
+
+
+> @ex-grid/sheet@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/sheet
+
+
+ Test Files  13 passed (13)
+      Tests  345 passed (345)
+   Start at  01:13:23
+   Duration  21.56s (tests 57%, transform 30%, import 11%, environment 2%)
+
+
+> @ex-grid/sheet-react@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/sheet-react
+
+
+ Test Files  3 passed (3)
+      Tests  17 passed (17)
+   Start at  01:13:45
+   Duration  4.96s (transform 60%, tests 23%, import 11%, environment 6%)
+
+
+> @ex-grid/sheet-blazor@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/sheet-blazor
+
+
+ Test Files  1 passed (1)
+      Tests  32 passed (32)
+   Start at  01:13:51
+   Duration  8.00s (tests 55%, transform 35%, import 5%, environment 4%)
+
+
+> @ex-grid/sheet-mantine@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/sheet-mantine
+
+
+ Test Files  2 passed (2)
+      Tests  11 passed (11)
+   Start at  01:13:59
+   Duration  6.41s (transform 50%, tests 31%, import 15%, environment 4%)
+
+
+> @ex-grid/sheet-mui@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/sheet-mui
+
+
+ Test Files  2 passed (2)
+      Tests  12 passed (12)
+   Start at  01:14:06
+   Duration  7.67s (transform 41%, tests 35%, import 21%, environment 3%)
+
+
+> @ex-grid/mcp@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/packages/mcp
+
+
+ Test Files  2 passed (2)
+      Tests  67 passed (67)
+   Start at  01:14:14
+   Duration  390ms (import 44%, transform 32%, tests 22%, worker 3%)
+
+
+> @ex-grid/create@0.0.0-dev test
+> vitest run
+
+
+ RUN  v5.1.2 /home/claude/ex-grid/starters/create
+
+
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+   Start at  01:14:15
+   Duration  261ms (transform 50%, tests 33%, import 13%, worker 4%)
+

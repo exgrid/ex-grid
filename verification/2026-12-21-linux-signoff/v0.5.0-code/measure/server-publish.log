@@ -1,0 +1,28 @@
+dotnet 11.0.100-rc.1.26425.128 (nix-managed)
+  Determining projects to restore...
+  Restored /tmp/signoff/old/dotnet/samples/ExGrid.DemoHost.Server/ExGrid.DemoHost.Server.csproj (in 92 ms).
+  18 of 19 projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/tmp/signoff/old/dotnet/samples/ExGrid.DemoHost.Server/ExGrid.DemoHost.Server.csproj]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/tmp/signoff/old/dotnet/samples/ExChart.Showcases/ExChart.Showcases.csproj]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/tmp/signoff/old/dotnet/src/ExGrid.MudBlazor/ExGrid.MudBlazor.csproj::TargetFramework=net10.0]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/tmp/signoff/old/dotnet/src/ExChart.MudBlazor/ExChart.MudBlazor.csproj::TargetFramework=net10.0]
+  ExSheet.Engine -> /tmp/signoff/old/dotnet/src/ExSheet.Engine/bin/Release/net10.0/ExSheet.Engine.dll
+  ExGrid.Data -> /tmp/signoff/old/dotnet/src/ExGrid.Data/bin/Release/net10.0/ExGrid.Data.dll
+  ExPivot.Engine -> /tmp/signoff/old/dotnet/src/ExPivot.Engine/bin/Release/net10.0/ExPivot.Engine.dll
+  ExGrid.Data.Arrow -> /tmp/signoff/old/dotnet/src/ExGrid.Data.Arrow/bin/Release/net10.0/ExGrid.Data.Arrow.dll
+  ExChart.Engine -> /tmp/signoff/old/dotnet/src/ExChart.Engine/bin/Release/net10.0/ExChart.Engine.dll
+  ExGrid.Data.Xlsx -> /tmp/signoff/old/dotnet/src/ExGrid.Data.Xlsx/bin/Release/net10.0/ExGrid.Data.Xlsx.dll
+  ExGrid -> /tmp/signoff/old/dotnet/src/ExGrid/bin/Release/net10.0/ExGrid.dll
+  ExSheet.Xlsx -> /tmp/signoff/old/dotnet/src/ExSheet.Xlsx/bin/Release/net10.0/ExSheet.Xlsx.dll
+  ExSheet -> /tmp/signoff/old/dotnet/src/ExSheet/bin/Release/net10.0/ExSheet.dll
+  ExChart -> /tmp/signoff/old/dotnet/src/ExChart/bin/Release/net10.0/ExChart.dll
+  ExPivot -> /tmp/signoff/old/dotnet/src/ExPivot/bin/Release/net10.0/ExPivot.dll
+  ExGrid.MudBlazor -> /tmp/signoff/old/dotnet/src/ExGrid.MudBlazor/bin/Release/net10.0/ExGrid.MudBlazor.dll
+  ExBoard -> /tmp/signoff/old/dotnet/src/ExBoard/bin/Release/net10.0/ExBoard.dll
+  ExChart.MudBlazor -> /tmp/signoff/old/dotnet/src/ExChart.MudBlazor/bin/Release/net10.0/ExChart.MudBlazor.dll
+  ExSheet.MudBlazor -> /tmp/signoff/old/dotnet/src/ExSheet.MudBlazor/bin/Release/net10.0/ExSheet.MudBlazor.dll
+  ExPivot.MudBlazor -> /tmp/signoff/old/dotnet/src/ExPivot.MudBlazor/bin/Release/net10.0/ExPivot.MudBlazor.dll
+  ExChart.Showcases -> /tmp/signoff/old/dotnet/samples/ExChart.Showcases/bin/Release/net10.0/ExChart.Showcases.dll
+  ExGrid.DemoPages -> /tmp/signoff/old/dotnet/samples/ExGrid.DemoPages/bin/Release/net10.0/ExGrid.DemoPages.dll
+  ExGrid.DemoHost.Server -> /tmp/signoff/old/dotnet/samples/ExGrid.DemoHost.Server/bin/Release/net10.0/ExGrid.DemoHost.Server.dll
+  ExGrid.DemoHost.Server -> /tmp/signoff/m-old/hosts/server/

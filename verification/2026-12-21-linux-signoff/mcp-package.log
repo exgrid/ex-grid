@@ -1,0 +1,42 @@
+dotnet 11.0.100-rc.1.26425.128 (nix-managed)
+== the documentation both carry
+The documentation of a local build, which may hold changes that are in no published version, 6,111,837 bytes, written to /home/claude/ex-grid/packages/mcp/docs.json.
+== pack 0.0.0-smoke.1797815667433
+
+> @ex-grid/mcp@0.0.0-dev build
+> node ../../tools/scripts/build.mjs
+
+npm notice
+npm notice package: @ex-grid/mcp@0.0.0-smoke.1797815667433
+npm notice Tarball Contents
+npm notice 1.1kB LICENSE
+npm notice 1.7kB README.md
+npm notice 886.3kB dist/index.js
+npm notice 6.1MB docs.json
+npm notice 624B package.json
+npm notice Tarball Details
+npm notice name: @ex-grid/mcp
+npm notice version: 0.0.0-smoke.1797815667433
+npm notice filename: ex-grid-mcp-0.0.0-smoke.1797815667433.tgz
+npm notice package size: 1.7 MB
+npm notice unpacked size: 7.0 MB
+npm notice shasum: 98814a6ba78f8add0d3cac6fa5651b03687e4c0f
+npm notice integrity: sha512-I78mbNs+AS98/[...]keGz0Du+OQjWQ==
+npm notice total files: 5
+npm notice
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/src/ExGrid.Mcp/ExGrid.Mcp.csproj (in 21 ms).
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/src/ExGrid.Mcp/ExGrid.Mcp.csproj]
+  ExGrid.Mcp -> /home/claude/ex-grid/dotnet/src/ExGrid.Mcp/bin/Release/net10.0/ExGrid.Mcp.dll
+  ExGrid.Mcp -> /home/claude/ex-grid/dotnet/src/ExGrid.Mcp/bin/Release/net10.0/publish/
+  Successfully created package '/home/claude/ex-grid/tools/mcp-package/.packed/ExGrid.Mcp.0.0.0-smoke.1797815667433.nupkg'.
+   ExGrid.Mcp.0.0.0-smoke.1797815667433.nupkg
+   ex-grid-mcp-0.0.0-smoke.1797815667433.tgz
+== what each package holds
+== each server, started as a client starts it
+
+added 1 package in 332ms
+   the current revision: revision 2026-07-28, 2570 calls, 9 of them refused, the same from both
+   the handshake of 2025-06-18: revision 2025-06-18, 74 calls, 8 of them refused, the same from both
+   the handshake of 2024-11-05: revision 2024-11-05, 74 calls, 8 of them refused, the same from both
+mcp package check: 0.0.0-smoke.1797815667433 passed

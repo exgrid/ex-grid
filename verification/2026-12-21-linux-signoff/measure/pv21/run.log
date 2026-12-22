@@ -1,0 +1,779 @@
+node v26.12.1, dotnet 11.0.100-rc.1.26425.128
+
+Running 7 tests using 1 worker
+
+PV-21 {
+ "DA-17 objects, browser (/pivot?trades=1000000)": {
+  "records": 1000000,
+  "readIntoSnapshotMs": 2345,
+  "how": "PivotSource.From(trades, DemoPivotData.Fields): one synchronous build, timed by the page",
+  "pageTaskMs": 5237
+ },
+ "PV-21 first question at load, /pivot over 1,000,000 trades": {
+  "answerMs": 374,
+  "longestTaskMs": 129,
+  "firstReportAtMs": 6124
+ },
+ "PV-21 gestures, /pivot over 1,000,000 trades": {
+  "open a field's menu": {
+   "runs": 5,
+   "firstVisualAnswerMs": {
+    "median": 12.1,
+    "min": 10.4,
+    "max": 13
+   },
+   "answerMs": {
+    "median": 12.1,
+    "min": 10.4,
+    "max": 13
+   },
+   "longestTaskMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "longestTaskSettlingMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "inputDelayMs": {
+    "median": 0.5,
+    "min": 0.4,
+    "max": 2.8
+   }
+  },
+  "sort Z to A": {
+   "runs": 5,
+   "firstVisualAnswerMs": {
+    "median": 15,
+    "min": 11.8,
+    "max": 27.9
+   },
+   "answerMs": {
+    "median": 15,
+    "min": 11.8,
+    "max": 27.9
+   },
+   "longestTaskMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "longestTaskSettlingMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "inputDelayMs": {
+    "median": 0.4,
+    "min": 0.2,
+    "max": 0.5
+   }
+  },
+  "sort A to Z": {
+   "runs": 5,
+   "firstVisualAnswerMs": {
+    "median": 14.3,
+    "min": 12.1,
+    "max": 15.2
+   },
+   "answerMs": {
+    "median": 14.3,
+    "min": 12.1,
+    "max": 15.2
+   },
+   "longestTaskMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "longestTaskSettlingMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "inputDelayMs": {
+    "median": 0.5,
+    "min": 0.4,
+    "max": 0.6
+   }
+  },
+  "collapse": {
+   "runs": 5,
+   "firstVisualAnswerMs": {
+    "median": 13.8,
+    "min": 12,
+    "max": 19
+   },
+   "answerMs": {
+    "median": 13.8,
+    "min": 12,
+    "max": 19.1
+   },
+   "longestTaskMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "longestTaskSettlingMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "inputDelayMs": {
+    "median": 0.6,
+    "min": 0.5,
+    "max": 0.7
+   }
+  },
+  "expand": {
+   "runs": 5,
+   "firstVisualAnswerMs": {
+    "median": 13.8,
+    "min": 12.2,
+    "max": 17.3
+   },
+   "answerMs": {
+    "median": 13.8,
+    "min": 12.2,
+    "max": 17.4
+   },
+   "longestTaskMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "longestTaskSettlingMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "inputDelayMs": {
+    "median": 0.7,
+    "min": 0.6,
+    "max": 0.8
+   }
+  },
+  "open the Layout menu": {
+   "runs": 5,
+   "firstVisualAnswerMs": {
+    "median": 12.8,
+    "min": 8.8,
+    "max": 13.4
+   },
+   "answerMs": {
+    "median": 12.8,
+    "min": 8.8,
+    "max": 13.4
+   },
+   "longestTaskMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "longestTaskSettlingMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "inputDelayMs": {
+    "median": 0.5,
+    "min": 0.3,
+    "max": 0.6
+   }
+  },
+  "change of form: Tabular": {
+   "runs": 5,
+   "firstVisualAnswerMs": {
+    "median": 16.8,
+    "min": 13,
+    "max": 19.5
+   },
+   "answerMs": {
+    "median": 16.9,
+    "min": 13,
+    "max": 19.6
+   },
+   "longestTaskMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "longestTaskSettlingMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "inputDelayMs": {
+    "median": 0.5,
+    "min": 0.4,
+    "max": 0.5
+   }
+  },
+  "change of form: Compact": {
+   "runs": 5,
+   "firstVisualAnswerMs": {
+    "median": 13.6,
+    "min": 12,
+    "max": 15.2
+   },
+   "answerMs": {
+    "median": 13.6,
+    "min": 12.1,
+    "max": 15.4
+   },
+   "longestTaskMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "longestTaskSettlingMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "inputDelayMs": {
+    "median": 0.5,
+    "min": 0.4,
+    "max": 0.7
+   }
+  },
+  "new question: tick Book": {
+   "runs": 5,
+   "firstVisualAnswerMs": {
+    "median": 36.6,
+    "min": 35.6,
+    "max": 38.4
+   },
+   "answerMs": {
+    "median": 141,
+    "min": 137.1,
+    "max": 213.4
+   },
+   "longestTaskMs": {
+    "median": 0,
+    "min": 0,
+    "max": 107
+   },
+   "longestTaskSettlingMs": {
+    "median": 0,
+    "min": 0,
+    "max": 107
+   },
+   "inputDelayMs": {
+    "median": 0.5,
+    "min": 0.5,
+    "max": 0.7
+   }
+  },
+  "new question: untick Book": {
+   "runs": 5,
+   "firstVisualAnswerMs": {
+    "median": 36.2,
+    "min": 35.6,
+    "max": 36.7
+   },
+   "answerMs": {
+    "median": 122.3,
+    "min": 110.8,
+    "max": 126.9
+   },
+   "longestTaskMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "longestTaskSettlingMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "inputDelayMs": {
+    "median": 0.5,
+    "min": 0.4,
+    "max": 0.7
+   }
+  },
+  "open the report filter": {
+   "runs": 5,
+   "firstVisualAnswerMs": {
+    "median": 12.2,
+    "min": 11.9,
+    "max": 31.1
+   },
+   "answerMs": {
+    "median": 12.2,
+    "min": 11.9,
+    "max": 31.1
+   },
+   "longestTaskMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "longestTaskSettlingMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "inputDelayMs": {
+    "median": 0.6,
+    "min": 0.5,
+    "max": 0.6
+   }
+  },
+  "new question: filter to USD": {
+   "runs": 5,
+   "firstVisualAnswerMs": {
+    "median": 37.7,
+    "min": 37,
+    "max": 39.8
+   },
+   "answerMs": {
+    "median": 116,
+    "min": 111.8,
+    "max": 121.8
+   },
+   "longestTaskMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "longestTaskSettlingMs": {
+    "median": 0,
+    "min": 0,
+    "max": 0
+   },
+   "inputDelayMs": {
+    "median": 0.5,
+    "min": 0.4,
+    "max": 0.6
+   }
+  },
+  "new question: filter to (All)": {
+   "runs": 5,
+   "firstVisualAnswerMs": {
+    "median": 37.3,
+    "min": 36.5,
+    "max": 38.1
+   },
+   "answerMs": {
+    "median": 120.3,
+    "min": 114.6,
+    "max": 203.5
+   },
+   "longestTaskMs": {
+    "median": 0,
+    "min": 0,
+    "max": 103
+   },
+   "longestTaskSettlingMs": {
+    "median": 0,
+    "min": 0,
+    "max": 103
+   },
+   "inputDelayMs": {
+    "median": 0.6,
+    "min": 0.3,
+    "max": 0.7
+   }
+  }
+ }
+}
+  ✓  1 [chrome] › measure-pivot.spec.mjs:266:1 › PV-21/DA-17: a million trades read from objects on /pivot, and the gestures over them @blazor (1.2m)
+Rows TradeDate; Columns Product: 1,350 combinations, run 1
+Rows TradeDate; Columns Product: 1,350 combinations, run 2
+Rows TradeDate; Columns Product: 1,350 combinations, run 3
+Rows TradeDate; Columns Product: 1,350 combinations, run 4
+Rows TradeDate, Book; Columns Product: 13,500 combinations, run 1
+Rows TradeDate, Book; Columns Product: 13,500 combinations, run 2
+Rows TradeDate, Book; Columns Product: 13,500 combinations, run 3
+Rows TradeDate, Book; Columns Product: 13,500 combinations, run 4
+Rows TradeDate, Book, Confirmed; Columns Product: 27,000 combinations, run 1
+Rows TradeDate, Book, Confirmed; Columns Product: 27,000 combinations, run 2
+Rows TradeDate, Book, Confirmed; Columns Product: 27,000 combinations, run 3
+Rows TradeDate, Book, Confirmed; Columns Product: 27,000 combinations, run 4
+PV-21 below the cap {
+ "Rows TradeDate; Columns Product: 1,350 combinations": {
+  "first": {
+   "answerMs": 264.5,
+   "longestTaskMs": 0,
+   "firstVisualAnswerMs": 38.4
+  },
+  "runs": 3,
+  "firstVisualAnswerMs": {
+   "median": 36.8,
+   "min": 35.8,
+   "max": 39.6
+  },
+  "answerMs": {
+   "median": 182.8,
+   "min": 179.3,
+   "max": 191.7
+  },
+  "longestTaskMs": {
+   "median": 0,
+   "min": 0,
+   "max": 0
+  },
+  "longestTaskSettlingMs": {
+   "median": 0,
+   "min": 0,
+   "max": 0
+  },
+  "inputDelayMs": {
+   "median": 0.5,
+   "min": 0.5,
+   "max": 0.6
+  },
+  "reportRows": 271,
+  "notice": ""
+ },
+ "Rows TradeDate, Book; Columns Product: 13,500 combinations": {
+  "first": {
+   "answerMs": 348.9,
+   "longestTaskMs": 57,
+   "firstVisualAnswerMs": 36.7
+  },
+  "runs": 3,
+  "firstVisualAnswerMs": {
+   "median": 36.1,
+   "min": 35.2,
+   "max": 87.8
+  },
+  "answerMs": {
+   "median": 298.4,
+   "min": 286.3,
+   "max": 432.6
+  },
+  "longestTaskMs": {
+   "median": 0,
+   "min": 0,
+   "max": 87
+  },
+  "longestTaskSettlingMs": {
+   "median": 0,
+   "min": 0,
+   "max": 87
+  },
+  "inputDelayMs": {
+   "median": 0.6,
+   "min": 0.5,
+   "max": 0.6
+  },
+  "reportRows": 2971,
+  "notice": ""
+ },
+ "Rows TradeDate, Book, Confirmed; Columns Product: 27,000 combinations": {
+  "first": {
+   "answerMs": 651.9,
+   "longestTaskMs": 95,
+   "firstVisualAnswerMs": 96.4
+  },
+  "runs": 3,
+  "firstVisualAnswerMs": {
+   "median": 35.5,
+   "min": 34.8,
+   "max": 36.2
+  },
+  "answerMs": {
+   "median": 542,
+   "min": 534.9,
+   "max": 569
+  },
+  "longestTaskMs": {
+   "median": 89,
+   "min": 87,
+   "max": 92
+  },
+  "longestTaskSettlingMs": {
+   "median": 89,
+   "min": 87,
+   "max": 92
+  },
+  "inputDelayMs": {
+   "median": 0.5,
+   "min": 0.4,
+   "max": 0.6
+  },
+  "reportRows": 8371,
+  "notice": ""
+ }
+}
+  ✓  2 [chrome] › measure-pivot.spec.mjs:380:1 › PV-21: questions of a thousand to thirty thousand leaves, over a million trades on /pivot @blazor (28.4s)
+Rows TradeDate, Quantity; Columns Product: 66,150 combinations, run 1
+Rows TradeDate, Quantity; Columns Product: 66,150 combinations, run 2
+Rows TradeDate, Quantity; Columns Product: 66,150 combinations, run 3
+Rows TradeDate, Quantity; Columns Product: 66,150 combinations, run 4
+Rows TradeDate, Notional: 134,730 combinations, run 1
+Rows TradeDate, Notional: 134,730 combinations, run 2
+Rows TradeDate, Notional: 134,730 combinations, run 3
+Rows TradeDate, Notional: 134,730 combinations, run 4
+Rows TradeDate, Quantity; Columns Product, Region: 198,450 combinations, run 1
+Rows TradeDate, Quantity; Columns Product, Region: 198,450 combinations, run 2
+Rows TradeDate, Quantity; Columns Product, Region: 198,450 combinations, run 3
+Rows TradeDate, Quantity; Columns Product, Region: 198,450 combinations, run 4
+Rows TradeDate, Quantity; Columns Product, Currency: 330,750 combinations, refused, run 1
+Rows TradeDate, Quantity; Columns Product, Currency: 330,750 combinations, refused, run 2
+Rows TradeDate, Quantity; Columns Product, Currency: 330,750 combinations, refused, run 3
+Rows TradeDate, Quantity; Columns Product, Currency: 330,750 combinations, refused, run 4
+PV-21 cap {
+ "Rows TradeDate, Quantity; Columns Product: 66,150 combinations": {
+  "first": {
+   "answerMs": 1336.3,
+   "longestTaskMs": 250,
+   "firstVisualAnswerMs": 40.3
+  },
+  "runs": 3,
+  "firstVisualAnswerMs": {
+   "median": 85.3,
+   "min": 35.4,
+   "max": 121.5
+  },
+  "answerMs": {
+   "median": 1102.8,
+   "min": 1080.2,
+   "max": 1202.1
+  },
+  "longestTaskMs": {
+   "median": 207,
+   "min": 203,
+   "max": 234
+  },
+  "longestTaskSettlingMs": {
+   "median": 207,
+   "min": 203,
+   "max": 234
+  },
+  "inputDelayMs": {
+   "median": 0.6,
+   "min": 0.5,
+   "max": 0.7
+  },
+  "reportRows": 13501,
+  "notice": ""
+ },
+ "Rows TradeDate, Notional: 134,730 combinations": {
+  "first": {
+   "answerMs": 2344.8,
+   "longestTaskMs": 427,
+   "firstVisualAnswerMs": 36
+  },
+  "runs": 3,
+  "firstVisualAnswerMs": {
+   "median": 35.2,
+   "min": 35.2,
+   "max": 35.8
+  },
+  "answerMs": {
+   "median": 2008.8,
+   "min": 1965.7,
+   "max": 2138.3
+  },
+  "longestTaskMs": {
+   "median": 346,
+   "min": 342,
+   "max": 361
+  },
+  "longestTaskSettlingMs": {
+   "median": 346,
+   "min": 342,
+   "max": 361
+  },
+  "inputDelayMs": {
+   "median": 0.5,
+   "min": 0.3,
+   "max": 0.5
+  },
+  "reportRows": 134917,
+  "notice": ""
+ },
+ "Rows TradeDate, Quantity; Columns Product, Region: 198,450 combinations": {
+  "first": {
+   "answerMs": 2803.6,
+   "longestTaskMs": 666,
+   "firstVisualAnswerMs": 90.3
+  },
+  "runs": 3,
+  "firstVisualAnswerMs": {
+   "median": 35.7,
+   "min": 35.4,
+   "max": 36.4
+  },
+  "answerMs": {
+   "median": 2743.7,
+   "min": 2725.4,
+   "max": 2847.9
+  },
+  "longestTaskMs": {
+   "median": 593,
+   "min": 586,
+   "max": 699
+  },
+  "longestTaskSettlingMs": {
+   "median": 593,
+   "min": 586,
+   "max": 699
+  },
+  "inputDelayMs": {
+   "median": 0.5,
+   "min": 0.5,
+   "max": 0.7
+  },
+  "reportRows": 13501,
+  "notice": ""
+ },
+ "Rows TradeDate, Quantity; Columns Product, Currency: 330,750 combinations, refused": {
+  "first": {
+   "answerMs": 304.7,
+   "longestTaskMs": 0,
+   "firstVisualAnswerMs": 36.4
+  },
+  "runs": 3,
+  "firstVisualAnswerMs": {
+   "median": 38.1,
+   "min": 36.1,
+   "max": 109.4
+  },
+  "answerMs": {
+   "median": 390.1,
+   "min": 384,
+   "max": 405.9
+  },
+  "longestTaskMs": {
+   "median": 106,
+   "min": 101,
+   "max": 108
+  },
+  "longestTaskSettlingMs": {
+   "median": 106,
+   "min": 101,
+   "max": 108
+  },
+  "inputDelayMs": {
+   "median": 0.5,
+   "min": 0.5,
+   "max": 0.7
+  },
+  "reportRows": 14,
+  "notice": "Currency in Columns makes more than 200,000 combinations, the most server data allows. Put Currency in Filters, or filter Currency first. Trade date in Rows makes more than 200,000 combinations, the most server data allows. Put Trade date in Filters, or filter Trade date first. Quantity in Rows makes more than 200,000 combinations, the most server data allows. Put Quantity in Filters, or filter Quantity first."
+ }
+}
+  ✓  3 [chrome] › measure-pivot.spec.mjs:417:1 › PV-21: a question near the 200,000-leaf cap, and past it, over a million trades on /pivot @blazor (56.0s)
+PV-21 1,000 changes {
+ "runs": 12,
+ "appliedMs": {
+  "median": 90,
+  "min": 82,
+  "max": 137
+ },
+ "applyToReportFrameMs": {
+  "median": 106,
+  "min": 92,
+  "max": 152
+ },
+ "taskStartToReportFrameMs": {
+  "median": 109,
+  "min": 95,
+  "max": 154
+ },
+ "longestTaskMs": {
+  "median": 109,
+  "min": 94,
+  "max": 154
+ },
+ "reportInTheBatchsFrame": 12,
+ "lastStatus": "Batch 26: 1,000 trades amended, applied in 112 ms; the Snapshot is at version 26."
+}
+  ✓  4 [chrome] › measure-pivot.spec.mjs:472:1 › PV-21: 1,000 changes folded into a million trades on /pivot-live @blazor (37.4s)
+DA-17 Arrow {
+ "trades": 1000000,
+ "firstRead": {
+  "status": "Read 1,000,000 trades at version 4f1c2d3a-1 in 8,395 ms.",
+  "pageMs": 8395,
+  "requestMs": 5758,
+  "browserReadMs": 2638,
+  "longestTaskMs": 435,
+  "readTaskMs": 0,
+  "firstQuestionMs": 180
+ },
+ "readAgain": {
+  "runs": 5,
+  "pageMs": {
+   "median": 2899,
+   "min": 2890,
+   "max": 3250
+  },
+  "requestMs": {
+   "median": 441,
+   "min": 417,
+   "max": 463
+  },
+  "browserReadMs": {
+   "median": 2493,
+   "min": 2453,
+   "max": 2836
+  },
+  "longestTaskMs": {
+   "median": 251,
+   "min": 195,
+   "max": 291
+  }
+ }
+}
+  ✓  5 [chrome] › measure-pivot.spec.mjs:538:1 › DA-17: a million trades read from Arrow on /pivot-db @blazor (42.7s)
+PV-21 CSV {
+ "rows": 1000000,
+ "fileMiB": 89.7,
+ "runs": 3,
+ "pageSeconds": {
+  "median": 3.7,
+  "min": 3.5,
+  "max": 4.1
+ },
+ "readMs": {
+  "median": 3742,
+  "min": 3607,
+  "max": 4189
+ },
+ "firstQuestionMs": {
+  "median": 296,
+  "min": 279,
+  "max": 315
+ },
+ "reportMs": {
+  "median": 4057,
+  "min": 3904,
+  "max": 4467
+ },
+ "firstVisualAnswerMs": {
+  "median": 165,
+  "min": 116,
+  "max": 173
+ },
+ "longestTaskWhileReadingMs": {
+  "median": 165,
+  "min": 115,
+  "max": 174
+ },
+ "longestTaskUntilReportMs": {
+  "median": 165,
+  "min": 115,
+  "max": 174
+ },
+ "lastStatus": "trades.csv: 1,000,000 rows read in 4.1 s."
+}
+  ✓  6 [chrome] › measure-pivot.spec.mjs:599:1 › PV-21/DA-17: a CSV of a million rows read on /pivot-csv @blazor (16.1s)
+DA-17 CSV sample {
+ "rows": 100000,
+ "from": "a MemoryStream (the page's \"100,000 trades\" sample)",
+ "pageSeconds": {
+  "median": 0.5,
+  "min": 0.5,
+  "max": 0.5
+ }
+}
+  ✓  7 [chrome] › measure-pivot.spec.mjs:655:1 › DA-17: the trade export's 100,000-trade sample read from memory on /pivot-csv @blazor (9.1s)
+
+  7 passed (4.4m)
