@@ -52,6 +52,7 @@ internal sealed class RowGroupArranger<TRow>
     private readonly Func<GridRowGroup<TRow>, TRow?>? _subtotalRow;
     // Weak, so a group row the grid still paints can be named until it is painted again.
     private readonly ConditionalWeakTable<object, Standing> _stands = new();
+    private readonly bool _holds;
     private IReadOnlyList<GridColumn<TRow>> _by;
     private int _openLevels;
     // The groups opened or closed one by one, which the count of open levels does not answer for.
@@ -63,6 +64,7 @@ internal sealed class RowGroupArranger<TRow>
     internal RowGroupArranger(GridRowGrouping<TRow> grouping)
     {
         _by = CheckedLevels(grouping.By);
+        _holds = grouping.HoldGroupRows;
         _groupRow = grouping.GroupRow;
         _subtotalRow = grouping.SubtotalRow;
         _openLevels = CheckedCount(grouping.OpenLevels ?? int.MaxValue);
@@ -104,17 +106,18 @@ internal sealed class RowGroupArranger<TRow>
 
     /// <summary>The Window over <paramref name="result"/>, which <paramref name="sorts"/> put in order reading
     /// <paramref name="columns"/>, and beside each row what a row the grouping made stands for, null for a row of the
-    /// result.</summary>
-    internal (List<TRow> Rows, List<MadeRow?> MadeFor) Arrange(
+    /// result; and how far each open group reaches, null where none is to be held (ADR-0711).</summary>
+    internal (List<TRow> Rows, List<MadeRow?> MadeFor, GridGroupSpans<TRow>? Spans) Arrange(
         IReadOnlyList<TRow> result, IReadOnlyList<ColumnInfo<TRow>> columns, IReadOnlyList<SortSpec> sorts)
     {
         var rows = new List<TRow>(result.Count);
         var madeFor = new List<MadeRow?>(result.Count);
         var kept = new Dictionary<RowGroupId, Kept>();
+        var spans = new List<GridGroupSpan<TRow>>();
         Walk(result, 0, [], null);
         // Taken in only once every row was made: a function that throws leaves what was kept as it was.
         _kept = kept;
-        return (rows, madeFor);
+        return (rows, madeFor, _holds && _by.Count > 0 ? new(_by.Count, spans.AsReadOnly()) : null);
 
         void Walk(IReadOnlyList<TRow> within, int level, IReadOnlyList<object?> path, RowGroupId? above)
         {
@@ -140,12 +143,15 @@ internal sealed class RowGroupArranger<TRow>
                 madeFor.Add(new MadeRow(id, Heads: true));
                 if (!group.Group.IsOpen)
                     continue;
+                var (span, position) = (spans.Count, rows.Count - 1);
+                spans.Add(default);
                 Walk(group.Group.Rows, level + 1, group.Group.Path, id);
                 if (SubtotalOf(id, group) is { } subtotal)
                 {
                     rows.Add(subtotal);
                     madeFor.Add(new MadeRow(id, Heads: false));
                 }
+                spans[span] = new(position, rows.Count - 1);
             }
         }
     }

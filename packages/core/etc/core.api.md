@@ -1733,6 +1733,7 @@ export interface GridRowGroup<Row> {
 export interface GridRowGrouping<Row> {
     readonly by: readonly QueryColumn<Row>[];
     readonly groupRow: (group: GridRowGroup<Row>) => Row;
+    readonly holdGroupRows?: boolean;
     readonly openLevels?: number;
     readonly subtotalRow?: (group: GridRowGroup<Row>) => Row | undefined;
 }
@@ -1815,6 +1816,7 @@ export const GridSource: Readonly<{
 export interface GridSourceState<Row> {
     readonly beyond?: readonly BeyondRow<Row>[];
     readonly filter: GridFilter | undefined;
+    readonly groupSpans?: GroupSpans<Row>;
     readonly loading: boolean;
     readonly pinned?: readonly BeyondRow<Row>[];
     readonly rowSequenceVersion: number;
@@ -1936,6 +1938,19 @@ export interface GridViewStateOptions {
 // @public
 export interface GroupedGridSource<Row> extends InMemoryGridSource<Row> {
     readonly groups: RowGroups<Row>;
+}
+
+// @public
+export interface GroupSpan<Row> {
+    readonly position: number;
+    readonly row?: Row;
+    readonly through: number;
+}
+
+// @public
+export interface GroupSpans<Row> {
+    readonly levels: number;
+    readonly spans: readonly GroupSpan<Row>[];
 }
 
 // @public

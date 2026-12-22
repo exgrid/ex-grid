@@ -30,7 +30,7 @@ namespace ExGrid;
 /// test, they are replaced on the thread that applies them. The grid's own calls (a sort, a filter,
 /// <see cref="ReplaceRow"/>, <see cref="PublishGathered"/>) arrive on that context.</para>
 /// </summary>
-public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSource<TRow>, IBindsToOneCircuit
+public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSource<TRow>, IGroupSpansSource<TRow>, IBindsToOneCircuit
 {
     CircuitBinding IBindsToOneCircuit.Binding { get; } = new();
 
@@ -195,6 +195,10 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
 
     /// <summary>None: the Window holds every Pinned Row (ADR-0600).</summary>
     public IReadOnlyList<GridPinnedRow<TRow>> PinnedRows => [];
+
+    /// <summary>How far each open group of a grouped source reaches, so the grid holds its row while its rows scroll by;
+    /// null without a grouping, or where the grouping holds none (ADR-0711).</summary>
+    public GridGroupSpans<TRow>? GroupSpans { get; private set; }
 
     /// <summary>Always 0: everything is in hand, so the Window is the whole result and
     /// starts at its beginning (ADR-0001).</summary>
@@ -1259,7 +1263,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             // the way, since the grid sees this whole commit as one change.
             var before = _window;
             var version = RowSequenceVersion;
-            var (shownBefore, madeBefore) = (Window, _madeFor);
+            var (shownBefore, madeBefore, spansBefore) = (Window, _madeFor, GroupSpans);
             // Compute first — a refusal from the engine must leave the source usable.
             var (rows, ordinals) = keyed.Snapshot();
             var positions = GridQueryEngine.ApplyPositions(rows, columns, filter, sorts);
@@ -1284,7 +1288,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             _window = windowChanged ? next : before;
             _windowOrdinals = nextOrdinals;
             if (_arranger is not null)
-                (Window, _madeFor) = (shownBefore, madeBefore);
+                (Window, _madeFor, GroupSpans) = (shownBefore, madeBefore, spansBefore);
             var shown = Show(_window, arranged);
             if (_arranger is not null)
                 windowChanged = shown;
@@ -1311,6 +1315,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             if (before.SequenceEqual(arranged.Window, RowIdentity.Instance))
                 return false;
             Window = arranged.Window;
+            GroupSpans = arranged.Spans;
             if (WindowMoved(before, madeBefore, arranged, stoodFor))
                 RowSequenceVersion++;
             return true;
@@ -1361,7 +1366,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
 
     // ---- Row Groups (ADR-0710) -------------------------------------------------------------------
 
-    private sealed record ArrangedRows(TRow[] Window, IReadOnlyList<Rows.MadeRow?> MadeFor);
+    private sealed record ArrangedRows(TRow[] Window, IReadOnlyList<Rows.MadeRow?> MadeFor, GridGroupSpans<TRow>? Spans);
 
     private sealed class RowIdentity : IEqualityComparer<TRow>
     {
@@ -1409,14 +1414,14 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     {
         if (_arranger is null)
             return null;
-        var (rows, madeFor) = _arranger.Arrange(result, columns, sorts);
+        var (rows, madeFor, spans) = _arranger.Arrange(result, columns, sorts);
         if (_trailingRows is { } trailing)
             rows.AddRange(TrailingOf(trailing, result));
         if (_key is { } key)
             RefuseRepeatedKeys(rows, key);
         else
             DistinctRows.Refuse(rows, "grouping");
-        return new ArrangedRows([.. rows], madeFor);
+        return new ArrangedRows([.. rows], madeFor, spans);
     }
 
     // Whether two Windows of a grouped source differ in more than their rows' versions. A row the grouping made is the same

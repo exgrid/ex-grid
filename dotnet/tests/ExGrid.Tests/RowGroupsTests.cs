@@ -86,6 +86,21 @@ public class RowGroupsTests
         Assert.Equal(["1", "2", "3", "4", "5"], Ids(source));
     }
 
+    [Fact] // ADR-0711: the source says how far each open group reaches, its subtotal row included, outer groups first
+    public void Open_groups_say_how_far_they_reach()
+    {
+        var source = SourceOf(new([Desk, Book], GroupRow) { SubtotalRow = group => group.Level == 0 ? SubtotalRow(group) : null });
+        GridGroupSpan<Line>[] all = [new(0, 4), new(1, 3), new(5, 11), new(6, 7), new(8, 10)];
+        Assert.Equal(2, source.GroupSpans!.Levels);
+        Assert.Equal(all, source.GroupSpans.Spans);
+
+        source.Groups!.SetOpen(RowOf(source, "+Credit"), false);
+        Assert.Equal([new(1, 7), new(2, 3), new(4, 6)], source.GroupSpans!.Spans);
+        source.Groups.SetBy([]);
+        Assert.Null(source.GroupSpans);
+        Assert.Null(SourceOf(new([Desk], GroupRow) { HoldGroupRows = false }).GroupSpans);
+    }
+
     [Fact] // ADR-0710, ADR-0600: trailingRows is handed every row the Filter leaves, a closed group's among them
     public void Trailing_rows_count_closed_groups()
     {

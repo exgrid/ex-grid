@@ -78,6 +78,10 @@ public sealed class GridRowGrouping<TRow>
 
     /// <summary>How many levels are open at first: every level unless given, 0 for none.</summary>
     public int? OpenLevels { get; init; }
+
+    /// <summary>Whether the grid holds an open group's row under its header while the group's rows scroll by (ADR-0711):
+    /// yes unless set to false.</summary>
+    public bool HoldGroupRows { get; init; } = true;
 }
 
 /// <summary>The groups of a grouped source: which are open, and by what the rows are grouped (ADR-0710). Reached through

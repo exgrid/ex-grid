@@ -127,6 +127,10 @@
     z-index: 8;
     pointer-events: none;
 }
+/* A group row held under the header is a band of its own (ADR-0711), and only the last of them draws the rule. */
+.ex-group-row-held:not(.ex-pinned-rows-top)::after { content: none; }
+/* The room it leaves among the scrolling rows until it has scrolled out of them. */
+.ex-row-room { height: var(--ex-row-height); pointer-events: none; }
 .ex-pinned-rows-top::after { bottom: 0; }
 .ex-pinned-rows-bottom::after { top: 0; }
 /* pointer-events is inherited, so this one declaration makes every cell, spacer and
@@ -821,6 +825,9 @@
     bottom: calc(var(--ex-rule-dp, 1px) - var(--ex-outline-width, calc(2 * var(--ex-dp, 1px))));
     border: var(--ex-outline-width, calc(2 * var(--ex-dp, 1px))) solid var(--ex-focus-outline, CanvasText);
 }
+/* A held group row's band is one row and clips at its edge, where its rule is drawn over what it holds (ADR-0711): the
+   bottom side stands above that rule, or an opaque one would hide it. A range that goes on below ends past the band. */
+.ex-group-row-held .ex-focus::after, .ex-group-row-held .ex-range-single::after { bottom: var(--ex-rule-width, 1px); }
 /* The single range's outline has the token ADR-0029 reserved for it, the border Excel draws round
    the range's perimeter. It defaults to the Focus outline's colour, so a Theme that sets only that
    one colours both. */

@@ -11,6 +11,7 @@ import { itemAt } from '../must';
 import type { QueryColumn } from '../query/columns';
 import { rowOrder, valueIdentity } from '../query/query-engine';
 import type { SortSpec } from '../query/sort';
+import type { GroupSpans } from './grid-source';
 import { foldValue } from '../summary/summary-accumulator';
 
 /** One group of the rows a grouped source holds (ADR-0710): what a group row and a subtotal row are made from. */
@@ -49,6 +50,9 @@ export interface GridRowGrouping<Row> {
     readonly subtotalRow?: (group: GridRowGroup<Row>) => Row | undefined;
     /** How many levels are open at first: every level unless given, 0 for none. */
     readonly openLevels?: number;
+    /** Whether the grid holds an open group's row under its header while the group's rows scroll by (ADR-0711): yes
+     * unless given `false`. */
+    readonly holdGroupRows?: boolean;
 }
 
 /** The groups of a grouped source: which are open, and by what the rows are grouped (ADR-0710). Reached through the
@@ -85,6 +89,8 @@ export interface ArrangedRows<Row> {
     readonly rows: readonly Row[];
     /** Beside each, what names a row the grouping made; `undefined` for a row of the result. */
     readonly madeFor: readonly (string | undefined)[];
+    /** The open groups' rows and how far each reaches (ADR-0711); `undefined` where none is to be held. */
+    readonly spans: GroupSpans<Row> | undefined;
 }
 
 interface Gathering<Row> {
@@ -98,6 +104,7 @@ export class RowGroupArranger<Row> {
     readonly #groupRow: (group: GridRowGroup<Row>) => Row;
     readonly #subtotalRow: ((group: GridRowGroup<Row>) => Row | undefined) | undefined;
     #by: readonly QueryColumn<Row>[];
+    readonly #holds: boolean;
     #openLevels: number;
     // The groups opened or closed one by one, which `openLevels` does not answer for.
     #set: ReadonlyMap<string, boolean> = new Map();
@@ -106,8 +113,9 @@ export class RowGroupArranger<Row> {
     readonly #stands = new WeakMap<object, { readonly id: string; readonly group: GridRowGroup<Row>; readonly heads: boolean }>();
 
     constructor(grouping: GridRowGrouping<Row>) {
-        const { by, groupRow, subtotalRow, openLevels = Number.POSITIVE_INFINITY }: {
+        const { by, groupRow, subtotalRow, openLevels = Number.POSITIVE_INFINITY, holdGroupRows = true }: {
             readonly by: readonly QueryColumn<Row>[]; readonly groupRow: unknown; readonly subtotalRow?: unknown; readonly openLevels?: number;
+            readonly holdGroupRows?: unknown;
         } = grouping;
         if (typeof groupRow !== 'function') {
             throw new TypeError('A grouping\'s groupRow is a function of the group, answering the row that stands above it (ADR-0710).');
@@ -115,7 +123,9 @@ export class RowGroupArranger<Row> {
         if (subtotalRow !== undefined && typeof subtotalRow !== 'function') {
             throw new TypeError('A grouping\'s subtotalRow is a function of the group, answering the row that stands after its rows, or undefined for none (ADR-0710).');
         }
+        if (typeof holdGroupRows !== 'boolean') throw new TypeError('A grouping\'s holdGroupRows is true or false (ADR-0711).');
         this.#by = checkedLevels(by);
+        this.#holds = holdGroupRows;
         this.#groupRow = grouping.groupRow;
         this.#subtotalRow = grouping.subtotalRow;
         this.#openLevels = checkedCount(openLevels);
@@ -162,11 +172,12 @@ export class RowGroupArranger<Row> {
 
     /** The Window over `result`, which `sorts` put in order reading `columns`. */
     arrange(result: readonly Row[], columns: readonly QueryColumn<Row>[], sorts: readonly SortSpec[]): ArrangedRows<Row> {
-        if (this.#by.length === 0) return { rows: result, madeFor: result.map(() => undefined) };
+        if (this.#by.length === 0) return { rows: result, madeFor: result.map(() => undefined), spans: undefined };
         const identities = this.#by.map(column => valueIdentity(column));
         const rows: Row[] = [];
         const madeFor: (string | undefined)[] = [];
         const kept = new Map<string, Kept<Row>>();
+        const spans: { readonly position: number; through: number }[] = [];
 
         const walk = (within: readonly Row[], level: number, path: readonly unknown[], pathId: string): void => {
             const by = this.#by[level];
@@ -187,17 +198,21 @@ export class RowGroupArranger<Row> {
                 rows.push(group.groupRow);
                 madeFor.push(`g${id}`);
                 if (!group.group.open) continue;
+                const span = { position: rows.length - 1, through: 0 };
+                spans.push(span);
                 walk(group.group.rows, level + 1, group.group.path, id);
                 const subtotal = this.#subtotalOf(id, group);
-                if (subtotal === undefined) continue;
-                rows.push(subtotal);
-                madeFor.push(`s${id}`);
+                if (subtotal !== undefined) {
+                    rows.push(subtotal);
+                    madeFor.push(`s${id}`);
+                }
+                span.through = rows.length - 1;
             }
         };
         walk(result, 0, [], '');
         // Taken in only once every row was made: a groupRow that throws leaves what was kept as it was.
         this.#kept = kept;
-        return { rows, madeFor };
+        return { rows, madeFor, spans: this.#holds ? Object.freeze({ levels: this.#by.length, spans: Object.freeze(spans) }) : undefined };
     }
 
     #standing(row: Row): { readonly id: string; readonly group: GridRowGroup<Row>; readonly heads: boolean } | undefined {

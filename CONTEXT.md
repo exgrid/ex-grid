@@ -1075,6 +1075,13 @@ told whether the row is open, and notifies a press. A closed Row Group's rows ar
 ([ADR-0710](./docs/adr/0710-the-bundled-source-groups-its-rows-and-the-grid-still-computes-nothing.md)).
 _Avoid_: outline, tree, parent and child (the grid is told no depth), Header Group (columns), pivot group
 
+**Held Group Row**:
+The group row of an open **Row Group** kept under the header while the group's rows scroll by. It is the row itself at its
+position in the result, painted there instead of where it scrolled to, so a press, the Focus and its toggle are the row's.
+The source says how far each group reaches and the grid holds the row; unlike a **Pinned Row**, which rows are held changes
+with the scroll offset ([ADR-0711](./docs/adr/0711-an-open-groups-row-is-held-under-the-header-while-its-rows-scroll-by.md)).
+_Avoid_: sticky group, sticky row, floating group, pinned group
+
 **Row Stripe**:
 The alternate background on every second row, counted by the row's position in the whole
 result — not on the screen — so a stripe stays with its row however far the Viewport scrolls.

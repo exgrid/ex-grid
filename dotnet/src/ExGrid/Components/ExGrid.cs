@@ -1178,6 +1178,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             json.WriteEndArray();
             WriteBeyond(json, source, window, from, to);
             WritePinned(json, source, window, from, to);
+            WriteGroupSpans(json, source, window, from, to);
             json.WriteNumber("windowStart", to > from ? from : source.WindowStart);
             if (source.TotalCount is { } total)
                 json.WriteNumber("totalCount", total);
@@ -1562,6 +1563,36 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         }
         if (started)
             json.WriteEndArray();
+    }
+
+    // The groups that reach the rows sent, and the row of each that starts before them (ADR-0711): from the Window where
+    // it holds it and otherwise from the source's own. One held as a Pinned Row is sent there.
+    private void WriteGroupSpans(Utf8JsonWriter json, IGridSource<TRow> source, IReadOnlyList<TRow> window, int from, int to)
+    {
+        if ((source as IGroupSpansSource<TRow>)?.GroupSpans is not { } groups)
+            return;
+        json.WriteStartObject("groupSpans");
+        json.WriteNumber("levels", groups.Levels);
+        json.WriteStartArray("spans");
+        var pinned = _pinnedGeneration == _generation ? _pinnedRows.Leading : 0;
+        foreach (var span in groups.Spans)
+        {
+            if (span.Position >= to || span.Through < from)
+                continue;
+            json.WriteStartObject();
+            json.WriteNumber("at", span.Position);
+            json.WriteNumber("through", span.Through);
+            var held = span.Position >= source.WindowStart && span.Position < source.WindowStart + window.Count
+                ? window[span.Position - source.WindowStart] : span.Row;
+            if (span.Position < from && span.Position >= pinned && held is not null)
+            {
+                json.WritePropertyName("row");
+                _rows.Write(json, held, TakenColumns, source.RowKey, Paint, _pointedAt?.TableRow);
+            }
+            json.WriteEndObject();
+        }
+        json.WriteEndArray();
+        json.WriteEndObject();
     }
 
     // What the grid tells its source is the Consumer's code running: what it throws fails the component as a

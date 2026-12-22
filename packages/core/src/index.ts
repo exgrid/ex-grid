@@ -83,7 +83,7 @@ export { densityText } from './density-text';
 export type { DensityText } from './density-text';
 export { gridCellMetrics, gridHeaderRequiredPx, gridTextGeometry, onGridFontLoaded } from './text-geometry';
 export type { GridTextGeometry, GridTextOptions } from './text-geometry';
-export type { BeyondRow, DistinctValues, GridSourceState } from './source/grid-source';
+export type { BeyondRow, DistinctValues, GridSourceState, GroupSpan, GroupSpans } from './source/grid-source';
 export { findMatches, findStep, type GridFindRequest, type GridFindResult } from './finding/find';
 export { FindAllMatches, findAll, findAllPage, type GridFindAllMatch, type GridFindAllPage, type GridFindAllRequest } from './finding/find-all';
 export type { GridFindAllLine, GridFindAllList } from './dom/find-all-list';

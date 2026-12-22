@@ -298,6 +298,13 @@
             <code>Groups.SetBy</code> groups by other columns. The Focus stays on the row you toggled; the rest of the
             Selection is dropped, since the rows under it have moved.
         </p>
+        <p>
+            While an open group's rows scroll by, its row stays under the header, one row for each level, so you can see
+            whose rows you are reading. It is the row itself: press its toggle there and the group closes, and the page
+            goes to it. The rows held take at most half the height, and none is held under a pager. Set
+            <code>HoldGroupRows</code> to false on the grouping to let them scroll away. A source of your own has the
+            same by being an <code>IGroupSpansSource</code>, which says how far each open group reaches.
+        </p>
         <p>Three things to know:</p>
         <ul>
             <li>
@@ -315,14 +322,15 @@
         </ul>
         <p>
             In ExGrid for React it is <code>GridSource.from(rows, { grouping: { by, groupRow, subtotalRow } })</code>, and
-            <code>rowToggleColumn</code>, <code>rowOpen</code> and <code>onRowToggled</code> on the grid. To turn rows into
+            <code>rowToggleColumn</code>, <code>rowOpen</code> and <code>onRowToggled</code> on the grid; the option is
+            <code>holdGroupRows</code>, and a source of your own hands <code>groupSpans</code> in its state. To turn rows into
             columns as well, or to let the user choose the figures, use <a href="expivot">ExPivot</a>.
         </p>
         <DocsExample Title="Positions grouped by desk and instrument" Builtin="typeof(GroupedRows)" Mud="typeof(GroupedRowsMud)"
                      Files="@(["Examples/Grid/GroupedLine.cs"])">
             Open a desk with its toggle, or put the Focus on its name and press Space. Sort by P&amp;L from its header: the
             desks change places by their subtotals, and the lines inside each are sorted too. Filter Instrument: the
-            figures follow, and a desk with nothing left goes.
+            figures follow, and a desk with nothing left goes. Open a desk and scroll: its row stays at the top.
         </DocsExample>
     </DocsSection>
 

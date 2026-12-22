@@ -85,6 +85,40 @@ public class ScriptGridRowToggleTests : BunitContext
         => Assert.Contains("given together", Assert.Throws<InvalidOperationException>(() => Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => ps
             .Add(g => g.Rows, TestRows.Window()).Add(g => g.Columns, Columns).Add(g => g.RowToggleColumn, "Book"))).Message, StringComparison.Ordinal);
 
+    [Fact] // ADR-0711: the groups cross with the rows they reach, and the row of one that starts before them with it
+    public void ADR0711_the_groups_of_the_rows_sent_cross_with_the_rows_that_head_them()
+    {
+        var rows = TestRows.Window();
+        var source = new HeadedSource(rows) { GroupSpans = new(2, [new(0, 3, new TestRow { Book = "Gone by" }), new(4, 40, new TestRow { Book = "Desk" }), new(11, 12)]) };
+        Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => ps.Add(g => g.Source, source).Add(g => g.Columns, Columns));
+
+        var groups = Attached().GetProperty("state").GetProperty("groupSpans");
+        Assert.Equal(2, groups.GetProperty("levels").GetInt32());
+        var spans = groups.GetProperty("spans");
+        Assert.Equal([(4, 40, true), (11, 12, false)], spans.EnumerateArray().Select(span =>
+            (span.GetProperty("at").GetInt32(), span.GetProperty("through").GetInt32(), span.TryGetProperty("row", out _))));
+    }
+
+    // A Consumer's own source, whose Window starts past the group rows that head it.
+    private sealed class HeadedSource(IReadOnlyList<TestRow> rows) : IGridSource<TestRow>, IGroupSpansSource<TestRow>
+    {
+        public GridGroupSpans<TestRow>? GroupSpans { get; init; }
+        public IReadOnlyList<TestRow> Window => rows;
+        public int WindowStart => 10;
+        public int? TotalCount => 100;
+        public bool IsLoading => false;
+        public int RowSequenceVersion => 0;
+        public IReadOnlyList<SortSpec> Sorts => [];
+        public GridFilter? Filter => null;
+        public event Action? StateChanged { add { } remove { } }
+        public void OnSortChanged(IReadOnlyList<SortSpec> sorts) { }
+        public void OnFilterChanged(GridFilter? filter) { }
+        public void OnColumnsChanged(IReadOnlyList<ColumnInfo<TestRow>> columns) { }
+        public Task OnRangeNeededAsync(RowRange range) => Task.CompletedTask;
+        public Task<IReadOnlyList<TestRow>> GetRowsAsync(RowRange range, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<TestRow>>([]);
+        public Task<Chrome.DistinctValues> GetDistinctValuesAsync(string column, CancellationToken cancellationToken) => Task.FromResult(Chrome.DistinctValues.Of([]));
+    }
+
     private static JsonElement Payload(string json)
     {
         using var document = JsonDocument.Parse(json);

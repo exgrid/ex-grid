@@ -54,3 +54,35 @@ test('VZ-30 / ADR-0710, principle 6: two presses before the answer ask to close 
     expect(await names(page)).toHaveLength(9);
     expect(await focus(page)).toMatch(/r4c0$/);
 });
+
+// The names in the rows held under the header, and how far under it each stands, in whole pixels (ADR-0711).
+const held = (page) => grid(page).evaluate((root) => {
+    const header = root.querySelector('.ex-header').getBoundingClientRect().bottom;
+    return [...root.querySelectorAll('.ex-group-row-held .ex-row')].map((row) => [row.querySelector('.ex-cell').innerText.trim(), Math.round(row.getBoundingClientRect().top - header)]);
+});
+
+async function readsHeldRows(page) {
+    // Credit's two books, the lower first.
+    for (const at of [2, 1]) {
+        await rows(page).locator('.ex-row-toggle').nth(at).click();
+        await answered(page);
+    }
+    await grid(page).locator('.ex-scroller').evaluate((scroller) => { scroller.scrollTop = 28 * 5 + 10; });
+    await answered(page);
+    expect(await held(page)).toEqual([['Credit', 0], ['Tokyo', 28]]);
+
+    // A real press, which reaches the button only where nothing stands over it.
+    await grid(page).locator('.ex-group-row-held .ex-row-toggle').first().click();
+    await answered(page);
+    expect(await names(page)).toContain('Credit');
+    expect(await focus(page)).toMatch(/r0c0$/);
+    await expect.poll(() => grid(page).locator('.ex-scroller').evaluate((scroller) => scroller.scrollTop)).toBe(0);
+}
+
+test('VZ-33, VZ-35 / ADR-0711: a scrolled desk\'s row and its book\'s stand under the header, and its toggle there closes it and goes to it @behaviour', async ({ page }) => {
+    await readsHeldRows(page);
+});
+
+test('VZ-33, VZ-35 / ADR-0711: the rows held cross to the browser with what .NET sends, and a toggle there reaches .NET @blazor', async ({ page }) => {
+    await readsHeldRows(page);
+});

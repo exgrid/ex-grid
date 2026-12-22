@@ -25,7 +25,7 @@ import type { GridChangeBatch } from './change-batch';
 import { ChangeGatherer } from './change-gatherer';
 import { filtersEqual, filterWithout, snapshotFilter } from './filters';
 import { systemClock, type GridClock } from './grid-clock';
-import type { DistinctValues, GridSource, GridSourceState } from './grid-source';
+import type { DistinctValues, GridSource, GridSourceState, GroupSpans } from './grid-source';
 import { CellChangeTimes, defaultChangeTimesKeptFor, type CellChangedAt, type ChangedPair } from './cell-change-times';
 import { InMemoryRowMarks } from './in-memory-row-marks';
 import { findStep, type GridFindRequest, type GridFindResult } from '../finding/find';
@@ -105,6 +105,8 @@ interface Grouped<Row> {
     readonly groups: RowGroups<Row>;
     /** Beside each row of a Window shown, what names a row the grouping made. */
     readonly madeFor: WeakMap<readonly Row[], readonly (string | undefined)[]>;
+    /** Beside each such Window, how far its open groups reach (ADR-0711). */
+    readonly spans: WeakMap<readonly Row[], GroupSpans<Row> | undefined>;
 }
 
 /** What a live source holds besides the state: its rows by key, its gathering, and the changes gathered. */
@@ -186,6 +188,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         const shown = this.#windowOver(window, noColumns, []);
         this.#state = Object.freeze({
             window: shown,
+            ...this.#spansOf(shown),
             windowStart: 0,
             totalCount: shown.length,
             loading: false,
@@ -993,8 +996,10 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
                 return false;
             }
             const moved = !same && this.#windowMoved(this.#grouped, before.window, window, stoodFor);
+            const shown = same ? before.window : window;
             this.#state = Object.freeze({
-                window: same ? before.window : window,
+                window: shown,
+                ...this.#spansOf(shown),
                 windowStart: 0,
                 totalCount: window.length,
                 loading: false,
@@ -1062,7 +1067,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             setOpen: (row: Row, open: boolean) => { change(() => { arranger.setOpen(row, open); }); },
             openLevels: (count: number) => { change(() => { arranger.openLevels(count); }); },
         });
-        return { arranger, groups, madeFor: new WeakMap() };
+        return { arranger, groups, madeFor: new WeakMap(), spans: new WeakMap() };
     }
 
     /** Under a grouping, the Window over a result about to be shown, made before anything of the change is taken in: the
@@ -1074,12 +1079,19 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     /** The Window over `result`: grouped where the source groups, then the trailing rows. */
     #windowOver(result: readonly Row[], columns: readonly QueryColumn<Row>[], sorts: readonly SortSpec[]): readonly Row[] {
         if (this.#grouped === undefined) return this.#withTrailing(result);
-        const { rows, madeFor } = this.#grouped.arranger.arrange(result, columns, sorts);
+        const { rows, madeFor, spans } = this.#grouped.arranger.arrange(result, columns, sorts);
         const trailing = this.#trailingOf(result);
         const window = Object.freeze([...rows, ...trailing]);
         refuseRepeatedRows(window, 0, this.#rowKey);
         this.#grouped.madeFor.set(window, madeFor);
+        this.#grouped.spans.set(window, spans);
         return window;
+    }
+
+    // How far the open groups of a Window reach, where the grid is to hold their rows (ADR-0711).
+    #spansOf(window: readonly Row[]): Pick<GridSourceState<Row>, 'groupSpans'> {
+        const spans = this.#grouped?.spans.get(window);
+        return spans === undefined ? {} : { groupSpans: spans };
     }
 
     // The Window over `result`: the result, then the rows `trailingRows` puts after it, each checked to be a row of its

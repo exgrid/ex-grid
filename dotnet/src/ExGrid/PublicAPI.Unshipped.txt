@@ -14,7 +14,30 @@ ExGrid.Components.GridRefusal<TRow>.RowToggle.Reason.init -> void
 ExGrid.Components.GridRefusal<TRow>.RowToggle.Row.get -> TRow?
 ExGrid.Components.GridRefusal<TRow>.RowToggle.Row.init -> void
 ExGrid.Components.GridRefusal<TRow>.RowToggle.RowToggle(ExGrid.Cells.ActionRefusalReason Reason, TRow? Row, string! Column) -> void
+ExGrid.GridGroupSpan<TRow>
+ExGrid.GridGroupSpan<TRow>.Deconstruct(out int Position, out int Through, out TRow? Row) -> void
+ExGrid.GridGroupSpan<TRow>.Equals(ExGrid.GridGroupSpan<TRow> other) -> bool
+ExGrid.GridGroupSpan<TRow>.GridGroupSpan() -> void
+ExGrid.GridGroupSpan<TRow>.GridGroupSpan(int Position, int Through, TRow? Row = default(TRow?)) -> void
+ExGrid.GridGroupSpan<TRow>.Position.get -> int
+ExGrid.GridGroupSpan<TRow>.Position.init -> void
+ExGrid.GridGroupSpan<TRow>.Row.get -> TRow?
+ExGrid.GridGroupSpan<TRow>.Row.init -> void
+ExGrid.GridGroupSpan<TRow>.Through.get -> int
+ExGrid.GridGroupSpan<TRow>.Through.init -> void
+ExGrid.GridGroupSpans<TRow>
+ExGrid.GridGroupSpans<TRow>.<Clone>$() -> ExGrid.GridGroupSpans<TRow>!
+ExGrid.GridGroupSpans<TRow>.Deconstruct(out int Levels, out System.Collections.Generic.IReadOnlyList<ExGrid.GridGroupSpan<TRow>>! Spans) -> void
+ExGrid.GridGroupSpans<TRow>.Equals(ExGrid.GridGroupSpans<TRow>? other) -> bool
+ExGrid.GridGroupSpans<TRow>.GridGroupSpans(int Levels, System.Collections.Generic.IReadOnlyList<ExGrid.GridGroupSpan<TRow>>! Spans) -> void
+ExGrid.GridGroupSpans<TRow>.Levels.get -> int
+ExGrid.GridGroupSpans<TRow>.Levels.init -> void
+ExGrid.GridGroupSpans<TRow>.Spans.get -> System.Collections.Generic.IReadOnlyList<ExGrid.GridGroupSpan<TRow>>!
+ExGrid.GridGroupSpans<TRow>.Spans.init -> void
+ExGrid.IGroupSpansSource<TRow>
+ExGrid.IGroupSpansSource<TRow>.GroupSpans.get -> ExGrid.GridGroupSpans<TRow>?
 ExGrid.InMemoryGridSource<TRow>.Groups.get -> ExGrid.Rows.RowGroups<TRow>?
+ExGrid.InMemoryGridSource<TRow>.GroupSpans.get -> ExGrid.GridGroupSpans<TRow>?
 ExGrid.Rows.GridRowGroup<TRow>
 ExGrid.Rows.GridRowGroup<TRow>.Aggregate(ExGrid.Data.Aggregation aggregation, System.Func<TRow, object?>! value) -> ExGrid.Data.AggregateResult
 ExGrid.Rows.GridRowGroup<TRow>.IsOpen.get -> bool
@@ -26,6 +49,8 @@ ExGrid.Rows.GridRowGrouping<TRow>
 ExGrid.Rows.GridRowGrouping<TRow>.By.get -> System.Collections.Generic.IReadOnlyList<ExGrid.GridColumn<TRow>!>!
 ExGrid.Rows.GridRowGrouping<TRow>.GridRowGrouping(System.Collections.Generic.IReadOnlyList<ExGrid.GridColumn<TRow>!>! by, System.Func<ExGrid.Rows.GridRowGroup<TRow>!, TRow>! groupRow) -> void
 ExGrid.Rows.GridRowGrouping<TRow>.GroupRow.get -> System.Func<ExGrid.Rows.GridRowGroup<TRow>!, TRow>!
+ExGrid.Rows.GridRowGrouping<TRow>.HoldGroupRows.get -> bool
+ExGrid.Rows.GridRowGrouping<TRow>.HoldGroupRows.init -> void
 ExGrid.Rows.GridRowGrouping<TRow>.OpenLevels.get -> int?
 ExGrid.Rows.GridRowGrouping<TRow>.OpenLevels.init -> void
 ExGrid.Rows.GridRowGrouping<TRow>.SubtotalRow.get -> System.Func<ExGrid.Rows.GridRowGroup<TRow>!, TRow?>?
@@ -49,14 +74,24 @@ ExGrid.Rows.RowToggled<TRow>.RowToggled(TRow Row, bool Open) -> void
 override ExGrid.Components.GridRefusal<TRow>.RowToggle.Equals(object? obj) -> bool
 override ExGrid.Components.GridRefusal<TRow>.RowToggle.GetHashCode() -> int
 override ExGrid.Components.GridRefusal<TRow>.RowToggle.ToString() -> string!
+override ExGrid.GridGroupSpan<TRow>.GetHashCode() -> int
+override ExGrid.GridGroupSpans<TRow>.Equals(object? obj) -> bool
+override ExGrid.GridGroupSpans<TRow>.GetHashCode() -> int
+override ExGrid.GridGroupSpans<TRow>.ToString() -> string!
 override ExGrid.Rows.RowToggled<TRow>.Equals(object? obj) -> bool
 override ExGrid.Rows.RowToggled<TRow>.GetHashCode() -> int
 override ExGrid.Rows.RowToggled<TRow>.ToString() -> string!
 override sealed ExGrid.Components.GridRefusal<TRow>.RowToggle.Equals(ExGrid.Components.GridRefusal<TRow!>? other) -> bool
+static ExGrid.GridGroupSpan<TRow>.operator !=(ExGrid.GridGroupSpan<TRow> left, ExGrid.GridGroupSpan<TRow> right) -> bool
+static ExGrid.GridGroupSpan<TRow>.operator ==(ExGrid.GridGroupSpan<TRow> left, ExGrid.GridGroupSpan<TRow> right) -> bool
+static ExGrid.GridGroupSpans<TRow>.operator !=(ExGrid.GridGroupSpans<TRow>? left, ExGrid.GridGroupSpans<TRow>? right) -> bool
+static ExGrid.GridGroupSpans<TRow>.operator ==(ExGrid.GridGroupSpans<TRow>? left, ExGrid.GridGroupSpans<TRow>? right) -> bool
 static ExGrid.GridSource.From<TRow>(System.Collections.Generic.IReadOnlyList<TRow>! rows, ExGrid.Rows.GridRowGrouping<TRow>! grouping, System.Func<TRow, object!>? rowKey = null, System.Func<System.Collections.Generic.IReadOnlyList<TRow>!, System.Collections.Generic.IReadOnlyList<TRow>!>? trailingRows = null, System.TimeProvider? clock = null) -> ExGrid.InMemoryGridSource<TRow>!
 static ExGrid.Rows.RowToggled<TRow>.operator !=(ExGrid.Rows.RowToggled<TRow>? left, ExGrid.Rows.RowToggled<TRow>? right) -> bool
 static ExGrid.Rows.RowToggled<TRow>.operator ==(ExGrid.Rows.RowToggled<TRow>? left, ExGrid.Rows.RowToggled<TRow>? right) -> bool
 ~ExGrid.Components.GridRefusal<TRow>.RowToggle.Equals(ExGrid.Components.GridRefusal<TRow>.RowToggle? other) -> bool
 ~override ExGrid.Components.GridRefusal<TRow>.RowToggle.<Clone>$() -> ExGrid.Components.GridRefusal<TRow>.RowToggle!
+~override ExGrid.GridGroupSpan<TRow>.Equals(object obj) -> bool
+~override ExGrid.GridGroupSpan<TRow>.ToString() -> string
 ~static ExGrid.Components.GridRefusal<TRow>.RowToggle.operator !=(ExGrid.Components.GridRefusal<TRow>.RowToggle? left, ExGrid.Components.GridRefusal<TRow>.RowToggle? right) -> bool
 ~static ExGrid.Components.GridRefusal<TRow>.RowToggle.operator ==(ExGrid.Components.GridRefusal<TRow>.RowToggle? left, ExGrid.Components.GridRefusal<TRow>.RowToggle? right) -> bool
