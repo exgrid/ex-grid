@@ -1212,6 +1212,74 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
         (await AnswerAsync("hide", sheet, false, false, start, count)).GetBoolean();
 
     /// <summary>
+    /// Gives a Sheet an AutoFilter over <paramref name="range"/> (ADR-0733), its first row the header with a button in each
+    /// of its cells, and no criterion; or takes it away, every row it filtered shown, when <paramref name="range"/> is
+    /// <see langword="null"/>. The Sheet named, or with no name the only Sheet of the Workbook, as
+    /// <see cref="HideRowsAsync(int, int, string?)"/> names it. The AutoFilter is recorded in the Sheet Document and the
+    /// <c>.xlsx</c>. It is no step on the undo stack, and the document is raised. Answers whether it changed anything.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">No Sheet of the Workbook is named so, or the range is one row, whole
+    /// rows or whole columns; nothing changed.</exception>
+    /// <exception cref="SheetRefusedException">An edit is open, the Workbook holds several Sheets and none is named, or
+    /// the Sheet is protected; nothing changed.</exception>
+    public async Task<bool> SetAutoFilterAsync(CellRange? range, string? sheet = null) =>
+        (await AnswerAsync("autoFilter", sheet, "set", range?.ToString(), 0, null)).GetBoolean();
+
+    /// <summary>Takes a Sheet's AutoFilter away, every row it filtered shown (ADR-0733); as
+    /// <see cref="SetAutoFilterAsync(CellRange?, string?)"/> with no range.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">No Sheet of the Workbook is named so; nothing changed.</exception>
+    /// <exception cref="SheetRefusedException">As <see cref="SetAutoFilterAsync(CellRange?, string?)"/>.</exception>
+    public async Task<bool> ClearAutoFilterAsync(string? sheet = null) =>
+        (await AnswerAsync("autoFilter", sheet, "set", null, 0, null)).GetBoolean();
+
+    /// <summary>
+    /// Sets <paramref name="criterion"/> on the AutoFilter's column <paramref name="column"/> (0-based on the Sheet), or
+    /// takes the column's away when <see langword="null"/>, and filters the AutoFilter's rows again by every criterion it
+    /// holds (ADR-0733 sections 2 and 3), as the column's OK does. A number in a condition's operand is read in the Sheet's
+    /// culture. As <see cref="SetAutoFilterAsync(CellRange?, string?)"/>.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">No Sheet is named so, the Sheet has no AutoFilter, or the column is
+    /// outside it; nothing changed.</exception>
+    /// <exception cref="SheetRefusedException">As <see cref="SetAutoFilterAsync(CellRange?, string?)"/>.</exception>
+    public async Task<bool> FilterColumnAsync(int column, AutoFilterCriterion? criterion, string? sheet = null) =>
+        (await AnswerAsync("autoFilter", sheet, "column", null, column, criterion is null ? null : CriterionJson(criterion))).GetBoolean();
+
+    /// <summary>Filters the AutoFilter's rows again by the criteria it holds (ADR-0733 section 3): Excel's Reapply, which
+    /// an edit does not do. As <see cref="SetAutoFilterAsync(CellRange?, string?)"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">No Sheet is named so, or the Sheet has no AutoFilter; nothing changed.</exception>
+    /// <exception cref="SheetRefusedException">As <see cref="SetAutoFilterAsync(CellRange?, string?)"/>.</exception>
+    public async Task<bool> ReapplyAutoFilterAsync(string? sheet = null) =>
+        (await AnswerAsync("autoFilter", sheet, "reapply", null, 0, null)).GetBoolean();
+
+    // A criterion as the Script Core's engine takes it (ADR-0733): its own shape, the operators by its names.
+    private static string CriterionJson(AutoFilterCriterion criterion) => criterion switch
+    {
+        AutoFilterValueList list => System.Text.Json.JsonSerializer.Serialize(new { kind = "values", values = list.Values, blanks = list.Blanks }),
+        AutoFilterConditions conditions => System.Text.Json.JsonSerializer.Serialize(new
+        {
+            kind = "conditions",
+            conditions = conditions.Conditions.Select(c => new { @operator = OperatorJson(c.Operator), operand = c.Operand }),
+            join = conditions.Join == AutoFilterJoin.And ? "and" : "or",
+        }),
+        _ => throw new InvalidOperationException($"Internal: a criterion of kind {criterion.GetType().Name} is not written."),
+    };
+
+    private static string OperatorJson(AutoFilterOperator op) => op switch
+    {
+        AutoFilterOperator.EqualTo => "equals",
+        AutoFilterOperator.NotEqualTo => "notEquals",
+        AutoFilterOperator.GreaterThan => "greaterThan",
+        AutoFilterOperator.GreaterThanOrEqual => "greaterThanOrEqual",
+        AutoFilterOperator.LessThan => "lessThan",
+        AutoFilterOperator.LessThanOrEqual => "lessThanOrEqual",
+        AutoFilterOperator.BeginsWith => "beginsWith",
+        AutoFilterOperator.EndsWith => "endsWith",
+        AutoFilterOperator.Contains => "contains",
+        AutoFilterOperator.DoesNotContain => "doesNotContain",
+        _ => throw new ArgumentOutOfRangeException(nameof(op), op, "Not an AutoFilter operator."),
+    };
+
+    /// <summary>
     /// A Consumer command: does <paramref name="edit"/> as one operation on the user's undo stack, in its place in the
     /// order (ADR-0048), and raises <see cref="DocumentChanged"/>. It names no Sheet, so it is taken only while the
     /// Workbook holds one; with several, name the Sheet with <see cref="DoAsync(string, SheetEdit)"/> (ADR-0331 §6).

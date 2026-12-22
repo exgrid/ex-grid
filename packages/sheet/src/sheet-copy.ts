@@ -69,7 +69,13 @@ export function sheetCopyAnswer(sheet: Sheet, request: GridCopyRequest, refused:
     }
     const [only] = copies;
     const [segment] = plan.segments;
-    if (copies.length === 1 && only !== undefined && segment !== undefined && !request.withHeaders) {
+    // A copy over rows an AutoFilter leaves out copies the rows shown only, cell by cell, as Excel's does over a filtered
+    // range: the rows hidden by hand inside it go with them, as they go in Excel's (ADR-0733 section 5).
+    const filtered = plan.segments.some(each => {
+        const range = places.range(each);
+        return sheet.filteredRows.hasAny(range.first.row, range.last.row);
+    });
+    if (copies.length === 1 && only !== undefined && segment !== undefined && !request.withHeaders && !filtered) {
         const range = places.range(segment);
         const width = range.columnCount;
         const text = defined(only.text, 'the copy\'s text');

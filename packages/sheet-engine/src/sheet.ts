@@ -3057,8 +3057,9 @@ export class Sheet {
 
     /**
      * What a sort writes (ADR-0732), or why it is refused. The rows sorted are the range's below its header, down to its
-     * last row holding something, less the rows the Sheet hides, which keep their places; each row's cells, from the
-     * range's first column holding something to its last, move as a paste moves them. @internal
+     * last row holding something, less the rows the Sheet hides and those its AutoFilter leaves out, which keep their
+     * places (ADR-0733 section 5); each row's cells, from the range's first column holding something to its last, move
+     * as a paste moves them. @internal
      */
     planSort(range: CellRange, levels: readonly SortLevel[], options: SortOptions): SortPlan {
         const area = new Area(range.first.row, range.first.column, range.last.row, range.last.column);
@@ -3080,7 +3081,8 @@ export class Sheet {
         }
         const top = range.first.row + (options.header === true ? 1 : 0);
         const rows: number[] = [];
-        for (let row = top; row <= lastRow; row++) if (!this.#hiddenRows.has(row)) rows.push(row);
+        // Rows the Sheet hides, and rows its AutoFilter leaves out, keep their places (ADR-0733 section 5).
+        for (let row = top; row <= lastRow; row++) if (!this.#hiddenRows.has(row) && !this.#filteredRows.has(row)) rows.push(row);
         if (rows.length === 0) {
             return { refusal: new SheetRefusal('sortRangeEmpty', `${range.toString()} holds nothing to sort.`), states: [] };
         }

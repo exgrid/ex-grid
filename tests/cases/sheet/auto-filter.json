@@ -119,6 +119,120 @@
         {"reopen": {"sheetJson": "{\"version\":13,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"autoFilter\":{\"range\":\"A1:A3\",\"filtered\":[\"1:1\"]},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
         {"reopen": {"sheetJson": "{\"version\":13,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"autoFilter\":{\"range\":\"A1:A3\",\"columns\":[{\"column\":\"A\",\"conditions\":[{\"operator\":\"near\",\"operand\":\"x\"}],\"join\":\"and\"}]},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}}
       ]
+    },
+    {
+      "name": "ADR-0733 \u00a75: a sort inside the AutoFilter's range sorts the rows it shows, and the rows it leaves out keep their places",
+      "steps": [
+        {
+          "do": {
+            "enter": {
+              "A1": "Region",
+              "B1": "Product",
+              "C1": "Amount",
+              "A2": "North",
+              "B2": "Apples",
+              "C2": "10",
+              "A3": "South",
+              "B3": "Pears",
+              "C3": "25",
+              "A4": "north",
+              "B4": "Plums",
+              "C4": "5",
+              "A5": "East",
+              "B5": "Apples",
+              "C5": "40",
+              "A6": "West",
+              "B6": "Figs",
+              "C6": "15",
+              "A7": "South",
+              "B7": "Apples",
+              "C7": "30"
+            }
+          }
+        },
+        {
+          "autoFilter": "A1:C7"
+        },
+        {
+          "filterColumn": {
+            "column": "A",
+            "criterion": {
+              "kind": "values",
+              "values": [
+                "North",
+                "East"
+              ],
+              "blanks": false
+            }
+          },
+          "expect": {
+            "autoFilter": {
+              "range": "A1:C7",
+              "columns": {
+                "A": {
+                  "kind": "values",
+                  "values": [
+                    "North",
+                    "East"
+                  ],
+                  "blanks": false
+                }
+              },
+              "filtered": [
+                "3:3",
+                "6:7"
+              ]
+            }
+          }
+        },
+        {
+          "do": {
+            "sort": {
+              "range": "A1:C7",
+              "levels": [
+                {
+                  "column": "C",
+                  "descending": true
+                }
+              ],
+              "header": true
+            }
+          },
+          "expect": {
+            "values": {
+              "A2": "East",
+              "C2": 40,
+              "A3": "South",
+              "C3": 25,
+              "A4": "North",
+              "C4": 10,
+              "A5": "north",
+              "C5": 5,
+              "A6": "West",
+              "C6": 15,
+              "A7": "South",
+              "C7": 30
+            },
+            "autoFilter": {
+              "range": "A1:C7",
+              "columns": {
+                "A": {
+                  "kind": "values",
+                  "values": [
+                    "North",
+                    "East"
+                  ],
+                  "blanks": false
+                }
+              },
+              "filtered": [
+                "3:3",
+                "6:7"
+              ]
+            }
+          }
+        }
+      ]
     }
   ]
 }

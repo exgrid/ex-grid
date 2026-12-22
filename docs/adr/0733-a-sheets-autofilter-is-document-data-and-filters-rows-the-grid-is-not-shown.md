@@ -75,10 +75,29 @@ Setting a criterion is **no undo step**, as ADR-0731 decided for hiding; the sta
 - **Code**: the handle's `setAutoFilter(range)`, `filterColumn(column, criterion)`, `clearAutoFilter()`
   and `reapplyAutoFilter()`, and the Blazor component's `…Async`, on the Sheet named or the one Sheet.
 
+*Note, 2026-12-22, settled while building the screen:* **Ctrl+Alt+L is not declared.** Ctrl+Alt is AltGr,
+which types a character on many layouts (Polish `ł` is AltGr+L) and opens the Cell Editor (ADR-0010); the
+grid refuses a declared key it answers itself. Reapply is on the Filter item instead, which is therefore a
+split control, as Excel's Home tab's Sort & Filter holds the same three: its face turns the AutoFilter on
+or off (Ctrl+Shift+L), and its list holds **Filter**, **Clear** (every criterion taken away, the AutoFilter
+staying) and **Reapply**. The popover's filter is **ExSheet's own panel drawn in the grid's filter panel's
+markup and classes** (ADR-0009), not the grid's panel itself: that panel answers a `FilterSpec` over a Grid
+Source's typed values, where a Sheet's criterion is a list of shown texts and operands in the Sheet's
+culture. It looks as the grid's does under each Chrome's tokens. Number Filters name the sort commands
+Smallest to Largest and Largest to Smallest, as Excel's do; Text Filters and Number Filters both offer every
+operator, as Excel's Custom AutoFilter does.
+
 ### 5. What crosses filtered rows, as Excel
 
 - **Copy** copies the shown rows only (unlike a row hidden by hand, ADR-0731).
 - **Delete** clears, and **Fill** writes, the shown cells only.
+
+  *Note, 2026-12-22:* **Fill is refused** where its target spans rows the AutoFilter leaves out, the drag of
+  the Fill Handle and Ctrl+D or Ctrl+R alike, and the notice says why. Excel fills the shown cells only, but
+  how it continues a series over the rows it skips is one of the questions below, and a series continued
+  wrong looks right (the spine's first rule). Ctrl+Enter writes the shown cells only, as Delete clears them.
+  **Copy** over rows left out copies the shown rows cell by cell, the rows hidden by hand inside it going
+  with them, as Excel's copy of a filtered range does; such a copy carries no Entries for a paste back.
 - **Paste** over a range that spans filtered rows is refused, and the notice says why: Excel pastes into the
   filtered rows too, which looks like it pasted into the shown ones (the spine's first rule).
 - **Insert and delete rows** inside the range keep the AutoFilter's range in step, as Excel's.
@@ -97,6 +116,8 @@ A Protected Sheet refuses turning AutoFilter on or off and setting a criterion, 
 - Whether setting or clearing a criterion is a step Excel's undo takes back.
 - Whether the value list matches the shown text or the value, for a number shown under two formats.
 - Which of Delete, Fill and a Flash Fill write filtered rows in the version Excel runs today.
+- How Excel's Fill Handle continues a series over the rows a filter leaves out, and whether a copy of a filtered
+  range skips rows hidden by hand inside it.
 
 ## Rejected
 

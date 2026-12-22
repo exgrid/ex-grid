@@ -30,14 +30,14 @@ export class SheetPlaces {
     /** The places of `sheet` as it stands, inside its Workbook's size (ADR-0460). */
     static of(sheet: Sheet): SheetPlaces {
         const { rows, columns } = sheet.workbook.size;
-        return new SheetPlaces(sheet.hiddenRows, sheet.hiddenColumns, rows, columns);
+        return new SheetPlaces(rowsNotShown(sheet), sheet.hiddenColumns, rows, columns);
     }
 
     /** Whether these are the places of `sheet` as it stands now. */
     isOf(sheet: Sheet): boolean {
         const { rows, columns } = sheet.workbook.size;
         return rows === this.#sheetRows && columns === this.#sheetColumns
-            && sheet.hiddenRows.equals(this.#rows) && sheet.hiddenColumns.equals(this.#columns);
+            && rowsNotShown(sheet).equals(this.#rows) && sheet.hiddenColumns.equals(this.#columns);
     }
 
     /** Whether nothing is hidden, so a grid position is the Sheet's own. */
@@ -45,7 +45,7 @@ export class SheetPlaces {
         return this.#rows.isEmpty && this.#columns.isEmpty;
     }
 
-    /** The rows the Sheet hides. */
+    /** The rows the grid does not show: those the Sheet hides and those its AutoFilter leaves out (ADR-0733 section 1). */
     get hiddenRows(): HiddenPositions {
         return this.#rows;
     }
@@ -134,6 +134,16 @@ export class SheetPlaces {
     shownColumnsOf(count: number): number {
         return count - this.#columns.hiddenBefore(count);
     }
+}
+
+// The rows a Sheet's grid does not show: those it hides and those its AutoFilter leaves out, one set, so the grid is shown
+// the rows that are neither through this one mapping (ADR-0733 section 1).
+function rowsNotShown(sheet: Sheet): HiddenPositions {
+    const filtered = sheet.filteredRows;
+    if (filtered.isEmpty) return sheet.hiddenRows;
+    let rows = sheet.hiddenRows;
+    for (const run of filtered.runs) rows = rows.hide(run.first, run.last);
+    return rows;
 }
 
 function gapOf(before: boolean, after: boolean): HeadingGap | undefined {

@@ -99,6 +99,14 @@ public sealed class FreezePanesItem : ToolbarItemBase;
 /// </summary>
 public sealed class SortItem : ToolbarItemBase;
 
+/// <summary>
+/// Filter (ADR-0733 section 4): Excel's Data tab's Filter, KeyTip T, Ctrl+Shift+L, pressed while the Sheet shown has an
+/// AutoFilter. It turns one on over the Selection's range, or the current region round one cell, its first row the
+/// header with a button in each cell; pressed again, it takes the AutoFilter away and shows every row. It is not in
+/// <see cref="DefaultToolbarRow"/>; a Consumer places it.
+/// </summary>
+public sealed class FilterItem : ToolbarItemBase;
+
 /// <summary>A gap between groups of Toolbar Items. It is never a tab stop and does nothing.</summary>
 public sealed class ToolbarSeparator : ToolbarItemBase;
 

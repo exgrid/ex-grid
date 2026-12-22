@@ -9,7 +9,7 @@
 // its arguments in the order the function takes them, so a language that orders them otherwise moves them.
 
 import type { CommitRefusalReason, CopyRefusalReason, EditDiscardReason, PasteRefusalReason, PlacementRefusalReason } from '@ex-grid/core';
-import { SheetSize, type BorderLineStyle, type CellAddress, type Culture, type FormulaSyntaxError, type HorizontalAlignment, type SheetRefusal } from '@ex-grid/sheet-engine';
+import { SheetSize, type AutoFilterOperator, type BorderLineStyle, type CellAddress, type Culture, type FormulaSyntaxError, type HorizontalAlignment, type SheetRefusal } from '@ex-grid/sheet-engine';
 import type {
     BorderEdge, BorderPreset, ColourTarget, DisabledNumberFormatCategory, FontStyle, FormatCellsTab, NumberFormatCategory,
     PaletteSwatch, StandardColourName, ThemeColourName,
@@ -51,7 +51,7 @@ export type SheetContextCommand = 'insertRows' | 'deleteRows' | 'insertColumns' 
 /** A command of the Sheet Toolbar's default row (ADR-0100), in Excel's Home tab order. */
 export type SheetToolbarCommand =
     | 'bold' | 'italic' | 'underline' | 'strikethrough' | 'fontColour' | 'fill' | 'borders' | 'alignLeft' | 'alignCenter'
-    | 'alignRight' | 'numberFormat' | 'percent' | 'comma' | 'formatCells' | 'freezePanes' | 'sort';
+    | 'alignRight' | 'numberFormat' | 'percent' | 'comma' | 'formatCells' | 'freezePanes' | 'sort' | 'filter';
 
 /** A choice of the Freeze Panes menu (ADR-0730 section 4), Excel's: Freeze Panes stands as Unfreeze Panes where a pane is frozen. */
 export type SheetFreezeChoice = 'freezePanes' | 'unfreezePanes' | 'freezeTopRow' | 'freezeFirstColumn';
@@ -62,6 +62,14 @@ export type SheetSortChoice = 'ascending' | 'descending' | 'custom';
 /** A word of the Sort dialog (ADR-0732 section 5), as Excel's Sort dialog names its parts. */
 export type SheetSortDialogWord = 'title' | 'addLevel' | 'deleteLevel' | 'copyLevel' | 'moveUp' | 'moveDown' | 'header' | 'caseSensitive'
     | 'sortBy' | 'thenBy' | 'column' | 'order' | 'textAscending' | 'textDescending' | 'numberAscending' | 'numberDescending' | 'ok' | 'cancel';
+
+/** A word of a column's AutoFilter popover (ADR-0733 section 4), as Excel's drop-down names its parts. */
+export type SheetFilterWord = 'title' | 'sortAscending' | 'sortDescending' | 'sortSmallest' | 'sortLargest' | 'textFilters' | 'numberFilters'
+    | 'valueList' | 'search' | 'selectAll' | 'selectAllSearchResults' | 'blanks' | 'ok' | 'cancel' | 'none' | 'and' | 'or' | 'firstOperator'
+    | 'secondOperator' | 'firstValue' | 'secondValue' | 'operandMissing';
+
+/** A choice of the Filter item's list (ADR-0733 section 4), as Excel's Sort & Filter menu names them. */
+export type SheetFilterChoice = 'filter' | 'clear' | 'reapply';
 
 /** A preset of the Sheet Toolbar's Borders list (ADR-0100), in Excel's order. */
 export type SheetToolbarBorder = 'bottom' | 'top' | 'left' | 'right' | 'none' | 'all' | 'outside' | 'thickOutside';
@@ -79,7 +87,9 @@ export type SheetWordId =
     | 'goToHiddenRow' | 'goToHiddenColumn'
     | `sort.${SheetSortChoice}` | 'sortWhileEditing' | 'sortMultipleSelections' | 'sortNothing' | 'sortCutsArray' | 'sortProtected' | 'sortWarning.title'
     | 'sortWarning.said' | 'sortWarning.expand' | 'sortWarning.continue' | `sortDialog.${SheetSortDialogWord}` | 'sortDialog.columnName'
-    | 'sortDialog.sameColumnTwice'
+    | 'sortDialog.sameColumnTwice' | `filterPanel.${SheetFilterWord}` | 'filterPanel.clearFrom' | 'filterPanel.showRowsWhere'
+    | `filterOperator.${AutoFilterOperator}` | 'filterButton' | 'filterRecords' | 'filterWhileEditing' | 'filterNothing' | 'filterProtected'
+    | 'filterPasteRefused' | 'filterFillRefused' | `filterChoice.${SheetFilterChoice}` | 'filterChoiceUnavailable' | 'filterChoiceNothingToClear'
     | 'structureKeyNeedsWholeRowsOrColumns.insert' | 'structureKeyNeedsWholeRowsOrColumns.delete'
     | 'toolbarName' | 'toolbarWhileEditing' | 'toolbar.row.home' | 'toolbar.withShortcut' | `toolbar.item.${SheetToolbarCommand}` | 'toolbar.more' | 'toolbar.automatic' | 'toolbar.noFill'
     | `toolbar.border.${SheetToolbarBorder}` | 'toolbar.moreNumberFormats' | `freeze.${SheetFreezeChoice}` | 'nothingToFreeze' | 'panesFixed' | 'sheetTabsName' | 'editSheetGone'
@@ -394,6 +404,76 @@ export class SheetWords {
     /** The Sort Warning's title, its sentence, and its two choices (ADR-0732 section 3). */
     sortWarning(part: 'title' | 'said' | 'expand' | 'continue'): string {
         return this.word(`sortWarning.${part}`);
+    }
+
+    /** A word of a column's AutoFilter popover (ADR-0733 section 4): `Sort A to Z`. */
+    filterPanel(word: SheetFilterWord): string {
+        return this.word(`filterPanel.${word}`);
+    }
+
+    /** The popover's Clear Filter From, naming the column by its header: `Clear Filter From "Region"`. */
+    filterClearFrom(column: string): string {
+        return this.#say('filterPanel.clearFrom', column);
+    }
+
+    /** The condition form's caption, naming the column by its header: `Show rows where: Region`. */
+    filterShowRowsWhere(column: string): string {
+        return this.#say('filterPanel.showRowsWhere', column);
+    }
+
+    /** An operator of Text Filters and Number Filters, as Excel's Custom AutoFilter names it: `begins with`. */
+    filterOperator(operator: AutoFilterOperator): string {
+        return this.word(`filterOperator.${operator}`);
+    }
+
+    /** A header cell's AutoFilter button, naming its column: `Region: filter` (ADR-0734's label). */
+    filterButton(column: string): string {
+        return this.#say('filterButton', column);
+    }
+
+    /** Excel's status while a criterion filters (ADR-0733 section 5): `3 of 6 records found`. */
+    filterRecords(shown: number, all: number): string {
+        return this.#say('filterRecords', String(shown), String(all));
+    }
+
+    /** Filtering refused while a cell is being edited (ADR-0733 section 4). */
+    get filterWhileEditing(): string {
+        return this.word('filterWhileEditing');
+    }
+
+    /** Filter from a cell with nothing round it, or over a single row, which has no rows below a header (ADR-0733 section 4). */
+    get filterNothing(): string {
+        return this.word('filterNothing');
+    }
+
+    /** Filtering refused because `sheet` is protected (ADR-0733 section 6, ADR-0650). */
+    filterProtected(sheet: string): string {
+        return this.#say('filterProtected', sheet);
+    }
+
+    /** A paste refused over rows an AutoFilter leaves out (ADR-0733 section 5). */
+    get filterPasteRefused(): string {
+        return this.word('filterPasteRefused');
+    }
+
+    /** A choice of the Filter item's list (ADR-0733 section 4): `Reapply`. */
+    filterChoice(choice: SheetFilterChoice): string {
+        return this.word(`filterChoice.${choice}`);
+    }
+
+    /** Why Clear and Reapply are unavailable: the Sheet shown has no AutoFilter. */
+    get filterChoiceUnavailable(): string {
+        return this.word('filterChoiceUnavailable');
+    }
+
+    /** Why Clear is unavailable: no column of the AutoFilter holds a criterion. */
+    get filterChoiceNothingToClear(): string {
+        return this.word('filterChoiceNothingToClear');
+    }
+
+    /** A fill refused over rows an AutoFilter leaves out (ADR-0733 section 5, note of 2026-12-22). */
+    get filterFillRefused(): string {
+        return this.word('filterFillRefused');
     }
 
     /** A word of the Sort dialog (ADR-0732 section 5): `Add Level`. */

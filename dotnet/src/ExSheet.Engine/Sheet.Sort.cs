@@ -31,7 +31,8 @@ public sealed partial class Sheet
         List<int> rows = [];
         for (var row = top; row <= lastRow; row++)
         {
-            if (!HiddenRows.Has(row)) rows.Add(row);
+            // Rows the Sheet hides, and rows its AutoFilter leaves out, keep their places (ADR-0733 section 5).
+            if (!HiddenRows.Has(row) && !FilteredRows.Has(row)) rows.Add(row);
         }
         if (rows.Count == 0) return new SortPlan(new SheetRefusal(SheetRefusalReason.SortRangeEmpty, $"{range} holds nothing to sort."), []);
         List<(IReadOnlyList<Value?> Values, bool Descending)> keys = [.. levels.Select(level =>

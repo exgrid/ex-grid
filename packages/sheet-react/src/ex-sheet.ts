@@ -8,7 +8,7 @@ import {
     createSheet, type SheetChrome, type SheetFormatCellsSlotContext, type SheetHandle, type SheetOptions, type SheetTabSlotContext, type SheetToolbarButton,
     type SheetToolbarCommand, type SheetToolbarContent, type SheetToolbarItemSlot, type SheetToolbarItemSlotContext, type SheetToolbarRowOptions,
 } from '@ex-grid/sheet';
-import type { CellAddress, SheetEdit } from '@ex-grid/sheet-engine';
+import type { AutoFilterCriterion, CellAddress, CellRange, SheetEdit } from '@ex-grid/sheet-engine';
 
 /**
  * The Sheet's Chrome slots for React (ADR-0390 section 3), each a render function of what the Sheet hands that slot,
@@ -136,6 +136,10 @@ export function ExSheet(props: ExSheetProps): ReactElement {
         unhideRows: (start: number, count: number, named?: string) => mounted(sheet.current).unhideRows(start, count, named),
         hideColumns: (start: number, count: number, named?: string) => mounted(sheet.current).hideColumns(start, count, named),
         unhideColumns: (start: number, count: number, named?: string) => mounted(sheet.current).unhideColumns(start, count, named),
+        setAutoFilter: (range: CellRange | undefined, named?: string) => mounted(sheet.current).setAutoFilter(range, named),
+        clearAutoFilter: (named?: string) => mounted(sheet.current).clearAutoFilter(named),
+        filterColumn: (column: number, criterion: AutoFilterCriterion | undefined, named?: string) => mounted(sheet.current).filterColumn(column, criterion, named),
+        reapplyAutoFilter: (named?: string) => mounted(sheet.current).reapplyAutoFilter(named),
         setCellFormat: change => mounted(sheet.current).setCellFormat(change),
         setCellFormatFromFocus: changeOf => mounted(sheet.current).setCellFormatFromFocus(changeOf),
         readFocusFormat: () => mounted(sheet.current).readFocusFormat(),

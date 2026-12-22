@@ -395,6 +395,46 @@
     color: var(--ex-state-error-color, #b3261e);
 }
 
+/* A column's AutoFilter popover under the built-in Chrome (ADR-0733 section 4), in the popover a Cell
+   Button's press opens (ADR-0734): Excel's Sort and Clear commands above the filter, which is drawn in
+   the grid's own filter panel's classes, so the value list and the condition form look as the grid's.
+   Its classes are implementation detail (ADR-0029); no length here is one the grid computes with. */
+.ex-sheet-filter {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 18em;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+.ex-sheet-filter-commands {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--ex-column-rule-color, GrayText);
+}
+.ex-sheet-filter-command {
+    font: inherit;
+    text-align: start;
+    padding: 3px 6px;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-radius: 2px;
+    cursor: pointer;
+}
+.ex-sheet-filter-command:hover:not(:disabled),
+.ex-sheet-filter-command:focus-visible { background: color-mix(in srgb, var(--ex-focus-color, Highlight) 18%, transparent); }
+.ex-sheet-filter-command:disabled { color: GrayText; cursor: default; }
+.ex-sheet-filter-caption { font-size: 0.9em; }
+.ex-sheet-filter-condition {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+}
+.ex-sheet-filter-condition select,
+.ex-sheet-filter-condition input { font: inherit; min-width: 0; }
+
 /* The Sheet Toolbar under the built-in Chrome (ADR-0100). It frames the Paper, as the Formula Bar
    does, so it follows the colour scheme through the grid's Visual Tokens. Its height and each Toolbar
    Row's are written inline from C# (ADR-0028); nothing here sets a length the Sheet computes with,
