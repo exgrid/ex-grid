@@ -48,6 +48,21 @@ function aggregationOf(figure: SummaryFigure): Aggregation {
     }
 }
 
+/** Folds a Consumer's value into an accumulator by what it is, for a Selection Summary and for a group's Aggregation
+ * (ADR-0710) alike: `null` and `undefined` are blank, a `number` and a `bigint` numbers, anything else counted and
+ * never summed. */
+export function foldValue(accumulator: AggregateAccumulator, value: unknown): void {
+    if (value === null || value === undefined) return;
+    if (typeof value === 'number' || typeof value === 'bigint') {
+        // A number not finite, or one no decimal holds (a bigint past 96 bits), is Excel's double.
+        const exact = typeof value === 'number' && !Number.isFinite(value) ? undefined : decimalOf(value);
+        if (exact === undefined) accumulator.addDouble(Number(value));
+        else accumulator.addExact(exact);
+        return;
+    }
+    accumulator.addOther();
+}
+
 /** The cells of one Selection Summary, folded in one at a time into the one definition's accumulator. */
 export class SummaryAccumulator {
     // The figures read the counts, the sum and the extremes, and never the product or the variance.
@@ -66,15 +81,7 @@ export class SummaryAccumulator {
     /** Adds a value by what it is: `null` and `undefined` are blank, a `number` and a `bigint` numbers,
      * anything else counted and never summed. */
     add(value: unknown): void {
-        if (value === null || value === undefined) return;
-        if (typeof value === 'number' || typeof value === 'bigint') {
-            // A number not finite, or one no decimal holds (a bigint past 96 bits), is Excel's double.
-            const exact = typeof value === 'number' && !Number.isFinite(value) ? undefined : decimalOf(value);
-            if (exact === undefined) this.#accumulator.addDouble(Number(value));
-            else this.addExact(exact);
-            return;
-        }
-        this.#accumulator.addOther();
+        foldValue(this.#accumulator, value);
     }
 
     /** Adds an exact number, a decimal: what a `number` or a `bigint` given to {@link SummaryAccumulator.add} is read

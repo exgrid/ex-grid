@@ -39,6 +39,13 @@ public abstract record GridRefusal<TRow>
     /// <param name="Reason">Why nothing was found or written.</param>
     public sealed record Find(FindRefusalReason Reason) : GridRefusal<TRow>;
 
+    /// <summary>A row's toggle, pressed or typed on with Space, that notified nothing (ADR-0710).</summary>
+    /// <param name="Reason">Why, as an action's press is refused; <see cref="ActionRefusalReason.ActionWithheld"/> is a row
+    /// that draws no toggle any more.</param>
+    /// <param name="Row">The row it was pressed on while the Window still holds it, else null.</param>
+    /// <param name="Column">The column the toggle stands in.</param>
+    public sealed record RowToggle(ActionRefusalReason Reason, TRow? Row, string Column) : GridRefusal<TRow>;
+
     /// <summary>A press on a mark that marked nothing (ADR-0043).</summary>
     /// <param name="Reason">Why the press marked nothing.</param>
     public sealed record Mark(MarkRefusalReason Reason) : GridRefusal<TRow>;

@@ -28,6 +28,24 @@ public sealed partial class ExGrid<TRow>
     /// detail row.</summary>
     [Parameter] public Func<TRow, RowKind>? RowKind { get; set; }
 
+    /// <summary>The name of the column whose cells draw a row's toggle before their text (ADR-0710), with
+    /// <see cref="RowOpen"/> and <see cref="OnRowToggled"/>: the three are given together. It is a column that paints a
+    /// value. Every cell of it keeps the toggle's place, so its texts line up whether a row draws one or not, and an Auto
+    /// width counts it. A name no column has now, as one hidden, draws none.</summary>
+    [Parameter] public string? RowToggleColumn { get; set; }
+
+    /// <summary>Whether a row shows open or closed, and null for a row that draws no toggle (ADR-0710): asked of each row as
+    /// it crosses to the browser, so it stays a cheap read of the row. Its identity is the change signal, as
+    /// <see cref="RowKind"/>'s is. A source that groups answers it as <see cref="RowGroups{TRow}.IsOpen"/>, one delegate
+    /// for its life.</summary>
+    [Parameter] public Func<TRow, bool?>? RowOpen { get; set; }
+
+    /// <summary>Hears a row's toggle (ADR-0710): a press on it, or Space with the Focus in its cell, with the row and the
+    /// state asked for, the opposite of the one shown when the input was taken. The grid opens and closes nothing: the
+    /// Consumer answers with other rows, as <see cref="RowGroups{TRow}.SetOpen"/> does on a source that groups. The Focus
+    /// goes to the cell pressed and stays on its row through the answer.</summary>
+    [Parameter] public EventCallback<RowToggled<TRow>> OnRowToggled { get; set; }
+
     /// <summary>A cell's Font, Fill and Borders (ADR-0050 item 15), asked of each cell of each row as it crosses to the
     /// browser, as <see cref="CellState"/> is. Its identity is the change signal.</summary>
     [Parameter] public CellAppearanceOf<TRow>? CellAppearance { get; set; }
@@ -212,6 +230,11 @@ public sealed partial class ExGrid<TRow>
         }
         if (DeclaredKeys is { Count: > 0 } && !OnDeclaredKey.HasDelegate)
             throw new InvalidOperationException("DeclaredKeys needs OnDeclaredKey: a key taken from the page for nobody would be taken for nothing (ADR-0050 item 14).");
+        if (RowToggleColumn is null != RowOpen is null || RowToggleColumn is null == OnRowToggled.HasDelegate)
+        {
+            throw new InvalidOperationException("RowToggleColumn, RowOpen and OnRowToggled are given together: the column the toggle stands in, whether a row "
+                + "is open, and who hears the toggle (ADR-0710).");
+        }
         if (PageSize is < 1)
             throw new ArgumentOutOfRangeException(nameof(PageSize), PageSize, "A page holds at least one row (ADR-0015).");
         if (RangeRequestMargin < 0)
@@ -249,7 +272,7 @@ public sealed partial class ExGrid<TRow>
         if (marks is not null && (marksReplaced || !ReferenceEquals(RowKind, _paint?.RowKind)))
             marks.OnRowKindChanged(RowKind);
 
-        var paint = new RowPaint<TRow>(CellState, RowKind, CellAppearance, CellChangedAt, _marks);
+        var paint = new RowPaint<TRow>(CellState, RowKind, CellAppearance, CellChangedAt, _marks, RowOpen);
         if (_paint is null || !paint.Same(_paint))
         {
             // Another judgement of what a row paints: the rows the browser shows go again, with it (ADR-0006).
@@ -280,6 +303,8 @@ public sealed partial class ExGrid<TRow>
     {
         if (RowKind is not null)
             json.WriteBoolean("rowKinds", true);
+        if (RowToggleColumn is not null)
+            json.WriteString("rowToggleColumn", RowToggleColumn);
         if (CellAppearance is not null)
             json.WriteBoolean("appearances", true);
         if (CellChangedAt is not null)

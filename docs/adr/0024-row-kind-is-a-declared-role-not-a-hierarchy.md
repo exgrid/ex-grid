@@ -92,6 +92,11 @@ per cell.
   ([ADR-0020](./0020-action-and-template-columns.md)) — the likely shape is an Action
   Column the Consumer puts first, not a new mechanism. Also open: pinning a grand total to
   the bottom edge, which is a Viewport question, not a Row Kind one.
+- *(2026-12-22, by [ADR-0710](./0710-the-bundled-source-groups-its-rows-and-the-grid-still-computes-nothing.md):)*
+  **the gesture is closed, and not as this ADR guessed.** An Action's label is fixed for its column, so it cannot say
+  whether a row is open; the grid draws a row's toggle and notifies instead. The computing stays outside the grid: where
+  this ADR says "the Consumer", the bundled source may now do it on the Consumer's behalf. (Pinning a grand total closed
+  with ADR-0600.)
 - *(Added later, by [ADR-0043](./0043-row-marks-belong-to-identity-and-are-held-by-the-consumer.md):)* **Only Detail rows carry a Row Mark.** A Group or Total row paints
   no checkbox in the Mark Column, is skipped by "mark all" and by Space, and does not count
   towards the header's state.

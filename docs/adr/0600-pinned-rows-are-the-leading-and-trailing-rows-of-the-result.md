@@ -210,6 +210,11 @@ Under a pager ([ADR-0015](./0015-paging-is-another-driver-for-range-requests.md)
 page, and whether a pinned row belongs to the result or to the page is a question of its own. A grid
 given a pager and a pinned row count is refused by name until a Consumer asks.
 
+### 10. A group row is held by where the page stands *(added 2026-12-22)*
+
+[ADR-0711](./0711-an-open-groups-row-is-held-under-the-header-while-its-rows-scroll-by.md) holds the row of an open group under
+the leading band while its rows scroll by. It is not a Pinned Row: which rows are held follows the scroll offset, and no count names them.
+
 ## Rejected
 
 - **A flag on a row** (AG Grid's `isRowPinned`). A row pinned from the middle of the result stands out of

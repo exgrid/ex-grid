@@ -26,7 +26,7 @@ import { WriteGate } from './write-gate';
  * handler can behave otherwise than one without (a grid without `onEdit` edits nothing). */
 export type HeardKind =
     | 'selectionChanged' | 'edit' | 'paste' | 'fill' | 'clear' | 'undo' | 'redo' | 'refused' | 'columnWidthChanged' | 'columnOrderChanged'
-    | 'columnHidden' | 'pinnedCountChanged' | 'headerGroupToggled' | 'editingChanged' | 'editDiscarded' | 'editNotOpened' | 'cellDoubleClick' | 'leave' | 'overwriteNotice'
+    | 'columnHidden' | 'pinnedCountChanged' | 'headerGroupToggled' | 'rowToggled' | 'editingChanged' | 'editDiscarded' | 'editNotOpened' | 'cellDoubleClick' | 'leave' | 'overwriteNotice'
     | 'action' | 'nameBoxEntered' | 'referenceKeyColoursChanged' | 'declaredKey' | 'selectionSummaryChanged' | 'summaryFiguresChanged'
     | 'replace' | 'mark' | 'parentWithoutHeight' | 'fontProblem';
 
@@ -73,6 +73,8 @@ export interface WireOptions extends Partial<Pick<GridOptions<BlazorRow>, Passed
     readonly scripts?: WireScripts;
     /** Whether the Consumer answers each row's Row Kind, which comes with the row (ADR-0024). */
     readonly rowKinds?: true;
+    /** The column whose cells draw a row's toggle (ADR-0710): whether a row is open comes with it. */
+    readonly rowToggleColumn?: string;
     /** Whether the Consumer answers cells' Font, Fill and Borders, which come with each row (ADR-0050 item 15). */
     readonly appearances?: true;
     /** Whether the Consumer answers when cells changed, which comes with each row (ADR-0068). */
@@ -703,7 +705,7 @@ export function parsed<T>(json: string): T {
 
 type Handlers = Required<Pick<GridOptions<BlazorRow>,
     | 'onSelectionChanged' | 'onEdit' | 'onPaste' | 'onFill' | 'onClear' | 'onUndo' | 'onRedo' | 'onRefused' | 'onColumnWidthChanged' | 'onColumnOrderChanged'
-    | 'onColumnHidden' | 'onPinnedCountChanged' | 'onHeaderGroupToggled' | 'onEditingChanged' | 'onEditDiscarded' | 'onEditNotOpened' | 'onCellDoubleClick' | 'onLeave'
+    | 'onColumnHidden' | 'onPinnedCountChanged' | 'onHeaderGroupToggled' | 'onRowToggled' | 'onEditingChanged' | 'onEditDiscarded' | 'onEditNotOpened' | 'onCellDoubleClick' | 'onLeave'
     | 'onOverwriteNotice' | 'onAction' | 'onNameBoxEntered' | 'onReferenceKeyColoursChanged' | 'onParentWithoutHeight' | 'onFontProblem'>>;
 
 type Asking = <T>(signal: AbortSignal, ask: (number: number) => Promise<T>) => Promise<T>;
@@ -785,6 +787,7 @@ function handlers(dotnet: DotNetHandle, numbers: InputNumbers, write: Write, ask
         onColumnHidden: column => { send('columnHidden', column); },
         onPinnedCountChanged: count => { send('pinnedCountChanged', count); },
         onHeaderGroupToggled: toggle => { send('headerGroupToggled', toggle); },
+        onRowToggled: toggle => { carry('rowToggled', { row: toggle.row.id, open: toggle.open }); },
         onEditingChanged: open => { send('editingChanged', open); },
         onEditDiscarded: reason => { send('editDiscarded', reason); },
         onEditNotOpened: cell => { send('editNotOpened', cell); },
@@ -983,6 +986,7 @@ type MessageOf = NonNullable<GridOptions<BlazorRow>['cellMessage']>;
 interface Paint {
     readonly cellState: NonNullable<GridOptions<BlazorRow>['cellState']>;
     readonly rowKind: (row: BlazorRow) => RowKind;
+    readonly rowOpen: (row: BlazorRow) => boolean | undefined;
     readonly cellAppearance: (row: BlazorRow, column: GridColumn<BlazorRow>) => CellAppearance;
     readonly cellChangedAt: (row: BlazorRow, column: string) => number | undefined;
     /** The message function for the Consumer's judgement numbered `judgement`: the same while the number is, and
@@ -1013,6 +1017,7 @@ function cellPaint(dotnet: DotNetHandle, columns: ColumnSet): Paint {
         },
         // Each comes with its row, as a state does: a row whose kind, appearance or change times change is another object.
         rowKind: (row: BlazorRow): RowKind => row.kind ?? 'detail', // oxlint-disable-line ex-grid/no-stand-in-default -- a Detail row crosses with no kind (RowPaint.WriteRow)
+        rowOpen: (row: BlazorRow): boolean | undefined => row.open,
         cellAppearance: (row: BlazorRow, column: GridColumn<BlazorRow>): CellAppearance => {
             if (row.appearances === undefined) return noAppearance;
             const appearance = row.appearances[columns.indexOf(column)];
@@ -1061,6 +1066,7 @@ function gridOptions(
         ...(temporal === undefined ? {} : { temporal: temporal as TemporalLike }), // oxlint-disable-line typescript/no-unsafe-type-assertion -- the core checks it is a Temporal namespace as it takes it
         ...(wire.cellStates === true ? { cellState: paint.cellState } : {}),
         ...(wire.rowKinds === true ? { rowKind: paint.rowKind } : {}),
+        ...(wire.rowToggleColumn === undefined ? {} : { rowToggleColumn: wire.rowToggleColumn, rowOpen: paint.rowOpen, onRowToggled: heard.onRowToggled }),
         ...(wire.appearances === true ? { cellAppearance: paint.cellAppearance } : {}),
         ...(wire.changeTimes === true ? { cellChangedAt: paint.cellChangedAt } : {}),
         ...(wire.marks === true ? { marks: asked.marks } : {}),
@@ -1232,7 +1238,8 @@ export function wireSelection(selection: GridSelection): unknown {
 /** A refusal as .NET reads it back: a row it names by its id, or `null` where the Window no longer holds it. */
 function wireRefusal(refusal: GridRefusal<BlazorRow>): unknown {
     switch (refusal.kind) {
-        case 'action': return { ...refusal, row: refusal.row === undefined ? null : refusal.row.id };
+        case 'action':
+        case 'rowToggle': return { ...refusal, row: refusal.row === undefined ? null : refusal.row.id };
         case 'copy':
         case 'paste':
         case 'commit':
