@@ -1,10 +1,48 @@
 #nullable enable
 *REMOVED*const ExSheet.Engine.SheetDocument.CurrentVersion = 10 -> int
-const ExSheet.Engine.SheetDocument.CurrentVersion = 11 -> int
+const ExSheet.Engine.SheetDocument.CurrentVersion = 12 -> int
+ExSheet.Engine.HiddenPositions
+ExSheet.Engine.HiddenPositions.Count.get -> long
+ExSheet.Engine.HiddenPositions.Equals(ExSheet.Engine.HiddenPositions? other) -> bool
+ExSheet.Engine.HiddenPositions.Has(int position) -> bool
+ExSheet.Engine.HiddenPositions.HasAll(int first, int last) -> bool
+ExSheet.Engine.HiddenPositions.HasAny(int first, int last) -> bool
+ExSheet.Engine.HiddenPositions.HiddenBefore(int position) -> int
+ExSheet.Engine.HiddenPositions.IsEmpty.get -> bool
+ExSheet.Engine.HiddenPositions.PositionOfShown(int index) -> int
+ExSheet.Engine.HiddenPositions.Runs.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.HiddenRun>!
+ExSheet.Engine.HiddenPositions.ShownIndexOf(int position) -> int
+ExSheet.Engine.HiddenRun
+ExSheet.Engine.HiddenRun.Deconstruct(out int First, out int Last) -> void
+ExSheet.Engine.HiddenRun.Equals(ExSheet.Engine.HiddenRun other) -> bool
+ExSheet.Engine.HiddenRun.First.get -> int
+ExSheet.Engine.HiddenRun.First.init -> void
+ExSheet.Engine.HiddenRun.HiddenRun() -> void
+ExSheet.Engine.HiddenRun.HiddenRun(int First, int Last) -> void
+ExSheet.Engine.HiddenRun.Last.get -> int
+ExSheet.Engine.HiddenRun.Last.init -> void
 ExSheet.Engine.Sheet.FrozenColumns.get -> int
 ExSheet.Engine.Sheet.FrozenRows.get -> int
+ExSheet.Engine.Sheet.HiddenColumns.get -> ExSheet.Engine.HiddenPositions!
+ExSheet.Engine.Sheet.HiddenRows.get -> ExSheet.Engine.HiddenPositions!
 ExSheet.Engine.SheetDocument.FrozenColumns.get -> int
 ExSheet.Engine.SheetDocument.FrozenColumns.init -> void
 ExSheet.Engine.SheetDocument.FrozenRows.get -> int
 ExSheet.Engine.SheetDocument.FrozenRows.init -> void
+ExSheet.Engine.SheetDocument.HiddenColumns.get -> ExSheet.Engine.HiddenPositions!
+ExSheet.Engine.SheetDocument.HiddenColumns.init -> void
+ExSheet.Engine.SheetDocument.HiddenRows.get -> ExSheet.Engine.HiddenPositions!
+ExSheet.Engine.SheetDocument.HiddenRows.init -> void
 ExSheet.Engine.Workbook.FreezePanes(string! sheet, int rows, int columns) -> bool
+ExSheet.Engine.Workbook.HideColumns(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
+ExSheet.Engine.Workbook.HideRows(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
+ExSheet.Engine.Workbook.UnhideColumns(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
+ExSheet.Engine.Workbook.UnhideRows(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
+override ExSheet.Engine.HiddenPositions.Equals(object? obj) -> bool
+override ExSheet.Engine.HiddenPositions.GetHashCode() -> int
+override ExSheet.Engine.HiddenRun.GetHashCode() -> int
+static ExSheet.Engine.HiddenPositions.None.get -> ExSheet.Engine.HiddenPositions!
+static ExSheet.Engine.HiddenRun.operator !=(ExSheet.Engine.HiddenRun left, ExSheet.Engine.HiddenRun right) -> bool
+static ExSheet.Engine.HiddenRun.operator ==(ExSheet.Engine.HiddenRun left, ExSheet.Engine.HiddenRun right) -> bool
+~override ExSheet.Engine.HiddenRun.Equals(object obj) -> bool
+~override ExSheet.Engine.HiddenRun.ToString() -> string

@@ -413,6 +413,8 @@ public sealed partial class Sheet
         public IEnumerable<CellAddress> NonBlankIn(Area area) =>
             sheet.CellsIn(area).Where(a => Read(a) is not null).Order();
 
+        public bool IsRowHidden(int row) => sheet.HiddenRows.Has(row);
+
         /// <summary>
         /// A Linked Table's column. One a Formula names waits before it is evaluated (<c>Taint</c>);
         /// one <c>INDIRECT</c>'s text names is met here, and waits the same way (ADR-0049, ADR-0124).

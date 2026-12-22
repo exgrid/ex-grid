@@ -33,6 +33,9 @@ export interface CellReader {
     /** The addresses inside `area` that are not blank, in row-major order. */
     nonBlankIn(area: Area): Iterable<CellAddress>;
 
+    /** Whether the Sheet hides `row` (ADR-0731), which SUBTOTAL 101 to 111 and AGGREGATE's options 1, 3, 5 and 7 pass over. */
+    isRowHidden(row: number): boolean;
+
     /**
      * A Linked Table's column (ADR-0049): the column's Values, or `#NAME?` for a table never declared, `#REF!`
      * for a column it does not have, and `#GETTING_DATA` before its first snapshot.

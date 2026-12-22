@@ -1049,6 +1049,15 @@ leading Pinned Rows and its Pinned Columns, unless the Consumer's own counts fix
 A plain grid has Pinned Rows and Pinned Columns, never Frozen Panes.
 _Avoid_: frozen rows (for a plain grid's Pinned Rows), split (Excel's other, unfrozen panes, which ExSheet does not keep)
 
+**Hidden Rows and Columns**:
+The rows and columns of a **Sheet** that the user or code hid, as Excel's Hide hides them: runs of positions
+that are **state of the Sheet**, recorded in its Sheet Document and its `.xlsx`. ExSheet's grid is shown the
+rest, its headings keeping the Sheet's numbers and letters; a hidden cell keeps its Entry, Formulas read it,
+copy and paste cross it, and SUBTOTAL 101 to 111 pass over a hidden row
+([ADR-0731](./docs/adr/0731-a-sheets-hidden-rows-and-columns-are-document-data-and-the-grid-is-shown-the-rest.md)).
+A row AutoFilter leaves out is filtered, not hidden.
+_Avoid_: collapsed, folded (a row group's outline, which ExSheet does not have), zero-height
+
 **Header Group**:
 A labelled rectangle over adjacent leaf columns in the tiers above the header row, declared by
 **member column names** — `colspan`/`rowspan` expressiveness without a column tree. It paints, and

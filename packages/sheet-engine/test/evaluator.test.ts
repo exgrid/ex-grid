@@ -13,6 +13,7 @@ import { parseFormula } from '../src/formulas/parser';
 const noCells: CellReader = {
     read: () => undefined,
     nonBlankIn: () => [],
+    isRowHidden: () => false,
     tableColumn: () => Operand.ofError('#NAME?'),
     isLinkedTable: () => false,
     today: undefined,

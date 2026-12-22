@@ -1,0 +1,143 @@
+{
+  "about": "A Sheet's hidden rows and columns (ADR-0731, SH-88 and SH-89): Hide and Unhide on the Workbook, which are no step and leave the steps made before them good; the runs a Sheet holds; what an insertion or a deletion does to them, and what its undo puts back; SUBTOTAL 101 to 111 and AGGREGATE's options 1, 3, 5 and 7 passing over hidden rows; and what the Sheet Document of version 12 records. What SUBTOTAL and AGGREGATE answer over rows hidden by hand is Excel's (the seventeenth Windows run's SUBTOTAL and AGGREGATE readings name the function numbers and options that pass over hidden rows); the rest are ExSheet's own rules, decided in ADR-0731.",
+  "kind": "sheet",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0731 (SH-88): Hide merges runs, Unhide splits them, and neither changes a cell",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "B2": "=A1+1"}}, "expect": {"hidden": {"rows": [], "columns": []}}},
+        {"hideRows": "5:6", "expect": {"hidden": {"rows": ["5:6"], "columns": []}, "values": {"A1": 1, "B2": 2}}},
+        {"hideRows": "7:7", "expect": {"hidden": {"rows": ["5:7"], "columns": []}}},
+        {"hideRows": "10:12", "expect": {"hidden": {"rows": ["5:7", "10:12"], "columns": []}}},
+        {"unhideRows": "6:11", "expect": {"hidden": {"rows": ["5:5", "12:12"], "columns": []}}},
+        {"hideColumns": "C:D", "expect": {"hidden": {"rows": ["5:5", "12:12"], "columns": ["C:D"]}}},
+        {"unhideColumns": "A:XFD", "expect": {"hidden": {"rows": ["5:5", "12:12"], "columns": []}}},
+        {"unhideRows": "1:1048576", "expect": {"hidden": {"rows": [], "columns": []}}}
+      ]
+    },
+    {
+      "name": "ADR-0731 (SH-88): rows past Excel's edge are refused, and so is hiding every row or every column; the last one may be hidden",
+      "steps": [
+        {"hideRows": "1048576:1048576", "expect": {"hidden": {"rows": ["1048576:1048576"], "columns": []}}},
+        {"hideRows": "1:1048576", "expect": {"throws": {"refusal": "argument"}}},
+        {"hideColumns": "A:XFD", "expect": {"throws": {"refusal": "argument"}}},
+        {"hideRows": "1:1048575", "expect": {"throws": {"refusal": "argument"}}},
+        {"read": true, "expect": {"hidden": {"rows": ["1048576:1048576"], "columns": []}}},
+        {"hideColumns": "XFD:XFD", "expect": {"hidden": {"rows": ["1048576:1048576"], "columns": ["XFD:XFD"]}}}
+      ]
+    },
+    {
+      "name": "ADR-0731 (SH-88): hiding is no step, and a step made before it is undone and redone as it was",
+      "steps": [
+        {"do": {"enter": {"A1": "1"}}},
+        {"hideRows": "1:1"},
+        {"undo": "last", "expect": {"values": {"A1": null}, "hidden": {"rows": ["1:1"], "columns": []}}},
+        {"redo": "last", "expect": {"values": {"A1": 1}, "hidden": {"rows": ["1:1"], "columns": []}}}
+      ]
+    },
+    {
+      "name": "ADR-0731 (SH-88): rows inserted above a hidden run move it, rows inserted inside it are shown and split it, and rows inserted below it leave it",
+      "steps": [
+        {"hideRows": "4:6"},
+        {"do": {"insertRows": [0, 2]}, "expect": {"hidden": {"rows": ["6:8"], "columns": []}}},
+        {"do": {"insertRows": [6, 1]}, "expect": {"hidden": {"rows": ["6:6", "8:9"], "columns": []}}},
+        {"do": {"insertRows": [20, 3]}, "expect": {"hidden": {"rows": ["6:6", "8:9"], "columns": []}}},
+        {"hideColumns": "B:B"},
+        {"do": {"insertColumns": [0, 1]}, "expect": {"hidden": {"rows": ["6:6", "8:9"], "columns": ["C:C"]}}}
+      ]
+    },
+    {
+      "name": "ADR-0731 (SH-88): a hidden row deleted is gone, those below move up, and runs that come to touch are one",
+      "steps": [
+        {"hideRows": "3:4"},
+        {"hideRows": "7:8"},
+        {"do": {"deleteRows": [4, 2]}, "expect": {"hidden": {"rows": ["3:6"], "columns": []}}},
+        {"do": {"deleteRows": [0, 3]}, "expect": {"hidden": {"rows": ["1:3"], "columns": []}}},
+        {"hideColumns": "D:E"},
+        {"do": {"deleteColumns": [3, 2]}, "expect": {"hidden": {"rows": ["1:3"], "columns": []}}}
+      ]
+    },
+    {
+      "name": "ADR-0731 (SH-88): undoing an insertion or a deletion puts back the hidden runs it found, unless Hide or Unhide changed them since",
+      "steps": [
+        {"hideRows": "4:6"},
+        {"do": {"deleteRows": [4, 1]}, "expect": {"hidden": {"rows": ["4:5"], "columns": []}}},
+        {"undo": "last", "expect": {"hidden": {"rows": ["4:6"], "columns": []}}},
+        {"redo": "last", "expect": {"hidden": {"rows": ["4:5"], "columns": []}}},
+        {"unhideRows": "4:4"},
+        {"undo": "last", "expect": {"hidden": {"rows": ["5:5"], "columns": []}}}
+      ]
+    },
+    {
+      "name": "ADR-0731 (SH-89), SUBTOTAL-*: SUBTOTAL 101 to 111 pass over the rows the Sheet hides and 1 to 11 do not, each computed again by Hide and Unhide",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "A2": "10", "A3": "100", "B1": "=SUBTOTAL(109,A1:A3)", "B2": "=SUBTOTAL(9,A1:A3)", "B3": "=SUBTOTAL(102,A1:A3)", "C1": "=B1*2"}}, "expect": {"values": {"B1": 111, "B2": 111, "B3": 3, "C1": 222}}},
+        {"hideRows": "2:2", "expect": {"values": {"B1": 101, "B2": 111, "B3": 2, "C1": 202}, "change": {"recalculated": ["B1", "C1", "B2", "B3"]}}},
+        {"hideColumns": "A:A", "expect": {"values": {"B1": 101}, "change": {"recalculated": []}}},
+        {"unhideRows": "2:2", "expect": {"values": {"B1": 111, "B3": 3, "C1": 222}}}
+      ]
+    },
+    {
+      "name": "ADR-0731 (SH-89), AGGREGATE-*: AGGREGATE's options 1, 3, 5 and 7 pass over hidden rows, and 0, 2, 4 and 6 do not",
+      "steps": [
+        {"do": {"enter": {"A1": "5", "A2": "7", "A3": "9", "B1": "=AGGREGATE(9,1,A1:A3)", "B2": "=AGGREGATE(9,0,A1:A3)", "B3": "=AGGREGATE(14,5,A1:A3,1)", "B4": "=AGGREGATE(14,6,A1:A3,1)"}}},
+        {"hideRows": "3:3", "expect": {"values": {"B1": 12, "B2": 21, "B3": 7, "B4": 9}}}
+      ]
+    },
+    {
+      "name": "ADR-0731 (SH-89), ADR-0331: SUBTOTAL over another Sheet passes over that Sheet's hidden rows, and Hide on it computes the reader again",
+      "sheets": ["Data", "Report"],
+      "steps": [
+        {"on": "Data", "do": {"enter": {"A1": "2", "A2": "3"}}},
+        {"on": "Report", "do": {"enter": {"A1": "=SUBTOTAL(109,Data!A1:A2)"}}, "expect": {"values": {"A1": 5}}},
+        {"on": "Data", "hideRows": "1:1"},
+        {"on": "Report", "read": true, "expect": {"values": {"A1": 3}}},
+        {"on": "Report", "hideRows": "1:1"},
+        {"on": "Report", "read": true, "expect": {"values": {"A1": 3}}}
+      ]
+    },
+    {
+      "name": "ADR-0731 (SH-88): a Sheet Document of version 12 records the hidden runs after the panes, only where one is hidden, and opens with them",
+      "steps": [
+        {"do": {"enter": {"A1": "1"}}},
+        {"hideRows": "5:6", "expect": {"documentJson": "{\"version\":12,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{\"rows\":[\"5:6\"]},\"cells\":[{\"at\":\"A1\",\"number\":1}]}"}},
+        {"freeze": [1, 0]},
+        {"hideColumns": "C:C", "expect": {"documentJson": "{\"version\":12,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":1,\"columns\":0},\"hidden\":{\"rows\":[\"5:6\"],\"columns\":[\"C:C\"]},\"cells\":[{\"at\":\"A1\",\"number\":1}]}"}},
+        {"reopen": "json", "expect": {"hidden": {"rows": ["5:6"], "columns": ["C:C"]}}},
+        {"reopen": {"sheet": "Sheet1"}, "expect": {"hidden": {"rows": ["5:6"], "columns": ["C:C"]}}},
+        {"reopen": "document", "expect": {"hidden": {"rows": ["5:6"], "columns": ["C:C"]}}},
+        {"unhideRows": "1:1048576"},
+        {"unhideColumns": "A:XFD", "expect": {"documentJson": "{\"version\":12,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":1,\"columns\":0},\"cells\":[{\"at\":\"A1\",\"number\":1}]}"}}
+      ]
+    },
+    {
+      "name": "ADR-0731 (SH-88), ADR-0048: a document of version 11 hides nothing and one that says hidden is refused, as is a version 12 document whose runs cannot be",
+      "steps": [
+        {"reopen": {"sheetJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[]}"}, "expect": {"hidden": {"rows": [], "columns": []}}},
+        {"reopen": {"sheetJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{\"rows\":[\"1:1\"]},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":12,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "The hidden rows and columns name neither; a Sheet with none records none."}}},
+        {"reopen": {"sheetJson": "{\"version\":12,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{\"rows\":[]},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "The hidden rows are not an array of runs."}}},
+        {"reopen": {"sheetJson": "{\"version\":12,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{\"rows\":[\"C:C\"]},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "'C:C' is not a row or a run of them."}}},
+        {"reopen": {"sheetJson": "{\"version\":12,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{\"rows\":[\"5:6\",\"6:7\"]},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "'6:7' does not come after the hidden rows before it."}}},
+        {"reopen": {"sheetJson": "{\"version\":12,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{\"rows\":[\"1:1048576\"]},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "Every one of the Sheet's rows is hidden; a Sheet shows at least one."}}},
+        {"reopen": {"sheetJson": "{\"version\":12,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{\"widths\":[]},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "'widths' is not part of a Sheet's hidden rows and columns."}}},
+        {"reopen": {"sheetJson": "{\"version\":12,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{\"columns\":[\"B:C\"]},\"cells\":[]}"}, "expect": {"hidden": {"rows": [], "columns": ["B:C"]}, "documentJson": "{\"version\":12,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{\"columns\":[\"B:C\"]},\"cells\":[]}"}}
+      ]
+    },
+    {
+      "name": "ADR-0731 (SH-88), ADR-0331, ADR-0650: each Sheet hides its own, a copy of a Sheet hides what its original does, and a Protected Sheet refuses Hide and Unhide, from code too",
+      "sheets": ["Data", "Report"],
+      "steps": [
+        {"on": "Report", "hideRows": "2:3"},
+        {"on": "Data", "read": true, "expect": {"hidden": {"rows": [], "columns": []}}},
+        {"on": "Report", "do": {"copySheet": true}, "expect": {"stepSheet": "Report (2)"}},
+        {"on": "Report (2)", "read": true, "expect": {"hidden": {"rows": ["2:3"], "columns": []}}},
+        {"on": "Data", "protect": true},
+        {"on": "Data", "hideColumns": "B:B", "expect": {"throws": {"refusal": "refused", "reason": "sheetProtected"}, "hidden": {"rows": [], "columns": []}}},
+        {"on": "Report", "protect": true},
+        {"on": "Report", "unhideRows": "2:3", "expect": {"throws": {"refusal": "refused", "reason": "sheetProtected"}, "hidden": {"rows": ["2:3"], "columns": []}}}
+      ]
+    }
+  ]
+}

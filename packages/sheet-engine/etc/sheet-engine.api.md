@@ -385,6 +385,39 @@ export class FormulaSyntaxError extends SyntaxError {
 }
 
 // @public
+export class HiddenPositions {
+    readonly count: number;
+    // @internal
+    deleted(start: number, count: number): HiddenPositions;
+    equals(other: HiddenPositions): boolean;
+    has(position: number): boolean;
+    hasAll(first: number, last: number): boolean;
+    hasAny(first: number, last: number): boolean;
+    hiddenBefore(position: number): number;
+    // @internal
+    hide(first: number, last: number): HiddenPositions;
+    // @internal
+    inserted(start: number, count: number): HiddenPositions;
+    get isEmpty(): boolean;
+    static readonly none: HiddenPositions;
+    // @internal
+    static of(runs: readonly HiddenRun[]): HiddenPositions;
+    positionOfShown(index: number): number;
+    readonly runs: readonly HiddenRun[];
+    // @internal
+    show(first: number, last: number): HiddenPositions;
+    shownIndexOf(position: number): number;
+    // @internal
+    within(last: number): HiddenPositions;
+}
+
+// @public
+export interface HiddenRun {
+    readonly first: number;
+    readonly last: number;
+}
+
+// @public
 export type HorizontalAlignment = 'general' | 'left' | 'center' | 'right';
 
 // @public
@@ -650,6 +683,8 @@ export class Sheet {
     getWidthOnEntry(address: CellAddress): number | undefined;
     // @internal
     get hasVolatileFormulas(): boolean;
+    get hiddenColumns(): HiddenPositions;
+    get hiddenRows(): HiddenPositions;
     // @internal
     readonly id: number;
     // @internal
@@ -746,6 +781,8 @@ export class Sheet {
     // @internal
     setFrozen(rows: number, columns: number): boolean;
     // @internal
+    setHidden(axis: 'rows' | 'columns', hidden: HiddenPositions): boolean;
+    // @internal
     setName(name: string): void;
     // @internal
     setNumberFormat(range: CellRange, format: NumberFormat | undefined): SheetChange;
@@ -764,6 +801,8 @@ export class Sheet {
     // @internal
     snapshot(): Map<number, CellState>;
     spilledFrom(address: CellAddress): CellAddress | undefined;
+    // @internal
+    get subtotalReaders(): SheetCell[];
     // Warning: (ae-forgotten-export) The symbol "Operand" needs to be exported by the entry point index.d.ts
     //
     // @internal
@@ -871,10 +910,12 @@ export class SheetDocument {
     readonly columns: readonly SheetDocumentAxisFormat[];
     readonly columnWidths: readonly SheetDocumentColumnWidth[];
     readonly culture: string;
-    static readonly currentVersion = 11;
+    static readonly currentVersion = 12;
     static fromJson(text: string): SheetDocument;
     readonly frozenColumns: number;
     readonly frozenRows: number;
+    readonly hiddenColumns: HiddenPositions;
+    readonly hiddenRows: HiddenPositions;
     readonly isProtected: boolean;
     readonly linkedTables: readonly SheetDocumentTable[];
     readonly name: string;
@@ -952,6 +993,8 @@ export interface SheetDocumentLayout {
     readonly columnWidths?: readonly SheetDocumentColumnWidth[];
     readonly frozenColumns?: number;
     readonly frozenRows?: number;
+    readonly hiddenColumns?: HiddenPositions;
+    readonly hiddenRows?: HiddenPositions;
     readonly isProtected?: boolean;
     readonly rows?: readonly SheetDocumentAxisFormat[];
 }
@@ -1125,6 +1168,8 @@ export class Workbook {
     forgetChanges(): void;
     freezePanes(sheet: string, rows: number, columns: number): boolean;
     get hasVolatileFormulas(): boolean;
+    hideColumns(sheet: string, start: number, count: number): WorkbookChange;
+    hideRows(sheet: string, start: number, count: number): WorkbookChange;
     // @internal
     indexOf(sheet: Sheet): number;
     // @internal
@@ -1189,6 +1234,8 @@ export class Workbook {
     uncountSheetMade(before: number): void;
     // @internal
     undoRename(sheet: Sheet, rename: SheetRename): SheetChange;
+    unhideColumns(sheet: string, start: number, count: number): WorkbookChange;
+    unhideRows(sheet: string, start: number, count: number): WorkbookChange;
     unprotect(sheet: string): boolean;
 }
 

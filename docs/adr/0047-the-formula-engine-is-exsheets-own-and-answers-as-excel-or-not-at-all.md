@@ -629,6 +629,10 @@ The rows of the function catalogue that still waited on a decision were put to t
     the codes that skip hidden rows (101–111, and `AGGREGATE`'s options that do) give what the
     others give, as they do in Excel over such a sheet.
   - A test names this, and fails on the day a row can be hidden, as SH-37's does for its refusal.
+  - *(2026-12-22, ADR-0731: a Sheet can hide rows by hand now. SUBTOTAL 101 to 111 and `AGGREGATE`'s
+    options 1, 3, 5 and 7 pass over them, as Excel's do, and Hide and Unhide compute every cell that calls
+    either again. The test that named this now fails on the day a row can be filtered out, which AutoFilter's
+    ADR decides.)*
   - Microsoft documents that both skip nested subtotals, but not which cells count as nested. A
     cell whose whole Formula is a `SUBTOTAL` is skipped by `SUBTOTAL`. A cell whose whole Formula
     is a `SUBTOTAL` or an `AGGREGATE` is skipped by `AGGREGATE`'s options 0 to 3. Any other call

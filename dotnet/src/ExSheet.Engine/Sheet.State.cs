@@ -128,6 +128,7 @@ public sealed partial class Sheet
         _todayReaders.Clear();
         _volatileFormulas.Clear();
         _randomReaders.Clear();
+        _subtotalReaders.Clear();
         foreach (var cell in _cells.Values)
         {
             if (cell.Entry?.Parsed is { } parsed) Register(cell.Address, parsed);
