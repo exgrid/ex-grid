@@ -68,10 +68,11 @@ async function readsHeldRows(page) {
         await answered(page);
     }
     await grid(page).locator('.ex-scroller').evaluate((scroller) => { scroller.scrollTop = 28 * 5 + 10; });
-    // A scroll is not an input the key gate takes, so the settled mark can stand before the grid has heard it:
-    // wait for the held rows themselves (ADR-0056), as CI's run of #676 read them before they were drawn.
-    await expect.poll(() => held(page)).toEqual([['Credit', 0], ['Tokyo', 28]]);
+    // The scroll event comes after the write, so the grid still says it has settled where it was: wait for the row it
+    // paints from.
+    await expect(grid(page).locator('.ex-viewport')).toHaveAttribute('data-ex-first-row', '5');
     await answered(page);
+    expect(await held(page)).toEqual([['Credit', 0], ['Tokyo', 28]]);
 
     // A real press, which reaches the button only where nothing stands over it.
     await grid(page).locator('.ex-group-row-held .ex-row-toggle').first().click();
