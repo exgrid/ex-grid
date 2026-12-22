@@ -67,6 +67,17 @@ rule stands). The work lands in this order, each step on what the last left: ExG
 press, the menu's Copy and Paste); the Selection Handle and the editing dialog; column operations,
 ExSheet's Fill and reference selection; ExPivot's Field List; the real-device record and the Docs Site.
 
+*(2026-12-22, decided with the user: 0.6.0 shipped touch as a partial delivery, not as the release that claims
+mobile support.)* Every product and Chrome was delivered and RT-1 to RT-17 hold, but the user's only devices
+were two iPhones. On 2026-12-21 the user chose to release 0.6.0 with touch named as checked on a real iPhone
+and not on an Android phone or an iPad, and on 2026-12-22, having found the whole check sheet too much to run by
+hand on each phone, chose that the iPhone record be the paste and editing checks done on the devices, with the
+rest of the sheet run in Chrome's emulation of an iPhone. RT-18's own pass/fail column allows it ("a partial
+preview is identified as partial"). So 0.6.0 does not claim mobile support: its Release Notes' Known limitations
+name the partial delivery, and [the sign-off's record](../../verification/2026-12-21-linux-signoff/results.md)
+says exactly what each device checked. The claim waits for a release whose record holds RT-18 on a real Android
+phone, iPhone and iPad; until then this section's rule that no page says the family supports phones stands.
+
 ### 4. A tap does not raise the software keyboard
 
 A Keyboard Field focused by a touch carries `inputmode="none"`, so the browser opens no software
