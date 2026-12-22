@@ -54,6 +54,9 @@ export type GridRefusal<Row = unknown> =
     /** A row's toggle that notified nothing (ADR-0710): its press, or Space, for the reasons an action's is refused;
      * `actionWithheld` is a row that draws no toggle any more. */
     | { readonly kind: 'rowToggle'; readonly reason: ActionRefusalReason; readonly row: Row | undefined; readonly column: string }
+    /** A Cell Button's press that notified nothing (ADR-0734): for the reasons an action's is refused;
+     * `actionWithheld` is a cell that carries no button any more. */
+    | { readonly kind: 'cellButton'; readonly reason: ActionRefusalReason; readonly row: Row | undefined; readonly column: string }
     /** A press on a mark that marked nothing and raised no Row Mark intent (ADR-0043's note of 2026-10-09, MK-9):
      * a row's checkbox whose row the Window no longer holds, or that only a position under a moved order names;
      * the header's checkbox pressed under an order that has moved since; or either, made on what a source since

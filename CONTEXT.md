@@ -1122,6 +1122,13 @@ adds no component boundary**
 ([ADR-0020](./docs/adr/0020-action-and-template-columns.md)).
 _Avoid_: button column, command column
 
+**Cell Button**:
+A button the Consumer declares for one value cell, which the grid draws at the cell's right edge and whose
+press it notifies; the cell's text keeps out from under it. What it opens is the Consumer's, under the cell.
+ExSheet's AutoFilter puts one in each cell of a table's header row
+([ADR-0734](./docs/adr/0734-a-consumer-declares-a-cell-button-the-grid-draws-it-and-notifies-its-press.md)).
+_Avoid_: dropdown cell, filter button (for the grid's seam)
+
 **Template Column**:
 A column whose cell contents the Consumer paints with arbitrary markup. It costs whatever that
 markup costs — the fragment rides inside the row's own boundary rather than adding one per cell

@@ -13,7 +13,7 @@ export type { GridPopoverContext } from './dom/consumer-popover';
 export type { FontProblem, GridDeclaredKeyPress, GridHeaderGroup, GridOptions, GridTurn, GridViewRead, ViewPlace, ViewportSize } from './dom/grid-view';
 export { gridInputRoot } from './dom/grid-view';
 export type { HeaderGroupToggle, HiddenMark } from './columns/header-groups';
-export { cellTextMeasure, type CellPaintOptions } from './dom/cell-paint';
+export { cellTextMeasure, type CellPaintOptions, type GridCellButton } from './dom/cell-paint';
 export { formulaBarHeight, type FormulaBarOptions } from './dom/formula-bar';
 export { referenceColour, referencePaletteLength, type GridEditorReference, type ReferenceColour, type ReferenceKeyColour } from './cells/reference-colouring';
 export type { GridOutlinedColumn } from './dom/reference-outlines';
@@ -63,7 +63,7 @@ export type { CommitRefusalReason, EditDiscardReason, EditVerdict, GridEditInten
 export { GridRuleset, type Breach, type BreachCell, type GridErrorCount, type GridErrorCountRequest, type GridErrorStepRequest, type RuleViolation } from './cells/grid-ruleset';
 export { actionColumn, markColumn } from './dom/grid-column';
 export type {
-    ActionColumnOptions, AutoColumnWidth, FixedColumnWidth, GridAction, GridActionEvent, GridRowToggled, GridColumn, GridColumnWidth, GridTemplate, GridTemplateCell, HeadingGap,
+    ActionColumnOptions, AutoColumnWidth, FixedColumnWidth, GridAction, GridActionEvent, GridCellButtonPress, GridRowToggled, GridColumn, GridColumnWidth, GridTemplate, GridTemplateCell, HeadingGap,
 } from './dom/grid-column';
 export type { FilterUi } from './dom/filter-panel';
 export type { TemporalLike } from './chrome/operand-reading';

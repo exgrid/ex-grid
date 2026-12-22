@@ -38,6 +38,37 @@ export function contextMenuStyle(leftPx: number, atPx: number, visibleWidthPx: n
     return `left: ${left}px; top: ${at}px; ${hangs}${widths}; max-height: ${Math.max(below, at)}px`;
 }
 
+/** A cell's box in the grid's box, below the header band's top: what a Cell Button's popover stands against. */
+export interface CellBoxPx {
+    readonly leftPx: number;
+    readonly rightPx: number;
+    readonly topPx: number;
+    readonly bottomPx: number;
+}
+
+/**
+ * Where the popover a Cell Button opens stands (ADR-0734 section 5): under the cell, from its left edge when the room to
+ * the right of that edge is at least the room to the left of its right edge, else hung from its right edge; below the
+ * cell when there is at least as much room below as above, else above it. Hanging is a translate of its own box, and
+ * every bound comes from the cell's box and the grid's: nothing is measured.
+ */
+export function underCellStyle(cell: CellBoxPx, visibleWidthPx: number, visibleHeightPx: number): string {
+    const width = Math.max(0, visibleWidthPx);
+    const height = Math.max(0, visibleHeightPx);
+    const left = Math.min(Math.max(cell.leftPx, 0), width);
+    const right = Math.min(Math.max(cell.rightPx, 0), width);
+    const top = Math.min(Math.max(cell.topPx, 0), height);
+    const bottom = Math.min(Math.max(cell.bottomPx, 0), height);
+    const rightward = width - left >= right;
+    const below = height - bottom >= top;
+    const room = rightward ? width - left : right;
+    const x = rightward ? left : right;
+    const y = below ? bottom : top;
+    const hangs = rightward && below ? '' : `transform: translate(${rightward ? '0' : '-100%'}, ${below ? '0' : '-100%'}); `;
+    return `left: ${x}px; top: ${y}px; ${hangs}width: max-content; min-width: ${Math.min(popoverMinWidthPx, room)}px; max-width: ${room}px; `
+        + `max-height: ${below ? height - bottom : top}px`;
+}
+
 /** The visual viewport's rectangle in the layout viewport's coordinates, as the browser reports it (ADR-0262). */
 export interface VisualRect {
     readonly left: number;

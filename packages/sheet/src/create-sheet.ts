@@ -2027,6 +2027,8 @@ class SheetView {
             case 'action':
             case 'mark':
             case 'rowToggle': return;
+            // An AutoFilter's button refused (ADR-0734): the grid has said why through its live region.
+            case 'cellButton': return;
             default: unreachable(refusal);
         }
     };

@@ -106,7 +106,7 @@ import {
 import { CopiedRange } from './copied-range';
 import type { GridCommand, GridContextMenuContext } from './grid-command';
 import {
-    contextMenuRoomPx, contextMenuStyle, editDialogStyle, fillBarStyle, framedContextMenuStyle, MenuItems, popoverAcross, popoverMinWidthPx, type MenuKeyTable, type MenuPlace, type VisualRect,
+    contextMenuRoomPx, contextMenuStyle, editDialogStyle, fillBarStyle, framedContextMenuStyle, MenuItems, popoverAcross, popoverMinWidthPx, underCellStyle, type CellBoxPx, type MenuKeyTable, type MenuPlace, type VisualRect,
 } from './menu-popover';
 import {
     checkedChrome, columnMenuExtra, ShownSlot, SlottedEditor, SlottedFilterPanel, SlottedFindPanel, SlottedMenu, type EditorField,
@@ -121,7 +121,7 @@ import { copyValues, gatherRows, windowCovers, windowRowAt } from './grid-copy';
 import { defaultPasteByteCap, exceedsUtf8 } from './grid-paste';
 import type { ActionRefusalReason, GridRefusal } from './grid-refusal';
 import {
-    resolveColumns, type GridAction, type GridActionEvent, type GridColumn, type GridRowToggled, type GridTemplate, type GridTemplateCell, type HeadingGap, type ResolvedColumn,
+    resolveColumns, type GridAction, type GridActionEvent, type GridCellButtonPress, type GridColumn, type GridRowToggled, type GridTemplate, type GridTemplateCell, type HeadingGap, type ResolvedColumn,
 } from './grid-column';
 import { moveByKey, movingKinds, type KeyReveal } from './key-moves';
 import { selectionLayers, type FillPaint, type GripPaint, type LayerGrip, type LayerPiece, type PointPaint, type SelectionLayers } from './selection-layers';
@@ -129,7 +129,7 @@ import { handle as paintedHandle, handleCell, handleCentrePx, type ReadableEdge 
 import { SummaryMenu, toggledFigures } from './summary-menu';
 import { rowsMovedUnder, selectsTwoCells, summaryFiguresShown, SummaryBox, SummaryQuestions, type SelectionSummary, type SummaryAnswerer } from './selection-summary';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
-import { CellPaint, type CellPaintOptions } from './cell-paint';
+import { CellPaint, type CellPaintOptions, type GridCellButton } from './cell-paint';
 import { FormulaBar, formulaBarDeclarations, type FormulaBarDeclarations, type FormulaBarHooks, type FormulaBarOptions } from './formula-bar';
 import type { ColumnType } from '../query/columns';
 import { checkedAppearance, RowAppearances, type RowAppearance } from '../paint/row-appearances';
@@ -476,6 +476,14 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
      * grid moves no keyboard after it: what the action opens is the Consumer's.
      */
     readonly onAction?: (event: GridActionEvent<Row>) => void;
+    /**
+     * Hears a Cell Button pressed (ADR-0734): a press on the button `cellButton` declares for a cell, a click a script
+     * makes on it, a tap, or Alt+↓ on its cell. On the row it was pressed on, as the Window holds that row now; a press
+     * whose row the Window no longer holds, or that only a position under a moved order names, raises nothing and is
+     * refused (`onRefused`, kind `cellButton`). Neither the Focus nor the Selection moves; the press's `openPopover`
+     * stands the Consumer's popover under the cell.
+     */
+    readonly onCellButtonPress?: (press: GridCellButtonPress<Row>) => void;
     /**
      * Who holds the Row Marks of the Mark Column (ADR-0043): answers whether a row is marked, counts the marks,
      * and takes each marking gesture. Needed when a Mark Column is declared over `rows`, or over a `source` that
@@ -1263,6 +1271,7 @@ interface Taken<Row> {
     readonly copyAnswerAsync: ((request: GridCopyRequest, signal: AbortSignal) => Promise<GridCopyAnswer>) | undefined;
     readonly onRefused: ((refusal: GridRefusal<Row>) => void) | undefined;
     readonly onAction: ((event: GridActionEvent<Row>) => void) | undefined;
+    readonly onCellButtonPress: ((press: GridCellButtonPress<Row>) => void) | undefined;
     /** Who holds the marks of the Mark Column, while one is declared. */
     readonly marks: RowMarks<Row> | undefined;
     readonly onPaste: ((intent: GridPasteIntent) => void | PromiseLike<void>) | undefined;
@@ -1385,6 +1394,8 @@ type OpenPopover = MenuPopover | { readonly kind: 'find'; readonly element: HTML
         readonly own: boolean;
         // What the Consumer hears as its contents go, however the frame closes, before the frame leaves the page.
         readonly closed: (() => void) | undefined;
+        // The cell a Cell Button's press opened it under, and that cell's box as it stood then (ADR-0734 section 5).
+        readonly under: { readonly row: unknown; readonly column: string; readonly box: CellBoxPx } | undefined;
     };
 
 type MenuPopover = {
@@ -1459,7 +1470,9 @@ type ActionPress<Row> = PressedButton<Row> & {
 type PressedButton<Row> =
     | { readonly column: ResolvedColumn<Row>; readonly action: GridAction }
     /** A row's toggle, and the state it asks for: the opposite of the one it was painted in (ADR-0710). */
-    | { readonly column: ResolvedColumn<Row>; readonly opens: boolean };
+    | { readonly column: ResolvedColumn<Row>; readonly opens: boolean }
+    /** A Cell Button (ADR-0734). */
+    | { readonly column: ResolvedColumn<Row>; readonly cellButton: true };
 
 /** The rows' toggles as the options declare them (ADR-0710). */
 interface RowToggles<Row> {
@@ -2100,6 +2113,7 @@ export class GridView<Row> {
     #copyAnswerAsync: ((request: GridCopyRequest, signal: AbortSignal) => Promise<GridCopyAnswer>) | undefined;
     #onRefused: ((refusal: GridRefusal<Row>) => void) | undefined;
     #onAction: ((event: GridActionEvent<Row>) => void) | undefined;
+    #onCellButtonPress: ((press: GridCellButtonPress<Row>) => void) | undefined;
     // Interactive over the core's own actions (ADR-0037): the cell Space entered and the action chosen in it.
     // The keyboard never leaves the root; this is what the arrows move, what Space fires and what the row
     // paints. Valid only while the Focus is still that cell (#interactiveChoice).
@@ -3300,11 +3314,11 @@ export class GridView<Row> {
             throw new RangeError(`pinnedColumnCount is a whole number of at least 0, not ${pinnedColumnCount}.`);
         }
         const {
-            onSelectionChanged, onRefused, onAction, onPaste, pasteMaySpill, onClear, onUndo, onRedo, onEdit, onEditingChanged, onEditDiscarded, onEditNotOpened,
+            onSelectionChanged, onRefused, onAction, onCellButtonPress, onPaste, pasteMaySpill, onClear, onUndo, onRedo, onEdit, onEditingChanged, onEditDiscarded, onEditNotOpened,
             onOverwriteNotice, onCellDoubleClick, onLeave, onColumnWidthChanged, onColumnOrderChanged, contextCommands, commandLabel, hideCopyWithHeaders,
             hideColumnMenu, onColumnHidden, onPinnedCountChanged, onParentWithoutHeight,
         }: {
-            readonly onSelectionChanged?: unknown; readonly onRefused?: unknown; readonly onAction?: unknown; readonly onPaste?: unknown;
+            readonly onSelectionChanged?: unknown; readonly onRefused?: unknown; readonly onAction?: unknown; readonly onCellButtonPress?: unknown; readonly onPaste?: unknown;
             readonly pasteMaySpill?: unknown;
             readonly onClear?: unknown; readonly onUndo?: unknown; readonly onRedo?: unknown;
             readonly onEdit?: unknown; readonly onEditingChanged?: unknown; readonly onEditDiscarded?: unknown; readonly onEditNotOpened?: unknown;
@@ -3322,6 +3336,9 @@ export class GridView<Row> {
         }
         if (onAction !== undefined && typeof onAction !== 'function') {
             throw new TypeError('onAction is a function of the action pressed.');
+        }
+        if (onCellButtonPress !== undefined && typeof onCellButtonPress !== 'function') {
+            throw new TypeError('onCellButtonPress is a function of the Cell Button pressed (ADR-0734).');
         }
         if (onPaste !== undefined && typeof onPaste !== 'function') {
             throw new TypeError('onPaste is a function of the paste\'s intent.');
@@ -3541,6 +3558,7 @@ export class GridView<Row> {
             source, own, rows: options.rows, metrics, declared: Object.freeze([...options.columns]), columns, autoWidths, columnsChanged,
             width, height, pinnedCount: pinnedColumnCount, pinnedRows: checkedPinnedRows(options, source), virtualiseColumns, headerGroups, headerLayout,
             onSelectionChanged: options.onSelectionChanged, copyCellCap, copyAnswer: options.copyAnswer, copyAnswerAsync: options.copyAnswerAsync, onRefused: options.onRefused, onAction: options.onAction,
+            onCellButtonPress: options.onCellButtonPress,
             marks,
             onPaste: options.onPaste, pasteMaySpill: options.pasteMaySpill === true, pasteByteCap, onClear: options.onClear,
             showFillHandle: options.showFillHandle === true, onFill: options.onFill,
@@ -3756,6 +3774,7 @@ export class GridView<Row> {
         this.#copyAnswerAsync = taken.copyAnswerAsync;
         this.#onRefused = taken.onRefused;
         this.#onAction = taken.onAction;
+        this.#onCellButtonPress = taken.onCellButtonPress;
         this.#rowMarks.bind(taken.marks, taken.rowKind);
         this.#rangeRequestMargin = taken.rangeRequestMargin;
         if (taken.pageSize !== this.#pageSize) {
@@ -4223,7 +4242,8 @@ export class GridView<Row> {
                 // column at MinWidth, below the estimate it already carries (ADR-0016, ADR-0020).
                 if (!spec.width.isAuto || !paintsValue) return;
                 const text = textFor(column, column.value(row));
-                widths[c] = itemAt(widths, c).observe(this.#metrics.cellMetrics.for(column.type).estimatePx(text) + this.#toggleRoomPx(column.name));
+                widths[c] = itemAt(widths, c).observe(this.#metrics.cellMetrics.for(column.type).estimatePx(text) + this.#toggleRoomPx(column.name)
+                    + this.#cellButtonRoomPx(row, itemAt(this.#columns, c)));
             });
         }
         this.#autoWidths = widths;
@@ -4833,6 +4853,15 @@ export class GridView<Row> {
             this.#openContextMenuAtFocus();
             return;
         }
+        // Alt+↓ on a cell that carries a Cell Button presses it, as Excel's opens a header cell's drop-down (ADR-0734
+        // section 4), in place of the column menu.
+        if (action.kind === 'openColumnMenu' && this.#cellButtonAtFocus() !== undefined) {
+            this.#taken(event);
+            if (!this.#commitEdit()) return;
+            const pressed = this.#cellButtonAtFocus();
+            if (pressed !== undefined) this.#pressCellButton(pressed.pressed, pressed.resolved);
+            return;
+        }
         // Alt+↓ opens the Focus's column menu, on a grid whose headers carry one (ADR-0039).
         if (action.kind === 'openColumnMenu' && !this.#hideColumnMenu) {
             this.#taken(event);
@@ -5164,6 +5193,93 @@ export class GridView<Row> {
         toggles.heard(Object.freeze({ row: now.row, open: opens }));
     }
 
+    // A Cell Button pressed, by a pointer, a script's click, a tap or Alt+↓ (ADR-0734): heard on the row as it is now, or
+    // refused as an action's press is (#pressAction). Neither the Focus nor the Selection moves; what opens is the
+    // Consumer's, under the cell, by the press's openPopover.
+    #pressCellButton(pressed: PressedRow<Row>, resolved: ResolvedColumn<Row>, left = false): void {
+        if (this.#pointedAtNow()) return;
+        const column = resolved.column.name;
+        const refuse = (reason: ActionRefusalReason, row: Row | undefined): void => {
+            this.#sayRefusal(this.#labelOf(reason === 'actionWithheld' ? actionWithheldRefusalId : rowCommandRefusalId));
+            this.#onRefused?.({ kind: 'cellButton', reason, row, column });
+        };
+        if (pressed.source !== this.#source) {
+            refuse('sourceChanged', undefined);
+            return;
+        }
+        this.#source.publishGathered?.();
+        this.#reconcileSelection();
+        const now = left ? { refused: 'rowLeftTheWindow' as const } : this.#pressedRowNow(pressed);
+        if ('refused' in now) {
+            refuse(now.refused, this.#windowHolds(pressed.row) ? pressed.row : undefined);
+            return;
+        }
+        // The cell as it is now carries no button: it stood when it was pressed, and the Consumer has taken it away.
+        const at = this.#columns.findIndex(each => each.column.name === column);
+        const position = this.#positionOfRow(now.row, pressed.index);
+        if (at === -1 || position === undefined || this.#cellButtonOf(now.row, resolved) === undefined) {
+            refuse('actionWithheld', now.row);
+            return;
+        }
+        const heard = this.#onCellButtonPress;
+        if (heard === undefined) return;
+        const row = now.row;
+        heard(Object.freeze({
+            row, column,
+            openPopover: (content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void): boolean => {
+                if (this.#destroyed) throw new Error('This grid was destroyed.');
+                if (typeof content !== 'function') throw new TypeError("A Consumer's popover's content is a function that makes its element (ADR-0050, item 16).");
+                if (typeof label !== 'string' || label.trim() === '') throw new TypeError("A Consumer's popover is named in the Consumer's words: its label is not empty (ADR-0033).");
+                const hears: unknown = closed;
+                if (hears !== undefined && typeof hears !== 'function') throw new TypeError("A Consumer's popover's closed is the function that hears it close.");
+                if (this.#edit !== undefined) return false;
+                const box = this.#cellBoxPx(position, at);
+                this.#standFrame(content, label, false, closed, box === undefined ? undefined : { row, column, box });
+                return true;
+            },
+        }));
+    }
+
+    // The Focus's row, where its cell carries a Cell Button (ADR-0734 section 4): none over a row not in hand.
+    #cellButtonAtFocus(): { readonly pressed: PressedRow<Row>; readonly resolved: ResolvedColumn<Row> } | undefined {
+        this.#reconcileSelection();
+        const focus = this.#held.selection.focus;
+        if (focus === undefined || focus.column >= this.#columns.length) return undefined;
+        const resolved = itemAt(this.#columns, focus.column);
+        const held = this.#rowAt(focus.row);
+        if (held === undefined || this.#cellButtonOf(held.row, resolved) === undefined) return undefined;
+        return { pressed: { row: held.row, index: focus.row, sequence: this.#sequence(), source: this.#source }, resolved };
+    }
+
+    // A cell's box in the grid's box, from the column offsets, the row's place and the scroll the grid holds (ADR-0734
+    // section 5): nothing is measured. None while no geometry is resolved.
+    #cellBoxPx(row: number, column: number): CellBoxPx | undefined {
+        const geometry = this.#geometry;
+        if (geometry === undefined) return undefined;
+        const leftPx = this.#cellLeftPx(column);
+        const topPx = this.#bandHeightPx + geometry.viewportTopPxOf(row, this.#scrollTopPx);
+        return { leftPx, rightPx: leftPx + this.#styles.geometry.widthPxOf(column), topPx, bottomPx: topPx + this.#metrics.rowHeightPx };
+    }
+
+    // The Cell Button a cell carries (ADR-0734), checked as an untyped Consumer may answer it.
+    #cellButtonOf(row: Row, resolved: ResolvedColumn<Row>): GridCellButton | undefined {
+        const declared = this.#cellPaint.cellButton;
+        if (declared === undefined || !resolved.paintsValue) return undefined;
+        const answer: unknown = declared(row, resolved.column);
+        if (answer === undefined) return undefined;
+        if (typeof answer !== 'object' || answer === null) throw new TypeError(`cellButton answers a Cell Button or undefined (ADR-0734), not ${answer === null ? 'null' : typeof answer}.`);
+        const { label, filtered, sorted }: { readonly label?: unknown; readonly filtered?: unknown; readonly sorted?: unknown } = answer;
+        if (typeof label !== 'string' || label.trim() === '') throw new TypeError('A Cell Button is named in the Consumer\'s words: its label is not empty (ADR-0033, ADR-0734).');
+        if (filtered !== undefined && typeof filtered !== 'boolean') throw new TypeError('A Cell Button\'s filtered is true or false (ADR-0734).');
+        if (sorted !== undefined && sorted !== 'ascending' && sorted !== 'descending') throw new TypeError(`A Cell Button's sorted is 'ascending' or 'descending' (ADR-0734), not ${JSON.stringify(sorted)}.`);
+        return answer as GridCellButton; // oxlint-disable-line typescript/no-unsafe-type-assertion -- every member was checked above
+    }
+
+    // The room a Cell Button takes from its cell's text (ADR-0734 section 2): the column menu's band.
+    #cellButtonRoomPx(row: Row, resolved: ResolvedColumn<Row>): number {
+        return this.#cellButtonOf(row, resolved) === undefined ? 0 : this.#metrics.menuButtonBandPx;
+    }
+
     // A pointer's press on a painted button, answered. A toggle's puts the Focus in its cell, so it brings the keyboard
     // with it as a press on the cell does (ADR-0710): Space next opens what the press closed. An action's moves nothing.
     #pressAnswered(pressed: PressedRow<Row>, stands: PressedButton<Row>): void {
@@ -5174,7 +5290,8 @@ export class GridView<Row> {
     // A painted button's press answered: an action's, or a row's toggle's.
     #pressButton(pressed: PressedRow<Row>, stands: PressedButton<Row>, left = false): void {
         if ('action' in stands) this.#pressAction(pressed, stands.column, stands.action, left);
-        else this.#pressToggle(pressed, stands.column, stands.opens, left);
+        else if ('opens' in stands) this.#pressToggle(pressed, stands.column, stands.opens, left);
+        else this.#pressCellButton(pressed, stands.column, left);
     }
 
     // Where a row in hand stands in the result: in the Window, or beside it as a Pinned Row, the one at `near` first.
@@ -5288,7 +5405,8 @@ export class GridView<Row> {
         if (press.button.isConnected || !isA(target, 'Element')) return;
         const over = this.#actionButtons.get(target);
         const overRow = this.#pressedRowOf(target);
-        const same = over !== undefined && ('action' in press ? 'action' in over && over.action.name === press.action.name : 'opens' in over);
+        const same = over !== undefined && ('action' in press ? 'action' in over && over.action.name === press.action.name
+            : 'opens' in press ? 'opens' in over : 'cellButton' in over);
         if (!same || overRow === undefined || over.column.column.name !== press.column.column.name || !this.#sameRowPainted(press.pressed, overRow)) {
             return;
         }
@@ -9851,6 +9969,7 @@ export class GridView<Row> {
     // The rest of a popover's closing, once its contents are gone.
     #popoverGone(popover: OpenPopover, held: boolean, giveBack: boolean): void {
         const doc = this.#root.ownerDocument;
+        if (popover.kind === 'consumer' && popover.under !== undefined) this.#markCellButtonsOpen();
         // A step still out is nobody's once the panel is gone (ADR-0055).
         if (popover.kind === 'find') {
             this.#findStepping?.abort();
@@ -9889,7 +10008,8 @@ export class GridView<Row> {
     }
 
     // Stands contents in the popover frame, the Consumer's or the grid's own, in place of any popover that stands.
-    #standFrame(content: (context: GridPopoverContext) => HTMLElement, label: string, own: boolean, closed?: () => void): void {
+    #standFrame(content: (context: GridPopoverContext) => HTMLElement, label: string, own: boolean, closed?: () => void,
+        under?: { readonly row: Row; readonly column: string; readonly box: CellBoxPx }): void {
         // The context speaks for this opening only: once another popover stands, its close closes nothing.
         const opening = {};
         const standing = (): ConsumerPopoverFrame | undefined => {
@@ -9908,8 +10028,9 @@ export class GridView<Row> {
         // The contents may have opened another popover as they were made: this one takes its place.
         this.#closePopover(false);
         const frame = new ConsumerPopoverFrame(this.#root.ownerDocument, label, contents, this.#answer);
-        this.#popover = { kind: 'consumer', element: frame.element, frame, opening, own, closed };
+        this.#popover = { kind: 'consumer', element: frame.element, frame, opening, own, closed, under };
         this.#placePopover();
+        if (under !== undefined) this.#markCellButtonsOpen();
         this.#scroller.after(frame.element);
         frame.focusFirst();
         this.#answer();
@@ -9999,6 +10120,10 @@ export class GridView<Row> {
         }
         // A Consumer's popover under the header, centred across the grid, as wide as its contents within the grid's
         // width (ADR-0050, item 16).
+        if (popover.kind === 'consumer' && popover.under !== undefined) {
+            setAttribute(popover.element, 'style', this.#underBar(underCellStyle(popover.under.box, this.#visibleWidthPx, this.#visibleHeightPx)));
+            return;
+        }
         if (popover.kind === 'consumer') {
             const widest = Math.max(0, this.#visibleWidthPx);
             setAttribute(popover.element, 'style', this.#underBar(`left: ${widest / 2}px; top: ${this.#bandHeightPx}px; transform: translateX(-50%); `
@@ -12614,7 +12739,10 @@ export class GridView<Row> {
         const metrics = this.#metrics.cellMetrics.for(column.type);
         // The header as it stands, its funnel's box included where it takes one for a Filter (ADR-0502).
         let required = this.#headerNeedPx(index);
-        for (const row of this.#state.window) required = Math.max(required, metrics.estimatePx(textFor(column, column.value(row))) + this.#toggleRoomPx(column.name));
+        for (const row of this.#state.window) {
+            required = Math.max(required, metrics.estimatePx(textFor(column, column.value(row))) + this.#toggleRoomPx(column.name)
+                + this.#cellButtonRoomPx(row, itemAt(this.#columns, index)));
+        }
         return spec.sizeToFit(required).fixedPx;
     }
 
@@ -15358,7 +15486,10 @@ export class GridView<Row> {
         // widest estimate, and rounding it must not hash the value it grew for (ADR-0090).
         // Less the place a toggle keeps in its column's cells (ADR-0710).
         const toggles = this.#rowToggle?.column === column.name;
-        const widthPx = this.#styles.geometry.declaredWidthPxOf(c) - (toggles ? this.#toggleRoomPx(column.name) : 0);
+        // Less the band a Cell Button stands in (ADR-0734 section 2).
+        const button = this.#cellButtonOf(row, itemAt(this.#columns, c));
+        const widthPx = this.#styles.geometry.declaredWidthPxOf(c) - (toggles ? this.#toggleRoomPx(column.name) : 0)
+            - (button === undefined ? 0 : this.#metrics.menuButtonBandPx);
         const painted = cellPaint.paintedText?.(row, column, metrics.contentWidthPx(widthPx), metrics) ?? text;
         const decision = decideOverflow(type, painted, widthPx, metrics);
         const cell = this.#root.ownerDocument.createElement('div');
@@ -15393,6 +15524,12 @@ export class GridView<Row> {
                 cell.setAttribute('aria-label', text);
                 cell.prepend(this.#rowToggleButton(itemAt(this.#columns, c), paint.open, text));
             }
+        }
+        if (button !== undefined) {
+            // Named by its value alone, not by the button's words after it (ADR-0033, ADR-0734 section 7).
+            cell.classList.add('ex-cell-button-cell');
+            cell.setAttribute('aria-label', text);
+            cell.append(this.#cellButtonElement(itemAt(this.#columns, c), button, this.#cellButtonOpenAt(row, column.name)));
         }
         return { element: cell, mark };
     }
@@ -15495,6 +15632,40 @@ export class GridView<Row> {
         else button.setAttribute('aria-label', action.label);
         this.#actionButtons.set(button, { column, action });
         return button;
+    }
+
+    // A Cell Button (ADR-0734): a button of the grid's own at the cell's right edge, its picture the column menu's ▾,
+    // ADR-0501's funnel or ADR-0500's arrows; pressed and never reached by Tab, and its press an action's (#onActionPress).
+    #cellButtonElement(column: ResolvedColumn<Row>, declared: GridCellButton, open: boolean): HTMLElement {
+        const button = this.#root.ownerDocument.createElement('button');
+        button.type = 'button';
+        button.className = 'ex-cell-button';
+        button.tabIndex = -1;
+        button.setAttribute('aria-label', declared.label);
+        button.setAttribute('aria-haspopup', 'dialog');
+        button.setAttribute('aria-expanded', String(open));
+        if (declared.filtered === true) button.setAttribute('data-ex-filtered', '');
+        if (declared.sorted !== undefined) button.setAttribute('data-ex-sorted', declared.sorted);
+        button.setAttribute('data-ex-claims', 'click');
+        this.#actionButtons.set(button, { column, cellButton: true });
+        return button;
+    }
+
+    // Whether the popover a Cell Button opened stands under this cell now (ADR-0734 section 5).
+    #cellButtonOpenAt(row: Row, column: string): boolean {
+        const popover = this.#popover;
+        return popover?.kind === 'consumer' && popover.under !== undefined && popover.under.row === row && popover.under.column === column;
+    }
+
+    // Writes aria-expanded on the Cell Buttons painted now, as the popover one opened stands or goes: a row painted
+    // later reads it as it paints (#cellButtonOpenAt).
+    #markCellButtonsOpen(): void {
+        for (const button of this.#root.querySelectorAll('.ex-cell-button')) {
+            const stands = this.#actionButtons.get(button);
+            const row = this.#pressedRowOf(button)?.row;
+            if (stands === undefined || row === undefined) continue;
+            setAttribute(button, 'aria-expanded', String(this.#cellButtonOpenAt(row, stands.column.column.name)));
+        }
     }
 
     // A row's toggle (ADR-0710): a button of the grid's own as a Header Group's is, with its picture, its words and its
