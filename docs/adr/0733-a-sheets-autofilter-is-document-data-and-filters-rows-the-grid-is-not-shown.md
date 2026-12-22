@@ -1,13 +1,12 @@
 # A Sheet's AutoFilter is document data, and filters out rows the grid is not shown
 
-*Proposed on 2026-12-22, in the project thread "Finish ExSheet's remaining Later rows", the fourth of the
-rows the user chose to build (ADR-0046's "AutoFilter (hiding rows)"). The user is asked on a decision card
-where AutoFilter's drop-down buttons stand and how far it goes, from three: **as Excel, a button in each
-cell of the table's header row, filtering by a value list and by Text and Number Filters, recorded in the
-Sheet Document and `.xlsx`**; a button on the Column Headings (A, B, C), reusing ExGrid's column menu; or
-Excel's place with the value list alone first. Built on the first, the one recommended, while the card is
-open. Everything below the frame the choice sets is this ADR's own, and each Question to Excel below is
-asked when the feature is built (ADR-0208).*
+*Decided with the user on 2026-12-22, in the project thread "Finish ExSheet's remaining Later rows", the
+fourth of the rows the user chose to build (ADR-0046's "AutoFilter (hiding rows)"). The user chose, on a
+decision card, **as Excel, a button in each cell of the table's header row, filtering by a value list and
+by Text and Number Filters, recorded in the Sheet Document and `.xlsx`**, over a button on the Column
+Headings (A, B, C) reusing ExGrid's column menu, and over Excel's place with the value list alone first.
+Everything below the frame the choice sets is this ADR's own, and each Question to Excel below is asked
+when the feature is built (ADR-0208).*
 
 ## Context
 
