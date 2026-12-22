@@ -1,0 +1,39 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+
+<div class="d-flex gap-2 mb-3">
+    <button type="button" @onclick="ByAmount">Sort by Amount, largest first, from code</button>
+    <button type="button" @onclick="ByRegionThenProduct">Sort by Region, then Product, from code</button>
+    <span>@Said</span>
+</div>
+
+@* Sort is Excel's Home tab's Sort & Filter less its filter: a Data row, KeyTip A, holds it, so Alt, A, S opens it. *@
+<ExSheet @ref="_sheet" Document="_document" DocumentChanged="Changed" ShowToolbar="true"
+         ViewportHeight="400" ViewportWidth="ViewportSize.Stretch">
+    <ToolbarContent>
+        <DefaultToolbarRow />
+        <ToolbarRow Label="Data" KeyTip="A">
+            <SortItem />
+        </ToolbarRow>
+    </ToolbarContent>
+</ExSheet>
+
+@code {
+    private ExSheet? _sheet;
+
+    // A week's orders, in the order they came in.
+    private SheetDocument _document = OrderBook.Document();
+
+    // A sort rewrites the Sheet's cells, so the document raised holds the rows in their new order.
+    private string Said => OrderBook.OrderSaid(_document);
+
+    // Raised when the user sorts, or your code does, and on an undo.
+    private void Changed(SheetDocument document) => _document = document;
+
+    // From code a sort takes the range given exactly: no current region, no header guess, no Sort Warning.
+    private Task ByAmount() => _sheet!.DoAsync(SheetEdit.Sort(OrderBook.Range, [new SortLevel(5, Descending: true)], new SortOptions { Header = true }));
+
+    private Task ByRegionThenProduct() => _sheet!.DoAsync(SheetEdit.Sort(OrderBook.Range,
+        [new SortLevel(1, Descending: false), new SortLevel(2, Descending: false)], new SortOptions { Header = true }));
+}

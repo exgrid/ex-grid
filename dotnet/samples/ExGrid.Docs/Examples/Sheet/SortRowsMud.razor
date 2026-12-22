@@ -1,0 +1,42 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+@using ExSheet.MudBlazor
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ByAmount">Sort by Amount, largest first, from code</MudButton>
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ByRegionThenProduct">Sort by Region, then Product, from code</MudButton>
+    <MudText Typo="Typo.body2">@Said</MudText>
+</MudStack>
+
+@* Sort is Excel's Home tab's Sort & Filter less its filter: a Data row, KeyTip A, holds it, so Alt, A, S opens it. *@
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExSheet @ref="_sheet" Document="_document" DocumentChanged="Changed" ShowToolbar="true" Chrome="MudSheetChrome.Default"
+             ViewportHeight="400" ViewportWidth="ViewportSize.Stretch">
+        <ToolbarContent>
+            <DefaultToolbarRow />
+            <ToolbarRow Label="Data" KeyTip="A">
+                <SortItem />
+            </ToolbarRow>
+        </ToolbarContent>
+    </ExSheet>
+</MudExGridPaper>
+
+@code {
+    private ExSheet? _sheet;
+
+    // A week's orders, in the order they came in.
+    private SheetDocument _document = OrderBook.Document();
+
+    // A sort rewrites the Sheet's cells, so the document raised holds the rows in their new order.
+    private string Said => OrderBook.OrderSaid(_document);
+
+    // Raised when the user sorts, or your code does, and on an undo.
+    private void Changed(SheetDocument document) => _document = document;
+
+    // From code a sort takes the range given exactly: no current region, no header guess, no Sort Warning.
+    private Task ByAmount() => _sheet!.DoAsync(SheetEdit.Sort(OrderBook.Range, [new SortLevel(5, Descending: true)], new SortOptions { Header = true }));
+
+    private Task ByRegionThenProduct() => _sheet!.DoAsync(SheetEdit.Sort(OrderBook.Range,
+        [new SortLevel(1, Descending: false), new SortLevel(2, Descending: false)], new SortOptions { Header = true }));
+}

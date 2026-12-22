@@ -41,6 +41,9 @@ const commandIdAliases: ReadonlyMap<string, SheetWordId> = new Map<string, Sheet
     ['exsheet.unhide-rows', 'command.unhideRows'],
     ['exsheet.hide-columns', 'command.hideColumns'],
     ['exsheet.unhide-columns', 'command.unhideColumns'],
+    ['exsheet.sort-ascending', 'command.sortAscending'],
+    ['exsheet.sort-descending', 'command.sortDescending'],
+    ['exsheet.custom-sort', 'command.customSort'],
     ['exsheet.format-cells', 'command.formatCells'],
     ['exsheet.summary-refused', 'summaryRefused'],
 ]);

@@ -931,7 +931,7 @@ public class ScriptSheetTests : BunitContext
     {
         var cut = Render<ScriptSheetSupport.ScriptSheetWithToolbar>();
         Assert.Equal(
-            """["default",{"label":"Review","keyTip":"R","items":[{"button":1,"text":"Mark reviewed","keyTip":"M","content":false},"separator","bold",{"button":2,"text":"Flag","content":true}]},{"label":"View","keyTip":"W","items":["freezePanes"]}]""",
+            """["default",{"label":"Review","keyTip":"R","items":[{"button":1,"text":"Mark reviewed","keyTip":"M","content":false},"separator","bold",{"button":2,"text":"Flag","content":true}]},{"label":"View","keyTip":"W","items":["freezePanes"]},{"label":"Data","keyTip":"A","items":["sort"]}]""",
             Attach().GetProperty("options").GetProperty("toolbar").GetRawText());
         // The rows and items draw nothing of their own: the Script Core draws the toolbar.
         Assert.Empty(cut.FindAll(".ex-sheet-toolbar-row"));

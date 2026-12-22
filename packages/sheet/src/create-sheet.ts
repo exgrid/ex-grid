@@ -18,6 +18,7 @@ import {
 import {
     BorderChange, BorderLine, CellAddress, CellFill, CellFormatChange, CellRange, Culture, Entry, NumberFormat, FormulaSyntaxError, RepeatedKeyError, SheetEdit, SheetRefusedError, SheetSize, Value, Workbook,
     Sheet, SheetRefusal, WorkbookDocument, referenceText, type LinkedTable, type CellColour, type SheetDay, type CellFormat, type FillDirection, type HorizontalAlignment, type SheetChange, type SheetDocument, type SheetRefusalReason, type WorkbookChange, type WorkbookStep,
+    type SortLevel, type SortOptions,
 } from '@ex-grid/sheet-engine';
 import { elementAt, unreachable } from './must';
 import { browserTimeZone, checkTimeZone, dayOf, momentIn, sameDay, untilTheDayIsReadAgainMs, untilTheMinuteTurnsMs } from './sheet-moment';
@@ -32,7 +33,9 @@ import { SheetSource } from './sheet-source';
 import { SheetPlaces } from './sheet-places';
 import { readNameBoxPlace } from './name-box-text';
 import { SheetEdges } from './sheet-edges';
-import { SheetWords, type SheetLabel, type SheetTabCommand, type SheetToolbarBorder, type SheetToolbarCommand } from './sheet-words';
+import { SheetWords, type SheetLabel, type SheetSortChoice, type SheetTabCommand, type SheetToolbarBorder, type SheetToolbarCommand } from './sheet-words';
+import { guessesHeader, sortTargetOf } from './sheet-sort';
+import { SheetSortPanel, type SheetSortColumn } from './sheet-sort-panel';
 import { SheetTabs } from './sheet-tabs';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { SheetToolbar, type SheetToolbarIcon, type SheetToolbarItem, type SheetToolbarPaint } from './sheet-toolbar';
@@ -769,6 +772,8 @@ class SheetView {
     #gridChromeOf: { readonly given: SheetChrome | undefined; readonly made: GridChrome<SheetRow> } | undefined;
     // A Toolbar Item's list while it stands in the grid's popover frame, and the Selection it was opened over.
     #choices: { readonly panel: SheetChoicesPanel; readonly selection: GridSelection; readonly keyTipRow: number | undefined } | undefined;
+    // The Sort dialog while it stands in the grid's popover frame, the Sheet and the Selection it was opened over (ADR-0732).
+    #sortDialog: { readonly panel: SheetSortPanel; readonly sheet: Sheet; readonly selection: GridSelection } | undefined;
     // The Alt key went down alone where the toolbar's keys are heard, and its release has not been heard: the release
     // starts the KeyTips, unless another key went down first, a chord, which is not a KeyTip.
     #altAlone = false;
@@ -1158,6 +1163,8 @@ class SheetView {
     #refusalWords(refusal: SheetRefusal, sheet: Sheet = this.#source.sheet): string {
         if (refusal.reason === 'cellLocked' && refusal.cell !== undefined) return this.#words.cellLocked(refusal.cell, sheet.name);
         if (refusal.reason === 'sheetProtected') return this.#words.sheetProtected(sheet.name);
+        if (refusal.reason === 'sortRangeEmpty') return this.#words.sortNothing;
+        if (refusal.reason === 'sortCutsArray') return this.#words.sortCutsArray;
         return this.#words.refused(refusal);
     }
 
@@ -1989,6 +1996,7 @@ class SheetView {
         // its paint, is no move.
         if (this.#formatCells?.selection.equals(selection) === false) this.#endFormatCells();
         if (this.#choices?.selection.equals(selection) === false) this.#endChoices();
+        if (this.#sortDialog?.selection.equals(selection) === false) this.#endSortDialog();
         // A Selection the grid dropped, as another Sheet is shown, is no move of the user's: the notice stands.
         if (selection.isEmpty) return;
         // The user moved on: what the notice said is behind them, unless it was told by the gesture that moved.
@@ -2370,6 +2378,15 @@ class SheetView {
                 disabledReason: this.#panesFixed ? words.panesFixed : undefined,
                 list: () => this.#freezeChoices(),
             }),
+            // Excel's Home tab's Sort & Filter less its filter (ADR-0732 section 5): not in the default row.
+            sort: item('sort', undefined, undefined, {
+                text: words.toolbarItem('sort'),
+                list: () => [
+                    this.#choice(words.sortChoice('ascending'), () => { this.#sortByUser('ascending'); }, { opensPopover: true }),
+                    this.#choice(words.sortChoice('descending'), () => { this.#sortByUser('descending'); }, { opensPopover: true }),
+                    this.#choice(words.sortChoice('custom'), () => { this.#sortByUser('custom'); }, { opensPopover: true }),
+                ],
+            }),
         };
         return toolbarRowsOf(this.#options).map((row, r) => {
             const { label, keyTip, items }: SheetToolbarRowOptions = row === 'default' ? { label: words.toolbarHomeRow, keyTip: 'H', items: defaultToolbarRow } : row;
@@ -2442,6 +2459,110 @@ class SheetView {
             this.#choice(words.freezeChoice('freezeTopRow'), () => { this.#freezeByUser(1, 0); }),
             this.#choice(words.freezeChoice('freezeFirstColumn'), () => { this.#freezeByUser(0, 1); }),
         ];
+    }
+
+    // A sort the user asks for from the toolbar or the Context Menu (ADR-0732 sections 3 and 4): over one range of the
+    // Selection, from one cell its current region, the first row a header where it looks like one; the Sort Warning
+    // first where data stands beside a range of more than one cell; Custom Sort… opens the Sort dialog on what it found.
+    #sortByUser(kind: SheetSortChoice): void {
+        const grid = this.#grid;
+        const selection = grid?.readView().selection;
+        if (grid === undefined || selection === undefined || selection.isEmpty) return;
+        if (this.#editing) {
+            this.#tell(this.#words.sortWhileEditing);
+            return;
+        }
+        if (selection.ranges.length > 1) {
+            this.#tell(this.#words.sortMultipleSelections);
+            return;
+        }
+        const sheet = this.#source.sheet;
+        const places = this.#source.places;
+        const only = selection.ranges[0];
+        const focus = selection.focus === undefined ? undefined : places.address(selection.focus);
+        if (only === undefined || focus === undefined) return;
+        const target = sortTargetOf(sheet, this.#rangeOf(only), this.#workbook.size.lastCell);
+        if (target === undefined) {
+            this.#tell(this.#words.sortNothing);
+            return;
+        }
+        const sortOver = (range: CellRange): void => {
+            const header = guessesHeader(sheet, range);
+            if (kind === 'custom') {
+                this.#openSortDialog(sheet, range, header, focus.column);
+                return;
+            }
+            const refused = this.#sortRange(sheet, range, [{ column: focus.column, descending: kind === 'descending' }], { header });
+            if (refused !== undefined) this.#tell(refused);
+        };
+        const wider = target.wider;
+        if (wider === undefined) {
+            sortOver(target.range);
+            return;
+        }
+        // Excel's Sort Warning: expanding is the choice the keys start on.
+        this.#openChoices(this.#words.sortWarning('title'), [
+            this.#choice(this.#words.sortWarning('expand'), () => { sortOver(wider); }, { selected: true, opensPopover: kind === 'custom' }),
+            this.#choice(this.#words.sortWarning('continue'), () => { sortOver(target.range); }, { opensPopover: kind === 'custom' }),
+        ], undefined);
+        this.#tell(this.#words.sortWarning('said'));
+    }
+
+    // Sorts `range` of `sheet` as one step, the Selection left where it stood; the words of a refusal, or `undefined`.
+    #sortRange(sheet: Sheet, range: CellRange, levels: readonly SortLevel[], options: SortOptions): string | undefined {
+        const edit = SheetEdit.sort(range, levels, options);
+        const refusal = this.#workbook.check(sheet.name, edit);
+        if (refusal?.reason === 'sheetProtected') return this.#words.sortProtected(sheet.name);
+        if (refusal !== undefined) return this.#refusalWords(refusal, sheet);
+        this.#perform(edit, undefined, undefined, sheet);
+        return undefined;
+    }
+
+    // The Sort dialog (ADR-0732 section 5) over `range`, in the grid's popover frame, opened on one level, the Focus's
+    // column A to Z, and the header guessed. OK sorts and closes it, or shows why not and stays; a Selection moved or
+    // another Sheet shown ends it, as each ends Format Cells.
+    #openSortDialog(sheet: Sheet, range: CellRange, header: boolean, focusColumn: number): void {
+        const grid = this.#grid;
+        const selection = grid?.readView().selection;
+        if (grid === undefined || selection === undefined) return;
+        const columns: SheetSortColumn[] = [];
+        for (let column = range.first.column; column <= range.last.column; column++) {
+            const top = sheet.getValue(new CellAddress(range.first.row, column));
+            let numeric = false;
+            for (let row = range.first.row + 1; row <= range.last.row; row++) {
+                const value = sheet.getValue(new CellAddress(row, column));
+                if (value === undefined) continue;
+                numeric = value.kind === 'number';
+                break;
+            }
+            columns.push({ column, letters: CellAddress.columnName(column), header: top?.kind === 'text' ? top.text : undefined, numeric });
+        }
+        const panel: SheetSortPanel = new SheetSortPanel(this.#element.ownerDocument, this.#words, columns,
+            { levels: [{ column: focusColumn, descending: false }], header, caseSensitive: false }, {
+                ok: choices => {
+                    if (this.#sortDialog?.panel !== panel) return undefined;
+                    if (this.#editing) return this.#words.sortWhileEditing;
+                    const refused = this.#sortRange(sheet, range, choices.levels, { header: choices.header, caseSensitive: choices.caseSensitive });
+                    if (refused === undefined) this.#endSortDialog();
+                    return refused;
+                },
+                cancel: () => { if (this.#sortDialog?.panel === panel) this.#endSortDialog(); },
+            });
+        this.#endFormatCells();
+        this.#endChoices();
+        this.#clearNotice();
+        if (!grid.openPopover(() => panel.element, this.#words.sortDialog('title'))) return;
+        this.#sortDialog = { panel, sheet, selection };
+        panel.takeKeyboard();
+    }
+
+    // Ends the Sort dialog where it stands: the grid's popover closes and gives the keyboard back. One the grid already
+    // closed, by Escape or a press elsewhere, has left its frame, and only the record goes.
+    #endSortDialog(): void {
+        const standing = this.#sortDialog;
+        if (standing === undefined) return;
+        this.#sortDialog = undefined;
+        if (this.#gridElement.contains(standing.panel.element)) this.#grid?.closePopover();
     }
 
     // Panes a user's choice sets on the Sheet shown: refused while an edit is open, as every Toolbar Item is.
@@ -2531,6 +2652,7 @@ class SheetView {
     // Ends a Toolbar Item's list where it stands: the grid's popover closes and gives the keyboard back. One the grid
     // already closed, by Escape or a press elsewhere, has left its frame, and only the record goes.
     #endChoices(): void {
+        this.#endSortDialog();
         // A list a Chrome draws ends with it.
         this.#toolbar.endLists();
         const standing = this.#choices;
@@ -3092,6 +3214,7 @@ class SheetView {
     readonly #contextCommands = (context: GridContextMenuContext<SheetRow>): readonly GridCommand[] => sheetContextCommands(context.selection, this.#extent, this.#source.places, {
         structure: edit => { this.#structureCommand(edit); },
         hide: (rows, hide, ranges) => { this.#hideByUser(rows, hide, ranges); },
+        sort: kind => { this.#sortByUser(kind); },
         formatCells: () => { this.#formatCellsByUser(); },
     });
 
@@ -3911,6 +4034,8 @@ const toolbarKeyTips: Readonly<Record<SheetToolbarCommand, string>> = {
     alignLeft: 'AL', alignCenter: 'AC', alignRight: 'AR', numberFormat: 'N', percent: 'P', comma: 'K', formatCells: 'OE',
     // Excel's View tab's, reached by Alt, W, F (ADR-0730 section 4): a row of the Consumer's keyed W holds it.
     freezePanes: 'F',
+    // Excel's Home tab's Sort & Filter, Alt, H, S (ADR-0732 section 5).
+    sort: 'S',
 };
 
 // Excel's Borders presets, in its list's order, each relative to every selected range as Format Cells' are (ADR-0100).

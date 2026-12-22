@@ -454,6 +454,63 @@ await sheet.DoAsync("Totals", SheetEdit.MoveSheet(0));</code></pre>
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Sorting">
+        <p>
+            A Sheet sorts as Excel's Sort command does: it rewrites the rows of a range in a new order, as one step that
+            one undo puts back. Rows are places, so nothing is reordered in a view: the cells change, the document raised
+            holds the new order, and each row moves whole, its Formulas following it. ExGrid's own column sort is never
+            used on a Sheet.
+        </p>
+        <ul>
+            <li>
+                <b>The user sorts from the Context Menu or the toolbar.</b> The Context Menu offers <b>Sort A to Z</b>,
+                <b>Sort Z to A</b> and <b>Custom Sort…</b>; so does the toolbar's <code>SortItem</code>
+                (<code>'sort'</code> on a React toolbar), which the default row does not hold, so you place it, as in the
+                Example. Excel binds no key to sorting, and neither does ExSheet.
+            </li>
+            <li>
+                <b>From one cell, the table round it.</b> A to Z and Z to A sort by the Focus's column, over the current
+                region (the block <kbd>Ctrl</kbd>+<kbd>A</kbd> finds), and keep a first row that looks like a header: every
+                cell of it text, with a number or another value below. From a range of several cells, that range; where
+                data stands beside it, the Sort Warning asks first, as Excel's does, whether to expand the selection or
+                sort the range alone.
+            </li>
+            <li>
+                <b>The Sort dialog</b> holds Excel's levels: each a column and an order, with Add Level, Delete Level, Copy
+                Level, Move Up and Move Down. <b>My data has headers</b> starts as guessed and names the columns by their
+                headers, or by their letters when cleared. <b>Case sensitive</b> puts a lowercase letter before its
+                uppercase; Excel keeps it behind Options…. Two levels on one column are refused, naming it.
+            </li>
+            <li>
+                <b>Excel's order.</b> Ascending puts numbers first, then text, then FALSE and TRUE, then the error
+                values; a blank cell is last whichever way. Rows equal on every level keep their order. Hidden rows keep
+                their places, and the rows shown are sorted among them.
+            </li>
+            <li>
+                <b>Your code sorts</b> with <code>DoAsync(SheetEdit.Sort(range, levels, options))</code>
+                (<code>do(SheetEdit.sort(…))</code> on a React ref), over the range given exactly: no current region, no
+                header guess and no warning. Set <code>Header</code> to keep the first row.
+            </li>
+            <li>
+                <b>What is refused.</b> Nothing is sorted, and the notice says why, while an edit is open, over several
+                ranges, on a Protected Sheet, where the range would cut a spilled array, and where a key cell still waits
+                for a Linked Table's data. From code the same refusals are thrown.
+            </li>
+            <li>
+                <b>As in Excel, a Formula that reads another row</b> of the range reads whatever row is there after the
+                sort. Sorting by a cell's colour, its font's colour or a custom list, and sorting left to right, are not
+                offered.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(SortRows)" Mud="typeof(SortRowsMud)" CodeOpen="true"
+                     Files="@(["Examples/Sheet/OrderBook.cs"])">
+            A week's orders, in the order they came in. Click any cell of Product and choose Sort, then Sort A to Z, from
+            the Data row: the rows are sorted by product, the header stays, and each Amount follows its order. Press
+            Ctrl+Z to put them back. Choose Custom Sort…, add a level for Units, set it Largest to Smallest and press OK.
+            The buttons sort from code, and the line above the Sheet reads the order from the document the Sheet raises.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Find and Replace">
         <p>
             <kbd>Ctrl</kbd> + <kbd>F</kbd> on a Sheet opens its find panel, and <kbd>Ctrl</kbd> + <kbd>H</kbd> opens it with

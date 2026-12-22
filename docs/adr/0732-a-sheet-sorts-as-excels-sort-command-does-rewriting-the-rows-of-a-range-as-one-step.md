@@ -82,8 +82,10 @@ Nothing is sorted, and the notice says why, where:
 
 - the Selection has several ranges ("This can't be done on multiple selections", Excel's words);
 - the Sheet is protected (ADR-0650 has no allowances, and Excel's default refuses sorting);
-- the rectangle cuts a Spill Range, or holds part of one ("You can't change part of an array"), or holds a
-  Linked Table's cells (ADR-0049, the Consumer's data);
+- the rectangle cuts a Spill Range, or holds part of one ("You can't change part of an array"); a Linked
+  Table (ADR-0049) is no cells of the Sheet's, so a sort never reaches it;
+- a key cell waits for a Linked Table's data (`#GETTING_DATA`), so where its row goes is not known
+  (`waitingForData`, as a copy waiting on it is refused);
 - an edit is open;
 - the rectangle holds nothing.
 
@@ -98,11 +100,17 @@ outside the rectangle.
   submenus.
 - **The Sort dialog** (Custom Sort…), as Excel's: a list of levels, each a column and an order (A to Z, Z
   to A), with Add Level, Delete Level, Copy Level and the arrows that move a level; "My data has headers",
-  which names the columns by their headers when set and by their letters otherwise; Options… with Case
-  sensitive. Orientation (left to right) and sorting on a cell's colour, its font's colour or a custom
-  list are Later, each by an ADR.
-- **Code**: the handle's `sort(range, levels, options)` and the Blazor component's `SortAsync`, which sort
-  the range given exactly, with no guess and no warning.
+  which names the columns by their headers when set and by their letters otherwise; and Case sensitive,
+  a checkbox in the dialog itself, where Excel puts it behind Options… beside the orientation ExSheet does
+  not offer. OK refuses two levels on one column, naming it, as Excel does, and the dialog stays.
+  Orientation (left to right) and sorting on a cell's colour, its font's colour or a custom list are
+  Later, each by an ADR. The Script Core draws the dialog in the grid's popover frame under every Chrome,
+  as it draws the Find panel; a Chrome's own is Later.
+- **The Sort Warning**, as Excel's, before a sort from a range of more than one cell that has data beside
+  it: Expand the selection, which the keys start on, or Continue with the current selection.
+- **Code**: `SheetEdit.sort(range, levels, options)` (C#'s `SheetEdit.Sort`), done as any edit is, by the
+  handle's `do` or the Blazor component's `DoAsync`, sorting the range given exactly, with no guess and no
+  warning.
 
 Excel binds no key to sorting; neither does ExSheet.
 
