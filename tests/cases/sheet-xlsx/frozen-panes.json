@@ -1,0 +1,544 @@
+{
+  "kind": "sheetXlsx",
+  "note": "A Sheet's Frozen Panes across a file (ADR-0730 §5, ADR-0330 §4, SH-87): a frozen pane is carried both ways as the Sheet's frozen rows and columns; a split that is not frozen, and a frozen pane whose view starts below row 1 or right of column A, are not carried as they were, and are said. The inputs are files as the standard describes them; no case here is a claim about what Excel answers.",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0730 §5: a frozen pane opens as the Sheet's frozen rows and columns, and nothing of it is listed",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "workbookViewId=\"0\" />",
+                    "workbookViewId=\"0\"><pane xSplit=\"1\" ySplit=\"2\" topLeftCell=\"B3\" activePane=\"bottomRight\" state=\"frozen\"/><selection pane=\"bottomRight\" activeCell=\"B3\" sqref=\"B3\"/></sheetView>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "frozen": {
+                    "rows": 2,
+                    "columns": 1
+                  },
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "frozen": [
+              2,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0730 §5: a pane frozen on rows alone, or on columns alone, freezes that axis alone",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "workbookViewId=\"0\" />",
+                    "workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "frozen": {
+                    "rows": 1,
+                    "columns": 0
+                  },
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "frozen": [
+              1,
+              0
+            ]
+          }
+        },
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "workbookViewId=\"0\" />",
+                    "workbookViewId=\"0\"><pane xSplit=\"3\" topLeftCell=\"D1\" activePane=\"topRight\" state=\"frozenSplit\"/></sheetView>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "frozen": {
+                    "rows": 0,
+                    "columns": 3
+                  },
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "frozen": [
+              0,
+              3
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0730 §5, ADR-0330 §4: a frozen pane whose view starts below row 1 opens with the rows above it frozen too, and says so",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "workbookViewId=\"0\" />",
+                    "workbookViewId=\"0\" topLeftCell=\"A5\"><pane ySplit=\"2\" topLeftCell=\"A30\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "frozen": {
+                    "rows": 6,
+                    "columns": 0
+                  },
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "frozenPanes",
+                  "sheet": "Trades",
+                  "detail": "scrolled",
+                  "description": "The frozen panes of 'Trades' begin below its first row or right of its first column; the rows and columns before them open frozen too."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "frozen": [
+              6,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0730 §5, ADR-0330 §4: a window split into panes that are not frozen opens unsplit and frozen nowhere, and says so",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "workbookViewId=\"0\" />",
+                    "workbookViewId=\"0\"><pane xSplit=\"2400\" ySplit=\"1800\" topLeftCell=\"C5\" activePane=\"bottomRight\"/></sheetView>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "frozenPanes",
+                  "sheet": "Trades",
+                  "detail": "split",
+                  "description": "'Trades' has its window split into panes, which are not carried; it opens unsplit."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "frozen": [
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0730 §5: each Sheet's frozen panes are saved as Excel writes them, and come back; a Sheet with none is saved with none",
+      "sheets": [
+        "Trades",
+        "Notes"
+      ],
+      "steps": [
+        {
+          "on": "Trades",
+          "do": {
+            "enter": {
+              "A1": "1",
+              "C4": "2"
+            }
+          }
+        },
+        {
+          "on": "Trades",
+          "freeze": [
+            2,
+            1
+          ]
+        },
+        {
+          "on": "Notes",
+          "do": {
+            "enter": {
+              "A1": "x"
+            }
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml",
+            "xl/worksheets/sheet2.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/worksheets/sheet2.xml",
+              "xl/sharedStrings.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\"><pane xSplit=\"1\" ySplit=\"2\" topLeftCell=\"B3\" activePane=\"bottomRight\" state=\"frozen\" /><selection pane=\"bottomRight\" /></sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"4\"><c r=\"C4\"><v>2</v></c></row></sheetData></worksheet>"
+              ],
+              [
+                "xl/worksheets/sheet2.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c></row></sheetData></worksheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "frozen": {
+                    "rows": 2,
+                    "columns": 1
+                  },
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "C4",
+                      "number": 2
+                    }
+                  ]
+                },
+                {
+                  "name": "Notes",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "x"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "on": "Trades",
+          "read": true,
+          "expect": {
+            "frozen": [
+              2,
+              1
+            ]
+          }
+        },
+        {
+          "on": "Notes",
+          "read": true,
+          "expect": {
+            "frozen": [
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0730 §5: rows frozen alone are saved as a pane on rows alone, and come back",
+      "steps": [
+        {
+          "freeze": [
+            3,
+            0
+          ]
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\"><pane ySplit=\"3\" topLeftCell=\"A4\" activePane=\"bottomLeft\" state=\"frozen\" /><selection pane=\"bottomLeft\" /></sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData /></worksheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Sheet1",
+              "sheets": [
+                {
+                  "name": "Sheet1",
+                  "frozen": {
+                    "rows": 3,
+                    "columns": 0
+                  },
+                  "cells": []
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "frozen": [
+              3,
+              0
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

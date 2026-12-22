@@ -1,1 +1,10 @@
 #nullable enable
+*REMOVED*const ExSheet.Engine.SheetDocument.CurrentVersion = 10 -> int
+const ExSheet.Engine.SheetDocument.CurrentVersion = 11 -> int
+ExSheet.Engine.Sheet.FrozenColumns.get -> int
+ExSheet.Engine.Sheet.FrozenRows.get -> int
+ExSheet.Engine.SheetDocument.FrozenColumns.get -> int
+ExSheet.Engine.SheetDocument.FrozenColumns.init -> void
+ExSheet.Engine.SheetDocument.FrozenRows.get -> int
+ExSheet.Engine.SheetDocument.FrozenRows.init -> void
+ExSheet.Engine.Workbook.FreezePanes(string! sheet, int rows, int columns) -> bool

@@ -74,7 +74,11 @@ public sealed partial class Sheet
         var before = Snapshot();
         var shownBefore = ShownSnapshot();
         var widthsBefore = ColumnWidthsNow();
+        var frozenNow = (FrozenRows, FrozenColumns);
         var recalculated = new List<CellAddress>(Restructure(edit.Inverse, formatInserted: false).Change.Recalculated);
+        // The counts the edit found come back only where they are still the ones it left: a Freeze Panes made
+        // since is the user's later choice, and stands (ADR-0730 section 2).
+        (FrozenRows, FrozenColumns) = frozenNow == outcome.FrozenAfter ? outcome.FrozenBefore : frozenNow;
         _rowFormats = new Dictionary<int, AxisFormat>(outcome.RowsBefore);
         _columnFormats = new Dictionary<int, AxisFormat>(outcome.ColumnsBefore);
         _columnWidths = new Dictionary<int, SheetColumnWidth>(outcome.WidthsBefore);

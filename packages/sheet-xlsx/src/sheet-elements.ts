@@ -1,4 +1,5 @@
 import type { XlsxElement } from '@ex-grid/data-xlsx';
+import { CellAddress, columnCount, rowCount } from '@ex-grid/sheet-engine';
 import { parseDouble } from './invariant';
 import type { NotCarriedKind } from './open-report';
 import { trimWhiteSpace } from './text-casing';
@@ -27,6 +28,45 @@ const allowedByDefault = ['selectLockedCells', 'selectUnlockedCells'];
 /** Whether the worksheet's elements say the sheet is protected (`<sheetProtection sheet="1">`; ADR-0650). */
 export function protectsSheet(elements: readonly XlsxElement[]): boolean {
     return elements.some(e => e.name === 'sheetProtection' && isTrue(e.attributes.get('sheet')));
+}
+
+/** The panes a worksheet's view freezes, as ExSheet holds them, and what of the file's panes that leaves behind (ADR-0730 §5). */
+export interface FileFrozenPanes {
+    /** The rows frozen from the first: those above the split. */
+    readonly rows: number;
+    /** The columns frozen from the first: those left of the split. */
+    readonly columns: number;
+    /** What the Open Report says of the file's panes: `split` for panes split and not frozen, which open unsplit;
+     * `scrolled` for frozen panes whose view starts below row 1 or right of column A, whose rows and columns above or
+     * left of it open frozen too; `undefined` where they are carried as they were. */
+    readonly notCarried: 'split' | 'scrolled' | undefined;
+}
+
+/**
+ * The panes the worksheet's first `<sheetView>` freezes (ADR-0730 §5), read from its `<pane>`: a `frozen` or
+ * `frozenSplit` pane freezes the rows above its split, `ySplit` rows below the view's top-left cell, and the columns
+ * left of it, `xSplit` columns right of that cell. A view with no pane freezes nothing.
+ */
+export function frozenPanesOf(elements: readonly XlsxElement[]): FileFrozenPanes {
+    const view = elements.find(e => e.name === 'sheetViews')?.children.find(v => v.name === 'sheetView');
+    const pane = view?.children.find(p => p.name === 'pane');
+    if (view === undefined || pane === undefined) return { rows: 0, columns: 0, notCarried: undefined };
+    const state = pane.attributes.get('state');
+    if (state !== 'frozen' && state !== 'frozenSplit') return { rows: 0, columns: 0, notCarried: 'split' };
+    const topLeft = view.attributes.get('topLeftCell');
+    const origin = topLeft === undefined ? undefined : CellAddress.tryParse(topLeft);
+    const split = (name: string): number => {
+        const value = pane.attributes.get(name);
+        // A count of rows or columns, as a frozen pane writes it; anything else freezes nothing on that axis.
+        return value !== undefined && /^[0-9]{1,7}$/.test(value) ? Number(value) : 0;
+    };
+    const ySplit = split('ySplit');
+    const xSplit = split('xSplit');
+    const above = ySplit > 0 && origin !== undefined ? origin.row : 0;
+    const left = xSplit > 0 && origin !== undefined ? origin.column : 0;
+    const rows = Math.min(ySplit === 0 ? 0 : above + ySplit, rowCount - 1);
+    const columns = Math.min(xSplit === 0 ? 0 : left + xSplit, columnCount - 1);
+    return { rows, columns, notCarried: above > 0 || left > 0 ? 'scrolled' : undefined };
 }
 
 /** One kind of thing not carried, with what names it more closely, where something does. */
@@ -124,8 +164,8 @@ export function elementNotCarried(element: XlsxElement): ElementNotCarried[] {
 
 /**
  * Whether a `<sheetView>` changes how the Sheet looks beyond what is carried: gridlines, headings or zeros hidden, Formulas
- * shown, right to left, a zoom, a page layout. The selection and the scroll position change nothing; frozen panes are said on
- * their own (`frozenPanes`).
+ * shown, right to left, a zoom, a page layout. The selection and the scroll position change nothing; panes are carried, and
+ * what of them is not is said on its own (`frozenPanes`; ADR-0730).
  */
 function viewSetsAnything(view: XlsxElement): boolean {
     if (view.name !== 'sheetView') return false;

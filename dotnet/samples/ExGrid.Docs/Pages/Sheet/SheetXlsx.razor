@@ -53,7 +53,7 @@
             </li>
             <li>
                 <b>The Open Report</b> lists what was not carried — merged cells, conditional formatting, notes,
-                hyperlinks, frozen panes, font names and sizes and the rest — and the cells whose Formulas name a
+                hyperlinks, a split window, font names and sizes and the rest — and the cells whose Formulas name a
                 function ExSheet does not support, which open as <code>#NAME?</code>. ExSheet shows nothing of it; the
                 Example below lists it. Saving again loses what it lists.
             </li>
@@ -63,6 +63,12 @@
                 a list of allowances other than Excel's defaults, ranges users may edit and hidden Formulas are not:
                 the Sheet opens protected, without them, and the Open Report says each. Protect Workbook is not
                 read.
+            </li>
+            <li>
+                <b>Frozen panes are carried</b>: a worksheet frozen at C2 opens with
+                <a href="exsheet/workbook#frozen-panes">row 1 and columns A and B frozen</a>, and is written frozen
+                again. A window split into panes that are not frozen opens unsplit, and one frozen while scrolled down
+                opens frozen from row 1, because ExSheet freezes the Sheet's first rows; the Open Report says each.
             </li>
         </ul>
     </DocsSection>

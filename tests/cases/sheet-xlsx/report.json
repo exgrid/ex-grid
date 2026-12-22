@@ -1276,6 +1276,10 @@
                 {
                   "name": "Trades",
                   "protected": true,
+                  "frozen": {
+                    "rows": 0,
+                    "columns": 1
+                  },
                   "cells": [
                     {
                       "at": "A1",
@@ -1307,12 +1311,6 @@
                   "sheet": "Trades",
                   "detail": null,
                   "description": "Rows of 'Trades' are hidden in the file, and open shown."
-                },
-                {
-                  "kind": "frozenPanes",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "'Trades' has frozen panes, which are not carried."
                 },
                 {
                   "kind": "autoFilter",

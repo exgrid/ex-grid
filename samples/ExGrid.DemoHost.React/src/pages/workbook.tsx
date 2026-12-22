@@ -38,11 +38,17 @@ function build(protect: boolean): WorkbookDocument {
     return workbook.toDocument();
 }
 
+// ?freeze=1 (ADR-0730): the default toolbar and a View row holding Freeze Panes, the page fixing no Pinned Rows or
+// Pinned Columns, so the user's Frozen Panes are the Sheet's.
+const freezeToolbar = ['default', { label: 'View', keyTip: 'W', items: ['freezePanes'] }] as const;
+
 /** The page /workbook of the Blazor hosts, WorkbookPage.razor: one ExSheet holding a Workbook of two Sheets behind
  * Sheet Tabs (ADR-0331). ?protect=1, the React host's alone, protects Claim with B2:C4 unlocked and offers Protect
- * and Unprotect in the tabs' menu (ADR-0650). */
+ * and Unprotect in the tabs' menu (ADR-0650). ?freeze=1, the React host's alone, offers Freeze Panes on the toolbar
+ * (ADR-0730). */
 export function WorkbookDemo(): ReactElement {
     const protect = useQuery('protect') === '1';
+    const freeze = useQuery('freeze') === '1';
     const document = useMemo(() => build(protect), [protect]);
     const [shown, setShown] = useState(document.shown);
     return (
@@ -56,7 +62,7 @@ export function WorkbookDemo(): ReactElement {
                 position.
             </p>
             <div id="workbook">
-                <ExSheet document={document} allowSheetProtection={protect} viewportHeight={360} viewportWidth={640} onWorkbookChanged={changed => { setShown(changed.shown); }} />
+                <ExSheet document={document} allowSheetProtection={protect} showToolbar={freeze} toolbar={freeze ? freezeToolbar : undefined} viewportHeight={360} viewportWidth={640} onWorkbookChanged={changed => { setShown(changed.shown); }} />
             </div>
             <p>Shown: <span id="workbook-shown">{shown}</span></p>
         </>

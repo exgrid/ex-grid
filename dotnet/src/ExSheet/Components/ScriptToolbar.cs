@@ -28,6 +28,7 @@ internal sealed class ScriptToolbar
         [typeof(PercentItem)] = "percent",
         [typeof(CommaItem)] = "comma",
         [typeof(FormatCellsItem)] = "formatCells",
+        [typeof(FreezePanesItem)] = "freezePanes",
     };
 
     /// <summary>The KeyTip of the one row the items stand in when they stand in no <see cref="ToolbarRow"/>: Excel's

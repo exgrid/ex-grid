@@ -296,6 +296,27 @@ for (const chrome of ['builtin', 'mud']) {
     });
 }
 
+// The Wrapper's list stands inside an element of `display: contents`, whose own box is 0 by 0 at the page's top left
+// corner, and the list was placed from that box: every list of MudBlazor's Script toolbar opened at the page's corner,
+// over the Docs Site's navigation, until 2026-12-22. It is placed from the first box inside it.
+test('ADR-0100: a list of the MudBlazor Script toolbar opens under its item, not at the page\'s top left corner (mud) @blazor', async ({ page }) => {
+    await openSheet(page, 'mud');
+    await pressCell(sheet(page), 'C2');
+    await toolbarArrow(page, 'Fill Colour').click();
+    const list = openLists(page).first();
+    await expect(list).toBeVisible();
+    await expect.poll(async () => {
+        const [arrow, box] = await Promise.all([toolbarArrow(page, 'Fill Colour').boundingBox(), list.boundingBox()]);
+        if (!arrow || !box) {
+            return 'not painted';
+        }
+        // Under the control the arrow belongs to, whose bottom edge can stand a pixel or two above the arrow's own.
+        const under = box.y >= arrow.y + arrow.height / 2 && box.y <= arrow.y + arrow.height + 16;
+        const beside = box.x <= arrow.x + arrow.width && box.x + box.width >= arrow.x;
+        return under && beside ? 'under its item' : JSON.stringify({ arrow, box });
+    }).toBe('under its item');
+});
+
 // The Sheet's frame was display: contents without the toolbar until the Sheet Tabs (ADR-0331), which stand
 // under the grid in that frame on every Sheet, inside the area that hears a tab's drag (workbook ticket 06);
 // SheetTabsTests pins the frame without either.

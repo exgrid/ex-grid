@@ -442,7 +442,7 @@ internal sealed class Run(CultureInfo culture)
     [
         "enter", "enterAll", "enterRun", "do", "doWire", "check", "undo", "redo", "reopen", "remember", "read", "copy",
         "setNumberFormat", "setAlignment", "declareTable", "pushTable", "setToday", "setSeed", "setClock", "recalculateVolatile", "getDisplay", "setCellFormat", "show",
-        "doAll", "readTable", "setColumnWidth", "setAutomaticColumnWidth", "rename", "retype", "protect",
+        "doAll", "readTable", "setColumnWidth", "setAutomaticColumnWidth", "rename", "retype", "protect", "freeze",
     ];
 
     private static readonly string[] Modifiers = ["on", "expect", "note"];
@@ -711,6 +711,11 @@ internal sealed class Run(CultureInfo culture)
             case "protect":
                 // The Workbook's switch (ADR-0650): true protects the Sheet, false unprotects it; whether it changed anything is read as "switched".
                 outcome.Switched = argument.GetValue<bool>() ? Workbook.Protect(sheet.Name) : Workbook.Unprotect(sheet.Name);
+                break;
+            case "freeze":
+                // The Workbook's Freeze Panes (ADR-0730): [rows, columns]; whether it changed anything is read as "switched".
+                if (argument is not JsonArray { Count: 2 } counts) throw new InvalidDataException("'freeze' takes [rows, columns].");
+                outcome.Switched = Workbook.FreezePanes(sheet.Name, (int)SheetCases.Number(counts[0]!), (int)SheetCases.Number(counts[1]!));
                 break;
             case "rename":
                 // The Sheet's own rename, outside any step.
@@ -1144,8 +1149,12 @@ internal sealed class Run(CultureInfo culture)
             case "protected":
                 actual = sheet.IsProtected;
                 break;
+            case "frozen":
+                // The Frozen Panes as [rows, columns] (ADR-0730).
+                actual = new JsonArray(sheet.FrozenRows, sheet.FrozenColumns);
+                break;
             case "switched":
-                actual = outcome.Switched ?? throw new InvalidDataException($"{where}: only 'protect' reads whether it switched.");
+                actual = outcome.Switched ?? throw new InvalidDataException($"{where}: only 'protect' and 'freeze' read whether they switched.");
                 break;
             case "clockReads":
                 actual = _clockReads - outcome.ClockReadsBefore;

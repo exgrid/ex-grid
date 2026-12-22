@@ -1040,6 +1040,15 @@ result (`trailingRows`)
 ([ADR-0600](./docs/adr/0600-pinned-rows-are-the-leading-and-trailing-rows-of-the-result.md)).
 _Avoid_: frozen, sticky, floating, footer, summary row (the mechanism, Excel's wording, or one use of it)
 
+**Frozen Panes**:
+The first rows and first columns of a **Sheet** that stay in view while the rest scrolls, as Excel's
+Freeze Panes keeps them: two counts that are **state of the Sheet**, recorded in its Sheet Document and
+its `.xlsx`, set by the user's Freeze Panes and by the Consumer's handle. ExSheet shows them as the grid's
+leading Pinned Rows and its Pinned Columns, unless the Consumer's own counts fix the panes
+([ADR-0730](./docs/adr/0730-a-sheets-frozen-panes-are-document-data-shown-as-its-pinned-rows-and-columns.md)).
+A plain grid has Pinned Rows and Pinned Columns, never Frozen Panes.
+_Avoid_: frozen rows (for a plain grid's Pinned Rows), split (Excel's other, unfrozen panes, which ExSheet does not keep)
+
 **Header Group**:
 A labelled rectangle over adjacent leaf columns in the tiers above the header row, declared by
 **member column names** — `colspan`/`rowspan` expressiveness without a column tree. It paints, and

@@ -237,7 +237,8 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, pac
     const hasSheet = (name: string): boolean => snapshot.sheetNames.has(foldCase(name));
     try {
         for (const { sheet, plan, cells: recorded, spills } of sheets) {
-            const added = writer.addSheet(sheet.name, plan.columns);
+            const { frozenRows: rows, frozenColumns: columns } = sheet.document;
+            const added = writer.addSheet(sheet.name, plan.columns, 'visible', rows > 0 || columns > 0 ? { rows, columns } : undefined);
             if (sheet.document.isProtected) added.protect();
             const out = new Paced(added, pacer);
             await writeSheet(out, sheet, plan, recorded, spills, hasSheet, columnsOf);

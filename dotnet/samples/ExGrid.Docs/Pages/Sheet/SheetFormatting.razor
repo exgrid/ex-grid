@@ -259,7 +259,9 @@
             <code>BordersItem</code>, <code>AlignLeftItem</code>, <code>AlignCenterItem</code>,
             <code>AlignRightItem</code>, <code>NumberFormatItem</code>, <code>PercentItem</code>,
             <code>CommaItem</code>, <code>FormatCellsItem</code> and <code>ToolbarSeparator</code>, so a row of
-            your own can hold any of them too.
+            your own can hold any of them too. One more is not on Excel's Home tab, so the default row leaves it out:
+            <code>FreezePanesItem</code> (<code>'freezePanes'</code>), Excel's View tab's Freeze Panes, for a row of
+            your own keyed W (<a href="exsheet/workbook#frozen-panes">Frozen Panes</a>).
         </p>
         <p>
             Under React the rows are data: <code>toolbar={['default', review]}</code>, where <code>'default'</code> is

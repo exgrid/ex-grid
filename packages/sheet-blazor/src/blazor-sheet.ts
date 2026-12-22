@@ -49,12 +49,12 @@ export function labelIds(): readonly string[] {
 
 /** The options .NET sets as they are, with no function or object of the browser's in them. */
 type PassedOption =
-    | 'showFormulaBar' | 'pinnedColumnCount' | 'showRowHeadings' | 'showColumnHeadings' | 'showSheetTabs' | 'showToolbar'
+    | 'showFormulaBar' | 'pinnedColumnCount' | 'pinnedRowCount' | 'showRowHeadings' | 'showColumnHeadings' | 'showSheetTabs' | 'showToolbar'
     | 'showSelectionSummary' | 'summaryFigures' | 'allowCopyWithHeaders' | 'allowSheetProtection' | 'rowHeight' | 'viewportWidth' | 'viewportHeight'
     | 'today' | 'timeZone' | 'sheetSize' | 'ariaLabel' | 'font';
 
 const passedOptions: readonly PassedOption[] = Object.freeze([
-    'showFormulaBar', 'pinnedColumnCount', 'showRowHeadings', 'showColumnHeadings', 'showSheetTabs', 'showToolbar',
+    'showFormulaBar', 'pinnedColumnCount', 'pinnedRowCount', 'showRowHeadings', 'showColumnHeadings', 'showSheetTabs', 'showToolbar',
     'showSelectionSummary', 'summaryFigures', 'allowCopyWithHeaders', 'allowSheetProtection', 'rowHeight', 'viewportWidth', 'viewportHeight',
     'today', 'timeZone', 'sheetSize', 'ariaLabel', 'font',
 ]);
@@ -64,7 +64,9 @@ const passedOptions: readonly PassedOption[] = Object.freeze([
 export interface WireOptions {
     readonly locale: string;
     readonly showFormulaBar?: boolean;
+    /** The Consumer's panes, where it gives them; else each Sheet shows its own Frozen Panes (ADR-0730 section 3). */
     readonly pinnedColumnCount?: number;
+    readonly pinnedRowCount?: number;
     readonly showRowHeadings?: boolean;
     readonly showColumnHeadings?: boolean;
     readonly showSheetTabs?: boolean;
@@ -438,6 +440,8 @@ export function attach(root: HTMLElement, bridge: DotNetHandle, json: string): B
             const named = sheet === null ? undefined : sheet;
             return on ? made.protectSheet(named) : made.unprotectSheet(named);
         })),
+        freeze: (sheet: string | null, rows: number, columns: number) => answer(answered(() =>
+            made.freezePanes(rows, columns, sheet === null ? undefined : sheet))),
         do: (sheet: string | null, edit: string) => answer(answered(() => {
             const read = readSheetEdit(edit);
             if (sheet === null) made.do(read);
