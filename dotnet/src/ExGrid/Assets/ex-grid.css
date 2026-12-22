@@ -896,6 +896,21 @@
    --ex-heading-mark-color, before the line's (ADR-0029's note of 2026-11-09): a Wrapper whose Focus
    outline is a theme's primary gives the letters a shade of it that reads as text, and leaves the line. */
 .ex-heading-state { display: none; }
+/* Rows or columns the Consumer leaves out beside a heading (ADR-0731) are marked on that edge with a
+   rule twice a heading rule's width, as Excel's double line marks hidden rows and columns. The edges
+   are custom properties, so a heading gapped on both sides draws both and keeps its own rule; a
+   heading with no gap draws as before. The width is a rule's, whole Device Pixels (ADR-0090). */
+.ex-row-heading.ex-heading-gap-before { --ex-heading-gap-before: inset 0 calc(2 * var(--ex-rule-dp, 1px)) 0 var(--ex-heading-gap-color, color-mix(in srgb, CanvasText 55%, transparent)); }
+.ex-row-heading.ex-heading-gap-after { --ex-heading-gap-after: inset 0 calc(-2 * var(--ex-rule-dp, 1px)) 0 var(--ex-heading-gap-color, color-mix(in srgb, CanvasText 55%, transparent)); }
+.ex-header-cell.ex-heading-gap-before { --ex-heading-gap-before: inset calc(2 * var(--ex-rule-dp, 1px)) 0 0 var(--ex-heading-gap-color, color-mix(in srgb, CanvasText 55%, transparent)); }
+.ex-header-cell.ex-heading-gap-after { --ex-heading-gap-after: inset calc(-2 * var(--ex-rule-dp, 1px)) 0 0 var(--ex-heading-gap-color, color-mix(in srgb, CanvasText 55%, transparent)); }
+.ex-row-heading:is(.ex-heading-gap-before, .ex-heading-gap-after) {
+    box-shadow: var(--ex-heading-gap-before, 0 0 transparent), var(--ex-heading-gap-after, 0 0 transparent),
+        inset calc(0px - var(--ex-rule-dp, 1px)) 0 var(--ex-heading-rule-color, var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)));
+}
+.ex-header-cell:is(.ex-heading-gap-before, .ex-heading-gap-after) {
+    box-shadow: var(--ex-heading-gap-before, 0 0 transparent), var(--ex-heading-gap-after, 0 0 transparent);
+}
 .ex-header-cell.ex-heading-marked {
     background-color: var(--ex-heading-mark-background, color-mix(in srgb, CanvasText 12%, var(--ex-header-background, Canvas)));
     color: var(--ex-heading-mark-color, var(--ex-heading-mark, var(--ex-focus-outline, CanvasText)));

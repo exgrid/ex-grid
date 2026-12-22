@@ -211,6 +211,11 @@
 .ex-sheet .ex-headings-corner {
     box-shadow: inset calc(0px - var(--ex-rule-dp, 1px)) 0 var(--ex-heading-rule-color, var(--ex-header-rule-color, rgba(128, 128, 128, 0.66)));
 }
+/* A Row Heading beside hidden rows keeps that edge, and marks the gap as the core does (ADR-0731). */
+.ex-sheet .ex-row-heading:is(.ex-heading-gap-before, .ex-heading-gap-after) {
+    box-shadow: var(--ex-heading-gap-before, 0 0 transparent), var(--ex-heading-gap-after, 0 0 transparent),
+        inset calc(0px - var(--ex-rule-dp, 1px)) 0 var(--ex-heading-rule-color, var(--ex-header-rule-color, rgba(128, 128, 128, 0.66)));
+}
 
 /* Format Cells under the built-in Chrome (ADR-0071): the contents ExSheet shows in the grid's
    popover frame (ADR-0050 item 16). It frames the Paper rather than lying on it, so it follows the

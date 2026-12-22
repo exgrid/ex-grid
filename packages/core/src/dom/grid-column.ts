@@ -110,6 +110,10 @@ export interface GridTemplateCell<Row> {
  */
 export type GridTemplate<Row> = (slot: HTMLElement, cell: GridTemplateCell<Row>) => () => void;
 
+/** Which side of a heading rows or columns the Consumer leaves out lie on, there and not shown (ADR-0731): the heading
+ * marks that edge with a double rule, as Excel marks hidden rows and columns. */
+export type HeadingGap = 'before' | 'after' | 'both';
+
 /** A column of a grid: what the query semantics read, and what the grid paints. */
 export interface GridColumn<Row> extends QueryColumn<Row> {
     /** The header's text; the column's name unless given. */
@@ -166,6 +170,10 @@ export interface GridColumn<Row> extends QueryColumn<Row> {
     /** Whether this is the grid's Mark Column (ADR-0043), declared through {@link markColumn}: a checkbox on
      * every Detail row, and one in the header. At most one per grid. */
     readonly mark?: boolean;
+    /** Whether columns the Consumer leaves out of the column set lie beside this one, before it, after it or both:
+     * its header marks that edge with a double rule, as Excel's Column Heading marks hidden columns (ADR-0731). None,
+     * and the header is ruled as every other. It paints only: the grid neither knows nor counts what is left out. */
+    readonly headingGap?: HeadingGap;
 }
 
 /** A column with what its declaration resolves to, checked once, where the Consumer handed it over. */
@@ -268,6 +276,10 @@ export function resolveColumns<Row>(columns: readonly GridColumn<Row>[]): readon
         }
         if (actionAvailable !== undefined && actions === undefined) {
             throw new TypeError(`Column '${name}' declares actionAvailable and no actions: only an Action Column has actions for a row to withhold (ADR-0020).`);
+        }
+        const { headingGap }: { readonly headingGap?: unknown } = column;
+        if (headingGap !== undefined && headingGap !== 'before' && headingGap !== 'after' && headingGap !== 'both') {
+            throw new TypeError(`Column '${name}': headingGap is 'before', 'after' or 'both' (ADR-0731).`);
         }
         if (mark !== undefined && typeof mark !== 'boolean') {
             throw new TypeError(`Column '${name}': mark is true or false (ADR-0043).`);

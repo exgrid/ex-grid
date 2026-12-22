@@ -45,7 +45,8 @@ export type SheetFindWithinWord = 'within' | 'withinSheet' | 'withinWorkbook';
 export type SheetTabCommand = 'rename' | 'delete' | 'moveLeft' | 'moveRight' | 'copy' | 'protect' | 'unprotect';
 
 /** One of ExSheet's own Context Menu commands (ADR-0036). */
-export type SheetContextCommand = 'insertRows' | 'deleteRows' | 'insertColumns' | 'deleteColumns' | 'formatCells';
+export type SheetContextCommand = 'insertRows' | 'deleteRows' | 'insertColumns' | 'deleteColumns' | 'hideRows' | 'unhideRows' | 'hideColumns'
+    | 'unhideColumns' | 'formatCells';
 
 /** A command of the Sheet Toolbar's default row (ADR-0100), in Excel's Home tab order. */
 export type SheetToolbarCommand =
@@ -67,7 +68,8 @@ export type SheetWordId =
     | 'saveWhileEditing' | 'opening' | 'openWhileEditing' | 'opened'
     | 'openingCancelled' | 'openingRefused' | 'openingAlreadyLanded'
     | 'openingNothingToCancel' | 'editDiscardedByOpening' | 'formatKeyWhileEditing'
-    | 'structureKeyWhileEditing.insert' | 'structureKeyWhileEditing.delete'
+    | 'structureKeyWhileEditing.insert' | 'structureKeyWhileEditing.delete' | 'hidingWhileEditing' | 'hideEveryRow' | 'hideEveryColumn'
+    | 'goToHiddenRow' | 'goToHiddenColumn'
     | 'structureKeyNeedsWholeRowsOrColumns.insert' | 'structureKeyNeedsWholeRowsOrColumns.delete'
     | 'toolbarName' | 'toolbarWhileEditing' | 'toolbar.row.home' | 'toolbar.withShortcut' | `toolbar.item.${SheetToolbarCommand}` | 'toolbar.more' | 'toolbar.automatic' | 'toolbar.noFill'
     | `toolbar.border.${SheetToolbarBorder}` | 'toolbar.moreNumberFormats' | `freeze.${SheetFreezeChoice}` | 'nothingToFreeze' | 'panesFixed' | 'sheetTabsName' | 'editSheetGone'
@@ -193,6 +195,26 @@ export class SheetWords {
     /** What was typed into the Name Box is a place past the Sheet Size, whose last cell is `edge` (ADR-0460). */
     addressPastEdge(typed: string, edge: CellAddress): string {
         return this.#say('addressPastEdge', typed, edge.toString());
+    }
+
+    /** The Name Box's or Go To's place starts on a row the Sheet hides, numbered from 1 (ADR-0731 section 4). */
+    goToHiddenRow(row: number): string {
+        return this.#say('goToHiddenRow', String(row));
+    }
+
+    /** The Name Box's or Go To's place starts on a column the Sheet hides, named by its letters (ADR-0731 section 4). */
+    goToHiddenColumn(column: string): string {
+        return this.#say('goToHiddenColumn', column);
+    }
+
+    /** Why a Hide or an Unhide changed nothing while an edit is open (ADR-0731 section 5). */
+    get hidingWhileEditing(): string {
+        return this.word('hidingWhileEditing');
+    }
+
+    /** Why Hide over every row, or every column, changed nothing: a Sheet shows at least one (ADR-0731 section 5). */
+    hideEvery(rows: boolean): string {
+        return this.word(rows ? 'hideEveryRow' : 'hideEveryColumn');
     }
 
     /** A refusal of the engine's, in its own words: the engine's refusals carry no id yet. */

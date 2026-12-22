@@ -500,6 +500,20 @@ public class ScriptSheetTests : BunitContext
         Assert.Equal([[null, 1, 0], ["Prices", 0, 0]], _sheet.Invocations["freeze"].Select(call => call.Arguments.ToArray()));
     }
 
+    [Fact] // ADR-0731 section 5: Hide and Unhide cross to the Sheet named or to the one Sheet, rows or columns, and a refusal comes back as the engine's
+    public async Task ADR0731_hide_and_unhide_cross_to_the_browsers_sheet()
+    {
+        var cut = Sheet();
+        _sheet.Setup<JsonElement>("hide", _ => true).SetResult(Parsed("""{"done":true}"""));
+        Assert.True(await cut.InvokeAsync(() => cut.Instance.HideRowsAsync(2, 3)));
+        Assert.True(await cut.InvokeAsync(() => cut.Instance.UnhideRowsAsync(0, 10, "Prices")));
+        Assert.True(await cut.InvokeAsync(() => cut.Instance.HideColumnsAsync(1, 1)));
+        Assert.True(await cut.InvokeAsync(() => cut.Instance.UnhideColumnsAsync(0, 4, "Prices")));
+        Assert.Equal(
+            [[null, true, true, 2, 3], ["Prices", true, false, 0, 10], [null, false, true, 1, 1], ["Prices", false, false, 0, 4]],
+            _sheet.Invocations["hide"].Select(call => call.Arguments.ToArray()));
+    }
+
     [Fact] // ADR-0370 section 1, ADR-0048, ADR-0331 §6: an edit crosses as SheetWire writes it, to the one Sheet or to the Sheet it names
     public async Task ADR0370_an_edit_crosses_as_SheetWire_writes_it()
     {

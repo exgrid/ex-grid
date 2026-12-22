@@ -144,7 +144,7 @@ rather than two ExSheets sharing one. The section is kept as it was written.)*
   | Inserting and deleting rows and columns | ✓ | | |
   | Pinned Columns (frozen panes, columns) | ✓ | | ExGrid has them |
   | Frozen rows | ✓ | | built since [ADR-0730](./0730-a-sheets-frozen-panes-are-document-data-shown-as-its-pinned-rows-and-columns.md) (2026-12-22): a Sheet's Frozen Panes, rows and columns, recorded in its document and its `.xlsx` and shown as Pinned Rows ([ADR-0600](./0600-pinned-rows-are-the-leading-and-trailing-rows-of-the-result.md)). *(Before: Later, "ExGrid has no pinned rows; a core change".)* |
-  | Hiding rows and columns | | ✓ | Selection and copy across hidden cells need rules of their own |
+  | Hiding rows and columns | ✓ | | built since [ADR-0731](./0731-a-sheets-hidden-rows-and-columns-are-document-data-and-the-grid-is-shown-the-rest.md) (2026-12-22): rows and columns hidden as Excel's are, recorded in the Sheet's document and its `.xlsx`, the grid shown the rest. *(Before: Later, "Selection and copy across hidden cells need rules of their own".)* |
   | Sort (rewriting cells) and AutoFilter (hiding rows) | | ✓ | ExSheet's own commands, above |
   | Find and replace | ✓ | | built since [ADR-0332](./0332-find-reaches-every-product-replace-is-a-write-asked-of-the-consumer-and-the-matches-in-view-are-marked.md) *(Before: Later; the row had not followed, corrected 2026-12-22.)* |
   | Protecting cells | ✓ | | built since [ADR-0650](./0650-a-sheet-is-protected-as-excels-is-cells-are-locked-and-a-protected-sheet-refuses-what-would-change-them.md) (2026-12-15): cells are Locked and a Sheet is protected, as in Excel, without a password. *(Before: Later, because `Editable` was per column; ADR-0520 made it ask the row.)* |

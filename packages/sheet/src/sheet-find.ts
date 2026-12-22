@@ -11,10 +11,11 @@ import {
     type SelectionRange,
 } from '@ex-grid/core';
 import { CellAddress, Sheet } from '@ex-grid/sheet-engine';
+import { SheetPlaces } from './sheet-places';
 import { shownTextOf } from './sheet-row';
 
-/** One step over `sheet`, or not found. */
-export function sheetFindStep(sheet: Sheet, request: GridFindRequest): GridFindResult {
+/** One step over `sheet`, or not found; its rows are the grid's, so a row the Sheet hides is not searched (ADR-0731). */
+export function sheetFindStep(sheet: Sheet, request: GridFindRequest, places: SheetPlaces = SheetPlaces.of(sheet)): GridFindResult {
     if (request.text === '' || request.columns.length === 0) return { found: false };
     const positions = positionsOf(request.columns);
     const columnCount = request.columns.length;
@@ -29,16 +30,17 @@ export function sheetFindStep(sheet: Sheet, request: GridFindRequest): GridFindR
     let found: GridFindResult = { found: false };
     for (const address of sheet.entryAddresses) {
         const position = positions.get(address.column);
-        if (position === undefined) continue;
-        if (request.scope !== undefined && !inScope(request.scope, address.row, position)) continue;
-        const ordinal = (address.row * columnCount) + position;
+        const row = places.gridRow(address.row);
+        if (position === undefined || row === undefined) continue;
+        if (request.scope !== undefined && !inScope(request.scope, row, position)) continue;
+        const ordinal = (row * columnCount) + position;
         // How many steps the walk takes to reach this cell: 1 for the cell after `from`, and the most, the whole
         // Sheet, for `from`'s own cell, which is considered last.
         const walked = (((request.backward ? start - ordinal : ordinal - start) % total) + total) % total;
         const distance = walked === 0 ? total : walked;
         if (distance >= best || !sheetCellMatches(sheet, address, request)) continue;
         best = distance;
-        found = { found: true, row: address.row, column: columnName(request.columns, position) };
+        found = { found: true, row, column: columnName(request.columns, position) };
     }
     return found;
 }
@@ -49,7 +51,7 @@ export function sheetFindStep(sheet: Sheet, request: GridFindRequest): GridFindR
  * order, inside the scope when there is one. Like a step it walks only the cells that hold an Entry, and the page
  * reads each one's text as it is shown now.
  */
-export function sheetFindAll(sheet: Sheet, request: GridFindAllRequest, rowSequenceVersion: number): GridFindAllPage {
+export function sheetFindAll(sheet: Sheet, request: GridFindAllRequest, rowSequenceVersion: number, places: SheetPlaces = SheetPlaces.of(sheet)): GridFindAllPage {
     const { start, count } = request;
     if (!Number.isInteger(start) || start < 0) throw new RangeError(`A Find All page starts at an entry at or after 0, not ${String(start)}.`);
     if (!Number.isInteger(count) || count < 1) throw new RangeError(`A Find All page asks for 1 entry or more, not ${String(count)}.`);
@@ -59,9 +61,10 @@ export function sheetFindAll(sheet: Sheet, request: GridFindAllRequest, rowSeque
     if (request.text !== '') {
         for (const address of sheet.entryAddresses) {
             const position = positions.get(address.column);
-            if (position === undefined) continue;
-            if (request.scope !== undefined && !inScope(request.scope, address.row, position)) continue;
-            if (sheetCellMatches(sheet, address, request)) ordinals.push((address.row * columnCount) + position);
+            const row = places.gridRow(address.row);
+            if (position === undefined || row === undefined) continue;
+            if (request.scope !== undefined && !inScope(request.scope, row, position)) continue;
+            if (sheetCellMatches(sheet, address, request)) ordinals.push((row * columnCount) + position);
         }
     }
     // By rows and across a row in the request's order, which need not be the Sheet's own order of its columns.
@@ -72,7 +75,7 @@ export function sheetFindAll(sheet: Sheet, request: GridFindAllRequest, rowSeque
         const column = columnName(request.columns, position);
         const sheetColumn = CellAddress.tryParseColumn(column);
         if (sheetColumn === undefined) throw new Error(`Internal: '${column}' names no Sheet column.`);
-        return { row, column, text: shownTextOf(sheet, new CellAddress(row, sheetColumn)) };
+        return { row, column, text: shownTextOf(sheet, new CellAddress(places.sheetRow(row), sheetColumn)) };
     });
     return findAllPage(ordinals.length, matches, rowSequenceVersion);
 }
@@ -94,7 +97,10 @@ export class SheetWorkbookMatches {
         if (pattern.text !== '') {
             sheets.forEach((sheet, index) => {
                 const found: number[] = [];
+                // A cell the Sheet hides is not listed, as a step does not stop on it (ADR-0731; asked of Excel).
+                const places = SheetPlaces.of(sheet);
                 for (const address of sheet.entryAddresses) {
+                    if (places.position(address) === undefined) continue;
                     if (sheetCellMatches(sheet, address, pattern)) found.push((address.row * Sheet.columnCount) + address.column);
                 }
                 found.sort((a, b) => a - b);
@@ -143,21 +149,26 @@ export function sheetFindStepWorkbook(sheets: readonly Sheet[], shown: Sheet, re
     if (request.text === '' || request.columns.length === 0) return undefined;
     const positions = positionsOf(request.columns);
     const columnCount = request.columns.length;
-    const total = Sheet.rowCount * columnCount;
+    const total = Sheet.rowCount * Sheet.columnCount;
     const { backward, from } = request;
     const start = from !== undefined && from.row >= 0 && from.row < Sheet.rowCount && from.column >= 0 && from.column < columnCount
-        ? (from.row * columnCount) + from.column
+        ? (from.row * Sheet.columnCount) + from.column
         : backward ? total : -1;
     const nearest = (sheet: Sheet, admit: (ordinal: number) => boolean): SheetWorkbookMatch | undefined => {
         let best = backward ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
         let found: SheetWorkbookMatch | undefined;
+        // Each Sheet's cells where its own grid shows them, so a row or a column it hides is not searched, and a match
+        // on another Sheet is placed among that Sheet's columns (ADR-0731). On the Sheet shown, the request's columns
+        // are the grid's, so a position is a grid column there.
+        const places = SheetPlaces.of(sheet);
         for (const address of sheet.entryAddresses) {
-            const position = positions.get(address.column);
-            if (position === undefined) continue;
-            const ordinal = (address.row * columnCount) + position;
+            const row = places.gridRow(address.row);
+            const column = places.gridColumn(address.column);
+            if (row === undefined || column === undefined || (sheet === shown && !positions.has(address.column))) continue;
+            const ordinal = (row * Sheet.columnCount) + column;
             if ((backward ? ordinal <= best : ordinal >= best) || !admit(ordinal) || !sheetCellMatches(sheet, address, request)) continue;
             best = ordinal;
-            found = { sheet, row: address.row, position };
+            found = { sheet, row, position: column };
         }
         return found;
     };
@@ -211,7 +222,7 @@ export interface SheetReplacePlan {
  */
 export function planSheetReplace(
     sheet: Sheet, pattern: GridFindPattern, replacement: string, positions: ReadonlyMap<number, number>,
-    scope: readonly SelectionRange[] | undefined, judge: (address: CellAddress, text: string) => string | undefined,
+    scope: readonly SelectionRange[] | undefined, judge: (address: CellAddress, text: string) => string | undefined, places: SheetPlaces = SheetPlaces.of(sheet),
 ): SheetReplacePlan {
     const writes: SheetReplaceWrite[] = [];
     const refused: SheetReplaceRefusal[] = [];
@@ -219,8 +230,10 @@ export function planSheetReplace(
     // In row-major order, as the engine gives them.
     for (const address of sheet.entryAddresses) {
         const position = positions.get(address.column);
-        if (position === undefined) continue;
-        if (scope !== undefined && !inScope(scope, address.row, position)) continue;
+        // A row the Sheet hides is not searched, so not replaced (ADR-0731).
+        const row = places.gridRow(address.row);
+        if (position === undefined || row === undefined) continue;
+        if (scope !== undefined && !inScope(scope, row, position)) continue;
         const text = replacedEntry(sheet.getEntryText(address), pattern, replacement);
         if (text === undefined) continue;
         const reason = judge(address, text);

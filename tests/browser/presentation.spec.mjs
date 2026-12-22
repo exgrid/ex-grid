@@ -718,6 +718,8 @@ const INTERNAL_CLASSES = [
     'ex-message-error',
     // The Grid Element and the rowgroup boxes it owns (ADR-0610, entered in ADR-0029).
     'ex-table', 'ex-rows',
+    // A heading beside rows or columns left out (ADR-0731, entered in ADR-0029).
+    'ex-heading-gap-before', 'ex-heading-gap-after',
 ];
 
 /** The same section's prefixes: every popover part not named above, and every part of Find. */

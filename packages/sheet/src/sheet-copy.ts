@@ -2,11 +2,12 @@
 // engine's copy of the range, written exactly as the engine gives it, or the engine's refusal in the Sheet's words;
 // and the copy it last wrote, so that a paste of exactly that copy back into the Sheet carries its Entries.
 
+import type { SheetPlaces } from './sheet-places';
 import {
     assembleCopy, invariantMarker, markAttribute, parseClipboard, type CopyPlan, type GridCopyAnswer, type GridCopyRequest,
-    type PasteFieldOrigin, type SelectionRange,
+    type PasteFieldOrigin,
 } from '@ex-grid/core';
-import { CellAddress, CellRange, type Sheet, type SheetBlock, type SheetRefusal } from '@ex-grid/sheet-engine';
+import { CellAddress, type Sheet, type SheetBlock, type SheetRefusal } from '@ex-grid/sheet-engine';
 import { defined } from './must';
 import { refusedMarkFor } from './sheet-clipboard';
 
@@ -54,20 +55,22 @@ export class SheetOwnCopy {
  *   program ignores: a paste into a Sheet that reads it is refused by name, never typed as an Error Value a Formula
  *   could catch (ADR-0047, 2026-10-12).
  */
-export function sheetCopyAnswer(sheet: Sheet, request: GridCopyRequest, refused: (refusal: SheetRefusal) => string): {
+export function sheetCopyAnswer(sheet: Sheet, request: GridCopyRequest, refused: (refusal: SheetRefusal) => string, places: SheetPlaces): {
     readonly answer: GridCopyAnswer; readonly own: SheetOwnCopy | undefined;
 } {
     const { plan } = request;
     const copies = [];
     for (const segment of plan.segments) {
-        const copy = sheet.copy(rangeOf(segment));
+        // The Sheet's range the segment covers, rows and columns hidden inside it included, as Excel copies rows hidden
+        // by hand (ADR-0731 section 4).
+        const copy = sheet.copy(places.range(segment));
         if (copy.refusal !== undefined) return { answer: { kind: 'refuse', sentence: refused(copy.refusal) }, own: undefined };
         copies.push(copy);
     }
     const [only] = copies;
     const [segment] = plan.segments;
     if (copies.length === 1 && only !== undefined && segment !== undefined && !request.withHeaders) {
-        const range = rangeOf(segment);
+        const range = places.range(segment);
         const width = range.columnCount;
         const text = defined(only.text, 'the copy\'s text');
         // The engine writes its table's cells row by row over the range.
@@ -75,22 +78,23 @@ export function sheetCopyAnswer(sheet: Sheet, request: GridCopyRequest, refused:
             i => new CellAddress(range.first.row + Math.floor(i / width), range.first.column + (i % width)));
         return { answer: { kind: 'write', text, html }, own: new SheetOwnCopy(defined(only.block, 'the copy\'s Entries'), text, html) };
     }
-    return { answer: assembled(sheet, plan, request.withHeaders), own: undefined };
+    return { answer: assembled(sheet, plan, request.withHeaders, places), own: undefined };
 }
 
 // The Values of several ranges, cell by cell, in the grid's own assembly; the cells in the order the table writes
 // them, header cells apart, so that the refused ones are marked.
-function assembled(sheet: Sheet, plan: CopyPlan, withHeaders: boolean): GridCopyAnswer {
+function assembled(sheet: Sheet, plan: CopyPlan, withHeaders: boolean, places: SheetPlaces): GridCopyAnswer {
     const written: CellAddress[] = [];
+    // The plan names the grid's cells, which show the Sheet's through its places (ADR-0731 section 3).
     const { text, html } = assembleCopy(plan, {
-        displayAt: (row, column) => copiedText(sheet, new CellAddress(row, column)),
+        displayAt: (row, column) => copiedText(sheet, places.address({ row, column })),
         rawAt: (row, column) => {
-            const address = new CellAddress(row, column);
+            const address = places.address({ row, column });
             written.push(address);
             const value = sheet.getValue(address);
             return value === undefined ? '' : value.toString();
         },
-        ...(withHeaders ? { headerAt: (column: number) => CellAddress.columnName(column) } : {}),
+        ...(withHeaders ? { headerAt: (column: number) => CellAddress.columnName(places.sheetColumn(column)) } : {}),
     });
     return { kind: 'write', text, html: markRefused(sheet, html, written.length, i => defined(written[i], 'a written cell')) };
 }
@@ -138,9 +142,3 @@ function markedInvariant(html: string): string {
     return `${engineTableOpen}${invariantMarker} ${html.slice(engineTableOpen.length)}`;
 }
 
-/** The engine's range for a range of the grid's. */
-export function rangeOf(range: SelectionRange): CellRange {
-    return new CellRange(
-        new CellAddress(range.topRow, range.leftColumn),
-        new CellAddress(range.topRow + range.rowCount - 1, range.leftColumn + range.columnCount - 1));
-}

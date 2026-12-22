@@ -612,3 +612,16 @@ class, **internal**, and two Visual Tokens.
   (`--ex-header-color`) and the outline is one pixel of the text's colour at 45%. No Wrapper maps them: the
   header's text is already mapped, and the outline follows it.
 - An error's box takes `--ex-state-error-color` for both, as before. Under forced colours it is in `LinkText`.
+
+## Added by ADR-0731
+
+A heading beside rows or columns the Consumer leaves out marks that edge
+([ADR-0731](./0731-a-sheets-hidden-rows-and-columns-are-document-data-and-the-grid-is-shown-the-rest.md), ExSheet's
+hidden rows and columns). It adds two classes, **internal**, and one Visual Token.
+
+- `ex-heading-gap-before` and `ex-heading-gap-after`: on a Row Heading the grid's `rowHeadingGaps` answers for, and
+  on a header cell whose column declares `headingGap`. The core writes them; the stylesheet draws the edge as a rule
+  twice a heading rule's width.
+- **Visual Token:** `--ex-heading-gap-color`, that rule's colour. Without a theme it is the text's colour at 55%,
+  darker than a heading rule, as Excel's double line is. No Wrapper maps it.
+

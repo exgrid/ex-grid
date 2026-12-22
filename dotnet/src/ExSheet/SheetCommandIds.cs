@@ -20,6 +20,18 @@ public static class SheetCommandIds
     /// <summary>Deletes the columns the Selection spans (ADR-0046).</summary>
     public const string DeleteColumns = "exsheet.delete-columns";
 
+    /// <summary>Hides the rows of a Selection of whole rows (ADR-0731), as <c>ExSheet.HideRowsAsync</c> does.</summary>
+    public const string HideRows = "exsheet.hide-rows";
+
+    /// <summary>Shows the rows hidden inside a Selection of whole rows (ADR-0731), as <c>ExSheet.UnhideRowsAsync</c> does.</summary>
+    public const string UnhideRows = "exsheet.unhide-rows";
+
+    /// <summary>Hides the columns of a Selection of whole columns (ADR-0731), as <c>ExSheet.HideColumnsAsync</c> does.</summary>
+    public const string HideColumns = "exsheet.hide-columns";
+
+    /// <summary>Shows the columns hidden inside a Selection of whole columns (ADR-0731), as <c>ExSheet.UnhideColumnsAsync</c> does.</summary>
+    public const string UnhideColumns = "exsheet.unhide-columns";
+
     /// <summary>Opens Format Cells over the Selection (ADR-0071), as <c>ExSheet.OpenFormatCellsAsync</c> does.</summary>
     public const string FormatCells = "exsheet.format-cells";
 
@@ -50,6 +62,10 @@ public static class SheetCommandIds
         DeleteRows => "Delete rows",
         InsertColumns => "Insert columns to the left",
         DeleteColumns => "Delete columns",
+        HideRows => "Hide rows",
+        UnhideRows => "Unhide rows",
+        HideColumns => "Hide columns",
+        UnhideColumns => "Unhide columns",
         FormatCells => "Format Cells…",
         SummaryRefused => SheetWords.SummaryRefusedEnglish,
         _ => SheetFindLabelIds.EnglishFor(id) ?? SheetWords.RefusalWords(id),

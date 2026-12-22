@@ -874,6 +874,7 @@ export interface GridColumn<Row> extends QueryColumn<Row> {
     readonly filterUi?: FilterUi;
     readonly header?: string;
     readonly headerAlign?: CellAlign;
+    readonly headingGap?: HeadingGap;
     readonly mark?: boolean;
     readonly template?: GridTemplate<Row>;
     readonly tone?: (value: unknown) => CellTone;
@@ -1439,6 +1440,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly rangeRequestMargin?: number;
     readonly referencesIn?: (text: string) => readonly GridEditorReference[] | undefined;
     readonly referenceText?: (range: SelectionRange) => string;
+    readonly rowHeadingGaps?: (row: number) => HeadingGap | undefined;
     readonly rowHeadings?: (row: number) => string;
     readonly rowHeadingWidth?: number;
     readonly rowHeight?: number;
@@ -1968,6 +1970,9 @@ export interface HeaderOptions {
     readonly menuButton: boolean;
     readonly sortable: boolean;
 }
+
+// @public
+export type HeadingGap = 'before' | 'after' | 'both';
 
 // @public
 export interface HiddenMark {

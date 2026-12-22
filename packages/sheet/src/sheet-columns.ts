@@ -7,6 +7,7 @@ import type { CellAlign, CellAppearance, CellTextMeasure, ColumnType, GridColumn
 import { CellAddress, Sheet, type CellRange } from '@ex-grid/sheet-engine';
 import { charactersIn, type FormulaUnreadableWords, type SheetCellText, type SheetRow } from './sheet-row';
 import { elementAt } from './must';
+import { SheetPlaces } from './sheet-places';
 
 /** The narrowest a drag makes a column, as the grid's own default is, unless the Sheet's is narrower. */
 const defaultMinWidthPx = 40;
@@ -25,6 +26,8 @@ export function charactersOfColumn(columnWidthPx: number, metrics: CellTextMeasu
 
 // Each column's index, recorded as the column is made, so a cell's declarations never parse its name again.
 const indices = new WeakMap<GridColumn<SheetRow>, number>();
+// A column beside hidden columns as its heading marks them (ADR-0731), by the column it marks.
+const gappedColumns = new WeakMap<GridColumn<SheetRow>, GridColumn<SheetRow>>();
 
 /** The column's index on the Sheet from its name. */
 export function indexOf(column: GridColumn<SheetRow>): number {
@@ -75,7 +78,10 @@ export class SheetColumns {
     readonly #defaultWidthPx: number;
     // Each column's object at its width: kept while the width holds, replaced when it moves.
     readonly #byIndex = new Map<number, GridColumn<SheetRow>>();
+    // Every column of the Sheet, hidden or not, by its index; and those the grid is shown (ADR-0731 section 3).
     #columns: readonly GridColumn<SheetRow>[] = [];
+    #shown: readonly GridColumn<SheetRow>[] = [];
+    #places: SheetPlaces | undefined;
     #sheet: Sheet | undefined;
     // Whether the Sheet read last was protected then: its columns that hold a Locked cell ask the row (ADR-0650).
     #protected = false;
@@ -91,21 +97,26 @@ export class SheetColumns {
     /** The metrics the columns are sized by. */
     get metrics(): CellTextMeasure { return this.#metrics; }
 
-    /** The columns as the Sheet now records their widths. */
-    get all(): readonly GridColumn<SheetRow>[] { return this.#columns; }
+    /** The columns the grid is shown, those the Sheet does not hide, as the Sheet now records their widths. */
+    get all(): readonly GridColumn<SheetRow>[] { return this.#shown; }
 
     /** Reads every column's width from `sheet`, or only `changed` where it is the Sheet read last; answers
      * whether any column changed. */
     read(sheet: Sheet, changed?: readonly number[]): boolean {
         // `A` to `XFD`, or as many as the Sheet Size holds (ADR-0460).
         const count = sheet.workbook.size.columns;
+        const places = SheetPlaces.of(sheet);
         // A Protected Sheet's formats do not change (ADR-0650 section 4), so which columns ask is read when the Sheet
-        // or its protection is, and holds until then.
-        if (sheet !== this.#sheet || changed === undefined || this.#columns.length !== count || sheet.isProtected !== this.#protected) {
+        // or its protection is, and holds until then. Columns hidden or shown are read again whole: their neighbours'
+        // headings mark them (ADR-0731).
+        if (sheet !== this.#sheet || changed === undefined || this.#columns.length !== count || sheet.isProtected !== this.#protected
+            || this.#places === undefined || !this.#places.hiddenColumns.equals(places.hiddenColumns)) {
             this.#sheet = sheet;
             this.#protected = sheet.isProtected;
+            this.#places = places;
             const unlocked = sheet.isProtected ? sheet.unlockedColumns() : undefined;
             this.#columns = Array.from({ length: count }, (_, index) => this.#column(index, this.#widthPx(sheet, index), unlocked?.has(index) === false));
+            this.#shown = this.#shownOf(places);
             return true;
         }
         const columns = [...this.#columns];
@@ -118,8 +129,37 @@ export class SheetColumns {
                 moved = true;
             }
         }
-        if (moved) this.#columns = columns;
+        if (moved) {
+            this.#columns = columns;
+            this.#shown = this.#shownOf(places);
+        }
         return moved;
+    }
+
+    // The columns the grid is shown: every one where nothing is hidden, else those not hidden, each beside a hidden run
+    // wearing its mark (ADR-0731 section 3).
+    #shownOf(places: SheetPlaces): readonly GridColumn<SheetRow>[] {
+        if (places.hiddenColumns.isEmpty) return this.#columns;
+        const shown: GridColumn<SheetRow>[] = [];
+        this.#columns.forEach((column, index) => {
+            if (places.hiddenColumns.has(index)) return;
+            const gap = places.columnGap(index);
+            if (gap === undefined) {
+                shown.push(column);
+                return;
+            }
+            // Kept while the column and its gap hold, so an update hands the grid the same column (ADR-0003).
+            const kept = gappedColumns.get(column);
+            if (kept?.headingGap === gap) {
+                shown.push(kept);
+                return;
+            }
+            const gapped: GridColumn<SheetRow> = Object.freeze({ ...column, headingGap: gap });
+            indices.set(gapped, index);
+            gappedColumns.set(column, gapped);
+            shown.push(gapped);
+        });
+        return shown;
     }
 
     /** The column's width in pixels as last read. */

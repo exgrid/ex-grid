@@ -22,13 +22,14 @@ import {
 import { elementAt, unreachable } from './must';
 import { browserTimeZone, checkTimeZone, dayOf, momentIn, sameDay, untilTheDayIsReadAgainMs, untilTheMinuteTurnsMs } from './sheet-moment';
 import { exactNumberFor, isTooNarrowToShow, refusedIn, typedFor } from './sheet-clipboard';
-import { rangeOf, sheetCopyAnswer, type SheetOwnCopy } from './sheet-copy';
+import { sheetCopyAnswer, type SheetOwnCopy } from './sheet-copy';
 import { appearanceLookup, charactersOfColumn, SheetColumns, sheetCellPaint } from './sheet-columns';
 import { SheetHistory, type SheetOperationStepped } from './sheet-history';
 import { SheetRow, shownTextOf } from './sheet-row';
 import { planSheetReplace, planWorkbookReplace, positionsOf, sheetCellMatches, sheetFindStep, sheetFindStepWorkbook, SheetWorkbookMatches } from './sheet-find';
 import { sheetFindPanelSlot, type SheetFindWithin } from './sheet-find-panel';
 import { SheetSource } from './sheet-source';
+import { SheetPlaces } from './sheet-places';
 import { readNameBoxPlace } from './name-box-text';
 import { SheetEdges } from './sheet-edges';
 import { SheetWords, type SheetLabel, type SheetTabCommand, type SheetToolbarBorder, type SheetToolbarCommand } from './sheet-words';
@@ -46,6 +47,7 @@ import { sheetTabKeys, sheetTabStepOf } from './sheet-tab-keys';
 import { sheetFormatChangeFor, sheetFormatKeyOf, sheetFormatKeysDeclared, type SheetFormatKey } from './sheet-format-keys';
 import { sheetContextCommands, sheetCommandWord } from './sheet-context-commands';
 import { sheetStructureEditFor, sheetStructureKeyOf, sheetStructureKeysDeclared, type SheetStructureKey } from './sheet-structure-keys';
+import { sheetHidingKeyOf, sheetHidingKeysDeclared, type SheetHidingKey } from './sheet-hiding-keys';
 import { widensAsAHomeTabButtonDoes, widensAsAKeyDoes, widensAsFormatCellsOkDoes } from './sheet-widening';
 import { FormatCellsDraft } from './format-cells-draft';
 import { formatCellsOffer, isDisabledCategory, type FormatCellsTab, type NumberFormatCategory } from './format-cells-offer';
@@ -422,6 +424,25 @@ export interface SheetHandle {
      */
     freezePanes(rows: number, columns: number, sheet?: string): boolean;
     /**
+     * Hides `count` rows from `start` (0-based) on a Sheet (CONTEXT.md, Hidden Rows and Columns; ADR-0731), as Excel's
+     * Hide on the Row Heading does: rows hidden already among them stay hidden. The Sheet named, or with no name the
+     * only Sheet of the Workbook; with several it is refused, as `do` is (ADR-0331 section 6). It is no step on the undo
+     * stack, which is left as it is. On the Sheet shown the grid shows the rows that are left, with the Selection mapped
+     * to them. Raises `onWorkbookChanged`. Answers whether it changed anything.
+     *
+     * @throws RangeError No Sheet of the Workbook is named `sheet`, the rows are not a run of the Sheet's, or they would
+     * leave none of its rows shown; nothing changed.
+     * @throws SheetRefusedError An edit is open, the Workbook holds several Sheets and none is named, or the Sheet is
+     * protected (`sheetProtected`, ADR-0650); nothing changed.
+     */
+    hideRows(start: number, count: number, sheet?: string): boolean;
+    /** Shows the rows hidden among `count` rows from `start` on a Sheet (ADR-0731): Excel's Unhide; as `hideRows`. */
+    unhideRows(start: number, count: number, sheet?: string): boolean;
+    /** Hides `count` columns from `start` (0-based) on a Sheet (ADR-0731); as `hideRows`. */
+    hideColumns(start: number, count: number, sheet?: string): boolean;
+    /** Shows the columns hidden among `count` columns from `start` on a Sheet (ADR-0731); as `unhideRows`. */
+    unhideColumns(start: number, count: number, sheet?: string): boolean;
+    /**
      * A Consumer command: does `edit` as one operation on the user's undo stack (ADR-0048), and raises
      * `onWorkbookChanged`. It names no Sheet, so it is taken only while the Workbook holds one; with several it is
      * refused, and the Sheet is named with the other form (ADR-0331 §6). It does the edit exactly as it is written, and
@@ -651,6 +672,10 @@ export function createSheet(element: HTMLElement, options: SheetOptions = {}): S
         protectSheet: (sheet?: string) => view.protectSheet(sheet),
         unprotectSheet: (sheet?: string) => view.unprotectSheet(sheet),
         freezePanes: (rows: number, columns: number, sheet?: string) => view.freezePanes(rows, columns, sheet),
+        hideRows: (start: number, count: number, sheet?: string) => view.hideByCode(true, true, start, count, sheet),
+        unhideRows: (start: number, count: number, sheet?: string) => view.hideByCode(true, false, start, count, sheet),
+        hideColumns: (start: number, count: number, sheet?: string) => view.hideByCode(false, true, start, count, sheet),
+        unhideColumns: (start: number, count: number, sheet?: string) => view.hideByCode(false, false, start, count, sheet),
         setCellFormat: (change: CellFormatChange) => view.setCellFormat(change),
         setCellFormatFromFocus: (changeOf: (focus: CellFormat) => CellFormatChange) => view.setCellFormatFromFocus(changeOf),
         readFocusFormat: () => view.readFocusFormat(),
@@ -688,6 +713,10 @@ class SheetView {
     #workbook: Workbook;
     #document: SheetDocument | WorkbookDocument | undefined;
     readonly #source: SheetSource;
+    // The Name Box's label for the Focus: the Sheet's address of the cell the grid shows there (ADR-0731 section 3).
+    readonly #nameBoxLabel = (focus: CellPosition): string => this.#source.places.address(focus).toString();
+    // The Sheet's range a grid rectangle covers, through the rows and columns the grid shows (ADR-0731 section 3).
+    readonly #rangeOf = (range: SelectionRange): CellRange => this.#source.places.range(range);
     #columns: SheetColumns;
     // The Cell Metrics the columns are measured with: compared with the next, so a face that loads measures them again
     // only where its widths moved.
@@ -1010,6 +1039,90 @@ class SheetView {
         return this.#freeze(target, rows, columns);
     }
 
+    hideByCode(rows: boolean, hide: boolean, start: number, count: number, sheet?: string): boolean {
+        this.#alive();
+        if (sheet !== undefined && typeof sheet !== 'string') throw new TypeError('A Sheet is named by its name.');
+        if (sheet === undefined) this.#refuseUnnamedSheet();
+        const target = sheet === undefined ? this.#source.sheet : this.#named(sheet);
+        this.#refuseWhileEditing();
+        return this.#hide(target, rows, hide, [{ first: start, count }]);
+    }
+
+    // The user's Hide or Unhide over the Sheet's `ranges`, from the Context Menu or a key (ADR-0731 section 5): refused
+    // while an edit is open, over a Protected Sheet, and where it would hide every row or column, the notice saying why.
+    #hideByUser(rows: boolean, hide: boolean, ranges: readonly CellRange[]): void {
+        if (this.#editing) {
+            this.#tell(this.#words.hidingWhileEditing);
+            return;
+        }
+        if (this.#refusedByProtection()) return;
+        const sheet = this.#source.sheet;
+        const runs = mergedRuns(ranges.map(range => (rows
+            ? { first: range.first.row, count: range.rowCount } : { first: range.first.column, count: range.columnCount })));
+        if (hide) {
+            const hidden = rows ? sheet.hiddenRows : sheet.hiddenColumns;
+            const shown = rows ? this.#source.places.rowCount : this.#source.places.columnCount;
+            const hiding = runs.reduce((sum, run) => sum + run.count - (hidden.hiddenBefore(run.first + run.count) - hidden.hiddenBefore(run.first)), 0);
+            if (hiding >= shown) {
+                this.#tell(this.#words.hideEvery(rows));
+                return;
+            }
+        }
+        this.#hide(sheet, rows, hide, runs);
+    }
+
+    // A hiding key over the Selection (ADR-0731 section 5): the rows or the columns every range spans.
+    #hidingKey(kind: SheetHidingKey): void {
+        if (this.#editing) {
+            this.#tell(this.#words.hidingWhileEditing);
+            return;
+        }
+        const selection = this.#grid?.readView().selection;
+        if (selection === undefined || selection.isEmpty) return;
+        this.#hideByUser(kind !== 'hideColumns', kind !== 'unhideRows', selection.ranges.map(this.#rangeOf));
+    }
+
+    // Rows or columns of `sheet` hidden or shown, run by run (ADR-0731 sections 1 and 3): no step, and the undo stack
+    // stays as it is. On the Sheet shown the grid is shown the new mapping under a new Row Sequence Version, scrolled
+    // where it was, and the Selection is mapped through it; another Sheet's view, read under the mapping it had, is
+    // dropped, so it opens on A1. The document is raised. Answers whether anything changed.
+    #hide(sheet: Sheet, rows: boolean, hide: boolean, runs: readonly { readonly first: number; readonly count: number }[]): boolean {
+        const before = rows ? sheet.hiddenRows : sheet.hiddenColumns;
+        const shown = sheet === this.#source.sheet;
+        const view = shown ? this.#grid?.readView() : undefined;
+        const places = this.#source.places;
+        const changes = runs.map(({ first, count }) => {
+            if (rows) return hide ? this.#workbook.hideRows(sheet.name, first, count) : this.#workbook.unhideRows(sheet.name, first, count);
+            return hide ? this.#workbook.hideColumns(sheet.name, first, count) : this.#workbook.unhideColumns(sheet.name, first, count);
+        });
+        if ((rows ? sheet.hiddenRows : sheet.hiddenColumns).equals(before)) return false;
+        if (!shown) {
+            this.#views.delete(sheet);
+            this.#changed(changes);
+            return true;
+        }
+        this.#dropWorkbookFindAll();
+        this.#endFormatCells();
+        this.#endChoices();
+        this.#clearNotice();
+        this.#resizing = undefined;
+        this.#edges = undefined;
+        this.#columns.read(sheet);
+        this.#source.show(sheet);
+        const grid = this.#grid;
+        if (grid !== undefined && view !== undefined) {
+            const version = this.#source.snapshot().rowSequenceVersion;
+            grid.showViewWith(view, version);
+            const placed = mappedSelection(view.selection, places, this.#source.places);
+            grid.placeSelection(placed.ranges, placed.focus, version);
+        }
+        grid?.update(this.#gridOptions());
+        grid?.refreshSummary();
+        this.#paintFrame();
+        this.#raiseDocument();
+        return true;
+    }
+
     // Frozen Panes set on `sheet` (ADR-0730 sections 1 and 3): no step, and the undo stack stays as it is. On the Sheet
     // shown the grid takes them at once, unless the Consumer's counts fix them; the toolbar's menu says Unfreeze Panes
     // or Freeze Panes, and the document is raised. Answers whether anything changed.
@@ -1030,8 +1143,9 @@ class SheetView {
     #panes(): { readonly rows: number; readonly columns: number } {
         const { pinnedRowCount, pinnedColumnCount } = this.#options;
         if (this.#panesFixed) return { rows: pinnedRowCount ?? 0, columns: pinnedColumnCount ?? 0 }; // oxlint-disable-line ex-grid/no-stand-in-default -- an axis the Consumer leaves out of its panes pins nothing (ADR-0730 section 3)
-        const sheet = this.#source.sheet;
-        return { rows: sheet.frozenRows, columns: sheet.frozenColumns };
+        // Frozen Panes are counted in the Sheet's rows and columns; the grid pins those of them it shows (ADR-0731 section 6).
+        const { sheet, places } = this.#source;
+        return { rows: places.shownRowsOf(sheet.frozenRows), columns: places.shownColumnsOf(sheet.frozenColumns) };
     }
 
     // Whether the Consumer's counts fix the panes (ADR-0730 section 3).
@@ -1063,7 +1177,7 @@ class SheetView {
         // The Selection as the grid holds it now, which a Selection notice still on its way may not have said yet.
         const selection = this.#grid?.readView().selection;
         if (selection === undefined || selection.isEmpty) return false;
-        const cells = selection.ranges.map(rangeOf);
+        const cells = selection.ranges.map(this.#rangeOf);
         this.#perform(SheetEdit.setCellFormat(cells, change), undefined, widensAsAKeyDoes(change) ? cells : undefined);
         return true;
     }
@@ -1084,7 +1198,7 @@ class SheetView {
         const focus = selection?.focus;
         if (selection === undefined || focus === undefined) return undefined;
         const sheet = this.#source.sheet;
-        const reading: FocusFormatReading = Object.freeze({ format: sheet.getCellFormat(new CellAddress(focus.row, focus.column)) });
+        const reading: FocusFormatReading = Object.freeze({ format: sheet.getCellFormat(this.#source.places.address(focus)) });
         this.#readings.set(reading, { sheet, selection });
         return reading;
     }
@@ -1107,10 +1221,10 @@ class SheetView {
         if (selection === undefined || focus === undefined || this.#source.sheet !== against.sheet || !selection.equals(against.selection)) {
             this.#refuseAndTell('selectionMoved', this.#words.selectionMoved);
         }
-        if (!against.sheet.getCellFormat(new CellAddress(focus.row, focus.column)).equals(reading.format)) {
+        if (!against.sheet.getCellFormat(this.#source.places.address(focus)).equals(reading.format)) {
             this.#refuseAndTell('focusFormatChanged', this.#words.focusFormatChanged);
         }
-        const cells = selection.ranges.map(rangeOf);
+        const cells = selection.ranges.map(this.#rangeOf);
         this.#perform(SheetEdit.setCellFormat(cells, change), undefined, widensAsAHomeTabButtonDoes(change) ? cells : undefined);
         return true;
     }
@@ -1468,10 +1582,12 @@ class SheetView {
             headerClickSelects: true,
             // The Sheet's Frozen Panes, or the Consumer's counts (ADR-0730 section 3).
             ...this.#pinnedCounts(),
-            ...(this.#options.showRowHeadings === false ? {} : { rowHeadings: rowLabel }),
+            // The Sheet's row numbers, which skip where rows are hidden, and the edges hidden rows lie beside (ADR-0731).
+            ...(this.#options.showRowHeadings === false ? {} : this.#source.places.hiddenRows.isEmpty
+                ? { rowHeadings: rowLabel } : { rowHeadings: this.#source.places.rowLabel, rowHeadingGaps: this.#source.places.rowGap }),
             hideHeader: this.#options.showColumnHeadings === false,
             showFormulaBar: this.#options.showFormulaBar !== false,
-            nameBoxLabel,
+            nameBoxLabel: this.#nameBoxLabel,
             nameBoxSizeLabel,
             onNameBoxEntered: this.#onNameBoxEntered,
             dataEdge: this.#dataEdge,
@@ -1597,7 +1713,7 @@ class SheetView {
     // refused in the engine's words (ADR-0049). The Entries of a one-range copy are kept, so that a paste of exactly
     // this block back into the Sheet carries them.
     readonly #copyAnswer = (request: GridCopyRequest): GridCopyAnswer => {
-        const { answer, own } = sheetCopyAnswer(this.#source.sheet, request, refusal => this.#refusalWords(refusal));
+        const { answer, own } = sheetCopyAnswer(this.#source.sheet, request, refusal => this.#refusalWords(refusal), this.#source.places);
         if (answer.kind === 'refuse') {
             // The clipboard still holds the last copy, so the Entries kept for it still stand.
             this.#copyRefusal = answer.sentence;
@@ -1618,23 +1734,23 @@ class SheetView {
         // Ctrl+D and Ctrl+R (ADR-0035): the range the grid read, its Entries copied with relative References
         // shifted, never a series (ADR-0050 item 5).
         if (intent.fillSource !== undefined) {
-            const target = rangeOf(firstTarget(intent));
+            const target = this.#rangeOf(firstTarget(intent));
             const direction: FillDirection = firstTarget(intent).topRow > intent.fillSource.topRow + intent.fillSource.rowCount - 1 ? 'down' : 'right';
-            this.#performChecked(intent, SheetEdit.fillCopy(rangeOf(intent.fillSource), target, direction));
+            this.#performChecked(intent, SheetEdit.fillCopy(this.#rangeOf(intent.fillSource), target, direction));
             return;
         }
         // Ctrl+Enter (ADR-0050 item 5): text typed into every cell of the Selection, read as entered in the cell
         // the grid names, a Formula's relative References shifted by each cell's offset.
         if (intent.enteredAt !== undefined) {
             const at = intent.enteredAt;
-            this.#performRefusing(intent, () => SheetEdit.enterInto(intent.plan.targets.map(rangeOf), new CellAddress(at.row, at.column), intent.valueFor(at)));
+            this.#performRefusing(intent, () => SheetEdit.enterInto(intent.plan.targets.map(this.#rangeOf), this.#source.places.address(at), intent.valueFor(at)));
             return;
         }
         // This Sheet's own copy pasted back (ADR-0048): its Entries, formats and alignment, relative References
         // shifted by the distance pasted, over each target range the grid approved, as one step on the undo stack.
         const own = this.#ownCopy;
         if (own?.isPastedAs(intent.values, intent.origins) === true) {
-            this.#performRefusing(intent, () => SheetEdit.paste(own.block, intent.plan.targets.map(rangeOf)), intent.plan.targets.map(rangeOf));
+            this.#performRefusing(intent, () => SheetEdit.paste(own.block, intent.plan.targets.map(this.#pasteRangeOf)), intent.plan.targets.map(this.#pasteRangeOf));
             return;
         }
         // A Sheet's copy holding a refused cell, marked in its table: refused whole, rather than turn the refusal into
@@ -1653,7 +1769,7 @@ class SheetView {
                     const at = { row, column };
                     const field = intent.valueFor(at);
                     const origin = intent.originFor(at);
-                    const address = new CellAddress(row, column);
+                    const address = this.#pasteAddressOf(range, at);
                     const number = exactNumberFor(field, origin);
                     if (number !== undefined) {
                         exact.push([address, Entry.fromValue(Value.fromNumber(number))]);
@@ -1676,8 +1792,23 @@ class SheetView {
         }
         // The typed fields and the exact numbers are one engine edit: one step on the undo stack (ADR-0048). Its
         // undo selects the ranges pasted over (ADR-0331 §3).
-        this.#performRefusing(intent, () => SheetEdit.pasteFields(typed, exact), intent.plan.targets.map(rangeOf));
+        this.#performRefusing(intent, () => SheetEdit.pasteFields(typed, exact), intent.plan.targets.map(this.#pasteRangeOf));
     };
+
+    // A paste's target on the Sheet (ADR-0731 section 4): the cells from the Sheet cell of the target's top-left, as many
+    // rows and columns as the grid's target holds, so a block is written over rows and columns hidden inside it, as
+    // Excel's paste writes over rows hidden by hand.
+    readonly #pasteRangeOf = (range: SelectionRange): CellRange => {
+        const first = this.#source.places.address({ row: range.topRow, column: range.leftColumn });
+        return new CellRange(first, new CellAddress(first.row + range.rowCount - 1, first.column + range.columnCount - 1));
+    };
+
+    // The Sheet cell a field pasted at the grid's `at` inside `range` is written to: as far from the target's first Sheet
+    // cell as `at` is from the grid's, as `#pasteRangeOf` lays the target.
+    #pasteAddressOf(range: SelectionRange, at: CellPosition): CellAddress {
+        const first = this.#source.places.address({ row: range.topRow, column: range.leftColumn });
+        return new CellAddress(first.row + at.row - range.topRow, first.column + at.column - range.leftColumn);
+    }
 
     // A Fill Intent (ADR-0050, item 5), filled as Excel fills by the engine: copies with relative References shifted,
     // a linear series from two or more numbers, dates by day, as one step on the undo stack. Any other pattern is
@@ -1688,7 +1819,7 @@ class SheetView {
             intent.refuse();
             return;
         }
-        this.#performChecked(intent, SheetEdit.fill(rangeOf(intent.source), rangeOf(intent.target), intent.direction));
+        this.#performChecked(intent, SheetEdit.fill(this.#rangeOf(intent.source), this.#rangeOf(intent.target), intent.direction));
     };
 
     readonly #onClear = (intent: GridClearIntent): void => {
@@ -1698,7 +1829,7 @@ class SheetView {
         // are written, so a Delete over whole columns costs what they hold, not a million cells each (ADR-0054);
         // formats stay, as Excel's Delete leaves them. A Delete that would clear nothing is no step.
         const sheet = this.#source.sheet;
-        const ranges = intent.targets.map(rangeOf);
+        const ranges = intent.targets.map(this.#rangeOf);
         const edit = SheetEdit.clear(ranges);
         const refusal = this.#workbook.check(sheet.name, edit);
         if (refusal !== undefined) {
@@ -1728,12 +1859,14 @@ class SheetView {
         if (request.rowSequenceVersion !== version) return replacedCells(0, version);
         const sheet = this.#source.sheet;
         const positions = positionsOf(request.columns);
+        const places = this.#source.places;
         const plan = planSheetReplace(sheet, request, request.replacement, positions, request.scope, (address, text) => {
             const verdict = new SheetRow(sheet, address.row).judge(text, error => this.#words.formulaUnreadable(error));
             return verdict.kind === 'reject' ? verdict.message : undefined;
-        });
+        }, places);
+        // A refused cell is named where the grid shows it: the plan walks only the rows it shows (ADR-0731).
         const cellAt = (address: CellAddress, position: number, message: string): { readonly row: number; readonly column: string; readonly message: string } =>
-            ({ row: address.row, column: request.columns[position] ?? unreachableColumn(position), message });
+            ({ row: places.gridRow(address.row) ?? unreachableRow(address.row), column: request.columns[position] ?? unreachableColumn(position), message });
         if (plan.refused.length > 0) return refusedCells(plan.refused.map(cell => cellAt(cell.address, cell.position, cell.reason)), version);
         if (plan.writes.length === 0) return replacedCells(0, version);
         const written = plan.writes.map(write => new CellRange(write.address));
@@ -1768,7 +1901,8 @@ class SheetView {
         } else {
             this.#history.record([step], sheet);
             // The whole columns the grid resizes with this one, from the Selection it chose them by (FN-12c).
-            const resized = this.#selection === undefined ? [] : this.#selection.wholeColumns(this.#extent);
+            const places = this.#source.places;
+            const resized = this.#selection === undefined ? [] : this.#selection.wholeColumns(this.#extent).map(c => places.sheetColumn(c));
             this.#resizing = resized.includes(column) && resized.length > 1 ? { first: step, pending: new Set(resized.filter(c => c !== column)) } : undefined;
         }
         this.#changed([step.change]);
@@ -1789,6 +1923,14 @@ class SheetView {
             this.#tell(this.#words.addressPastEdge(typed.trim(), this.#workbook.size.lastCell));
             return;
         }
+        // A place whose first cell the Sheet hides is refused, and said: Excel would put the Focus there unseen, where
+        // typing changes a cell nobody sees (ADR-0731 section 4).
+        const hidden = sheet.hiddenRows.has(range.first.row) ? this.#words.goToHiddenRow(range.first.row + 1)
+            : sheet.hiddenColumns.has(range.first.column) ? this.#words.goToHiddenColumn(CellAddress.columnName(range.first.column)) : undefined;
+        if (hidden !== undefined) {
+            this.#tell(hidden);
+            return;
+        }
         this.#clearNotice();
         if (sheet !== this.#source.sheet) {
             this.#showSheet(sheet);
@@ -1797,25 +1939,30 @@ class SheetView {
         this.#select(range);
     };
 
-    // The grid's extent: the Sheet Size's rows and columns (ADR-0460).
+    // The grid's extent: the Sheet Size's rows and columns (ADR-0460), less those the Sheet hides (ADR-0731).
     get #extent(): { readonly rowCount: number; readonly columnCount: number } {
-        const { rows, columns } = this.#workbook.size;
-        return { rowCount: rows, columnCount: columns };
+        const { rowCount, columnCount } = this.#source.places;
+        return { rowCount, columnCount };
     }
 
     readonly #dataEdge = (from: CellPosition, direction: GridDirection): CellPosition => {
         const sheet = this.#source.sheet;
         this.#edges ??= SheetEdges.of(sheet);
-        const at = this.#edges.find(new CellAddress(from.row, from.column), direction, this.#workbook.size);
-        return { row: at.row, column: at.column };
+        // Read over the Sheet, then shown where the grid shows it: an edge on a hidden row or column is taken back to
+        // the nearest shown one before it in the direction moved, as the arrows move over shown cells (ADR-0731
+        // section 4; Ctrl+arrow beside a hidden run is asked of Excel).
+        const places = this.#source.places;
+        const at = this.#edges.find(places.address(from), direction, this.#workbook.size);
+        return shownEdgeOf(places, at, from, direction);
     };
 
-    // Places the Selection on `range`, its Focus on the first cell, against the rows shown now (ADR-0050, item 4).
-    #select(range: CellRange): void {
-        const first = range.first;
-        this.#grid?.placeSelection(
-            { topRow: first.row, leftColumn: first.column, rowCount: range.rowCount, columnCount: range.columnCount },
-            { row: first.row, column: first.column }, this.#source.snapshot().rowSequenceVersion);
+    // Places the Selection on `range`, its Focus on its first shown cell, against the rows shown now (ADR-0050, item 4);
+    // a range the grid shows no cell of places nothing, and answers false (ADR-0731 section 3).
+    #select(range: CellRange): boolean {
+        const shown = this.#source.places.selection(range);
+        if (shown === undefined) return false;
+        this.#grid?.placeSelection(shown, { row: shown.topRow, column: shown.leftColumn }, this.#source.snapshot().rowSequenceVersion);
+        return true;
     }
 
     readonly #onSelectionChanged = (selection: GridSelection): void => {
@@ -1863,7 +2010,7 @@ class SheetView {
                 return;
             }
             case 'commit':
-                this.#tell(this.#words.commitRefused(new CellAddress(refusal.cell.row, refusal.cell.column).toString(), refusal.reason), { saidByGrid: true });
+                this.#tell(this.#words.commitRefused(this.#source.places.address(refusal.cell).toString(), refusal.reason), { saidByGrid: true });
                 return;
             case 'placement': this.#tell(this.#words.placementRefused(refusal.reason), { saidByGrid: true }); return;
             // The find panel says its own outcomes (ADR-0332 §5); a Sheet has no Action Column (ADR-0037), no Mark
@@ -1885,7 +2032,7 @@ class SheetView {
         const sheet = this.#source.sheet;
         if (!sheet.isProtected || (reason !== 'targetCellNotEditable' && reason !== 'tooLarge' && reason !== 'targetRowsUnavailable')) return undefined;
         const selection = this.#grid?.readView().selection;
-        const locked = selection === undefined ? undefined : sheet.lockedRefusal(selection.ranges.map(rangeOf));
+        const locked = selection === undefined ? undefined : sheet.lockedRefusal(selection.ranges.map(this.#rangeOf));
         if (locked !== undefined) return this.#refusalWords(locked);
         return reason === 'targetCellNotEditable' ? this.#words.writeCoversLocked(sheet.name) : undefined;
     }
@@ -1894,7 +2041,7 @@ class SheetView {
     // and the Sheet says why, as Excel does at the first key.
     readonly #onEditNotOpened = (cell: CellPosition): void => {
         const sheet = this.#source.sheet;
-        if (sheet.isProtected) this.#tell(this.#words.cellLocked(new CellAddress(cell.row, cell.column), sheet.name), { outlivesMove: false });
+        if (sheet.isProtected) this.#tell(this.#words.cellLocked(this.#source.places.address(cell), sheet.name), { outlivesMove: false });
     };
 
     // The grid tells only a change, so each call is one the Consumer hears. An edit the destroyed grid discards is not
@@ -1914,14 +2061,14 @@ class SheetView {
     #referencesIn = this.#referencesOnSheetShown();
 
     #referencesOnSheetShown(): (text: string) => readonly GridEditorReference[] {
-        return text => sheetReferences(this.#source.sheet, text, this.#editHome);
+        return text => sheetReferences(this.#source.sheet, text, this.#editHome, this.#source.places);
     }
 
     // The Reference Point writes: bare on the Sheet the Formula is typed on, named with its Sheet on another (ADR-0331 §5).
-    readonly #referenceText = (range: SelectionRange): string => sheetReferenceTextOn(range, this.#source.sheet, this.#editHome);
+    readonly #referenceText = (range: SelectionRange): string => sheetReferenceTextOn(this.#rangeOf(range), this.#source.sheet, this.#editHome);
 
     // A dragged Reference rewritten to name other cells of the Sheet shown, written as it was (ADR-0480).
-    readonly #moveReference = (reference: string, range: SelectionRange): string => sheetMoveReference(this.#source.sheet, reference, range);
+    readonly #moveReference = (reference: string, range: SelectionRange): string => sheetMoveReference(this.#source.sheet, reference, this.#rangeOf(range));
 
     // The Sheet the open edit was opened on, once another Sheet has been shown while it is typed (ADR-0331 §5): its
     // Formula is committed there, and the edit's end shows it again.
@@ -2005,7 +2152,7 @@ class SheetView {
     };
 
     readonly #onOverwriteNotice = (notice: GridOverwriteNotice): void => {
-        const address = new CellAddress(notice.cell.row, notice.cell.column).toString();
+        const address = this.#source.places.address(notice.cell).toString();
         this.#tell(this.#words.overwritten(address, notice.seenText, notice.replacedText), { outlivesMove: true });
     };
 
@@ -2146,7 +2293,7 @@ class SheetView {
     // included, and says why.
     #toolbarRows(): SheetToolbarPaint['rows'] {
         const focus = this.#grid?.readView().selection.focus;
-        const format = focus === undefined ? undefined : this.#source.sheet.getCellFormat(new CellAddress(focus.row, focus.column));
+        const format = focus === undefined ? undefined : this.#source.sheet.getCellFormat(this.#source.places.address(focus));
         const words = this.#words;
         const item = (key: SheetToolbarCommand, icon: SheetToolbarIcon | undefined, act: ((focused: CellFormat) => CellFormatChange) | 'formatCells' | undefined,
             { pressed, shortcut, disabledReason, list, text, swatch }: {
@@ -2282,11 +2429,13 @@ class SheetView {
             ? this.#choice(words.freezeChoice('unfreezePanes'), () => { this.#freezeByUser(0, 0); })
             : this.#choice(words.freezeChoice('freezePanes'), () => {
                 const focus = this.#grid?.readView().selection.focus;
-                if (focus === undefined || (focus.row === 0 && focus.column === 0)) {
+                // The Sheet's rows above the Focus and columns left of it, hidden ones among them (ADR-0731 section 6).
+                const at = focus === undefined ? undefined : this.#source.places.address(focus);
+                if (at === undefined || (at.row === 0 && at.column === 0)) {
                     this.#tell(words.nothingToFreeze);
                     return;
                 }
-                this.#freezeByUser(focus.row, focus.column);
+                this.#freezeByUser(at.row, at.column);
             });
         return [
             first,
@@ -2579,6 +2728,11 @@ class SheetView {
             this.#formatKey(format);
             return;
         }
+        const hiding = sheetHidingKeyOf(press.key);
+        if (hiding !== undefined) {
+            this.#hidingKey(hiding);
+            return;
+        }
         const structure = sheetStructureKeyOf(press.key);
         if (structure === undefined) throw new Error(`Internal: '${press.key}' is not one of the keys the Sheet declares.`);
         this.#structureKey(structure);
@@ -2625,9 +2779,9 @@ class SheetView {
         const selection = this.#grid?.readView().selection;
         const focus = selection?.focus;
         if (selection === undefined || focus === undefined) return false;
-        const change = changeOf(this.#source.sheet.getCellFormat(new CellAddress(focus.row, focus.column)));
+        const change = changeOf(this.#source.sheet.getCellFormat(this.#source.places.address(focus)));
         if (change.isEmpty) throw new RangeError('The change sets no part of a Cell Format.');
-        const cells = selection.ranges.map(rangeOf);
+        const cells = selection.ranges.map(this.#rangeOf);
         this.#perform(SheetEdit.setCellFormat(cells, change), undefined, widens(change) ? cells : undefined);
         return true;
     }
@@ -2641,8 +2795,8 @@ class SheetView {
         if (grid === undefined || selection === undefined || focus === undefined) return;
         // On a Protected Sheet Format Cells does not open: it could set nothing (ADR-0650 section 9).
         if (this.#refusedByProtection()) return;
-        const ranges = selection.ranges.map(rangeOf);
-        const draft = FormatCellsDraft.open(this.#source.sheet, new CellAddress(focus.row, focus.column), ranges);
+        const ranges = selection.ranges.map(this.#rangeOf);
+        const draft = FormatCellsDraft.open(this.#source.sheet, this.#source.places.address(focus), ranges);
         const callbacks = {
             ok: () => this.#formatCellsOk(panel),
             cancel: () => { if (this.#formatCells?.panel === panel) this.#endFormatCells(); },
@@ -2772,11 +2926,11 @@ class SheetView {
      * current match, handed to the grid under the Sheet's rows, and the step is given up: its answer could name only a
      * place among the rows it was asked about. While an edit is open no other Sheet is shown, and the notice says why.
      */
-    readonly #findStepOf = (sheet: Sheet, request: GridFindRequest): Promise<GridFindResult> => {
+    readonly #findStepOf = (sheet: Sheet, request: GridFindRequest, places: SheetPlaces): Promise<GridFindResult> => {
         this.#findMoved();
         // A step asked of the Sheet shown before the last one searches that Sheet alone: the Workbook is walked from
         // the Sheet shown.
-        if (this.#findWithin === 'sheet' || sheet !== this.#source.sheet) return Promise.resolve(sheetFindStep(sheet, request));
+        if (this.#findWithin === 'sheet' || sheet !== this.#source.sheet) return Promise.resolve(sheetFindStep(sheet, request, places));
         const found = sheetFindStepWorkbook(this.#workbook.sheets, sheet, request);
         if (found === undefined) return Promise.resolve({ found: false });
         const column = request.columns[found.position];
@@ -2821,7 +2975,13 @@ class SheetView {
             this.#tell(this.#words.editIsOpen);
             return false;
         }
-        const cell = { row: address.row, column: address.column };
+        // The cell where that Sheet's grid shows it (ADR-0731); a cell hidden since the list was read is not gone to.
+        const cell = SheetPlaces.of(sheet).position(address);
+        if (cell === undefined) {
+            this.#tell(sheet.hiddenRows.has(address.row) ? this.#words.goToHiddenRow(address.row + 1)
+                : this.#words.goToHiddenColumn(CellAddress.columnName(address.column)));
+            return false;
+        }
         if (sheet === this.#source.sheet) {
             const grid = this.#grid;
             if (grid === undefined) throw new Error('Internal: the Workbook\'s Find All list was chosen from with no grid drawn.');
@@ -2929,8 +3089,9 @@ class SheetView {
 
     // Inserting and deleting the rows or columns the Selection spans, and Format Cells (ADR-0071), after the grid's
     // clipboard commands, as C#'s ContextCommandsFor adds them.
-    readonly #contextCommands = (context: GridContextMenuContext<SheetRow>): readonly GridCommand[] => sheetContextCommands(context.selection, {
+    readonly #contextCommands = (context: GridContextMenuContext<SheetRow>): readonly GridCommand[] => sheetContextCommands(context.selection, this.#extent, this.#source.places, {
         structure: edit => { this.#structureCommand(edit); },
+        hide: (rows, hide, ranges) => { this.#hideByUser(rows, hide, ranges); },
         formatCells: () => { this.#formatCellsByUser(); },
     });
 
@@ -2969,7 +3130,7 @@ class SheetView {
         }
         const selection = this.#grid?.readView().selection;
         if (selection === undefined || selection.isEmpty) return;
-        const edit = sheetStructureEditFor(kind, selection, this.#extent);
+        const edit = sheetStructureEditFor(kind, selection, this.#extent, this.#rangeOf);
         if (edit === undefined) {
             this.#tell(this.#words.structureKeyNeedsWholeRowsOrColumns(insert));
             return;
@@ -3726,7 +3887,7 @@ function refusedCellOf(cell: { readonly sheet: Sheet; readonly address: CellAddr
 const tabCommandOrder: readonly SheetTabCommand[] = ['rename', 'delete', 'moveLeft', 'moveRight', 'copy'];
 
 /** The keys the Sheet declares to its grid: Excel's formatting keys and its insert and delete keys (ADR-0050 item 14). */
-const sheetDeclaredKeys: readonly string[] = Object.freeze([...sheetFormatKeysDeclared(), ...sheetStructureKeysDeclared()]);
+const sheetDeclaredKeys: readonly string[] = Object.freeze([...sheetFormatKeysDeclared(), ...sheetStructureKeysDeclared(), ...sheetHidingKeysDeclared()]);
 
 /** How a Reference names `sheet` before its cell, quoted where its name needs it: `Sheet2!`, `'Q1 Sales'!`. */
 function sheetQualifier(sheet: Sheet): string {
@@ -3736,6 +3897,10 @@ function sheetQualifier(sheet: Sheet): string {
 
 function unreachableColumn(position: number): never {
     throw new Error(`Internal: no column of the request stands at ${String(position)}.`);
+}
+
+function unreachableRow(row: number): never {
+    throw new Error(`Internal: the Sheet row ${String(row + 1)} is hidden, and a plan over the grid's rows named it.`);
 }
 
 // Each Toolbar Item's KeyTip, Excel's Home tab's where Excel has one (ADR-0100; a reading until a Windows run reads them
@@ -3865,7 +4030,20 @@ function countOf(given: unknown, name: 'rows' | 'columns', excel: number): numbe
     return given;
 }
 
-const nameBoxLabel = (focus: CellPosition): string => new CellAddress(focus.row, focus.column).toString();
+// The grid's cell nearest `at` that it shows, coming back toward `from` along `direction`: `at` itself where shown, else
+// the shown row or column next to it on `from`'s side, never past `from`.
+function shownEdgeOf(places: SheetPlaces, at: CellAddress, from: CellPosition, direction: GridDirection): CellPosition {
+    const shown = places.position(at);
+    if (shown !== undefined) return shown;
+    // The index of the first shown position after a hidden one is its shown index; the one before it is one less.
+    switch (direction) {
+        case 'down': return { row: Math.max(from.row, places.hiddenRows.shownIndexOf(at.row) - 1), column: from.column };
+        case 'up': return { row: Math.min(from.row, places.hiddenRows.shownIndexOf(at.row)), column: from.column };
+        case 'right': return { row: from.row, column: Math.max(from.column, places.hiddenColumns.shownIndexOf(at.column) - 1) };
+        case 'left': return { row: from.row, column: Math.min(from.column, places.hiddenColumns.shownIndexOf(at.column)) };
+        default: return unreachable(direction);
+    }
+}
 // The size of a range a drag selects, in the Name Box, as Excel's shows it while the button is down (ADR-0052).
 const nameBoxSizeLabel = (range: SelectionRange): string =>
     `${String(range.rowCount)}R x ${String(range.columnCount)}C`;
@@ -3928,3 +4106,38 @@ class SlottedFormatCells {
         cleanup?.();
     }
 }
+
+// Runs of positions, merged where they meet or overlap, in order: each hidden or shown once (ADR-0731).
+function mergedRuns(runs: readonly { readonly first: number; readonly count: number }[]): { readonly first: number; readonly count: number }[] {
+    const merged: { first: number; count: number }[] = [];
+    for (const run of runs.toSorted((a, b) => a.first - b.first)) {
+        const last = merged.at(-1);
+        if (last !== undefined && run.first <= last.first + last.count) last.count = Math.max(last.count, run.first + run.count - last.first);
+        else merged.push({ first: run.first, count: run.count });
+    }
+    return merged;
+}
+
+// The Selection read under `before` as the grid shows it under `after` (ADR-0731 section 3): each range by the Sheet's
+// cells it covers, those of which no cell is shown left out; the Focus on its cell where that is shown and in a range
+// kept, else on the first cell of the last range kept. Where none is kept, the cell the grid now shows at the Focus's
+// place, as the arrows would land below the rows just hidden.
+function mappedSelection(selection: GridSelection, before: SheetPlaces, after: SheetPlaces): { readonly ranges: readonly SelectionRange[]; readonly focus: CellPosition } {
+    const ranges = selection.ranges.flatMap(range => {
+        const shown = after.selection(before.range(range));
+        return shown === undefined ? [] : [shown];
+    });
+    const focus = selection.focus;
+    const focusAt = focus === undefined ? undefined : after.position(before.address(focus));
+    if (focusAt !== undefined && ranges.some(range => contains(range, focusAt))) return { ranges, focus: focusAt };
+    const last = ranges.at(-1);
+    if (last !== undefined) return { ranges, focus: { row: last.topRow, column: last.leftColumn } };
+    const row = Math.min(focus?.row ?? 0, after.rowCount - 1); // oxlint-disable-line ex-grid/no-stand-in-default -- a Selection with no Focus is placed from the first cell
+    const column = Math.min(focus?.column ?? 0, after.columnCount - 1); // oxlint-disable-line ex-grid/no-stand-in-default -- as above
+    return { ranges: [{ topRow: row, leftColumn: column, rowCount: 1, columnCount: 1 }], focus: { row, column } };
+}
+
+function contains(range: SelectionRange, at: CellPosition): boolean {
+    return at.row >= range.topRow && at.row < range.topRow + range.rowCount && at.column >= range.leftColumn && at.column < range.leftColumn + range.columnCount;
+}
+

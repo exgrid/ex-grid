@@ -9,6 +9,7 @@ import {
 } from '@ex-grid/core';
 import { Sheet, type SheetChange } from '@ex-grid/sheet-engine';
 import { sheetFindAll, sheetFindStep } from './sheet-find';
+import { SheetPlaces } from './sheet-places';
 import { SheetRow } from './sheet-row';
 import { sheetSummaryDeclined, walkSheetSummary } from './sheet-summary';
 import type { SheetWords } from './sheet-words';
@@ -20,24 +21,29 @@ export class SheetSource implements GridSource<SheetRow> {
     readonly vouchesDistinctRows = true;
     readonly #listeners = new Set<() => void>();
     #sheet: Sheet;
+    // Where the Sheet's rows and columns stand in the grid: those it does not hide (ADR-0731 section 3).
+    #places: SheetPlaces;
     #version = 0;
     // The Sheet shown under the version before, which a grid that has not yet taken the newer rows still paints.
-    #before: { readonly version: number; readonly sheet: Sheet } | undefined;
+    #before: { readonly version: number; readonly sheet: Sheet; readonly places: SheetPlaces } | undefined;
     #state: GridSourceState<SheetRow>;
     // How many leading rows the grid holds as Pinned Rows: the Sheet's Frozen Panes, or the Consumer's (ADR-0730 §3).
     #leading = 0;
-    // The Sheet the Pinned Rows handed last are of.
-    #pinnedOf: Sheet | undefined;
+    // The places of the Sheet the Pinned Rows handed last are of: renewed whenever another Sheet is shown or rows are
+    // hidden or shown, since a position then names another row.
+    #pinnedOf: SheetPlaces | undefined;
 
     // The Sheet's words as they stand, which say why a Selection Summary is declined over a refused cell.
     readonly #words: () => SheetWords;
     // One step's answer over the Sheet the step was asked of: the Sheet's own walk unless one is given, as a Sheet
     // searching Within the Workbook gives (ADR-0332 §5).
-    readonly #step: (sheet: Sheet, request: GridFindRequest) => Promise<GridFindResult>;
+    readonly #step: (sheet: Sheet, request: GridFindRequest, places: SheetPlaces) => Promise<GridFindResult>;
 
     constructor(sheet: Sheet, words: () => SheetWords,
-        step: (sheet: Sheet, request: GridFindRequest) => Promise<GridFindResult> = (over, request) => Promise.resolve(sheetFindStep(over, request))) {
+        step: (sheet: Sheet, request: GridFindRequest, places: SheetPlaces) => Promise<GridFindResult> =
+        (over, request, places) => Promise.resolve(sheetFindStep(over, request, places))) {
         this.#sheet = sheet;
+        this.#places = SheetPlaces.of(sheet);
         this.#words = words;
         this.#step = step;
         this.#state = this.#stateOf([], 0, 0);
@@ -45,6 +51,9 @@ export class SheetSource implements GridSource<SheetRow> {
 
     /** The Sheet the rows are of. */
     get sheet(): Sheet { return this.#sheet; }
+
+    /** Where the Sheet's rows and columns stand in the grid as the rows handed last show them (ADR-0731 section 3). */
+    get places(): SheetPlaces { return this.#places; }
 
     subscribe(listener: () => void): () => void {
         this.#listeners.add(listener);
@@ -99,12 +108,12 @@ export class SheetSource implements GridSource<SheetRow> {
     }
 
     // The row at `index`: the Window's instance where the Window holds it, so a row read twice is one instance
-    // (ADR-0003), else a new one.
+    // (ADR-0003), else a new one of the Sheet row the grid shows there.
     #rowAt(index: number): SheetRow {
         const { window, windowStart } = this.#state;
         const at = index - windowStart;
         const kept = at >= 0 && at < window.length ? window[at] : undefined;
-        return kept ?? new SheetRow(this.#sheet, index);
+        return kept ?? new SheetRow(this.#sheet, this.#places.sheetRow(index));
     }
 
     /** One Find step over the Sheet its Row Sequence Version names (ADR-0055): the one shown, or the one before it,
@@ -113,11 +122,9 @@ export class SheetSource implements GridSource<SheetRow> {
      * searched. */
     find(request: GridFindRequest, signal: AbortSignal): Promise<GridFindResult> {
         signal.throwIfAborted();
-        const before = this.#before;
-        const sheet = request.rowSequenceVersion === this.#version ? this.#sheet
-            : request.rowSequenceVersion === before?.version ? before.sheet : undefined;
-        if (sheet === undefined) return Promise.reject(new DOMException('The step was asked of a Sheet shown before the last one.', 'AbortError'));
-        return this.#step(sheet, request);
+        const named = this.#named(request.rowSequenceVersion);
+        if (named === undefined) return Promise.reject(new DOMException('The step was asked of a Sheet shown before the last one.', 'AbortError'));
+        return this.#step(named.sheet, request, named.places);
     }
 
     /** A page of a Find All over the Sheet its Row Sequence Version names (ADR-0470 §7), as a step is answered: the
@@ -125,11 +132,9 @@ export class SheetSource implements GridSource<SheetRow> {
      * given up, never answered about cells nobody searched. Within the Workbook, the Sheet lists the matches itself. */
     findAll(request: GridFindAllRequest, signal: AbortSignal): Promise<GridFindAllPage> {
         signal.throwIfAborted();
-        const before = this.#before;
-        const sheet = request.rowSequenceVersion === this.#version ? this.#sheet
-            : request.rowSequenceVersion === before?.version ? before.sheet : undefined;
-        if (sheet === undefined) return Promise.reject(new DOMException('The Find All was asked of a Sheet shown before the last one.', 'AbortError'));
-        return Promise.resolve(sheetFindAll(sheet, request, request.rowSequenceVersion));
+        const named = this.#named(request.rowSequenceVersion);
+        if (named === undefined) return Promise.reject(new DOMException('The Find All was asked of a Sheet shown before the last one.', 'AbortError'));
+        return Promise.resolve(sheetFindAll(named.sheet, request, request.rowSequenceVersion, named.places));
     }
 
     /** A Selection Summary over the Sheet its Row Sequence Version names (ADR-0130), as C#'s `SheetSummary` answers
@@ -138,12 +143,11 @@ export class SheetSource implements GridSource<SheetRow> {
      * selection named rows of a Sheet no longer shown: given up, never answered about cells nobody read. */
     summarize(request: GridSummaryRequest, signal: AbortSignal): Promise<GridSummaryResult> {
         signal.throwIfAborted();
-        const before = this.#before;
-        const sheet = request.rowSequenceVersion === this.#version ? this.#sheet
-            : request.rowSequenceVersion === before?.version ? before.sheet : undefined;
-        if (sheet === undefined) return Promise.reject(new DOMException('The summary was asked of a Sheet shown before the last one.', 'AbortError'));
+        const named = this.#named(request.rowSequenceVersion);
+        if (named === undefined) return Promise.reject(new DOMException('The summary was asked of a Sheet shown before the last one.', 'AbortError'));
+        const { sheet } = named;
         const cells = new GridSummaryCells();
-        const read = walkSheetSummary(sheet, request, cells);
+        const read = walkSheetSummary(sheet, request, cells, named.places);
         if (read.kind === 'refused') return Promise.resolve(sheetSummaryDeclined(read, this.#words()));
         // Average, Min, Max and Sum are shown in the Focus cell's Number Format, as Excel's status bar shows them in
         // the active cell's; the counts are whole numbers (read in the Windows run of 2026-10-11).
@@ -151,19 +155,26 @@ export class SheetSource implements GridSource<SheetRow> {
         return Promise.resolve(cells.answer(request.figures, focus === undefined ? undefined : figure => sheet.formatAs(focus, figure)));
     }
 
+    // The Sheet a Row Sequence Version names, with its places then: the one shown, or the one before it.
+    #named(version: number): { readonly sheet: Sheet; readonly places: SheetPlaces } | undefined {
+        if (version === this.#version) return { sheet: this.#sheet, places: this.#places };
+        return version === this.#before?.version ? this.#before : undefined;
+    }
+
     distinctValues(_column: string, _signal: AbortSignal): Promise<DistinctValues> {
         return Promise.reject(new Error("A Sheet's columns are not queryable, so they offer no values to filter by (ADR-0046)."));
     }
 
-    /** Shows another Sheet, or the same Sheet read whole: every position names a row of it now, so the Row
-     * Sequence Version moves (ADR-0011). */
+    /** Shows another Sheet, or the same Sheet read whole, or the same Sheet with other rows hidden or shown (ADR-0731):
+     * every position names a row of it now, so the Row Sequence Version moves (ADR-0011). */
     show(sheet: Sheet): void {
-        this.#before = { version: this.#version, sheet: this.#sheet };
+        this.#before = { version: this.#version, sheet: this.#sheet, places: this.#places };
         this.#sheet = sheet;
+        this.#places = SheetPlaces.of(sheet);
         this.#version++;
         const { window, windowStart } = this.#state;
-        // A Sheet Size made smaller leaves no row past it in the Window (ADR-0460).
-        const rows = window.slice(0, Math.max(0, this.#rowCount - windowStart)).map((_, i) => new SheetRow(sheet, windowStart + i));
+        // A Sheet Size made smaller, or rows hidden, leave no row past the last in the Window (ADR-0460, ADR-0731).
+        const rows = window.slice(0, Math.max(0, this.#rowCount - windowStart)).map((_, i) => new SheetRow(sheet, this.#places.sheetRow(windowStart + i)));
         this.#state = this.#stateOf(rows, windowStart, this.#version);
         this.#publish();
     }
@@ -176,12 +187,15 @@ export class SheetSource implements GridSource<SheetRow> {
         let rows: SheetRow[] | undefined;
         let pinned = false;
         for (const change of changes) {
-            for (const row of change.rows) {
+            for (const sheetRow of change.rows) {
+                // A hidden row is in no row the grid shows.
+                const row = this.#places.gridRow(sheetRow);
+                if (row === undefined) continue;
                 if (row < this.#leading) pinned = true;
                 const at = row - windowStart;
                 if (at < 0 || at >= window.length) continue;
                 rows ??= [...window];
-                rows[at] = new SheetRow(this.#sheet, row);
+                rows[at] = new SheetRow(this.#sheet, sheetRow);
             }
         }
         if (rows === undefined && !pinned) return false;
@@ -196,7 +210,7 @@ export class SheetSource implements GridSource<SheetRow> {
     renewWindow(): void {
         const { window, windowStart } = this.#state;
         if (window.length === 0) return;
-        this.#state = this.#stateOf(window.map((_, i) => new SheetRow(this.#sheet, windowStart + i)), windowStart, this.#version, true);
+        this.#state = this.#stateOf(window.map((_, i) => new SheetRow(this.#sheet, this.#places.sheetRow(windowStart + i))), windowStart, this.#version, true);
         this.#publish();
     }
 
@@ -205,23 +219,23 @@ export class SheetSource implements GridSource<SheetRow> {
         for (const listener of Array.from(this.#listeners)) listener();
     }
 
-    // The rows the Sheet holds: Excel's, or the Workbook's size (ADR-0460).
+    // The rows the grid shows: Excel's, or the Workbook's size (ADR-0460), less those the Sheet hides (ADR-0731).
     get #rowCount(): number {
-        return this.#sheet.workbook.size.rows;
+        return this.#places.rowCount;
     }
 
     // The state over `window`. The Pinned Rows the Window does not hold are handed beside it, each the one handed before
     // where it is still of the Sheet shown, unless `renewPinned`.
     #stateOf(window: readonly SheetRow[], windowStart: number, version: number, renewPinned = false): GridSourceState<SheetRow> {
         const before = this.#state as GridSourceState<SheetRow> | undefined;
-        const keep = !renewPinned && this.#pinnedOf === this.#sheet && before?.pinned !== undefined;
+        const keep = !renewPinned && this.#pinnedOf === this.#places && before?.pinned !== undefined;
         const kept = new Map(keep ? before.pinned.map(p => [p.position, p.row] as const) : []);
-        this.#pinnedOf = this.#sheet;
+        this.#pinnedOf = this.#places;
         const pinned: BeyondRow<SheetRow>[] = [];
         for (let position = 0; position < Math.min(this.#leading, this.#rowCount); position++) {
             const at = position - windowStart;
             if (at >= 0 && at < window.length) continue;
-            pinned.push(Object.freeze({ position, row: kept.get(position) ?? new SheetRow(this.#sheet, position) }));
+            pinned.push(Object.freeze({ position, row: kept.get(position) ?? new SheetRow(this.#sheet, this.#places.sheetRow(position)) }));
         }
         return Object.freeze({
             ...(pinned.length === 0 ? {} : { pinned: Object.freeze(pinned) }),

@@ -46,7 +46,13 @@ inside a hidden run is shown (Excel shows an inserted row). Columns the same.
 The Sheet's grid shows its rows in order with the hidden ones left out: grid row *i* is the *i*-th row
 not hidden. The Row Heading shows the Sheet's row number, so the numbers skip where rows are hidden, and
 the boundary where rows are hidden is marked on the heading, as Excel's double line marks it. Columns are
-left out of the grid's column set the same way, their Column Headings keeping their letters. Nothing
+left out of the grid's column set the same way, their Column Headings keeping their letters.
+
+ExGrid gains what draws the mark and nothing else: `rowHeadingGaps`, a function of a row's position that
+answers which edge of its Row Heading rows left out lie beside (`before`, `after` or `both`), and a column's
+`headingGap`, the same for its header. The heading draws that edge as a rule twice a heading rule's width,
+in `--ex-heading-gap-color` (entered in ADR-0029). It paints only: the grid neither knows nor counts what
+the Consumer leaves out, so ExGrid's own index space and arithmetic are untouched. Nothing
 moves in the grid's index space when a row is hidden that would not move for a value change: hiding is
 a new mapping from grid rows to Sheet rows, and the Selection is mapped through it, not dropped.
 
@@ -61,6 +67,8 @@ included, as Excel's selection of rows 4 to 7 over hidden 5 and 6 is 4:7.
   Excel; a row AutoFilter hides is not, which is AutoFilter's ADR).
 - **Paste and Fill** write the hidden cells inside the target, as Excel's do over rows hidden by hand.
 - **Delete** clears the hidden cells inside the Selection.
+- **Find** steps over shown cells only, and Find All lists none the Sheet hides; the Selection Summary
+  passes over hidden cells. Both are asked of Excel below.
 - **The Name Box and Go To** to a hidden cell refuse and say so ("Row 5 is hidden: unhide it to go
   there"): Excel puts the active cell there unseen, and typing then changes a cell nobody can see, which
   the spine's first rule refuses. *(A difference from Excel, said on the Docs Site.)*
@@ -71,8 +79,12 @@ included, as Excel's selection of rows 4 to 7 over hidden 5 and 6 is 4:7.
 ### 5. Hide and Unhide are on the headings' menu and on Excel's keys
 
 The Row Heading's and the Column Heading's Context Menu gain Hide and Unhide, over the rows or columns the
-Selection spans. Ctrl+9 hides the Selection's rows and Ctrl+0 its columns; Ctrl+Shift+9 unhides the rows
-inside the Selection (Ctrl+Shift+0 is not offered: Windows takes it). Unhide over a Selection that spans
+Selection spans. ExGrid's Context Menu is one, opened over the cells; it offers Hide rows and Unhide rows
+where the Selection is whole rows, as a press on the Row Headings makes it, and Hide columns and Unhide
+columns where it is whole columns, so they stand where Excel's heading menus would. Ctrl+9 hides the
+Selection's rows and Ctrl+0 its columns; Ctrl+( unhides the rows inside the Selection (Ctrl+Shift+0 is not
+offered: Windows takes it). The keys are read by the character typed, as the formatting keys are (ADR-0071):
+Excel's list names Ctrl+(, which is Ctrl+Shift+9 on a US layout and Ctrl+Shift+8 on a Japanese one. Unhide over a Selection that spans
 no hidden row changes nothing. Hiding every row or every column of a Sheet is refused, as Excel shows the
 user a Sheet it cannot leave empty-handed otherwise. The handle gains `hideRows`, `unhideRows`,
 `hideColumns`, `unhideColumns`; Blazor the same as `…Async`. A Protected Sheet refuses each, from the
