@@ -64,7 +64,9 @@ public sealed partial class Sheet
         (int Rows, int Columns) FrozenBefore,
         (int Rows, int Columns) FrozenAfter,
         HiddenPositions HiddenBefore,
-        HiddenPositions HiddenAfter);
+        HiddenPositions HiddenAfter,
+        AutoFilterState AutoFilterBefore,
+        AutoFilterState AutoFilterAfter);
 
     /// <summary>Whether <paramref name="edit"/> would be refused, and why; nothing changes either way.</summary>
     internal SheetRefusal? CheckStructural(StructuralEdit edit)
@@ -125,6 +127,7 @@ public sealed partial class Sheet
         var widthsBefore = ColumnWidthsNow();
         var frozenBefore = (FrozenRows, FrozenColumns);
         var hiddenBefore = edit.Axis == Formulas.SheetAxis.Rows ? HiddenRows : HiddenColumns;
+        var autoFilterBefore = CurrentAutoFilterState;
         var dropped = new List<(CellAddress, CellState)>();
         var rewritten = new List<(CellAddress, Entry)>();
         var moved = new List<Cell>();
@@ -175,6 +178,8 @@ public sealed partial class Sheet
         (FrozenRows, FrozenColumns) = frozenAfter;
         var hiddenAfter = HiddenAfter(edit);
         SetHidden(edit.Axis, hiddenAfter);
+        var autoFilterAfter = AutoFilterAfter(edit);
+        SetAutoFilterState(autoFilterAfter);
         RebuildDependencies();
         foreach (var (other, address, entry, _) in elsewhere.Rewritten) other.Reregister(address, entry);
         var changed = dirty.Select(a => new SheetCell(this, a)).ToHashSet();
@@ -188,7 +193,7 @@ public sealed partial class Sheet
         var change = SheetChange.Merge([Diff(before, recalculated, shownBefore), new SheetChange([], [], [], WidthsChangedSince(widthsBefore))])
             .ReformattingUnnamedRows();
         return new StructuralOutcome(change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore,
-            [.. elsewhere.Rewritten.Select(r => (r.Sheet, r.Address, r.Before))], frozenBefore, frozenAfter, hiddenBefore, hiddenAfter);
+            [.. elsewhere.Rewritten.Select(r => (r.Sheet, r.Address, r.Before))], frozenBefore, frozenAfter, hiddenBefore, hiddenAfter, autoFilterBefore, autoFilterAfter);
     }
 
     /// <summary>

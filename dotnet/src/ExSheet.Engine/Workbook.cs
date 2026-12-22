@@ -379,6 +379,90 @@ public sealed partial class Workbook
         return Collecting(shown, () => readers.Count == 0 ? SheetChange.None : shown.RecalculateCells(readers));
     }
 
+    /// <summary>
+    /// Turns the AutoFilter of the Sheet named <paramref name="sheet"/> on over <paramref name="range"/>, whose first row is its
+    /// header and the rest the rows it filters, with no criterion yet; or off, showing every row it left out, when
+    /// <see langword="null"/> (<c>CONTEXT.md</c>, AutoFilter; ADR-0733 section 1). A Sheet has one AutoFilter, so one over
+    /// another range replaces it. Nothing a cell holds changes, and it returns no step: filtering is not an operation a user
+    /// undoes, and a step made before it stays good (ADR-0733 section 3). The Formulas that call SUBTOTAL or AGGREGATE are
+    /// computed again where the rows left out change.
+    /// </summary>
+    /// <exception cref="ArgumentException">No Sheet of the Workbook is named <paramref name="sheet"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The range is whole rows or whole columns, or a single row; nothing changed.</exception>
+    /// <exception cref="SheetRefusedException">The Sheet is protected (ADR-0650); nothing changed.</exception>
+    public WorkbookChange SetAutoFilter(string sheet, CellRange? range)
+    {
+        var target = Named(sheet);
+        if (range is { } r && (r.IsWholeColumns || r.IsWholeRows))
+        {
+            throw new ArgumentOutOfRangeException(nameof(range), r, $"An AutoFilter's range is a table's, a header row and the rows below it; {r} is whole {(r.IsWholeRows ? "rows" : "columns")}.");
+        }
+        var filter = range is { } given ? SheetAutoFilter.Of(given) : null;
+        if (target.IsProtected) throw new SheetRefusedException(target.ProtectedRefusal());
+        if (filter is not null && filter.Equals(target.AutoFilter)) return Collecting(_shown, () => SheetChange.None);
+        return Filter(target, new AutoFilterState(filter, HiddenPositions.None));
+    }
+
+    /// <summary>
+    /// Sets <paramref name="criterion"/> on the AutoFilter's column <paramref name="column"/> (0-based on the Sheet) of the
+    /// Sheet named <paramref name="sheet"/>, or takes the column's away when <see langword="null"/> (Clear Filter From), and
+    /// filters the AutoFilter's rows again by every criterion it holds (ADR-0733 sections 2 and 3): Excel's OK on a column's
+    /// filter. A number in a condition's operand is read in the Sheet's culture. As <see cref="SetAutoFilter"/>, it returns no step.
+    /// </summary>
+    /// <exception cref="ArgumentException">No Sheet of the Workbook is named <paramref name="sheet"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The Sheet has no AutoFilter, or the column is outside it; nothing changed.</exception>
+    /// <exception cref="SheetRefusedException">The Sheet is protected (ADR-0650); nothing changed.</exception>
+    public WorkbookChange FilterColumn(string sheet, int column, AutoFilterCriterion? criterion)
+    {
+        var target = Named(sheet);
+        var now = target.AutoFilter ?? throw new ArgumentOutOfRangeException(nameof(sheet), sheet, $"{target.Name} has no AutoFilter to filter by (ADR-0733).");
+        var filter = now.With(column, criterion);
+        if (target.IsProtected) throw new SheetRefusedException(target.ProtectedRefusal());
+        return Filter(target, new AutoFilterState(filter, target.FilteredBy(filter)));
+    }
+
+    /// <summary>
+    /// Filters the AutoFilter's rows of the Sheet named <paramref name="sheet"/> again by the criteria it holds (ADR-0733
+    /// section 3): Excel's Reapply, which an edit does not do. As <see cref="FilterColumn"/>.
+    /// </summary>
+    /// <exception cref="ArgumentException">No Sheet of the Workbook is named <paramref name="sheet"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The Sheet has no AutoFilter; nothing changed.</exception>
+    /// <exception cref="SheetRefusedException">The Sheet is protected (ADR-0650); nothing changed.</exception>
+    public WorkbookChange ReapplyAutoFilter(string sheet)
+    {
+        var target = Named(sheet);
+        var filter = target.AutoFilter ?? throw new ArgumentOutOfRangeException(nameof(sheet), sheet, $"{target.Name} has no AutoFilter to apply again (ADR-0733).");
+        if (target.IsProtected) throw new SheetRefusedException(target.ProtectedRefusal());
+        return Filter(target, new AutoFilterState(filter, target.FilteredBy(filter)));
+    }
+
+    /// <summary>
+    /// The value list of the AutoFilter's column <paramref name="column"/> on the Sheet named <paramref name="sheet"/>
+    /// (ADR-0733 section 2): the distinct texts its cells show in the rows the other columns' criteria keep, in Sort A to Z's
+    /// order, and whether any is blank, which Excel lists last as (Blanks).
+    /// </summary>
+    /// <exception cref="ArgumentException">No Sheet of the Workbook is named <paramref name="sheet"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The Sheet has no AutoFilter, or the column is outside it.</exception>
+    public AutoFilterChoices AutoFilterValues(string sheet, int column)
+    {
+        var target = Named(sheet);
+        var filter = target.AutoFilter ?? throw new ArgumentOutOfRangeException(nameof(sheet), sheet, $"{target.Name} has no AutoFilter (ADR-0733).");
+        if (column < filter.Range.First.Column || column > filter.Range.Last.Column)
+        {
+            throw new ArgumentOutOfRangeException(nameof(column), column, $"The AutoFilter over {filter.Range} has no column {column}.");
+        }
+        return target.AutoFilterValuesOf(column);
+    }
+
+    private WorkbookChange Filter(Sheet target, AutoFilterState state)
+    {
+        var shown = _shown;
+        var before = target.FilteredRows;
+        if (!target.SetAutoFilterState(state) || before.Equals(state.Filtered)) return Collecting(shown, () => SheetChange.None);
+        var readers = new HashSet<SheetCell>(_sheets.SelectMany(each => each.SubtotalReaders));
+        return Collecting(shown, () => readers.Count == 0 ? SheetChange.None : shown.RecalculateCells(readers));
+    }
+
     /// <summary>Whether <see cref="Do(string, SheetEdit)"/> would refuse <paramref name="edit"/> on the Sheet named <paramref name="sheet"/> as it stands, and why; <see langword="null"/> when it would not.</summary>
     /// <exception cref="ArgumentException">No Sheet of the Workbook is named <paramref name="sheet"/>.</exception>
     public SheetRefusal? Check(string sheet, SheetEdit edit) => Named(sheet).Check(edit);

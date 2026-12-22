@@ -438,12 +438,51 @@ internal sealed class Run(CultureInfo culture)
     private readonly Dictionary<string, SheetCopy> _copies = new(StringComparer.Ordinal);
     private readonly Dictionary<string, IReadOnlyList<IReadOnlyList<Value?>>?> _tables = new(StringComparer.Ordinal);
 
+    /// <summary>A criterion as the cases write it, the TypeScript engine's shape (ADR-0733): <c>{"kind": "values", ...}</c> or <c>{"kind": "conditions", ...}</c>.</summary>
+    private static AutoFilterCriterion? CriterionOf(JsonNode? node)
+    {
+        if (node is null) return null;
+        var given = node.AsObject();
+        return (string)given["kind"]! switch
+        {
+            "values" => new AutoFilterValueList(given["values"]!.AsArray().Select(text => (string)text!), (bool)given["blanks"]!),
+            "conditions" => new AutoFilterConditions(
+                given["conditions"]!.AsArray().Select(condition => new AutoFilterCondition(
+                    SheetDocument.OperatorNamed((string)condition!["operator"]!) ?? throw new InvalidDataException($"'{condition["operator"]}' is no AutoFilter operator."),
+                    (string)condition["operand"]!)),
+                (string)given["join"]! == "and" ? AutoFilterJoin.And : AutoFilterJoin.Or),
+            var kind => throw new InvalidDataException($"'{kind}' is no kind of AutoFilter criterion."),
+        };
+    }
+
+    /// <summary>A criterion in the shape <see cref="CriterionOf"/> reads.</summary>
+    private static JsonNode CriterionJson(AutoFilterCriterion criterion) => criterion switch
+    {
+        AutoFilterValueList list => new JsonObject
+        {
+            ["kind"] = "values",
+            ["values"] = new JsonArray([.. list.Values.Select(text => (JsonNode)text)]),
+            ["blanks"] = list.Blanks,
+        },
+        AutoFilterConditions conditions => new JsonObject
+        {
+            ["kind"] = "conditions",
+            ["conditions"] = new JsonArray([.. conditions.Conditions.Select(condition => (JsonNode)new JsonObject
+            {
+                ["operator"] = SheetDocument.OperatorName(condition.Operator),
+                ["operand"] = condition.Operand,
+            })]),
+            ["join"] = conditions.Join == AutoFilterJoin.And ? "and" : "or",
+        },
+        _ => throw new InvalidDataException($"{criterion.GetType().Name} is no AutoFilter criterion."),
+    };
+
     private static readonly string[] Verbs =
     [
         "enter", "enterAll", "enterRun", "do", "doWire", "check", "undo", "redo", "reopen", "remember", "read", "copy",
         "setNumberFormat", "setAlignment", "declareTable", "pushTable", "setToday", "setSeed", "setClock", "recalculateVolatile", "getDisplay", "setCellFormat", "show",
         "doAll", "readTable", "setColumnWidth", "setAutomaticColumnWidth", "rename", "retype", "protect", "freeze",
-        "hideRows", "unhideRows", "hideColumns", "unhideColumns",
+        "hideRows", "unhideRows", "hideColumns", "unhideColumns", "autoFilter", "filterColumn", "reapplyAutoFilter",
     ];
 
     private static readonly string[] Modifiers = ["on", "expect", "note"];
@@ -737,6 +776,21 @@ internal sealed class Run(CultureInfo culture)
                 outcome.Change = change.For(sheet);
                 break;
             }
+            case "autoFilter":
+                // The Workbook's AutoFilter (ADR-0733): its range ("A1:D10"), or null to take it away.
+                outcome.Change = Workbook.SetAutoFilter(sheet.Name, argument is null ? null : CellRange.Parse(argument.GetValue<string>())).For(sheet);
+                break;
+            case "filterColumn":
+            {
+                // A column's criterion (ADR-0733): {"column": "B", "criterion": {...}}, or a criterion of null to clear it.
+                var given = argument!.AsObject();
+                var column = CellAddress.Parse((string)given["column"]! + "1").Column;
+                outcome.Change = Workbook.FilterColumn(sheet.Name, column, CriterionOf(given["criterion"])).For(sheet);
+                break;
+            }
+            case "reapplyAutoFilter":
+                outcome.Change = Workbook.ReapplyAutoFilter(sheet.Name).For(sheet);
+                break;
             case "rename":
                 // The Sheet's own rename, outside any step.
                 outcome.Change = sheet.Rename((string)argument!);
@@ -1182,6 +1236,27 @@ internal sealed class Run(CultureInfo culture)
                     ["rows"] = new JsonArray([.. sheet.HiddenRows.Runs.Select(run => (JsonNode)$"{run.First + 1}:{run.Last + 1}")]),
                     ["columns"] = new JsonArray([.. sheet.HiddenColumns.Runs.Select(run => (JsonNode)$"{CellAddress.ColumnName(run.First)}:{CellAddress.ColumnName(run.Last)}")]),
                 };
+                break;
+            case "autoFilter":
+                // The AutoFilter (ADR-0733): null, or its range, its criteria by column letter and the rows it leaves out.
+                actual = sheet.AutoFilter is not { } filter ? null : new JsonObject
+                {
+                    ["range"] = filter.Range.ToString(),
+                    ["columns"] = new JsonObject(filter.Criteria.Select(each => KeyValuePair.Create(CellAddress.ColumnName(each.Key), (JsonNode?)CriterionJson(each.Value)))),
+                    ["filtered"] = new JsonArray([.. sheet.FilteredRows.Runs.Select(run => (JsonNode)$"{run.First + 1}:{run.Last + 1}")]),
+                };
+                break;
+            case "filterValues":
+                // Per column letter, its value list (ADR-0733): {"B": {"values": [...], "blanks": false}}.
+                actual = new JsonObject(expected!.AsObject().Select(each =>
+                {
+                    var listed = Workbook.AutoFilterValues(sheet.Name, CellAddress.Parse(each.Key + "1").Column);
+                    return KeyValuePair.Create(each.Key, (JsonNode?)new JsonObject
+                    {
+                        ["values"] = new JsonArray([.. listed.Values.Select(text => (JsonNode)text)]),
+                        ["blanks"] = listed.Blanks,
+                    });
+                }));
                 break;
             case "frozen":
                 // The Frozen Panes as [rows, columns] (ADR-0730).

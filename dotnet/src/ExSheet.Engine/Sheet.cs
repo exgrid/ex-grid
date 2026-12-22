@@ -90,6 +90,7 @@ public sealed partial class Sheet
         IsProtected = document.IsProtected;
         (FrozenRows, FrozenColumns) = (document.FrozenRows, document.FrozenColumns);
         (HiddenRows, HiddenColumns) = (document.HiddenRows, document.HiddenColumns);
+        (AutoFilter, FilteredRows) = (document.AutoFilter, document.FilteredRows);
         foreach (var run in document.Columns)
         {
             for (var column = run.First; column <= run.Last; column++) _columnFormats[column] = Opened(run.Level);
@@ -149,6 +150,8 @@ public sealed partial class Sheet
             FrozenColumns = FrozenColumns,
             HiddenRows = HiddenRows,
             HiddenColumns = HiddenColumns,
+            AutoFilter = AutoFilter,
+            FilteredRows = FilteredRows,
             Columns = Runs(_columnFormats),
             Rows = Runs(_rowFormats),
             ColumnWidths = WidthRuns(),

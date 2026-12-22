@@ -76,12 +76,15 @@ public sealed partial class Sheet
         var widthsBefore = ColumnWidthsNow();
         var frozenNow = (FrozenRows, FrozenColumns);
         var hiddenNow = edit.Axis == Formulas.SheetAxis.Rows ? HiddenRows : HiddenColumns;
+        var autoFilterNow = CurrentAutoFilterState;
         var recalculated = new List<CellAddress>(Restructure(edit.Inverse, formatInserted: false).Change.Recalculated);
         // The counts the edit found come back only where they are still the ones it left: a Freeze Panes made
         // since is the user's later choice, and stands (ADR-0730 section 2).
         (FrozenRows, FrozenColumns) = frozenNow == outcome.FrozenAfter ? outcome.FrozenBefore : frozenNow;
         // So do the hidden positions, where no Hide or Unhide has changed them since (ADR-0731 section 2).
         SetHidden(edit.Axis, hiddenNow.Equals(outcome.HiddenAfter) ? outcome.HiddenBefore : hiddenNow);
+        // And the AutoFilter, where no filtering has changed it since (ADR-0733 section 5).
+        SetAutoFilterState(autoFilterNow.Equals(outcome.AutoFilterAfter) ? outcome.AutoFilterBefore : autoFilterNow);
         _rowFormats = new Dictionary<int, AxisFormat>(outcome.RowsBefore);
         _columnFormats = new Dictionary<int, AxisFormat>(outcome.ColumnsBefore);
         _columnWidths = new Dictionary<int, SheetColumnWidth>(outcome.WidthsBefore);
