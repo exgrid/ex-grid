@@ -108,28 +108,47 @@
     <DocsSection Title="The draw_board tool">
         <p>
             <code>BoardSpec.Tool</code> is the tool definition a host hands its model, in the Chart Spec's form: a name,
-            <code>draw_board</code>, a description and the JSON Schema of its input. The input is the Board and the Data
-            Handle each input is bound to now: <code>{"board": {…}, "data": {"trades": "h-7f3a"}}</code>. The model never
-            sees a row. What it is told of a capability's table is its shape, written by
-            <code>BoardSpec.DeclarationOf(shape)</code> as the declaration a Board writes, so the types it declares are
-            the source's, not guessed from JSON.
+            <code>draw_board</code>, a description and the JSON Schema of its input. The input is the Board and what each
+            input is bound to now: <code>{"board": {…}, "data": {"trades": "h-7f3a"}}</code>. Data the model did not write
+            itself, a query's result or a file, is bound by the Data Handle a capability returned, and the model never sees a
+            row: a million rows cost it what ten do.
         </p>
         <p>
-            When the model calls it, the host passes the input and its lookup from a handle to its Snapshot to
-            <code>BoardSpec.Answer</code> and returns <code>Text</code>. An accepted Board is said in words, view by view in
-            the layout's order, a chart by its summary, then its links and outputs, so the model can check it against what
-            it meant. A refused one is one sentence naming the path, such as
+            What the model is told of a handle's table is its description, by a second tool, <code>describe_data</code>
+            (<code>BoardSpec.DescribeTool</code>). Its input names a handle, and <code>BoardSpec.Describe</code> answers with
+            the rows counted and each column's name and type as a Board declares an input, its Blanks, a number's or a
+            date's least and greatest value, and text's count of distinct values and its three most frequent. Its length
+            grows with the columns and never with the rows, and it is enough to declare the input and to choose a pivot's
+            fields or a chart's axis; totals and groups are the components' to compute from the rows, not the model's.
+        </p>
+        <p>
+            When the model calls <code>draw_board</code>, the host passes the input and its lookup from a handle to its
+            Snapshot to <code>BoardSpec.Answer</code> and returns <code>Text</code>. An accepted Board is said in words,
+            view by view in the layout's order, a chart by its summary, then its links and outputs, so the model can check it
+            against what it meant. A refused one is one sentence naming the path, such as
             <code>data.trades: "h-9" is not known: name a Data Handle a capability returned.</code> The answer also carries
             the Board, which is what a workflow saves and runs again without the model, and the Board bound to draw now.
             Edit the call below and leave the field.
         </p>
-        <p>
-            In TypeScript the tool is <code>boardSpecTool</code>, the shape is said by <code>boardDeclarationOf(shape)</code>,
-            and <code>answerBoardSpec(call, handle =&gt; snapshot)</code> answers with <code>accepted</code>,
-            <code>text</code>, <code>board</code> and <code>bound</code>, in the same words as the C# tool, so a host on
-            Node answers a model as a .NET host does.
-        </p>
         <DocsExample Builtin="typeof(BoardToolCallBuiltin)" Mud="typeof(BoardToolCallMud)" Files="@(["Examples/Board/BoardToolCall.cs"])" />
+        <p>
+            A small table the model worked out itself is written in the call instead, by value: the input's rows, each an
+            array of its values in the order the Board declares its columns, so a column's name is said once and not on
+            every row. Each value is read by its declared type, a decimal exactly from its digits, and a row of the wrong
+            length or a value of the wrong type is refused by its path, <code>data.daily[3][1]</code>, never dropped or read
+            as zero. The answer says what was read in a fixed length, the rows counted, each number column's sum and its
+            Blanks (<code>daily, by value: 5 rows; pnl sums to 227750; Blanks: pnl 1.</code>), and never the rows again.
+            The values are the call's: the Board saved for a workflow names the input, not the numbers. Bind by handle
+            whenever a capability holds the data.
+        </p>
+        <DocsExample Builtin="typeof(BoardByValueBuiltin)" Mud="typeof(BoardByValueMud)" Files="@(["Examples/Board/BoardToolCall.cs"])" />
+        <p>
+            In TypeScript the tools are <code>boardSpecTool</code> and <code>describeDataTool</code>,
+            <code>answerBoardSpec(call, handle =&gt; snapshot)</code> answers with <code>accepted</code>,
+            <code>text</code>, <code>board</code> and <code>bound</code>, and <code>answerDescribeData</code> and
+            <code>describeSnapshot</code> describe a table, in the same words as the C# tools, so a host on Node answers a
+            model as a .NET host does.
+        </p>
     </DocsSection>
 
     <DocsSection Title="A Chart Spec is a Board of one view">

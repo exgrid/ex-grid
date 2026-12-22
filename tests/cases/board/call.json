@@ -1,0 +1,54 @@
+{
+  "about": "A call of the draw_board tool whose inputs are bound by value, each row an array of its values in the order the input declares its columns (ADR-0720), answered as the tool answers the AI: the Board said in words with what was read of each input, or the refusal with its path. No Data Handle is known to these cases' host.",
+  "kind": "boardCall",
+  "cases": [
+    {
+      "name": "ADR-0720: an input bound by its rows is read by the declared kinds, and the answer says its rows and each number column's sum",
+      "call": "{\"board\": {\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"count\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}, {\"column\": \"count\"}, {\"column\": \"rate\", \"format\": \"0.000\"}, {\"column\": \"day\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}, \"data\": {\"trades\": [[\"Rates\", \"1250340.50\", 412, 0.125, \"2026-12-18\"], [\"FX\", -320110.25, 980, 0.25, \"2026-12-18\"], [\"Credit\", null, 77, null, \"2026-12-19\"]]}}",
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. trades, by value: 3 rows; pnl sums to 930230.25; count sums to 1469; rate sums to about 0.375; Blanks: pnl 1, rate 1. blotter is a grid of 3 rows over trades, showing desk, pnl, count, rate and day. No view narrows another, and nothing is handed on."
+    },
+    {
+      "name": "ADR-0720: no rows at all is an input of no rows, said as such",
+      "call": "{\"board\": {\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"count\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}, {\"column\": \"count\"}, {\"column\": \"rate\", \"format\": \"0.000\"}, {\"column\": \"day\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}, \"data\": {\"trades\": []}}",
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. trades, by value: 0 rows. blotter is a grid of 0 rows over trades, showing desk, pnl, count, rate and day. No view narrows another, and nothing is handed on."
+    },
+    {
+      "name": "ADR-0720: a row that is not an array is refused by its path",
+      "call": "{\"board\": {\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"count\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}, {\"column\": \"count\"}, {\"column\": \"rate\", \"format\": \"0.000\"}, {\"column\": \"day\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}, \"data\": {\"trades\": [[\"Rates\", \"1250340.50\", 412, 0.125, \"2026-12-18\"], {\"desk\": \"FX\"}]}}",
+      "accepted": false,
+      "text": "data.trades[1]: Input 'trades', row 2: is not an array of its values in the order desk, pnl, count, rate and day."
+    },
+    {
+      "name": "ADR-0720: a row with fewer values than the input has columns is refused by its path, naming the columns in order",
+      "call": "{\"board\": {\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"count\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}, {\"column\": \"count\"}, {\"column\": \"rate\", \"format\": \"0.000\"}, {\"column\": \"day\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}, \"data\": {\"trades\": [[\"Rates\", \"1250340.50\", 412, 0.125, \"2026-12-18\"], [\"FX\", \"1\", 2]]}}",
+      "accepted": false,
+      "text": "data.trades[1]: Input 'trades', row 2: holds 3 values, where the input has 5 columns, desk, pnl, count, rate and day."
+    },
+    {
+      "name": "ADR-0720: a value not of its column's kind is refused at its place in the row",
+      "call": "{\"board\": {\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"count\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}, {\"column\": \"count\"}, {\"column\": \"rate\", \"format\": \"0.000\"}, {\"column\": \"day\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}, \"data\": {\"trades\": [[\"Rates\", \"1250340.50\", 412, 0.125, \"2026-12-18\"], [\"FX\", \"one\", 2, 0.5, \"2026-12-18\"]]}}",
+      "accepted": false,
+      "text": "data.trades[1][1]: Input 'trades', row 2, column 'pnl': \"one\" is not a decimal."
+    },
+    {
+      "name": "ADR-0720: a date with an offset is refused at its place in the row",
+      "call": "{\"board\": {\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"count\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}, {\"column\": \"count\"}, {\"column\": \"rate\", \"format\": \"0.000\"}, {\"column\": \"day\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}, \"data\": {\"trades\": [[\"FX\", \"1\", 2, 0.5, \"2026-12-18T10:00:00+09:00\"]]}}",
+      "accepted": false,
+      "text": "data.trades[0][4]: Input 'trades', row 1, column 'day': \"2026-12-18T10:00:00+09:00\" is not a date."
+    },
+    {
+      "name": "ADR-0720: an input bound to neither a handle nor rows is refused",
+      "call": "{\"board\": {\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"count\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}, {\"column\": \"count\"}, {\"column\": \"rate\", \"format\": \"0.000\"}, {\"column\": \"day\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}, \"data\": {\"trades\": 5}}",
+      "accepted": false,
+      "text": "data.trades: Input 'trades' is bound to a Data Handle, a string, or to its rows, an array."
+    },
+    {
+      "name": "ADR-0720: an input bound to nothing is refused, naming both bindings",
+      "call": "{\"board\": {\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"count\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}, {\"column\": \"count\"}, {\"column\": \"rate\", \"format\": \"0.000\"}, {\"column\": \"day\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}, \"data\": {}}",
+      "accepted": false,
+      "text": "data: Input 'trades' is bound to no Data Handle and to no rows."
+    }
+  ]
+}

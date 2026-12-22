@@ -59,6 +59,10 @@ next step.
 - **Refusal speaks as the Chart Spec's does**: one sentence naming the path and the reason, with a
   required `version`, an unknown one refused.
 
+*Note of 2026-12-22:* [ADR-0720](0720-an-ai-hands-a-board-its-data-by-value-or-by-name.md) lets the call bind an
+input by value as well as to a Data Handle, and adds `describe_data`, which tells the AI what a handle holds without
+its rows. The Board itself is unchanged.
+
 ## Consequences
 
 - The Board's JSON is a public surface that saved workflows depend on for years; a change to its
