@@ -145,6 +145,23 @@ function editOf(element: JsonElement): SheetEdit {
             const direction = oneOf(directions, text(member(args, 'direction'), 'direction'), 'a fill direction');
             return name === 'fill' ? SheetEdit.fill(source, target, direction) : SheetEdit.fillCopy(source, target, direction);
         }
+        case 'sort': {
+            // {"sort": {"range": "A1:C9", "levels": [{"column": "B", "descending": false}], "header": true, "caseSensitive": false}} (ADR-0732)
+            const args = object(argument, name);
+            const levels = items(member(args, 'levels'), 'levels').map(level => {
+                const parts = object(level, 'a sort level');
+                const letters = text(member(parts, 'column'), 'a column');
+                const column = CellAddress.tryParseColumn(letters);
+                if (column === undefined) throw new FormatError(`'${letters}' is no column.`);
+                return { column, descending: flag(member(parts, 'descending'), 'descending') };
+            });
+            const header = optional(args, 'header');
+            const caseSensitive = optional(args, 'caseSensitive');
+            return SheetEdit.sort(rangeOf(member(args, 'range')), levels, {
+                header: header !== undefined && flag(header, 'header'),
+                caseSensitive: caseSensitive !== undefined && flag(caseSensitive, 'caseSensitive'),
+            });
+        }
         case 'paste': {
             const args = object(argument, name);
             const block = blockOf(member(args, 'block'));

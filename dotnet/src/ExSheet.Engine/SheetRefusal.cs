@@ -14,7 +14,7 @@ public enum SheetRefusalReason
 
     /// <summary>
     /// A copy reaches a cell whose Value is <c>#GETTING_DATA</c>: it would carry a wait that means
-    /// nothing where it lands (ADR-0049).
+    /// nothing where it lands (ADR-0049). A sort keyed on one, whose row's place is not known (ADR-0732).
     /// </summary>
     WaitingForData,
 
@@ -71,9 +71,15 @@ public enum SheetRefusalReason
 
     /// <summary>
     /// A change to a Cell Format, a column's width or the rows and columns of a Protected Sheet, which it
-    /// refuses whatever cells it names (ADR-0650).
+    /// refuses whatever cells it names (ADR-0650), and a sort of a Protected Sheet (ADR-0732).
     /// </summary>
     SheetProtected,
+
+    /// <summary>A sort of a range that holds nothing below its header (ADR-0732).</summary>
+    SortRangeEmpty,
+
+    /// <summary>A sort of a range that holds a cell of a Spill Range: part of an array cannot be changed (ADR-0732).</summary>
+    SortCutsArray,
 }
 
 /// <summary>An operation a Sheet refused, and why. Nothing was changed.</summary>

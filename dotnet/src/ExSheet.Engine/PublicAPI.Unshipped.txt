@@ -33,6 +33,25 @@ ExSheet.Engine.SheetDocument.HiddenColumns.get -> ExSheet.Engine.HiddenPositions
 ExSheet.Engine.SheetDocument.HiddenColumns.init -> void
 ExSheet.Engine.SheetDocument.HiddenRows.get -> ExSheet.Engine.HiddenPositions!
 ExSheet.Engine.SheetDocument.HiddenRows.init -> void
+ExSheet.Engine.SheetRefusalReason.SortCutsArray = 14 -> ExSheet.Engine.SheetRefusalReason
+ExSheet.Engine.SheetRefusalReason.SortRangeEmpty = 13 -> ExSheet.Engine.SheetRefusalReason
+ExSheet.Engine.SortLevel
+ExSheet.Engine.SortLevel.<Clone>$() -> ExSheet.Engine.SortLevel!
+ExSheet.Engine.SortLevel.Column.get -> int
+ExSheet.Engine.SortLevel.Column.init -> void
+ExSheet.Engine.SortLevel.Deconstruct(out int Column, out bool Descending) -> void
+ExSheet.Engine.SortLevel.Descending.get -> bool
+ExSheet.Engine.SortLevel.Descending.init -> void
+ExSheet.Engine.SortLevel.Equals(ExSheet.Engine.SortLevel? other) -> bool
+ExSheet.Engine.SortLevel.SortLevel(int Column, bool Descending) -> void
+ExSheet.Engine.SortOptions
+ExSheet.Engine.SortOptions.<Clone>$() -> ExSheet.Engine.SortOptions!
+ExSheet.Engine.SortOptions.CaseSensitive.get -> bool
+ExSheet.Engine.SortOptions.CaseSensitive.init -> void
+ExSheet.Engine.SortOptions.Equals(ExSheet.Engine.SortOptions? other) -> bool
+ExSheet.Engine.SortOptions.Header.get -> bool
+ExSheet.Engine.SortOptions.Header.init -> void
+ExSheet.Engine.SortOptions.SortOptions() -> void
 ExSheet.Engine.Workbook.FreezePanes(string! sheet, int rows, int columns) -> bool
 ExSheet.Engine.Workbook.HideColumns(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.HideRows(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
@@ -41,9 +60,20 @@ ExSheet.Engine.Workbook.UnhideRows(string! sheet, int start, int count) -> ExShe
 override ExSheet.Engine.HiddenPositions.Equals(object? obj) -> bool
 override ExSheet.Engine.HiddenPositions.GetHashCode() -> int
 override ExSheet.Engine.HiddenRun.GetHashCode() -> int
+override ExSheet.Engine.SortLevel.Equals(object? obj) -> bool
+override ExSheet.Engine.SortLevel.GetHashCode() -> int
+override ExSheet.Engine.SortLevel.ToString() -> string!
+override ExSheet.Engine.SortOptions.Equals(object? obj) -> bool
+override ExSheet.Engine.SortOptions.GetHashCode() -> int
+override ExSheet.Engine.SortOptions.ToString() -> string!
 static ExSheet.Engine.HiddenPositions.None.get -> ExSheet.Engine.HiddenPositions!
 static ExSheet.Engine.HiddenPositions.Of(System.Collections.Generic.IEnumerable<ExSheet.Engine.HiddenRun>! runs) -> ExSheet.Engine.HiddenPositions!
 static ExSheet.Engine.HiddenRun.operator !=(ExSheet.Engine.HiddenRun left, ExSheet.Engine.HiddenRun right) -> bool
 static ExSheet.Engine.HiddenRun.operator ==(ExSheet.Engine.HiddenRun left, ExSheet.Engine.HiddenRun right) -> bool
+static ExSheet.Engine.SheetEdit.Sort(ExSheet.Engine.CellRange range, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.SortLevel!>! levels, ExSheet.Engine.SortOptions? options = null) -> ExSheet.Engine.SheetEdit!
+static ExSheet.Engine.SortLevel.operator !=(ExSheet.Engine.SortLevel? left, ExSheet.Engine.SortLevel? right) -> bool
+static ExSheet.Engine.SortLevel.operator ==(ExSheet.Engine.SortLevel? left, ExSheet.Engine.SortLevel? right) -> bool
+static ExSheet.Engine.SortOptions.operator !=(ExSheet.Engine.SortOptions? left, ExSheet.Engine.SortOptions? right) -> bool
+static ExSheet.Engine.SortOptions.operator ==(ExSheet.Engine.SortOptions? left, ExSheet.Engine.SortOptions? right) -> bool
 ~override ExSheet.Engine.HiddenRun.Equals(object obj) -> bool
 ~override ExSheet.Engine.HiddenRun.ToString() -> string

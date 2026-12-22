@@ -114,7 +114,7 @@ export function distinctNumbers(numbers: Iterable<number>): number[] {
  *
  * - `entriesWouldLeaveSheet`: an insertion would push a cell holding an Entry off the Sheet's edge.
  * - `blockWouldLeaveSheet`: a block written at a place would run past the Sheet's edge (ADR-0050).
- * - `waitingForData`: a copy reaches a cell whose Value is `#GETTING_DATA` (ADR-0049).
+ * - `waitingForData`: a copy reaches a cell whose Value is `#GETTING_DATA` (ADR-0049), or a sort is keyed on one (ADR-0732).
  * - `fillPatternNotSupported`: a fill whose source is a pattern ExSheet does not continue (ADR-0050).
  * - `fillShapeNotSupported`: a fill whose target does not extend its source along one axis (ADR-0050).
  * - `editIsOpen`: a command that changes the Sheet, given while an edit is open (ADR-0048, ADR-0049).
@@ -128,11 +128,13 @@ export function distinctNumbers(numbers: Iterable<number>): number[] {
  * - `cellLocked`: a write that covers a Locked cell of a Protected Sheet (ADR-0650). The refusal carries the first
  *   such cell.
  * - `sheetProtected`: a Cell Format, a column's width, or rows or columns inserted or deleted, on a Protected Sheet
- *   (ADR-0650).
+ *   (ADR-0650); a sort on a Protected Sheet (ADR-0732).
+ * - `sortRangeEmpty`: a sort of a range that holds nothing below its header (ADR-0732).
+ * - `sortCutsArray`: a sort of a range that holds a cell of a Spill Range (ADR-0732).
  */
 export type SheetRefusalReason = 'entriesWouldLeaveSheet' | 'blockWouldLeaveSheet' | 'waitingForData' | 'fillPatternNotSupported'
     | 'fillShapeNotSupported' | 'editIsOpen' | 'sheetNameTaken' | 'lastSheet' | 'sheetNotNamed' | 'selectionMoved' | 'focusFormatChanged'
-    | 'cellLocked' | 'sheetProtected';
+    | 'cellLocked' | 'sheetProtected' | 'sortRangeEmpty' | 'sortCutsArray';
 
 /** An operation a Sheet refused, and why, with the refusal in words naming what caused it. Nothing was changed. */
 export class SheetRefusal {

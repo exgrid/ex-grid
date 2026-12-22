@@ -9,6 +9,7 @@ import { NumberFormat } from './number-format';
 import { Sheet, type AddressedState, type EntryOfCell, type FillDirection, type RewrittenEntry, type SheetBlock, SheetStep, type TypedCell } from './sheet';
 import { SheetChange, SheetColumnWidth, SheetRefusal, SheetRefusedError } from './sheet-change';
 import { SheetSize } from './sheet-size';
+import type { SortLevel, SortOptions } from './sort-order';
 import type { Workbook } from './workbook';
 
 const alignments: readonly HorizontalAlignment[] = ['general', 'left', 'center', 'right'];
@@ -299,6 +300,30 @@ export abstract class SheetEdit {
         return new CopySheetEdit(index);
     }
 
+    /**
+     * Excel's Sort (ADR-0732): the rows of `range` reordered by `levels`, the first deciding first, equal rows keeping
+     * their order, as one step. Each row's cells move together as a paste moves them, a Formula's relative References
+     * following its row; the rows the Sheet hides keep their places, and so does the first row where `options.header`.
+     * Ascending, numbers, text in Excel's collation, `FALSE`, `TRUE`, then Error Values, all equal; descending reverses
+     * that; a blank cell is last either way. Refused on a Protected Sheet (`sheetProtected`), over a cell of a Spill
+     * Range (`sortCutsArray`), over a range that holds nothing below its header (`sortRangeEmpty`), and keyed on a
+     * `#GETTING_DATA` (`waitingForData`). Throws a RangeError where there is no level, or a level's column lies outside
+     * the range or appears twice.
+     */
+    static sort(range: CellRange, levels: readonly SortLevel[], options: SortOptions = {}): SheetEdit {
+        if (levels.length === 0) throw new RangeError('A sort has at least one level.');
+        const seen = new Set<number>();
+        for (const level of levels) {
+            if (!Number.isInteger(level.column) || level.column < range.first.column || level.column > range.last.column) {
+                throw new RangeError(`Column ${String(level.column)} is not a column of ${range.toString()}.`);
+            }
+            if (seen.has(level.column)) throw new RangeError(`Column ${String(level.column)} is sorted by twice.`);
+            seen.add(level.column);
+        }
+        return new SortEdit(range, levels.map(level => ({ column: level.column, descending: level.descending })),
+            { header: options.header === true, caseSensitive: options.caseSensitive === true });
+    }
+
     /** Whether the Sheet would refuse this operation as it stands, and why. Changes nothing. @internal */
     check(_sheet: Sheet): SheetRefusal | undefined {
         return undefined;
@@ -422,6 +447,42 @@ class PlacedEdit extends SheetEdit {
     apply(sheet: Sheet): SheetStep {
         const placed = sheet.settle(this.#states());
         return new CellsEdit(placed.map(p => p.address), s => s.restore(placed)).apply(sheet);
+    }
+}
+
+/** A sort, planned against the Sheet as it stands when it is checked or done (ADR-0732). */
+class SortEdit extends SheetEdit {
+    readonly range: CellRange;
+
+    readonly levels: readonly SortLevel[];
+
+    readonly options: Required<SortOptions>;
+
+    constructor(range: CellRange, levels: readonly SortLevel[], options: Required<SortOptions>) {
+        super();
+        this.range = range;
+        this.levels = levels;
+        this.options = options;
+    }
+
+    override check(sheet: Sheet): SheetRefusal | undefined {
+        return sheet.planSort(this.range, this.levels, this.options).refusal;
+    }
+
+    // A Protected Sheet refuses sorting whatever the range, as Excel's does unless the sheet allows it (ADR-0732).
+    override checkProtected(sheet: Sheet): SheetRefusal | undefined {
+        return sheet.sortProtectedRefusal();
+    }
+
+    override get ranges(): readonly CellRange[] {
+        return [this.range];
+    }
+
+    apply(sheet: Sheet): SheetStep {
+        const plan = sheet.planSort(this.range, this.levels, this.options);
+        if (plan.refusal !== undefined) throw new SheetRefusedError(plan.refusal);
+        const settled = sheet.settle(plan.states);
+        return new CellsEdit(settled.map(p => p.address), s => s.restore(settled)).apply(sheet);
     }
 }
 
