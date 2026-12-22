@@ -2,8 +2,8 @@
 
 *Asked for by the user on 2026-12-22 in the project thread "Add row grouping and subtotals to ExGrid", from the
 ranking of the research of 2026-12-10 (row grouping is the most asked-for neighbour of this grid in MUI X's tracker).
-Status: **proposed**. How far it goes (section 1) is put to the user with options; sections 2 to 7 are the design
-under the recommended one.*
+How far it goes (section 1) was decided with the user the same day, from three options; sections 2 to 7 are the design it
+was built to, shown to the user with its pull request.*
 
 This amends [ADR-0024](./0024-row-kind-is-a-declared-role-not-a-hierarchy.md) (who may compute a group row, and its open
 question, the expand / collapse gesture) and extends
@@ -27,12 +27,12 @@ Space enter the cell rather than fire (ADR-0020's note of 2026-12-10).
 
 ## Decision
 
-### 1. How far it goes *(put to the user)*
+### 1. How far it goes *(decided with the user, 2026-12-22)*
 
-- **A, recommended: the bundled source groups, and the grid draws the toggle and notifies**, as a Header Group's does
+- **A, chosen: the bundled source groups, and the grid draws the toggle and notifies**, as a Header Group's does
   ([ADR-0400](./0400-a-header-group-draws-a-toggle-and-notifies-and-the-consumer-holds-its-columns.md)).
-- **B: the source only.** The Consumer writes the toggle as a Template Column, as ExPivot does.
-- **C: an Example on the Docs Site only**, to copy.
+- **B, not chosen: the source only.** The Consumer writes the toggle as a Template Column, as ExPivot does.
+- **C, not chosen: an Example on the Docs Site only**, to copy.
 
 ### 2. A grouping is an option of `GridSource.from`
 

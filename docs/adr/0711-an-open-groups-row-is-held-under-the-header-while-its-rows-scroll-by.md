@@ -2,7 +2,7 @@
 
 *Decided with the user on 2026-12-22, in the project thread "Add row grouping and subtotals to ExGrid": a comparison with
 AG Grid's row grouping proposed it as the one thing to add, and the user said to put it in. That it is held is the user's
-decision. How, sections 1 to 6, is the design it was built to, shown to the user with its pull request.*
+decision. How, sections 1 to 7, is the design it was built to, shown to the user with its pull request.*
 
 This amends [ADR-0600](./0600-pinned-rows-are-the-leading-and-trailing-rows-of-the-result.md) (what a band under the
 header can hold) and [ADR-0012](./0012-anchor-focus-and-keyboard-navigation.md) (what a reveal and a page clear), and
