@@ -26,7 +26,9 @@ colour bar, a marker's size, and a legend hidden by the page's stylesheet.
   result, and the AI corrects its spec. This is spine rule 1, said to an AI.
 - **A spec holds no numbers.** Values are only ever read from the Snapshot, so an AI copying a
   million values cannot drop a row or a digit, and the numbers cost no tokens. A small example still
-  goes through a capability. *Clarified while implementing (2026-10-20):* "numbers" means the data.
+  goes through a capability. *Narrowed on 2026-12-22 by [ADR-0720](0720-an-ai-hands-a-board-its-data-by-value-or-by-name.md):*
+  a Board's call may carry a small table the AI wrote, by value; a Chart Spec still holds no data, and a handle stays
+  the binding for data the AI did not write. *Clarified while implementing (2026-10-20):* "numbers" means the data.
   A setting of the drawing that is not data, such as a diverging colour's `centre` (0 for a P&L, as
   [ADR-0310](0310-a-surface-shows-its-colour-bar-and-its-colours-may-diverge-from-a-centre.md) takes it) or the spec's `version`, is written in the spec; a refusal of an unknown key
   speaks of numbers only when numbers were written in it.

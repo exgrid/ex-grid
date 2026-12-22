@@ -1,0 +1,97 @@
+{
+  "about": "What describe_data tells the AI of a table without its rows (ADR-0720): its row count and each column's profile, the same words on both sides. A case with 'declared' and 'rows' makes the table as ADR-0341 reads JSON and describes it; a case with 'call' answers the tool's input for a host that knows no Data Handle.",
+  "kind": "dataDescription",
+  "cases": [
+    {
+      "name": "ADR-0720: a table is described by its rows and each column's profile, never its rows",
+      "declared": [
+        {
+          "name": "desk",
+          "type": "text"
+        },
+        {
+          "name": "pnl",
+          "type": "decimal"
+        },
+        {
+          "name": "count",
+          "type": "integer"
+        },
+        {
+          "name": "rate",
+          "type": "double"
+        },
+        {
+          "name": "day",
+          "type": "date"
+        },
+        {
+          "name": "hedged",
+          "type": "boolean"
+        }
+      ],
+      "rows": "[{\"desk\": \"Rates\", \"pnl\": \"1250340.50\", \"count\": 412, \"rate\": 0.125, \"day\": \"2026-12-18\", \"hedged\": true}, {\"desk\": \"FX\", \"pnl\": -320110.25, \"count\": 980, \"rate\": \"NaN\", \"day\": \"2026-12-18T09:30:00\", \"hedged\": false}, {\"desk\": \"Rates\", \"pnl\": null, \"count\": -7, \"rate\": 2.5, \"day\": \"2026-12-01\", \"hedged\": true}, {\"desk\": \"Credit\", \"pnl\": \"88000.00\", \"count\": 77, \"rate\": -0.5, \"day\": null, \"hedged\": null}, {\"desk\": \"A desk whose name runs well past forty characters, and on\", \"pnl\": \"0.10\", \"count\": 0, \"rate\": \"Infinity\", \"day\": \"2026-12-19\", \"hedged\": true}, {\"desk\": \"FX\", \"pnl\": \"5\", \"count\": 1, \"rate\": 1e+21, \"day\": \"2026-12-19\", \"hedged\": false}]",
+      "text": "{\"rows\":6,\"columns\":[{\"name\":\"desk\",\"type\":\"text\",\"distinct\":4,\"top\":[[\"Rates\",2],[\"FX\",2],[\"Credit\",1]]},{\"name\":\"pnl\",\"type\":\"decimal\",\"blanks\":1,\"min\":\"-320110.25\",\"max\":\"1250340.5\"},{\"name\":\"count\",\"type\":\"integer\",\"min\":\"-7\",\"max\":\"980\"},{\"name\":\"rate\",\"type\":\"double\",\"min\":\"-0.5\",\"max\":\"1E\\u002B21\",\"nonFinite\":2},{\"name\":\"day\",\"type\":\"date\",\"blanks\":1,\"min\":\"2026-12-01\",\"max\":\"2026-12-19\"},{\"name\":\"hedged\",\"type\":\"boolean\",\"blanks\":1,\"true\":3,\"false\":2}]}"
+    },
+    {
+      "name": "ADR-0720: a table of no rows is described by its columns alone",
+      "declared": [
+        {
+          "name": "desk",
+          "type": "text"
+        },
+        {
+          "name": "pnl",
+          "type": "decimal"
+        },
+        {
+          "name": "count",
+          "type": "integer"
+        },
+        {
+          "name": "rate",
+          "type": "double"
+        },
+        {
+          "name": "day",
+          "type": "date"
+        },
+        {
+          "name": "hedged",
+          "type": "boolean"
+        }
+      ],
+      "rows": "[]",
+      "text": "{\"rows\":0,\"columns\":[{\"name\":\"desk\",\"type\":\"text\",\"distinct\":0,\"top\":[]},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"count\",\"type\":\"integer\"},{\"name\":\"rate\",\"type\":\"double\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"hedged\",\"type\":\"boolean\",\"true\":0,\"false\":0}]}"
+    },
+    {
+      "name": "ADR-0720: a date at midnight is told as its day alone, one with a time with its time",
+      "declared": [
+        {
+          "name": "day",
+          "type": "date"
+        }
+      ],
+      "rows": "[{\"day\": \"2026-12-18\"}, {\"day\": \"2026-12-18T09:30:00\"}]",
+      "text": "{\"rows\":2,\"columns\":[{\"name\":\"day\",\"type\":\"date\",\"min\":\"2026-12-18\",\"max\":\"2026-12-18T09:30:00\"}]}"
+    },
+    {
+      "name": "ADR-0720: describe_data refuses a handle the host does not know",
+      "call": "{\"data\": \"h-9\"}",
+      "accepted": false,
+      "text": "data: \"h-9\" is not known: name a Data Handle a capability returned."
+    },
+    {
+      "name": "ADR-0720: describe_data refuses a call that names no handle",
+      "call": "{\"data\": 5}",
+      "accepted": false,
+      "text": "data: The call names a Data Handle, a string, in 'data'."
+    },
+    {
+      "name": "ADR-0720: describe_data refuses a member it does not have",
+      "call": "{\"data\": \"h-1\", \"rows\": 3}",
+      "accepted": false,
+      "text": "rows: The call has no member 'rows'."
+    }
+  ]
+}

@@ -110,10 +110,10 @@ describe('the draw_board tool (ADR-0340, in ADR-0320\'s form)', () => {
     it.each([
         [call(undefined, board.replace('"format": "#,##0"', '"width": 90')), 'board.views[0].grid.columns[2].format: '],
         [call('{"trades": "h-9"}'), 'data.trades: "h-9" is not known: name a Data Handle a capability returned.'],
-        [call('{}'), 'data: Input \'trades\' is bound to no Data Handle.'],
+        [call('{}'), 'data: Input \'trades\' is bound to no Data Handle and to no rows.'],
         [call('{"trades": "h-1", "quotes": "h-1"}'), 'data.quotes: The call binds input \'quotes\', which the Board does not declare.'],
         [call('{"trades": "h-2"}'), 'data.trades: Input \'trades\', column \'pnl\': declared decimal, and its source holds double.'],
-        [`{"board": ${board}}`, 'data: The call binds each input to a Data Handle in \'data\'.'],
+        [`{"board": ${board}}`, 'data: The call binds each input to a Data Handle or to its rows in \'data\'.'],
         ['{"board": {"version": 1}, "data": {}, "when": 1}', 'when: The call has no member \'when\'.'],
         ['[]', 'The call is a JSON object of \'board\' and \'data\'.'],
     ])('refuses a Board that cannot be drawn by path, in one sentence (%#)', (text, said) => {

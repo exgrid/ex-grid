@@ -9,7 +9,7 @@ import type { GridQuery } from '../src/source/fetching-source';
 import {
     GridViewState, sameGridQuery, type ColumnViewState, type ColumnViewStateWidth, type ViewStateOperand,
 } from '../src/view-state/view-state';
-import { GridViewStateJson, GridViewStateJsonError } from '../src/view-state/view-state-json';
+import { GridViewStateJson, GridViewStateJsonError, type ViewStateColumnDeclaration } from '../src/view-state/view-state-json';
 import { caseFiles, expectRefusal, type Refusal } from './cases';
 
 type Built = Readonly<Record<string, unknown>>;
@@ -169,7 +169,9 @@ function expectRefused(action: () => unknown, refused: Refused): void {
 // ---- The cases ----------------------------------------------------------------------------------------
 
 for (const file of caseFiles<ViewStateCase>('view-state', 'viewStateJson')) {
-    const columns = (file as unknown as { readonly columns: readonly string[] }).columns;
+    // Names, as most files tell the reader, or the columns themselves, as read-declared.json does (ADR-0207's note of
+    // 2026-12-22).
+    const columns = (file as unknown as { readonly columns: readonly string[] | readonly ViewStateColumnDeclaration[] }).columns;
     describe(`view-state/${file.file}`, () => {
         for (const c of file.cases) {
             it(c.name, () => {

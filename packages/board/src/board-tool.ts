@@ -5,8 +5,9 @@
 
 import { buildScene, chartSummary, ChartRefusedError, ChartSpecRefusedError, readChartSpec, type ChartScene } from '@ex-grid/chart';
 import {
-    BoardRefusedError, isJsonObject, jsonMember, jsonMemberNames, jsonRawText, jsonStringText, JsonTextError, readJsonText,
-    type DataShape, type JsonValue, type Snapshot,
+    BoardRefusedError, decimalAdd, decimalCanonical, decimalText, decimalZero, isJsonArray, isJsonObject, jsonDoubleText, jsonMember, jsonMemberNames,
+    jsonRawText, jsonStringText, JsonTextError, readJsonText, type BoardInput, type DataShape, type JsonValue, type Snapshot,
+    type SnapshotDecimal,
 } from '@ex-grid/data';
 import { aggregationTitle } from '@ex-grid/pivot-engine';
 import { bindBoard, type BindBoardOptions, type BoundBoard, type BoundView } from './bound-board';
@@ -111,7 +112,7 @@ export function boardOfChart(chartSpec: string, tables: (handle: string) => Data
  */
 export function answerBoardSpec(json: string, tables: (handle: string) => Snapshot | undefined, options: Pick<BindBoardOptions, 'locale'> = {}): BoardSpecAnswer {
     try {
-        const { board, data } = readCall(json, tables);
+        const { board, data, byValue } = readCall(json, tables);
         let bound: BoundBoard;
         try {
             bound = bindBoard(board, data, options);
@@ -123,14 +124,21 @@ export function answerBoardSpec(json: string, tables: (handle: string) => Snapsh
             if (boardInput(board, input) !== undefined) throw new BoardRefusedError(`data.${input}`, error.message, { cause: error });
             throw new BoardRefusedError(error.path === '' ? 'board' : `board.${error.path}`, error.message, { cause: error });
         }
-        return { accepted: true, text: sayBoard(bound), board, bound };
+        return { accepted: true, text: sayCall(sayBoard(bound), data, byValue), board, bound };
     } catch (error) { // oxlint-disable-line ex-grid/no-catch -- ADR-0340: a refused Board is the tool's answer, said to the AI; anything else is rethrown
         if (!(error instanceof BoardRefusedError)) throw error;
         return { accepted: false, text: error.path === '' ? error.message : `${error.path}: ${error.message}`, board: undefined, bound: undefined };
     }
 }
 
-function readCall(json: string, tables: (handle: string) => Snapshot | undefined): { board: BoardReading; data: Readonly<Record<string, Snapshot>> } {
+interface CallRead {
+    readonly board: BoardReading;
+    readonly data: Readonly<Record<string, Snapshot>>;
+    /** The inputs the call bound by value, in the order it wrote them (ADR-0720). */
+    readonly byValue: readonly string[];
+}
+
+function readCall(json: string, tables: (handle: string) => Snapshot | undefined): CallRead {
     let root: JsonValue;
     try {
         root = readJsonText(json);
@@ -150,21 +158,122 @@ function readCall(json: string, tables: (handle: string) => Snapshot | undefined
         throw new BoardRefusedError(error.path === '' ? 'board' : `board.${error.path}`, error.message, { cause: error });
     }
     const dataValue = jsonMember(root, 'data');
-    if (!isJsonObject(dataValue)) throw new BoardRefusedError('data', "The call binds each input to a Data Handle in 'data'.");
+    if (!isJsonObject(dataValue)) throw new BoardRefusedError('data', "The call binds each input to a Data Handle or to its rows in 'data'.");
     // A Map, then own properties: an input may be named `__proto__`, which an assignment would take for the prototype.
     const data = new Map<string, Snapshot>();
+    const byValue: string[] = [];
     for (const name of jsonMemberNames(dataValue)) {
-        if (boardInput(board, name) === undefined) throw new BoardRefusedError(`data.${name}`, `The call binds input '${name}', which the Board does not declare.`);
-        const handle = jsonMember(dataValue, name);
-        if (typeof handle !== 'string' || handle === '') throw new BoardRefusedError(`data.${name}`, `Input '${name}' is bound to a Data Handle, a string.`);
-        const table = tables(handle);
-        if (table === undefined) throw new BoardRefusedError(`data.${name}`, `"${handle}" is not known: name a Data Handle a capability returned.`);
+        const input = boardInput(board, name);
+        if (input === undefined) throw new BoardRefusedError(`data.${name}`, `The call binds input '${name}', which the Board does not declare.`);
+        const bound = jsonMember(dataValue, name);
+        if (isJsonArray(bound)) {
+            data.set(name, rowsOf(input, bound));
+            byValue.push(name);
+            continue;
+        }
+        if (typeof bound !== 'string' || bound === '') {
+            throw new BoardRefusedError(`data.${name}`, `Input '${name}' is bound to a Data Handle, a string, or to its rows, an array.`);
+        }
+        const table = tables(bound);
+        if (table === undefined) throw new BoardRefusedError(`data.${name}`, `"${bound}" is not known: name a Data Handle a capability returned.`);
         data.set(name, table);
     }
     for (const input of board.inputs) {
-        if (!data.has(input.name)) throw new BoardRefusedError('data', `Input '${input.name}' is bound to no Data Handle.`);
+        if (!data.has(input.name)) throw new BoardRefusedError('data', `Input '${input.name}' is bound to no Data Handle and to no rows.`);
     }
-    return { board, data: Object.fromEntries(data) };
+    return { board, data: Object.fromEntries(data), byValue };
+}
+
+/**
+ * The rows an AI wrote for `input` (ADR-0720): each an array of its values in the order the input declares its
+ * columns, read by the column's kind as data that arrives as JSON is read (ADR-0341). A row that is not an array, or
+ * holds another number of values than the input has columns, is refused by its path, as is a value not of its kind.
+ */
+function rowsOf(input: BoardInput, rows: readonly JsonValue[]): Snapshot {
+    const { name, columns } = input;
+    const named = columns.map(column => column.name);
+    const objects = rows.map((row, index) => {
+        if (!isJsonArray(row)) {
+            throw new BoardRefusedError(`data.${name}[${index}]`, `Input '${name}', row ${grouped(index + 1)}: is not an array of its values in the order ${and(named)}.`);
+        }
+        if (row.length !== columns.length) {
+            throw new BoardRefusedError(`data.${name}[${index}]`,
+                `Input '${name}', row ${grouped(index + 1)}: holds ${count(row.length, 'value')}, where the input has ${count(columns.length, 'column')}, ${and(named)}.`);
+        }
+        return `{${row.map((value, c) => `${jsonStringText(defined(named[c], `column ${String(c)}`))}:${jsonRawText(value)}`).join(',')}}`;
+    });
+    try {
+        return input.fromJson(`[${objects.join(',')}]`);
+    } catch (error) {
+        // A value refused by its row and column is said at its place in the array the AI wrote (ADR-0720).
+        if (!(error instanceof BoardRefusedError)) throw error;
+        const at = /^(?:.*)\[(\d+)\]\.(.*)$/su.exec(error.path.slice(name.length));
+        const column = at === null ? -1 : named.indexOf(defined(at[2], 'the column'));
+        if (at === null || column < 0) throw error;
+        throw new BoardRefusedError(`data.${name}[${defined(at[1], 'the row')}][${String(column)}]`, error.message, { cause: error });
+    }
+}
+
+/**
+ * The answer to an accepted call: the Board said in words, and after its first sentence what the call bound by value
+ * (ADR-0720), each input's rows and the sum of each number column, so that the AI checks what was read against what it
+ * meant to write.
+ */
+function sayCall(said: string, data: Readonly<Record<string, Snapshot>>, byValue: readonly string[]): string {
+    if (byValue.length === 0) return said;
+    const first = said.indexOf('. ') + 1;
+    const read = byValue.map(name => sayRead(name, defined(data[name], `input '${name}'`)));
+    return first === 0 ? `${said} ${read.join(' ')}` : `${said.slice(0, first)} ${read.join(' ')}${said.slice(first)}`;
+}
+
+function sayRead(name: string, snapshot: Snapshot): string {
+    const parts = [`${name}, by value: ${count(snapshot.rowCount, 'row')}`];
+    if (snapshot.rowCount === 0) return `${parts.join('; ')}.`;
+    const blanks: string[] = [];
+    for (const column of snapshot.columns) {
+        let blank = 0;
+        for (let row = 0; row < snapshot.rowCount; row++) if (column.isBlank(row)) blank++;
+        if (blank > 0) blanks.push(`${column.name} ${grouped(blank)}`);
+        switch (column.kind) {
+            case 'decimal': {
+                let sum: SnapshotDecimal | undefined = decimalZero;
+                for (let row = 0; row < snapshot.rowCount && sum !== undefined; row++) {
+                    const value = column.valueAt(row);
+                    if (value !== null) sum = decimalAdd(sum, value);
+                }
+                parts.push(sum === undefined ? `${column.name} sums past a decimal's range` : `${column.name} sums to ${decimalText(decimalCanonical(sum))}`);
+                break;
+            }
+            case 'integer': {
+                let sum = 0n;
+                for (let row = 0; row < snapshot.rowCount; row++) {
+                    const value = column.valueAt(row);
+                    if (value !== null) sum += value;
+                }
+                parts.push(`${column.name} sums to ${sum.toString()}`);
+                break;
+            }
+            case 'double': {
+                let sum = 0;
+                for (let row = 0; row < snapshot.rowCount; row++) {
+                    const value = column.valueAt(row);
+                    if (value !== null) sum += value;
+                }
+                parts.push(Number.isFinite(sum) ? `${column.name} sums to about ${jsonDoubleText(sum)}` : `${column.name} sums to no finite number`);
+                break;
+            }
+            case 'text': case 'date': case 'boolean':
+                break;
+            default:
+                unreachable(column);
+        }
+    }
+    if (blanks.length > 0) parts.push(`Blanks: ${blanks.join(', ')}`);
+    return `${parts.join('; ')}.`;
+}
+
+function grouped(value: number): string {
+    return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
 /**
@@ -235,9 +344,10 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
     name: 'draw_board',
     description: 'Draws a Board: grids, pivots and charts laid out in rows over data capabilities already made, with links that '
         + 'narrow one view by what is selected in another, and outputs the user hands on with a confirm. Declare each input\'s '
-        + 'columns and types as the capability said its shape, bind each input to the Data Handle the capability returned in '
-        + '\'data\', and never write the values themselves. The Board, not the handles, is what is saved and run again without '
-        + 'you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the '
+        + 'columns and types as the capability or describe_data said its shape. In \'data\', bind each input to the Data Handle the capability '
+        + 'returned, which costs no tokens whatever the data\'s size; only a small table you made yourself is written as its '
+        + 'rows, each an array of its values in the declared order. The Board, not the data, is what is saved and run again '
+        + 'without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the '
         + 'Board said in words, to check against what was meant.',
     inputSchema: String.raw`{
   "type": "object",
@@ -313,8 +423,8 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
       }
     },
     "data": {
-      "type": "object", "description": "The Data Handle each input is bound to now, by the input's name.",
-      "additionalProperties": { "type": "string" }
+      "type": "object", "description": "Each input by name: the Data Handle it is bound to now, or its rows.",
+      "additionalProperties": { "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "array" } }] }
     }
   }
 }`,

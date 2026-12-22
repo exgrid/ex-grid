@@ -1,7 +1,7 @@
 @using ExBoard
 @using ExBoard.Components
 
-<p style="font-size: 12px">The capability said of <code>h-7f3a</code>: <code>@BoardToolCall.Told</code></p>
+<p style="font-size: 12px">describe_data said of <code>h-7f3a</code>: <code>@BoardToolCall.Told</code></p>
 <textarea rows="8" style="width: 100%; font-family: monospace; font-size: 12px" @bind="_call" @bind:after="Answer"></textarea>
 <p role="status" style="font-size: 13px">@_answer.Text</p>
 @if (_answer is { Board: { } board, Bound: { } bound })
