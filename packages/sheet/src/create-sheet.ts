@@ -132,8 +132,14 @@ export interface SheetOptions {
     readonly locale?: string;
     /** Shows the Formula Bar and its Name Box above the columns (ADR-0051); shown unless `false`. */
     readonly showFormulaBar?: boolean;
-    /** How many leading columns are pinned — the Sheet's frozen panes, columns only (ADR-0046). */
+    /**
+     * How many leading columns are pinned, for every Sheet (ADR-0046). Given, it or `pinnedRowCount` fixes the panes:
+     * the Sheets' own Frozen Panes are still recorded and saved, but not shown, and Freeze Panes is offered to no user
+     * (ADR-0730 section 3). Left out with `pinnedRowCount`, each Sheet shows its own Frozen Panes.
+     */
     readonly pinnedColumnCount?: number;
+    /** How many leading rows are pinned, for every Sheet; with `pinnedColumnCount`, the Consumer's panes (ADR-0730 section 3). */
+    readonly pinnedRowCount?: number;
     /** Shows the Row Headings, the row numbers, beside the rows (ADR-0050); shown unless `false`. The Sheet still
      * addresses `A1` without them. */
     readonly showRowHeadings?: boolean;
@@ -404,6 +410,18 @@ export interface SheetHandle {
      */
     unprotectSheet(sheet?: string): boolean;
     /**
+     * Freezes the leading `rows` rows and `columns` columns of a Sheet (CONTEXT.md, Frozen Panes; ADR-0730), 0 and 0
+     * to unfreeze: Excel's Freeze Panes. The Sheet named, or with no name the only Sheet of the Workbook; with several it
+     * is refused, as `do` is (ADR-0331 section 6). It is no step on the undo stack, which is left as it is. The Sheet
+     * shown takes the panes at once, unless the Consumer's `pinnedRowCount` or `pinnedColumnCount` fix them. Raises
+     * `onWorkbookChanged`. Answers whether it changed anything.
+     *
+     * @throws RangeError No Sheet of the Workbook is named `sheet`, or a count is not a whole number from 0 to one less
+     * than Excel's edge; nothing changed.
+     * @throws SheetRefusedError An edit is open, or the Workbook holds several Sheets and none is named; nothing changed.
+     */
+    freezePanes(rows: number, columns: number, sheet?: string): boolean;
+    /**
      * A Consumer command: does `edit` as one operation on the user's undo stack (ADR-0048), and raises
      * `onWorkbookChanged`. It names no Sheet, so it is taken only while the Workbook holds one; with several it is
      * refused, and the Sheet is named with the other form (ADR-0331 §6). It does the edit exactly as it is written, and
@@ -632,6 +650,7 @@ export function createSheet(element: HTMLElement, options: SheetOptions = {}): S
         do: (sheetOrEdit: string | SheetEdit, edit?: SheetEdit) => { view.do(sheetOrEdit, edit); },
         protectSheet: (sheet?: string) => view.protectSheet(sheet),
         unprotectSheet: (sheet?: string) => view.unprotectSheet(sheet),
+        freezePanes: (rows: number, columns: number, sheet?: string) => view.freezePanes(rows, columns, sheet),
         setCellFormat: (change: CellFormatChange) => view.setCellFormat(change),
         setCellFormatFromFocus: (changeOf: (focus: CellFormat) => CellFormatChange) => view.setCellFormatFromFocus(changeOf),
         readFocusFormat: () => view.readFocusFormat(),
@@ -711,6 +730,8 @@ class SheetView {
     #faceFill: CellColour = colourFromRgb(0xFFFF00);
     // The Borders preset the face sets: the one chosen last, Bottom Border until one is.
     #faceBorder: SheetToolbarBorder = 'bottom';
+    // The panes the grid was given last (ADR-0730).
+    #panesGiven: { readonly rows: number; readonly columns: number } = { rows: 0, columns: 0 };
     // The Selection a toolbar list a Chrome draws stands over: one moved from it ends the list.
     #chromeListsOver: GridSelection | undefined;
     // What each Focus format reading was read against: the Sheet shown and the Selection (ADR-0100).
@@ -978,6 +999,44 @@ class SheetView {
         this.#paintFrame();
         this.#raiseDocument();
         return true;
+    }
+
+    freezePanes(rows: number, columns: number, sheet?: string): boolean {
+        this.#alive();
+        if (sheet !== undefined && typeof sheet !== 'string') throw new TypeError('A Sheet is named by its name.');
+        if (sheet === undefined) this.#refuseUnnamedSheet();
+        const target = sheet === undefined ? this.#source.sheet : this.#named(sheet);
+        this.#refuseWhileEditing();
+        return this.#freeze(target, rows, columns);
+    }
+
+    // Frozen Panes set on `sheet` (ADR-0730 sections 1 and 3): no step, and the undo stack stays as it is. On the Sheet
+    // shown the grid takes them at once, unless the Consumer's counts fix them; the toolbar's menu says Unfreeze Panes
+    // or Freeze Panes, and the document is raised. Answers whether anything changed.
+    #freeze(sheet: Sheet, rows: number, columns: number): boolean {
+        if (!this.#workbook.freezePanes(sheet.name, rows, columns)) return false;
+        if (sheet === this.#source.sheet) {
+            // Frozen at another row, the rows pinned are others: a list or a resize under way ends with them.
+            this.#endChoices();
+            this.#grid?.update(this.#gridOptions());
+        }
+        this.#paintFrame();
+        this.#raiseDocument();
+        return true;
+    }
+
+    // The panes the grid is given (ADR-0730 section 3): the Consumer's, where it gives either count, an axis not given at
+    // 0; else the Sheet shown's Frozen Panes.
+    #panes(): { readonly rows: number; readonly columns: number } {
+        const { pinnedRowCount, pinnedColumnCount } = this.#options;
+        if (this.#panesFixed) return { rows: pinnedRowCount ?? 0, columns: pinnedColumnCount ?? 0 }; // oxlint-disable-line ex-grid/no-stand-in-default -- an axis the Consumer leaves out of its panes pins nothing (ADR-0730 section 3)
+        const sheet = this.#source.sheet;
+        return { rows: sheet.frozenRows, columns: sheet.frozenColumns };
+    }
+
+    // Whether the Consumer's counts fix the panes (ADR-0730 section 3).
+    get #panesFixed(): boolean {
+        return this.#options.pinnedRowCount !== undefined || this.#options.pinnedColumnCount !== undefined;
     }
 
     // An engine's refusal as the Sheet says it: a Locked cell and a Protected Sheet in the Sheet's own words, which
@@ -1384,6 +1443,13 @@ class SheetView {
         this.#grid?.update(this.#gridOptions());
     }
 
+    // The panes as the grid's counts, noted as given, so a change that moves them is told to the grid (ADR-0730).
+    #pinnedCounts(): { readonly pinnedRowCount: number; readonly pinnedColumnCount: number } {
+        const panes = this.#panes();
+        this.#panesGiven = panes;
+        return { pinnedRowCount: panes.rows, pinnedColumnCount: panes.columns };
+    }
+
     #gridOptions(): GridOptions<SheetRow> {
         const { rowHeight, viewportWidth, density, presentationDefaults, font, onFontProblem } = this.#options;
         const viewportHeight = this.#gridHeight(this.#options);
@@ -1400,7 +1466,8 @@ class SheetView {
             ...sheetCellPaint,
             cellAppearance: this.#appearance,
             headerClickSelects: true,
-            ...(this.#options.pinnedColumnCount === undefined ? {} : { pinnedColumnCount: this.#options.pinnedColumnCount }),
+            // The Sheet's Frozen Panes, or the Consumer's counts (ADR-0730 section 3).
+            ...this.#pinnedCounts(),
             ...(this.#options.showRowHeadings === false ? {} : { rowHeadings: rowLabel }),
             hideHeader: this.#options.showColumnHeadings === false,
             showFormulaBar: this.#options.showFormulaBar !== false,
@@ -2082,7 +2149,7 @@ class SheetView {
         const words = this.#words;
         const item = (key: SheetToolbarCommand, icon: SheetToolbarIcon | undefined, act: ((focused: CellFormat) => CellFormatChange) | 'formatCells' | undefined,
             { pressed, shortcut, disabledReason, list, text, swatch }: {
-                readonly pressed?: boolean; readonly shortcut?: string; readonly disabledReason?: string;
+                readonly pressed?: boolean; readonly shortcut?: string; readonly disabledReason?: string | undefined;
                 // A split control's list, or a menu's, which has no `act`.
                 readonly list?: () => readonly SheetToolbarChoice[]; readonly text?: string; readonly swatch?: CellColour;
             } = {}): SheetToolbarItem => {
@@ -2148,6 +2215,13 @@ class SheetView {
             // with the reason, rather than set as something else under Excel's name.
             comma: item('comma', 'comma', undefined, { disabledReason: words.commaStyleUnread }),
             formatCells: item('formatCells', 'formatCells', 'formatCells', { shortcut: 'Ctrl+1' }),
+            // Excel's View tab's menu (ADR-0730 section 4): not in the default row, unavailable where the Consumer's
+            // counts fix the panes.
+            freezePanes: item('freezePanes', undefined, undefined, {
+                text: words.toolbarItem('freezePanes'),
+                disabledReason: this.#panesFixed ? words.panesFixed : undefined,
+                list: () => this.#freezeChoices(),
+            }),
         };
         return toolbarRowsOf(this.#options).map((row, r) => {
             const { label, keyTip, items }: SheetToolbarRowOptions = row === 'default' ? { label: words.toolbarHomeRow, keyTip: 'H', items: defaultToolbarRow } : row;
@@ -2195,6 +2269,38 @@ class SheetView {
         readonly swatch?: CellColour; readonly selected?: boolean; readonly disabledReason?: string; readonly opensPopover?: boolean;
     } = {}): SheetToolbarChoice {
         return { label, swatch: swatch === undefined ? undefined : paintOf(swatch), selected, disabledReason, opensPopover, choose };
+    }
+
+    // The Freeze Panes menu, Excel's three choices in its order (ADR-0730 section 4): the first unfreezes where the Sheet
+    // shown has a pane frozen, and with the Focus at A1 freezes nothing and says so.
+    #freezeChoices(): SheetToolbarChoice[] {
+        const sheet = this.#source.sheet;
+        const words = this.#words;
+        const frozen = sheet.frozenRows > 0 || sheet.frozenColumns > 0;
+        const first = frozen
+            ? this.#choice(words.freezeChoice('unfreezePanes'), () => { this.#freezeByUser(0, 0); })
+            : this.#choice(words.freezeChoice('freezePanes'), () => {
+                const focus = this.#grid?.readView().selection.focus;
+                if (focus === undefined || (focus.row === 0 && focus.column === 0)) {
+                    this.#tell(words.nothingToFreeze);
+                    return;
+                }
+                this.#freezeByUser(focus.row, focus.column);
+            });
+        return [
+            first,
+            this.#choice(words.freezeChoice('freezeTopRow'), () => { this.#freezeByUser(1, 0); }),
+            this.#choice(words.freezeChoice('freezeFirstColumn'), () => { this.#freezeByUser(0, 1); }),
+        ];
+    }
+
+    // Panes a user's choice sets on the Sheet shown: refused while an edit is open, as every Toolbar Item is.
+    #freezeByUser(rows: number, columns: number): void {
+        if (this.#editing) {
+            this.#tell(this.#words.toolbarWhileEditing);
+            return;
+        }
+        this.#freeze(this.#source.sheet, rows, columns);
     }
 
     // A colour control's list: the choice that takes the colour away, then the Office theme's colours and the ten
@@ -3376,6 +3482,9 @@ class SheetView {
         // The widths the Sheet records follow the change, its undo and redo included (ADR-0046).
         const widths = [...new Set(changes.flatMap(change => change.columns))];
         if (widths.length > 0 && this.#columns.read(this.#source.sheet, widths)) options = true;
+        // An insertion or a deletion above the split moved it (ADR-0730 section 2).
+        const panes = this.#panes();
+        if (panes.rows !== this.#panesGiven.rows || panes.columns !== this.#panesGiven.columns) options = true;
         if (options) this.#grid?.update(this.#gridOptions());
         this.#source.changed(changes);
         // A change may reach cells under the Selection that the Window does not hold, a recalculation or a whole
@@ -3634,6 +3743,8 @@ function unreachableColumn(position: number): never {
 const toolbarKeyTips: Readonly<Record<SheetToolbarCommand, string>> = {
     bold: '1', italic: '2', underline: '3', strikethrough: '4', fontColour: 'FC', fill: 'H', borders: 'B',
     alignLeft: 'AL', alignCenter: 'AC', alignRight: 'AR', numberFormat: 'N', percent: 'P', comma: 'K', formatCells: 'OE',
+    // Excel's View tab's, reached by Alt, W, F (ADR-0730 section 4): a row of the Consumer's keyed W holds it.
+    freezePanes: 'F',
 };
 
 // Excel's Borders presets, in its list's order, each relative to every selected range as Format Cells' are (ADR-0100).

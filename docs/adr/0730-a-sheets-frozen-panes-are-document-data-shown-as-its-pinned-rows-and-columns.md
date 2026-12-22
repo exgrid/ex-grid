@@ -1,12 +1,12 @@
 # A Sheet's Frozen Panes are document data, shown as its Pinned Rows and Pinned Columns
 
-*Proposed on 2026-12-22, in the project thread "Finish ExSheet's remaining Later rows". The user chose to
-build ExSheet's remaining Later rows, and was asked on a decision card where a Sheet's frozen panes are
-held (the exchange was in Japanese; it is given here in English): **in the Sheet Document, as Excel's file
-holds them, changed by the user's Freeze Panes and carried by `.xlsx`, with a Consumer's own counts
-winning where it gives them**; or in the Consumer's options alone, with nothing the user can change and a
-file's panes only read. Status: **proposed**, built on the first, which was the one recommended, while
-the card is unanswered. What Freeze Panes does at the Focus, what an insertion does to the panes, that
+*Decided with the user on 2026-12-22, in the project thread "Finish ExSheet's remaining Later rows". The
+user chose to build ExSheet's remaining Later rows, and chose on a decision card where a Sheet's frozen
+panes are held (the exchange was in Japanese; it is given here in English) from two: **in the Sheet
+Document, as Excel's file holds them, changed by the user's Freeze Panes and carried by `.xlsx`, with a
+Consumer's own counts winning where it gives them**; or in the Consumer's options alone, with nothing the
+user can change and a file's panes only read. The user chose the first, which was the one recommended and
+had been built while the card was open. What Freeze Panes does at the Focus, what an insertion does to the panes, that
 freezing is no step, and what `.xlsx` leaves out are this ADR's own, inside that frame.*
 
 This carries out [ADR-0600](./0600-pinned-rows-are-the-leading-and-trailing-rows-of-the-result.md)'s
@@ -75,6 +75,13 @@ gains, fix the panes for every Sheet when either is given, an axis not given at 
 are still recorded and saved, and Freeze Panes is offered to no user, since nothing it set would show.
 An application that never gave them shows each Sheet's own.
 
+Blazor's `PinnedColumnCount` was an `int` whose 0 crossed to the browser always; it becomes an `int?`,
+null by default, and crosses only when set, with `PinnedRowCount` beside it. An application that set it
+keeps its markup; one that read it as an `int` reads an `int?`, which the Change Note says.
+
+Freeze Panes sets the Sheet's state, not the grid's view, so the leading count stays out of View State,
+which ADR-0600 section 2 had expected Freeze Panes to bring into it.
+
 ### 4. Freeze Panes is a Toolbar Item, and a command of the handle
 
 **`freezePanes`** is a Toolbar Item (ADR-0100), a menu holding Excel's three choices in Excel's order and
@@ -82,6 +89,8 @@ words: **Freeze Panes** (Unfreeze Panes where the Sheet has a pane frozen), **Fr
 **Freeze First Column**. It is not in the default row, which is Excel's Home tab; a Consumer places it in
 a row of its own, whose KeyTip is Excel's View tab's, W, where the item's is F, as Excel's Alt, W, F is. It
 cannot be pressed while an edit is open or while the Consumer's counts fix the panes, and says why.
+In a row beside Font Colour, whose KeyTip FC begins with F, the toolbar is refused by name, as any two
+colliding KeyTips are (ADR-0100).
 
 - **Freeze Panes** freezes the rows above the Focus cell and the columns left of it. With the Focus at
   A1 it would freeze nothing, and the notice says so. *(Excel splits the window at its middle there; that

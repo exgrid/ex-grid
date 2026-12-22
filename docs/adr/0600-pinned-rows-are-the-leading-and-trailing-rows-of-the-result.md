@@ -204,6 +204,12 @@ ExSheet takes the leading count as the Sheet's frozen rows, and its reader and w
 ADR-0046's "Frozen rows" row moves to the first version when that lands, and ExSheet's Freeze Panes
 command is decided there. This ADR changes ExGrid's core only.
 
+*(2026-12-22: decided in [ADR-0730](./0730-a-sheets-frozen-panes-are-document-data-shown-as-its-pinned-rows-and-columns.md).
+A Sheet's Frozen Panes are state of the Sheet, recorded in its document and its `.xlsx`, and ExSheet hands
+them to the grid as the leading count and the Pinned Columns. Freeze Panes sets the Sheet's state, not the
+grid's view, so it is not the gesture section 2 waited for: the leading count stays out of View State. The
+reader and writer carry a frozen `<pane>` as this section said.)*
+
 ### 9. Not with a pager, yet
 
 Under a pager ([ADR-0015](./0015-paging-is-another-driver-for-range-requests.md)) the scrollbar spans one

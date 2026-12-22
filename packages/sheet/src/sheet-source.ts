@@ -4,7 +4,7 @@
 // since that is the only time a position comes to mean another row (ADR-0011).
 
 import {
-    GridSummaryCells, type DistinctValues, type GridFilter, type GridFindAllPage, type GridFindAllRequest, type GridFindRequest, type GridFindResult, type GridSource, type GridSourceState,
+    GridSummaryCells, type BeyondRow, type DistinctValues, type GridFilter, type GridFindAllPage, type GridFindAllRequest, type GridFindRequest, type GridFindResult, type GridSource, type GridSourceState,
     type GridSummaryRequest, type GridSummaryResult, type QueryColumn, type RowRange, type SortSpec,
 } from '@ex-grid/core';
 import { Sheet, type SheetChange } from '@ex-grid/sheet-engine';
@@ -24,6 +24,10 @@ export class SheetSource implements GridSource<SheetRow> {
     // The Sheet shown under the version before, which a grid that has not yet taken the newer rows still paints.
     #before: { readonly version: number; readonly sheet: Sheet } | undefined;
     #state: GridSourceState<SheetRow>;
+    // How many leading rows the grid holds as Pinned Rows: the Sheet's Frozen Panes, or the Consumer's (ADR-0730 §3).
+    #leading = 0;
+    // The Sheet the Pinned Rows handed last are of.
+    #pinnedOf: Sheet | undefined;
 
     // The Sheet's words as they stand, which say why a Selection Summary is declined over a refused cell.
     readonly #words: () => SheetWords;
@@ -49,6 +53,19 @@ export class SheetSource implements GridSource<SheetRow> {
 
     snapshot(): GridSourceState<SheetRow> {
         return this.#state;
+    }
+
+    /** The grid's Pinned Rows (ADR-0600 section 6): the leading rows are handed beside the Window wherever it stands,
+     * made as any row is; a Sheet keeps nothing last, so a trailing count is refused. */
+    setPinnedRows(leading: number, trailing: number): void {
+        if (!Number.isSafeInteger(leading) || leading < 0) throw new RangeError(`A count of Pinned Rows is a whole number of at least 0, not ${String(leading)} (ADR-0600).`);
+        if (trailing !== 0) throw new RangeError("A Sheet's rows are places, and none is held at the bottom: its Frozen Panes lead (ADR-0730).");
+        if (leading === this.#leading) return;
+        this.#leading = leading;
+        const { window, windowStart, rowSequenceVersion } = this.#state;
+        this.#state = this.#stateOf(window, windowStart, rowSequenceVersion);
+        // Heard after the grid's pass that told the counts, never inside it.
+        void Promise.resolve().then(() => { this.#publish(); });
     }
 
     setColumns(_columns: readonly QueryColumn<SheetRow>[]): void {
@@ -157,16 +174,19 @@ export class SheetSource implements GridSource<SheetRow> {
     changed(changes: readonly SheetChange[]): boolean {
         const { window, windowStart } = this.#state;
         let rows: SheetRow[] | undefined;
+        let pinned = false;
         for (const change of changes) {
             for (const row of change.rows) {
+                if (row < this.#leading) pinned = true;
                 const at = row - windowStart;
                 if (at < 0 || at >= window.length) continue;
                 rows ??= [...window];
                 rows[at] = new SheetRow(this.#sheet, row);
             }
         }
-        if (rows === undefined) return false;
-        this.#state = this.#stateOf(rows, windowStart, this.#version);
+        if (rows === undefined && !pinned) return false;
+        // A Pinned Row the Window does not hold is made again with the state, so the one a change names is read anew.
+        this.#state = this.#stateOf(rows ?? window, windowStart, this.#version, pinned);
         this.#publish();
         return true;
     }
@@ -176,7 +196,7 @@ export class SheetSource implements GridSource<SheetRow> {
     renewWindow(): void {
         const { window, windowStart } = this.#state;
         if (window.length === 0) return;
-        this.#state = this.#stateOf(window.map((_, i) => new SheetRow(this.#sheet, windowStart + i)), windowStart, this.#version);
+        this.#state = this.#stateOf(window.map((_, i) => new SheetRow(this.#sheet, windowStart + i)), windowStart, this.#version, true);
         this.#publish();
     }
 
@@ -190,8 +210,21 @@ export class SheetSource implements GridSource<SheetRow> {
         return this.#sheet.workbook.size.rows;
     }
 
-    #stateOf(window: readonly SheetRow[], windowStart: number, version: number): GridSourceState<SheetRow> {
+    // The state over `window`. The Pinned Rows the Window does not hold are handed beside it, each the one handed before
+    // where it is still of the Sheet shown, unless `renewPinned`.
+    #stateOf(window: readonly SheetRow[], windowStart: number, version: number, renewPinned = false): GridSourceState<SheetRow> {
+        const before = this.#state as GridSourceState<SheetRow> | undefined;
+        const keep = !renewPinned && this.#pinnedOf === this.#sheet && before?.pinned !== undefined;
+        const kept = new Map(keep ? before.pinned.map(p => [p.position, p.row] as const) : []);
+        this.#pinnedOf = this.#sheet;
+        const pinned: BeyondRow<SheetRow>[] = [];
+        for (let position = 0; position < Math.min(this.#leading, this.#rowCount); position++) {
+            const at = position - windowStart;
+            if (at >= 0 && at < window.length) continue;
+            pinned.push(Object.freeze({ position, row: kept.get(position) ?? new SheetRow(this.#sheet, position) }));
+        }
         return Object.freeze({
+            ...(pinned.length === 0 ? {} : { pinned: Object.freeze(pinned) }),
             window: Object.freeze(window),
             windowStart,
             totalCount: this.#rowCount,

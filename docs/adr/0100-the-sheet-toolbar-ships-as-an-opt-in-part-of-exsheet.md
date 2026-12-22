@@ -462,6 +462,15 @@ where what a key did on the toolbar depended on when it was typed (the spine's s
     is `ToolbarButton`'s `ChildContent`: drawn in place of the text, which still names the button. A Chrome's
     `toolbarItem` slot is handed it as `view().content`.
 
+### A Toolbar Item outside the Home tab *(2026-12-22)*
+
+[ADR-0730](./0730-a-sheets-frozen-panes-are-document-data-shown-as-its-pinned-rows-and-columns.md) adds
+`freezePanes` (`FreezePanesItem`), the first of ExSheet's items that is not on Excel's Home tab. It is a menu,
+as Number Format is, and it is not in the default row, which stays the Home tab's commands. A Consumer places
+it in a row of its own whose KeyTip is the View tab's, W, where its own is F, so Alt, W, F opens it as it
+opens Excel's. In a row beside Font Colour, whose KeyTip FC begins with F, the toolbar is refused by name,
+as any two colliding KeyTips are.
+
 ## Considered options
 
 - **A DemoHost sample only** (ADR-0071 as first written). Rejected. Its reasons are answered above.

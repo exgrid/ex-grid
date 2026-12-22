@@ -143,13 +143,13 @@ rather than two ExSheets sharing one. The section is kept as it was written.)*
   |---|---|---|---|
   | Inserting and deleting rows and columns | ✓ | | |
   | Pinned Columns (frozen panes, columns) | ✓ | | ExGrid has them |
-  | Frozen rows | | ✓ | ExGrid has no pinned rows; a core change |
+  | Frozen rows | ✓ | | built since [ADR-0730](./0730-a-sheets-frozen-panes-are-document-data-shown-as-its-pinned-rows-and-columns.md) (2026-12-22): a Sheet's Frozen Panes, rows and columns, recorded in its document and its `.xlsx` and shown as Pinned Rows ([ADR-0600](./0600-pinned-rows-are-the-leading-and-trailing-rows-of-the-result.md)). *(Before: Later, "ExGrid has no pinned rows; a core change".)* |
   | Hiding rows and columns | | ✓ | Selection and copy across hidden cells need rules of their own |
   | Sort (rewriting cells) and AutoFilter (hiding rows) | | ✓ | ExSheet's own commands, above |
-  | Find and replace | | ✓ | |
+  | Find and replace | ✓ | | built since [ADR-0332](./0332-find-reaches-every-product-replace-is-a-write-asked-of-the-consumer-and-the-matches-in-view-are-marked.md) *(Before: Later; the row had not followed, corrected 2026-12-22.)* |
   | Protecting cells | ✓ | | built since [ADR-0650](./0650-a-sheet-is-protected-as-excels-is-cells-are-locked-and-a-protected-sheet-refuses-what-would-change-them.md) (2026-12-15): cells are Locked and a Sheet is protected, as in Excel, without a password. *(Before: Later, because `Editable` was per column; ADR-0520 made it ask the row.)* |
-  | Several Sheets (a workbook) | | ✓ | above |
-  | Reading and writing `.xlsx` | | ✓ | a separate package (ADR-0048) |
+  | Several Sheets (a workbook) | ✓ | | built since [ADR-0331](./0331-exsheet-holds-a-workbook-of-sheets-behind-sheet-tabs.md) *(Before: Later; the row had not followed, corrected 2026-12-22.)* |
+  | Reading and writing `.xlsx` | ✓ | | built since [ADR-0330](./0330-exsheet-opens-and-saves-xlsx-with-a-reader-and-writer-of-its-own.md), a separate package (ADR-0048) *(Before: Later; the row had not followed, corrected 2026-12-22.)* |
   | Spilled arrays (Excel 365's dynamic arrays) | ✓ | | in the first version since [ADR-0125](./0125-a-formula-whose-result-is-an-array-spills-as-excel-365s-does.md) (2026-10-03) |
 
   *(Row changed 2026-10-11, when the Docs Site's Roadmap began reading this table

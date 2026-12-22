@@ -14328,10 +14328,15 @@ export class GridView<Row> {
         const sliceEnd = visible === undefined ? 0 : visible.start + visible.count;
         const keptAbove = visible === undefined || topRows === undefined ? 0 : Math.max(0, Math.min(topRows.count, sliceEnd) - visible.start);
         const keptBelow = visible === undefined || bottomRows === undefined ? 0 : Math.max(0, sliceEnd - Math.max(bottomRows.start, visible.start));
-        const room = (keptAbove === 0 ? '' : `; padding-top: ${keptAbove * rowPx}px`) + (keptBelow === 0 ? '' : `; padding-bottom: ${keptBelow * rowPx}px`);
+        // The room above is the rows' own margin, not the Viewport's padding: the layers in the Viewport's flow before
+        // the rows, sticky to its left edge (the Pinned Columns' selection layers, the pinned editor, the held Keyboard
+        // Field), would stand below the padding, a band's height lower than the rows they are drawn over. The room
+        // below stays the Viewport's, where nothing follows the rows.
+        const room = keptBelow === 0 ? '' : `; padding-bottom: ${keptBelow * rowPx}px`;
         // A hidden header moves where the rows begin too (ADR-0050, item 1).
         this.#write(viewport, 'viewport', 'style', (this.#headerLayout.tierCount === 0 && !this.#hideHeader
             ? transform : `top: ${this.#bandHeightPx}px; ${transform}`) + room);
+        this.#write(this.#rows, 'rows', 'style', keptAbove === 0 ? undefined : `margin-top: ${keptAbove * rowPx}px`);
         this.#placeBands(topRows, bottomRows);
         this.#write(viewport, 'viewport', 'data-ex-first-row', visible === undefined ? undefined : String(visible.start));
         this.#write(viewport, 'viewport', 'data-ex-sequence', String(this.#handedVersion()));

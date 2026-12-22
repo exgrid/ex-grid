@@ -50,7 +50,10 @@ export type SheetContextCommand = 'insertRows' | 'deleteRows' | 'insertColumns' 
 /** A command of the Sheet Toolbar's default row (ADR-0100), in Excel's Home tab order. */
 export type SheetToolbarCommand =
     | 'bold' | 'italic' | 'underline' | 'strikethrough' | 'fontColour' | 'fill' | 'borders' | 'alignLeft' | 'alignCenter'
-    | 'alignRight' | 'numberFormat' | 'percent' | 'comma' | 'formatCells';
+    | 'alignRight' | 'numberFormat' | 'percent' | 'comma' | 'formatCells' | 'freezePanes';
+
+/** A choice of the Freeze Panes menu (ADR-0730 section 4), Excel's: Freeze Panes stands as Unfreeze Panes where a pane is frozen. */
+export type SheetFreezeChoice = 'freezePanes' | 'unfreezePanes' | 'freezeTopRow' | 'freezeFirstColumn';
 
 /** A preset of the Sheet Toolbar's Borders list (ADR-0100), in Excel's order. */
 export type SheetToolbarBorder = 'bottom' | 'top' | 'left' | 'right' | 'none' | 'all' | 'outside' | 'thickOutside';
@@ -67,7 +70,7 @@ export type SheetWordId =
     | 'structureKeyWhileEditing.insert' | 'structureKeyWhileEditing.delete'
     | 'structureKeyNeedsWholeRowsOrColumns.insert' | 'structureKeyNeedsWholeRowsOrColumns.delete'
     | 'toolbarName' | 'toolbarWhileEditing' | 'toolbar.row.home' | 'toolbar.withShortcut' | `toolbar.item.${SheetToolbarCommand}` | 'toolbar.more' | 'toolbar.automatic' | 'toolbar.noFill'
-    | `toolbar.border.${SheetToolbarBorder}` | 'toolbar.moreNumberFormats' | 'sheetTabsName' | 'editSheetGone'
+    | `toolbar.border.${SheetToolbarBorder}` | 'toolbar.moreNumberFormats' | `freeze.${SheetFreezeChoice}` | 'nothingToFreeze' | 'panesFixed' | 'sheetTabsName' | 'editSheetGone'
     | 'sheetSwitchWhileEditing' | 'sheetOperationWhileEditing' | 'sheetAdded'
     | 'sheetRenamed' | 'sheetDeleted' | 'sheetMoved' | 'sheetCopied'
     | 'cellLocked' | 'sheetProtected' | 'writeCoversLocked' | 'sheetNowProtected' | 'sheetNowUnprotected' | 'protectedSheetTabName'
@@ -324,6 +327,21 @@ export class SheetWords {
     /** The Number Format list's last choice, which opens Format Cells: Excel's More Number Formats…. */
     get toolbarMoreNumberFormats(): string {
         return this.word('toolbar.moreNumberFormats');
+    }
+
+    /** A choice of the Freeze Panes menu (ADR-0730 section 4): `Freeze Top Row`. */
+    freezeChoice(choice: SheetFreezeChoice): string {
+        return this.word(`freeze.${choice}`);
+    }
+
+    /** Said when Freeze Panes is chosen with the Focus at A1, where no row is above it and no column left of it. */
+    get nothingToFreeze(): string {
+        return this.word('nothingToFreeze');
+    }
+
+    /** Why Freeze Panes cannot be pressed where the Consumer's counts fix the panes (ADR-0730 section 3). */
+    get panesFixed(): string {
+        return this.word('panesFixed');
     }
 
     /** Why the Sheet Toolbar's items cannot be pressed while an edit is open (ADR-0100). */

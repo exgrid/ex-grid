@@ -346,6 +346,58 @@ await sheet.DoAsync("Totals", SheetEdit.MoveSheet(0));</code></pre>
         </p>
     </DocsSection>
 
+    <DocsSection Title="Frozen Panes">
+        <p>
+            A Sheet's first rows and columns can stay in view while the rest scrolls, as Excel's Freeze Panes keeps
+            them. The panes are the Sheet's: each Sheet of a Workbook has its own, its document records them
+            (<code>SheetDocument.FrozenRows</code> and <code>FrozenColumns</code>), and an <code>.xlsx</code>
+            carries them both ways.
+        </p>
+        <ul>
+            <li>
+                <b>The user freezes them from the Sheet Toolbar.</b> <code>FreezePanesItem</code>
+                (<code>'freezePanes'</code> in React) is Excel's View tab's menu: <b>Freeze Panes</b> keeps the rows
+                above the selected cell and the columns left of it, <b>Freeze Top Row</b> row 1, and <b>Freeze First
+                Column</b> column A. Where a pane is frozen the first choice reads <b>Unfreeze Panes</b>. It is not in
+                the default row, which is Excel's Home tab: put it in a <code>ToolbarRow</code> of your own keyed W,
+                and <kbd>Alt</kbd>, <kbd>W</kbd>, <kbd>F</kbd> opens it, as in Excel. With A1 selected Freeze Panes
+                has nothing to freeze, and the notice says so.
+            </li>
+            <li>
+                <b>Your code freezes them</b> with <code>FreezePanesAsync(rows, columns)</code>
+                (<code>freezePanes(rows, columns)</code> on a React ref), naming the Sheet where the Workbook holds
+                several; 0 and 0 unfreezes. On the engine, <code>workbook.FreezePanes(sheet, rows, columns)</code>.
+            </li>
+            <li>
+                <b>Freezing is not undone.</b> It is no step on the undo stack, which stays as it is, and it raises
+                <code>DocumentChanged</code>. Rows inserted above the split move it down with them, and rows deleted
+                above it move it up.
+            </li>
+            <li>
+                <b>Frozen rows are rows of the Sheet.</b> They are selected, typed in, copied and formatted like any
+                other; they are only held under the Column Headings while the rest scrolls. Where the window has no
+                room for a row below them, they scroll with the rest until it has.
+            </li>
+            <li>
+                <b>ExSheet freezes from the top.</b> Excel freezes the rows between the top of its window and the
+                selected cell, so rows scrolled out above stay out of reach; ExSheet's are always the Sheet's first
+                rows, wherever it is scrolled. With A1 selected Excel splits the window at its middle; ExSheet does not.
+            </li>
+            <li>
+                <b>Your counts win where you give them.</b> <code>PinnedRowCount</code> or
+                <code>PinnedColumnCount</code> fix the panes of every Sheet, a count you leave out at 0: the Sheets'
+                own are still recorded and saved, but not shown, and Freeze Panes is greyed out and says why.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(FrozenPanes)" Mud="typeof(FrozenPanesMud)" CodeOpen="true"
+                     Files="@(["Examples/Sheet/AccountLedger.cs"])">
+            A year of 60 accounts, frozen at C2. Scroll down and right: the months and the account names stay. Open
+            Freeze Panes, choose Unfreeze Panes, select E4 and choose Freeze Panes: rows 1 to 3 and columns A to D
+            stay. Right-click the heading of row 3 and choose Insert rows above: the split moves down with the rows above it. The line
+            above the Sheet reads the panes from the document the Sheet raises.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Find and Replace">
         <p>
             <kbd>Ctrl</kbd> + <kbd>F</kbd> on a Sheet opens its find panel, and <kbd>Ctrl</kbd> + <kbd>H</kbd> opens it with

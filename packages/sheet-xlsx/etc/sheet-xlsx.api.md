@@ -43,7 +43,8 @@ export type NotCarriedKind =
 | 'hiddenRows'
 /** Columns that are hidden: they open shown. */
 | 'hiddenColumns'
-/** Panes frozen in the Sheet's view. */
+/** Panes not carried as they were: split and not frozen (`split`), or frozen from below row 1 or right of column A
+* (`scrolled`). Frozen panes themselves are carried (ADR-0730). */
 | 'frozenPanes'
 /** Merged cells: each cell is carried on its own. */
 | 'mergedCells'

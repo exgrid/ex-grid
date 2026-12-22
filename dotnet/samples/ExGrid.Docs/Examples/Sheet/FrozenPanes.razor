@@ -1,0 +1,39 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+
+<div class="d-flex gap-2 mb-3">
+    <button type="button" @onclick="FreezeHeadings">Freeze the headings from code</button>
+    <button type="button" @onclick="Unfreeze">Unfreeze from code</button>
+    <span>@Frozen</span>
+</div>
+
+@* Freeze Panes is Excel's View tab's command: a row of its own, KeyTip W, holds it, so Alt, W, F opens it. *@
+<ExSheet @ref="_sheet" Document="_document" DocumentChanged="Changed" ShowToolbar="true"
+         ViewportHeight="420" ViewportWidth="ViewportSize.Stretch">
+    <ToolbarContent>
+        <DefaultToolbarRow />
+        <ToolbarRow Label="View" KeyTip="W">
+            <FreezePanesItem />
+        </ToolbarRow>
+    </ToolbarContent>
+</ExSheet>
+
+@code {
+    private ExSheet? _sheet;
+
+    // A year of 60 accounts, frozen at C2: row 1 and columns A and B stay in view.
+    private SheetDocument _document = AccountLedger.Document();
+
+    // The panes are the Sheet's, recorded in its document, so a save keeps them and an .xlsx carries them.
+    private string Frozen => $"Frozen: {Count(_document.FrozenRows, "row")}, {Count(_document.FrozenColumns, "column")}.";
+
+    private static string Count(int count, string what) => count == 1 ? $"1 {what}" : $"{count} {what}s";
+
+    // Raised when the user freezes from the menu, or your code does.
+    private void Changed(SheetDocument document) => _document = document;
+
+    private Task FreezeHeadings() => _sheet!.FreezePanesAsync(1, 2);
+
+    private Task Unfreeze() => _sheet!.FreezePanesAsync(0, 0);
+}

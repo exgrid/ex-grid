@@ -606,8 +606,9 @@ export class Run {
                 break;
             case 'freeze': {
                 // The Workbook's Freeze Panes (ADR-0730): [rows, columns]; whether it changed anything is read as "switched".
-                if (!Array.isArray(argument) || argument.length !== 2) throw new CaseError("'freeze' takes [rows, columns].");
-                outcome.switched = this.workbook.freezePanes(sheet.name, caseNumber(argument[0], 'rows'), caseNumber(argument[1], 'columns'));
+                const counts = list(argument, "'freeze'");
+                if (counts.length !== 2) throw new CaseError("'freeze' takes [rows, columns].");
+                outcome.switched = this.workbook.freezePanes(sheet.name, caseNumber(counts[0], 'rows'), caseNumber(counts[1], 'columns'));
                 break;
             }
             case 'rename':

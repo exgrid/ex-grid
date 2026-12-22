@@ -481,6 +481,25 @@ public class ScriptSheetTests : BunitContext
         Assert.Equal((SheetRefusalReason.CellLocked, CellAddress.Parse("A1")), (refused.Refusal.Reason, refused.Refusal.Cell));
     }
 
+    [Fact] // ADR-0730 sections 3 and 4: no pinned count crosses unless set, so each Sheet shows its own Frozen Panes; one set fixes the panes; Freeze Panes crosses to the Sheet named or to the one Sheet
+    public async Task ADR0730_pinned_counts_cross_only_when_set_and_freeze_panes_crosses_to_the_browsers_sheet()
+    {
+        Sheet();
+        var options = Attach().GetProperty("options");
+        Assert.False(options.TryGetProperty("pinnedColumnCount", out _));
+        Assert.False(options.TryGetProperty("pinnedRowCount", out _));
+
+        var cut = Sheet(ps => ps.Add(p => p.PinnedRowCount, 2));
+        var fixedPanes = _module.Invocations["attach"].Select(attach => Parsed(attach.Arguments[2]).GetProperty("options")).Last();
+        Assert.Equal(2, fixedPanes.GetProperty("pinnedRowCount").GetInt32());
+        Assert.False(fixedPanes.TryGetProperty("pinnedColumnCount", out _));
+
+        _sheet.Setup<JsonElement>("freeze", _ => true).SetResult(Parsed("""{"done":true}"""));
+        Assert.True(await cut.InvokeAsync(() => cut.Instance.FreezePanesAsync(1, 0)));
+        Assert.True(await cut.InvokeAsync(() => cut.Instance.FreezePanesAsync(0, 0, "Prices")));
+        Assert.Equal([[null, 1, 0], ["Prices", 0, 0]], _sheet.Invocations["freeze"].Select(call => call.Arguments.ToArray()));
+    }
+
     [Fact] // ADR-0370 section 1, ADR-0048, ADR-0331 §6: an edit crosses as SheetWire writes it, to the one Sheet or to the Sheet it names
     public async Task ADR0370_an_edit_crosses_as_SheetWire_writes_it()
     {
@@ -898,7 +917,7 @@ public class ScriptSheetTests : BunitContext
     {
         var cut = Render<ScriptSheetSupport.ScriptSheetWithToolbar>();
         Assert.Equal(
-            """["default",{"label":"Review","keyTip":"R","items":[{"button":1,"text":"Mark reviewed","keyTip":"M","content":false},"separator","bold",{"button":2,"text":"Flag","content":true}]}]""",
+            """["default",{"label":"Review","keyTip":"R","items":[{"button":1,"text":"Mark reviewed","keyTip":"M","content":false},"separator","bold",{"button":2,"text":"Flag","content":true}]},{"label":"View","keyTip":"W","items":["freezePanes"]}]""",
             Attach().GetProperty("options").GetProperty("toolbar").GetRawText());
         // The rows and items draw nothing of their own: the Script Core draws the toolbar.
         Assert.Empty(cut.FindAll(".ex-sheet-toolbar-row"));

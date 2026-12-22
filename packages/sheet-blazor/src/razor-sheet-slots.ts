@@ -339,7 +339,7 @@ function openList(item: SheetToolbarItemSlotContext, list: ItemList): void {
  * makes itself the frame fixed elements stand in, by a transform, moves the list by its own offset, which is taken off.
  */
 function place(contents: HTMLElement, holder: HTMLElement): void {
-    const item = contents.getBoundingClientRect();
+    const item = boxOf(contents).getBoundingClientRect();
     holder.style.position = 'fixed';
     holder.style.left = `${String(item.left)}px`;
     holder.style.top = `${String(item.bottom)}px`;
@@ -347,6 +347,18 @@ function place(contents: HTMLElement, holder: HTMLElement): void {
     if (stood.left === item.left && stood.top === item.bottom) return;
     holder.style.left = `${String((2 * item.left) - stood.left)}px`;
     holder.style.top = `${String((2 * item.bottom) - stood.top)}px`;
+}
+
+/**
+ * The element whose box is the item's. The contents stand in a holder drawn with display: contents, which has no box of
+ * its own and tells a rectangle at the page's corner, so the list stood there: the item is the first element inside
+ * that has one, the Chrome's own control.
+ */
+function boxOf(contents: HTMLElement): Element {
+    const view = contents.ownerDocument.defaultView;
+    let at: Element = contents;
+    while (view?.getComputedStyle(at).display === 'contents' && at.firstElementChild !== null) at = at.firstElementChild;
+    return at;
 }
 
 /** Hides the list, telling nothing. */

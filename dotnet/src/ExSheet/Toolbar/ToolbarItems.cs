@@ -83,6 +83,14 @@ public sealed class CommaItem : ToolbarItemBase;
 /// </summary>
 public sealed class FormatCellsItem : ToolbarItemBase;
 
+/// <summary>
+/// Freeze Panes (ADR-0730 section 4): Excel's View tab's menu, KeyTip F, holding Freeze Panes (Unfreeze Panes where a
+/// pane is frozen), Freeze Top Row and Freeze First Column. It is not in <see cref="DefaultToolbarRow"/>, which is
+/// Excel's Home tab: it stands in a <see cref="ToolbarRow"/> of the Consumer's, as Excel's View tab, KeyTip W. Where
+/// <c>PinnedRowCount</c> or <c>PinnedColumnCount</c> fix the panes it cannot be pressed, and says why.
+/// </summary>
+public sealed class FreezePanesItem : ToolbarItemBase;
+
 /// <summary>A gap between groups of Toolbar Items. It is never a tab stop and does nothing.</summary>
 public sealed class ToolbarSeparator : ToolbarItemBase;
 

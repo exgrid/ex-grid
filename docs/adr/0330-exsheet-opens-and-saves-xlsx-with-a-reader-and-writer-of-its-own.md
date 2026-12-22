@@ -223,3 +223,13 @@ writer's `protect`) and in ExSheet's mapping. Before, a protected worksheet open
 `protection` line in the Open Report. Now it opens protected, and the Open Report's `protection` line is
 said only for what is still not carried, its detail naming which: `password`, `allowances` or `ranges`.
 A new kind, `hiddenFormulas`, says a cell's `hidden`. Protect Workbook is not read and not reported.
+
+## Frozen panes are carried *(2026-12-22)*
+
+[ADR-0730](./0730-a-sheets-frozen-panes-are-document-data-shown-as-its-pinned-rows-and-columns.md) section 5: a
+worksheet's first `<sheetView>`'s `<pane>` whose `state` is `frozen` or `frozenSplit` opens as the Sheet's Frozen
+Panes, and a Sheet's panes are written as Excel writes them (`XlsxFrozenPanes` in the file layer, which ExPivot's
+report already wrote, ADR-0640). Before, every frozen pane opened unfrozen with one `frozenPanes` line in the Open
+Report. Now `frozenPanes` is said only for what is still not carried, its detail naming which: `split`, a split
+that is not frozen, which opens unsplit, or `scrolled`, a frozen pane whose view began below row 1 or right of
+column A, which opens frozen from the top.

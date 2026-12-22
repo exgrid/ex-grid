@@ -152,6 +152,16 @@ and Border to a Sheet's Cell Format.
   `claude/exsheet-pointing-scope`. *(2026-10-01: version 8. Version 7 is a Linked Table's key, which
   reached the base branch first.)*
 
+## The Sheet Document records Frozen Panes, and freezing is no step *(2026-12-22)*
+
+[ADR-0730](./0730-a-sheets-frozen-panes-are-document-data-shown-as-its-pinned-rows-and-columns.md) adds a Sheet's Frozen Panes.
+- **The Sheet Document is at version 11**: `"frozen": {"rows": 2, "columns": 1}` on a Sheet with a pane
+  frozen, written only where one is. A document of an earlier version reads with none, and one of an
+  earlier version that says them is refused.
+- **Freezing panes is not a step, and the undo stack stays as it is**: the panes are where the Sheet is
+  looked at from, and no step's cells depend on them. A step that inserts or deletes rows above the split
+  moves it, and its undo moves it back (ADR-0730 section 2).
+
 ## The Sheet Document records protection, and switching it empties the stack *(2026-12-15)*
 
 [ADR-0650](./0650-a-sheet-is-protected-as-excels-is-cells-are-locked-and-a-protected-sheet-refuses-what-would-change-them.md) adds a Sheet's protection and a Cell Format's Locked.

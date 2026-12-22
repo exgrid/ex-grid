@@ -73,8 +73,16 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
     /// </summary>
     [Parameter] public CultureInfo? Culture { get; set; }
 
-    /// <summary>How many leading columns are pinned — the Sheet's frozen panes, columns only (ADR-0046).</summary>
-    [Parameter] public int PinnedColumnCount { get; set; }
+    /// <summary>How many leading columns are pinned, for every Sheet (ADR-0046). Set, it or <see cref="PinnedRowCount"/>
+    /// fixes the panes: the Sheets' own Frozen Panes are still recorded and saved, but not shown, and Freeze Panes is
+    /// offered to no user (ADR-0730 section 3); an axis left null then pins nothing. Null with
+    /// <see cref="PinnedRowCount"/>, the default, each Sheet shows its own Frozen Panes.</summary>
+    [Parameter] public int? PinnedColumnCount { get; set; }
+
+    /// <summary>How many leading rows are pinned, for every Sheet; with <see cref="PinnedColumnCount"/>, the Consumer's
+    /// panes (ADR-0730 section 3). Null, the default, leaves the rows to each Sheet's Frozen Panes unless
+    /// <see cref="PinnedColumnCount"/> is set.</summary>
+    [Parameter] public int? PinnedRowCount { get; set; }
 
     /// <summary>Every row's height, in pixels (ADR-0013/0046); a height at which Excel's rows do not fit under the
     /// browser's scroll ceiling is refused by name (SH-3).</summary>
@@ -672,7 +680,11 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
         var culture = _culture.Name;
         json.WriteString("locale", culture.Length == 0 ? "invariant" : culture);
         json.WriteBoolean("showFormulaBar", ShowFormulaBar);
-        json.WriteNumber("pinnedColumnCount", PinnedColumnCount);
+        // Sent only when set: a count sent fixes the panes (ADR-0730 section 3).
+        if (PinnedColumnCount is { } pinnedColumns)
+            json.WriteNumber("pinnedColumnCount", pinnedColumns);
+        if (PinnedRowCount is { } pinnedRows)
+            json.WriteNumber("pinnedRowCount", pinnedRows);
         json.WriteBoolean("showRowHeadings", ShowRowHeadings);
         json.WriteBoolean("showColumnHeadings", ShowColumnHeadings);
         json.WriteBoolean("showSheetTabs", ShowSheetTabs);
@@ -1140,6 +1152,21 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
     /// <exception cref="SheetRefusedException">An edit is open, or the Workbook holds several Sheets and none is named
     /// (<see cref="SheetRefusalReason.SheetNotNamed"/>); nothing changed.</exception>
     public async Task<bool> UnprotectSheetAsync(string? sheet = null) => (await AnswerAsync("protect", sheet, false)).GetBoolean();
+
+    /// <summary>
+    /// Freezes a Sheet's panes (ADR-0730): its first <paramref name="rows"/> rows and first <paramref name="columns"/>
+    /// columns stay in view, as Excel's Freeze Panes keeps them; 0 and 0 unfreezes. The Sheet named, or with no name
+    /// the only Sheet of the Workbook, as <see cref="ProtectSheetAsync(string?)"/> names it. The panes are recorded in
+    /// the Sheet Document and the <c>.xlsx</c>; the Sheet shown takes them at once, unless
+    /// <see cref="PinnedRowCount"/> or <see cref="PinnedColumnCount"/> fix them. It is no step on the undo stack, which
+    /// stays as it is, and the document is raised. Answers whether it changed anything.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">No Sheet of the Workbook is named so, or a count is negative or
+    /// reaches the Sheet's last row or column.</exception>
+    /// <exception cref="SheetRefusedException">An edit is open, or the Workbook holds several Sheets and none is named
+    /// (<see cref="SheetRefusalReason.SheetNotNamed"/>); nothing changed.</exception>
+    public async Task<bool> FreezePanesAsync(int rows, int columns, string? sheet = null) =>
+        (await AnswerAsync("freeze", sheet, rows, columns)).GetBoolean();
 
     /// <summary>
     /// A Consumer command: does <paramref name="edit"/> as one operation on the user's undo stack, in its place in the
