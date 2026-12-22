@@ -30,8 +30,9 @@ export class HiddenPositions {
     }
 
     /**
-     * The positions `runs` hide, in any order, overlapping or touching: merged. Throws a RangeError for a run that
-     * is not two whole numbers from 0 with `first` at most `last`. @internal
+     * The positions `runs` hide, in any order, overlapping or touching: merged, as a Sheet Document's layout takes them
+     * (`SheetDocumentLayout.hiddenRows`). Throws a RangeError for a run that is not two whole numbers from 0 with `first`
+     * at most `last`.
      */
     static of(runs: readonly HiddenRun[]): HiddenPositions {
         for (const run of runs) checkRun(run.first, run.last);

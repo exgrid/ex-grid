@@ -7,7 +7,7 @@ import { formatCell, maxColumns, maxRows } from './cell-reference';
 import { equalsIgnoreCase, grouped, roundTrip } from './invariant';
 import {
     isValidTableName, tableReference,
-    type XlsxCellInput, type XlsxColumnInput, type XlsxFormulaInput, type XlsxFrozenPanes, type XlsxRow, type XlsxSheetVisibility, type XlsxTable,
+    type XlsxCellInput, type XlsxColumnInput, type XlsxFormulaInput, type XlsxFrozenPanes, type XlsxRow, type XlsxRowRun, type XlsxSheetVisibility, type XlsxTable,
 } from './model';
 import {
     contentTypesNamespace, dynamicArrayExtension, mainNamespace, officeDocumentType, packageRelationshipsNamespace, relationshipsContent,
@@ -111,8 +111,12 @@ export interface XlsxWriter {
      * @param columns - The column widths: ranges that do not overlap, each naming a cell format the styles hold.
      * @param visibility - Whether the sheet is shown; `visible` when left out.
      * @param frozen - The rows and columns the sheet's view freezes; none when left out.
+     * @param hiddenRows - The rows the sheet hides, as runs in order that do not overlap; none when left out. A hidden row
+     * is written whether or not it holds a cell; where more rows are hidden than shown, the sheet hides its rows by default
+     * (`zeroHeight`) and lists those shown instead, as Excel writes a sheet whose unused rows are hidden.
      */
-    addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes): XlsxSheetWriter;
+    addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes,
+        hiddenRows?: readonly XlsxRowRun[]): XlsxSheetWriter;
     /** Ends the last worksheet, writes the parts that need every sheet, and returns the package. The workbook needs a sheet,
      * and the options' active sheet must name one of them. */
     complete(): Promise<Blob>;
@@ -219,8 +223,12 @@ class WorkbookWriter implements XlsxWriter {
      * @param columns - The column widths: ranges that do not overlap, each naming a cell format the styles hold.
      * @param visibility - Whether the sheet is shown; `visible` when left out.
      * @param frozen - The rows and columns the sheet's view freezes; none when left out.
+     * @param hiddenRows - The rows the sheet hides, as runs in order that do not overlap; none when left out. A hidden row
+     * is written whether or not it holds a cell; where more rows are hidden than shown, the sheet hides its rows by default
+     * (`zeroHeight`) and lists those shown instead, as Excel writes a sheet whose unused rows are hidden.
      */
-    addSheet(name: string, columns: readonly XlsxColumnInput[] = [], visibility: XlsxSheetVisibility = 'visible', frozen?: XlsxFrozenPanes): XlsxSheetWriter {
+    addSheet(name: string, columns: readonly XlsxColumnInput[] = [], visibility: XlsxSheetVisibility = 'visible', frozen?: XlsxFrozenPanes,
+        hiddenRows: readonly XlsxRowRun[] = []): XlsxSheetWriter {
         this.#checkOpen();
         this.#checkName(name);
         if (frozen !== undefined) {
@@ -229,6 +237,16 @@ class WorkbookWriter implements XlsxWriter {
                 throw new TypeError(`The frozen panes, ${String(frozen.rows)} rows and ${String(frozen.columns)} columns, lie outside the sheet.`);
             }
             if (frozen.rows === 0 && frozen.columns === 0) throw new TypeError('Frozen panes freeze at least one row or one column.');
+        }
+        let hiddenLast = -1;
+        for (const run of hiddenRows) {
+            if (!Number.isInteger(run.first) || !Number.isInteger(run.last) || run.first < 0 || run.last < run.first || run.last >= maxRows) {
+                throw new TypeError(`The hidden rows ${String(run.first)} to ${String(run.last)} lie outside the sheet's rows.`);
+            }
+            if (run.first <= hiddenLast) {
+                throw new TypeError(`The hidden rows ${String(run.first)} to ${String(run.last)} come before or overlap others, which end at ${String(hiddenLast)}.`);
+            }
+            hiddenLast = run.last;
         }
         const sorted = columns.toSorted((a, b) => a.first - b.first);
         let last = -1;
@@ -249,7 +267,7 @@ class WorkbookWriter implements XlsxWriter {
         this.#sheets.push({ name, visibility });
         const part = `xl/worksheets/sheet${String(index + 1)}.xml`;
         this.#current = new SheetWriter(this.#side, index, name, part, this.#zip.entry(part), sorted, index === this.#activeSheet, frozen,
-            closing => this.#closing.push(closing));
+            Object.freeze([...hiddenRows]), closing => this.#closing.push(closing));
         return this.#current;
     }
 
@@ -633,13 +651,21 @@ class SheetWriter implements XlsxSheetWriter {
     #ended = false;
     #row = -1;
     #column = -1;
+    /** The rows hidden, as runs in order; where more are hidden than shown, the sheet hides rows by default and lists the rest. */
+    readonly #hidden: readonly XlsxRowRun[];
+    readonly #zeroHeight: boolean;
+    /** The first run that does not end before the row being begun: rows are begun in order, so it only moves on. */
+    #runAt = 0;
 
     /** The sheet's name. */
     readonly name: string;
 
     constructor(owner: WorkbookSide, index: number, name: string, part: string, entry: ZipEntryWriter, columns: readonly XlsxColumnInput[],
-        active: boolean, frozen: XlsxFrozenPanes | undefined, closed: (closing: Promise<void>) => void) {
+        active: boolean, frozen: XlsxFrozenPanes | undefined, hidden: readonly XlsxRowRun[], closed: (closing: Promise<void>) => void) {
         this.#owner = owner;
+        this.#hidden = hidden;
+        const hiddenCount = hidden.reduce((sum, run) => sum + run.last - run.first + 1, 0);
+        this.#zeroHeight = hiddenCount > maxRows - hiddenCount;
         this.#index = index;
         this.name = name;
         this.#part = part;
@@ -672,6 +698,7 @@ class SheetWriter implements XlsxSheetWriter {
         xml.end();
         xml.start('sheetFormatPr');
         xml.attribute('defaultRowHeight', '15');
+        if (this.#zeroHeight) xml.attribute('zeroHeight', '1');
         xml.end();
         if (columns.length > 0) {
             xml.start('cols');
@@ -737,11 +764,12 @@ class SheetWriter implements XlsxSheetWriter {
             throw new TypeError(`The row ${String(row.row + 1)} names the cell format ${String(row.styleIndex)}, which the styles do not hold.`);
         }
         const xml = this.#xml;
-        if (this.#rowOpen) xml.end();
+        this.#fillTo(row.row);
         xml.start('row');
         xml.attribute('r', String(row.row + 1));
         xml.attribute('s', String(row.styleIndex));
         xml.attribute('customFormat', '1');
+        if (this.#isHidden(row.row)) xml.attribute('hidden', '1');
         this.#rowOpen = true;
         this.#row = row.row;
         this.#column = -1;
@@ -786,9 +814,10 @@ class SheetWriter implements XlsxSheetWriter {
         const header = this.#headerOf(cell, reference, text, formula);
         const xml = this.#xml;
         if (cell.row !== this.#row) {
-            if (this.#rowOpen) xml.end();
+            this.#fillTo(cell.row);
             xml.start('row');
             xml.attribute('r', String(cell.row + 1));
+            if (this.#isHidden(cell.row)) xml.attribute('hidden', '1');
             this.#rowOpen = true;
             this.#row = cell.row;
         }
@@ -871,6 +900,53 @@ class SheetWriter implements XlsxSheetWriter {
         return undefined;
     }
 
+    /** The first hidden run that does not end before `row`, which is not before any row asked of it before. */
+    #runFrom(row: number): XlsxRowRun | undefined {
+        while (this.#runAt < this.#hidden.length && elementAt(this.#hidden, this.#runAt).last < row) this.#runAt++;
+        return this.#hidden.at(this.#runAt);
+    }
+
+    #isHidden(row: number): boolean {
+        const run = this.#runFrom(row);
+        return run !== undefined && run.first <= row;
+    }
+
+    /**
+     * Ends the row open, and writes the rows after the last one begun and before `end` that hold no cell but must be
+     * listed: the hidden ones, marked so, or, where the sheet hides rows by default, the shown ones.
+     */
+    #fillTo(end: number): void {
+        const xml = this.#xml;
+        if (this.#rowOpen) xml.end();
+        this.#rowOpen = false;
+        if (this.#hidden.length === 0) return;
+        let row = this.#row + 1;
+        while (row < end) {
+            const run = this.#runFrom(row);
+            if (this.#zeroHeight) {
+                const shownEnd = Math.min(end, run === undefined ? maxRows : run.first);
+                for (; row < shownEnd; row++) this.#listRow(row, false);
+                if (run === undefined) return;
+                row = Math.max(row, run.last + 1);
+            } else {
+                if (run === undefined) return;
+                const last = Math.min(end - 1, run.last);
+                for (let hidden = Math.max(row, run.first); hidden <= last; hidden++) this.#listRow(hidden, true);
+                row = run.last + 1;
+            }
+        }
+    }
+
+    /** Writes `row` with no cell: hidden, or listed as shown where the sheet hides rows by default. */
+    #listRow(row: number, hidden: boolean): void {
+        const xml = this.#xml;
+        xml.start('row');
+        xml.attribute('r', String(row + 1));
+        if (hidden) xml.attribute('hidden', '1');
+        xml.end();
+        this.#spill();
+    }
+
     /** Hands the text gathered to the package once it is long enough, or whatever there is when `all`. */
     #spill(all = false): void {
         if (this.#xml.length === 0 || (!all && this.#xml.length < pieceLength)) return;
@@ -889,7 +965,7 @@ class SheetWriter implements XlsxSheetWriter {
         }
         this.#ended = true;
         const xml = this.#xml;
-        if (this.#rowOpen) xml.end();
+        this.#fillTo(maxRows);
         xml.end();
         if (this.#protected) {
             // After the cells and before everything else that follows them (CT_Worksheet's sequence), with Excel's defaults.

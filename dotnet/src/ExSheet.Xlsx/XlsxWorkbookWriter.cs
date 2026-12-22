@@ -221,9 +221,8 @@ public static class XlsxWorkbookWriter
             foreach (var (sheet, plan, recorded, spills) in sheets)
             {
                 var document = sheet.Document;
-                var added = document.FrozenRows > 0 || document.FrozenColumns > 0
-                    ? writer.AddSheet(sheet.Name, new XlsxFrozenPanes(document.FrozenRows, document.FrozenColumns), plan.Columns)
-                    : writer.AddSheet(sheet.Name, plan.Columns);
+                var frozen = document.FrozenRows > 0 || document.FrozenColumns > 0 ? new XlsxFrozenPanes(document.FrozenRows, document.FrozenColumns) : null;
+                var added = writer.AddSheet(sheet.Name, [.. document.HiddenRows.Runs.Select(run => new XlsxRowRun(run.First, run.Last))], frozen, plan.Columns);
                 if (sheet.Document.IsProtected) added.Protect();
                 await WriteSheetAsync(added, sheet, snapshot, plan, recorded, spills, ColumnsOf, pacer).ConfigureAwait(false);
                 pacer.Sheet++;

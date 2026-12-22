@@ -1,11 +1,11 @@
 import {
-    CellAddress, CellBorders, CellFill, CellFont, CellRange, Culture, Entry, FormulaSyntaxError, NumberFormat, Sheet, SheetDocument,
-    SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, Value, WorkbookDocument,
+    CellAddress, CellBorders, CellFill, CellFont, CellRange, Culture, Entry, FormulaSyntaxError, HiddenPositions, NumberFormat, Sheet,
+    SheetDocument, SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetSize, Value, WorkbookDocument,
 } from '@ex-grid/sheet-engine';
 import {
     openXlsx, parseCell, formatCell, XlsxError,
     type XlsxCell, type XlsxColumn, type XlsxDefinedName, type XlsxFormula, type XlsxReader, type XlsxReadOptions, type XlsxRow,
-    type XlsxSheetReader,
+    type XlsxRowRun, type XlsxSheetReader,
 } from '@ex-grid/data-xlsx';
 import { readWidth } from './column-width-unit';
 import { showsDate } from './date-formats';
@@ -251,11 +251,12 @@ class Mapping {
                 }
             }
             columns ??= this.#readColumns(name, sheet.columns, formats);
-            this.#sheetElements(name, sheet, richCells, firstRich, printNames, formats);
+            const hidden = hiddenOf(sheet.hiddenRowRuns, sheet.columns);
+            this.#sheetElements(name, sheet, hidden, richCells, firstRich, printNames, formats);
             const frozen = frozenPanesOf(sheet.otherElements);
             return SheetDocument.of(this.#culture, name, cells, {
                 columns: columns.runs, rows: rowRuns, columnWidths: widths(sheet.columns), isProtected: protectsSheet(sheet.otherElements),
-                frozenRows: frozen.rows, frozenColumns: frozen.columns,
+                frozenRows: frozen.rows, frozenColumns: frozen.columns, hiddenRows: hidden.rows, hiddenColumns: hidden.columns,
             });
         } finally {
             await sheet.close();
@@ -471,14 +472,15 @@ class Mapping {
     }
 
     /** What else a worksheet held, as the file layer reports it, said once per Sheet and kind. */
-    #sheetElements(sheet: string, read: XlsxSheetReader, richCells: number, firstRich: string | undefined, printNames: boolean, formats: readonly FormatNotCarried[]): void {
+    #sheetElements(sheet: string, read: XlsxSheetReader, hidden: FileHidden, richCells: number, firstRich: string | undefined, printNames: boolean, formats: readonly FormatNotCarried[]): void {
         const kinds: { readonly kind: NotCarriedKind; readonly detail: string | undefined }[] = [];
         const add = (kind: NotCarriedKind, detail?: string): void => {
             if (!kinds.some(k => k.kind === kind && k.detail === detail)) kinds.push({ kind, detail });
         };
         if (read.customRowHeights) add('rowHeights');
-        if (read.hiddenRows) add('hiddenRows');
-        if (read.columns.some(c => c.hidden || (c.width !== null && c.width <= 0))) add('hiddenColumns');
+        // Hidden rows and columns are carried (ADR-0731 §1); a file that hides every one of them opens with them shown.
+        if (hidden.everyRow) add('hiddenRows');
+        if (hidden.everyColumn) add('hiddenColumns');
         // Frozen panes are carried (ADR-0730 §5); a split that is not frozen, or frozen panes scrolled from the top, is not as it was.
         const panes = frozenPanesOf(read.otherElements).notCarried;
         if (panes !== undefined) add('frozenPanes', panes);
@@ -529,6 +531,32 @@ function addRun(runs: SheetDocumentAxisFormat[], row: number, level: FormatParts
 }
 
 /** The columns' widths in the engine's unit, a run wherever adjacent columns share one; a width fitted to an entry (`bestFit`) is one an entry widened. */
+/** The rows and columns a worksheet hides, as a Sheet Document takes them, and whether it hid every one of either. */
+interface FileHidden {
+    readonly rows: HiddenPositions;
+    readonly columns: HiddenPositions;
+    readonly everyRow: boolean;
+    readonly everyColumn: boolean;
+}
+
+/**
+ * The rows and columns a worksheet hides (ADR-0731 §1): the rows the file layer reads as hidden, and the columns marked
+ * hidden or given no width, as Excel hides a column either way. A Sheet shows at least one row and one column, so a file
+ * that hides every one of either opens with them shown, and the Open Report says so.
+ */
+function hiddenOf(rowRuns: readonly XlsxRowRun[], columns: readonly XlsxColumn[]): FileHidden {
+    const rows = HiddenPositions.of(rowRuns);
+    const hiddenColumns = HiddenPositions.of(columns.filter(c => c.hidden || (c.width !== null && c.width <= 0)).map(c => ({ first: c.first, last: c.last })));
+    const everyRow = rows.hasAll(0, SheetSize.excel.rows - 1);
+    const everyColumn = hiddenColumns.hasAll(0, SheetSize.excel.columns - 1);
+    return {
+        rows: everyRow ? HiddenPositions.none : rows,
+        columns: everyColumn ? HiddenPositions.none : hiddenColumns,
+        everyRow,
+        everyColumn,
+    };
+}
+
 function widths(columns: readonly XlsxColumn[]): SheetDocumentColumnWidth[] {
     const runs: SheetDocumentColumnWidth[] = [];
     for (const range of byFirst(columns)) {
@@ -571,8 +599,9 @@ function describe(kind: NotCarriedKind, sheet: string, detail: string | undefine
     const at = detail === undefined ? '' : detail;
     switch (kind) {
         case 'rowHeights': return `Rows of '${sheet}' have heights of their own, which are not carried.`;
-        case 'hiddenRows': return `Rows of '${sheet}' are hidden in the file, and open shown.`;
-        case 'hiddenColumns': return `Columns of '${sheet}' are hidden in the file, and open shown.`;
+        // Hidden rows and columns are carried (ADR-0731 §1); what is said is that every one was hidden.
+        case 'hiddenRows': return `Every row of '${sheet}' is hidden in the file; a Sheet shows at least one, so its rows open shown.`;
+        case 'hiddenColumns': return `Every column of '${sheet}' is hidden in the file; a Sheet shows at least one, so its columns open shown.`;
         case 'frozenPanes':
             // Frozen panes are carried (ADR-0730 §5); what is said is how they were not.
             if (detail === 'split') return `'${sheet}' has its window split into panes, which are not carried; it opens unsplit.`;

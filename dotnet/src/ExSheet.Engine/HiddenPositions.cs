@@ -34,9 +34,12 @@ public sealed class HiddenPositions : IEquatable<HiddenPositions>
     /// <summary>Whether no position is hidden.</summary>
     public bool IsEmpty => _runs.Length == 0;
 
-    /// <summary>The positions <paramref name="runs"/> hide, in any order, overlapping or touching: merged.</summary>
+    /// <summary>
+    /// The positions <paramref name="runs"/> hide, in any order, overlapping or touching: merged, as a Sheet Document takes
+    /// them (<see cref="SheetDocument.HiddenRows"/>).
+    /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">A run is not two positions from 0 with its first at most its last.</exception>
-    internal static HiddenPositions Of(IEnumerable<HiddenRun> runs)
+    public static HiddenPositions Of(IEnumerable<HiddenRun> runs)
     {
         var list = runs.ToList();
         foreach (var run in list) CheckRun(run.First, run.Last);

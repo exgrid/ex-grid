@@ -91,7 +91,7 @@ export function elementNotCarried(element: XlsxElement): ElementNotCarried[] {
         case 'sheetCalcPr':
             break;
         case 'sheetFormatPr': {
-            if (isTrue(attribute('zeroHeight'))) add('hiddenRows');
+            // Rows hidden by default (zeroHeight) are carried as hidden rows, read by the file layer (ADR-0731 §1).
             if (isTrue(attribute('customHeight'))) add('rowHeights');
             // Excel's own base width is 8 characters, which the default 8.43 is; any other default is the Sheet's own.
             const base = attribute('baseColWidth');

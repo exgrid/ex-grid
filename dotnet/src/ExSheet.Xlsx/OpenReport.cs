@@ -50,10 +50,10 @@ public enum NotCarriedKind
     /// <summary>Rows given heights of their own.</summary>
     RowHeights,
 
-    /// <summary>Rows that are hidden: they open shown.</summary>
+    /// <summary>Every row hidden: a Sheet shows at least one, so they open shown. Hidden rows themselves are carried (ADR-0731).</summary>
     HiddenRows,
 
-    /// <summary>Columns that are hidden: they open shown.</summary>
+    /// <summary>Every column hidden: a Sheet shows at least one, so they open shown. Hidden columns themselves are carried (ADR-0731).</summary>
     HiddenColumns,
 
     /// <summary>

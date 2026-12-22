@@ -102,6 +102,11 @@ public sealed record XlsxColumn(int First, int Last, double? Width, bool Hidden 
 /// <param name="Columns">The columns frozen at the left, from the first: 0 for none.</param>
 public sealed record XlsxFrozenPanes(int Rows, int Columns);
 
+/// <summary>A run of rows, from <paramref name="First"/> to <paramref name="Last"/>, both from zero and both inside it: the rows a sheet hides.</summary>
+/// <param name="First">The run's first row, from zero (row 1 is 0).</param>
+/// <param name="Last">The run's last row, from zero, not before <paramref name="First"/>.</param>
+public sealed record XlsxRowRun(int First, int Last);
+
 /// <summary>
 /// A row that records a cell format of its own (<c>&lt;row s="…" customFormat="1"&gt;</c>): the format its cells take where the
 /// row holds no cell, in place of their columns'.

@@ -177,7 +177,10 @@ public sealed class XlsxReader : IDisposable
             rows.AddRange(reader.Rows);
         }
         return new XlsxWorksheet(reader.Sheet, reader.Columns, all, reader.OtherElements, rows, reader.CustomRowHeights, reader.HiddenRows,
-            reader.FrozenPanes);
+            reader.FrozenPanes)
+        {
+            HiddenRowRuns = [.. reader.HiddenRowRuns],
+        };
     }
 
     /// <summary>Disposes the package and its stream.</summary>
@@ -658,4 +661,11 @@ public sealed record XlsxWorksheet(
     IReadOnlyList<XlsxRow> Rows,
     bool CustomRowHeights = false,
     bool HiddenRows = false,
-    bool FrozenPanes = false);
+    bool FrozenPanes = false)
+{
+    /// <summary>
+    /// The runs of rows hidden, in order, as <see cref="XlsxSheetReader.HiddenRowRuns"/> gives them: those marked hidden,
+    /// and, where the sheet hides rows by default, those it does not list.
+    /// </summary>
+    public IReadOnlyList<XlsxRowRun> HiddenRowRuns { get; init; } = [];
+}

@@ -42,6 +42,7 @@ override ExSheet.Engine.HiddenPositions.Equals(object? obj) -> bool
 override ExSheet.Engine.HiddenPositions.GetHashCode() -> int
 override ExSheet.Engine.HiddenRun.GetHashCode() -> int
 static ExSheet.Engine.HiddenPositions.None.get -> ExSheet.Engine.HiddenPositions!
+static ExSheet.Engine.HiddenPositions.Of(System.Collections.Generic.IEnumerable<ExSheet.Engine.HiddenRun>! runs) -> ExSheet.Engine.HiddenPositions!
 static ExSheet.Engine.HiddenRun.operator !=(ExSheet.Engine.HiddenRun left, ExSheet.Engine.HiddenRun right) -> bool
 static ExSheet.Engine.HiddenRun.operator ==(ExSheet.Engine.HiddenRun left, ExSheet.Engine.HiddenRun right) -> bool
 ~override ExSheet.Engine.HiddenRun.Equals(object obj) -> bool

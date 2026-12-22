@@ -181,7 +181,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: a hidden Sheet, a chart sheet, hidden columns, and defined names no Formula reads are listed",
+      "name": "ADR-0330 §4, ADR-0731 §1: a hidden Sheet, a chart sheet and defined names no Formula reads are listed; hidden columns are carried",
       "steps": [
         {
           "open": {
@@ -238,6 +238,11 @@
               "sheets": [
                 {
                   "name": "Trades",
+                  "hidden": {
+                    "columns": [
+                      "B:C"
+                    ]
+                  },
                   "columnWidths": [
                     {
                       "at": "B:C",
@@ -271,12 +276,6 @@
                   "sheet": null,
                   "detail": "Rate",
                   "description": "The defined name 'Rate' (Trades!$A$1) is not carried; no Formula carried reads it."
-                },
-                {
-                  "kind": "hiddenColumns",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "Columns of 'Trades' are hidden in the file, and open shown."
                 },
                 {
                   "kind": "printSettings",
@@ -1155,7 +1154,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: a sheet whose rows are hidden by default (sheetFormatPr zeroHeight) says so",
+      "name": "ADR-0731 §1: a sheet whose rows are hidden by default (sheetFormatPr zeroHeight) hides every row it does not list, and says nothing",
       "steps": [
         {
           "open": {
@@ -1191,6 +1190,11 @@
               "sheets": [
                 {
                   "name": "Trades",
+                  "hidden": {
+                    "rows": [
+                      "2:1048576"
+                    ]
+                  },
                   "cells": [
                     {
                       "at": "A1",
@@ -1201,15 +1205,8 @@
               ]
             },
             "report": {
-              "isEmpty": false,
-              "notCarried": [
-                {
-                  "kind": "hiddenRows",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "Rows of 'Trades' are hidden in the file, and open shown."
-                }
-              ],
+              "isEmpty": true,
+              "notCarried": [],
               "unsupportedFunctions": []
             }
           }
@@ -1280,6 +1277,11 @@
                     "rows": 0,
                     "columns": 1
                   },
+                  "hidden": {
+                    "rows": [
+                      "2:2"
+                    ]
+                  },
                   "cells": [
                     {
                       "at": "A1",
@@ -1305,12 +1307,6 @@
                   "sheet": "Trades",
                   "detail": null,
                   "description": "Rows of 'Trades' have heights of their own, which are not carried."
-                },
-                {
-                  "kind": "hiddenRows",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "Rows of 'Trades' are hidden in the file, and open shown."
                 },
                 {
                   "kind": "autoFilter",
@@ -1573,6 +1569,11 @@
               "sheets": [
                 {
                   "name": "Trades",
+                  "hidden": {
+                    "columns": [
+                      "B:C"
+                    ]
+                  },
                   "columnWidths": [
                     {
                       "at": "B:C",
@@ -1603,12 +1604,6 @@
                   "sheet": null,
                   "detail": "Rate",
                   "description": "The defined name 'Rate' (Trades!$A$1) is not carried; no Formula carried reads it."
-                },
-                {
-                  "kind": "hiddenColumns",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "Columns of 'Trades' are hidden in the file, and open shown."
                 }
               ],
               "unsupportedFunctions": []

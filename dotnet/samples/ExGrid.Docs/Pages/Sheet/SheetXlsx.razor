@@ -70,6 +70,13 @@
                 again. A window split into panes that are not frozen opens unsplit, and one frozen while scrolled down
                 opens frozen from row 1, because ExSheet freezes the Sheet's first rows; the Open Report says each.
             </li>
+            <li>
+                <b>Hidden rows and columns are carried</b>: rows and columns hidden in the file open
+                <a href="exsheet/workbook#hidden-rows-and-columns">hidden</a>, a column given no width among them, and
+                are written hidden again. A sheet that hides every row below its data is written as Excel writes one,
+                listing the rows it shows. A file that hides every row or every column opens with them shown, since a
+                Sheet shows at least one, and the Open Report says so.
+            </li>
         </ul>
     </DocsSection>
 

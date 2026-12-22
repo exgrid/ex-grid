@@ -233,3 +233,14 @@ report already wrote, ADR-0640). Before, every frozen pane opened unfrozen with 
 Report. Now `frozenPanes` is said only for what is still not carried, its detail naming which: `split`, a split
 that is not frozen, which opens unsplit, or `scrolled`, a frozen pane whose view began below row 1 or right of
 column A, which opens frozen from the top.
+
+## Hidden rows and columns are carried *(2026-12-22)*
+
+[ADR-0731](./0731-a-sheets-hidden-rows-and-columns-are-document-data-and-the-grid-is-shown-the-rest.md) section 1: a
+row marked `hidden`, every row a sheet does not list where its `sheetFormatPr` hides rows by default (`zeroHeight`),
+and a column marked `hidden` or given a width of 0 open as the Sheet's hidden rows and columns, and a Sheet's are
+written as Excel writes them. The file layer reads the rows as runs (`XlsxRowRun`) and writes them, listing the shown
+rows under `zeroHeight` where more rows are hidden than shown, so a Sheet that hides everything below its data is not a
+million `<row>` elements. Before, each opened shown with a `hiddenRows` or `hiddenColumns` line in the Open Report. Now
+those kinds are said only of a file that hides every row or every column, which a Sheet cannot show, and which opens
+with them shown.

@@ -165,14 +165,18 @@ export class SheetFormatPlan {
         return undefined;
     }
 
-    /** The columns' widths and formats as ranges: a range wherever both stay the same. */
+    /** The columns' widths, formats and hiding as ranges: a range wherever all three stay the same (ADR-0731 §1). */
     #columnRanges(styles: StyleTable): XlsxColumnInput[] {
         const widths = new Map<number, SheetDocumentColumnWidth>();
         for (const run of this.#sheet.columnWidths) {
             for (let c = run.first; c <= run.last; c++) widths.set(c, run);
         }
-        const ranges: { first: number; last: number; width: number; styleIndex: number; bestFit: boolean; customWidth: boolean }[] = [];
-        for (const column of [...new Set([...widths.keys(), ...this.#columnLevels.keys()])].toSorted((a, b) => a - b)) {
+        const hiddenColumns = new Set<number>();
+        for (const run of this.#sheet.hiddenColumns.runs) {
+            for (let c = run.first; c <= run.last; c++) hiddenColumns.add(c);
+        }
+        const ranges: { first: number; last: number; width: number; styleIndex: number; bestFit: boolean; customWidth: boolean; hidden: boolean }[] = [];
+        for (const column of [...new Set([...widths.keys(), ...this.#columnLevels.keys(), ...hiddenColumns])].toSorted((a, b) => a - b)) {
             // A column that records a format and no width of its own is written at the default width, not marked as set: a
             // <col> with no width is believed to be read by Excel as a width of 0, which hides the column.
             const w = widths.get(column);
@@ -180,12 +184,13 @@ export class SheetFormatPlan {
             const bestFit = w !== undefined && w.kind === 'widenedByEntry';
             const level = this.#columnLevels.get(column);
             const styleIndex = level === undefined ? 0 : styles.index(level.over(defaultFormat));
+            const hidden = hiddenColumns.has(column);
             const last = ranges.at(-1);
             if (last !== undefined && last.last === column - 1 && last.width === width && last.styleIndex === styleIndex
-                && last.bestFit === bestFit && last.customWidth === (w !== undefined)) {
+                && last.bestFit === bestFit && last.customWidth === (w !== undefined) && last.hidden === hidden) {
                 last.last = column;
             } else {
-                ranges.push({ first: column, last: column, width, styleIndex, bestFit, customWidth: w !== undefined });
+                ranges.push({ first: column, last: column, width, styleIndex, bestFit, customWidth: w !== undefined, hidden });
             }
         }
         return ranges;

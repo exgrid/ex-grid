@@ -228,12 +228,13 @@ public static class XlsxWorkbookReader
                 }
             }
             columns ??= ReadColumns(name, sheet.Columns, formats);
-            SheetElements(name, sheet, richCells, firstRich, printNames, formats);
+            var hidden = HiddenOf(sheet.HiddenRowRuns, sheet.Columns);
+            SheetElements(name, sheet, hidden, richCells, firstRich, printNames, formats);
             var frozen = global::ExSheet.Xlsx.SheetElements.FrozenPanesOf(sheet.OtherElements);
             return new SheetDocument(culture, name, cells)
             {
                 Columns = columns.Runs, Rows = rowRuns, ColumnWidths = Widths(sheet.Columns), IsProtected = global::ExSheet.Xlsx.SheetElements.ProtectsSheet(sheet.OtherElements),
-                FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns,
+                FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns, HiddenRows = hidden.Rows, HiddenColumns = hidden.Columns,
             };
         }
 
@@ -324,6 +325,23 @@ public static class XlsxWorkbookReader
         }
 
         /// <summary>The columns' widths in the engine's unit (<see cref="ColumnWidthUnit"/>), a run wherever adjacent columns share one; a width fitted to an entry (<c>bestFit</c>) is one an entry widened.</summary>
+        /// <summary>The rows and columns a worksheet hides, as a Sheet Document takes them, and whether it hid every one of either.</summary>
+        private sealed record FileHidden(HiddenPositions Rows, HiddenPositions Columns, bool EveryRow, bool EveryColumn);
+
+        /// <summary>
+        /// The rows and columns a worksheet hides (ADR-0731 §1): the rows the file layer reads as hidden, and the columns
+        /// marked hidden or given no width, as Excel hides a column either way. A Sheet shows at least one row and one
+        /// column, so a file that hides every one of either opens with them shown, and the Open Report says so.
+        /// </summary>
+        private static FileHidden HiddenOf(IReadOnlyList<XlsxRowRun> rowRuns, IReadOnlyList<XlsxColumn> columns)
+        {
+            var rows = HiddenPositions.Of(rowRuns.Select(run => new HiddenRun(run.First, run.Last)));
+            var hiddenColumns = HiddenPositions.Of(columns.Where(c => c.Hidden || c.Width is <= 0).Select(c => new HiddenRun(c.First, c.Last)));
+            var everyRow = rows.HasAll(0, Sheet.RowCount - 1);
+            var everyColumn = hiddenColumns.HasAll(0, Sheet.ColumnCount - 1);
+            return new FileHidden(everyRow ? HiddenPositions.None : rows, everyColumn ? HiddenPositions.None : hiddenColumns, everyRow, everyColumn);
+        }
+
         private static List<SheetDocumentColumnWidth> Widths(IReadOnlyList<XlsxColumn> columns)
         {
             var runs = new List<SheetDocumentColumnWidth>();
@@ -496,7 +514,7 @@ public static class XlsxWorkbookReader
         }
 
         /// <summary>What else a worksheet held, as the file layer reports it, said once per Sheet and kind.</summary>
-        private void SheetElements(string sheet, XlsxSheetReader read, int richCells, string? firstRich, bool printNames, List<(NotCarriedKind Kind, string Detail)> formats)
+        private void SheetElements(string sheet, XlsxSheetReader read, FileHidden hidden, int richCells, string? firstRich, bool printNames, List<(NotCarriedKind Kind, string Detail)> formats)
         {
             var kinds = new List<(NotCarriedKind Kind, string? Detail)>();
             void Add(NotCarriedKind kind, string? detail = null)
@@ -504,8 +522,9 @@ public static class XlsxWorkbookReader
                 if (!kinds.Any(k => k.Kind == kind && k.Detail == detail)) kinds.Add((kind, detail));
             }
             if (read.CustomRowHeights) Add(NotCarriedKind.RowHeights);
-            if (read.HiddenRows) Add(NotCarriedKind.HiddenRows);
-            if (read.Columns.Any(c => c.Hidden || c.Width is <= 0)) Add(NotCarriedKind.HiddenColumns);
+            // Hidden rows and columns are carried (ADR-0731 §1); a file that hides every one of them opens with them shown.
+            if (hidden.EveryRow) Add(NotCarriedKind.HiddenRows);
+            if (hidden.EveryColumn) Add(NotCarriedKind.HiddenColumns);
             // Frozen panes are carried (ADR-0730 §5); a split that is not frozen, or frozen panes scrolled from the top, is not as it was.
             if (ExSheet.Xlsx.SheetElements.FrozenPanesOf(read.OtherElements).NotCarried is { } panes) Add(NotCarriedKind.FrozenPanes, panes);
             foreach (var element in read.OtherElements)
@@ -524,8 +543,9 @@ public static class XlsxWorkbookReader
         private static string Describe(NotCarriedKind kind, string sheet, string? detail, int richCells) => kind switch
         {
             NotCarriedKind.RowHeights => $"Rows of '{sheet}' have heights of their own, which are not carried.",
-            NotCarriedKind.HiddenRows => $"Rows of '{sheet}' are hidden in the file, and open shown.",
-            NotCarriedKind.HiddenColumns => $"Columns of '{sheet}' are hidden in the file, and open shown.",
+            // Hidden rows and columns are carried (ADR-0731 §1); what is said is that every one was hidden.
+            NotCarriedKind.HiddenRows => $"Every row of '{sheet}' is hidden in the file; a Sheet shows at least one, so its rows open shown.",
+            NotCarriedKind.HiddenColumns => $"Every column of '{sheet}' is hidden in the file; a Sheet shows at least one, so its columns open shown.",
             // Frozen panes are carried (ADR-0730 §5); what is said is how they were not.
             NotCarriedKind.FrozenPanes when detail == "split" => $"'{sheet}' has its window split into panes, which are not carried; it opens unsplit.",
             NotCarriedKind.FrozenPanes => $"The frozen panes of '{sheet}' begin below its first row or right of its first column; the rows and columns before them open frozen too.",

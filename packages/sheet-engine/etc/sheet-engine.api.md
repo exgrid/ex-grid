@@ -400,7 +400,6 @@ export class HiddenPositions {
     inserted(start: number, count: number): HiddenPositions;
     get isEmpty(): boolean;
     static readonly none: HiddenPositions;
-    // @internal
     static of(runs: readonly HiddenRun[]): HiddenPositions;
     positionOfShown(index: number): number;
     readonly runs: readonly HiddenRun[];

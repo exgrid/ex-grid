@@ -71,6 +71,8 @@ export async function read(file: Uint8Array | Blob, holds: readonly string[], op
                     customRowHeights: sheet.customRowHeights,
                     hiddenRows: sheet.hiddenRows,
                     frozenPanes: sheet.frozenPanes,
+                    // The runs of hidden rows, only where a row is hidden, so that the answers of sheets that hide none stay as they were.
+                    ...(sheet.hiddenRowRuns.length > 0 ? { hiddenRowRuns: sheet.hiddenRowRuns.map(run => [run.first, run.last]) } : {}),
                 });
                 everyBatch.push(batches);
                 await sheet.close();

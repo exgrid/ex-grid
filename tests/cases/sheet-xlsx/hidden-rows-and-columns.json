@@ -1,0 +1,435 @@
+{
+  "kind": "sheetXlsx",
+  "note": "A Sheet's hidden rows and columns across a file (ADR-0731 §1, ADR-0330 §4, SH-90): rows marked hidden, rows a sheet hides by default (zeroHeight) and columns marked hidden or given no width are carried both ways; a file that hides every row or every column opens with them shown, and says so. The inputs are files as the standard describes them; no case here is a claim about what Excel answers.",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0731 §1: rows marked hidden and columns marked hidden or given no width open hidden, and nothing of them is listed",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "3"
+                  },
+                  {
+                    "at": "D5",
+                    "type": "number",
+                    "value": "5"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "<row r=\"3\">",
+                    "<row r=\"2\" hidden=\"1\"/><row r=\"3\" hidden=\"1\">"
+                  ],
+                  [
+                    "<sheetData>",
+                    "<cols><col min=\"2\" max=\"2\" width=\"0\" customWidth=\"1\"/><col min=\"3\" max=\"3\" width=\"12\" customWidth=\"1\" hidden=\"1\"/></cols><sheetData>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "hidden": {
+                    "rows": [
+                      "2:3"
+                    ],
+                    "columns": [
+                      "B:C"
+                    ]
+                  },
+                  "columnWidths": [
+                    {
+                      "at": "C:C",
+                      "width": 11.29,
+                      "kind": "setByUser"
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "D5",
+                      "number": 5
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "hidden": {
+              "rows": [
+                "2:3"
+              ],
+              "columns": [
+                "B:C"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0731 §1: a sheet that hides its rows by default hides every row it does not list, and those it lists hidden",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "3"
+                  },
+                  {
+                    "at": "A6",
+                    "type": "number",
+                    "value": "6"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "<sheetFormatPr defaultRowHeight=\"15\" />",
+                    "<sheetFormatPr defaultRowHeight=\"15\" zeroHeight=\"1\"/>"
+                  ],
+                  [
+                    "<row r=\"6\">",
+                    "<row r=\"6\" hidden=\"1\">"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "hidden": {
+                    "rows": [
+                      "2:2",
+                      "4:1048576"
+                    ]
+                  },
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "A6",
+                      "number": 6
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "hidden": {
+              "rows": [
+                "2:2",
+                "4:1048576"
+              ],
+              "columns": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0731 §1, ADR-0330 §4: a sheet that hides every column opens with them shown, and says so",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "<sheetData>",
+                    "<cols><col min=\"1\" max=\"16384\" width=\"9\" hidden=\"1\"/></cols><sheetData>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "columnWidths": [
+                    {
+                      "at": "A:XFD",
+                      "width": 8.29,
+                      "kind": "setByUser"
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "hiddenColumns",
+                  "sheet": "Trades",
+                  "detail": null,
+                  "description": "Every column of 'Trades' is hidden in the file; a Sheet shows at least one, so its columns open shown."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "hidden": {
+              "rows": [],
+              "columns": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0731 §1: each Sheet's hidden rows and columns are saved as Excel writes them, and come back; where most rows are hidden, the shown ones are listed",
+      "sheets": [
+        "Trades",
+        "Notes"
+      ],
+      "steps": [
+        {
+          "on": "Trades",
+          "do": {
+            "enter": {
+              "A1": "1",
+              "A3": "3",
+              "C4": "4"
+            }
+          }
+        },
+        {
+          "on": "Trades",
+          "hideRows": "2:3"
+        },
+        {
+          "on": "Trades",
+          "hideColumns": "B:B"
+        },
+        {
+          "on": "Notes",
+          "do": {
+            "enter": {
+              "A2": "x"
+            }
+          }
+        },
+        {
+          "on": "Notes",
+          "hideRows": "4:1048576"
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml",
+            "xl/worksheets/sheet2.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/worksheets/sheet2.xml",
+              "xl/sharedStrings.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"2\" max=\"2\" width=\"9.140625\" hidden=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"2\" hidden=\"1\" /><row r=\"3\" hidden=\"1\"><c r=\"A3\"><v>3</v></c></row><row r=\"4\"><c r=\"C4\"><v>4</v></c></row></sheetData></worksheet>"
+              ],
+              [
+                "xl/worksheets/sheet2.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" zeroHeight=\"1\" /><sheetData><row r=\"1\" /><row r=\"2\"><c r=\"A2\" t=\"s\"><v>0</v></c></row><row r=\"3\" /></sheetData></worksheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "hidden": {
+                    "rows": [
+                      "2:3"
+                    ],
+                    "columns": [
+                      "B:B"
+                    ]
+                  },
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "C4",
+                      "number": 4
+                    }
+                  ]
+                },
+                {
+                  "name": "Notes",
+                  "hidden": {
+                    "rows": [
+                      "4:1048576"
+                    ]
+                  },
+                  "cells": [
+                    {
+                      "at": "A2",
+                      "text": "x"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "on": "Trades",
+          "read": true,
+          "expect": {
+            "hidden": {
+              "rows": [
+                "2:3"
+              ],
+              "columns": [
+                "B:B"
+              ]
+            }
+          }
+        },
+        {
+          "on": "Notes",
+          "read": true,
+          "expect": {
+            "hidden": {
+              "rows": [
+                "4:1048576"
+              ],
+              "columns": []
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

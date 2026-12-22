@@ -5,7 +5,7 @@
 
 import { grouped, parseHex32 } from './invariant';
 import { formatCell } from './cell-reference';
-import type { XlsxCell, XlsxColumn, XlsxDefinedName, XlsxElement, XlsxRow, XlsxSheetInfo, XlsxSheetVisibility } from './model';
+import type { XlsxCell, XlsxColumn, XlsxDefinedName, XlsxElement, XlsxRow, XlsxRowRun, XlsxSheetInfo, XlsxSheetVisibility } from './model';
 import {
     binaryContent, drawingNamespace, relationshipsNamespace, sharedStringsType, sheetMetadataType, strictPrefix, stylesType, templateContent,
     themeType, vbaProjectContent, workbookContent, worksheetType,
@@ -44,6 +44,9 @@ export interface XlsxWorksheet {
     readonly customRowHeights: boolean;
     /** Whether a row is hidden. */
     readonly hiddenRows: boolean;
+    /** The runs of rows hidden, in order: those marked hidden, and, where the sheet hides rows by default, those it does
+     * not list. */
+    readonly hiddenRowRuns: readonly XlsxRowRun[];
     /** Whether the sheet's view freezes panes. */
     readonly frozenPanes: boolean;
 }
@@ -237,6 +240,7 @@ class WorkbookReader implements XlsxReader {
                 rows: Object.freeze(rows),
                 customRowHeights: reader.customRowHeights,
                 hiddenRows: reader.hiddenRows,
+                hiddenRowRuns: Object.freeze([...reader.hiddenRowRuns]),
                 frozenPanes: reader.frozenPanes,
             });
         } finally {

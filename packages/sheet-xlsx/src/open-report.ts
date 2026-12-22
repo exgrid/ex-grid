@@ -15,9 +15,9 @@ export type NotCarriedKind =
     | 'definedName'
     /** Rows given heights of their own. */
     | 'rowHeights'
-    /** Rows that are hidden: they open shown. */
+    /** Every row hidden: a Sheet shows at least one, so they open shown. Hidden rows themselves are carried (ADR-0731). */
     | 'hiddenRows'
-    /** Columns that are hidden: they open shown. */
+    /** Every column hidden: a Sheet shows at least one, so they open shown. Hidden columns themselves are carried (ADR-0731). */
     | 'hiddenColumns'
     /** Panes not carried as they were: split and not frozen (`split`), or frozen from below row 1 or right of column A
      * (`scrolled`). Frozen panes themselves are carried (ADR-0730). */
