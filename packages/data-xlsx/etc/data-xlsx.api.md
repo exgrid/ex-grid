@@ -8,6 +8,9 @@
 export function applyTint(argb: number, tint: number): number;
 
 // @public
+export function autoFilterReference(filter: XlsxAutoFilter): string;
+
+// @public
 export const automaticColor: XlsxColor;
 
 // @public
@@ -105,6 +108,22 @@ export interface XlsxAlignment {
     readonly textRotation: number;
     readonly vertical: XlsxVerticalAlignment;
     readonly wrapText: boolean;
+}
+
+// @public
+export interface XlsxAutoFilter {
+    readonly columns: readonly XlsxFilterColumn[];
+    readonly firstColumn: number;
+    readonly headerRow: number;
+    readonly lastColumn: number;
+    readonly lastRow: number;
+}
+
+// @public
+export interface XlsxAutoFilterRead {
+    readonly filter: XlsxAutoFilter | null;
+    readonly notRead: readonly string[];
+    readonly reference: string | null;
 }
 
 // @public
@@ -218,6 +237,12 @@ export interface XlsxColumnInput {
 }
 
 // @public
+export interface XlsxCustomFilter {
+    readonly operator: XlsxFilterOperator;
+    readonly value: string;
+}
+
+// @public
 export interface XlsxDefinedName {
     readonly hidden: boolean;
     readonly localSheet: number | null;
@@ -258,6 +283,22 @@ export interface XlsxFill {
     readonly isGradient: boolean;
     readonly pattern: string | null;
 }
+
+// @public
+export type XlsxFilterColumn = {
+    readonly kind: 'values';
+    readonly column: number;
+    readonly values: readonly string[];
+    readonly blanks: boolean;
+} | {
+    readonly kind: 'custom';
+    readonly column: number;
+    readonly conditions: readonly XlsxCustomFilter[];
+    readonly and: boolean;
+};
+
+// @public
+export type XlsxFilterOperator = 'equal' | 'notEqual' | 'greaterThan' | 'greaterThanOrEqual' | 'lessThan' | 'lessThanOrEqual';
 
 // @public
 export interface XlsxFont {
@@ -430,6 +471,7 @@ export type XlsxSheetKind =
 
 // @public
 export interface XlsxSheetReader {
+    readonly autoFilter: XlsxAutoFilterRead | null;
     readonly cells: readonly XlsxCell[];
     close(): Promise<void>;
     readonly columns: readonly XlsxColumn[];
@@ -455,6 +497,7 @@ export type XlsxSheetVisibility =
 // @public
 export interface XlsxSheetWriter {
     addTable(table: XlsxTable): void;
+    autoFilter(filter: XlsxAutoFilter): void;
     flush(): Promise<void>;
     readonly name: string;
     protect(): void;

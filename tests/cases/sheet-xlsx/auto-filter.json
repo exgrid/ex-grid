@@ -1,0 +1,1165 @@
+{
+  "kind": "sheetXlsx",
+  "note": "A Sheet's AutoFilter across a file: saved as Excel writes it and opened again, what of a file's AutoFilter is not carried (ADR-0733 §1).",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0733 §1: a Sheet's AutoFilter is saved as Excel writes it, its left-out rows hidden and its range a hidden name, and opens again as it was; the rows a file hides under it open filtered",
+      "sheets": [
+        "Trades"
+      ],
+      "steps": [
+        {
+          "do": {
+            "enter": {
+              "A1": "Region",
+              "B1": "Product",
+              "C1": "Amount",
+              "A2": "North",
+              "B2": "Apples",
+              "C2": "10",
+              "A3": "South",
+              "B3": "Pears",
+              "C3": "25",
+              "A4": "north",
+              "B4": "Plums",
+              "C4": "5",
+              "A5": "East",
+              "B5": "Apples",
+              "C5": "40",
+              "B6": "Figs",
+              "C6": "15",
+              "A7": "South",
+              "B7": "Apples",
+              "C7": "=C3*2",
+              "A9": "Total",
+              "C9": "=SUBTOTAL(109,C2:C7)"
+            }
+          }
+        },
+        {
+          "hideRows": "11:11"
+        },
+        {
+          "autoFilter": "A1:C7"
+        },
+        {
+          "filterColumn": {
+            "column": "B",
+            "criterion": {
+              "kind": "conditions",
+              "conditions": [
+                {
+                  "operator": "contains",
+                  "operand": "pl"
+                },
+                {
+                  "operator": "endsWith",
+                  "operand": "s"
+                }
+              ],
+              "join": "and"
+            }
+          }
+        },
+        {
+          "filterColumn": {
+            "column": "C",
+            "criterion": {
+              "kind": "conditions",
+              "conditions": [
+                {
+                  "operator": "greaterThan",
+                  "operand": "7.5"
+                },
+                {
+                  "operator": "equals",
+                  "operand": "5"
+                }
+              ],
+              "join": "or"
+            }
+          }
+        },
+        {
+          "filterColumn": {
+            "column": "A",
+            "criterion": {
+              "kind": "values",
+              "values": [
+                "North",
+                "East"
+              ],
+              "blanks": true
+            }
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml",
+            "xl/workbook.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/sharedStrings.xml",
+              "xl/styles.xml",
+              "xl/metadata.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"s\"><v>1</v></c><c r=\"C1\" t=\"s\"><v>2</v></c></row><row r=\"2\"><c r=\"A2\" t=\"s\"><v>3</v></c><c r=\"B2\" t=\"s\"><v>4</v></c><c r=\"C2\"><v>10</v></c></row><row r=\"3\" hidden=\"1\"><c r=\"A3\" t=\"s\"><v>5</v></c><c r=\"B3\" t=\"s\"><v>6</v></c><c r=\"C3\"><v>25</v></c></row><row r=\"4\"><c r=\"A4\" t=\"s\"><v>7</v></c><c r=\"B4\" t=\"s\"><v>8</v></c><c r=\"C4\"><v>5</v></c></row><row r=\"5\"><c r=\"A5\" t=\"s\"><v>9</v></c><c r=\"B5\" t=\"s\"><v>4</v></c><c r=\"C5\"><v>40</v></c></row><row r=\"6\" hidden=\"1\"><c r=\"B6\" t=\"s\"><v>10</v></c><c r=\"C6\"><v>15</v></c></row><row r=\"7\" hidden=\"1\"><c r=\"A7\" t=\"s\"><v>5</v></c><c r=\"B7\" t=\"s\"><v>4</v></c><c r=\"C7\" cm=\"1\"><f t=\"array\" ref=\"C7\">C3*2</f><v>50</v></c></row><row r=\"9\"><c r=\"A9\" t=\"s\"><v>11</v></c><c r=\"C9\" cm=\"1\"><f t=\"array\" ref=\"C9\">SUBTOTAL(109,C2:C7)</f><v>55</v></c></row><row r=\"11\" hidden=\"1\" /></sheetData><autoFilter ref=\"A1:C7\"><filterColumn colId=\"0\"><filters blank=\"1\"><filter val=\"North\" /><filter val=\"East\" /></filters></filterColumn><filterColumn colId=\"1\"><customFilters and=\"1\"><customFilter val=\"*pl*\" /><customFilter val=\"*s\" /></customFilters></filterColumn><filterColumn colId=\"2\"><customFilters><customFilter operator=\"greaterThan\" val=\"7.5\" /><customFilter val=\"5\" /></customFilters></filterColumn></autoFilter></worksheet>"
+              ],
+              [
+                "xl/workbook.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><bookViews><workbookView /></bookViews><sheets><sheet name=\"Trades\" sheetId=\"1\" r:id=\"rId1\" /></sheets><definedNames><definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"0\" hidden=\"1\">'Trades'!$A$1:$C$7</definedName></definedNames><calcPr calcId=\"191029\" fullCalcOnLoad=\"1\" /></workbook>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "hidden": {
+                    "rows": [
+                      "11:11"
+                    ]
+                  },
+                  "autoFilter": {
+                    "range": "A1:C7",
+                    "columns": [
+                      {
+                        "column": "A",
+                        "values": [
+                          "North",
+                          "East"
+                        ],
+                        "blanks": true
+                      },
+                      {
+                        "column": "B",
+                        "conditions": [
+                          {
+                            "operator": "contains",
+                            "operand": "pl"
+                          },
+                          {
+                            "operator": "endsWith",
+                            "operand": "s"
+                          }
+                        ],
+                        "join": "and"
+                      },
+                      {
+                        "column": "C",
+                        "conditions": [
+                          {
+                            "operator": "greaterThan",
+                            "operand": "7.5"
+                          },
+                          {
+                            "operator": "equals",
+                            "operand": "5"
+                          }
+                        ],
+                        "join": "or"
+                      }
+                    ],
+                    "filtered": [
+                      "3:3",
+                      "6:7"
+                    ]
+                  },
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Region"
+                    },
+                    {
+                      "at": "B1",
+                      "text": "Product"
+                    },
+                    {
+                      "at": "C1",
+                      "text": "Amount"
+                    },
+                    {
+                      "at": "A2",
+                      "text": "North"
+                    },
+                    {
+                      "at": "B2",
+                      "text": "Apples"
+                    },
+                    {
+                      "at": "C2",
+                      "number": 10
+                    },
+                    {
+                      "at": "A3",
+                      "text": "South"
+                    },
+                    {
+                      "at": "B3",
+                      "text": "Pears"
+                    },
+                    {
+                      "at": "C3",
+                      "number": 25
+                    },
+                    {
+                      "at": "A4",
+                      "text": "north"
+                    },
+                    {
+                      "at": "B4",
+                      "text": "Plums"
+                    },
+                    {
+                      "at": "C4",
+                      "number": 5
+                    },
+                    {
+                      "at": "A5",
+                      "text": "East"
+                    },
+                    {
+                      "at": "B5",
+                      "text": "Apples"
+                    },
+                    {
+                      "at": "C5",
+                      "number": 40
+                    },
+                    {
+                      "at": "B6",
+                      "text": "Figs"
+                    },
+                    {
+                      "at": "C6",
+                      "number": 15
+                    },
+                    {
+                      "at": "A7",
+                      "text": "South"
+                    },
+                    {
+                      "at": "B7",
+                      "text": "Apples"
+                    },
+                    {
+                      "at": "C7",
+                      "formula": "=C3*2"
+                    },
+                    {
+                      "at": "A9",
+                      "text": "Total"
+                    },
+                    {
+                      "at": "C9",
+                      "formula": "=SUBTOTAL(109,C2:C7)"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "autoFilter": {
+              "range": "A1:C7",
+              "columns": {
+                "A": {
+                  "kind": "values",
+                  "values": [
+                    "North",
+                    "East"
+                  ],
+                  "blanks": true
+                },
+                "B": {
+                  "kind": "conditions",
+                  "conditions": [
+                    {
+                      "operator": "contains",
+                      "operand": "pl"
+                    },
+                    {
+                      "operator": "endsWith",
+                      "operand": "s"
+                    }
+                  ],
+                  "join": "and"
+                },
+                "C": {
+                  "kind": "conditions",
+                  "conditions": [
+                    {
+                      "operator": "greaterThan",
+                      "operand": "7.5"
+                    },
+                    {
+                      "operator": "equals",
+                      "operand": "5"
+                    }
+                  ],
+                  "join": "or"
+                }
+              },
+              "filtered": [
+                "3:3",
+                "6:7"
+              ]
+            },
+            "hidden": {
+              "rows": [
+                "11:11"
+              ],
+              "columns": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0733 §1: an AutoFilter's numbers are invariant in the file and the Sheet's culture's in the Sheet, and Text Filters keep their text as typed",
+      "culture": "de-DE",
+      "sheets": [
+        "Trades"
+      ],
+      "steps": [
+        {
+          "do": {
+            "enter": {
+              "A1": "Amount",
+              "B1": "Name",
+              "A2": "7,5",
+              "B2": "Ölmühle",
+              "A3": "1234,25",
+              "B3": "Mühle",
+              "A4": "3",
+              "B4": "Säge"
+            }
+          }
+        },
+        {
+          "autoFilter": "A1:B4"
+        },
+        {
+          "filterColumn": {
+            "column": "A",
+            "criterion": {
+              "kind": "conditions",
+              "conditions": [
+                {
+                  "operator": "greaterThanOrEqual",
+                  "operand": "7,5"
+                },
+                {
+                  "operator": "lessThan",
+                  "operand": "1234,25"
+                }
+              ],
+              "join": "or"
+            }
+          }
+        },
+        {
+          "filterColumn": {
+            "column": "B",
+            "criterion": {
+              "kind": "conditions",
+              "conditions": [
+                {
+                  "operator": "beginsWith",
+                  "operand": "Ö"
+                },
+                {
+                  "operator": "doesNotContain",
+                  "operand": "ühl"
+                }
+              ],
+              "join": "or"
+            }
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/sharedStrings.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"s\"><v>1</v></c></row><row r=\"2\"><c r=\"A2\"><v>7.5</v></c><c r=\"B2\" t=\"s\"><v>2</v></c></row><row r=\"3\" hidden=\"1\"><c r=\"A3\"><v>1234.25</v></c><c r=\"B3\" t=\"s\"><v>3</v></c></row><row r=\"4\"><c r=\"A4\"><v>3</v></c><c r=\"B4\" t=\"s\"><v>4</v></c></row></sheetData><autoFilter ref=\"A1:B4\"><filterColumn colId=\"0\"><customFilters><customFilter operator=\"greaterThanOrEqual\" val=\"7.5\" /><customFilter operator=\"lessThan\" val=\"1234.25\" /></customFilters></filterColumn><filterColumn colId=\"1\"><customFilters><customFilter val=\"Ö*\" /><customFilter operator=\"notEqual\" val=\"*ühl*\" /></customFilters></filterColumn></autoFilter></worksheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "de-DE",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "autoFilter": {
+                    "range": "A1:B4",
+                    "columns": [
+                      {
+                        "column": "A",
+                        "conditions": [
+                          {
+                            "operator": "greaterThanOrEqual",
+                            "operand": "7,5"
+                          },
+                          {
+                            "operator": "lessThan",
+                            "operand": "1234,25"
+                          }
+                        ],
+                        "join": "or"
+                      },
+                      {
+                        "column": "B",
+                        "conditions": [
+                          {
+                            "operator": "beginsWith",
+                            "operand": "Ö"
+                          },
+                          {
+                            "operator": "doesNotContain",
+                            "operand": "ühl"
+                          }
+                        ],
+                        "join": "or"
+                      }
+                    ],
+                    "filtered": [
+                      "3:3"
+                    ]
+                  },
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Amount"
+                    },
+                    {
+                      "at": "B1",
+                      "text": "Name"
+                    },
+                    {
+                      "at": "A2",
+                      "number": 7.5
+                    },
+                    {
+                      "at": "B2",
+                      "text": "Ölmühle"
+                    },
+                    {
+                      "at": "A3",
+                      "number": 1234.25
+                    },
+                    {
+                      "at": "B3",
+                      "text": "Mühle"
+                    },
+                    {
+                      "at": "A4",
+                      "number": 3
+                    },
+                    {
+                      "at": "B4",
+                      "text": "Säge"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "autoFilter": {
+              "range": "A1:B4",
+              "columns": {
+                "A": {
+                  "kind": "conditions",
+                  "conditions": [
+                    {
+                      "operator": "greaterThanOrEqual",
+                      "operand": "7,5"
+                    },
+                    {
+                      "operator": "lessThan",
+                      "operand": "1234,25"
+                    }
+                  ],
+                  "join": "or"
+                },
+                "B": {
+                  "kind": "conditions",
+                  "conditions": [
+                    {
+                      "operator": "beginsWith",
+                      "operand": "Ö"
+                    },
+                    {
+                      "operator": "doesNotContain",
+                      "operand": "ühl"
+                    }
+                  ],
+                  "join": "or"
+                }
+              },
+              "filtered": [
+                "3:3"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0733 §1: an AutoFilter opens with the criteria ExSheet has, Text Filters read from Excel's patterns; the rest is said, and the rows the file hides under it open filtered, those outside it hidden",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "inlineString",
+                    "text": "Region"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "inlineString",
+                    "text": "Product"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "inlineString",
+                    "text": "Amount"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "inlineString",
+                    "text": "North"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "inlineString",
+                    "text": "Apples"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "inlineString",
+                    "text": "South"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "inlineString",
+                    "text": "Pears"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "25"
+                  },
+                  {
+                    "at": "A4",
+                    "type": "inlineString",
+                    "text": "Northeast"
+                  },
+                  {
+                    "at": "B4",
+                    "type": "inlineString",
+                    "text": "Plums"
+                  },
+                  {
+                    "at": "C4",
+                    "type": "number",
+                    "value": "5"
+                  },
+                  {
+                    "at": "A5",
+                    "type": "inlineString",
+                    "text": "East"
+                  },
+                  {
+                    "at": "B5",
+                    "type": "inlineString",
+                    "text": "Figs"
+                  },
+                  {
+                    "at": "C5",
+                    "type": "number",
+                    "value": "40"
+                  },
+                  {
+                    "at": "A8",
+                    "type": "inlineString",
+                    "text": "Note"
+                  },
+                  {
+                    "at": "C8",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "</sheetData>",
+                    "</sheetData><autoFilter ref=\"A1:C5\"><filterColumn colId=\"0\"><customFilters><customFilter val=\"N*\"/><customFilter val=\"*east\"/></customFilters></filterColumn><filterColumn colId=\"1\" hiddenButton=\"1\"><top10 val=\"2\"/></filterColumn><filterColumn colId=\"2\"><dynamicFilter type=\"aboveAverage\"/></filterColumn><sortState ref=\"A2:C5\"><sortCondition ref=\"C2:C5\"/></sortState></autoFilter>"
+                  ],
+                  [
+                    "<row r=\"3\"",
+                    "<row r=\"3\" hidden=\"1\""
+                  ],
+                  [
+                    "<row r=\"5\"",
+                    "<row r=\"5\" hidden=\"1\""
+                  ],
+                  [
+                    "<row r=\"8\"",
+                    "<row r=\"8\" hidden=\"1\""
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "hidden": {
+                    "rows": [
+                      "8:8"
+                    ]
+                  },
+                  "autoFilter": {
+                    "range": "A1:C5",
+                    "columns": [
+                      {
+                        "column": "A",
+                        "conditions": [
+                          {
+                            "operator": "beginsWith",
+                            "operand": "N"
+                          },
+                          {
+                            "operator": "endsWith",
+                            "operand": "east"
+                          }
+                        ],
+                        "join": "or"
+                      }
+                    ],
+                    "filtered": [
+                      "3:3",
+                      "5:5"
+                    ]
+                  },
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Region"
+                    },
+                    {
+                      "at": "B1",
+                      "text": "Product"
+                    },
+                    {
+                      "at": "C1",
+                      "text": "Amount"
+                    },
+                    {
+                      "at": "A2",
+                      "text": "North"
+                    },
+                    {
+                      "at": "B2",
+                      "text": "Apples"
+                    },
+                    {
+                      "at": "C2",
+                      "number": 10
+                    },
+                    {
+                      "at": "A3",
+                      "text": "South"
+                    },
+                    {
+                      "at": "B3",
+                      "text": "Pears"
+                    },
+                    {
+                      "at": "C3",
+                      "number": 25
+                    },
+                    {
+                      "at": "A4",
+                      "text": "Northeast"
+                    },
+                    {
+                      "at": "B4",
+                      "text": "Plums"
+                    },
+                    {
+                      "at": "C4",
+                      "number": 5
+                    },
+                    {
+                      "at": "A5",
+                      "text": "East"
+                    },
+                    {
+                      "at": "B5",
+                      "text": "Figs"
+                    },
+                    {
+                      "at": "C5",
+                      "number": 40
+                    },
+                    {
+                      "at": "A8",
+                      "text": "Note"
+                    },
+                    {
+                      "at": "C8",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "autoFilter",
+                  "sheet": "Trades",
+                  "detail": "hiddenButton",
+                  "description": "The AutoFilter of 'Trades' hides the button of some of its columns, which is not carried; each of its columns shows one."
+                },
+                {
+                  "kind": "autoFilterCriterion",
+                  "sheet": "Trades",
+                  "detail": "top10",
+                  "description": "A column of the AutoFilter of 'Trades' filters by Top 10, which is not carried; the column opens with no criterion."
+                },
+                {
+                  "kind": "autoFilterCriterion",
+                  "sheet": "Trades",
+                  "detail": "dynamicFilter",
+                  "description": "A column of the AutoFilter of 'Trades' filters by a dynamic criterion (dates relative to today, or above or below average), which is not carried; the column opens with no criterion."
+                },
+                {
+                  "kind": "autoFilter",
+                  "sheet": "Trades",
+                  "detail": "sortState",
+                  "description": "'Trades' keeps the state of a sort, which is not carried; its rows open in the order the file holds them."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "autoFilter": {
+              "range": "A1:C5",
+              "columns": {
+                "A": {
+                  "kind": "conditions",
+                  "conditions": [
+                    {
+                      "operator": "beginsWith",
+                      "operand": "N"
+                    },
+                    {
+                      "operator": "endsWith",
+                      "operand": "east"
+                    }
+                  ],
+                  "join": "or"
+                }
+              },
+              "filtered": [
+                "3:3",
+                "5:5"
+              ]
+            },
+            "hidden": {
+              "rows": [
+                "8:8"
+              ],
+              "columns": []
+            }
+          }
+        },
+        {
+          "reapplyAutoFilter": true,
+          "expect": {
+            "autoFilter": {
+              "range": "A1:C5",
+              "columns": {
+                "A": {
+                  "kind": "conditions",
+                  "conditions": [
+                    {
+                      "operator": "beginsWith",
+                      "operand": "N"
+                    },
+                    {
+                      "operator": "endsWith",
+                      "operand": "east"
+                    }
+                  ],
+                  "join": "or"
+                }
+              },
+              "filtered": [
+                "3:3"
+              ]
+            }
+          },
+          "note": "The file hid row 5, which its Text Filters keep: filtering again shows it."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0733 §1: where a file's AutoFilter opens with no criterion ExSheet has, the rows the file hides under it stay hidden, and an AutoFilter over its header alone opens as none",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "inlineString",
+                    "text": "Region"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "inlineString",
+                    "text": "Product"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "inlineString",
+                    "text": "Amount"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "inlineString",
+                    "text": "North"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "inlineString",
+                    "text": "Apples"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "inlineString",
+                    "text": "South"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "inlineString",
+                    "text": "Pears"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "25"
+                  },
+                  {
+                    "at": "A4",
+                    "type": "inlineString",
+                    "text": "Northeast"
+                  },
+                  {
+                    "at": "B4",
+                    "type": "inlineString",
+                    "text": "Plums"
+                  },
+                  {
+                    "at": "C4",
+                    "type": "number",
+                    "value": "5"
+                  },
+                  {
+                    "at": "A5",
+                    "type": "inlineString",
+                    "text": "East"
+                  },
+                  {
+                    "at": "B5",
+                    "type": "inlineString",
+                    "text": "Figs"
+                  },
+                  {
+                    "at": "C5",
+                    "type": "number",
+                    "value": "40"
+                  },
+                  {
+                    "at": "A8",
+                    "type": "inlineString",
+                    "text": "Note"
+                  },
+                  {
+                    "at": "C8",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              },
+              {
+                "name": "Notes",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "inlineString",
+                    "text": "Head"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "</sheetData>",
+                    "</sheetData><autoFilter ref=\"A1:C5\"><filterColumn colId=\"2\"><top10 val=\"2\"/></filterColumn></autoFilter>"
+                  ],
+                  [
+                    "<row r=\"3\"",
+                    "<row r=\"3\" hidden=\"1\""
+                  ]
+                ]
+              },
+              {
+                "part": "xl/worksheets/sheet2.xml",
+                "replace": [
+                  [
+                    "</sheetData>",
+                    "</sheetData><autoFilter ref=\"A1:C1\"/>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "hidden": {
+                    "rows": [
+                      "3:3"
+                    ]
+                  },
+                  "autoFilter": {
+                    "range": "A1:C5"
+                  },
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Region"
+                    },
+                    {
+                      "at": "B1",
+                      "text": "Product"
+                    },
+                    {
+                      "at": "C1",
+                      "text": "Amount"
+                    },
+                    {
+                      "at": "A2",
+                      "text": "North"
+                    },
+                    {
+                      "at": "B2",
+                      "text": "Apples"
+                    },
+                    {
+                      "at": "C2",
+                      "number": 10
+                    },
+                    {
+                      "at": "A3",
+                      "text": "South"
+                    },
+                    {
+                      "at": "B3",
+                      "text": "Pears"
+                    },
+                    {
+                      "at": "C3",
+                      "number": 25
+                    },
+                    {
+                      "at": "A4",
+                      "text": "Northeast"
+                    },
+                    {
+                      "at": "B4",
+                      "text": "Plums"
+                    },
+                    {
+                      "at": "C4",
+                      "number": 5
+                    },
+                    {
+                      "at": "A5",
+                      "text": "East"
+                    },
+                    {
+                      "at": "B5",
+                      "text": "Figs"
+                    },
+                    {
+                      "at": "C5",
+                      "number": 40
+                    },
+                    {
+                      "at": "A8",
+                      "text": "Note"
+                    },
+                    {
+                      "at": "C8",
+                      "number": 1
+                    }
+                  ]
+                },
+                {
+                  "name": "Notes",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Head"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "autoFilterCriterion",
+                  "sheet": "Trades",
+                  "detail": "top10",
+                  "description": "A column of the AutoFilter of 'Trades' filters by Top 10, which is not carried; the column opens with no criterion."
+                },
+                {
+                  "kind": "autoFilter",
+                  "sheet": "Notes",
+                  "detail": "range",
+                  "description": "'Notes' has an AutoFilter over no rows below its header, which is not carried; the rows the file hides open hidden."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "on": "Trades",
+          "read": true,
+          "expect": {
+            "autoFilter": {
+              "range": "A1:C5",
+              "columns": {},
+              "filtered": []
+            },
+            "hidden": {
+              "rows": [
+                "3:3"
+              ],
+              "columns": []
+            }
+          }
+        },
+        {
+          "on": "Notes",
+          "read": true,
+          "expect": {
+            "autoFilter": null
+          }
+        }
+      ]
+    }
+  ]
+}

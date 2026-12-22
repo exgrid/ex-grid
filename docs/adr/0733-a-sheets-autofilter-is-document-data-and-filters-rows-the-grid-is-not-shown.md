@@ -32,6 +32,17 @@ The rows a criterion leaves out are **filtered**, a set of their own beside ADR-
 can be both, and Unhide does not show a filtered row. The grid is shown the rows neither hidden nor
 filtered, through ADR-0731's one mapping, so the Row Headings keep the Sheet's numbers.
 
+*Note, 2026-12-22, settled while building the `.xlsx` mapping:* a file does not say which hidden rows an
+AutoFilter hid, and Excel cannot tell them from rows hidden by hand either. So on open, where the
+AutoFilter opens with at least one criterion, the rows the file hides between its header and its last row
+are read as **filtered**, and those outside it as hidden; where it opens with none (no criterion, or only
+ones ExSheet has not), every hidden row stays hidden. On save, the rows written hidden are the hidden and the
+filtered together, as Excel writes them. Excel's `_xlnm._FilterDatabase` name, hidden and local to the
+sheet, is written by the file layer beside the `<autoFilter>` and ignored on open. Text Filters are written
+in the form Excel writes them (`begins with x` is `equal x*`, `does not contain x` is `notEqual *x*`), a
+number operand in the file's invariant form, and read back the same way. A sort state, a column's hidden
+button and an AutoFilter over its header alone are said in the Open Report as `autoFilter` with a detail.
+
 ### 2. Criteria, judged by the engine
 
 Per column, either:

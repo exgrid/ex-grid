@@ -75,7 +75,7 @@ public sealed partial class Sheet
         return new AutoFilterChoices([.. values.Select(each => each.Shown)], blanks);
     }
 
-    private double? ReadOperand(string operand) => ConstantParser.TryParseNumber(operand, Culture, out var number) ? number : null;
+    private double? ReadOperand(string operand) => SheetAutoFilter.OperandNumber(operand, Culture);
 
     /// <summary>The AutoFilter and its filtered rows after <paramref name="edit"/> (ADR-0733 section 5).</summary>
     private AutoFilterState AutoFilterAfter(Formulas.StructuralEdit edit)

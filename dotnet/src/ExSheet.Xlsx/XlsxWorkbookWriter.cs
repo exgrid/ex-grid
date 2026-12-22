@@ -222,8 +222,11 @@ public static class XlsxWorkbookWriter
             {
                 var document = sheet.Document;
                 var frozen = document.FrozenRows > 0 || document.FrozenColumns > 0 ? new XlsxFrozenPanes(document.FrozenRows, document.FrozenColumns) : null;
-                var added = writer.AddSheet(sheet.Name, [.. document.HiddenRows.Runs.Select(run => new XlsxRowRun(run.First, run.Last))], frozen, plan.Columns);
+                // The rows an AutoFilter leaves out are written hidden, as Excel writes them (ADR-0733 §1).
+                var hidden = AutoFilterFile.HiddenInFile(document.HiddenRows, document.FilteredRows);
+                var added = writer.AddSheet(sheet.Name, [.. hidden.Runs.Select(run => new XlsxRowRun(run.First, run.Last))], frozen, plan.Columns);
                 if (sheet.Document.IsProtected) added.Protect();
+                if (document.AutoFilter is { } autoFilter) added.AutoFilter(AutoFilterFile.ToFile(autoFilter, snapshot.Culture));
                 await WriteSheetAsync(added, sheet, snapshot, plan, recorded, spills, ColumnsOf, pacer).ConfigureAwait(false);
                 pacer.Sheet++;
             }

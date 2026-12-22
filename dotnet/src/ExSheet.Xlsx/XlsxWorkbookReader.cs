@@ -229,12 +229,15 @@ public static class XlsxWorkbookReader
             }
             columns ??= ReadColumns(name, sheet.Columns, formats);
             var hidden = HiddenOf(sheet.HiddenRowRuns, sheet.Columns);
-            SheetElements(name, sheet, hidden, richCells, firstRich, printNames, formats);
+            var autoFilter = AutoFilterFile.FromFile(sheet.AutoFilter, culture);
+            SheetElements(name, sheet, hidden, autoFilter, richCells, firstRich, printNames, formats);
             var frozen = global::ExSheet.Xlsx.SheetElements.FrozenPanesOf(sheet.OtherElements);
+            var rows = AutoFilterFile.SplitHidden(hidden.Rows, autoFilter.Filter);
             return new SheetDocument(culture, name, cells)
             {
                 Columns = columns.Runs, Rows = rowRuns, ColumnWidths = Widths(sheet.Columns), IsProtected = global::ExSheet.Xlsx.SheetElements.ProtectsSheet(sheet.OtherElements),
-                FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns, HiddenRows = hidden.Rows, HiddenColumns = hidden.Columns,
+                FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns, HiddenRows = rows.Hidden, HiddenColumns = hidden.Columns,
+                AutoFilter = autoFilter.Filter, FilteredRows = rows.Filtered,
             };
         }
 
@@ -514,7 +517,7 @@ public static class XlsxWorkbookReader
         }
 
         /// <summary>What else a worksheet held, as the file layer reports it, said once per Sheet and kind.</summary>
-        private void SheetElements(string sheet, XlsxSheetReader read, FileHidden hidden, int richCells, string? firstRich, bool printNames, List<(NotCarriedKind Kind, string Detail)> formats)
+        private void SheetElements(string sheet, XlsxSheetReader read, FileHidden hidden, AutoFilterFile.FileAutoFilter autoFilter, int richCells, string? firstRich, bool printNames, List<(NotCarriedKind Kind, string Detail)> formats)
         {
             var kinds = new List<(NotCarriedKind Kind, string? Detail)>();
             void Add(NotCarriedKind kind, string? detail = null)
@@ -531,6 +534,8 @@ public static class XlsxWorkbookReader
             {
                 foreach (var (kind, detail) in ExSheet.Xlsx.SheetElements.NotCarried(element)) Add(kind, detail);
             }
+            // The AutoFilter is carried (ADR-0733 §1); what is said is what of it is not.
+            foreach (var (kind, detail) in autoFilter.NotCarried) Add(kind, detail);
             if (printNames) Add(NotCarriedKind.PrintSettings);
             if (richCells > 0) Add(NotCarriedKind.RichText, firstRich);
             foreach (var (kind, detail) in formats) Add(kind, detail);
@@ -539,6 +544,19 @@ public static class XlsxWorkbookReader
                 notCarried.Add(new NotCarried(kind, sheet, detail, Describe(kind, sheet, detail, richCells)));
             }
         }
+
+        /// <summary>What an AutoFilter's criterion that is not carried filters by, as the Open Report names it (ADR-0733 §1).</summary>
+        private static string CriterionName(string? detail) => detail switch
+        {
+            "top10" => "Top 10",
+            "colorFilter" => "colour",
+            "dynamicFilter" => "a dynamic criterion (dates relative to today, or above or below average)",
+            "iconFilter" => "icon",
+            "dateGroupItem" => "dates listed by year, month or day",
+            "filterColumn" => "a column outside its range, or named twice",
+            null => throw new InvalidOperationException("Internal: a criterion that is not carried is always named."),
+            _ => "conditions of a kind ExSheet does not have",
+        };
 
         private static string Describe(NotCarriedKind kind, string sheet, string? detail, int richCells) => kind switch
         {
@@ -565,7 +583,17 @@ public static class XlsxWorkbookReader
             NotCarriedKind.HiddenFormulas => $"Cells of '{sheet}', the first at {detail}, hide their Formulas while the Sheet is protected, which is not carried; they open showing them.",
             NotCarriedKind.PrintSettings => $"'{sheet}' has print settings beyond Excel's defaults (margins, a header or footer, page breaks, a print area, a scale or the like), which are not carried.",
             NotCarriedKind.View => $"'{sheet}' has view settings (hidden gridlines, headings or zeros, Formulas shown, right to left, a zoom or a page layout), which are not carried.",
-            NotCarriedKind.AutoFilter => $"'{sheet}' has an AutoFilter, which is not carried; every row opens shown.",
+            // The AutoFilter is carried (ADR-0733 §1); what is said is what of it, or of a sort, is not.
+            NotCarriedKind.AutoFilter => detail switch
+            {
+                "sortState" => $"'{sheet}' keeps the state of a sort, which is not carried; its rows open in the order the file holds them.",
+                "hiddenButton" => $"The AutoFilter of '{sheet}' hides the button of some of its columns, which is not carried; each of its columns shows one.",
+                "range" => $"'{sheet}' has an AutoFilter over no rows below its header, which is not carried; the rows the file hides open hidden.",
+                null => throw new InvalidOperationException("Internal: what of an AutoFilter is not carried is always named."),
+                _ => $"The AutoFilter of '{sheet}' holds {detail} ExSheet has no place for, which is not carried.",
+            },
+            NotCarriedKind.AutoFilterCriterion =>
+                $"A column of the AutoFilter of '{sheet}' filters by {CriterionName(detail)}, which is not carried; the column opens with no criterion.",
             NotCarriedKind.ExcelTable => $"'{sheet}' has Excel Tables; their cells are carried, the Tables are not.",
             NotCarriedKind.Slicers => $"'{sheet}' has slicers or timelines, which are not carried.",
             NotCarriedKind.SheetProperties => $"The tab colour of '{sheet}' is not carried.",

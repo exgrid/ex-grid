@@ -3,11 +3,11 @@
 // that need every sheet — the shared strings, the styles, the workbook part, the relationships and the content types —
 // at `complete`. Each part is deflated as it is written, so the package waits in memory compressed.
 
-import { formatCell, maxColumns, maxRows } from './cell-reference';
+import { columnName, formatCell, maxColumns, maxRows } from './cell-reference';
 import { equalsIgnoreCase, grouped, roundTrip } from './invariant';
 import {
-    isValidTableName, tableReference,
-    type XlsxCellInput, type XlsxColumnInput, type XlsxFormulaInput, type XlsxFrozenPanes, type XlsxRow, type XlsxRowRun, type XlsxSheetVisibility, type XlsxTable,
+    autoFilterReference, isValidTableName, tableReference,
+    type XlsxAutoFilter, type XlsxCellInput, type XlsxColumnInput, type XlsxFormulaInput, type XlsxFrozenPanes, type XlsxRow, type XlsxRowRun, type XlsxSheetVisibility, type XlsxTable,
 } from './model';
 import {
     contentTypesNamespace, dynamicArrayExtension, mainNamespace, officeDocumentType, packageRelationshipsNamespace, relationshipsContent,
@@ -65,6 +65,14 @@ const writeBatch = 4096;
 
 const encoder = new TextEncoder();
 
+/** The defined name Excel gives an AutoFilter's range, local to its sheet and hidden. */
+const filterDatabase = '_xlnm._FilterDatabase';
+
+/** A cell's place with both parts made absolute, as `$A$1`. */
+function absolute(row: number, column: number): string {
+    return `$${columnName(column)}$${String(row + 1)}`;
+}
+
 /** Whether `text` holds a character below U+0020. */
 function hasControl(text: string): boolean {
     for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) < 0x20) return true;
@@ -93,6 +101,8 @@ interface WorkbookSide {
     share(text: string): number;
     dynamicArray(): void;
     addTable(sheet: number, table: XlsxTable): string;
+    /** Records the AutoFilter of the sheet `sheet`, whose `_xlnm._FilterDatabase` the workbook part names. */
+    addAutoFilter(sheet: number, filter: XlsxAutoFilter): void;
     /** Counts and deflates a piece of a part's text, or refuses it past the limit. */
     put(entry: ZipEntryWriter, text: string, part: string, sheet: string | undefined): void;
     checkUsable(): void;
@@ -145,6 +155,14 @@ export interface XlsxSheetWriter {
      * another table of the sheet, is refused.
      */
     addTable(table: XlsxTable): void;
+    /**
+     * Gives the sheet its AutoFilter, at any time before it ends (ECMA-376 Part 1, §18.3.1.2): an `autoFilter` element
+     * after the cells, and the hidden `_xlnm._FilterDatabase` Excel names its range by. The rows it filters out are the
+     * caller's to write hidden (`addSheet`'s `hiddenRows`), as Excel writes them. A second AutoFilter, a range outside the
+     * sheet or of one row, a column outside it or filtered twice, a value list or condition the file cannot carry, or an
+     * AutoFilter over an Excel Table of the sheet (which has its own) is refused.
+     */
+    autoFilter(filter: XlsxAutoFilter): void;
     /** Begins `row` with the cell format of its own that its empty cells take (`customFormat`), after every row written
      * before it; the row's cells, if any, are then written as any others. A row written before, or one that already holds
      * a cell, is refused. */
@@ -171,6 +189,7 @@ class WorkbookWriter implements XlsxWriter {
     readonly #sharedIndex = new Map<string, number>();
     readonly #shared: string[] = [];
     readonly #tables: { readonly sheet: number; readonly table: XlsxTable }[] = [];
+    readonly #autoFilters = new Map<number, XlsxAutoFilter>();
     readonly #closing: Promise<void>[] = [];
     readonly #side: WorkbookSide;
     #current: SheetWriter | undefined;
@@ -208,6 +227,12 @@ class WorkbookWriter implements XlsxWriter {
                 this.#dynamic = true;
             },
             addTable: (sheet, table) => this.#addTable(sheet, table),
+            addAutoFilter: (sheet, filter) => {
+                if (this.#definedNames.some(n => equalsIgnoreCase(n.name, filterDatabase) && n.localSheet === sheet)) {
+                    throw new TypeError(`The sheet ${String(sheet)} is given its own ${filterDatabase}; the writer names the range of its AutoFilter itself.`);
+                }
+                this.#autoFilters.set(sheet, filter);
+            },
             put: (entry, text, part, sheet) => this.#put(entry, text, part, sheet),
             checkUsable: () => {
                 if (this.#refused) throw new Error('The workbook was refused as too large and is abandoned: nothing more is written to it.');
@@ -420,9 +445,15 @@ class WorkbookWriter implements XlsxWriter {
             w.end();
         });
         w.end();
-        if (this.#definedNames.length > 0) {
+        // An AutoFilter's range is named as Excel names it: a hidden _xlnm._FilterDatabase local to its sheet.
+        const filterNames: XlsxDefinedNameInput[] = [...this.#autoFilters].map(([sheet, filter]) => ({
+            name: filterDatabase, localSheet: sheet, hidden: true,
+            text: `'${elementAt(this.#sheets, sheet).name.replaceAll("'", "''")}'!${absolute(filter.headerRow, filter.firstColumn)}:${absolute(filter.lastRow, filter.lastColumn)}`,
+        }));
+        const names = [...this.#definedNames, ...filterNames];
+        if (names.length > 0) {
             w.start('definedNames');
-            for (const n of this.#definedNames) {
+            for (const n of names) {
                 w.start('definedName');
                 w.attribute('name', n.name);
                 if (n.localSheet !== undefined && n.localSheet !== null) w.attribute('localSheetId', String(n.localSheet));
@@ -573,6 +604,75 @@ function writeTable(w: XmlTextWriter, table: XlsxTable, id: number): void {
     w.end();
 }
 
+/** An AutoFilter as Excel writes one: its range, then each filtered column, a value list or a Custom AutoFilter. */
+function writeAutoFilter(xml: XmlTextWriter, filter: XlsxAutoFilter): void {
+    xml.start('autoFilter');
+    xml.attribute('ref', autoFilterReference(filter));
+    for (const column of filter.columns) {
+        xml.start('filterColumn');
+        xml.attribute('colId', String(column.column));
+        if (column.kind === 'values') {
+            xml.start('filters');
+            if (column.blanks) xml.attribute('blank', '1');
+            for (const value of column.values) {
+                xml.start('filter');
+                xml.attribute('val', encodeXString(value));
+                xml.end();
+            }
+            xml.end();
+        } else {
+            xml.start('customFilters');
+            if (column.and) xml.attribute('and', '1');
+            for (const condition of column.conditions) {
+                xml.start('customFilter');
+                // Equal is the operator a file names by naming none, as Excel writes it.
+                if (condition.operator !== 'equal') xml.attribute('operator', condition.operator);
+                xml.attribute('val', encodeXString(condition.value));
+                xml.end();
+            }
+            xml.end();
+        }
+        xml.end();
+    }
+    xml.end();
+}
+
+/** The operators a Custom AutoFilter compares by. */
+const filterOperators: readonly string[] = ['equal', 'notEqual', 'greaterThan', 'greaterThanOrEqual', 'lessThan', 'lessThanOrEqual'];
+
+/** An AutoFilter's own shape: a range of a header and a row below it inside the sheet, and its columns' filters inside it. */
+function checkAutoFilter(filter: XlsxAutoFilter): void {
+    for (const at of [filter.headerRow, filter.firstColumn, filter.lastRow, filter.lastColumn]) whole(at, 'A corner of the AutoFilter');
+    if (filter.headerRow < 0 || filter.firstColumn < 0 || filter.lastRow >= maxRows || filter.lastColumn >= maxColumns
+        || filter.lastRow <= filter.headerRow || filter.lastColumn < filter.firstColumn) {
+        throw new TypeError(`The AutoFilter's range, rows ${String(filter.headerRow)} to ${String(filter.lastRow)} and columns ${String(filter.firstColumn)} to ${String(filter.lastColumn)}, is not a header row and the rows below it inside the sheet.`);
+    }
+    const seen = new Set<number>();
+    for (const column of filter.columns) {
+        whole(column.column, 'A filtered column');
+        if (column.column < 0 || column.column > filter.lastColumn - filter.firstColumn) {
+            throw new TypeError(`The AutoFilter over ${autoFilterReference(filter)} has no column ${String(column.column)}.`);
+        }
+        if (seen.has(column.column)) throw new TypeError(`The AutoFilter over ${autoFilterReference(filter)} filters its column ${String(column.column)} twice.`);
+        seen.add(column.column);
+        switch (column.kind) {
+            case 'values':
+                if (column.values.some(v => typeof v !== 'string' || !carries(v, true))) {
+                    throw new TypeError("An AutoFilter's value holds a character XML cannot carry: half of a surrogate pair.");
+                }
+                break;
+            case 'custom':
+                if (column.conditions.length < 1 || column.conditions.length > 2) throw new TypeError('A Custom AutoFilter holds one condition or two.');
+                if (column.conditions.some(c => !filterOperators.includes(c.operator) || typeof c.value !== 'string' || !carries(c.value, true))) {
+                    throw new TypeError("A Custom AutoFilter's condition names no operator a file knows, or holds a character XML cannot carry.");
+                }
+                break;
+            default:
+                throw new TypeError(`'${String((column as { kind: unknown }).kind)}' is no kind of AutoFilter column.`);
+        }
+    }
+}
+
 /** A table's own shape: its name as Excel names a Table, its columns, and its range within a sheet. */
 function checkTable(table: XlsxTable): void {
     if (!isValidTableName(table.name)) {
@@ -647,6 +747,7 @@ class SheetWriter implements XlsxSheetWriter {
     readonly #closed: (closing: Promise<void>) => void;
     readonly #tables: { readonly table: XlsxTable; readonly id: string; written: number }[] = [];
     #protected = false;
+    #autoFilter: XlsxAutoFilter | undefined;
     #rowOpen = false;
     #ended = false;
     #row = -1;
@@ -724,6 +825,21 @@ class SheetWriter implements XlsxSheetWriter {
     protect(): void {
         this.#checkOpen();
         this.#protected = true;
+    }
+
+    autoFilter(filter: XlsxAutoFilter): void {
+        this.#checkOpen();
+        if (this.#autoFilter !== undefined) throw new Error(`The sheet '${this.name}' already has an AutoFilter; a sheet has one.`);
+        // A copy, so that a list the caller changes afterwards cannot change what is written.
+        const copy: XlsxAutoFilter = Object.freeze({
+            ...filter,
+            columns: Object.freeze(filter.columns.map(c => Object.freeze(c.kind === 'values'
+                ? { ...c, values: Object.freeze([...c.values]) }
+                : { ...c, conditions: Object.freeze(c.conditions.map(f => Object.freeze({ ...f }))) }))),
+        });
+        checkAutoFilter(copy);
+        this.#owner.addAutoFilter(this.#index, copy);
+        this.#autoFilter = copy;
     }
 
     #checkOpen(): void {
@@ -963,6 +1079,12 @@ class SheetWriter implements XlsxSheetWriter {
                 throw new Error(`The sheet '${this.name}' ends with ${String(written)} of the ${String(table.columns.length)} cells of the header of the table '${table.name}' written; each holds its column's name.`);
             }
         }
+        const filter = this.#autoFilter;
+        const covered = filter === undefined ? undefined : this.#tables.find(({ table }) => filter.headerRow <= table.headerRow + table.dataRows
+            && table.headerRow <= filter.lastRow && filter.firstColumn < table.firstColumn + table.columns.length && table.firstColumn <= filter.lastColumn);
+        if (filter !== undefined && covered !== undefined) {
+            throw new Error(`The AutoFilter of the sheet '${this.name}' (${autoFilterReference(filter)}) covers the table '${covered.table.name}' (${tableReference(covered.table)}), which has its own.`);
+        }
         this.#ended = true;
         const xml = this.#xml;
         this.#fillTo(maxRows);
@@ -975,6 +1097,7 @@ class SheetWriter implements XlsxSheetWriter {
             xml.attribute('scenarios', '1');
             xml.end();
         }
+        if (filter !== undefined) writeAutoFilter(xml, filter);
         if (this.#tables.length > 0) {
             xml.start('tableParts');
             xml.attribute('count', String(this.#tables.length));

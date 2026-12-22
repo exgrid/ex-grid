@@ -9,8 +9,9 @@ import { elementAt, unreachable } from './must';
 import {
     elementMaxChildren, elementMaxDepth, elementMaxText,
     type XlsxCell, type XlsxCellType, type XlsxColumn, type XlsxElement, type XlsxFormula, type XlsxFormulaKind, type XlsxRow,
-    type XlsxRowRun, type XlsxSheetInfo,
+    type XlsxAutoFilterRead, type XlsxRowRun, type XlsxSheetInfo,
 } from './model';
+import { autoFilterRead, type WholeElement } from './auto-filter-read';
 import { strictPrefix } from './names';
 import { Package, type PartXml } from './package';
 import { readText } from './string-item';
@@ -74,6 +75,9 @@ export interface XlsxSheetReader {
     readonly hiddenRowRuns: readonly XlsxRowRun[];
     /** Whether the sheet's view freezes panes; known once the first `read` has returned. */
     readonly frozenPanes: boolean;
+    /** The worksheet's AutoFilter, read whole, or null where it has none; complete once `read` has returned false. Its
+     * `<autoFilter>` is not among `otherElements`. */
+    readonly autoFilter: XlsxAutoFilterRead | null;
     /** Reads the next batch of cells into `cells`; false when the worksheet has no more. Refuses the file by name
      * (`XlsxError`) on a cell it cannot read, or past the read's cells. */
     read(): Promise<boolean>;
@@ -99,6 +103,7 @@ export class SheetReader implements XlsxSheetReader {
     #customRowHeights = false;
     #hiddenRows = false;
     #frozenPanes = false;
+    #autoFilter: XlsxAutoFilterRead | null = null;
     #closed = false;
 
     /** The sheet as the workbook lists it. */
@@ -154,6 +159,12 @@ export class SheetReader implements XlsxSheetReader {
      * sheet hides its rows by default (`zeroHeight`), every row it does not list. Complete once `read` has returned false. */
     get hiddenRowRuns(): readonly XlsxRowRun[] {
         return this.#hiddenRuns;
+    }
+
+    /** The worksheet's AutoFilter, read whole, or null where it has none; complete once `read` has returned false. Its
+     * `<autoFilter>` is not among `otherElements`. */
+    get autoFilter(): XlsxAutoFilterRead | null {
+        return this.#autoFilter;
     }
 
     /** Whether the sheet's view freezes panes; known once the first `read` has returned. */
@@ -218,6 +229,7 @@ export class SheetReader implements XlsxSheetReader {
         const hidden = this.#hiddenRuns.length;
         const lastHidden = this.#hiddenRuns.at(-1);
         const flags = [this.#customRowHeights, this.#hiddenRows, this.#frozenPanes, this.#zeroHeight] as const;
+        const autoFilter = this.#autoFilter;
         const cells = this.#owner.cells();
         return () => {
             this.#state = state;
@@ -230,6 +242,7 @@ export class SheetReader implements XlsxSheetReader {
             this.#hiddenRuns.length = hidden;
             if (lastHidden !== undefined) this.#hiddenRuns[hidden - 1] = lastHidden;
             [this.#customRowHeights, this.#hiddenRows, this.#frozenPanes, this.#zeroHeight] = flags;
+            this.#autoFilter = autoFilter;
             this.#owner.rewindCells(cells);
         };
     }
@@ -359,6 +372,31 @@ export class SheetReader implements XlsxSheetReader {
             else xml.read();
         }
         xml.read();
+    }
+
+    /** The element at the reader with every element below it, their text left out; the reader is left past its end. */
+    #readWhole(): WholeElement {
+        const xml = this.#opened.xml;
+        const name = xml.localName();
+        const attributes = new Map<string, string>();
+        for (const attribute of xml.attributes()) {
+            if (attribute.namespaceUri !== 'http://www.w3.org/2000/xmlns/' && !attributes.has(attribute.localName)) {
+                attributes.set(attribute.localName, attribute.value);
+            }
+        }
+        const children: WholeElement[] = [];
+        if (xml.isEmptyElement()) {
+            xml.read();
+            return { name, attributes, children };
+        }
+        const end = xml.depth();
+        xml.read();
+        while (!xml.eof() && !(xml.nodeType() === 'endElement' && xml.depth() === end)) {
+            if (xml.nodeType() === 'element') children.push(this.#readWhole());
+            else xml.read();
+        }
+        xml.read();
+        return { name, attributes, children };
     }
 
     /** The element at the reader, kept as `XlsxElement` keeps it, `depth` levels below the worksheet's element; the reader
@@ -633,7 +671,9 @@ export class SheetReader implements XlsxSheetReader {
         while (!xml.eof()) {
             if (xml.nodeType() === 'element') {
                 if (low(xml)) return 'more';
-                this.#other.push(this.#readElement(0));
+                // The AutoFilter is read whole: a value list may list more values than an XlsxElement keeps.
+                if (xml.localName() === 'autoFilter' && this.#autoFilter === null) this.#autoFilter = autoFilterRead(this.#readWhole());
+                else this.#other.push(this.#readElement(0));
             } else {
                 xml.read();
             }

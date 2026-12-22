@@ -3,8 +3,11 @@
 
 import { CellAddress } from './cell-address';
 import { CellRange } from './cell-range';
+import { parseNumber } from './constant-parser';
+import type { Culture } from './culture';
 import { compareValues } from './formulas/evaluator';
 import { wildcardMatches } from './formulas/functions/lookup';
+import { writtenText } from './number-text';
 import { Value } from './value';
 
 /** The operators a Text Filter or a Number Filter names, Excel's Custom AutoFilter's (ADR-0733 section 2). */
@@ -55,6 +58,19 @@ export class SheetAutoFilter {
     private constructor(range: CellRange, criteria: ReadonlyMap<number, AutoFilterCriterion>) {
         this.range = range;
         this.criteria = criteria;
+    }
+
+    /**
+     * The number a condition's operand reads as under `culture`, as the engine reads it when it judges (ADR-0733 section 2):
+     * a number, a currency, a percentage or a date typed as a cell takes them; `undefined` for an operand that reads as none.
+     */
+    static operandNumber(operand: string, culture: Culture): number | undefined {
+        return parseNumber(operand, culture);
+    }
+
+    /** The operand that reads as `number` under `culture`: the number in General form, as a user would type it. */
+    static operandText(number: number, culture: Culture): string {
+        return writtenText(number, culture);
     }
 
     /**

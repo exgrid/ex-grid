@@ -220,6 +220,25 @@ public sealed class SheetAutoFilter : IEquatable<SheetAutoFilter>
     /// <summary>Whether any column holds a criterion.</summary>
     public bool Filters => Criteria.Count > 0;
 
+    /// <summary>
+    /// The number a condition's operand reads as under <paramref name="culture"/>, as the engine reads it when it judges
+    /// (ADR-0733 section 2): a number, a currency, a percentage or a date typed as a cell takes them; <see langword="null"/>
+    /// for an operand that reads as none.
+    /// </summary>
+    public static double? OperandNumber(string operand, System.Globalization.CultureInfo culture)
+    {
+        ArgumentNullException.ThrowIfNull(operand);
+        ArgumentNullException.ThrowIfNull(culture);
+        return ConstantParser.TryParseNumber(operand, culture, out var number) ? number : null;
+    }
+
+    /// <summary>The operand that reads as <paramref name="number"/> under <paramref name="culture"/>: the number in General form, as a user would type it.</summary>
+    public static string OperandText(double number, System.Globalization.CultureInfo culture)
+    {
+        ArgumentNullException.ThrowIfNull(culture);
+        return NumberText.Written(number, culture);
+    }
+
     /// <summary>An AutoFilter over <paramref name="range"/> with <paramref name="criteria"/>.</summary>
     /// <exception cref="ArgumentOutOfRangeException">A range of one row, which has a header and nothing to filter, or a criterion on a column outside it.</exception>
     public static SheetAutoFilter Of(CellRange range, IEnumerable<KeyValuePair<int, AutoFilterCriterion>>? criteria = null)

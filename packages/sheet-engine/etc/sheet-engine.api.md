@@ -905,6 +905,8 @@ export class SheetAutoFilter {
     get headerRow(): number;
     keeps(cellAt: (column: number) => AutoFilterCell, readNumber: AutoFilterNumberReader, skip?: number): boolean;
     static of(range: CellRange, criteria?: ReadonlyMap<number, AutoFilterCriterion>): SheetAutoFilter;
+    static operandNumber(operand: string, culture: Culture): number | undefined;
+    static operandText(number: number, culture: Culture): string;
     readonly range: CellRange;
     restructured(axis: 'rows' | 'columns', start: number, count: number, edge: number): SheetAutoFilter | undefined;
     with(column: number, criterion: AutoFilterCriterion | undefined): SheetAutoFilter;

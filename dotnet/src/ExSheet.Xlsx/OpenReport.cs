@@ -90,7 +90,11 @@ public enum NotCarriedKind
     /// <summary>Print settings beyond Excel's defaults: margins, a page set-up of its own, headers and footers with text, page breaks, printed gridlines or headings, a fit to pages, a print area or print titles.</summary>
     PrintSettings,
 
-    /// <summary>An AutoFilter, and the sort state it keeps.</summary>
+    /// <summary>
+    /// What of an AutoFilter, or of a sort, is not carried; the AutoFilter itself is (ADR-0733). <see cref="NotCarried.Detail"/>
+    /// says which: <c>sortState</c> (the state of a sort), <c>hiddenButton</c> (a column's button hidden), <c>range</c> (an
+    /// AutoFilter over no rows below its header, which opens as none), or the name of another element it holds.
+    /// </summary>
     AutoFilter,
 
     /// <summary>The structure of an Excel Table that no Formula reads: its cells are carried.</summary>
@@ -152,6 +156,14 @@ public enum NotCarriedKind
 
     /// <summary>Formulas hidden while the Sheet is protected: the cells open showing them (ADR-0650).</summary>
     HiddenFormulas,
+
+    /// <summary>
+    /// A criterion of an AutoFilter's column that ExSheet has no place for: the column opens with no criterion (ADR-0733).
+    /// <see cref="NotCarried.Detail"/> names it as the file does: <c>top10</c>, <c>colorFilter</c>, <c>dynamicFilter</c>,
+    /// <c>iconFilter</c>, <c>dateGroupItem</c> (dates listed by year, month or day), <c>customFilters</c> (conditions of another
+    /// kind) or <c>filterColumn</c> (a column outside the range, or named twice).
+    /// </summary>
+    AutoFilterCriterion,
 }
 
 /// <summary>One thing the file held that was not carried (ADR-0330 §4).</summary>

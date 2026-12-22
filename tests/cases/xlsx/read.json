@@ -1312,6 +1312,143 @@
           ]
         ]
       }
+    },
+    {
+      "name": "ADR-0733 §1: an AutoFilter is read whole, past what an element keeps, with the filters the model holds and the names of what else it holds",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<autoFilter ref=\"A1:D30\"><filterColumn colId=\"0\"><filters blank=\"1\"><filter val=\"v00\"/><filter val=\"v01\"/><filter val=\"v02\"/><filter val=\"v03\"/><filter val=\"v04\"/><filter val=\"v05\"/><filter val=\"v06\"/><filter val=\"v07\"/><filter val=\"v08\"/><filter val=\"v09\"/><filter val=\"v10\"/><filter val=\"v11\"/><filter val=\"v12\"/><filter val=\"v13\"/><filter val=\"v14\"/><filter val=\"v15\"/><filter val=\"v16\"/><filter val=\"v17\"/><filter val=\"v18\"/><filter val=\"v19\"/><filter val=\"a_x0001_b &amp; c\"/></filters></filterColumn><filterColumn colId=\"1\"><top10 val=\"10\"/></filterColumn><filterColumn colId=\"2\"><filters><dateGroupItem year=\"2026\" dateTimeGrouping=\"year\"/></filters></filterColumn><filterColumn colId=\"3\" hiddenButton=\"1\"><customFilters and=\"1\"><customFilter operator=\"greaterThanOrEqual\" val=\"1.5\"/><customFilter operator=\"lessThan\" val=\"9\"/></customFilters></filterColumn><filterColumn colId=\"7\"><filters><filter val=\"x\"/></filters></filterColumn><sortState ref=\"A2:D30\"><sortCondition ref=\"B2:B30\"/></sortState></autoFilter><pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "pageMargins",
+                "attributes": {
+                  "left": "0.7",
+                  "right": "0.7",
+                  "top": "0.75",
+                  "bottom": "0.75",
+                  "header": "0.3",
+                  "footer": "0.3"
+                }
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "autoFilter": {
+              "reference": "A1:D30",
+              "filter": {
+                "headerRow": 0,
+                "firstColumn": 0,
+                "lastRow": 29,
+                "lastColumn": 3,
+                "columns": [
+                  {
+                    "kind": "values",
+                    "column": 0,
+                    "values": [
+                      "v00",
+                      "v01",
+                      "v02",
+                      "v03",
+                      "v04",
+                      "v05",
+                      "v06",
+                      "v07",
+                      "v08",
+                      "v09",
+                      "v10",
+                      "v11",
+                      "v12",
+                      "v13",
+                      "v14",
+                      "v15",
+                      "v16",
+                      "v17",
+                      "v18",
+                      "v19",
+                      "a\u0001b & c"
+                    ],
+                    "blanks": true
+                  },
+                  {
+                    "kind": "custom",
+                    "column": 3,
+                    "conditions": [
+                      {
+                        "operator": "greaterThanOrEqual",
+                        "value": "1.5"
+                      },
+                      {
+                        "operator": "lessThan",
+                        "value": "9"
+                      }
+                    ],
+                    "and": true
+                  }
+                ]
+              },
+              "notRead": [
+                "top10",
+                "dateGroupItem",
+                "hiddenButton",
+                "filterColumn",
+                "sortState"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0733 §1: an AutoFilter over one row, or of a Custom AutoFilter the file layer does not know, is read as its range and what it holds",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<autoFilter ref=\"A1:C1\"><filterColumn colId=\"0\"><customFilters><customFilter operator=\"between\" val=\"1\"/></customFilters></filterColumn><filterColumn colId=\"1\"><colorFilter dxfId=\"0\"/></filterColumn></autoFilter>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "autoFilter": {
+              "reference": "A1:C1",
+              "filter": null,
+              "notRead": [
+                "customFilters",
+                "colorFilter"
+              ]
+            }
+          }
+        ]
+      }
     }
   ]
 }
