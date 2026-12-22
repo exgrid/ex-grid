@@ -1,0 +1,30 @@
+@using ExGrid.Rows
+@* Three hundred positions gathered by desk and instrument. The source makes the groups and holds which are open; the grid
+   draws the toggle and says when it is pressed (ADR-0710). *@
+<div style="display: flex; gap: 12px; align-items: center; margin-bottom: 12px; font-size: 14px">
+    <label>
+        <input type="checkbox" checked="@_byInstrument" @onchange="GroupByInstrument" />
+        Group by instrument within a desk
+    </label>
+    <button type="button" @onclick="() => _groups.OpenLevels(2)">Open all</button>
+    <button type="button" @onclick="() => _groups.OpenLevels(1)">Open desks</button>
+    <button type="button" @onclick="() => _groups.OpenLevels(0)">Close all</button>
+</div>
+
+<ExGrid TRow="GroupedLine" Source="_source" Columns="GroupedLine.Columns" RowKind="GroupedLine.KindOf"
+        RowToggleColumn="Group" RowOpen="_groups.IsOpen" OnRowToggled="t => _groups.SetOpen(t.Row, t.Open)"
+        PinnedTrailingRowCount="1" ViewportHeight="400" ViewportWidth="ViewportSize.Stretch" />
+
+@code {
+    private readonly InMemoryGridSource<GroupedLine> _source = GroupedLine.Source();
+    private RowGroups<GroupedLine> _groups = default!;
+    private bool _byInstrument = true;
+
+    protected override void OnInitialized() => _groups = _source.Groups!;
+
+    private void GroupByInstrument()
+    {
+        _byInstrument = !_byInstrument;
+        _groups.SetBy(_byInstrument ? GroupedLine.ByInstrument : GroupedLine.ByDesk);
+    }
+}

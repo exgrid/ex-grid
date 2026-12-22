@@ -6,7 +6,8 @@
 import type { QueryColumn } from '../query/columns';
 import type { GridFilter } from '../query/filter';
 import type { SortSpec } from '../query/sort';
-import { InMemoryGridSource, type InMemorySourceOptions } from './in-memory-source';
+import { InMemoryGridSource, type GroupedGridSource, type InMemorySourceOptions } from './in-memory-source';
+import type { GridRowGrouping } from './row-groups';
 import { FetchingGridSource, type FetchingSourceOptions, type GridPage, type GridQuery } from './fetching-source';
 import type { GridFindRequest, GridFindResult } from '../finding/find';
 import type { GridFindAllPage, GridFindAllRequest } from '../finding/find-all';
@@ -108,15 +109,26 @@ export interface GridSource<Row> {
     holdKey?(key: RowKey | undefined): void;
 }
 
+// A source made with a grouping has its groups for certain, so a page reads them without asking (ADR-0710).
+function from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly grouping: GridRowGrouping<Row> }): GroupedGridSource<Row>;
+function from<Row>(rows: readonly Row[], options?: InMemorySourceOptions<Row>): InMemoryGridSource<Row>;
+function from<Row>(rows: readonly Row[], options?: InMemorySourceOptions<Row>): InMemoryGridSource<Row> {
+    return InMemoryGridSource.from(rows, options);
+}
+
 /** Makes Grid Sources. */
-export const GridSource = Object.freeze({
+export const GridSource: Readonly<{
+    /** A source over rows held in memory that groups them (ADR-0710): its `groups` say which are open. Name the row
+     * type, `from<Trade>(…)`, where a group row holds a literal: TypeScript widens it to a `string` otherwise. */
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly grouping: GridRowGrouping<Row> }): GroupedGridSource<Row>;
     /** A source over rows held in memory, the reference implementation of a Sort and a Filter (ADR-0001);
      * given a Row Key, one that takes live data (ADR-0141). */
-    from<Row>(rows: readonly Row[], options?: InMemorySourceOptions<Row>): InMemoryGridSource<Row> {
-        return InMemoryGridSource.from(rows, options);
-    },
+    from<Row>(rows: readonly Row[], options?: InMemorySourceOptions<Row>): InMemoryGridSource<Row>;
     /** A source over a result a server holds (ADR-0025): `fetch` answers each Query with a page, and the
      * source reads ahead, coalesces while scrolling, and discards an answer to a question that changed. */
+    fetch<Row>(fetch: (query: GridQuery, signal: AbortSignal) => Promise<GridPage<Row>>, options?: FetchingSourceOptions<Row>): FetchingGridSource<Row>;
+}> = Object.freeze({
+    from,
     fetch<Row>(fetch: (query: GridQuery, signal: AbortSignal) => Promise<GridPage<Row>>, options?: FetchingSourceOptions<Row>): FetchingGridSource<Row> {
         return FetchingGridSource.fetch(fetch, options);
     },

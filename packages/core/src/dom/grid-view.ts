@@ -118,9 +118,9 @@ import { FindAllList, findAllVisibleLines, type GridFindAllLine, type GridFindAl
 import { GridMarks, rowMarkBox, rowsSelectedIn } from './grid-marks';
 import { copyValues, gatherRows, windowCovers, windowRowAt } from './grid-copy';
 import { defaultPasteByteCap, exceedsUtf8 } from './grid-paste';
-import type { GridRefusal } from './grid-refusal';
+import type { ActionRefusalReason, GridRefusal } from './grid-refusal';
 import {
-    resolveColumns, type GridAction, type GridActionEvent, type GridColumn, type GridTemplate, type GridTemplateCell, type ResolvedColumn,
+    resolveColumns, type GridAction, type GridActionEvent, type GridColumn, type GridRowToggled, type GridTemplate, type GridTemplateCell, type ResolvedColumn,
 } from './grid-column';
 import { moveByKey, movingKinds, type KeyReveal } from './key-moves';
 import { selectionLayers, type FillPaint, type GripPaint, type LayerGrip, type LayerPiece, type PointPaint, type SelectionLayers } from './selection-layers';
@@ -303,6 +303,20 @@ function wholeCount(name: string, given: unknown): number {
         throw new RangeError(`${name} is a whole number of at least 0, not ${typeof given === 'number' ? String(given) : typeof given} (ADR-0600).`);
     }
     return given;
+}
+
+// The rows' toggles as declared (ADR-0710): the three options together, over a column that paints a value.
+function checkedRowToggles<Row>(options: GridOptions<Row>, columns: readonly ResolvedColumn<Row>[]): RowToggles<Row> | undefined {
+    const { rowToggleColumn, rowOpen, onRowToggled } = options;
+    if (rowToggleColumn === undefined && rowOpen === undefined && onRowToggled === undefined) return undefined;
+    if (typeof rowToggleColumn !== 'string' || typeof rowOpen !== 'function' || typeof onRowToggled !== 'function') {
+        throw new TypeError('rowToggleColumn, rowOpen and onRowToggled are given together: a column\'s name, a function of the row, and one that '
+            + 'hears the toggle (ADR-0710).');
+    }
+    if (columns.some(({ column, paintsValue }) => column.name === rowToggleColumn && !paintsValue)) {
+        throw new TypeError(`rowToggleColumn names '${rowToggleColumn}', whose cells hold content of their own: a toggle stands before a value (ADR-0710).`);
+    }
+    return { column: rowToggleColumn, isOpen: rowOpen, heard: onRowToggled };
 }
 
 function checkedPinnedRows<Row>(options: GridOptions<Row>, source: GridSource<Row>): PinnedRowCounts {
@@ -710,6 +724,24 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
      * among `declaredKeys`.
      */
     readonly onHeaderGroupToggled?: (toggle: HeaderGroupToggle) => void;
+    /**
+     * The `name` of the column whose cells draw a row's toggle, ▸ or ▾, before their text (ADR-0710), with `rowOpen` and
+     * `onRowToggled`: the three are given together. It is a column that paints a value. Every cell of it keeps the toggle's
+     * place, so its texts line up whether a row draws one or not, and an Auto width counts it. A name no column has now,
+     * as one hidden, draws none.
+     */
+    readonly rowToggleColumn?: string;
+    /** Whether a row shows open, `true`, or closed, `false`; `undefined` draws no toggle in it (ADR-0710). Asked of every row
+     * painted, on every paint, so it is a cheap read; an answer that changes paints its row again and no other. A source
+     * that groups answers it as `groups.isOpen`. */
+    readonly rowOpen?: (row: Row) => boolean | undefined;
+    /**
+     * Hears a row's toggle (ADR-0710): a press on it, or Space with the Focus in its cell, with the row and the state asked
+     * for, the opposite of the one shown when the input was taken. The grid opens and closes nothing: the Consumer
+     * answers by handing back other rows, as `groups.setOpen(row, open)` does on a source that groups. The Focus goes to the
+     * cell pressed and stays on its row through the answer.
+     */
+    readonly onRowToggled?: (toggle: GridRowToggled<Row>) => void;
     /** Hears the Pinned Columns' count the column menu asks for (ADR-0004, ADR-0010): "Pin up to this column"
      * and "Unpin all columns". The grid changes nothing until the Consumer hands back `pinnedColumnCount`.
      * Without it both commands are shown disabled. */
@@ -1103,6 +1135,9 @@ interface PaintedRow<Row> {
     /** Whether its Mark Column's checkbox was painted marked (ADR-0043): a changed mark paints this row again
      * and no other (MK-4). */
     readonly marked: boolean;
+    /** Whether it was painted open, closed or with no toggle, and the column its toggle stands in (ADR-0710). */
+    readonly open: boolean | undefined;
+    readonly toggleColumn: string | undefined;
     /** The Row Kind it was asked under, and whether it wore a stripe (ADR-0024, ADR-0038). */
     readonly rowKind: ((row: Row) => RowKind) | undefined;
     readonly stripe: boolean;
@@ -1164,6 +1199,18 @@ interface HeaderMatches<Row> {
     readonly current: string | undefined;
     readonly leaves: readonly MatchMark[];
     readonly groups: ReadonlyMap<string, MatchMark>;
+}
+
+// The Focus a row's toggle remembers for the rows that answer it (ADR-0710): the row by its key, or by its position, and
+// the state asked for, which tells the answer from rows that moved for another reason.
+interface RowToggleFocus<Row> {
+    readonly column: string;
+    readonly row: number;
+    readonly key: RowKey | undefined;
+    readonly open: boolean;
+    /** The Selection the Focus stands in: any other gesture's, and the toggle keeps nothing. */
+    readonly selection: Selection;
+    readonly source: GridSource<Row>;
 }
 
 // The Focus a Header Group's toggle remembers (ADR-0011's section "A Header Group's toggle keeps the Focus"), or a
@@ -1243,6 +1290,7 @@ interface Taken<Row> {
     readonly onPinnedCountChanged: ((count: number) => void) | undefined;
     readonly onParentWithoutHeight: (() => void) | undefined;
     readonly onHeaderGroupToggled: ((toggle: HeaderGroupToggle) => void) | undefined;
+    readonly rowToggle: RowToggles<Row> | undefined;
     /** The font the grid was given, resolved (ADR-0630), or none. */
     readonly fontKey: FontKey | undefined;
     readonly onFontProblem: ((problem: FontProblem) => void) | undefined;
@@ -1388,15 +1436,22 @@ interface HeldRowCommand<Row> {
 
 /** A press on an action's button, from its mousedown until its click (ADR-0142): what the button stood for
  * when it was pressed. */
-interface ActionPress<Row> extends PressedButton<Row> {
+type ActionPress<Row> = PressedButton<Row> & {
     readonly button: Element;
     readonly pressed: PressedRow<Row>;
-}
+};
 
-/** What an action's button stands for: its column as painted, and the action. */
-interface PressedButton<Row> {
-    readonly column: ResolvedColumn<Row>;
-    readonly action: GridAction;
+/** What a button of the grid's own in a row stands for: its column as painted, and the action. */
+type PressedButton<Row> =
+    | { readonly column: ResolvedColumn<Row>; readonly action: GridAction }
+    /** A row's toggle, and the state it asks for: the opposite of the one it was painted in (ADR-0710). */
+    | { readonly column: ResolvedColumn<Row>; readonly opens: boolean };
+
+/** The rows' toggles as the options declare them (ADR-0710). */
+interface RowToggles<Row> {
+    readonly column: string;
+    readonly isOpen: (row: Row) => boolean | undefined;
+    readonly heard: (toggle: GridRowToggled<Row>) => void;
 }
 
 /** What a row being painted is told and gathers (ADR-0037, ADR-0020): its key, the chosen action of an
@@ -1405,6 +1460,8 @@ interface RowPaint<Row> {
     readonly key: unknown;
     readonly chosen: { readonly column: number; readonly action: number } | undefined;
     readonly marked: boolean;
+    /** Whether its toggle shows it open, or `undefined` for none (ADR-0710). */
+    readonly open: boolean | undefined;
     readonly used: Set<MountedTemplate<Row>>;
     readonly slots: MountedTemplate<Row>[];
     /** Its cells' appearance (ADR-0050, item 15). */
@@ -2364,6 +2421,10 @@ export class GridView<Row> {
     #onHeaderGroupToggled: ((toggle: HeaderGroupToggle) => void) | undefined;
     #groupToggles = new Map<Element, string>();
     #toggleFocus: ToggleFocus | undefined;
+    // The rows' toggles (ADR-0710): where they stand and who answers and hears them, and the Focus one remembers for the
+    // rows that answer it.
+    #rowToggle: RowToggles<Row> | undefined;
+    #rowToggleFocus: RowToggleFocus<Row> | undefined;
     #onPinnedCountChanged: ((count: number) => void) | undefined;
     // The key an open edit follows, and the source it was told to (ADR-0440 section 5).
     #heldEditKey: { readonly source: GridSource<Row>; readonly key: RowKey } | undefined;
@@ -3308,6 +3369,7 @@ export class GridView<Row> {
         if (onHeaderGroupToggled !== undefined && typeof onHeaderGroupToggled !== 'function') {
             throw new TypeError('onHeaderGroupToggled is a function of the toggle (ADR-0400).');
         }
+        const rowToggle = checkedRowToggles(options, columns);
         const groupKey = onHeaderGroupToggled === undefined ? undefined : headerGroupKeys.find(key => declaredKeys.has(key));
         if (groupKey !== undefined) {
             throw new TypeError(`declaredKeys names ${groupKey}, which opens or closes a Header Group on a grid given onHeaderGroupToggled: the `
@@ -3485,7 +3547,7 @@ export class GridView<Row> {
             onColumnWidthChanged: options.onColumnWidthChanged, onColumnOrderChanged: options.onColumnOrderChanged,
             contextCommands: options.contextCommands, commandLabel: options.commandLabel, ariaLabel: options.ariaLabel, hideCopyWithHeaders: options.hideCopyWithHeaders === true,
             chrome: checkedChrome<Row>(options.chrome), hideColumnMenu: options.hideColumnMenu === true, headerDisplay, onColumnHidden: options.onColumnHidden,
-            onPinnedCountChanged: options.onPinnedCountChanged, onParentWithoutHeight: options.onParentWithoutHeight, onHeaderGroupToggled: options.onHeaderGroupToggled, culture, temporal,
+            onPinnedCountChanged: options.onPinnedCountChanged, onParentWithoutHeight: options.onParentWithoutHeight, onHeaderGroupToggled: options.onHeaderGroupToggled, rowToggle, culture, temporal,
             fontKey, onFontProblem: options.onFontProblem,
             onReplace: options.onReplace, findMatch: options.findMatch, findError: options.findError, countErrors: options.countErrors, findsHeaders: options.findsHeaders !== false,
             cellPaint: CellPaint.take(options, this.#cellPaint), headerClickSelects: headerClickSelects === true, formulaBar,
@@ -3647,6 +3709,15 @@ export class GridView<Row> {
             this.#topRowOwed = this.#visible.start;
             this.#viewScrollUnclamped = true;
         }
+        // A toggle's place is part of what its column's cells need (ADR-0710): a column that takes it or gives it up is
+        // measured afresh.
+        if (taken.rowToggle?.column !== this.#rowToggle?.column) {
+            const moved = [taken.rowToggle?.column, this.#rowToggle?.column];
+            this.#autoWidths = this.#columns.map(({ column, spec }, c) => (moved.includes(column.name) ? AutoWidth.of(spec) : itemAt(this.#autoWidths, c)));
+            this.#chargedHeaders = undefined;
+            this.#measuredWindow = undefined;
+        }
+        this.#rowToggle = taken.rowToggle;
         this.#metrics = taken.metrics;
         this.#width = taken.width;
         this.#height = taken.height;
@@ -4127,10 +4198,16 @@ export class GridView<Row> {
                 // column at MinWidth, below the estimate it already carries (ADR-0016, ADR-0020).
                 if (!spec.width.isAuto || !paintsValue) return;
                 const text = textFor(column, column.value(row));
-                widths[c] = itemAt(widths, c).observe(this.#metrics.cellMetrics.for(column.type).estimatePx(text));
+                widths[c] = itemAt(widths, c).observe(this.#metrics.cellMetrics.for(column.type).estimatePx(text) + this.#toggleRoomPx(column.name));
             });
         }
         this.#autoWidths = widths;
+    }
+
+    // The room a row's toggle takes in its column's cells (ADR-0710): kept in every one of them, as wide as a Header
+    // Group's.
+    #toggleRoomPx(column: string): number {
+        return this.#rowToggle?.column === column ? this.#metrics.headerGroupToggleWidthPx : 0;
     }
 
     // What the header of the column at `index` needs now (ADR-0016): its label and what stands beside it under the
@@ -4285,6 +4362,7 @@ export class GridView<Row> {
                 this.#revealHeaderOwed = undefined;
             }
         }
+        if (!columnsMoved) this.#keepToggledRow(version);
         // A view handed ahead is taken with the version it names, so the Selection and the version arrive together
         // and nothing between them meets an empty one (ADR-0331). One that does not fit the rows shown is not.
         const ahead = this.#viewAhead;
@@ -4360,6 +4438,33 @@ export class GridView<Row> {
         const byKey = toggled.key === undefined ? undefined : this.#positionOfKey(toggled.key, toggled.row);
         const row = byKey !== undefined ? byKey : this.#sequence() === toggled.sequence ? toggled.row : undefined;
         return row === undefined || row >= this.#totalRows ? undefined : cellPosition(row, column);
+    }
+
+    // The Focus a row's toggle keeps through the rows that answer it (ADR-0710, ADR-0011). The rows below a toggled row
+    // come and go; the row itself stays, found by its Row Key, or by its position where the source has none. Rows that
+    // move for another reason first drop the Selection as they always do, and the Focus comes back with the answer, so
+    // what is left does not depend on which came first.
+    #keepToggledRow(version: number): void {
+        const toggled = this.#rowToggleFocus;
+        const held = this.#held.selection;
+        if (toggled === undefined) return;
+        const stands = held === toggled.selection;
+        // Another gesture has placed the Focus since, or the source is another.
+        if ((!stands && !held.isEmpty) || toggled.source !== this.#source) {
+            this.#rowToggleFocus = undefined;
+            return;
+        }
+        const column = this.#columns.findIndex(each => each.column.name === toggled.column);
+        const at = toggled.key === undefined ? toggled.row : this.#positionOfKey(toggled.key, toggled.row);
+        const found = at === undefined ? undefined : this.#rowAt(at);
+        if (column === -1 || at === undefined || found === undefined || this.#rowToggle?.isOpen(found.row) !== toggled.open) {
+            this.#rowToggleFocus = { ...toggled, selection: held };
+            return;
+        }
+        // Answered: whatever moves the rows next is another matter, and drops the Selection as ever.
+        this.#rowToggleFocus = undefined;
+        if (stands && !held.isEmpty) return;
+        this.#held = HeldSelection.of(version, Selection.empty.click(cellPosition(at, column), this.#extent));
     }
 
     // A Header Group's toggle pressed, or its key typed, in its turn (ADR-0400 sections 1 and 5): the opposite of what
@@ -4813,7 +4918,10 @@ export class GridView<Row> {
         if (held === undefined) return;
         const pressed: PressedRow<Row> = { row: held.row, index: focus.row, sequence: this.#sequence(), source: this.#source };
         const { actions, template } = resolved;
-        if (choice !== undefined) {
+        const open = this.#rowToggle?.column === resolved.column.name ? this.#rowToggle.isOpen(held.row) : undefined;
+        if (open !== undefined) {
+            this.#pressToggle(pressed, resolved, !open);
+        } else if (choice !== undefined) {
             this.#pressAction(pressed, resolved, itemAt(actions, choice.action));
         } else if (actions.length === 1) {
             // An action the row withholds has no button, and Space engages nothing (ADR-0020's note of 2026-12-10).
@@ -4982,6 +5090,69 @@ export class GridView<Row> {
         this.#onAction?.({ row: now.row, column, action: action.name });
     }
 
+    // A row's toggle pressed, or Space in its cell (ADR-0710): the state asked for is raised on the row as it is now, or
+    // refused as an action's press is (#pressAction), and the Focus goes to its cell. Nothing on screen opens or closes
+    // here: the rows are the source's.
+    #pressToggle(pressed: PressedRow<Row>, resolved: ResolvedColumn<Row>, opens: boolean, left = false): void {
+        if (this.#pointedAtNow()) return;
+        const column = resolved.column.name;
+        const refuse = (reason: ActionRefusalReason, row: Row | undefined): void => {
+            this.#sayRefusal(this.#labelOf(reason === 'actionWithheld' ? actionWithheldRefusalId : rowCommandRefusalId));
+            this.#onRefused?.({ kind: 'rowToggle', reason, row, column });
+        };
+        if (pressed.source !== this.#source) {
+            refuse('sourceChanged', undefined);
+            return;
+        }
+        this.#source.publishGathered?.();
+        this.#reconcileSelection();
+        const now = left ? { refused: 'rowLeftTheWindow' as const } : this.#pressedRowNow(pressed);
+        if ('refused' in now) {
+            refuse(now.refused, this.#windowHolds(pressed.row) ? pressed.row : undefined);
+            return;
+        }
+        const toggles = this.#rowToggle;
+        if (toggles?.column !== column || toggles.isOpen(now.row) === undefined) {
+            refuse('actionWithheld', now.row);
+            return;
+        }
+        const at = this.#columns.findIndex(each => each.column.name === column);
+        const row = this.#positionOfRow(now.row, pressed.index);
+        if (at !== -1 && row !== undefined) {
+            // As a press on any other part of the cell places it (ADR-0012).
+            const cell = cellPosition(row, at);
+            const focus = this.#held.selection.focus;
+            if (focus === undefined || !sameCell(focus, cell)) this.#apply(Selection.empty.click(cell, this.#extent));
+            const rowKey = this.#source.rowKey;
+            // Asked for what it already is, as a second press on what the first has changed: no answer will come.
+            this.#rowToggleFocus = toggles.isOpen(now.row) === opens ? undefined : {
+                column, row, open: opens, selection: this.#held.selection, source: this.#source,
+                key: rowKey === undefined ? undefined : keyOf(rowKey, now.row, 'The row a toggle was pressed on'),
+            };
+        }
+        toggles.heard(Object.freeze({ row: now.row, open: opens }));
+    }
+
+    // A pointer's press on a painted button, answered. A toggle's puts the Focus in its cell, so it brings the keyboard
+    // with it as a press on the cell does (ADR-0710): Space next opens what the press closed. An action's moves nothing.
+    #pressAnswered(pressed: PressedRow<Row>, stands: PressedButton<Row>): void {
+        if ('opens' in stands && !this.#pointedAtNow()) this.#takeKeyboard();
+        this.#pressButton(pressed, stands);
+    }
+
+    // A painted button's press answered: an action's, or a row's toggle's.
+    #pressButton(pressed: PressedRow<Row>, stands: PressedButton<Row>, left = false): void {
+        if ('action' in stands) this.#pressAction(pressed, stands.column, stands.action, left);
+        else this.#pressToggle(pressed, stands.column, stands.opens, left);
+    }
+
+    // Where a row in hand stands in the result: in the Window, or beside it as a Pinned Row, the one at `near` first.
+    #positionOfRow(row: Row, near: number): number | undefined {
+        if (this.#rowAt(near)?.row === row) return near;
+        const slice = this.#state.window.indexOf(row);
+        return slice === -1 ? this.#state.pinned?.find(held => held.row === row)?.position : this.#state.windowStart + slice;
+    }
+
     // The row a press acts on now (ADR-0142, LV-12): with a Row Key, the row under the pressed row's key,
     // wherever the Window holds it (ADR-0140); without one, the pressed instance while the Window holds it,
     // else the row at the position it was pressed at, while the order it was pressed under holds.
@@ -5071,7 +5242,7 @@ export class GridView<Row> {
         // A press past an open editor commits it first, as any click away does; a Reject or a refusal holds it,
         // and the press keeps no meaning of its own (ADR-0034).
         if (!this.#answerRowCommand()) return;
-        this.#pressAction(pressed, stands.column, stands.action);
+        this.#pressAnswered(pressed, press !== undefined && press.button === button ? press : stands);
     };
 
     // A press whose button a pass took away before its release, as a row the source handed over again is
@@ -5086,12 +5257,12 @@ export class GridView<Row> {
         if (press.button.isConnected || !isA(target, 'Element')) return;
         const over = this.#actionButtons.get(target);
         const overRow = this.#pressedRowOf(target);
-        if (over === undefined || overRow === undefined || over.column.column.name !== press.column.column.name
-            || over.action.name !== press.action.name || !this.#sameRowPainted(press.pressed, overRow)) {
+        const same = over !== undefined && ('action' in press ? 'action' in over && over.action.name === press.action.name : 'opens' in over);
+        if (!same || overRow === undefined || over.column.column.name !== press.column.column.name || !this.#sameRowPainted(press.pressed, overRow)) {
             return;
         }
         if (!this.#commitEdit()) return;
-        this.#pressAction(press.pressed, press.column, press.action);
+        this.#pressAnswered(press.pressed, press);
     }
 
     // Whether two painted rows are one row: by its key where the source keys its rows, else by its position
@@ -6398,7 +6569,7 @@ export class GridView<Row> {
         let act: (pressed: PressedRow<Row>, left: boolean) => void;
         if (action !== undefined) {
             press = this.#actionPress?.button === target ? this.#actionPress.pressed : undefined;
-            act = (pressed, left) => { this.#pressAction(pressed, action.column, action.action, left); };
+            act = (pressed, left) => { this.#pressButton(pressed, action, left); };
         } else {
             press = this.#markPress?.box === target ? this.#markPress.pressed : undefined;
             const marked = this.#markBoxes.get(target) !== true;
@@ -12409,7 +12580,7 @@ export class GridView<Row> {
         const metrics = this.#metrics.cellMetrics.for(column.type);
         // The header as it stands, its funnel's box included where it takes one for a Filter (ADR-0502).
         let required = this.#headerNeedPx(index);
-        for (const row of this.#state.window) required = Math.max(required, metrics.estimatePx(textFor(column, column.value(row))));
+        for (const row of this.#state.window) required = Math.max(required, metrics.estimatePx(textFor(column, column.value(row))) + this.#toggleRoomPx(column.name));
         return spec.sizeToFit(required).fixedPx;
     }
 
@@ -14449,13 +14620,17 @@ export class GridView<Row> {
                 // Asked for every row painted while a Mark Column stands, and part of what decides whether the row
                 // paints again, so a changed mark paints its row and no other (ADR-0043, MK-4).
                 const marked = this.#rowMarks.isMarked(row);
+                // A row's toggle likewise (ADR-0710): asked for every row painted, and an answer that changed paints its row.
+                const toggle = this.#rowToggle;
+                const open = toggle?.isOpen(row);
                 const stripe = this.#stripeAt(index);
                 const headingStyle = this.#rowHeadingStyle;
                 const heading = headingStyle === undefined ? undefined : this.#headingAt(index);
                 if (was !== undefined && was.row === row && was.index === index && was.styles === this.#styles
                     && was.rowKind === this.#rowKind && was.stripe === stripe && was.heading === heading && was.headingStyle === headingStyle
                     && was.columns === this.#columns && was.placeholder === this.#placeholderMode && sameRange(was.scrollable, scrollable)
-                    && paint.paintsRowsAs(was.paint) && was.appearance === appearance && was.chosen === chosen && was.marked === marked
+                    && paint.paintsRowsAs(was.paint) && was.appearance === appearance && was.chosen === chosen && was.marked === marked && was.open === open
+                    && was.toggleColumn === toggle?.column
                     && (was.highlightEnd === undefined || (now !== undefined && now < was.highlightEnd))) {
                     if (was.marks === marks && was.current === current) {
                         ended(was.highlightEnd);
@@ -14477,14 +14652,14 @@ export class GridView<Row> {
                     }
                 }
                 const kind = this.#rowKind === undefined ? 'detail' : this.#rowKind(row);
-                const rowPaint: RowPaint<Row> = { key, chosen: chosenHere, marked, used, slots: [], appearance, kind, heading, now, highlightEnd: undefined };
+                const rowPaint: RowPaint<Row> = { key, chosen: chosenHere, marked, open, used, slots: [], appearance, kind, heading, now, highlightEnd: undefined };
                 const { element, matched } = this.#rowElement(row, index, scrollable, marks, current, rowPaint, stripe);
                 ended(rowPaint.highlightEnd);
                 repaint.owed = true;
                 // A key met twice in one pass was refused above (`paintedKey`), so each painted row is kept by its own.
                 next.set(key, {
                     element, row, index, styles: this.#styles, columns: this.#columns, placeholder: this.#placeholderMode, scrollable,
-                    marks, current, matched, paint, appearance, chosen, slots: rowPaint.slots, marked, rowKind: this.#rowKind, stripe,
+                    marks, current, matched, paint, appearance, chosen, slots: rowPaint.slots, marked, open, toggleColumn: toggle?.column, rowKind: this.#rowKind, stripe,
                     heading, headingStyle, highlightEnd: rowPaint.highlightEnd,
                 });
                 into.push(element);
@@ -15036,7 +15211,9 @@ export class GridView<Row> {
         const metrics = appearance?.isBold(c) === true ? this.#metrics.cellMetrics.bold : this.#metrics.cellMetrics;
         // The declared width, not the one put on Device Pixels: an Auto column is exactly as wide as its
         // widest estimate, and rounding it must not hash the value it grew for (ADR-0090).
-        const widthPx = this.#styles.geometry.declaredWidthPxOf(c);
+        // Less the place a toggle keeps in its column's cells (ADR-0710).
+        const toggles = this.#rowToggle?.column === column.name;
+        const widthPx = this.#styles.geometry.declaredWidthPxOf(c) - (toggles ? this.#toggleRoomPx(column.name) : 0);
         const painted = cellPaint.paintedText?.(row, column, metrics.contentWidthPx(widthPx), metrics) ?? text;
         const decision = decideOverflow(type, painted, widthPx, metrics);
         const cell = this.#root.ownerDocument.createElement('div');
@@ -15061,6 +15238,16 @@ export class GridView<Row> {
             cell.append(hashes);
         } else {
             cell.textContent = decision.displayText;
+        }
+        if (toggles) {
+            cell.classList.add('ex-row-toggle-cell');
+            if (paint.open !== undefined) {
+                // The cell says its row's state, since it is what the reader is told of as the Focus stands in it, and is
+                // named by its value alone, not by the button's words before it (ADR-0710, ADR-0033).
+                cell.setAttribute('aria-expanded', String(paint.open));
+                cell.setAttribute('aria-label', text);
+                cell.prepend(this.#rowToggleButton(itemAt(this.#columns, c), paint.open, text));
+            }
         }
         return { element: cell, mark };
     }
@@ -15162,6 +15349,20 @@ export class GridView<Row> {
         if (action.className === undefined) button.textContent = action.label;
         else button.setAttribute('aria-label', action.label);
         this.#actionButtons.set(button, { column, action });
+        return button;
+    }
+
+    // A row's toggle (ADR-0710): a button of the grid's own as a Header Group's is, with its picture, its words and its
+    // width; pressed and never reached by Tab, and its press an action's (#onActionPress).
+    #rowToggleButton(column: ResolvedColumn<Row>, open: boolean, label: string): HTMLElement {
+        const button = this.#root.ownerDocument.createElement('button');
+        button.type = 'button';
+        button.className = 'ex-row-toggle';
+        button.tabIndex = -1;
+        button.setAttribute('aria-expanded', String(open));
+        button.setAttribute('aria-label', filledWords(this.#labelOf(open ? gridLabelIds.headerGroupCollapse : gridLabelIds.headerGroupExpand), { label }));
+        button.setAttribute('data-ex-claims', 'click');
+        this.#actionButtons.set(button, { column, opens: !open });
         return button;
     }
 

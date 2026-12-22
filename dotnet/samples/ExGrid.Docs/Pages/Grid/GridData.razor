@@ -1,4 +1,5 @@
 @page "/exgrid/data"
+@using ExGrid.Rows
 @using ExGrid.Docs.Examples.Grid
 
 <DocsPage Product="ExGrid" Title="Data sources"
@@ -275,8 +276,61 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Row groups and subtotals">
+        <p>
+            Give <code>GridSource.From</code> a <code>GridRowGrouping</code>, and it gathers the rows under the columns you
+            name, outermost first. You make the row that stands above each group, and a subtotal row after an open
+            group's rows if you want one. They are rows of your own type, so each column shows what you put there. What
+            you are handed is the group: its value, how deep it stands, every row under it, and
+            <code>Aggregate</code>, any of the family's eleven aggregations over one of their values.
+        </p>
+        <p>
+            The Filter comes first, so every figure is of the rows it leaves. A Sort orders the rows within a group, and
+            the groups by what their own rows show: sort by an amount, and the desk with the largest subtotal comes
+            first. Where the Sort does not decide, groups stand in the order of their names.
+        </p>
+        <p>
+            Three parameters put a toggle in the grid. <code>RowToggleColumn</code> names the column it stands in,
+            <code>RowOpen</code> says whether a row is open, and <code>OnRowToggled</code> hears a press on it, or
+            <kbd>Space</kbd> with the Focus in its cell. The grid opens nothing itself. The source holds what is open in
+            its <code>Groups</code>: hand the first question to <code>Groups.IsOpen</code> and the answer to
+            <code>Groups.SetOpen</code>. <code>Groups.OpenLevels</code> opens so many levels at once, and
+            <code>Groups.SetBy</code> groups by other columns. The Focus stays on the row you toggled; the rest of the
+            Selection is dropped, since the rows under it have moved.
+        </p>
+        <p>Three things to know:</p>
+        <ul>
+            <li>
+                The rows of a closed group are not in the result. They are not selected, copied, found or marked by
+                "all" until the group is opened.
+            </li>
+            <li>
+                The Selection Summary adds up what is selected, group rows and subtotals with the rest. Select a whole
+                column over open groups and an amount counts more than once, as in Excel's status bar.
+            </li>
+            <li>
+                <code>GridSource.Fetch</code> does not group: its rows are on your server, which can answer group rows
+                in its pages. The toggle works over any source, with your own answers to its questions.
+            </li>
+        </ul>
+        <p>
+            In ExGrid for React it is <code>GridSource.from(rows, { grouping: { by, groupRow, subtotalRow } })</code>, and
+            <code>rowToggleColumn</code>, <code>rowOpen</code> and <code>onRowToggled</code> on the grid. To turn rows into
+            columns as well, or to let the user choose the figures, use <a href="expivot">ExPivot</a>.
+        </p>
+        <DocsExample Title="Positions grouped by desk and instrument" Builtin="typeof(GroupedRows)" Mud="typeof(GroupedRowsMud)"
+                     Files="@(["Examples/Grid/GroupedLine.cs"])">
+            Open a desk with its toggle, or put the Focus on its name and press Space. Sort by P&amp;L from its header: the
+            desks change places by their subtotals, and the lines inside each are sorted too. Filter Instrument: the
+            figures follow, and a desk with nothing left goes.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="API">
         <ApiTable Type="typeof(GridSource)" />
+        <ApiTable Type="typeof(GridRowGrouping<>)" />
+        <ApiTable Type="typeof(GridRowGroup<>)" />
+        <ApiTable Type="typeof(RowGroups<>)" />
         <ApiTable Type="typeof(FetchingGridSource<>)" />
         <ApiTable Type="typeof(GridQuery)" />
         <ApiTable Type="typeof(GridPage<>)" />

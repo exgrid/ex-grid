@@ -7,6 +7,7 @@ using ExGrid.Chrome;
 using ExGrid.Clipboard;
 using ExGrid.Columns;
 using ExGrid.Components;
+using ExGrid.Rows;
 using ExGrid.Selection;
 using ScriptFunction = global::ExGrid.Data.ScriptFunction;
 using Microsoft.AspNetCore.Components;
@@ -1380,6 +1381,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         yield return ("columnHidden", OnColumnHidden.HasDelegate);
         yield return ("pinnedCountChanged", OnPinnedCountChanged.HasDelegate);
         yield return ("headerGroupToggled", OnHeaderGroupToggled.HasDelegate);
+        yield return ("rowToggled", OnRowToggled.HasDelegate);
         yield return ("editingChanged", OnEditingChanged.HasDelegate);
         yield return ("editDiscarded", OnEditDiscarded.HasDelegate);
         yield return ("editNotOpened", OnEditNotOpened.HasDelegate);
@@ -2396,6 +2398,11 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
                 var toggle = new HeaderGroupToggle(Text(payload, "id"), payload.GetProperty("expanded").GetBoolean(), focusColumn);
                 return () => OnHeaderGroupToggled.InvokeAsync(toggle);
             }
+            case "rowToggled":
+            {
+                var toggle = new RowToggled<TRow>(_rows.RowOf(payload.GetProperty("row").GetInt64()), payload.GetProperty("open").GetBoolean());
+                return () => OnRowToggled.InvokeAsync(toggle);
+            }
             case "editingChanged":
             {
                 var open = payload.GetBoolean();
@@ -2477,6 +2484,8 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             "action" => new GridRefusal<TRow>.Action(ScriptJson.Member<ActionRefusalReason>(reason),
                 ScriptJson.Present(payload, "row", out var row) ? _rows.RowOf(row.GetInt64()) : null,
                 Text(payload, "column"), Text(payload, "action")),
+            "rowToggle" => new GridRefusal<TRow>.RowToggle(ScriptJson.Member<ActionRefusalReason>(reason),
+                ScriptJson.Present(payload, "row", out var toggled) ? _rows.RowOf(toggled.GetInt64()) : null, Text(payload, "column")),
             var other => throw new InvalidOperationException($"Internal: the Script Core refused a gesture of the kind '{other}'."),
         };
     }

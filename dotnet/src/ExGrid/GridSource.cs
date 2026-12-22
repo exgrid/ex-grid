@@ -54,6 +54,30 @@ public static class GridSource
     }
 
     /// <summary>
+    /// <see cref="From{TRow}(IReadOnlyList{TRow})"/> with the rows grouped (ADR-0710): the rows the Filter leaves are
+    /// gathered by the values of the columns named, under group rows and before subtotal rows that you make, and
+    /// <see cref="InMemoryGridSource{TRow}.Groups"/> says which groups are open. A closed group's rows are not in the
+    /// Window or in <see cref="IGridSource{TRow}.TotalCount"/>, so a copy, a Find and a Replace All do not reach them; its
+    /// figures, and <paramref name="trailingRows"/>, still count them. The group and subtotal rows are no more this source's
+    /// rows than the trailing ones are, under the same rules. Tell the grid their roles with <c>RowKind</c>.
+    /// </summary>
+    /// <param name="rows">The rows, in base order.</param>
+    /// <param name="grouping">What to group by, and the rows that stand for a group.</param>
+    /// <param name="rowKey">A row's Row Key, for live data; null for none. The group rows have keys of their own.</param>
+    /// <param name="trailingRows">The rows to put after a result, from every row the Filter leaves; null for none.</param>
+    /// <param name="clock">The clock live changes are gathered on; null is <see cref="TimeProvider.System"/>.</param>
+    public static InMemoryGridSource<TRow> From<TRow>(
+        IReadOnlyList<TRow> rows, Rows.GridRowGrouping<TRow> grouping, Func<TRow, object>? rowKey = null,
+        Func<IReadOnlyList<TRow>, IReadOnlyList<TRow>>? trailingRows = null, TimeProvider? clock = null)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(grouping);
+        return rowKey is null
+            ? new InMemoryGridSource<TRow>(rows, trailingRows, grouping)
+            : new InMemoryGridSource<TRow>(rows, rowKey, clock ?? TimeProvider.System, trailingRows, grouping);
+    }
+
+    /// <summary>
     /// <see cref="From{TRow}(IReadOnlyList{TRow})"/> for live data (ADR-0141): the rows are named
     /// by <paramref name="rowKey"/>, and the source takes Change Batches and whole new lists,
     /// gathered on <paramref name="clock"/> and paired by key. It names its rows to the grid by the

@@ -35,6 +35,7 @@ import { KeyedRows } from './keyed-rows';
 import { summaryOf, type GridSummaryRequest, type GridSummaryResult } from '../summary/grid-summary';
 import { liveRequery, type LiveRequeryOutcome, type RowChange } from './live-requery';
 import { checkedKey, quoted, type RowKey, type RowKeyOf } from './row-key';
+import { RowGroupArranger, type GridRowGrouping, type RowGroups } from './row-groups';
 import { distinctKeyOf, refuseRepeatedRow, refuseRepeatedRows } from './distinct-rows';
 
 /** Past this many distinct values the answer is too many (ADR-0009), and the panel offers a condition,
@@ -61,6 +62,14 @@ export interface InMemorySourceOptions<Row> {
      * neither one of the result's nor, under a Row Key, under one of its keys, or it is refused by name.
      */
     readonly trailingRows?: (result: readonly Row[]) => readonly Row[];
+    /**
+     * Groups the rows (ADR-0710): the rows the Filter leaves are gathered by the values of the columns named, under group
+     * rows and before subtotal rows that you make, and the source's `groups` says which groups are open. A closed
+     * group's rows are not in the Window or in `totalCount`, so a copy, a Find and a Replace All do not reach them; its
+     * figures, and `trailingRows`, still count them. The group and subtotal rows are no more this source's rows than the
+     * trailing ones are, under the same rules. Tell the grid their roles with `rowKind`.
+     */
+    readonly grouping?: GridRowGrouping<Row>;
 }
 
 /** The version of a row the result was last computed from, if one was held then. */
@@ -90,6 +99,14 @@ interface Query<Row> {
     readonly sorts: readonly SortSpec[];
 }
 
+/** A grouping, and the groups it hands the Consumer. */
+interface Grouped<Row> {
+    readonly arranger: RowGroupArranger<Row>;
+    readonly groups: RowGroups<Row>;
+    /** Beside each row of a Window shown, what names a row the grouping made. */
+    readonly madeFor: WeakMap<readonly Row[], readonly (string | undefined)[]>;
+}
+
 /** What a live source holds besides the state: its rows by key, its gathering, and the changes gathered. */
 interface Live<Row> {
     readonly keyed: KeyedRows<Row>;
@@ -105,6 +122,12 @@ interface Live<Row> {
     reordered: boolean;
 }
 
+/** An in-memory source made with a grouping (ADR-0710): one whose `groups` are there. */
+export interface GroupedGridSource<Row> extends InMemoryGridSource<Row> {
+    /** The groups of this source's rows, and which are open. */
+    readonly groups: RowGroups<Row>;
+}
+
 /** A Grid Source over rows held in memory: the counterpart of C#'s `InMemoryGridSource`. */
 export class InMemoryGridSource<Row> implements GridSource<Row> {
     #rows: readonly Row[];
@@ -118,13 +141,15 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     // are compared with. The Window is this and the trailing rows.
     #result: readonly Row[];
     readonly #trailingRows: ((result: readonly Row[]) => readonly Row[]) | undefined;
+    readonly #grouped: Grouped<Row> | undefined;
     // The last Find All's matches, kept while the result, the columns and the question stand, so a list scrolled
     // through is walked once (ADR-0470 §2).
     readonly #findAllRowLabel: ((row: Row) => string) | undefined;
     #findAll: { readonly key: string; readonly window: readonly Row[]; readonly columns: readonly QueryColumn<Row>[]; readonly matches: FindAllMatches<Row> } | undefined;
 
-    private constructor(rows: readonly Row[], { rowKey, clock = systemClock, findAllRowLabel, trailingRows }: InMemorySourceOptions<Row>) {
+    private constructor(rows: readonly Row[], { rowKey, clock = systemClock, findAllRowLabel, trailingRows, grouping }: InMemorySourceOptions<Row>) {
         this.#rowKey = rowKey;
+        this.#grouped = grouping === undefined ? undefined : this.#grouping(grouping);
         this.#trailingRows = trailingRows;
         this.#findAllRowLabel = findAllRowLabel;
         let window: readonly Row[];
@@ -158,7 +183,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             heldRows: () => this.#baseRows(),
         }, rows, rowKey);
         this.#result = window;
-        const shown = this.#withTrailing(window);
+        const shown = this.#windowOver(window, noColumns, []);
         this.#state = Object.freeze({
             window: shown,
             windowStart: 0,
@@ -201,6 +226,12 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     set gatherInterval(milliseconds: number) {
         this.#requireLive('gatherInterval').gatherer.interval = milliseconds;
         if (this.#shouldPublish() && this.#publishPending()) this.#notify();
+    }
+
+    /** The groups of this source's rows, and which are open (ADR-0710); `undefined` for a source made without a
+     * `grouping`. */
+    get groups(): RowGroups<Row> | undefined {
+        return this.#grouped?.groups;
     }
 
     /** The Row Marks of this source (ADR-0043): kept per row it holds, by identity, or under a Row Key by
@@ -304,9 +335,10 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         // The edited row standing where its earlier version stood is the same sequence, not a reorder.
         const moved = next.length !== window.length
             || next.some((each, at) => each !== window[at] && !(each === replacement && window[at] === row));
+        const arranged = this.#arranged(next, columns, this.#state.sorts);
         this.#rows = Object.freeze(rows);
         this.#marks.replaced(index, row, replacement);
-        this.#show(next, this.#state.rowSequenceVersion + (moved ? 1 : 0));
+        this.#show(next, this.#state.rowSequenceVersion + (moved ? 1 : 0), { arranged, stoodFor: new Map([[replacement, row]]) });
         this.#notify();
     }
 
@@ -480,12 +512,19 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         editableColumns?: readonly EditableDeclaration<Row>[],
     ): GridReplaceAnswer<Row> {
         const columns = this.#queryColumns();
-        // Over the result only: the trailing rows are not this source's, and no write reaches them (ADR-0600).
-        const { rowSequenceVersion } = this.#state;
-        const answer = planReplace(this.#result, rowSequenceVersion, request, name => {
+        // Over the result only: the trailing rows are not this source's, and no write reaches them (ADR-0600). Under a
+        // grouping, over the rows shown, whose positions the request and its answer name: a row the grouping made has
+        // no entry, which nothing matches, and a closed group's rows are not there to be found (ADR-0710).
+        const { window, rowSequenceVersion } = this.#state;
+        const madeFor = this.#grouped?.madeFor.get(window);
+        const made = new Set<Row>(madeFor === undefined ? [] : window.filter((_, at) => madeFor[at] !== undefined));
+        const answer = planReplace(madeFor === undefined ? this.#result : window.slice(0, madeFor.length), rowSequenceVersion, request, name => {
             const entry = textsOf(columns, name, entryFor);
-            if (entry === undefined || entryOf === undefined) return entry;
-            return (row: Row) => entryOf(row, name) ?? entry(row);
+            if (entry === undefined || (entryOf === undefined && made.size === 0)) return entry;
+            return (row: Row) => {
+                if (made.has(row)) return '';
+                return entryOf?.(row, name) ?? entry(row);
+            };
         }, write, editableColumns === undefined ? undefined : (row, name) => {
             const declared = editableColumns.find(column => column.name === name);
             if (declared === undefined) {
@@ -547,6 +586,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         // Requeried before anything is taken in, as replaceRow is: a value the Query in force refuses
         // leaves the rows and their marks as they were.
         const next = applyQuery(rows, columns, this.#state.filter, this.#state.sorts);
+        const arranged = this.#arranged(next, columns, this.#state.sorts);
         changes.forEach(({ before, after }, i) => this.#marks.replaced(itemAt(places, i), before, after));
         const window = this.#result;
         const moved = next.length !== window.length || next.some((row, i) => {
@@ -554,7 +594,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             return (was === undefined ? row : was) !== window[i];
         });
         this.#rows = Object.freeze(rows);
-        this.#show(next, this.#state.rowSequenceVersion + (moved ? 1 : 0));
+        this.#show(next, this.#state.rowSequenceVersion + (moved ? 1 : 0), { arranged, stoodFor });
         this.#notify();
         return true;
     }
@@ -604,12 +644,15 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
      * as it was, keep the snapshot the same object, since nobody is told. */
     #commitPlain(pushed: Query<Row>, kept: () => Query<Row>): boolean {
         const next = applyQuery(this.#rows, pushed.columns, pushed.filter, pushed.sorts);
+        const arranged = this.#arranged(next, pushed.columns, pushed.sorts);
         const query = kept();
         const window = this.#result;
         const moved = next.length !== window.length || next.some((row, at) => row !== window[at]);
         this.#columns = query.columns;
+        // Under a grouping, columns read otherwise can order the groups otherwise over a result that did not move.
+        if (this.#grouped !== undefined) return this.#show(next, this.#state.rowSequenceVersion, { query, arranged });
         if (!moved && query.filter === this.#state.filter && query.sorts === this.#state.sorts) return false;
-        this.#show(next, this.#state.rowSequenceVersion + (moved ? 1 : 0), query);
+        this.#show(next, this.#state.rowSequenceVersion + (moved ? 1 : 0), { query });
         return moved;
     }
 
@@ -625,6 +668,8 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         // The rows held are already the newest version, the gathered changes among them.
         const { rows, ordinals } = live.keyed.snapshot();
         const positions = queryPositions(rows, pushed.columns, pushed.filter, pushed.sorts);
+        const next = positions.map(at => itemAt(rows, at));
+        const arranged = this.#arranged(next, pushed.columns, pushed.sorts);
         const query = kept();
         // What was gathered is in the rows requeried here, so it reaches the grid with this commit. Under the
         // Change Highlight it is published first, under the Query it was gathered under, which is what its
@@ -633,11 +678,15 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         const removed = live.times.wanted ? [] : this.#removedUnshown(live);
         if (live.times.wanted) this.#publishPending();
         else this.#dropPending(live);
-        const next = positions.map(at => itemAt(rows, at));
         live.ordinals = Object.freeze(positions.map(at => itemAt(ordinals, at)));
         this.#columns = query.columns;
         const sequenceMoved = !this.#sameKeys(result, next);
         const windowChanged = !sameRows(result, next);
+        if (this.#grouped !== undefined) {
+            const changed = this.#show(windowChanged ? next : result, before.rowSequenceVersion, { query, before, arranged });
+            this.#marks.published(removed);
+            return changed;
+        }
         if (!sequenceMoved && !windowChanged && query.filter === before.filter && query.sorts === before.sorts) {
             // Nothing the grid reads changed: the snapshot is the one it had, whatever was published meanwhile.
             this.#state = before;
@@ -646,7 +695,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             return false;
         }
         // An unchanged result keeps its object, so the grid has nothing new to take.
-        this.#show(windowChanged ? next : result, before.rowSequenceVersion + (sequenceMoved ? 1 : 0), query);
+        this.#show(windowChanged ? next : result, before.rowSequenceVersion + (sequenceMoved ? 1 : 0), { query });
         this.#marks.published(removed);
         return sequenceMoved || windowChanged;
     }
@@ -824,12 +873,13 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         const window = this.#result;
         const outcome = changes.length === 0 && !reordered ? undefined
             : liveRequery(window, live.ordinals, changes, { columns: this.#queryColumns(), filter, sorts }, keyed.count, () => keyed.snapshot(), reordered);
+        const arranged = outcome === undefined ? undefined : this.#arranged(outcome.result, this.#queryColumns(), sorts);
         if (outcome !== undefined) this.#recordChanges(live.times, changes, gathered, outcome);
         this.#dropPending(live);
         if (outcome === undefined) return false;
         live.ordinals = Object.freeze(outcome.ordinals);
         const shown = outcome.result !== window || outcome.moved;
-        if (shown) this.#show(outcome.result, this.#state.rowSequenceVersion + (outcome.moved ? 1 : 0));
+        if (shown) this.#show(outcome.result, this.#state.rowSequenceVersion + (outcome.moved ? 1 : 0), { arranged });
         // A removed row's mark goes when its removal is shown, here, once the Window is the new one. A key
         // removed and added again within one gathering is a changed row, and keeps its mark.
         this.#marks.published(changes.flatMap(change => change.new === undefined ? [change.key] : []));
@@ -927,16 +977,38 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         });
     }
 
-    /** Replaces the state with a frozen one showing `window` under `version`, and the Query given, or the one
-     * in force. */
-    #show(result: readonly Row[], version: number, query: Pick<GridSourceState<Row>, 'filter' | 'sorts'> = this.#state): void {
-        const was = this.#state.window.length - this.#result.length;
+    /** Replaces the state with a frozen one showing `result` under `version`, and the Query given, or the one in force.
+     * Under a grouping the version is counted here, from `before`, by what the grid is shown: a change that stays
+     * inside a closed group moves no row the user can see. True when the grid has something new to paint. */
+    #show(result: readonly Row[], version: number, { query = this.#state, before = this.#state, arranged, stoodFor }: ShowOptions<Row> = {}): boolean {
+        const { window: was } = this.#state;
+        const trailed = was.length - this.#result.length;
         this.#result = Object.isFrozen(result) ? result : Object.freeze([...result]);
+        if (this.#grouped !== undefined) {
+            const window = defined(arranged, 'the groups of the result shown');
+            const same = sameRows(window, before.window);
+            if (same && query.filter === before.filter && query.sorts === before.sorts) {
+                // Nothing the grid reads changed, so the snapshot is the one it had.
+                this.#state = before;
+                return false;
+            }
+            const moved = !same && this.#windowMoved(this.#grouped, before.window, window, stoodFor);
+            this.#state = Object.freeze({
+                window: same ? before.window : window,
+                windowStart: 0,
+                totalCount: window.length,
+                loading: false,
+                rowSequenceVersion: before.rowSequenceVersion + (moved ? 1 : 0),
+                sorts: query.sorts,
+                filter: query.filter,
+            });
+            return !same;
+        }
         const window = this.#withTrailing(this.#result);
         // Under a Row Key the trailing rows are named by their keys, and the sequence moves when those move; without
         // one, a trailing row asked for again is the row at its place changed, and only their count moves it.
-        const trailingMoved = window.length - this.#result.length !== was
-            || (this.#rowKey !== undefined && !this.#sameKeys(this.#state.window.slice(this.#state.window.length - was), window.slice(this.#result.length)));
+        const trailingMoved = window.length - this.#result.length !== trailed
+            || (this.#rowKey !== undefined && !this.#sameKeys(was.slice(was.length - trailed), window.slice(this.#result.length)));
         this.#state = Object.freeze({
             window,
             windowStart: 0,
@@ -946,23 +1018,89 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             sorts: query.sorts,
             filter: query.filter,
         });
+        return true;
+    }
+
+    /** Whether two Windows of a grouped source differ in more than their rows' versions. A row the grouping made is the
+     * same row while it stands for the same group; a row of the data by its Row Key, or without one by its identity,
+     * an edit's replacement standing for the row it replaced; and a trailing row as `#show` says. */
+    #windowMoved({ madeFor }: Grouped<Row>, before: readonly Row[], now: readonly Row[], stoodFor: ReadonlyMap<Row, Row> | undefined): boolean {
+        const wasMade = defined(madeFor.get(before), 'the groups of the Window before');
+        const isMade = defined(madeFor.get(now), 'the groups of the Window made');
+        if (before.length !== now.length || wasMade.length !== isMade.length) return true;
+        return now.some((row, at) => {
+            const was = itemAt(before, at);
+            if (row === was) return false;
+            if (at < isMade.length && (isMade[at] !== undefined || wasMade[at] !== undefined)) return isMade[at] !== wasMade[at];
+            if (this.#rowKey !== undefined) return this.#rowKey(row) !== this.#rowKey(was);
+            return at < isMade.length && stoodFor?.get(row) !== was;
+        });
+    }
+
+    #grouping(grouping: GridRowGrouping<Row>): Grouped<Row> {
+        const arranger = new RowGroupArranger(grouping);
+        // The result as it was last shown, arranged again: nothing gathered is put out by opening a group.
+        // A Consumer's function that throws leaves what was open as it was.
+        const change = (making: () => void): void => {
+            const undo = arranger.held();
+            let shown: boolean;
+            try {
+                making();
+                const { sorts, rowSequenceVersion } = this.#state;
+                shown = this.#show(this.#result, rowSequenceVersion, { arranged: this.#arranged(this.#result, this.#queryColumns(), sorts) });
+            } catch (error) {
+                undo();
+                throw error;
+            }
+            if (shown) this.#notify();
+        };
+        const groups: RowGroups<Row> = Object.freeze({
+            get by() { return arranger.by; },
+            setBy: (by: readonly QueryColumn<Row>[]) => { change(() => { arranger.setBy(by); }); },
+            groupOf: (row: Row) => arranger.groupOf(row),
+            isOpen: (row: Row) => arranger.isOpen(row),
+            setOpen: (row: Row, open: boolean) => { change(() => { arranger.setOpen(row, open); }); },
+            openLevels: (count: number) => { change(() => { arranger.openLevels(count); }); },
+        });
+        return { arranger, groups, madeFor: new WeakMap() };
+    }
+
+    /** Under a grouping, the Window over a result about to be shown, made before anything of the change is taken in: the
+     * Consumer's functions run here, and one that throws, or a Sort their rows refuse, leaves the source as it was. */
+    #arranged(result: readonly Row[], columns: readonly QueryColumn<Row>[], sorts: readonly SortSpec[]): readonly Row[] | undefined {
+        return this.#grouped === undefined ? undefined : this.#windowOver(result, columns, sorts);
+    }
+
+    /** The Window over `result`: grouped where the source groups, then the trailing rows. */
+    #windowOver(result: readonly Row[], columns: readonly QueryColumn<Row>[], sorts: readonly SortSpec[]): readonly Row[] {
+        if (this.#grouped === undefined) return this.#withTrailing(result);
+        const { rows, madeFor } = this.#grouped.arranger.arrange(result, columns, sorts);
+        const trailing = this.#trailingOf(result);
+        const window = Object.freeze([...rows, ...trailing]);
+        refuseRepeatedRows(window, 0, this.#rowKey);
+        this.#grouped.madeFor.set(window, madeFor);
+        return window;
     }
 
     // The Window over `result`: the result, then the rows `trailingRows` puts after it, each checked to be a row of its
     // own (ADR-0600, section 7).
     #withTrailing(result: readonly Row[]): readonly Row[] {
-        const trailing = this.#trailingRows;
-        if (trailing === undefined) return result;
-        const after = trailing(result);
+        const after = this.#trailingOf(result);
+        if (after.length === 0) return result;
+        const window = Object.freeze([...result, ...after]);
+        refuseRepeatedRows(window, 0, this.#rowKey);
+        return window;
+    }
+
+    #trailingOf(result: readonly Row[]): readonly Row[] {
+        if (this.#trailingRows === undefined) return noRows;
+        const after = this.#trailingRows(result);
         const answered: unknown = after;
         if (!Array.isArray(answered)) {
             throw new TypeError('trailingRows answered something other than a list of rows. It answers the rows to put after the result, '
                 + 'or an empty list for none (ADR-0600).');
         }
-        if (after.length === 0) return result;
-        const window = Object.freeze([...result, ...after]);
-        refuseRepeatedRows(window, 0, this.#rowKey);
-        return window;
+        return after;
     }
 
     #notify(): void {
@@ -970,6 +1108,21 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         for (const listener of Array.from(this.#listeners)) listener();
     }
 }
+
+/** What `#show` is told beside the result. */
+interface ShowOptions<Row> {
+    /** The Query the result is of; the one in force unless given. */
+    readonly query?: Pick<GridSourceState<Row>, 'filter' | 'sorts'>;
+    /** The state the grid has, where changes were published within this same commit; the one held unless given. */
+    readonly before?: GridSourceState<Row>;
+    /** Under a grouping, the Window over the result, made by `#arranged`. */
+    readonly arranged?: readonly Row[] | undefined;
+    /** Without a Row Key, the row each replacement of an edit stands for. */
+    readonly stoodFor?: ReadonlyMap<Row, Row>;
+}
+
+/** No rows after the result. */
+const noRows: readonly never[] = Object.freeze([]);
 
 /** No columns: the Query of a source the grid has not bound yet. */
 const noColumns: readonly never[] = Object.freeze([]);

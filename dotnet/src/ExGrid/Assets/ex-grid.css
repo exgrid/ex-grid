@@ -324,7 +324,7 @@
     cursor: pointer;
     pointer-events: auto;
 }
-.ex-header-group-toggle::before {
+.ex-header-group-toggle::before, .ex-row-toggle::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -335,9 +335,27 @@
     -webkit-mask: var(--ex-header-group-collapsed-icon, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E")) center / contain no-repeat;
     mask: var(--ex-header-group-collapsed-icon, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E")) center / contain no-repeat;
 }
-.ex-header-group-toggle[aria-expanded="true"]::before {
+.ex-header-group-toggle[aria-expanded="true"]::before, .ex-row-toggle[aria-expanded="true"]::before {
     -webkit-mask-image: var(--ex-header-group-expanded-icon, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 6 8 10.5 12.5 6' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E"));
     mask-image: var(--ex-header-group-expanded-icon, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 6 8 10.5 12.5 6' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E"));
+}
+/* A row's toggle (ADR-0710): the Header Group's, in a cell, so one pair of icon tokens draws
+   both. Every cell of its column keeps the toggle's place in its padding, the width the core
+   charges the column for, and the button stands in it, floated so that text aligned to the
+   right still leaves it at the left. */
+.ex-cell.ex-row-toggle-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px)); }
+.ex-row-toggle {
+    position: relative;
+    float: left;
+    width: var(--ex-header-group-toggle-width, 20px);
+    height: var(--ex-row-height);
+    margin: 0 0 0 calc(-1 * var(--ex-header-group-toggle-width, 20px));
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    pointer-events: auto;
 }
 /* The Hidden Mark (ADR-0400 section 6): the corner a modified cell wears, in the group's top
    right corner, painted with the token of the Cell State the hidden columns hold, so a reader
@@ -994,7 +1012,7 @@
    Template's control — let the press through to the rows or the header, which hand it on as the
    cell or the column it landed on. Nothing else marks the grid. */
 .ex-pointed-at > .ex-scroller > .ex-spacer > :is(.ex-viewport, .ex-header) { cursor: cell; }
-.ex-pointed-at > .ex-scroller > .ex-spacer > :is(.ex-viewport, .ex-header, .ex-pinned-rows) :is(.ex-menu-button, .ex-resize-grip, .ex-mark, .ex-action, .ex-interactive, .ex-header-group-toggle, .ex-hidden-mark, .ex-reference-grip, .ex-selection-handle, .ex-selection-actions) { pointer-events: none; }
+.ex-pointed-at > .ex-scroller > .ex-spacer > :is(.ex-viewport, .ex-header, .ex-pinned-rows) :is(.ex-menu-button, .ex-resize-grip, .ex-mark, .ex-action, .ex-interactive, .ex-row-toggle, .ex-header-group-toggle, .ex-hidden-mark, .ex-reference-grip, .ex-selection-handle, .ex-selection-actions) { pointer-events: none; }
 .ex-reference-1 { color: var(--ex-reference-1, light-dark(#326ac7, color-mix(in srgb, #326ac7 67%, white))); }
 .ex-reference-2 { color: var(--ex-reference-2, light-dark(#c0353e, color-mix(in srgb, #c0353e 67%, white))); }
 .ex-reference-3 { color: var(--ex-reference-3, light-dark(#8157b7, color-mix(in srgb, #8157b7 67%, white))); }
@@ -1685,7 +1703,7 @@
     .ex-cell.ex-state-modified { outline: 1px solid Highlight; outline-offset: -2px; }
     /* A Header Group's toggle and its Hidden Mark keep their pictures (ADR-0400 section 7): the
        toggle's icon in ButtonText and the mark's shape in Highlight, so neither disappears. */
-    .ex-header-group-toggle::before { forced-color-adjust: none; background-color: ButtonText; }
+    .ex-header-group-toggle::before, .ex-row-toggle::before { forced-color-adjust: none; background-color: ButtonText; }
     /* A header's marks keep their pictures too, in the header's text colour: the funnel of a
        filtered column under either display (ADR-0501), and a compact header's arrows (ADR-0500). */
     .ex-header-cell[data-ex-filtered] > :is(.ex-menu-button, .ex-header-state)::after,
