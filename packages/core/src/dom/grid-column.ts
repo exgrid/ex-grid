@@ -50,6 +50,14 @@ export interface GridAction {
     readonly className?: string;
 }
 
+/** A row's toggle pressed, or Space typed in its cell (ADR-0710). */
+export interface GridRowToggled<Row> {
+    /** The row, as the Window holds it now (ADR-0142). */
+    readonly row: Row;
+    /** The state asked for: the opposite of the one shown when the input was taken. */
+    readonly open: boolean;
+}
+
 /** An action pressed (ADR-0020): by pointer on its button, or by Space on its cell. The grid reports it and
  * does nothing else, not even move the keyboard (ADR-0037, amended 2026-09-26): what it opens is the
  * Consumer's. */

@@ -76,6 +76,10 @@ public static class GridQueryEngine
         return new RowOrder<TRow>(sorts.Count == 0 ? [] : Levels(IndexColumns(columns), sorts));
     }
 
+    /// <summary>What a row holds in a column as the Sort and the Filter compare it, held to the declared type, or null for
+    /// a Blank: what a grouping gathers rows by (ADR-0710). A text still compares without regard to case.</summary>
+    internal static object? ComparedValue<TRow>(ColumnInfo<TRow> column, TRow row) => NormalizeCell(column, column.Value(row));
+
     /// <summary>The order of <see cref="OrderOf{TRow}"/>: a row's sort keys, extracted and
     /// normalised once, compared with another row's level by level.</summary>
     internal sealed class RowOrder<TRow>

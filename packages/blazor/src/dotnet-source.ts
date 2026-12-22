@@ -45,6 +45,12 @@ export interface WireState {
     /** The Pinned Rows the grid asked for that the rows sent do not hold, each at its place in the result, where .NET's
      * source has them (ADR-0600). */
     readonly pinned?: readonly { readonly at: number; readonly row: WireRow }[];
+    /** The groups that reach the rows sent, where .NET's source says so (`IGroupSpansSource`, ADR-0711), with the row of
+     * each that starts before them. */
+    readonly groupSpans?: {
+        readonly levels: number;
+        readonly spans: readonly { readonly at: number; readonly through: number; readonly row?: WireRow }[];
+    };
 }
 
 /** Row Marks' counts, as .NET's `RowMarkCounts` holds them. */
@@ -156,18 +162,30 @@ export class DotNetSource implements GridSource<BlazorRow> {
         // The rows past the slice are read in the same message as the slice, so each row is one object whichever it is in.
         const beyond = state.beyond ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- .NET sends none while no edit holds a key past the rows sent
         const pinned = state.pinned ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- .NET sends none where no Pinned Row lies past the rows sent
-        const read = this.#rows.readState([...state.window, ...beyond.map(held => held.row), ...pinned.map(held => held.row)], state.seq, this.#columns, clockOffset);
+        const groups = state.groupSpans;
+        const heads = groups === undefined ? [] : groups.spans.flatMap(({ at, row }) => (row === undefined ? [] : [{ at, row }]));
+        const read = this.#rows.readState([...state.window, ...[...beyond, ...pinned, ...heads].map(held => held.row)], state.seq, this.#columns, clockOffset);
         const past = (held: { readonly at: number }, i: number): { readonly position: number; readonly row: BlazorRow } => {
             const row = read[state.window.length + i];
             if (row === undefined) throw new Error('Internal: a row sent past the slice was not read.');
             return Object.freeze({ position: held.at, row });
         };
+        const headRows = new Map(heads.map((held, i) => [held.at, past(held, beyond.length + pinned.length + i)]));
         if (!Number.isInteger(state.asked) || state.asked > this.#queries) throw new Error(`Internal: .NET took in query ${String(state.asked)}, and the grid asked for ${this.#queries}.`);
         this.#requests = this.#requests.filter(request => request.asked > state.asked);
         this.#sent = Object.freeze({
             window: Object.freeze(read.slice(0, state.window.length)),
             ...(beyond.length === 0 ? {} : { beyond: Object.freeze(beyond.map((held, i) => past(held, i))) }),
             ...(pinned.length === 0 ? {} : { pinned: Object.freeze(pinned.map((held, i) => past(held, beyond.length + i))) }),
+            ...(groups === undefined ? {} : {
+                groupSpans: Object.freeze({
+                    levels: groups.levels,
+                    spans: Object.freeze(groups.spans.map(({ at, through }) => {
+                        const head = headRows.get(at);
+                        return Object.freeze({ position: at, through, ...(head === undefined ? {} : { row: head.row }) });
+                    })),
+                }),
+            }),
             windowStart: state.windowStart,
             totalCount: state.totalCount === null ? undefined : state.totalCount,
             loading: state.loading,

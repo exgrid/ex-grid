@@ -1,0 +1,33 @@
+@using ExGrid.Rows
+@* Three hundred positions gathered by desk and instrument. The source makes the groups and holds which are open; the grid
+   draws the toggle and says when it is pressed (ADR-0710). *@
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ToolBarContent>
+        <MudSwitch T="bool" Value="_byInstrument" ValueChanged="GroupByInstrument" Color="Color.Primary" Label="Group by instrument within a desk" />
+        <MudSpacer />
+        <MudButton Size="Size.Small" OnClick="() => _groups.OpenLevels(2)">Open all</MudButton>
+        <MudButton Size="Size.Small" OnClick="() => _groups.OpenLevels(1)">Open desks</MudButton>
+        <MudButton Size="Size.Small" OnClick="() => _groups.OpenLevels(0)">Close all</MudButton>
+    </ToolBarContent>
+    <ChildContent>
+        <ExGrid TRow="GroupedLine" Source="_source" Columns="GroupedLine.Columns" RowKind="GroupedLine.KindOf" Chrome="_chrome"
+                RowToggleColumn="Group" RowOpen="_groups.IsOpen" OnRowToggled="t => _groups.SetOpen(t.Row, t.Open)"
+                PinnedTrailingRowCount="1" ViewportHeight="400" ViewportWidth="ViewportSize.Stretch" />
+    </ChildContent>
+</MudExGridPaper>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+
+    private readonly InMemoryGridSource<GroupedLine> _source = GroupedLine.Source();
+    private RowGroups<GroupedLine> _groups = default!;
+    private bool _byInstrument = true;
+
+    protected override void OnInitialized() => _groups = _source.Groups!;
+
+    private void GroupByInstrument(bool byInstrument)
+    {
+        _byInstrument = byInstrument;
+        _groups.SetBy(byInstrument ? GroupedLine.ByInstrument : GroupedLine.ByDesk);
+    }
+}

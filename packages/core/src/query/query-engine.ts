@@ -78,6 +78,16 @@ export function filterPredicate<Row>(columns: readonly QueryColumn<Row>[], filte
     return row => matches(row, prepared);
 }
 
+/** What a row holds in a column, as a text that is the same for two rows exactly when a Sort and a Filter call their
+ * values equal (ADR-0023), or `null` for a Blank: what a grouping gathers rows by (ADR-0710). Held to the column's
+ * declared type, as every cell the engine reads is. */
+export function valueIdentity<Row>(column: QueryColumn<Row>): (row: Row) => string | null {
+    return row => {
+        const key = keyOf(column, column.value(row), false);
+        return key === null ? null : identity(column.type, key);
+    };
+}
+
 /** A row's sort keys, one per level of a Sort, read and held to their columns' types once. */
 export type SortKeys = readonly Key[];
 

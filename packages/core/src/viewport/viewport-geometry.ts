@@ -1,4 +1,5 @@
 import { clamp, finite, finitePositive, wholeAtLeast } from './checks';
+import type { GroupSpanIndex } from './group-spans';
 import { rowRange, type RowRange } from './row-range';
 
 /**
@@ -66,7 +67,11 @@ export class ViewportGeometry {
     /** Whether the Pinned Rows asked for are suspended because the room between their bands would be less than
      * one row, so every row scrolls together (ADR-0600, as ADR-0045 suspends Pinned Columns). */
     readonly isPinningSuspended: boolean;
+    /** The most group rows held under the header at once (ADR-0711): the levels the source says, while they take no more
+     * than half the room between the bands of Pinned Rows, and the outermost of them that do otherwise. */
+    readonly heldGroupRowLimit: number;
 
+    readonly #groupSpans: GroupSpanIndex | undefined;
     readonly #scrollReachPx: number;
 
     /**
@@ -79,7 +84,7 @@ export class ViewportGeometry {
      */
     constructor({
         rowHeightPx, viewportHeightPx, totalRowCount, scrollRoomPx = Number.POSITIVE_INFINITY, headerBandPx = 0,
-        leadingPinnedCount = 0, trailingPinnedCount = 0,
+        leadingPinnedCount = 0, trailingPinnedCount = 0, groupSpans,
     }: {
         readonly rowHeightPx: number;
         readonly viewportHeightPx: number;
@@ -88,6 +93,7 @@ export class ViewportGeometry {
         readonly headerBandPx?: number;
         readonly leadingPinnedCount?: number;
         readonly trailingPinnedCount?: number;
+        readonly groupSpans?: GroupSpanIndex | undefined;
     }) {
         finitePositive(rowHeightPx, 'rowHeightPx', 'RowHeight is a finite, positive number of pixels (ADR-0013).');
         finitePositive(viewportHeightPx, 'viewportHeightPx', 'ViewportHeight is a finite, positive number of pixels (ADR-0013).');
@@ -127,6 +133,9 @@ export class ViewportGeometry {
             && viewportHeightPx - ((leading + trailing) * rowHeightPx) < rowHeightPx;
         this.leadingPinnedCount = this.isPinningSuspended ? 0 : leading;
         this.trailingPinnedCount = this.isPinningSuspended ? 0 : trailing;
+        this.#groupSpans = groupSpans;
+        this.heldGroupRowLimit = groupSpans === undefined ? 0 : Math.min(groupSpans.levels,
+            Math.max(0, Math.floor((viewportHeightPx - ((this.leadingPinnedCount + this.trailingPinnedCount) * rowHeightPx)) / (2 * rowHeightPx))));
         if (contentHeightPx <= scrollRoomPx) {
             this.scrollHeightPx = contentHeightPx;
             this.compression = 1;
@@ -191,9 +200,38 @@ export class ViewportGeometry {
         return rowIndex < this.leadingPinnedCount || (rowIndex >= this.firstTrailingRow && rowIndex < this.totalRowCount);
     }
 
-    /** How many whole rows the room between the two bands holds: what PageUp and PageDown move by (ADR-0012). */
+    /** How many whole rows the room between the two bands holds: what PageUp and PageDown move by (ADR-0012). The rows
+     * group rows can cover are not counted, whether or not they do now, so a page never passes over a row unseen and its
+     * length does not depend on where it starts (ADR-0711). */
     get scrollingRowsShown(): number {
-        return Math.floor((this.viewportHeightPx - this.leadingBandPx - this.trailingBandPx) / this.rowHeightPx);
+        return Math.floor((this.viewportHeightPx - this.leadingBandPx - this.trailingBandPx) / this.rowHeightPx) - this.heldGroupRowLimit;
+    }
+
+    /**
+     * The group rows held under the header at a scroll offset, outermost first (ADR-0711): in each place down from the
+     * top of the scrolling rows, the row of the group, at that depth, that the row scrolled to that place stands in,
+     * where it has itself scrolled past the place. Whole rows in fixed places, from the offset alone.
+     */
+    heldGroupRowsAt(scrollTopPx: number): readonly number[] {
+        const spans = this.#groupSpans;
+        if (spans === undefined || this.totalRowCount === 0) return [];
+        const top = this.contentOffsetAt(clamp(scrollTopPx, 0, this.maxScrollTopPx)) + this.leadingBandPx;
+        const held: number[] = [];
+        while (held.length < this.heldGroupRowLimit) {
+            const y = top + (held.length * this.rowHeightPx);
+            const row = Math.floor(y / this.rowHeightPx);
+            if (row >= this.firstTrailingRow) break;
+            const over = spans.over(row).filter(position => position >= this.leadingPinnedCount)[held.length];
+            if (over === undefined || over * this.rowHeightPx >= y) break;
+            held.push(over);
+        }
+        return held;
+    }
+
+    /** The height kept clear, above a row scrolled to, for the group rows it stands under (ADR-0711). */
+    groupRowsClearancePx(rowIndex: number): number {
+        const spans = this.#groupSpans;
+        return spans === undefined || this.isPinnedRow(rowIndex) ? 0 : Math.min(this.heldGroupRowLimit, spans.countAbove(rowIndex, this.leadingPinnedCount)) * this.rowHeightPx;
     }
 
     /** The scroll offset from which the content offset is at its end: the maximum less
@@ -278,6 +316,8 @@ export class ViewportGeometry {
         if (this.trailingPinnedCount > 0 && rowIndex >= this.firstTrailingRow && rowIndex < this.totalRowCount) {
             return this.trailingBandTopPx + ((rowIndex - this.firstTrailingRow) * this.rowHeightPx);
         }
+        const place = this.heldGroupRowsAt(scrollTopPx).indexOf(rowIndex);
+        if (place !== -1) return this.leadingBandPx + (place * this.rowHeightPx);
         return (rowIndex * this.rowHeightPx) - this.contentOffsetAt(scrollTopPx);
     }
 
@@ -293,7 +333,8 @@ export class ViewportGeometry {
      * one axis as the template for the other.
      *
      * Pinned Rows cover the Viewport's top and bottom edges as a Pinned Column covers its left (ADR-0600): a row
-     * is revealed clear of both bands, and a Pinned Row, held in view already, moves nothing.
+     * is revealed clear of both bands, and a Pinned Row, held in view already, moves nothing. The group rows held
+     * under the header are cleared likewise, by as many as the row stands under (ADR-0711).
      */
     scrollTopToReveal(rowIndex: number, currentScrollTopPx: number): number {
         wholeAtLeast(rowIndex, 0, 'rowIndex');
@@ -304,8 +345,8 @@ export class ViewportGeometry {
 
         const maxScrollTopPx = this.maxScrollTopPx;
         const current = clamp(currentScrollTopPx, 0, maxScrollTopPx);
-        if (this.isPinnedRow(rowIndex)) return current;
-        const alignTop = (rowIndex * this.rowHeightPx) - this.leadingBandPx;
+        if (this.isPinnedRow(rowIndex) || this.heldGroupRowsAt(current).includes(rowIndex)) return current;
+        const alignTop = (rowIndex * this.rowHeightPx) - this.leadingBandPx - this.groupRowsClearancePx(rowIndex);
         const alignBottom = (rowIndex * this.rowHeightPx) + this.rowHeightPx - (this.viewportHeightPx - this.trailingBandPx);
         if (!this.isCompressed) {
             // A Viewport shorter than one row cannot show a row whole; top-aligning shows where the value
@@ -353,9 +394,12 @@ export class ViewportGeometry {
      * Which row a pixel of the readable area belongs to, `readableYPx` down from the top of the rows (under the
      * header), at a scroll offset; `undefined` when there are no rows. A Pinned Row covers the band it stands in,
      * so the pixels there belong to it and not to the row scrolled beneath (ADR-0600), as a Pinned Column's do
-     * (ADR-0004). A position outside the readable area is clamped, as `rowAt` clamps one outside the content.
+     * (ADR-0004), and so do those of a group row held under the header (ADR-0711). A drag that began on the row
+     * `draggedFrom` reads past the group rows held, its own row excepted: the first row under them, so that it extends
+     * row by row as the rows scroll and never leaps to where a group starts. A position outside the readable area is
+     * clamped, as `rowAt` clamps one outside the content.
      */
-    rowAtReadable(readableYPx: number, scrollTopPx: number): number | undefined {
+    rowAtReadable(readableYPx: number, scrollTopPx: number, draggedFrom?: number): number | undefined {
         finite(readableYPx, 'readableYPx', 'A pointer position is a finite number of pixels.');
         finite(scrollTopPx, 'scrollTopPx', 'A scroll offset is a finite number of pixels.');
         if (this.totalRowCount === 0) return undefined;
@@ -370,6 +414,12 @@ export class ViewportGeometry {
             const index = Math.floor((readableYPx - trailingTop) / h);
             if (index < this.trailingPinnedCount) return this.firstTrailingRow + index;
             return trailingTop < this.firstTrailingRow * h ? this.totalRowCount - 1 : undefined;
+        }
+        const held = this.heldGroupRowsAt(scrollTopPx);
+        if (readableYPx < this.leadingBandPx + (held.length * h)) {
+            const over = held[Math.max(0, Math.floor((readableYPx - this.leadingBandPx) / h))];
+            if (over !== undefined && (draggedFrom === undefined || draggedFrom === over)) return over;
+            if (over !== undefined) return this.rowAt(this.contentOffsetAt(scrollTopPx) + this.leadingBandPx + (held.length * h));
         }
         // No row scrolls between the bands of a result they hold whole.
         if (this.leadingPinnedCount + this.trailingPinnedCount > 0 && this.leadingPinnedCount >= this.firstTrailingRow) return undefined;
