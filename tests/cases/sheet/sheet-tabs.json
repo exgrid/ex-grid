@@ -1,0 +1,105 @@
+{
+  "about": "A Sheet's tab colour and whether it is hidden (ADR-0735): Hide and Unhide on a tab, which Sheet is shown, the refusals, the Sheet and Workbook Documents of version 14.",
+  "kind": "sheet",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0735 §1, §3 (SH-105): a hidden Sheet keeps its cells and the Formulas that read it; the shown Sheet moves to the next one shown",
+      "sheets": ["One", "Two", "Three"],
+      "steps": [
+        {"do": {"enter": {"A1": "5"}}, "on": "Two"},
+        {"do": {"enter": {"A1": "=Two!A1*2"}}, "on": "One"},
+        {"show": "Two"},
+        {"hideSheet": true, "on": "Two", "expect": {"switched": true, "hiddenSheets": ["Two"], "shown": "Three", "sheets": ["One", "Two", "Three"]}},
+        {"hideSheet": true, "on": "Two", "expect": {"switched": false}},
+        {"do": {"enter": {"A1": "7"}}, "on": "Two"},
+        {"read": true, "on": "One", "expect": {"values": {"A1": 14}}},
+        {"hideSheet": false, "on": "Two", "expect": {"switched": true, "hiddenSheets": [], "shown": "Three"}},
+        {"hideSheet": false, "on": "Two", "expect": {"switched": false}}
+      ]
+    },
+    {
+      "name": "ADR-0735 §3 (SH-105): the last Sheet hidden passes the shown Sheet to the one before it",
+      "sheets": ["One", "Two", "Three"],
+      "steps": [
+        {"show": "Three"},
+        {"hideSheet": true, "on": "Three", "expect": {"shown": "Two"}},
+        {"hideSheet": true, "on": "Two", "expect": {"shown": "One", "hiddenSheets": ["Two", "Three"]}}
+      ]
+    },
+    {
+      "name": "ADR-0735 §3 (SH-105): the only Sheet shown is not hidden, and not deleted; a hidden Sheet is not shown",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"hideSheet": true, "on": "Two"},
+        {"hideSheet": true, "on": "One", "expect": {"throws": {"refusal": "refused", "reason": "lastSheet"}, "hiddenSheets": ["Two"], "shown": "One"}},
+        {"do": {"deleteSheet": true}, "on": "One", "expect": {"throws": {"refusal": "refused", "reason": "lastSheet"}, "sheets": ["One", "Two"]}},
+        {"show": "Two", "expect": {"throws": {"refusal": "argument"}, "shown": "One"}},
+        {"do": {"deleteSheet": true}, "on": "Two", "expect": {"sheets": ["One"], "shown": "One"}},
+        {"undo": "last", "expect": {"sheets": ["One", "Two"], "hiddenSheets": ["Two"], "shown": "One"}}
+      ]
+    },
+    {
+      "name": "ADR-0735 §3 (SH-105): undoing the insertion of the only Sheet shown shows the Sheet that takes its place",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"do": {"insertSheet": {}}, "on": "Two", "expect": {"stepSheet": "Sheet3", "sheets": ["One", "Two", "Sheet3"]}},
+        {"show": "Sheet3"},
+        {"hideSheet": true, "on": "One"},
+        {"hideSheet": true, "on": "Two", "expect": {"hiddenSheets": ["One", "Two"], "shown": "Sheet3"}},
+        {"undo": "last", "expect": {"sheets": ["One", "Two"], "hiddenSheets": ["One"], "shown": "Two"}}
+      ]
+    },
+    {
+      "name": "ADR-0735 §4 (SH-105): a copy of a hidden Sheet is shown, and keeps the tab colour",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"tabColour": "#c00000", "on": "Two"},
+        {"hideSheet": true, "on": "Two"},
+        {"do": {"copySheet": true}, "on": "Two", "expect": {"stepSheet": "Two (2)", "hiddenSheets": ["Two"], "tabColours": {"Two (2)": "#C00000"}}}
+      ]
+    },
+    {
+      "name": "ADR-0735 §1 (SH-105): a tab colour is #RRGGBB, kept in capitals; anything else is refused; null takes it away",
+      "steps": [
+        {"tabColour": "#00b050", "expect": {"switched": true, "tabColours": {"Sheet1": "#00B050"}}},
+        {"tabColour": "#00B050", "expect": {"switched": false}},
+        {"tabColour": "red", "expect": {"throws": {"refusal": "argument"}, "tabColours": {"Sheet1": "#00B050"}}},
+        {"tabColour": "#00B05", "expect": {"throws": {"refusal": "argument"}}},
+        {"tabColour": "#00B05080", "expect": {"throws": {"refusal": "argument"}}},
+        {"tabColour": null, "expect": {"switched": true, "tabColours": {"Sheet1": null}}},
+        {"tabColour": null, "expect": {"switched": false}}
+      ]
+    },
+    {
+      "name": "ADR-0735 §1, §2 (SH-105): colouring a tab and hiding a Sheet are no steps; the undo stack is kept",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"do": {"enter": {"A1": "1"}}, "on": "One"},
+        {"tabColour": "#FFC000", "on": "One"},
+        {"hideSheet": true, "on": "Two"},
+        {"undo": "last", "on": "One", "expect": {"values": {"A1": null}, "tabColours": {"One": "#FFC000"}, "hiddenSheets": ["Two"]}}
+      ]
+    },
+    {
+      "name": "ADR-0735 §1 (SH-105): the Sheet Document of version 14 records the tab colour and the hiding, and a Sheet opened alone is shown",
+      "steps": [
+        {"tabColour": "#4472C4", "expect": {"documentJson": "{\"version\":14,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tabColour\":\"#4472C4\",\"cells\":[]}"}},
+        {"reopen": {"sheetJson": "{\"version\":14,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tabColour\":\"#4472C4\",\"sheetHidden\":true,\"cells\":[]}"}, "expect": {"tabColours": {"Sheet1": "#4472C4"}, "hiddenSheets": [], "shown": "Sheet1"}},
+        {"reopen": {"sheetJson": "{\"version\":13,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tabColour\":\"#4472C4\",\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":14,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tabColour\":\"#4472c4\",\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":14,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"sheetHidden\":1,\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}}
+      ]
+    },
+    {
+      "name": "ADR-0735 §1 (SH-105): the Workbook Document records each Sheet's colour and hiding, opens them so, and refuses a hidden Sheet shown",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"tabColour": "#7030A0", "on": "Two"},
+        {"hideSheet": true, "on": "Two", "expect": {"workbookJson": "{\"workbookVersion\":1,\"culture\":\"en-US\",\"shown\":\"One\",\"sheets\":[{\"name\":\"One\",\"cells\":[]},{\"name\":\"Two\",\"tabColour\":\"#7030A0\",\"sheetHidden\":true,\"cells\":[]}]}"}},
+        {"reopen": "json", "expect": {"hiddenSheets": ["Two"], "tabColours": {"Two": "#7030A0", "One": null}, "shown": "One"}},
+        {"reopen": {"workbookJson": "{\"workbookVersion\":1,\"culture\":\"en-US\",\"shown\":\"Two\",\"sheets\":[{\"name\":\"One\",\"cells\":[]},{\"name\":\"Two\",\"sheetHidden\":true,\"cells\":[]}]}"}, "expect": {"throws": {"refusal": "document"}}}
+      ]
+    }
+  ]
+}

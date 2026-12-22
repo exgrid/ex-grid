@@ -15,7 +15,7 @@ namespace ExSheet.Engine;
 /// <remarks>
 /// The document is a format with a version. A reader meeting a version it does not know refuses
 /// the document rather than guess at it (ADR-0048); so does a reader meeting anything it does not
-/// understand. This engine writes version 13 and reads versions 1 to 13: version 1 recorded no
+/// understand. This engine writes version 14 and reads versions 1 to 14: version 1 recorded no
 /// name and no Linked Table, and a Sheet opened from one is named <see cref="Sheet.DefaultName"/>
 /// and declares none; versions 1 and 2 recorded formats on cells only, where General meant the
 /// cell set nothing; versions 1 to 3 recorded no column width, and every column of a Sheet
@@ -31,12 +31,13 @@ namespace ExSheet.Engine;
 /// with every cell Locked as nothing records otherwise (ADR-0650); versions 1 to 10 recorded no Frozen
 /// Panes, and a Sheet opened from one has none frozen (ADR-0730); versions 1 to 11 recorded no hidden
 /// row or column, and a Sheet opened from one hides none (ADR-0731); versions 1 to 12 recorded no
-/// AutoFilter, and a Sheet opened from one has none (ADR-0733).
+/// AutoFilter, and a Sheet opened from one has none (ADR-0733); versions 1 to 13 recorded no tab colour
+/// and no hidden Sheet, and a Sheet opened from one has no colour and is not hidden (ADR-0735).
 /// </remarks>
 public sealed class SheetDocument
 {
     /// <summary>The version this engine writes.</summary>
-    public const int CurrentVersion = 13;
+    public const int CurrentVersion = 14;
 
     /// <summary>The oldest version this engine reads.</summary>
     public const int OldestReadableVersion = 1;
@@ -210,6 +211,21 @@ public sealed class SheetDocument
             ? $"The filtered rows run outside the rows the AutoFilter over {filter.Range} filters."
             : null;
 
+    /// <summary>The colour of the Sheet's tab (ADR-0735), <c>#RRGGBB</c> in upper case: <see langword="null"/> for none, and for a document read from versions 1 to 13.</summary>
+    /// <exception cref="ArgumentException">Set to anything but <c>#RRGGBB</c> in upper case.</exception>
+    public string? TabColour
+    {
+        get;
+        init => field = value is null || IsTabColour(value) ? value : throw new ArgumentException($"'{value}' is not a tab colour: give #RRGGBB, in upper case.", nameof(value));
+    }
+
+    /// <summary>Whether the Sheet is hidden, its tab not drawn (ADR-0735): <see langword="false"/> for a document read from versions 1 to 13.</summary>
+    public bool IsHidden { get; init; }
+
+    /// <summary>Whether <paramref name="text"/> is a tab colour as a document records one: <c>#RRGGBB</c>, in upper case (ADR-0735).</summary>
+    internal static bool IsTabColour(string text) =>
+        text.Length == 7 && text[0] == '#' && text.AsSpan(1).IndexOfAnyExcept("0123456789ABCDEF") < 0;
+
     /// <summary>How many leading columns are frozen (ADR-0730): 0 for none, and for a document read from versions 1 to 10.</summary>
     /// <exception cref="ArgumentOutOfRangeException">Set to a count a Sheet cannot freeze: below 0, or 16,384 or more.</exception>
     public int FrozenColumns
@@ -229,6 +245,7 @@ public sealed class SheetDocument
         {
             Columns = Columns, Rows = Rows, ColumnWidths = ColumnWidths, IsProtected = IsProtected, FrozenRows = FrozenRows, FrozenColumns = FrozenColumns,
             HiddenRows = HiddenRows, HiddenColumns = HiddenColumns, AutoFilter = AutoFilter, FilteredRows = FilteredRows,
+            TabColour = TabColour, IsHidden = IsHidden,
         };
 
     /// <summary>Writes the document as JSON.</summary>
@@ -300,6 +317,9 @@ public sealed class SheetDocument
             json.WriteEndObject();
         }
         if (AutoFilter is { } filter) WriteAutoFilter(json, filter, FilteredRows);
+        // Written only where the tab has a colour, and where the Sheet is hidden (version 14; ADR-0735).
+        if (TabColour is { } colour) json.WriteString("tabColour", colour);
+        if (IsHidden) json.WriteBoolean("sheetHidden", true);
         WriteAxis(json, "columns", Columns, run => CellAddress.ColumnName(run.First) + ":" + CellAddress.ColumnName(run.Last));
         WriteAxis(json, "rows", Rows, run => (run.First + 1).ToString(CultureInfo.InvariantCulture) + ":" + (run.Last + 1).ToString(CultureInfo.InvariantCulture));
         if (ColumnWidths.Count > 0)
@@ -477,6 +497,8 @@ public sealed class SheetDocument
         var frozen = (Rows: 0, Columns: 0);
         var hidden = (Rows: HiddenPositions.None, Columns: HiddenPositions.None);
         (SheetAutoFilter Filter, HiddenPositions Filtered)? autoFilter = null;
+        string? tabColour = null;
+        var isHidden = false;
         foreach (var property in root.EnumerateObject())
         {
             switch (property.Name)
@@ -506,6 +528,19 @@ public sealed class SheetDocument
                     break;
                 case "autoFilter" when number >= 13:
                     autoFilter = ReadAutoFilter(property.Value);
+                    break;
+                case "tabColour" when number >= 14:
+                    tabColour = property.Value.ValueKind == JsonValueKind.String && IsTabColour(property.Value.GetString()!)
+                        ? property.Value.GetString()
+                        : throw new SheetDocumentException($"'{property.Value.GetRawText()}' is not a tab colour, #RRGGBB.");
+                    break;
+                case "sheetHidden" when number >= 14:
+                    isHidden = property.Value.ValueKind switch
+                    {
+                        JsonValueKind.True => true,
+                        JsonValueKind.False => false,
+                        _ => throw new SheetDocumentException($"'{property.Value.GetRawText()}' does not say whether the Sheet is hidden."),
+                    };
                     break;
                 case "frozen" when number >= 11:
                     frozen = ReadFrozen(property.Value);
@@ -544,6 +579,7 @@ public sealed class SheetDocument
             Columns = columns, Rows = rows, ColumnWidths = widths, IsProtected = isProtected, FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns,
             HiddenRows = Checked(hidden.Rows, Sheet.RowCount, "rows"), HiddenColumns = Checked(hidden.Columns, Sheet.ColumnCount, "columns"),
             AutoFilter = autoFilter?.Filter, FilteredRows = autoFilter is { } read ? read.Filtered : HiddenPositions.None,
+            TabColour = tabColour, IsHidden = isHidden,
         };
     }
 

@@ -79,6 +79,8 @@ public sealed partial class Sheet
         // Declared before any Formula is computed: a reader shows #GETTING_DATA, never #NAME? (ADR-0049).
         foreach (var table in document.LinkedTables) sheet.Declare(table.Name, table.Columns, table.KeyColumns);
         sheet.OpenFormats(document);
+        // Its Workbook's only Sheet is the one shown, though the document says it was hidden among others (ADR-0735 section 1).
+        sheet.SetSheetHidden(false);
         sheet.OpenEntries(document);
         sheet.Workbook.Opened();
         return sheet;
@@ -88,6 +90,7 @@ public sealed partial class Sheet
     internal void OpenFormats(SheetDocument document)
     {
         IsProtected = document.IsProtected;
+        (TabColour, IsHidden) = (document.TabColour, document.IsHidden);
         (FrozenRows, FrozenColumns) = (document.FrozenRows, document.FrozenColumns);
         (HiddenRows, HiddenColumns) = (document.HiddenRows, document.HiddenColumns);
         (AutoFilter, FilteredRows) = (document.AutoFilter, document.FilteredRows);
@@ -152,6 +155,8 @@ public sealed partial class Sheet
             HiddenColumns = HiddenColumns,
             AutoFilter = AutoFilter,
             FilteredRows = FilteredRows,
+            TabColour = TabColour,
+            IsHidden = IsHidden,
             Columns = Runs(_columnFormats),
             Rows = Runs(_rowFormats),
             ColumnWidths = WidthRuns(),

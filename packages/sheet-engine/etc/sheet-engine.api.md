@@ -744,6 +744,7 @@ export class Sheet {
     insertColumns(column: number, count?: number): SheetChange;
     // @internal
     insertRows(row: number, count?: number): SheetChange;
+    get isHidden(): boolean;
     // @internal
     isLocal(reference: Reference): boolean;
     get isProtected(): boolean;
@@ -845,6 +846,10 @@ export class Sheet {
     setNumberFormatOf(addresses: Iterable<CellAddress>, format: NumberFormat | undefined): SheetChange;
     // @internal
     setProtected(on: boolean): boolean;
+    // @internal
+    setSheetHidden(hidden: boolean): boolean;
+    // @internal
+    setTabColour(colour: string | undefined): boolean;
     // Warning: (ae-forgotten-export) The symbol "AddressedState" needs to be exported by the entry point index.d.ts
     //
     // @internal
@@ -860,6 +865,7 @@ export class Sheet {
     spilledFrom(address: CellAddress): CellAddress | undefined;
     // @internal
     get subtotalReaders(): SheetCell[];
+    get tabColour(): string | undefined;
     // Warning: (ae-forgotten-export) The symbol "Operand" needs to be exported by the entry point index.d.ts
     //
     // @internal
@@ -984,13 +990,14 @@ export class SheetDocument {
     readonly columns: readonly SheetDocumentAxisFormat[];
     readonly columnWidths: readonly SheetDocumentColumnWidth[];
     readonly culture: string;
-    static readonly currentVersion = 13;
+    static readonly currentVersion = 14;
     readonly filteredRows: HiddenPositions;
     static fromJson(text: string): SheetDocument;
     readonly frozenColumns: number;
     readonly frozenRows: number;
     readonly hiddenColumns: HiddenPositions;
     readonly hiddenRows: HiddenPositions;
+    readonly isHidden: boolean;
     readonly isProtected: boolean;
     readonly linkedTables: readonly SheetDocumentTable[];
     readonly name: string;
@@ -1005,6 +1012,7 @@ export class SheetDocument {
     // @internal
     static resolveCulture(name: string): Culture;
     readonly rows: readonly SheetDocumentAxisFormat[];
+    readonly tabColour: string | undefined;
     toJson(): string;
     get version(): number;
     // @internal
@@ -1072,8 +1080,10 @@ export interface SheetDocumentLayout {
     readonly frozenRows?: number;
     readonly hiddenColumns?: HiddenPositions;
     readonly hiddenRows?: HiddenPositions;
+    readonly isHidden?: boolean;
     readonly isProtected?: boolean;
     readonly rows?: readonly SheetDocumentAxisFormat[];
+    readonly tabColour?: string | undefined;
 }
 
 // @public
@@ -1265,6 +1275,7 @@ export class Workbook {
     get hasVolatileFormulas(): boolean;
     hideColumns(sheet: string, start: number, count: number): WorkbookChange;
     hideRows(sheet: string, start: number, count: number): WorkbookChange;
+    hideSheet(sheet: string): boolean;
     // @internal
     indexOf(sheet: Sheet): number;
     // @internal
@@ -1307,12 +1318,14 @@ export class Workbook {
     get seed(): bigint | undefined;
     setAutoFilter(sheet: string, range: CellRange | undefined): WorkbookChange;
     setSeed(seed: bigint | undefined, changes?: number): WorkbookChange;
+    setTabColour(sheet: string, colour: string | undefined): boolean;
     setToday(today: SheetDay | undefined): WorkbookChange;
     // @internal
     sheetName(number: number): string;
     get sheets(): readonly Sheet[];
     get shown(): Sheet;
     set shown(sheet: Sheet);
+    showSheet(sheet: string): boolean;
     get size(): SheetSize;
     // @internal
     span(first: string, last: string): Sheet[] | undefined;

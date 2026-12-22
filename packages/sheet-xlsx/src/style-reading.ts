@@ -46,6 +46,17 @@ export class StyleReading {
         this.#workbookFont = elementAt(styles.fonts, 0);
     }
 
+    /**
+     * A tab's colour as a Sheet Document records it, `#RRGGBB`, resolved with the file's theme and palette (ADR-0735 §1),
+     * and whether it names the theme; `undefined` for one that resolves to no colour (`auto`, or a slot or index the file
+     * does not have).
+     */
+    tabColour(color: XlsxColor): { readonly colour: string; readonly namesTheme: boolean } | undefined {
+        const argb = this.#theme.resolve(color, this.#styles.indexedColors);
+        if (argb === undefined) return undefined;
+        return { colour: `#${(argb & 0xFFFFFF).toString(16).toUpperCase().padStart(6, '0')}`, namesTheme: color.kind === 'theme' };
+    }
+
     /** The cell format at `index` of the styles' cell formats, read once. */
     at(index: number): ReadFormat {
         let format = this.#read.get(index);

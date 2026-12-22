@@ -1,4 +1,4 @@
-import type { XlsxElement } from '@ex-grid/data-xlsx';
+import { automaticColor, indexedColor, rgbColor, themeColor, type XlsxColor, type XlsxElement } from '@ex-grid/data-xlsx';
 import { CellAddress, columnCount, rowCount } from '@ex-grid/sheet-engine';
 import { parseDouble } from './invariant';
 import type { NotCarriedKind } from './open-report';
@@ -24,6 +24,37 @@ const lockedByDefault = [
 
 /** What a protected sheet allows unless its `sheetProtection` writes the attribute as true: selecting its cells. */
 const allowedByDefault = ['selectLockedCells', 'selectUnlockedCells'];
+
+/**
+ * The colour a worksheet's tab wears (`<sheetPr><tabColor>`; ADR-0735 §1), as the file writes it, or `undefined` for none:
+ * `rgb`, `theme` or `indexed` with its `tint`, and `automatic` for `auto` or a colour the file writes in no form it has.
+ * The reader resolves it with the file's theme and palette.
+ */
+export function tabColourOf(elements: readonly XlsxElement[]): XlsxColor | undefined {
+    const tab = elements.find(e => e.name === 'sheetPr')?.children.find(c => c.name === 'tabColor');
+    if (tab === undefined) return undefined;
+    const attribute = (name: string): string | undefined => tab.attributes.get(name);
+    const tintText = attribute('tint');
+    const tint = tintText === undefined ? 0 : parseDouble(tintText);
+    // A tint the file writes as no number leaves the colour unread, said as one it cannot show.
+    if (tint === undefined || tint < -1 || tint > 1 || isTrue(attribute('auto'))) return automaticColor;
+    const rgb = attribute('rgb');
+    if (rgb !== undefined) {
+        const value = /^[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?$/u.test(rgb) ? Number.parseInt(rgb, 16) : undefined;
+        if (value === undefined) return automaticColor;
+        return rgbColor(rgb.length === 6 ? (0xFF000000 | value) >>> 0 : value, tint);
+    }
+    const theme = colourIndex(attribute('theme'));
+    if (theme !== undefined) return themeColor(theme, tint);
+    const indexed = colourIndex(attribute('indexed'));
+    if (indexed !== undefined) return indexedColor(indexed, tint);
+    return automaticColor;
+}
+
+/** A theme slot or palette index as a file writes one: up to four digits. */
+function colourIndex(text: string | undefined): number | undefined {
+    return text !== undefined && /^[0-9]{1,4}$/u.test(text) ? Number(text) : undefined;
+}
 
 /** Whether the worksheet's elements say the sheet is protected (`<sheetProtection sheet="1">`; ADR-0650). */
 export function protectsSheet(elements: readonly XlsxElement[]): boolean {
@@ -102,7 +133,6 @@ export function elementNotCarried(element: XlsxElement): ElementNotCarried[] {
             if (element.children.some(viewSetsAnything)) add('view');
             break;
         case 'sheetPr':
-            if (element.children.some(c => c.name === 'tabColor')) add('sheetProperties');
             if (element.children.some(c => c.name === 'pageSetUpPr' && isTrue(c.attributes.get('fitToPage')))) add('printSettings');
             break;
         case 'pageMargins':

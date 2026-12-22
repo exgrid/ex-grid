@@ -53,7 +53,7 @@ export class WorkbookDocument {
      * A Workbook Document built from its Sheets, as a reader of another format builds one (ADR-0330 §3): `sheets` in the
      * order their tabs stand, the one named `shown` shown, under `culture`, declaring no Linked Table. Throws a
      * RangeError when there is no Sheet, two share a name, a Sheet records another culture or declares a Linked Table,
-     * or no Sheet is named `shown`. Nothing is guessed.
+     * or no Sheet is named `shown`, or the one named is hidden (ADR-0735). Nothing is guessed.
      */
     static of(culture: Culture, shown: string, sheets: Iterable<SheetDocument>): WorkbookDocument {
         const list: SheetDocument[] = [];
@@ -70,6 +70,8 @@ export class WorkbookDocument {
         if (list.length === 0) throw new RangeError('A Workbook holds at least one Sheet.');
         const shownSheet = list.find(s => equalsIgnoreCase(s.name, shown));
         if (shownSheet === undefined) throw new RangeError(`The Sheet shown, '${shown}', is not one of the Sheets.`);
+        // A Workbook shows one Sheet, never a hidden one (ADR-0735).
+        if (shownSheet.isHidden) throw new RangeError(`The Sheet shown, '${shownSheet.name}', is hidden; a Workbook shows a Sheet that is not.`);
         return new WorkbookDocument(culture.name, shownSheet.name, [], list);
     }
 
@@ -163,6 +165,7 @@ export class WorkbookDocument {
         const wanted = shown;
         const shownSheet = sheets.find(s => equalsIgnoreCase(s.name, wanted));
         if (shownSheet === undefined) throw new SheetDocumentError(`The Sheet shown, '${shown}', is not a Sheet of the Workbook Document.`);
+        if (shownSheet.isHidden) throw new SheetDocumentError(`The Sheet shown, '${shownSheet.name}', is hidden; a Workbook shows a Sheet that is not.`);
         return new WorkbookDocument(culture, shownSheet.name, tables, sheets);
     }
 }

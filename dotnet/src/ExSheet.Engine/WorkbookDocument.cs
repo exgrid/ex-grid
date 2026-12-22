@@ -44,8 +44,8 @@ public sealed class WorkbookDocument
     /// <param name="sheets">The Sheets, in order: at least one, no two named alike without regard to case, each under <paramref name="culture"/> and declaring no Linked Table of its own.</param>
     /// <exception cref="ArgumentException">
     /// The culture is not one this engine knows by name, there is no Sheet, two share a name, a Sheet
-    /// records another culture or declares a Linked Table, or no Sheet is named <paramref name="shown"/>.
-    /// Nothing is guessed.
+    /// records another culture or declares a Linked Table, or no Sheet is named <paramref name="shown"/>,
+    /// or the one named is hidden (ADR-0735). Nothing is guessed.
     /// </exception>
     public WorkbookDocument(CultureInfo culture, string shown, IEnumerable<SheetDocument> sheets)
     {
@@ -68,6 +68,8 @@ public sealed class WorkbookDocument
         if (list.Count == 0) throw new ArgumentException("A Workbook holds at least one Sheet.", nameof(sheets));
         var shownSheet = list.FirstOrDefault(s => string.Equals(s.Name, shown, StringComparison.OrdinalIgnoreCase))
             ?? throw new ArgumentException($"The Sheet shown, '{shown}', is not one of the Sheets.", nameof(shown));
+        // A Workbook shows one Sheet, never a hidden one (ADR-0735).
+        if (shownSheet.IsHidden) throw new ArgumentException($"The Sheet shown, '{shownSheet.Name}', is hidden; a Workbook shows a Sheet that is not.", nameof(shown));
         Culture = culture.Name;
         Shown = shownSheet.Name;
         LinkedTables = [];
@@ -215,6 +217,7 @@ public sealed class WorkbookDocument
             if (shown is null) throw new SheetDocumentException("The Workbook Document records no Sheet shown.");
             var shownSheet = sheets.FirstOrDefault(s => string.Equals(s.Name, shown, StringComparison.OrdinalIgnoreCase))
                 ?? throw new SheetDocumentException($"The Sheet shown, '{shown}', is not a Sheet of the Workbook Document.");
+            if (shownSheet.IsHidden) throw new SheetDocumentException($"The Sheet shown, '{shownSheet.Name}', is hidden; a Workbook shows a Sheet that is not.");
             return new WorkbookDocument(culture, shownSheet.Name, tables, sheets);
         }
     }

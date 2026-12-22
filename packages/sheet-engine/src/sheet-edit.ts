@@ -278,7 +278,7 @@ export abstract class SheetEdit {
 
     /**
      * The Sheet deleted (ADR-0331): every Reference on another Sheet qualified with its name becomes `#REF!`. Undoing it
-     * gives back the Sheet and those Formulas exactly. The Workbook's last Sheet is not deleted (`lastSheet`).
+     * gives back the Sheet and those Formulas exactly. The Workbook's last Sheet, or the last not hidden, is not deleted (`lastSheet`).
      */
     static deleteSheet(): SheetEdit {
         return new DeleteSheetEdit();
@@ -727,8 +727,10 @@ class InsertSheetEdit extends WorkbookEdit {
 
 class DeleteSheetEdit extends WorkbookEdit {
     checkIn(workbook: Workbook, sheet: Sheet): SheetRefusal | undefined {
-        return workbook.sheets.length === 1
-            ? new SheetRefusal('lastSheet', `'${sheet.name}' is the Workbook's only Sheet, and a Workbook holds at least one.`)
+        if (workbook.sheets.length === 1) return new SheetRefusal('lastSheet', `'${sheet.name}' is the Workbook's only Sheet, and a Workbook holds at least one.`);
+        // Every other Sheet hidden, it is the only one shown, and a Workbook shows one (ADR-0735).
+        return !sheet.isHidden && workbook.sheets.every(other => other === sheet || other.isHidden)
+            ? new SheetRefusal('lastSheet', `'${sheet.name}' is the only Sheet shown, and a Workbook shows at least one.`)
             : undefined;
     }
 

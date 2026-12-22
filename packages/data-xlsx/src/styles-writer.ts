@@ -175,7 +175,8 @@ function writeCellFormat(w: XmlTextWriter, format: XlsxCellFormat): void {
     w.end();
 }
 
-function writeColor(w: XmlTextWriter, name: string, color: XlsxColor): void {
+/** Writes `color` as an element named `name`: `auto`, `rgb`, `theme` or `indexed`, and its `tint`. @internal */
+export function writeColor(w: XmlTextWriter, name: string, color: XlsxColor): void {
     w.start(name);
     switch (color.kind) {
         case 'automatic':

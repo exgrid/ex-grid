@@ -14,7 +14,7 @@ import { SheetAutoFilter, type AutoFilterCriterion } from './auto-filter';
 import { HiddenPositions } from './hidden-positions';
 import { SheetCell, SheetCellSet } from './sheet-cell';
 import { SheetChange, SheetRefusal, SheetRefusedError } from './sheet-change';
-import { SheetDocument, sheetDocumentOf } from './sheet-document';
+import { isTabColour, SheetDocument, sheetDocumentOf } from './sheet-document';
 import { SheetEdit, WorkbookEdit, type WorkbookEditDone } from './sheet-edit';
 import { checkFrozenPanes, SheetSize } from './sheet-size';
 import { quoteSheetName } from './formulas/reference';
@@ -126,6 +126,8 @@ export class Workbook {
             // Declared before any Formula is computed: a reader shows #GETTING_DATA, never #NAME? (ADR-0049).
             for (const table of document.linkedTables) sheet.declare(table.name, table.columns, table.keyColumns);
             sheet.openFormats(document);
+            // Its only Sheet is the one shown, though the document says it was hidden among others (ADR-0735 section 1).
+            sheet.setSheetHidden(false);
             sheet.openEntries(document);
             workbook.opened();
             return workbook;
@@ -199,7 +201,7 @@ export class Workbook {
 
     /**
      * The Sheet shown: the one whose tab is selected (ADR-0331). Showing another Sheet changes nothing a step records.
-     * Setting a Sheet that is not one of this Workbook's throws a RangeError.
+     * Setting a Sheet that is not one of this Workbook's, or one that is hidden (ADR-0735), throws a RangeError.
      */
     get shown(): Sheet {
         return this.#shown;
@@ -207,6 +209,7 @@ export class Workbook {
 
     set shown(sheet: Sheet) {
         if (!this.#sheets.includes(sheet)) throw new RangeError("The Sheet is not one of this Workbook's.");
+        if (sheet.isHidden) throw new RangeError(`The Sheet '${sheet.name}' is hidden, and a hidden Sheet is not shown (ADR-0735).`);
         this.#shown = sheet;
     }
 
@@ -356,6 +359,60 @@ export class Workbook {
         const target = this.#named(sheet);
         checkFrozenPanes(rows, columns);
         return target.setFrozen(rows, columns);
+    }
+
+    /**
+     * Gives the tab of the Sheet named `sheet` the colour `colour`, `#RRGGBB` in either case, or takes its colour away
+     * when `undefined` (ADR-0735): Excel's Tab Color. Whether that changed anything. Nothing a cell holds changes. It is
+     * not an operation a user undoes, and returns no step; a step made before it stays good. A Protected Sheet may be
+     * coloured, as Excel's may.
+     *
+     * Throws a RangeError when no Sheet is named so, or the colour is not `#RRGGBB`; nothing changes then.
+     */
+    setTabColour(sheet: string, colour: string | undefined): boolean {
+        const target = this.#named(sheet);
+        const upper = colour?.toUpperCase();
+        if (upper !== undefined && !isTabColour(upper)) throw new RangeError(`'${String(colour)}' is not a tab colour: give #RRGGBB.`);
+        return target.setTabColour(upper);
+    }
+
+    /**
+     * Hides the Sheet named `sheet` (ADR-0735): its tab is not drawn and it is not shown, as Excel's Hide on a tab does.
+     * Whether that changed anything. Its cells, and every Formula that reads them, are as they were. Where it was the
+     * Sheet shown, the next Sheet not hidden after it is shown, or the one before where none is. It is not an operation
+     * a user undoes, and returns no step; a step made before it stays good.
+     *
+     * Throws a RangeError when no Sheet is named so, and a `SheetRefusedError` (`lastSheet`) when it is the only Sheet
+     * not hidden, since a Workbook shows one; nothing changes then.
+     */
+    hideSheet(sheet: string): boolean {
+        const target = this.#named(sheet);
+        if (target.isHidden) return false;
+        if (this.#sheets.every(other => other === target || other.isHidden)) {
+            throw new SheetRefusedError(new SheetRefusal('lastSheet', `'${target.name}' is the only Sheet shown, and a Workbook shows at least one.`));
+        }
+        target.setSheetHidden(true);
+        if (this.#shown === target) this.#shown = this.#shownNear(this.#sheets.indexOf(target));
+        return true;
+    }
+
+    /**
+     * Shows the Sheet named `sheet` again, hidden by `hideSheet` (ADR-0735): its tab is drawn in its place. Whether that
+     * changed anything. Which Sheet is shown is not changed; set `shown` for that. Throws a RangeError when no Sheet is
+     * named so.
+     */
+    showSheet(sheet: string): boolean {
+        return this.#named(sheet).setSheetHidden(false);
+    }
+
+    // The Sheet not hidden at `index` or after it, or the nearest before it where none is: which a Workbook shows when
+    // the one it showed there is hidden or taken out (ADR-0735 section 3).
+    #shownNear(index: number): Sheet {
+        const after = this.#sheets.slice(index).find(sheet => !sheet.isHidden);
+        const before = this.#sheets.slice(0, index).findLast(sheet => !sheet.isHidden);
+        const near = after ?? before;
+        if (near === undefined) throw new Error('Internal: a Workbook keeps one Sheet not hidden.');
+        return near;
     }
 
     /**
@@ -816,7 +873,8 @@ export class Workbook {
     /**
      * Takes `sheet` out of the Workbook. Deleted, every Reference on another Sheet qualified with its name becomes
      * `#REF!` (ADR-0331), and a 3D Reference it ends hands that end to the Sheet next to it inward; taken out to undo its
-     * insertion or copy, nothing is rewritten. The Sheet shown, if it was this one, becomes the one that takes its place.
+     * insertion or copy, nothing is rewritten. The Sheet shown, if it was this one, becomes the next one not hidden, or
+     * the one before where none is; where every Sheet left is hidden, the one that takes its place is shown again.
      * @internal
      */
     takeOut(sheet: Sheet, deleting: boolean, rewritten: RewrittenEntry[]): SheetChange {
@@ -830,7 +888,16 @@ export class Workbook {
                     r => (r.isThreeD ? deleted(r, before, name) : r.sheetName !== undefined && Sheet.names(r.sheetName, name) ? undefined : r),
                     q => (Sheet.names(q, name) ? undefined : q), rewritten, dirty);
             }
-            if (this.#shown === sheet) this.#shown = this.#sheetAt(Math.min(index, this.#sheets.length - 1));
+            if (this.#shown === sheet) {
+                // Undoing the insertion or copy of the only Sheet not hidden leaves none to show: the one that takes its
+                // place is shown again, since a Workbook shows one (ADR-0735 section 3).
+                if (this.#sheets.every(other => other.isHidden)) {
+                    const next = this.#sheets[Math.min(index, this.#sheets.length - 1)];
+                    if (next === undefined) throw new Error('Internal: a Workbook keeps one Sheet.');
+                    next.setSheetHidden(false);
+                }
+                this.#shown = this.#shownNear(index);
+            }
         });
     }
 
@@ -861,7 +928,7 @@ export class Workbook {
     /**
      * A copy of `source` named `name` at `index`: its Entries, Cell Formats and column widths. A Reference in it
      * qualified with the source's name names the copy, as Excel's copy does (ADR-0331); a 3D Reference the source ends is
-     * `#REF!` in the copy, and any other is copied as it is (ADR-0331 §7). @internal
+     * `#REF!` in the copy, and any other is copied as it is (ADR-0331 §7). A copy of a hidden Sheet is shown (ADR-0735). @internal
      */
     copy(source: Sheet, index: number, name: string): { sheet: Sheet; change: SheetChange } {
         const copy = new Sheet(this, name);
@@ -870,6 +937,8 @@ export class Workbook {
         const change = this.#reshape(copy, dirty => {
             this.#sheets.splice(index, 0, copy);
             copy.openFormats(document);
+            // A copy of a hidden Sheet is shown (ADR-0735 section 4); it keeps the tab's colour.
+            copy.setSheetHidden(false);
             for (const cell of document.cells) {
                 const entry = cell.entry;
                 if (entry === undefined) continue;

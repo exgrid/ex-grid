@@ -567,7 +567,7 @@ export interface XlsxWriteOptions {
 // @public
 export interface XlsxWriter {
     abandon(): Promise<void>;
-    addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes, hiddenRows?: readonly XlsxRowRun[]): XlsxSheetWriter;
+    addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes, hiddenRows?: readonly XlsxRowRun[], tabColor?: XlsxColor): XlsxSheetWriter;
     complete(): Promise<Blob>;
 }
 

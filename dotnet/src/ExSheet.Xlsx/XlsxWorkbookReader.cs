@@ -120,12 +120,27 @@ public static class XlsxWorkbookReader
                 notCarried.Add(new(NotCarriedKind.DefinedName, sheet, shown, DescribeName(name, shown, sheet)));
             }
             var workbookEntries = notCarried.Count;
+            // The Sheet shown is the file's active one where it is a worksheet not hidden, else the first such; a Workbook shows
+            // one, so where every worksheet is hidden, the active one, or the first, opens shown (ADR-0735 §1).
+            var shownSheets = worksheets.Where(i => reader.Sheets[i].Visibility == XlsxSheetVisibility.Visible).ToList();
+            var shownIndex = shownSheets.Count == 0
+                ? (worksheets.Contains(reader.ActiveSheet) ? reader.ActiveSheet : worksheets[0])
+                : (shownSheets.Contains(reader.ActiveSheet) ? reader.ActiveSheet : shownSheets[0]);
             var sheets = new List<SheetDocument>(worksheets.Count);
             foreach (var index in worksheets)
             {
                 var info = reader.Sheets[index];
-                if (info.Visibility != XlsxSheetVisibility.Visible)
-                    notCarried.Add(new(NotCarriedKind.HiddenSheet, info.Name, null, $"The Sheet '{info.Name}' is hidden in the file, and opens shown."));
+                var hidden = info.Visibility != XlsxSheetVisibility.Visible && index != shownIndex;
+                if (info.Visibility != XlsxSheetVisibility.Visible && !hidden)
+                {
+                    notCarried.Add(new(NotCarriedKind.HiddenSheet, info.Name, "allHidden",
+                        $"Every worksheet of the file is hidden; a Workbook shows one, so '{info.Name}' opens shown."));
+                }
+                else if (info.Visibility == XlsxSheetVisibility.VeryHidden)
+                {
+                    notCarried.Add(new(NotCarriedKind.HiddenSheet, info.Name, "veryHidden",
+                        $"The Sheet '{info.Name}' is very hidden in the file, which Excel's Unhide does not offer; it opens hidden, and Unhide offers it."));
+                }
                 var printNames = false;
                 foreach (var name in reader.DefinedNames.Where(n => n.LocalSheet == index))
                 {
@@ -134,7 +149,7 @@ public static class XlsxWorkbookReader
                     else if (BuiltInName(name) is { } shown)
                         notCarried.Add(new(NotCarriedKind.DefinedName, info.Name, shown, DescribeName(name, shown, info.Name)));
                 }
-                sheets.Add(await ReadSheetAsync(index, printNames).ConfigureAwait(false));
+                sheets.Add(await ReadSheetAsync(index, printNames, hidden).ConfigureAwait(false));
             }
             if (namesTheme)
             {
@@ -142,7 +157,6 @@ public static class XlsxWorkbookReader
                 notCarried.Insert(workbookEntries, new(NotCarriedKind.ThemeColours, null, null,
                     "Colours of the workbook name its theme: each is carried as the RGB value the file's theme gives it, and the link to the theme is not, so another theme will not recolour them."));
             }
-            var shownIndex = worksheets.Contains(reader.ActiveSheet) ? reader.ActiveSheet : worksheets[0];
             var document = new WorkbookDocument(culture, reader.Sheets[shownIndex].Name, sheets);
             return new XlsxOpenResult(document, new OpenReport(notCarried, unsupported));
         }
@@ -176,7 +190,7 @@ public static class XlsxWorkbookReader
                 notCarried.Add(new(NotCarriedKind.Slicers, null, null, "The workbook holds slicers or timelines, which are not carried."));
         }
 
-        private async ValueTask<SheetDocument> ReadSheetAsync(int index, bool printNames)
+        private async ValueTask<SheetDocument> ReadSheetAsync(int index, bool printNames, bool isHidden)
         {
             using var sheet = reader.OpenSheet(index);
             var name = sheet.Sheet.Name;
@@ -237,8 +251,21 @@ public static class XlsxWorkbookReader
             {
                 Columns = columns.Runs, Rows = rowRuns, ColumnWidths = Widths(sheet.Columns), IsProtected = global::ExSheet.Xlsx.SheetElements.ProtectsSheet(sheet.OtherElements),
                 FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns, HiddenRows = rows.Hidden, HiddenColumns = hidden.Columns,
-                AutoFilter = autoFilter.Filter, FilteredRows = rows.Filtered,
+                AutoFilter = autoFilter.Filter, FilteredRows = rows.Filtered, TabColour = TabColour(name, sheet.OtherElements), IsHidden = isHidden,
             };
+        }
+
+        /// <summary>The colour of the Sheet's tab (ADR-0735 §1), or null for none; one the file names but ExSheet cannot show is said.</summary>
+        private string? TabColour(string sheet, IEnumerable<XlsxElement> elements)
+        {
+            if (global::ExSheet.Xlsx.SheetElements.TabColourOf(elements) is not { } color) return null;
+            if (styles.TabColour(color) is not { } read)
+            {
+                notCarried.Add(new(NotCarriedKind.SheetProperties, sheet, null, $"The tab colour of '{sheet}' names no colour the file holds; it opens with none."));
+                return null;
+            }
+            namesTheme |= read.NamesTheme;
+            return read.Colour;
         }
 
         /// <summary>
@@ -596,7 +623,6 @@ public static class XlsxWorkbookReader
                 $"A column of the AutoFilter of '{sheet}' filters by {CriterionName(detail)}, which is not carried; the column opens with no criterion.",
             NotCarriedKind.ExcelTable => $"'{sheet}' has Excel Tables; their cells are carried, the Tables are not.",
             NotCarriedKind.Slicers => $"'{sheet}' has slicers or timelines, which are not carried.",
-            NotCarriedKind.SheetProperties => $"The tab colour of '{sheet}' is not carried.",
             NotCarriedKind.RichText => string.Create(CultureInfo.InvariantCulture,
                 $"{richCells} cell(s) of '{sheet}', the first {detail}, hold rich text: the text is carried, the runs' own formatting is not."),
             NotCarriedKind.DefaultColumnWidth => $"'{sheet}' has a default column width of its own, which is not carried; its columns without a width of their own open at the default width.",

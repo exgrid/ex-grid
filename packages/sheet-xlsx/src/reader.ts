@@ -5,7 +5,7 @@ import {
 import {
     openXlsx, parseCell, formatCell, XlsxError,
     type XlsxCell, type XlsxColumn, type XlsxDefinedName, type XlsxFormula, type XlsxReader, type XlsxReadOptions, type XlsxRow,
-    type XlsxRowRun, type XlsxSheetReader,
+    type XlsxElement, type XlsxRowRun, type XlsxSheetReader,
 } from '@ex-grid/data-xlsx';
 import { autoFilterFromFile, splitHidden, type FileAutoFilter } from './auto-filter-file';
 import { readWidth } from './column-width-unit';
@@ -17,7 +17,7 @@ import { defined, elementAt, unreachable } from './must';
 import { XlsxOpenError } from './open-error';
 import { OpenReport, type NotCarried, type NotCarriedKind, type UnsupportedFunctionCell, type XlsxOpenResult } from './open-report';
 import { partsOf } from './sheet-format-plan';
-import { elementNotCarried, frozenPanesOf, protectsSheet } from './sheet-elements';
+import { elementNotCarried, frozenPanesOf, protectsSheet, tabColourOf } from './sheet-elements';
 import { readStoredFormula, stripPrefixes } from './stored-formula';
 import { StyleReading, type ReadFormat } from './style-reading';
 import { equalsIgnoreCase, foldCase, startsWithIgnoreCase } from './text-casing';
@@ -152,11 +152,23 @@ class Mapping {
             this.#notCarried.push({ kind: 'definedName', sheet, detail: shown, description: describeName(name, shown, sheet) });
         }
         const workbookEntries = this.#notCarried.length;
+        // The Sheet shown is the file's active one where it is a worksheet not hidden, else the first such; a Workbook shows
+        // one, so where every worksheet is hidden, the active one, or the first, opens shown (ADR-0735 §1).
+        const shownSheets = worksheets.filter(i => elementAt(reader.sheets, i).visibility === 'visible');
+        const allHidden = shownSheets.length === 0;
+        const shownIndex = allHidden
+            ? (worksheets.includes(reader.activeSheet) ? reader.activeSheet : elementAt(worksheets, 0))
+            : (shownSheets.includes(reader.activeSheet) ? reader.activeSheet : elementAt(shownSheets, 0));
         const sheets: SheetDocument[] = [];
         for (const index of worksheets) {
             const info = elementAt(reader.sheets, index);
-            if (info.visibility !== 'visible') {
-                this.#notCarried.push({ kind: 'hiddenSheet', sheet: info.name, detail: null, description: `The Sheet '${info.name}' is hidden in the file, and opens shown.` });
+            const hidden = info.visibility !== 'visible' && index !== shownIndex;
+            if (info.visibility !== 'visible' && !hidden) {
+                this.#notCarried.push({ kind: 'hiddenSheet', sheet: info.name, detail: 'allHidden',
+                    description: `Every worksheet of the file is hidden; a Workbook shows one, so '${info.name}' opens shown.` });
+            } else if (info.visibility === 'veryHidden') {
+                this.#notCarried.push({ kind: 'hiddenSheet', sheet: info.name, detail: 'veryHidden',
+                    description: `The Sheet '${info.name}' is very hidden in the file, which Excel's Unhide does not offer; it opens hidden, and Unhide offers it.` });
             }
             let printNames = false;
             for (const name of reader.definedNames) {
@@ -170,7 +182,7 @@ class Mapping {
                     }
                 }
             }
-            sheets.push(await this.#readSheet(index, printNames));
+            sheets.push(await this.#readSheet(index, printNames, hidden));
         }
         if (this.#namesTheme) {
             // Said of the whole workbook, with what else it holds, before each Sheet's entries.
@@ -179,7 +191,6 @@ class Mapping {
                 description: 'Colours of the workbook name its theme: each is carried as the RGB value the file\'s theme gives it, and the link to the theme is not, so another theme will not recolour them.',
             });
         }
-        const shownIndex = worksheets.includes(reader.activeSheet) ? reader.activeSheet : elementAt(worksheets, 0);
         const document = WorkbookDocument.of(this.#culture, elementAt(reader.sheets, shownIndex).name, sheets);
         return { document, report: new OpenReport(this.#notCarried, this.#unsupported) };
     }
@@ -201,7 +212,7 @@ class Mapping {
         }
     }
 
-    async #readSheet(index: number, printNames: boolean): Promise<SheetDocument> {
+    async #readSheet(index: number, printNames: boolean, hidden: boolean): Promise<SheetDocument> {
         const sheet = await this.#reader.openSheet(index);
         try {
             const name = sheet.sheet.name;
@@ -252,19 +263,33 @@ class Mapping {
                 }
             }
             columns ??= this.#readColumns(name, sheet.columns, formats);
-            const hidden = hiddenOf(sheet.hiddenRowRuns, sheet.columns);
+            const hiddenLines = hiddenOf(sheet.hiddenRowRuns, sheet.columns);
             const autoFilter = autoFilterFromFile(sheet.autoFilter, this.#culture);
-            this.#sheetElements(name, sheet, hidden, autoFilter, richCells, firstRich, printNames, formats);
+            this.#sheetElements(name, sheet, hiddenLines, autoFilter, richCells, firstRich, printNames, formats);
             const frozen = frozenPanesOf(sheet.otherElements);
-            const rows = splitHidden(hidden.rows, autoFilter.filter);
+            const rows = splitHidden(hiddenLines.rows, autoFilter.filter);
+            const tab = this.#tabColour(name, sheet.otherElements);
             return SheetDocument.of(this.#culture, name, cells, {
                 columns: columns.runs, rows: rowRuns, columnWidths: widths(sheet.columns), isProtected: protectsSheet(sheet.otherElements),
-                frozenRows: frozen.rows, frozenColumns: frozen.columns, hiddenRows: rows.hidden, hiddenColumns: hidden.columns,
-                autoFilter: autoFilter.filter, filteredRows: rows.filtered,
+                frozenRows: frozen.rows, frozenColumns: frozen.columns, hiddenRows: rows.hidden, hiddenColumns: hiddenLines.columns,
+                autoFilter: autoFilter.filter, filteredRows: rows.filtered, tabColour: tab, isHidden: hidden,
             });
         } finally {
             await sheet.close();
         }
+    }
+
+    /** The colour of the Sheet's tab (ADR-0735 §1), or `undefined` for none; one the file names but ExSheet cannot show is said. */
+    #tabColour(sheet: string, elements: readonly XlsxElement[]): string | undefined {
+        const color = tabColourOf(elements);
+        if (color === undefined) return undefined;
+        const read = this.#styles.tabColour(color);
+        if (read === undefined) {
+            this.#notCarried.push({ kind: 'sheetProperties', sheet, detail: null, description: `The tab colour of '${sheet}' names no colour the file holds; it opens with none.` });
+            return undefined;
+        }
+        this.#namesTheme ||= read.namesTheme;
+        return read.colour;
     }
 
     /** The cell format at `style`, refusing the file where a level records a Number Format that cannot cross. */
@@ -655,7 +680,6 @@ function describe(kind: NotCarriedKind, sheet: string, detail: string | undefine
             return `A column of the AutoFilter of '${sheet}' filters by ${criterionName(detail)}, which is not carried; the column opens with no criterion.`;
         case 'excelTable': return `'${sheet}' has Excel Tables; their cells are carried, the Tables are not.`;
         case 'slicers': return `'${sheet}' has slicers or timelines, which are not carried.`;
-        case 'sheetProperties': return `The tab colour of '${sheet}' is not carried.`;
         case 'richText':
             return `${String(richCells)} cell(s) of '${sheet}', the first ${at}, hold rich text: the text is carried, the runs' own formatting is not.`;
         case 'defaultColumnWidth':
@@ -676,6 +700,7 @@ function describe(kind: NotCarriedKind, sheet: string, detail: string | undefine
         case 'definedName':
         case 'externalLinks':
         case 'hiddenSheet':
+        case 'sheetProperties':
         case 'other':
         case 'pivotTables':
         case 'themeColours':

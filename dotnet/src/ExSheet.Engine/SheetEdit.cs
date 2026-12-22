@@ -514,7 +514,7 @@ public abstract class SheetEdit
     /// <summary>
     /// The Sheet deleted (ADR-0331): every Reference on another Sheet qualified with its name becomes
     /// <c>#REF!</c>. Unlike Excel, nothing is asked first, and undoing it gives back the Sheet and those
-    /// Formulas exactly. The Workbook's last Sheet is not deleted (<see cref="SheetRefusalReason.LastSheet"/>).
+    /// Formulas exactly. The Workbook's last Sheet, or the last not hidden, is not deleted (<see cref="SheetRefusalReason.LastSheet"/>).
     /// </summary>
     public static SheetEdit DeleteSheet() => Wired(new DeleteSheetEdit(), json => json.WriteBoolean("deleteSheet", true));
 
@@ -801,7 +801,11 @@ public abstract class SheetEdit
     internal sealed class DeleteSheetEdit : WorkbookEdit
     {
         internal override SheetRefusal? Check(Workbook workbook, Sheet sheet) =>
-            workbook.Sheets.Count == 1 ? new SheetRefusal(SheetRefusalReason.LastSheet, $"'{sheet.Name}' is the Workbook's only Sheet, and a Workbook holds at least one.") : null;
+            workbook.Sheets.Count == 1 ? new SheetRefusal(SheetRefusalReason.LastSheet, $"'{sheet.Name}' is the Workbook's only Sheet, and a Workbook holds at least one.")
+            // Every other Sheet hidden, it is the only one shown, and a Workbook shows one (ADR-0735).
+            : !sheet.IsHidden && workbook.Sheets.All(other => other == sheet || other.IsHidden)
+                ? new SheetRefusal(SheetRefusalReason.LastSheet, $"'{sheet.Name}' is the only Sheet shown, and a Workbook shows at least one.")
+            : null;
 
         internal override Done Apply(Workbook workbook, Sheet sheet)
         {

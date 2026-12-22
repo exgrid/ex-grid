@@ -40,21 +40,26 @@ export interface SheetDocumentLayout {
     readonly autoFilter?: SheetAutoFilter | undefined;
     /** The rows the AutoFilter leaves out (ADR-0733); none unless given, and none without an AutoFilter. */
     readonly filteredRows?: HiddenPositions;
+    /** The tab's colour as `#RRGGBB` (ADR-0735); none unless given. */
+    readonly tabColour?: string | undefined;
+    /** Whether the Sheet is hidden (ADR-0735); not, unless `true`. */
+    readonly isHidden?: boolean;
 }
 
 /**
  * The serialisable form of a Sheet (CONTEXT.md, ADR-0048): its culture, its name (ADR-0046), the Linked Tables declared
  * on it — names, columns and keys, never rows (ADR-0049) — its Entries, the Cell Formats recorded on its columns, rows
  * and cells (ADR-0047, ADR-0071), the widths set on its columns (ADR-0046), whether it is protected (ADR-0650), its
- * Frozen Panes (ADR-0730), its hidden rows and columns (ADR-0731) and its AutoFilter (ADR-0733), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
+ * Frozen Panes (ADR-0730), its hidden rows and columns (ADR-0731), its AutoFilter (ADR-0733), its tab colour and whether
+ * it is hidden (ADR-0735), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
  *
  * The document is a format with a version. A reader meeting a version it does not know refuses the document rather
- * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 13
- * and reads versions 1 to 13, each as the C# engine's remarks on SheetDocument describe.
+ * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 14
+ * and reads versions 1 to 14, each as the C# engine's remarks on SheetDocument describe.
  */
 export class SheetDocument {
     /** The version this engine writes. */
-    static readonly currentVersion = 13;
+    static readonly currentVersion = 14;
 
     /** The oldest version this engine reads. */
     static readonly oldestReadableVersion = 1;
@@ -101,6 +106,12 @@ export class SheetDocument {
     /** The rows the AutoFilter leaves out (ADR-0733): none, and none for a document read from versions 1 to 12. */
     readonly filteredRows: HiddenPositions;
 
+    /** The tab's colour as `#RRGGBB` (ADR-0735): none, and none for a document read from versions 1 to 13. */
+    readonly tabColour: string | undefined;
+
+    /** Whether the Sheet is hidden (ADR-0735): `false` for a document read from versions 1 to 13. */
+    readonly isHidden: boolean;
+
     /** @internal */
     constructor(
         culture: string,
@@ -124,6 +135,8 @@ export class SheetDocument {
         this.hiddenColumns = checkHidden(layout.hiddenColumns, SheetSize.excel.columns, 'columns');
         this.autoFilter = layout.autoFilter;
         this.filteredRows = checkFiltered(layout.autoFilter, layout.filteredRows);
+        this.tabColour = checkTabColour(layout.tabColour);
+        this.isHidden = layout.isHidden === true;
     }
 
     /**
@@ -206,6 +219,9 @@ export class SheetDocument {
         }
         // Written only where the Sheet has an AutoFilter (version 13; ADR-0733).
         if (this.autoFilter !== undefined) writeAutoFilter(json, this.autoFilter, this.filteredRows);
+        // Written only where the tab has a colour, and where the Sheet is hidden (version 14; ADR-0735).
+        if (this.tabColour !== undefined) json.string('tabColour', this.tabColour);
+        if (this.isHidden) json.boolean('sheetHidden', true);
         writeAxis(json, 'columns', this.columns, run => `${CellAddress.columnName(run.first)}:${CellAddress.columnName(run.last)}`);
         writeAxis(json, 'rows', this.rows, run => `${String(run.first + 1)}:${String(run.last + 1)}`);
         if (this.columnWidths.length > 0) {
@@ -305,7 +321,8 @@ export function sheetDocumentOf(sheet: Sheet, tables: readonly SheetDocumentTabl
     return new SheetDocument(sheet.culture.name, sheet.name, tables, parts.cells,
         { ...parts, isProtected: sheet.isProtected, frozenRows: sheet.frozenRows, frozenColumns: sheet.frozenColumns,
           hiddenRows: sheet.hiddenRows, hiddenColumns: sheet.hiddenColumns,
-          ...(sheet.autoFilter === undefined ? {} : { autoFilter: sheet.autoFilter, filteredRows: sheet.filteredRows }) });
+          ...(sheet.autoFilter === undefined ? {} : { autoFilter: sheet.autoFilter, filteredRows: sheet.filteredRows }),
+          tabColour: sheet.tabColour, isHidden: sheet.isHidden });
 }
 
 /** A cell as a Sheet Document records it, one object of its `"cells"`. */
@@ -403,6 +420,8 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     let frozen: readonly [number, number] = [0, 0];
     let hidden: readonly [HiddenPositions, HiddenPositions] = [HiddenPositions.none, HiddenPositions.none];
     let autoFilter: { readonly filter: SheetAutoFilter; readonly filtered: HiddenPositions } | undefined;
+    let tabColour: string | undefined;
+    let isHidden = false;
     for (const [key, value] of root.properties) {
         if (key === 'version' && workbookCulture === undefined) continue;
         if (key === 'culture' && workbookCulture === undefined) {
@@ -424,6 +443,12 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
             hidden = readHidden(value);
         } else if (key === 'autoFilter' && number >= 13) {
             autoFilter = readAutoFilter(value);
+        } else if (key === 'tabColour' && number >= 14) {
+            if (value.kind !== 'string' || !isTabColour(value.value)) throw new SheetDocumentError(`'${jsonText(value)}' is not a tab colour, #RRGGBB.`);
+            tabColour = value.value;
+        } else if (key === 'sheetHidden' && number >= 14) {
+            if (value.kind !== 'true' && value.kind !== 'false') throw new SheetDocumentError(`'${jsonText(value)}' does not say whether the Sheet is hidden.`);
+            isHidden = value.kind === 'true';
         } else if (key === 'columns' && number >= 3) {
             // The whole Sheet is recorded as whole columns (A:XFD), so a column run may span every row and every column.
             columns = readAxis(value, 'column', number, text => {
@@ -460,7 +485,19 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     return new SheetDocument(culture, name ?? Sheet.defaultName, tables, cells,
         { columns, rows, columnWidths: widths, isProtected, frozenRows: frozen[0], frozenColumns: frozen[1],
           hiddenRows: hidden[0], hiddenColumns: hidden[1],
-          ...(autoFilter === undefined ? {} : { autoFilter: autoFilter.filter, filteredRows: autoFilter.filtered }) });
+          ...(autoFilter === undefined ? {} : { autoFilter: autoFilter.filter, filteredRows: autoFilter.filtered }),
+          tabColour, isHidden });
+}
+
+/** Whether `text` is a tab colour as a document records one: `#` and six hexadecimal digits, upper case (ADR-0735). @internal */
+export function isTabColour(text: string): boolean {
+    return /^#[0-9A-F]{6}$/u.test(text);
+}
+
+// A tab colour given to a document: none, or `#RRGGBB` in upper case.
+function checkTabColour(colour: string | undefined): string | undefined {
+    if (colour !== undefined && !isTabColour(colour)) throw new RangeError(`'${colour}' is not a tab colour: give #RRGGBB, in upper case.`);
+    return colour;
 }
 
 /** A Sheet's `"frozen"`: `rows` and `columns`, each a count a Sheet can freeze, at least one above 0 (ADR-0730). */

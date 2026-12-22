@@ -123,14 +123,15 @@ public sealed partial class Workbook
     /// The Sheet shown: the one whose tab is selected (ADR-0331). Showing another Sheet changes nothing
     /// a step records; the Workbook Document records which Sheet is shown.
     /// </summary>
-    /// <exception cref="ArgumentException">The Sheet is not one of this Workbook's.</exception>
+    /// <exception cref="ArgumentException">The Sheet is not one of this Workbook's, or it is hidden (ADR-0735).</exception>
     public Sheet Shown
     {
         get => _shown;
         set
         {
             ArgumentNullException.ThrowIfNull(value);
-            _shown = _sheets.Contains(value) ? value : throw new ArgumentException("The Sheet is not one of this Workbook's.", nameof(value));
+            if (!_sheets.Contains(value)) throw new ArgumentException("The Sheet is not one of this Workbook's.", nameof(value));
+            _shown = value.IsHidden ? throw new ArgumentException($"The Sheet '{value.Name}' is hidden, and a hidden Sheet is not shown (ADR-0735).", nameof(value)) : value;
         }
     }
 
@@ -320,6 +321,60 @@ public sealed partial class Workbook
         Sheet.CheckFrozenPanes(rows, columns);
         return target.SetFrozen(rows, columns);
     }
+
+    /// <summary>
+    /// Gives the tab of the Sheet named <paramref name="sheet"/> the colour <paramref name="colour"/>,
+    /// <c>#RRGGBB</c> in either case, or takes its colour away when <see langword="null"/> (ADR-0735): Excel's
+    /// Tab Color. Whether that changed anything. Nothing a cell holds changes. It is not an operation a user
+    /// undoes, and returns no step; a step made before it stays good. A Protected Sheet may be coloured, as
+    /// Excel's may.
+    /// </summary>
+    /// <exception cref="ArgumentException">No Sheet of the Workbook is named <paramref name="sheet"/>, or the colour is not <c>#RRGGBB</c>; nothing changed.</exception>
+    public bool SetTabColour(string sheet, string? colour)
+    {
+        var target = Named(sheet);
+        var upper = colour?.ToUpperInvariant();
+        if (upper is not null && !SheetDocument.IsTabColour(upper)) throw new ArgumentException($"'{colour}' is not a tab colour: give #RRGGBB.", nameof(colour));
+        return target.SetTabColour(upper);
+    }
+
+    /// <summary>
+    /// Hides the Sheet named <paramref name="sheet"/> (ADR-0735): its tab is not drawn and it is not shown, as
+    /// Excel's Hide on a tab does. Whether that changed anything. Its cells, and every Formula that reads them,
+    /// are as they were. Where it was the Sheet shown, the next Sheet not hidden after it is shown, or the one
+    /// before where none is. It is not an operation a user undoes, and returns no step; a step made before it
+    /// stays good.
+    /// </summary>
+    /// <exception cref="ArgumentException">No Sheet of the Workbook is named <paramref name="sheet"/>.</exception>
+    /// <exception cref="SheetRefusedException">It is the only Sheet not hidden (<see cref="SheetRefusalReason.LastSheet"/>), since a Workbook shows one; nothing changed.</exception>
+    public bool HideSheet(string sheet)
+    {
+        var target = Named(sheet);
+        if (target.IsHidden) return false;
+        if (_sheets.TrueForAll(other => other == target || other.IsHidden))
+        {
+            throw new SheetRefusedException(new SheetRefusal(SheetRefusalReason.LastSheet, $"'{target.Name}' is the only Sheet shown, and a Workbook shows at least one."));
+        }
+        target.SetSheetHidden(true);
+        if (_shown == target) _shown = ShownNear(_sheets.IndexOf(target));
+        return true;
+    }
+
+    /// <summary>
+    /// Shows the Sheet named <paramref name="sheet"/> again, hidden by <see cref="HideSheet"/> (ADR-0735): its tab is
+    /// drawn in its place. Whether that changed anything. Which Sheet is shown is not changed; set <see cref="Shown"/> for that.
+    /// </summary>
+    /// <exception cref="ArgumentException">No Sheet of the Workbook is named <paramref name="sheet"/>.</exception>
+    public bool ShowSheet(string sheet) => Named(sheet).SetSheetHidden(false);
+
+    /// <summary>
+    /// The Sheet not hidden at <paramref name="index"/> or after it, or the nearest before it where none is: which a
+    /// Workbook shows when the one it showed there is hidden or taken out (ADR-0735 section 3).
+    /// </summary>
+    private Sheet ShownNear(int index) =>
+        _sheets.Skip(index).FirstOrDefault(sheet => !sheet.IsHidden)
+        ?? _sheets.Take(index).LastOrDefault(sheet => !sheet.IsHidden)
+        ?? throw new InvalidOperationException("Internal: a Workbook keeps one Sheet not hidden.");
 
     /// <summary>
     /// Hides <paramref name="count"/> rows from <paramref name="start"/> (0-based) on the Sheet named

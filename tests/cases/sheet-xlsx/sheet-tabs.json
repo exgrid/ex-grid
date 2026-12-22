@@ -1,0 +1,679 @@
+{
+  "kind": "sheetXlsx",
+  "note": "A Sheet's tab colour and whether it is hidden across a file (ADR-0735 §1, ADR-0330 §4, SH-106): the tab colour is carried both ways as its RGB, a hidden worksheet opens hidden and is saved hidden; a very hidden one, a file whose every worksheet is hidden and a tab colour that names no colour are said. The inputs are files as the standard describes them; no case here is a claim about what Excel answers.",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0735 §1 (SH-106): a tab colour written as RGB opens as the Sheet's tab colour, and nothing of it is listed",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "<sheetViews>",
+                    "<sheetPr><tabColor rgb=\"FF00B050\"/></sheetPr><sheetViews>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "tabColour": "#00B050",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "tabColours": {
+              "Trades": "#00B050"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0735 §1 (SH-106): a tab colour naming the theme, with a tint, or the palette opens as the RGB it resolves to; the theme's is said as every theme colour is",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Theme",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              },
+              {
+                "name": "Tinted",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              },
+              {
+                "name": "Palette",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "<sheetViews>",
+                    "<sheetPr><tabColor theme=\"5\"/></sheetPr><sheetViews>"
+                  ]
+                ]
+              },
+              {
+                "part": "xl/worksheets/sheet2.xml",
+                "replace": [
+                  [
+                    "<sheetViews>",
+                    "<sheetPr><tabColor theme=\"4\" tint=\"0.39997558519241921\"/></sheetPr><sheetViews>"
+                  ]
+                ]
+              },
+              {
+                "part": "xl/worksheets/sheet3.xml",
+                "replace": [
+                  [
+                    "<sheetViews>",
+                    "<sheetPr><tabColor indexed=\"10\"/></sheetPr><sheetViews>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Theme",
+              "sheets": [
+                {
+                  "name": "Theme",
+                  "tabColour": "#ED7D31",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                },
+                {
+                  "name": "Tinted",
+                  "tabColour": "#8FAADC",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                },
+                {
+                  "name": "Palette",
+                  "tabColour": "#FF0000",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "themeColours",
+                  "sheet": null,
+                  "detail": null,
+                  "description": "Colours of the workbook name its theme: each is carried as the RGB value the file's theme gives it, and the link to the theme is not, so another theme will not recolour them."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "tabColours": {
+              "Theme": "#ED7D31",
+              "Palette": "#FF0000"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0735 §1, ADR-0330 §4 (SH-106): a tab colour that names no colour the file holds opens with none, and says so",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Auto",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              },
+              {
+                "name": "Slot",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "<sheetViews>",
+                    "<sheetPr><tabColor auto=\"1\"/></sheetPr><sheetViews>"
+                  ]
+                ]
+              },
+              {
+                "part": "xl/worksheets/sheet2.xml",
+                "replace": [
+                  [
+                    "<sheetViews>",
+                    "<sheetPr><tabColor theme=\"40\"/></sheetPr><sheetViews>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Auto",
+              "sheets": [
+                {
+                  "name": "Auto",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                },
+                {
+                  "name": "Slot",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "sheetProperties",
+                  "sheet": "Auto",
+                  "detail": null,
+                  "description": "The tab colour of 'Auto' names no colour the file holds; it opens with none."
+                },
+                {
+                  "kind": "sheetProperties",
+                  "sheet": "Slot",
+                  "detail": null,
+                  "description": "The tab colour of 'Slot' names no colour the file holds; it opens with none."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "tabColours": {
+              "Auto": null,
+              "Slot": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0735 §1 (SH-106): a very hidden worksheet opens hidden, and says so",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Shown",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              },
+              {
+                "name": "Secret",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ],
+                "visibility": "veryHidden"
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Shown",
+              "sheets": [
+                {
+                  "name": "Shown",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                },
+                {
+                  "name": "Secret",
+                  "sheetHidden": true,
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "hiddenSheet",
+                  "sheet": "Secret",
+                  "detail": "veryHidden",
+                  "description": "The Sheet 'Secret' is very hidden in the file, which Excel's Unhide does not offer; it opens hidden, and Unhide offers it."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "hiddenSheets": [
+              "Secret"
+            ],
+            "shown": "Shown"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0735 §1 (SH-106): where the active worksheet is hidden, the first worksheet not hidden opens shown",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "One",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ],
+                "visibility": "hidden"
+              },
+              {
+                "name": "Two",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              },
+              {
+                "name": "Three",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ],
+                "visibility": "hidden"
+              }
+            ],
+            "options": {
+              "activeSheet": 2
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Two",
+              "sheets": [
+                {
+                  "name": "One",
+                  "sheetHidden": true,
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                },
+                {
+                  "name": "Two",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                },
+                {
+                  "name": "Three",
+                  "sheetHidden": true,
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "hiddenSheets": [
+              "One",
+              "Three"
+            ],
+            "shown": "Two"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0735 §1, ADR-0330 §4 (SH-106): where every worksheet is hidden, the active one opens shown, and says so",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "One",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ],
+                "visibility": "hidden"
+              },
+              {
+                "name": "Two",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ],
+                "visibility": "hidden"
+              }
+            ],
+            "options": {
+              "activeSheet": 1
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Two",
+              "sheets": [
+                {
+                  "name": "One",
+                  "sheetHidden": true,
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                },
+                {
+                  "name": "Two",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "hiddenSheet",
+                  "sheet": "Two",
+                  "detail": "allHidden",
+                  "description": "Every worksheet of the file is hidden; a Workbook shows one, so 'Two' opens shown."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "hiddenSheets": [
+              "One"
+            ],
+            "shown": "Two"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0735 §1 (SH-106): a tab colour and a hidden Sheet are saved as Excel writes them, and come back",
+      "sheets": [
+        "Trades",
+        "Notes"
+      ],
+      "steps": [
+        {
+          "on": "Trades",
+          "do": {
+            "enter": {
+              "A1": "1"
+            }
+          }
+        },
+        {
+          "on": "Trades",
+          "tabColour": "#c00000"
+        },
+        {
+          "on": "Notes",
+          "tabColour": "#4472C4"
+        },
+        {
+          "on": "Notes",
+          "hideSheet": true
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/workbook.xml",
+            "xl/worksheets/sheet1.xml",
+            "xl/worksheets/sheet2.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/worksheets/sheet2.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/workbook.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><bookViews><workbookView /></bookViews><sheets><sheet name=\"Trades\" sheetId=\"1\" r:id=\"rId1\" /><sheet name=\"Notes\" sheetId=\"2\" state=\"hidden\" r:id=\"rId2\" /></sheets><calcPr calcId=\"191029\" fullCalcOnLoad=\"1\" /></workbook>"
+              ],
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetPr><tabColor rgb=\"FFC00000\" /></sheetPr><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData></worksheet>"
+              ],
+              [
+                "xl/worksheets/sheet2.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetPr><tabColor rgb=\"FF4472C4\" /></sheetPr><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData /></worksheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "tabColour": "#C00000",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                },
+                {
+                  "name": "Notes",
+                  "tabColour": "#4472C4",
+                  "sheetHidden": true,
+                  "cells": []
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "tabColours": {
+              "Trades": "#C00000",
+              "Notes": "#4472C4"
+            },
+            "hiddenSheets": [
+              "Notes"
+            ],
+            "shown": "Trades"
+          }
+        }
+      ]
+    }
+  ]
+}

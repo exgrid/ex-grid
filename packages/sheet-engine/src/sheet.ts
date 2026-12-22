@@ -606,6 +606,9 @@ export class Sheet {
 
     /** Whether the Sheet is protected (ADR-0650). */
     #protected = false;
+    /** The tab's colour, `#RRGGBB`, and whether the Sheet is hidden (ADR-0735). */
+    #tabColour: string | undefined;
+    #hidden = false;
 
     /** How many leading rows and columns are frozen (ADR-0730). */
     #frozenRows = 0;
@@ -634,6 +637,8 @@ export class Sheet {
     /** Records what a document records on this Sheet's columns, rows and cells besides Entries. @internal */
     openFormats(document: SheetDocument): void {
         this.#protected = document.isProtected;
+        this.#tabColour = document.tabColour;
+        this.#hidden = document.isHidden;
         this.#frozenRows = document.frozenRows;
         this.#frozenColumns = document.frozenColumns;
         this.#hiddenRows = document.hiddenRows;
@@ -1320,6 +1325,33 @@ export class Sheet {
     setProtected(on: boolean): boolean {
         if (this.#protected === on) return false;
         this.#protected = on;
+        return true;
+    }
+
+    // ---- The tab (Sheet.Tab.cs; ADR-0735) ----
+
+    /** The colour the Sheet's tab wears, `#RRGGBB`; `undefined` for none. `Workbook.setTabColour` sets it. */
+    get tabColour(): string | undefined {
+        return this.#tabColour;
+    }
+
+    /** Whether the Sheet is hidden: its tab is not drawn and it is never the Sheet shown. `Workbook.hideSheet` and
+     * `Workbook.showSheet` switch it. */
+    get isHidden(): boolean {
+        return this.#hidden;
+    }
+
+    /** Sets the tab's colour; whether that changed anything. The Workbook checks it. @internal */
+    setTabColour(colour: string | undefined): boolean {
+        if (this.#tabColour === colour) return false;
+        this.#tabColour = colour;
+        return true;
+    }
+
+    /** Hides or shows the Sheet; whether that changed anything. The Workbook keeps a Sheet shown. @internal */
+    setSheetHidden(hidden: boolean): boolean {
+        if (this.#hidden === hidden) return false;
+        this.#hidden = hidden;
         return true;
     }
 
