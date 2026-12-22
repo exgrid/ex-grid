@@ -1,0 +1,69 @@
+@page "/row-groups"
+@using System.Globalization
+
+<DemoNav />
+
+<h1>Row groups</h1>
+
+<p>
+    Twenty-four trades the source gathers by desk and book, with a subtotal after each desk (ADR-0710). A press on a row's
+    toggle, or Space on its cell, is said below and answered by the page, which opens or closes the group in its source.
+</p>
+
+<p><span id="row-toggled" role="status">Toggled: @(_heard.Count == 0 ? "none" : string.Join("; ", _heard))</span></p>
+
+<ExGrid TRow="Line"
+        Source="_source"
+        Columns="Columns"
+        RowKind="KindOf"
+        RowToggleColumn="Name"
+        RowOpen="_groups.IsOpen"
+        OnRowToggled="OnRowToggled"
+        RowHeight="28"
+        ViewportHeight="400"
+        ViewportWidth="600" />
+
+@code {
+    /// <summary>A line of the page: a trade, a group's own line, or a desk's subtotal.</summary>
+    public sealed record Line(string Key, RowKind Kind, string Name, string Desk, string Book, int Notional);
+
+    private static readonly string[] Desks = ["Credit", "FX", "Rates"];
+
+    // Held once, never rebuilt per render (ADR-0003).
+    private static readonly GridColumn<Line>[] Columns =
+    [
+        new("Name", ColumnType.Text, l => l.Name, width: Fixed(200)) { IsQueryable = false },
+        new("Desk", ColumnType.Text, l => l.Desk, width: Fixed(110)),
+        new("Book", ColumnType.Text, l => l.Book, width: Fixed(110)),
+        new("Notional", ColumnType.Number, l => l.Notional, width: Fixed(130), format: v => ((int)v).ToString(CultureInfo.InvariantCulture)),
+    ];
+
+    private static readonly Func<Line, RowKind> KindOf = line => line.Kind;
+
+    private readonly List<string> _heard = [];
+    private readonly InMemoryGridSource<Line> _source = GridSource.From(Trades(), new GridRowGrouping<Line>([Columns[1], Columns[2]], HeadOf)
+    {
+        SubtotalRow = group => group.Level > 0 ? null : new($"s:{Path(group)}", RowKind.Total, $"Total {group.Value}", "", "", Sum(group)),
+        OpenLevels = 1,
+    }, rowKey: line => line.Key);
+    private RowGroups<Line> _groups = default!;
+
+    protected override void OnInitialized() => _groups = _source.Groups!;
+
+    private void OnRowToggled(RowToggled<Line> toggle)
+    {
+        _heard.Add($"{toggle.Row.Name.Trim()} {(toggle.Open ? "open" : "closed")}");
+        _groups.SetOpen(toggle.Row, toggle.Open);
+    }
+
+    // 24 trades, every value computed from the line's number, as row-groups.tsx makes them.
+    private static Line[] Trades() =>
+        [.. Enumerable.Range(0, 24).Select(i => new Line($"t{i + 1}", RowKind.Detail, $"Trade {i + 1}", Desks[i % 3], i % 2 == 0 ? "London" : "Tokyo", (i + 1) * 1000))];
+
+    private static Line HeadOf(GridRowGroup<Line> group) =>
+        new($"g:{Path(group)}", RowKind.Group, $"{new string('\u2003', group.Level)}{group.Value}", "", "", Sum(group));
+
+    private static string Path(GridRowGroup<Line> group) => string.Join('/', group.Path);
+    private static int Sum(GridRowGroup<Line> group) => group.Rows.Sum(l => l.Notional);
+    private static ColumnWidthSpec Fixed(double px) => new(ColumnWidth.Fixed(px));
+}

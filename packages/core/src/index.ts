@@ -63,7 +63,7 @@ export type { CommitRefusalReason, EditDiscardReason, EditVerdict, GridEditInten
 export { GridRuleset, type Breach, type BreachCell, type GridErrorCount, type GridErrorCountRequest, type GridErrorStepRequest, type RuleViolation } from './cells/grid-ruleset';
 export { actionColumn, markColumn } from './dom/grid-column';
 export type {
-    ActionColumnOptions, AutoColumnWidth, FixedColumnWidth, GridAction, GridActionEvent, GridColumn, GridColumnWidth, GridTemplate, GridTemplateCell,
+    ActionColumnOptions, AutoColumnWidth, FixedColumnWidth, GridAction, GridActionEvent, GridRowToggled, GridColumn, GridColumnWidth, GridTemplate, GridTemplateCell,
 } from './dom/grid-column';
 export type { FilterUi } from './dom/filter-panel';
 export type { TemporalLike } from './chrome/operand-reading';
@@ -83,7 +83,7 @@ export { densityText } from './density-text';
 export type { DensityText } from './density-text';
 export { gridCellMetrics, gridHeaderRequiredPx, gridTextGeometry, onGridFontLoaded } from './text-geometry';
 export type { GridTextGeometry, GridTextOptions } from './text-geometry';
-export type { BeyondRow, DistinctValues, GridSourceState } from './source/grid-source';
+export type { BeyondRow, DistinctValues, GridSourceState, GroupSpan, GroupSpans } from './source/grid-source';
 export { findMatches, findStep, type GridFindRequest, type GridFindResult } from './finding/find';
 export { FindAllMatches, findAll, findAllPage, type GridFindAllMatch, type GridFindAllPage, type GridFindAllRequest } from './finding/find-all';
 export type { GridFindAllLine, GridFindAllList } from './dom/find-all-list';
@@ -140,3 +140,6 @@ export type {
 export {
     GridViewStateJson, GridViewStateJsonError, readGridQueryJson, readGridViewStateJson, writeGridQueryJson, writeGridViewStateJson,
 } from './view-state/view-state-json';
+export type { GridRowGroup, GridRowGrouping, RowGroups } from './source/row-groups';
+export type { GroupedGridSource } from './source/in-memory-source';
+export type { Aggregation } from '@ex-grid/data';

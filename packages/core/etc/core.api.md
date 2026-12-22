@@ -6,6 +6,7 @@
 
 import { AggregateErrorKind } from '@ex-grid/data';
 import { AggregateResult } from '@ex-grid/data';
+import { Aggregation } from '@ex-grid/data';
 import { SnapshotDecimal } from '@ex-grid/data';
 
 // @public
@@ -24,6 +25,8 @@ export type ActionRefusalReason = 'rowLeftTheWindow' | 'orderMoved' | 'sourceCha
 export { AggregateErrorKind }
 
 export { AggregateResult }
+
+export { Aggregation }
 
 // @public
 export function answeredSummary(figures: Readonly<Partial<Record<SummaryFigure, AggregateResult>>>, texts?: Readonly<Partial<Record<SummaryFigure, string>>>): GridSummaryResult;
@@ -1417,6 +1420,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly onReferenceKeyColoursChanged?: (keys: readonly ReferenceKeyColour[]) => void;
     readonly onRefused?: (refusal: GridRefusal<Row>) => void;
     readonly onReplace?: (request: GridReplaceRequest) => GridReplaceResult | Promise<GridReplaceResult>;
+    readonly onRowToggled?: (toggle: GridRowToggled<Row>) => void;
     readonly onSelectionChanged?: (selection: GridSelection) => void;
     readonly onSelectionSummaryChanged?: (summary: SelectionSummary) => void;
     readonly onSummarize?: (request: GridSummaryRequest, signal: AbortSignal) => GridSummaryResult | Promise<GridSummaryResult>;
@@ -1439,7 +1443,9 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly rowHeadingWidth?: number;
     readonly rowHeight?: number;
     readonly rowKind?: (row: Row) => RowKind;
+    readonly rowOpen?: (row: Row) => boolean | undefined;
     readonly rows?: readonly Row[];
+    readonly rowToggleColumn?: string;
     readonly showFillHandle?: boolean;
     readonly showSelectionSummary?: boolean;
     readonly source?: GridSource<Row>;
@@ -1643,6 +1649,14 @@ export type GridRefusal<Row = unknown> =
     readonly column: string;
     readonly action: string;
 }
+/** A row's toggle that notified nothing (ADR-0710): its press, or Space, for the reasons an action's is refused;
+* `actionWithheld` is a row that draws no toggle any more. */
+| {
+    readonly kind: 'rowToggle';
+    readonly reason: ActionRefusalReason;
+    readonly row: Row | undefined;
+    readonly column: string;
+}
 /** A press on a mark that marked nothing and raised no Row Mark intent (ADR-0043's note of 2026-10-09, MK-9):
 * a row's checkbox whose row the Window no longer holds, or that only a position under a moved order names;
 * the header's checkbox pressed under an order that has moved since; or either, made on what a source since
@@ -1706,6 +1720,31 @@ export type GridReplaceWrite<Row> = {
 };
 
 // @public
+export interface GridRowGroup<Row> {
+    aggregate(aggregation: Aggregation, value: (row: Row) => unknown): AggregateResult;
+    readonly level: number;
+    readonly open: boolean;
+    readonly path: readonly unknown[];
+    readonly rows: readonly Row[];
+    readonly value: unknown;
+}
+
+// @public
+export interface GridRowGrouping<Row> {
+    readonly by: readonly QueryColumn<Row>[];
+    readonly groupRow: (group: GridRowGroup<Row>) => Row;
+    readonly holdGroupRows?: boolean;
+    readonly openLevels?: number;
+    readonly subtotalRow?: (group: GridRowGroup<Row>) => Row | undefined;
+}
+
+// @public
+export interface GridRowToggled<Row> {
+    readonly open: boolean;
+    readonly row: Row;
+}
+
+// @public
 export class GridRuleset<Row extends object> {
     constructor(rowKey?: RowKeyOf<Row>);
     get breaches(): readonly Breach[];
@@ -1766,6 +1805,9 @@ export interface GridSource<Row> {
 
 // @public
 export const GridSource: Readonly<{
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & {
+        readonly grouping: GridRowGrouping<Row>;
+    }): GroupedGridSource<Row>;
     from<Row>(rows: readonly Row[], options?: InMemorySourceOptions<Row>): InMemoryGridSource<Row>;
     fetch<Row>(fetch: (query: GridQuery, signal: AbortSignal) => Promise<GridPage<Row>>, options?: FetchingSourceOptions<Row>): FetchingGridSource<Row>;
 }>;
@@ -1774,6 +1816,7 @@ export const GridSource: Readonly<{
 export interface GridSourceState<Row> {
     readonly beyond?: readonly BeyondRow<Row>[];
     readonly filter: GridFilter | undefined;
+    readonly groupSpans?: GroupSpans<Row>;
     readonly loading: boolean;
     readonly pinned?: readonly BeyondRow<Row>[];
     readonly rowSequenceVersion: number;
@@ -1893,6 +1936,24 @@ export interface GridViewStateOptions {
 }
 
 // @public
+export interface GroupedGridSource<Row> extends InMemoryGridSource<Row> {
+    readonly groups: RowGroups<Row>;
+}
+
+// @public
+export interface GroupSpan<Row> {
+    readonly position: number;
+    readonly row?: Row;
+    readonly through: number;
+}
+
+// @public
+export interface GroupSpans<Row> {
+    readonly levels: number;
+    readonly spans: readonly GroupSpan<Row>[];
+}
+
+// @public
 export interface HeaderGroupToggle {
     readonly expanded: boolean;
     readonly focusColumn?: string;
@@ -1926,6 +1987,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     static from<Row>(rows: readonly Row[], options?: InMemorySourceOptions<Row>): InMemoryGridSource<Row>;
     get gatherInterval(): number;
     set gatherInterval(milliseconds: number);
+    get groups(): RowGroups<Row> | undefined;
     get marks(): InMemoryRowMarks<Row>;
     needRange(range: RowRange): Promise<void>;
     publishGathered(): void;
@@ -1964,6 +2026,7 @@ export class InMemoryRowMarks<Row> implements RowMarks<Row> {
 export interface InMemorySourceOptions<Row> {
     readonly clock?: GridClock;
     readonly findAllRowLabel?: (row: Row) => string;
+    readonly grouping?: GridRowGrouping<Row>;
     readonly rowKey?: RowKeyOf<Row>;
     readonly trailingRows?: (result: readonly Row[]) => readonly Row[];
 }
@@ -2138,6 +2201,16 @@ export function replacedCells(count: number, rowSequenceVersion: number): GridRe
 
 // @public
 export function replacedEntry(entry: string, pattern: GridFindPattern, replacement: string): string | undefined;
+
+// @public
+export interface RowGroups<Row> {
+    readonly by: readonly QueryColumn<Row>[];
+    readonly groupOf: (row: Row) => GridRowGroup<Row> | undefined;
+    readonly isOpen: (row: Row) => boolean | undefined;
+    readonly openLevels: (count: number) => void;
+    readonly setBy: (by: readonly QueryColumn<Row>[]) => void;
+    readonly setOpen: (row: Row, open: boolean) => void;
+}
 
 // @public
 export type RowKey = string | number | bigint;

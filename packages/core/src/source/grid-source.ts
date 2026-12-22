@@ -6,7 +6,8 @@
 import type { QueryColumn } from '../query/columns';
 import type { GridFilter } from '../query/filter';
 import type { SortSpec } from '../query/sort';
-import { InMemoryGridSource, type InMemorySourceOptions } from './in-memory-source';
+import { InMemoryGridSource, type GroupedGridSource, type InMemorySourceOptions } from './in-memory-source';
+import type { GridRowGrouping } from './row-groups';
 import { FetchingGridSource, type FetchingSourceOptions, type GridPage, type GridQuery } from './fetching-source';
 import type { GridFindRequest, GridFindResult } from '../finding/find';
 import type { GridFindAllPage, GridFindAllRequest } from '../finding/find-all';
@@ -42,6 +43,30 @@ export interface GridSourceState<Row> {
      * stands (ADR-0600). A row the Window holds as well may be left out, and is the same row. One not yet in hand is
      * left out, and the grid paints a Placeholder for it as it does for a row on its way. */
     readonly pinned?: readonly BeyondRow<Row>[];
+    /** The group rows that stand over the Window's rows, which the grid holds under its header while their groups scroll
+     * by (ADR-0711). Left out by a source whose rows are not grouped, or that wants none held. */
+    readonly groupSpans?: GroupSpans<Row>;
+}
+
+/** The group rows that stand over a source's rows (ADR-0711). */
+export interface GroupSpans<Row> {
+    /** The most group rows that stand over one row of the result, whether or not the Window shows such a row now: what
+     * the grid keeps clear above a row it scrolls to before the source has said what stands over it. */
+    readonly levels: number;
+    /** Every open group with a row in the Window, in the order of their group rows' positions. Each is whole inside
+     * another or apart from it. */
+    readonly spans: readonly GroupSpan<Row>[];
+}
+
+/** One group row and the rows it stands over (ADR-0711). */
+export interface GroupSpan<Row> {
+    /** Where the group row stands in the result. */
+    readonly position: number;
+    /** Where the last row of its group stands, a subtotal row after them included. */
+    readonly through: number;
+    /** The group row itself. Left out where the Window holds it; one that is neither here nor there is painted as a
+     * Placeholder. */
+    readonly row?: Row;
 }
 
 /** A row the source's Window holds beyond the rows it hands over, at its place in the result (ADR-0440 section 5). */
@@ -108,15 +133,26 @@ export interface GridSource<Row> {
     holdKey?(key: RowKey | undefined): void;
 }
 
+// A source made with a grouping has its groups for certain, so a page reads them without asking (ADR-0710).
+function from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly grouping: GridRowGrouping<Row> }): GroupedGridSource<Row>;
+function from<Row>(rows: readonly Row[], options?: InMemorySourceOptions<Row>): InMemoryGridSource<Row>;
+function from<Row>(rows: readonly Row[], options?: InMemorySourceOptions<Row>): InMemoryGridSource<Row> {
+    return InMemoryGridSource.from(rows, options);
+}
+
 /** Makes Grid Sources. */
-export const GridSource = Object.freeze({
+export const GridSource: Readonly<{
+    /** A source over rows held in memory that groups them (ADR-0710): its `groups` say which are open. Name the row
+     * type, `from<Trade>(…)`, where a group row holds a literal: TypeScript widens it to a `string` otherwise. */
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly grouping: GridRowGrouping<Row> }): GroupedGridSource<Row>;
     /** A source over rows held in memory, the reference implementation of a Sort and a Filter (ADR-0001);
      * given a Row Key, one that takes live data (ADR-0141). */
-    from<Row>(rows: readonly Row[], options?: InMemorySourceOptions<Row>): InMemoryGridSource<Row> {
-        return InMemoryGridSource.from(rows, options);
-    },
+    from<Row>(rows: readonly Row[], options?: InMemorySourceOptions<Row>): InMemoryGridSource<Row>;
     /** A source over a result a server holds (ADR-0025): `fetch` answers each Query with a page, and the
      * source reads ahead, coalesces while scrolling, and discards an answer to a question that changed. */
+    fetch<Row>(fetch: (query: GridQuery, signal: AbortSignal) => Promise<GridPage<Row>>, options?: FetchingSourceOptions<Row>): FetchingGridSource<Row>;
+}> = Object.freeze({
+    from,
     fetch<Row>(fetch: (query: GridQuery, signal: AbortSignal) => Promise<GridPage<Row>>, options?: FetchingSourceOptions<Row>): FetchingGridSource<Row> {
         return FetchingGridSource.fetch(fetch, options);
     },

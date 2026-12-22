@@ -10,14 +10,16 @@ namespace ExGrid.Components;
 /// per cell. A row whose answers change is another object in the browser, so the core paints it again (ADR-0003).
 /// </summary>
 internal sealed record RowPaint<TRow>(
-    CellStateOf<TRow>? CellState, Func<TRow, RowKind>? RowKind, CellAppearanceOf<TRow>? Appearance, CellChangeOf<TRow>? ChangedAt, IRowMarks<TRow>? Marks)
+    CellStateOf<TRow>? CellState, Func<TRow, RowKind>? RowKind, CellAppearanceOf<TRow>? Appearance, CellChangeOf<TRow>? ChangedAt, IRowMarks<TRow>? Marks,
+    Func<TRow, bool?>? RowOpen)
 {
     /// <summary>Whether every answer is the same function as <paramref name="other"/>'s, by identity: another delegate
     /// is another judgement, whatever its target and method (ADR-0003), as a <c>CellState</c> is.</summary>
     internal bool Same(RowPaint<TRow> other) => ReferenceEquals(CellState, other.CellState) && ReferenceEquals(RowKind, other.RowKind)
-        && ReferenceEquals(Appearance, other.Appearance) && ReferenceEquals(ChangedAt, other.ChangedAt) && ReferenceEquals(Marks, other.Marks);
+        && ReferenceEquals(Appearance, other.Appearance) && ReferenceEquals(ChangedAt, other.ChangedAt) && ReferenceEquals(Marks, other.Marks)
+        && ReferenceEquals(RowOpen, other.RowOpen);
 
-    /// <summary>Writes the row's kind where it is not Detail, whether it is marked, each cell's appearance where any is
+    /// <summary>Writes the row's kind where it is not Detail, whether it is marked, whether its toggle shows it open, each cell's appearance where any is
     /// other than none, and when each cell changed where any did.</summary>
     internal void WriteRow(Utf8JsonWriter json, TRow row, IReadOnlyList<GridColumn<TRow>> columns)
     {
@@ -28,6 +30,8 @@ internal sealed record RowPaint<TRow>(
             json.WriteString("r", ScriptJson.Camel(kind));
         if (Marks is { } marks)
             json.WriteBoolean("m", kind == Rows.RowKind.Detail && marks.IsMarked(row));
+        if (RowOpen?.Invoke(row) is { } open)
+            json.WriteBoolean("e", open);
         if (Appearance is { } appearance)
             WriteAppearances(json, row, columns, appearance);
         if (ChangedAt is { } changedAt)

@@ -31,6 +31,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'The result\'s first rows held under the header and its last rows, a totals line the source puts after the result, held at the bottom edge while the rest scroll between them (ADR-0600).',
     },
     {
+        route: 'row-groups', title: 'Row groups', group: 'Rows and data',
+        description: 'Rows the source gathers by desk and book, with a subtotal after each desk. The grid draws a row\'s toggle and says what was asked; the page\'s source opens and closes (ADR-0710).',
+    },
+    {
         route: 'features', title: 'Features', group: 'Interaction',
         description: 'Sorting, the Selection, copying and Header Groups on one page; editing, paste and filtering, with the status lines that report them, join as the Script Core comes to them.',
     },

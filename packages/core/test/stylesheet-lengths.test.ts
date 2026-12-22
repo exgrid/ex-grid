@@ -125,8 +125,8 @@ const bareLengths = new Map<string, string>([
     ['.ex-mark | width | 1em', em],
     ['.ex-mark | height | 1em', em],
 
-    ['.ex-header-group-toggle::before | width | 1em', em],
-    ['.ex-header-group-toggle::before | height | 1em', em],
+    ['.ex-header-group-toggle::before, .ex-row-toggle::before | width | 1em', em],
+    ['.ex-header-group-toggle::before, .ex-row-toggle::before | height | 1em', em],
     ['.ex-hidden-mark | width | 6px', mark],
     ['.ex-hidden-mark | height | 6px', mark],
     ['.ex-cell.ex-state-modified::after | width | 6px', mark],
