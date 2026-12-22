@@ -28,7 +28,7 @@ function isNested(formula: Node | undefined): boolean {
 /**
  * SUBTOTAL: function numbers 1 to 11 — AVERAGE, COUNT, COUNTA, MAX, MIN, PRODUCT, STDEV.S, STDEV.P, SUM, VAR.S,
  * VAR.P — over its references, each function as it reads a range; 101 to 111 the same over the rows the Sheet does
- * not hide (ADR-0731). A function number that is not whole is truncated toward zero, as Excel's is (SUBTOTAL-027: 9.5 is 9).
+ * not hide (ADR-0731). Every function number passes over the rows the Sheet's AutoFilter leaves out (ADR-0733). A function number that is not whole is truncated toward zero, as Excel's is (SUBTOTAL-027: 9.5 is 9).
  * A nested cell (`isNested`) is passed over. `#VALUE!`, as Excel's was for 12 and 0 (SUBTOTAL-025, 026):
  * another function number; and an argument that is no reference when it is computed.
  */
@@ -40,7 +40,7 @@ export function subtotal(call: FunctionCall): Operand {
     if (fn < 1 || fn > 11) return Operand.ofError('#VALUE!');
     const values: Value[] = [];
     for (let i = 1; i < call.count; i++) {
-        const failure = collect(call.operand(i), false, true, false, skipHidden, values);
+        const failure = collect(call.operand(i), false, true, false, skipHidden, values, true);
         if (failure !== undefined) return failure;
     }
     return reduce(fn, values, undefined);
@@ -76,7 +76,7 @@ export function aggregate(call: FunctionCall): Operand {
     const values: Value[] = [];
     if (fn <= 12) {
         for (let i = 2; i < call.count; i++) {
-            const failure = collect(call.operand(i), false, skipNested, passOverErrors, skipHidden, values);
+            const failure = collect(call.operand(i), false, skipNested, passOverErrors, skipHidden, values, skipHidden);
             if (failure !== undefined) return failure;
         }
         return reduce(fn, values, undefined);
@@ -84,7 +84,7 @@ export function aggregate(call: FunctionCall): Operand {
 
     // The array form: the array, and k.
     if (call.count !== 4) return Operand.ofError('#VALUE!');
-    const failure = collect(call.operand(2), true, skipNested, passOverErrors, skipHidden, values);
+    const failure = collect(call.operand(2), true, skipNested, passOverErrors, skipHidden, values, skipHidden);
     if (failure !== undefined) return failure;
     const error = values.find(v => v.isError);
     if (error !== undefined) return Operand.of(error);
@@ -111,9 +111,11 @@ function truncatedArgument(call: FunctionCall, index: number): number | Operand 
  * that are not blank, a Linked Table's column, or, where `arrays` allows it, a computed array or a number, text
  * or boolean given directly, which is an array of that one Value (`reduce` counts only its numbers). A nested
  * cell (`isNested`) is passed over when `skipNested`, and its Value counted otherwise; an Error Value is passed
- * over when `passOverErrors`, and a cell of a row its Sheet hides when `skipHidden` (ADR-0731). The failure when the argument is refused, or is an Error Value itself.
+ * over when `passOverErrors`, a cell of a row its Sheet hides when `skipHidden` (ADR-0731), and one of a row its
+ * AutoFilter leaves out when `skipFiltered` (ADR-0733). The failure when the argument is refused, or is an Error Value itself.
  */
-function collect(operand: Operand, arrays: boolean, skipNested: boolean, passOverErrors: boolean, skipHidden: boolean, values: Value[]): Operand | undefined {
+function collect(operand: Operand, arrays: boolean, skipNested: boolean, passOverErrors: boolean, skipHidden: boolean, values: Value[],
+    skipFiltered: boolean): Operand | undefined {
     const add = (value: Value): void => {
         if (!(value.isError && passOverErrors)) values.push(value);
     };
@@ -123,6 +125,7 @@ function collect(operand: Operand, arrays: boolean, skipNested: boolean, passOve
             for (const address of cells.nonBlankIn(operand.area)) {
                 if (skipNested && isNested(cells.formulaAt(address))) continue;
                 if (skipHidden && cells.isRowHidden(address.row)) continue;
+                if (skipFiltered && cells.isRowFiltered(address.row)) continue;
                 const value = cells.read(address);
                 if (value === undefined) throw new Error(`Internal: ${address.toString()} was listed as not blank.`);
                 add(value);

@@ -633,6 +633,10 @@ The rows of the function catalogue that still waited on a decision were put to t
     options 1, 3, 5 and 7 pass over them, as Excel's do, and Hide and Unhide compute every cell that calls
     either again. The test that named this now fails on the day a row can be filtered out, which AutoFilter's
     ADR decides.)*
+  - *(2026-12-22, [ADR-0733](./0733-a-sheets-autofilter-is-document-data-and-filters-rows-the-grid-is-not-shown.md),
+    decided with the user as Excel's AutoFilter: `SUBTOTAL` passes over the rows an AutoFilter leaves out under every
+    function number, and `AGGREGATE` under options 1, 3, 5 and 7, as Excel documents; filtering computes every cell
+    that calls either again. The test that waited for this is gone; `tests/cases/sheet/auto-filter.json` holds the rule.)*
   - Microsoft documents that both skip nested subtotals, but not which cells count as nested. A
     cell whose whole Formula is a `SUBTOTAL` is skipped by `SUBTOTAL`. A cell whose whole Formula
     is a `SUBTOTAL` or an `AGGREGATE` is skipped by `AGGREGATE`'s options 0 to 3. Any other call

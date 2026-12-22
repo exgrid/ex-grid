@@ -13,6 +13,7 @@ import { NumberFormat } from './number-format';
 import { Sheet } from './sheet';
 import { checkFrozenPanes, SheetSize } from './sheet-size';
 import { HiddenPositions, type HiddenRun } from './hidden-positions';
+import { autoFilterOperators, SheetAutoFilter, type AutoFilterCondition, type AutoFilterCriterion, type AutoFilterOperator } from './auto-filter';
 import type { SheetColumnWidthKind } from './sheet-change';
 import { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetDocumentError, SheetDocumentTable } from './sheet-document-parts';
 import { parseTypedError, Value } from './value';
@@ -35,21 +36,25 @@ export interface SheetDocumentLayout {
     readonly hiddenRows?: HiddenPositions;
     /** The columns hidden (ADR-0731); none unless given. */
     readonly hiddenColumns?: HiddenPositions;
+    /** The AutoFilter (ADR-0733); none unless given. */
+    readonly autoFilter?: SheetAutoFilter | undefined;
+    /** The rows the AutoFilter leaves out (ADR-0733); none unless given, and none without an AutoFilter. */
+    readonly filteredRows?: HiddenPositions;
 }
 
 /**
  * The serialisable form of a Sheet (CONTEXT.md, ADR-0048): its culture, its name (ADR-0046), the Linked Tables declared
  * on it — names, columns and keys, never rows (ADR-0049) — its Entries, the Cell Formats recorded on its columns, rows
  * and cells (ADR-0047, ADR-0071), the widths set on its columns (ADR-0046), whether it is protected (ADR-0650), its
- * Frozen Panes (ADR-0730) and its hidden rows and columns (ADR-0731), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
+ * Frozen Panes (ADR-0730), its hidden rows and columns (ADR-0731) and its AutoFilter (ADR-0733), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
  *
  * The document is a format with a version. A reader meeting a version it does not know refuses the document rather
- * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 12
- * and reads versions 1 to 12, each as the C# engine's remarks on SheetDocument describe.
+ * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 13
+ * and reads versions 1 to 13, each as the C# engine's remarks on SheetDocument describe.
  */
 export class SheetDocument {
     /** The version this engine writes. */
-    static readonly currentVersion = 12;
+    static readonly currentVersion = 13;
 
     /** The oldest version this engine reads. */
     static readonly oldestReadableVersion = 1;
@@ -90,6 +95,12 @@ export class SheetDocument {
     /** The columns hidden (ADR-0731): none, and none for a document read from versions 1 to 11. */
     readonly hiddenColumns: HiddenPositions;
 
+    /** The AutoFilter (ADR-0733): none, and none for a document read from versions 1 to 12. */
+    readonly autoFilter: SheetAutoFilter | undefined;
+
+    /** The rows the AutoFilter leaves out (ADR-0733): none, and none for a document read from versions 1 to 12. */
+    readonly filteredRows: HiddenPositions;
+
     /** @internal */
     constructor(
         culture: string,
@@ -111,6 +122,8 @@ export class SheetDocument {
         checkFrozenPanes(this.frozenRows, this.frozenColumns);
         this.hiddenRows = checkHidden(layout.hiddenRows, SheetSize.excel.rows, 'rows');
         this.hiddenColumns = checkHidden(layout.hiddenColumns, SheetSize.excel.columns, 'columns');
+        this.autoFilter = layout.autoFilter;
+        this.filteredRows = checkFiltered(layout.autoFilter, layout.filteredRows);
     }
 
     /**
@@ -191,6 +204,8 @@ export class SheetDocument {
             writeRuns(json, 'columns', this.hiddenColumns, run => `${CellAddress.columnName(run.first)}:${CellAddress.columnName(run.last)}`);
             json.endObject();
         }
+        // Written only where the Sheet has an AutoFilter (version 13; ADR-0733).
+        if (this.autoFilter !== undefined) writeAutoFilter(json, this.autoFilter, this.filteredRows);
         writeAxis(json, 'columns', this.columns, run => `${CellAddress.columnName(run.first)}:${CellAddress.columnName(run.last)}`);
         writeAxis(json, 'rows', this.rows, run => `${String(run.first + 1)}:${String(run.last + 1)}`);
         if (this.columnWidths.length > 0) {
@@ -289,7 +304,8 @@ export function sheetDocumentOf(sheet: Sheet, tables: readonly SheetDocumentTabl
     const parts = sheet.toDocumentParts();
     return new SheetDocument(sheet.culture.name, sheet.name, tables, parts.cells,
         { ...parts, isProtected: sheet.isProtected, frozenRows: sheet.frozenRows, frozenColumns: sheet.frozenColumns,
-          hiddenRows: sheet.hiddenRows, hiddenColumns: sheet.hiddenColumns });
+          hiddenRows: sheet.hiddenRows, hiddenColumns: sheet.hiddenColumns,
+          ...(sheet.autoFilter === undefined ? {} : { autoFilter: sheet.autoFilter, filteredRows: sheet.filteredRows }) });
 }
 
 /** A cell as a Sheet Document records it, one object of its `"cells"`. */
@@ -386,6 +402,7 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     let isProtected = false;
     let frozen: readonly [number, number] = [0, 0];
     let hidden: readonly [HiddenPositions, HiddenPositions] = [HiddenPositions.none, HiddenPositions.none];
+    let autoFilter: { readonly filter: SheetAutoFilter; readonly filtered: HiddenPositions } | undefined;
     for (const [key, value] of root.properties) {
         if (key === 'version' && workbookCulture === undefined) continue;
         if (key === 'culture' && workbookCulture === undefined) {
@@ -405,6 +422,8 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
             frozen = readFrozen(value);
         } else if (key === 'hidden' && number >= 12) {
             hidden = readHidden(value);
+        } else if (key === 'autoFilter' && number >= 13) {
+            autoFilter = readAutoFilter(value);
         } else if (key === 'columns' && number >= 3) {
             // The whole Sheet is recorded as whole columns (A:XFD), so a column run may span every row and every column.
             columns = readAxis(value, 'column', number, text => {
@@ -440,7 +459,8 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     cells.sort((a, b) => a.address.compareTo(b.address));
     return new SheetDocument(culture, name ?? Sheet.defaultName, tables, cells,
         { columns, rows, columnWidths: widths, isProtected, frozenRows: frozen[0], frozenColumns: frozen[1],
-          hiddenRows: hidden[0], hiddenColumns: hidden[1] });
+          hiddenRows: hidden[0], hiddenColumns: hidden[1],
+          ...(autoFilter === undefined ? {} : { autoFilter: autoFilter.filter, filteredRows: autoFilter.filtered }) });
 }
 
 /** A Sheet's `"frozen"`: `rows` and `columns`, each a count a Sheet can freeze, at least one above 0 (ADR-0730). */
@@ -471,6 +491,146 @@ function checkHidden(hidden: HiddenPositions | undefined, edge: number, axis: st
     if (last !== undefined && last.last >= edge) throw new SheetDocumentError(`A Sheet has ${String(edge)} ${axis}, and the hidden ${axis} run past them.`);
     if (hidden.hasAll(0, edge - 1)) throw new SheetDocumentError(`Every one of the Sheet's ${axis} is hidden; a Sheet shows at least one.`);
     return hidden;
+}
+
+/** The rows an AutoFilter leaves out, checked inside its range below its header row (ADR-0733). */
+function checkFiltered(filter: SheetAutoFilter | undefined, filtered: HiddenPositions | undefined): HiddenPositions {
+    if (filtered === undefined || filtered.isEmpty) return HiddenPositions.none;
+    if (filter === undefined) throw new SheetDocumentError('A Sheet with no AutoFilter has no filtered rows.');
+    const first = filtered.runs[0];
+    const last = filtered.runs.at(-1);
+    if (first === undefined || last === undefined || first.first <= filter.headerRow || last.last > filter.range.last.row) {
+        throw new SheetDocumentError(`The filtered rows run outside the rows the AutoFilter over ${filter.range.toString()} filters.`);
+    }
+    return filtered;
+}
+
+// A Sheet's "autoFilter": its range, its criteria by column letter, and the rows it leaves out (version 13; ADR-0733).
+function writeAutoFilter(json: JsonWriter, filter: SheetAutoFilter, filtered: HiddenPositions): void {
+    json.startObject('autoFilter');
+    json.string('range', filter.range.toString());
+    if (filter.filters) {
+        json.startArray('columns');
+        for (const [column, criterion] of filter.criteria) {
+            json.startObject();
+            json.string('column', CellAddress.columnName(column));
+            if (criterion.kind === 'values') {
+                json.startArray('values');
+                for (const text of criterion.values) json.string(undefined, text);
+                json.endArray();
+                json.boolean('blanks', criterion.blanks);
+            } else {
+                json.startArray('conditions');
+                for (const condition of criterion.conditions) {
+                    json.startObject();
+                    json.string('operator', condition.operator);
+                    json.string('operand', condition.operand);
+                    json.endObject();
+                }
+                json.endArray();
+                json.string('join', criterion.join);
+            }
+            json.endObject();
+        }
+        json.endArray();
+    }
+    writeRuns(json, 'filtered', filtered, run => `${String(run.first + 1)}:${String(run.last + 1)}`);
+    json.endObject();
+}
+
+function readAutoFilter(element: JsonElement): { readonly filter: SheetAutoFilter; readonly filtered: HiddenPositions } {
+    if (element.kind !== 'object') throw new SheetDocumentError(`'${jsonText(element)}' is not an AutoFilter.`);
+    let range: CellRange | undefined;
+    let criteria: Map<number, AutoFilterCriterion> | undefined;
+    let filtered: HiddenPositions | undefined;
+    for (const [key, value] of element.properties) {
+        if (key === 'range' && range === undefined) {
+            const given = value.kind === 'string' ? CellRange.tryParse(value.value) : undefined;
+            if (given === undefined || given.isWholeColumns || given.isWholeRows || given.rowCount < 2) {
+                throw new SheetDocumentError(`'${jsonText(value)}' is not an AutoFilter's range: a header row and the rows below it.`);
+            }
+            range = given;
+        } else if (key === 'columns' && criteria === undefined) {
+            criteria = readCriteria(value);
+        } else if (key === 'filtered' && filtered === undefined) {
+            filtered = readRuns(value, 'row', text => {
+                const r = CellRange.tryParse(text);
+                return r?.isWholeRows === true ? [r.first.row, r.last.row] : undefined;
+            });
+        } else {
+            throw new SheetDocumentError(`'${key}' is not part of an AutoFilter.`);
+        }
+    }
+    if (range === undefined) throw new SheetDocumentError('An AutoFilter names its range.');
+    let filter: SheetAutoFilter;
+    try {
+        filter = SheetAutoFilter.of(range, criteria);
+    } catch (error) { // a criterion outside the range is the document's fault, said as one
+        if (error instanceof RangeError) throw new SheetDocumentError(error.message);
+        throw error;
+    }
+    return { filter, filtered: checkFiltered(filter, filtered) };
+}
+
+function readCriteria(array: JsonElement): Map<number, AutoFilterCriterion> {
+    if (array.kind !== 'array' || array.items.length === 0) throw new SheetDocumentError('An AutoFilter\'s columns are not an array of criteria.');
+    const criteria = new Map<number, AutoFilterCriterion>();
+    for (const item of array.items) {
+        if (item.kind !== 'object') throw new SheetDocumentError(`'${jsonText(item)}' is not an AutoFilter's criterion.`);
+        let column: number | undefined;
+        let values: string[] | undefined;
+        let blanks: boolean | undefined;
+        let conditions: AutoFilterCondition[] | undefined;
+        let join: 'and' | 'or' | undefined;
+        for (const [key, value] of item.properties) {
+            if (key === 'column' && column === undefined && value.kind === 'string') {
+                const at = CellRange.tryParse(`${value.value}:${value.value}`);
+                if (at?.isWholeColumns !== true || at.first.column !== at.last.column) throw new SheetDocumentError(`'${value.value}' is not a column.`);
+                column = at.first.column;
+            } else if (key === 'values' && values === undefined && value.kind === 'array') {
+                values = value.items.map(text => {
+                    if (text.kind !== 'string') throw new SheetDocumentError(`'${jsonText(text)}' is not a shown text.`);
+                    return text.value;
+                });
+            } else if (key === 'blanks' && blanks === undefined && (value.kind === 'true' || value.kind === 'false')) {
+                blanks = value.kind === 'true';
+            } else if (key === 'conditions' && conditions === undefined && value.kind === 'array' && value.items.length >= 1 && value.items.length <= 2) {
+                conditions = value.items.map(readCondition);
+            } else if (key === 'join' && join === undefined && value.kind === 'string' && (value.value === 'and' || value.value === 'or')) {
+                join = value.value;
+            } else {
+                throw new SheetDocumentError(`'${key}' is not part of an AutoFilter's criterion, or not as written.`);
+            }
+        }
+        if (column === undefined) throw new SheetDocumentError('An AutoFilter\'s criterion names its column.');
+        if (criteria.has(column)) throw new SheetDocumentError(`The AutoFilter names column ${CellAddress.columnName(column)} twice.`);
+        if (values !== undefined && blanks !== undefined && conditions === undefined && join === undefined) {
+            criteria.set(column, { kind: 'values', values, blanks });
+        } else if (conditions !== undefined && join !== undefined && values === undefined && blanks === undefined) {
+            criteria.set(column, { kind: 'conditions', conditions, join });
+        } else {
+            throw new SheetDocumentError(`Column ${CellAddress.columnName(column)}'s criterion is neither a value list with its blanks nor conditions with their join.`);
+        }
+    }
+    return criteria;
+}
+
+function readCondition(element: JsonElement): AutoFilterCondition {
+    if (element.kind !== 'object') throw new SheetDocumentError(`'${jsonText(element)}' is not a condition.`);
+    let operator: AutoFilterOperator | undefined;
+    let operand: string | undefined;
+    for (const [key, value] of element.properties) {
+        if (key === 'operator' && operator === undefined && value.kind === 'string') {
+            operator = autoFilterOperators.find(each => each === value.value);
+            if (operator === undefined) throw new SheetDocumentError(`'${value.value}' is no AutoFilter operator.`);
+        } else if (key === 'operand' && operand === undefined && value.kind === 'string') {
+            operand = value.value;
+        } else {
+            throw new SheetDocumentError(`'${key}' is not part of a condition, or not as written.`);
+        }
+    }
+    if (operator === undefined || operand === undefined) throw new SheetDocumentError('A condition names its operator and its operand.');
+    return { operator, operand };
 }
 
 function writeRuns(json: JsonWriter, name: string, hidden: HiddenPositions, at: (run: HiddenRun) => string): void {

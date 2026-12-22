@@ -1,9 +1,8 @@
 // The calls a shared case does not make, held here as EngineSurfaceTests.cs, CellAddressTests.cs,
 // CompletionTriggerTests.cs and FormulaReferencesTests.cs hold them on ExSheet.Engine (ADR-0370 section 2): a name asked about, a Sheet renamed
 // directly, two Entries or two keys compared, a walk over every column, prefix or declared function, a list read for
-// one name in it, what one call writes read back by another, and the package's surface read for a row that can be hidden.
+// one name in it, and what one call writes read back by another.
 import { describe, expect, it } from 'vitest';
-import * as engine from '../src/index';
 import { CellRange } from '../src/cell-range';
 import { Culture } from '../src/culture';
 import { DeclaredFunction } from '../src/declared-function';
@@ -53,25 +52,9 @@ describe('the engine surface', () => {
         expect(Entry.isSignedFormula(sign + open.repeat(levels) + inner + close.repeat(levels))).toBe(true);
     });
 
-    // ADR-0047 (2026-10-10), SH-68: SUBTOTAL's 101 to 111 and AGGREGATE's options 1, 3, 5 and 7 were admitted only while
-    // no row could be hidden. Rows hidden by hand were decided with the user in ADR-0731, and both pass over them
-    // (tests/cases/sheet/hidden-rows-and-columns.json). A row a filter hides is still undecided: the day the package's
-    // surface can filter a row, this fails. Open ADR-0047's note of 2026-10-10 and ADR-0731, and decide with the user how
-    // they pass over a filtered row. Do not make it pass by changing its expectation.
-    it('has no row that can be filtered while SUBTOTAL and AGGREGATE pass over hidden rows alone', () => {
-        const filtering = /filter(ed|s)?row|autofilter|collapse|outline(level|row)/iu;
-        const names = Object.entries(engine).flatMap(([name, exported]) => [
-            name,
-            ...(typeof exported === 'function'
-                ? [
-                      ...Object.getOwnPropertyNames(exported),
-                      // A function that is no class has no prototype to read.
-                      ...(exported.prototype === undefined ? [] : Object.getOwnPropertyNames(exported.prototype)),
-                  ].map(member => `${name}.${member}`)
-                : []),
-        ]);
-        expect(names.filter(name => filtering.test(name))).toEqual([]);
-    });
+    // ADR-0047's note of 2026-12-22: how SUBTOTAL and AGGREGATE pass over a filtered row was decided with the user in
+    // ADR-0733, and tests/cases/sheet/auto-filter.json holds it; the test that waited for the day a row could be filtered
+    // is gone.
 
     // ADR-0331: the Sheet shown is one of the Workbook's, and a Sheet of another is refused.
     it('refuses to show a Sheet of another Workbook', () => {

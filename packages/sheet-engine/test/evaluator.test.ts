@@ -14,6 +14,7 @@ const noCells: CellReader = {
     read: () => undefined,
     nonBlankIn: () => [],
     isRowHidden: () => false,
+    isRowFiltered: () => false,
     tableColumn: () => Operand.ofError('#NAME?'),
     isLinkedTable: () => false,
     today: undefined,

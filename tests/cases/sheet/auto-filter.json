@@ -1,0 +1,124 @@
+{
+  "about": "A Sheet's AutoFilter (ADR-0733, SH-100 and SH-101): turned on and off on the Workbook, a column's value list and its Text and Number Filters judged by the engine, filtering that is no step and that an edit does not repeat until Reapply, what an insertion or a deletion does to the range, SUBTOTAL and AGGREGATE passing over filtered rows, protection, and what the Sheet Document of version 13 records. SUBTOTAL passing over filtered rows under every function number, and AGGREGATE under options 1, 3, 5 and 7, are Excel's documented behaviour; the rest are ExSheet's rules, decided in ADR-0733, with its Questions to Excel open.",
+  "kind": "sheet",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0733 (SH-100): an AutoFilter is a range with no criterion until one is set, and taking it away shows every row",
+      "steps": [
+        {"do": {"enter": {"A1": "Region", "B1": "Product", "C1": "Amount", "A2": "North", "B2": "Apples", "C2": "10", "A3": "South", "B3": "Pears", "C3": "25", "A4": "north", "B4": "Plums", "C4": "5", "A5": "East", "B5": "Apples", "C5": "40", "B6": "Figs", "C6": "15", "A7": "South", "B7": "Apples", "C7": "=C3*2"}}, "expect": {"autoFilter": null}},
+        {"autoFilter": "A1:C7", "expect": {"autoFilter": {"range": "A1:C7", "columns": {}, "filtered": []}}},
+        {"filterColumn": {"column": "A", "criterion": {"kind": "values", "values": ["North"], "blanks": false}}, "expect": {"autoFilter": {"range": "A1:C7", "columns": {"A": {"kind": "values", "values": ["North"], "blanks": false}}, "filtered": ["3:3", "5:7"]}}},
+        {"filterColumn": {"column": "A", "criterion": null}, "expect": {"autoFilter": {"range": "A1:C7", "columns": {}, "filtered": []}}},
+        {"filterColumn": {"column": "A", "criterion": {"kind": "values", "values": ["South"], "blanks": true}}, "expect": {"autoFilter": {"range": "A1:C7", "columns": {"A": {"kind": "values", "values": ["South"], "blanks": true}}, "filtered": ["2:2", "4:5"]}}},
+        {"autoFilter": null, "expect": {"autoFilter": null}}
+      ]
+    },
+    {
+      "name": "ADR-0733 (SH-100): a value list is the distinct texts shown, without regard to case, in Sort A to Z's order, from the rows the other columns keep, with (Blanks) apart",
+      "steps": [
+        {"do": {"enter": {"A1": "Region", "B1": "Product", "C1": "Amount", "A2": "North", "B2": "Apples", "C2": "10", "A3": "South", "B3": "Pears", "C3": "25", "A4": "north", "B4": "Plums", "C4": "5", "A5": "East", "B5": "Apples", "C5": "40", "B6": "Figs", "C6": "15", "A7": "South", "B7": "Apples", "C7": "=C3*2"}}},
+        {"autoFilter": "A1:C7", "expect": {"filterValues": {"A": {"values": ["East", "North", "South"], "blanks": true}, "C": {"values": ["5", "10", "15", "25", "40", "50"], "blanks": false}}}},
+        {"filterColumn": {"column": "A", "criterion": {"kind": "values", "values": ["NORTH"], "blanks": false}}, "expect": {"autoFilter": {"range": "A1:C7", "columns": {"A": {"kind": "values", "values": ["NORTH"], "blanks": false}}, "filtered": ["3:3", "5:7"]}, "filterValues": {"A": {"values": ["East", "North", "South"], "blanks": true}, "B": {"values": ["Apples", "Plums"], "blanks": false}}}},
+        {"setNumberFormat": {"C2:C7": "0.00"}, "expect": {"filterValues": {"C": {"values": ["5.00", "10.00"], "blanks": false}}}}
+      ]
+    },
+    {
+      "name": "ADR-0733 (SH-100): Number Filters compare numbers with numbers, Text Filters match the shown text with Excel's wildcards, and two conditions join with And or Or",
+      "steps": [
+        {"do": {"enter": {"A1": "Region", "B1": "Product", "C1": "Amount", "A2": "North", "B2": "Apples", "C2": "10", "A3": "South", "B3": "Pears", "C3": "25", "A4": "north", "B4": "Plums", "C4": "5", "A5": "East", "B5": "Apples", "C5": "40", "B6": "Figs", "C6": "15", "A7": "South", "B7": "Apples", "C7": "=C3*2"}}},
+        {"autoFilter": "A1:C7"},
+        {"filterColumn": {"column": "C", "criterion": {"kind": "conditions", "conditions": [{"operator": "greaterThan", "operand": "20"}], "join": "and"}}, "expect": {"autoFilter": {"range": "A1:C7", "columns": {"C": {"kind": "conditions", "conditions": [{"operator": "greaterThan", "operand": "20"}], "join": "and"}}, "filtered": ["2:2", "4:4", "6:6"]}}},
+        {"filterColumn": {"column": "C", "criterion": {"kind": "conditions", "conditions": [{"operator": "greaterThanOrEqual", "operand": "10"}, {"operator": "lessThan", "operand": "40"}], "join": "and"}}, "expect": {"autoFilter": {"range": "A1:C7", "columns": {"C": {"kind": "conditions", "conditions": [{"operator": "greaterThanOrEqual", "operand": "10"}, {"operator": "lessThan", "operand": "40"}], "join": "and"}}, "filtered": ["4:5", "7:7"]}}},
+        {"filterColumn": {"column": "C", "criterion": {"kind": "conditions", "conditions": [{"operator": "equals", "operand": "5"}, {"operator": "equals", "operand": "1*"}], "join": "or"}}, "expect": {"autoFilter": {"range": "A1:C7", "columns": {"C": {"kind": "conditions", "conditions": [{"operator": "equals", "operand": "5"}, {"operator": "equals", "operand": "1*"}], "join": "or"}}, "filtered": ["3:3", "5:5", "7:7"]}}},
+        {"filterColumn": {"column": "C", "criterion": null}},
+        {"filterColumn": {"column": "B", "criterion": {"kind": "conditions", "conditions": [{"operator": "beginsWith", "operand": "p"}], "join": "and"}}, "expect": {"autoFilter": {"range": "A1:C7", "columns": {"B": {"kind": "conditions", "conditions": [{"operator": "beginsWith", "operand": "p"}], "join": "and"}}, "filtered": ["2:2", "5:7"]}}},
+        {"filterColumn": {"column": "B", "criterion": {"kind": "conditions", "conditions": [{"operator": "contains", "operand": "p?l"}], "join": "and"}}, "expect": {"autoFilter": {"range": "A1:C7", "columns": {"B": {"kind": "conditions", "conditions": [{"operator": "contains", "operand": "p?l"}], "join": "and"}}, "filtered": ["3:4", "6:6"]}}},
+        {"filterColumn": {"column": "B", "criterion": null}},
+        {"filterColumn": {"column": "A", "criterion": {"kind": "conditions", "conditions": [{"operator": "lessThan", "operand": "O"}], "join": "and"}}, "expect": {"autoFilter": {"range": "A1:C7", "columns": {"A": {"kind": "conditions", "conditions": [{"operator": "lessThan", "operand": "O"}], "join": "and"}}, "filtered": ["3:3", "6:7"]}}},
+        {"filterColumn": {"column": "A", "criterion": {"kind": "conditions", "conditions": [{"operator": "doesNotContain", "operand": "th"}], "join": "and"}}, "expect": {"autoFilter": {"range": "A1:C7", "columns": {"A": {"kind": "conditions", "conditions": [{"operator": "doesNotContain", "operand": "th"}], "join": "and"}}, "filtered": ["2:4", "7:7"]}}},
+        {"filterColumn": {"column": "C", "criterion": {"kind": "conditions", "conditions": [{"operator": "greaterThan", "operand": "x"}], "join": "and"}}, "expect": {"autoFilter": {"range": "A1:C7", "columns": {"A": {"kind": "conditions", "conditions": [{"operator": "doesNotContain", "operand": "th"}], "join": "and"}, "C": {"kind": "conditions", "conditions": [{"operator": "greaterThan", "operand": "x"}], "join": "and"}}, "filtered": ["2:7"]}}}
+      ]
+    },
+    {
+      "name": "ADR-0733 (SH-100): filtering is no step, an edit does not filter again, and Reapply does",
+      "steps": [
+        {"do": {"enter": {"A1": "Region", "A2": "North", "A3": "South", "A4": "North"}}},
+        {"autoFilter": "A1:A4"},
+        {"filterColumn": {"column": "A", "criterion": {"kind": "values", "values": ["North"], "blanks": false}}, "expect": {"autoFilter": {"range": "A1:A4", "columns": {"A": {"kind": "values", "values": ["North"], "blanks": false}}, "filtered": ["3:3"]}}},
+        {"do": {"enter": {"A2": "West"}}, "expect": {"autoFilter": {"range": "A1:A4", "columns": {"A": {"kind": "values", "values": ["North"], "blanks": false}}, "filtered": ["3:3"]}}},
+        {"reapplyAutoFilter": true, "expect": {"autoFilter": {"range": "A1:A4", "columns": {"A": {"kind": "values", "values": ["North"], "blanks": false}}, "filtered": ["2:3"]}}},
+        {"undo": "last", "expect": {"values": {"A2": "North"}, "autoFilter": {"range": "A1:A4", "columns": {"A": {"kind": "values", "values": ["North"], "blanks": false}}, "filtered": ["2:3"]}}}
+      ]
+    },
+    {
+      "name": "ADR-0733 (SH-101), SUBTOTAL-*, AGGREGATE-*: SUBTOTAL passes over filtered rows under every function number, AGGREGATE under options 1, 3, 5 and 7, and filtering computes them again",
+      "steps": [
+        {"do": {"enter": {"A1": "Region", "B1": "Amount", "A2": "North", "B2": "10", "A3": "South", "B3": "25", "A4": "North", "B4": "5", "D1": "=SUBTOTAL(9,B2:B4)", "D2": "=SUBTOTAL(109,B2:B4)", "D3": "=SUM(B2:B4)", "D4": "=AGGREGATE(9,5,B2:B4)", "D5": "=AGGREGATE(9,4,B2:B4)", "D6": "=SUBTOTAL(2,B2:B4)"}}},
+        {"autoFilter": "A1:B4", "expect": {"values": {"D1": 40, "D2": 40, "D3": 40, "D4": 40, "D5": 40, "D6": 3}}},
+        {"filterColumn": {"column": "A", "criterion": {"kind": "values", "values": ["North"], "blanks": false}}, "expect": {"values": {"D1": 15, "D2": 15, "D3": 40, "D4": 15, "D5": 40, "D6": 2}}},
+        {"autoFilter": null, "expect": {"values": {"D1": 40, "D2": 40, "D3": 40, "D4": 40, "D5": 40, "D6": 3}}}
+      ]
+    },
+    {
+      "name": "ADR-0733 (SH-100): rows inserted inside the range grow it, above it move it, and their undo puts it back; a deleted header row takes the AutoFilter with it; columns move the criteria",
+      "steps": [
+        {"do": {"enter": {"A2": "Region", "B2": "Amount", "A3": "North", "B3": "10", "A4": "South", "B4": "25"}}},
+        {"autoFilter": "A2:B4"},
+        {"filterColumn": {"column": "B", "criterion": {"kind": "conditions", "conditions": [{"operator": "greaterThan", "operand": "20"}], "join": "and"}}, "expect": {"autoFilter": {"range": "A2:B4", "columns": {"B": {"kind": "conditions", "conditions": [{"operator": "greaterThan", "operand": "20"}], "join": "and"}}, "filtered": ["3:3"]}}},
+        {"do": {"insertRows": [0, 1]}, "expect": {"autoFilter": {"range": "A3:B5", "columns": {"B": {"kind": "conditions", "conditions": [{"operator": "greaterThan", "operand": "20"}], "join": "and"}}, "filtered": ["4:4"]}}},
+        {"do": {"insertRows": [4, 2]}, "expect": {"autoFilter": {"range": "A3:B7", "columns": {"B": {"kind": "conditions", "conditions": [{"operator": "greaterThan", "operand": "20"}], "join": "and"}}, "filtered": ["4:4"]}}},
+        {"undo": "last", "expect": {"autoFilter": {"range": "A3:B5", "columns": {"B": {"kind": "conditions", "conditions": [{"operator": "greaterThan", "operand": "20"}], "join": "and"}}, "filtered": ["4:4"]}}},
+        {"do": {"insertColumns": [0, 1]}, "expect": {"autoFilter": {"range": "B3:C5", "columns": {"C": {"kind": "conditions", "conditions": [{"operator": "greaterThan", "operand": "20"}], "join": "and"}}, "filtered": ["4:4"]}}},
+        {"do": {"deleteColumns": [2, 1]}, "expect": {"autoFilter": {"range": "B3:B5", "columns": {}, "filtered": ["4:4"]}}},
+        {"undo": "last"},
+        {"do": {"deleteRows": [2, 1]}, "expect": {"autoFilter": null}},
+        {"undo": "last", "expect": {"autoFilter": {"range": "B3:C5", "columns": {"C": {"kind": "conditions", "conditions": [{"operator": "greaterThan", "operand": "20"}], "join": "and"}}, "filtered": ["4:4"]}}}
+      ]
+    },
+    {
+      "name": "ADR-0733 (SH-100), ADR-0650: a Protected Sheet refuses the AutoFilter and its criteria, and nothing changes",
+      "steps": [
+        {"do": {"enter": {"A1": "Region", "A2": "North"}}},
+        {"autoFilter": "A1:A2"},
+        {"protect": true},
+        {"filterColumn": {"column": "A", "criterion": {"kind": "values", "values": [], "blanks": false}}, "expect": {"throws": {"refusal": "refused", "reason": "sheetProtected"}, "autoFilter": {"range": "A1:A2", "columns": {}, "filtered": []}}},
+        {"autoFilter": null, "expect": {"throws": {"refusal": "refused", "reason": "sheetProtected"}}},
+        {"reapplyAutoFilter": true, "expect": {"throws": {"refusal": "refused", "reason": "sheetProtected"}}}
+      ]
+    },
+    {
+      "name": "ADR-0733: one row, whole columns, a column outside the range and a Sheet with none are refused",
+      "steps": [
+        {"autoFilter": "A1:C1", "expect": {"throws": {"refusal": "argument"}}},
+        {"autoFilter": "A:C", "expect": {"throws": {"refusal": "argument"}}},
+        {"reapplyAutoFilter": true, "expect": {"throws": {"refusal": "argument"}}},
+        {"autoFilter": "A1:B3"},
+        {"filterColumn": {"column": "D", "criterion": {"kind": "values", "values": [], "blanks": true}}, "expect": {"throws": {"refusal": "argument"}}}
+      ]
+    },
+    {
+      "name": "ADR-0733, ADR-0048: a Sheet Document of version 13 records the AutoFilter after the hidden rows, only where there is one, and opens with it",
+      "steps": [
+        {"do": {"enter": {"A1": "Region", "A2": "North", "A3": "South"}}},
+        {"autoFilter": "A1:A3", "expect": {"documentJson": "{\"version\":13,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"autoFilter\":{\"range\":\"A1:A3\"},\"cells\":[{\"at\":\"A1\",\"text\":\"Region\"},{\"at\":\"A2\",\"text\":\"North\"},{\"at\":\"A3\",\"text\":\"South\"}]}"}},
+        {"filterColumn": {"column": "A", "criterion": {"kind": "conditions", "conditions": [{"operator": "contains", "operand": "or"}], "join": "and"}}, "expect": {"documentJson": "{\"version\":13,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"autoFilter\":{\"range\":\"A1:A3\",\"columns\":[{\"column\":\"A\",\"conditions\":[{\"operator\":\"contains\",\"operand\":\"or\"}],\"join\":\"and\"}],\"filtered\":[\"3:3\"]},\"cells\":[{\"at\":\"A1\",\"text\":\"Region\"},{\"at\":\"A2\",\"text\":\"North\"},{\"at\":\"A3\",\"text\":\"South\"}]}"}},
+        {"reopen": "json", "expect": {"autoFilter": {"range": "A1:A3", "columns": {"A": {"kind": "conditions", "conditions": [{"operator": "contains", "operand": "or"}], "join": "and"}}, "filtered": ["3:3"]}}},
+        {"reopen": "document", "expect": {"autoFilter": {"range": "A1:A3", "columns": {"A": {"kind": "conditions", "conditions": [{"operator": "contains", "operand": "or"}], "join": "and"}}, "filtered": ["3:3"]}}},
+        {"filterColumn": {"column": "A", "criterion": {"kind": "values", "values": ["South"], "blanks": true}}, "expect": {"documentJson": "{\"version\":13,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"autoFilter\":{\"range\":\"A1:A3\",\"columns\":[{\"column\":\"A\",\"values\":[\"South\"],\"blanks\":true}],\"filtered\":[\"2:2\"]},\"cells\":[{\"at\":\"A1\",\"text\":\"Region\"},{\"at\":\"A2\",\"text\":\"North\"},{\"at\":\"A3\",\"text\":\"South\"}]}"}},
+        {"reopen": "json", "expect": {"autoFilter": {"range": "A1:A3", "columns": {"A": {"kind": "values", "values": ["South"], "blanks": true}}, "filtered": ["2:2"]}}}
+      ]
+    },
+    {
+      "name": "ADR-0733, ADR-0048: a document of version 12 has no AutoFilter and one that says autoFilter is refused, as is a version 13 AutoFilter that cannot be",
+      "steps": [
+        {"reopen": {"sheetJson": "{\"version\":12,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[]}"}, "expect": {"autoFilter": null}},
+        {"reopen": {"sheetJson": "{\"version\":12,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"autoFilter\":{\"range\":\"A1:A3\"},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":13,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"autoFilter\":{\"range\":\"A1:A1\"},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":13,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"autoFilter\":{\"range\":\"A1:A3\",\"columns\":[{\"column\":\"B\",\"values\":[],\"blanks\":true}]},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":13,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"autoFilter\":{\"range\":\"A1:A3\",\"filtered\":[\"1:1\"]},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":13,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"autoFilter\":{\"range\":\"A1:A3\",\"columns\":[{\"column\":\"A\",\"conditions\":[{\"operator\":\"near\",\"operand\":\"x\"}],\"join\":\"and\"}]},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}}
+      ]
+    }
+  ]
+}
