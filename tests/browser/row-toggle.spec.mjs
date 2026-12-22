@@ -68,6 +68,9 @@ async function readsHeldRows(page) {
         await answered(page);
     }
     await grid(page).locator('.ex-scroller').evaluate((scroller) => { scroller.scrollTop = 28 * 5 + 10; });
+    // The scroll event comes after the write, so the grid still says it has settled where it was: wait for the row it
+    // paints from.
+    await expect(grid(page).locator('.ex-viewport')).toHaveAttribute('data-ex-first-row', '5');
     await answered(page);
     expect(await held(page)).toEqual([['Credit', 0], ['Tokyo', 28]]);
 
