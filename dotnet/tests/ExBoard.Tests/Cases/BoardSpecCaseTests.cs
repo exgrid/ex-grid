@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using ExGrid;
 using ExGrid.Data;
 
 namespace ExBoard.Tests.Cases;
@@ -87,9 +88,12 @@ public class BoardSpecCaseTests
         switch (view)
         {
             case BoardGridView grid:
-                shown["columns"] = new JsonArray([.. grid.Grid.Columns.Select(c => (JsonNode)new JsonObject
+                shown["columns"] = new JsonArray([.. grid.Grid.Columns.Select(c =>
                 {
-                    ["column"] = c.Column, ["kind"] = BoardInput.NameOf(c.Kind), ["header"] = c.Header, ["format"] = c.Format,
+                    var column = new JsonObject { ["column"] = c.Column, ["kind"] = BoardInput.NameOf(c.Kind), ["header"] = c.Header, ["format"] = c.Format };
+                    if (c.Tone is { } tone)
+                        column["tone"] = tone == ShapedTone.Sign ? "sign" : "negative";
+                    return (JsonNode)column;
                 })]);
                 break;
             case BoardPivotView pivot:

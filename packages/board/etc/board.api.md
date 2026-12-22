@@ -545,6 +545,7 @@ export interface ShapedColumn {
     readonly format: string | undefined;
     readonly header: string;
     readonly kind: SnapshotKind;
+    readonly tone: ShapedTone | undefined;
 }
 
 // @public
@@ -578,6 +579,9 @@ export interface ShapedRow {
 
 // @public
 export function shapedRows(snapshot: Snapshot): readonly ShapedRow[];
+
+// @public
+export type ShapedTone = 'sign' | 'negative';
 
 // @public
 export function valuesUnder(data: Snapshot, query: BoardCellsQuery): LinkCondition;

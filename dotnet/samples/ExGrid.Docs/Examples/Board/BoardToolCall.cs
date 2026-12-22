@@ -22,7 +22,7 @@ public static class BoardToolCall
           "inputs": {"daily": {"columns": [{"name": "day", "type": "date"}, {"name": "pnl", "type": "decimal"}]}},
           "views": [
             {"id": "table", "title": "By day", "grid": {"data": "daily",
-              "columns": [{"column": "day", "header": "Day"}, {"column": "pnl", "header": "P&L", "format": "#,##0;(#,##0)"}]}},
+              "columns": [{"column": "day", "header": "Day"}, {"column": "pnl", "header": "P&L", "format": "#,##0;(#,##0)", "tone": "sign"}]}},
             {"id": "line", "title": "P&L by day", "chart": {"version": 1, "axis": {"values": "dates"},
               "series": [{"id": "pnl", "name": "P&L", "kind": "observation", "data": "daily", "x": "day", "y": "pnl"}]}}],
           "layout": [{"views": ["table"], "height": 200}, {"views": ["line"], "height": 280}]},

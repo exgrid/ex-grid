@@ -141,6 +141,14 @@
             The values are the call's: the Board saved for a workflow names the input, not the numbers. Bind by handle
             whenever a capability holds the data.
         </p>
+        <p>
+            A request such as "show the losses in red" is written in the Board as well: a grid's number column takes
+            <code>"tone": "sign"</code> or <code>"tone": "negative"</code> (ExGrid's
+            <MudLink Href="exgrid/columns#columns-built-at-run-time">columns built at run time</MudLink>), and the answer says which
+            columns are toned. The colour is the page's theme's, so the Example below sets the tone tokens on the
+            Built-in Chrome; under the MudBlazor switch the Board stands in a <code>MudExGridPaper</code>, whose class maps
+            them onto the palette, as React's Board stands in an element of the Wrappers' classes.
+        </p>
         <DocsExample Builtin="typeof(BoardByValueBuiltin)" Mud="typeof(BoardByValueMud)" Files="@(["Examples/Board/BoardToolCall.cs"])" />
         <p>
             In TypeScript the tools are <code>boardSpecTool</code> and <code>describeDataTool</code>,

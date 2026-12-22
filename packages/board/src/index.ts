@@ -9,7 +9,7 @@ export type {
     BoardCell, BoardChartView, BoardGridView, BoardLink, BoardOutputDeclaration, BoardPivotView, BoardReading, BoardRow, BoardView,
 } from './board-spec';
 export { boardDefaultRowHeight, boardInput, boardVersion, boardView, readBoard } from './board-spec';
-export type { GridViewSpecReading, ShapedColumn } from './grid-view-spec';
+export type { GridViewSpecReading, ShapedColumn, ShapedTone } from './grid-view-spec';
 export { readGridViewSpec } from './grid-view-spec';
 export type { ShapedGrid, ShapedRow } from './shaped-grid';
 export { checkShapedPage, dateFormat, dateTimeFormat, fetchedColumns, integerFormat, shapedColumns, shapedGrid, shapedRows } from './shaped-grid';

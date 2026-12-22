@@ -129,6 +129,8 @@ public static partial class BoardSpec
             json.WriteString("header", column.Header);
             if (column.Format is { } format)
                 json.WriteString("format", format);
+            if (column.Tone is { } tone)
+                json.WriteString("tone", tone == ShapedTone.Sign ? "sign" : "negative");
             json.WritePropertyName("width");
             Member(held, "width").WriteTo(json);
             json.WritePropertyName("pinned");

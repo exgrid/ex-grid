@@ -298,7 +298,10 @@ function sayView(view: BoundView): string {
         case 'grid': {
             const rows = view.snapshot === undefined ? 'rows fetched' : count(view.snapshot.rowCount, 'row');
             const headers = view.columns.map(column => defined(column.header, `the header of column '${column.name}'`));
-            return `${named} is a grid of ${rows} over ${view.view.grid.data}, showing ${and(headers)}.`;
+            // A tone is said, since a host whose theme sets no tone colour shows none (ADR-0721).
+            const tones = view.view.grid.columns.flatMap(column => column.tone === undefined ? []
+                : [`${column.header} toned ${column.tone === 'sign' ? 'by its sign' : 'below zero'}`]);
+            return `${named} is a grid of ${rows} over ${view.view.grid.data}, showing ${and(headers)}${tones.length === 0 ? '' : `; ${and(tones)}`}.`;
         }
         case 'pivot': {
             const layout = view.layout;
@@ -389,6 +392,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
                     "properties": {
                       "column": { "type": "string" }, "header": { "type": "string" },
                       "format": { "type": "string", "description": "An Excel format code; a decimal or double column always gives one, as its places are yours to choose." },
+                      "tone": { "enum": ["sign", "negative"], "description": "A number column toned by its sign: a gain and a loss each, or a loss alone; the colours are the host's theme's." },
                       "width": { "type": "number" }, "pinned": { "type": "boolean" } } } },
                   "sorts": { "type": "array", "items": { "type": "object", "properties": { "column": { "type": "string" }, "direction": { "enum": ["Ascending", "Descending"] } } } },
                   "filter": { "type": "object", "description": "A grid filter, in the View State's JSON." }

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using ExChart.Engine;
+using ExGrid;
 using ExGrid.Data;
 using ExPivot.Engine;
 
@@ -181,7 +182,10 @@ public static partial class BoardSpec
         switch (view)
         {
             case BoundGridView grid:
-                return $"{named} is a grid of {(grid.Grid is { } held ? Count(held.Snapshot.RowCount, "row") : "rows fetched")} over {grid.View.Data[0]}, showing {And(grid.Columns.Select(c => c.Header))}.";
+                // A tone is said, since a host whose theme sets no tone colour shows none (ADR-0721).
+                var tones = grid.Spec.Columns.Where(c => c.Tone is not null)
+                    .Select(c => $"{c.Header} toned {(c.Tone == ShapedTone.Sign ? "by its sign" : "below zero")}").ToList();
+                return $"{named} is a grid of {(grid.Grid is { } held ? Count(held.Snapshot.RowCount, "row") : "rows fetched")} over {grid.View.Data[0]}, showing {And(grid.Columns.Select(c => c.Header))}{(tones.Count == 0 ? "" : $"; {And(tones)}")}.";
             case BoundPivotView pivot:
                 var layout = pivot.Layout;
                 var parts = new List<string>();
@@ -375,6 +379,7 @@ public static partial class BoardSpec
                             "properties": {
                               "column": { "type": "string" }, "header": { "type": "string" },
                               "format": { "type": "string", "description": "An Excel format code; a decimal or double column always gives one, as its places are yours to choose." },
+                              "tone": { "enum": ["sign", "negative"], "description": "A number column toned by its sign: a gain and a loss each, or a loss alone; the colours are the host's theme's." },
                               "width": { "type": "number" }, "pinned": { "type": "boolean" } } } },
                           "sorts": { "type": "array", "items": { "type": "object", "properties": { "column": { "type": "string" }, "direction": { "enum": ["Ascending", "Descending"] } } } },
                           "filter": { "type": "object", "description": "A grid filter, in the View State's JSON." }

@@ -49,6 +49,12 @@
       "call": "{\"board\": {\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"count\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}, {\"column\": \"count\"}, {\"column\": \"rate\", \"format\": \"0.000\"}, {\"column\": \"day\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}, \"data\": {}}",
       "accepted": false,
       "text": "data: Input 'trades' is bound to no Data Handle and to no rows."
+    },
+    {
+      "name": "ADR-0721: the answer says which columns are toned, since a theme without tone colours shows none",
+      "call": "{\"board\": {\"version\": 1, \"inputs\": {\"daily\": {\"columns\": [{\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"fees\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"table\", \"grid\": {\"data\": \"daily\", \"columns\": [{\"column\": \"day\", \"header\": \"Day\"}, {\"column\": \"pnl\", \"header\": \"P&L\", \"format\": \"#,##0\", \"tone\": \"sign\"}, {\"column\": \"fees\", \"header\": \"Fees\", \"format\": \"#,##0\", \"tone\": \"negative\"}]}}], \"layout\": [{\"views\": [\"table\"]}]}, \"data\": {\"daily\": [[\"2026-10-14\", \"120500\", \"-30\"], [\"2026-10-15\", \"-42000\", \"-12\"]]}}",
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. daily, by value: 2 rows; pnl sums to 78500; fees sums to -42. table is a grid of 2 rows over daily, showing Day, P&L and Fees; P&L toned by its sign and Fees toned below zero. No view narrows another, and nothing is handed on."
     }
   ]
 }

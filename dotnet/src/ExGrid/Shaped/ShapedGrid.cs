@@ -1,4 +1,5 @@
 using System.Globalization;
+using ExGrid.Cells;
 using ExGrid.Columns;
 using ExGrid.Data;
 
@@ -176,9 +177,27 @@ public sealed class ShapedGrid
         };
         return new GridColumn<ShapedRow>(
             shown.Column, type, value, header: shown.Header,
-            width: new ColumnWidthSpec(width), format: format,
+            width: new ColumnWidthSpec(width), format: format, tone: Toned(shown.Tone),
             dateType: type == ColumnType.Date ? DateType.DateTime : null);
     }
+
+    // A number column's tone rule (ADR-0721): none where the spec writes no tone. A NaN has no sign and is toned none;
+    // a Blank is never offered to the rule (ADR-0006).
+    private static Func<object, CellTone>? Toned(ShapedTone? tone) => tone switch
+    {
+        null => null,
+        { } written => value =>
+        {
+            var sign = value switch
+            {
+                decimal number => Math.Sign(number),
+                long number => Math.Sign(number),
+                double number => double.IsNaN(number) ? 0 : Math.Sign(number),
+                _ => throw new InvalidOperationException($"A number column tones the numbers it reads, and was handed a {value.GetType().Name}."),
+            };
+            return sign < 0 ? CellTone.Negative : sign > 0 && written == ShapedTone.Sign ? CellTone.Positive : CellTone.None;
+        },
+    };
 }
 
 /// <summary>

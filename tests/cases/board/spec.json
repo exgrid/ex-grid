@@ -832,6 +832,104 @@
         "path": "outputs",
         "message": "An output has a name."
       }
+    },
+    {
+      "name": "ADR-0721: a grid's number column is toned by its sign, or below zero alone",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"count\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0\", \"tone\": \"sign\"}, {\"column\": \"count\", \"tone\": \"negative\"}, {\"column\": \"rate\", \"format\": \"0.00\", \"tone\": \"sign\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "expect": {
+        "title": "",
+        "inputs": [
+          {
+            "name": "trades",
+            "columns": [
+              {
+                "name": "desk",
+                "type": "text"
+              },
+              {
+                "name": "pnl",
+                "type": "decimal"
+              },
+              {
+                "name": "count",
+                "type": "integer"
+              },
+              {
+                "name": "rate",
+                "type": "double"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "id": "blotter",
+            "kind": "grid",
+            "title": "",
+            "data": [
+              "trades"
+            ],
+            "columns": [
+              {
+                "column": "desk",
+                "kind": "text",
+                "header": "desk",
+                "format": null
+              },
+              {
+                "column": "pnl",
+                "kind": "decimal",
+                "header": "pnl",
+                "format": "#,##0",
+                "tone": "sign"
+              },
+              {
+                "column": "count",
+                "kind": "integer",
+                "header": "count",
+                "format": null,
+                "tone": "negative"
+              },
+              {
+                "column": "rate",
+                "kind": "double",
+                "header": "rate",
+                "format": "0.00",
+                "tone": "sign"
+              }
+            ]
+          }
+        ],
+        "layout": [
+          {
+            "cells": [
+              [
+                "blotter",
+                1
+              ]
+            ],
+            "height": 320
+          }
+        ],
+        "links": [],
+        "outputs": []
+      }
+    },
+    {
+      "name": "ADR-0721: a tone on a column that is not a number is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"count\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\", \"tone\": \"sign\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[0].tone",
+        "message": "Column 'desk' is text, and only a number has a sign to tone."
+      }
+    },
+    {
+      "name": "ADR-0721: a tone is sign or negative, and a colour is not one",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"count\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"pnl\", \"format\": \"#,##0\", \"tone\": \"red\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[0].tone",
+        "message": "Column 'pnl': a tone is \"sign\", a gain and a loss each toned, or \"negative\", a loss alone."
+      }
     }
   ]
 }
