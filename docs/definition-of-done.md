@@ -2038,6 +2038,8 @@ and the chart on a real Windows display. CH-9 to CH-11 stand in for them in a br
 
 *(2026-12-18, [ADR-0700](adr/0700-touch-is-the-script-cores-every-chrome-carries-it-and-0-6-0-ships-it-whole.md), decided with the user: "both Chromes" and "Built-in and MudBlazor" below read Built-in, MudBlazor, Mantine and MUI; "C#" reads the owning product's Script Core; 0.6.0 is the release that claims mobile support, cut once RT-1 to RT-18 and the real-device record hold.)*
 
+*(2026-12-22, [ADR-0700](adr/0700-touch-is-the-script-cores-every-chrome-carries-it-and-0-6-0-ships-it-whole.md) section 3, decided with the user: 0.6.0 shipped touch as a partial delivery named partial, checked on two iPhones for paste and editing and not on Android or an iPad, and does not claim mobile support. A later release makes the claim once RT-18's record holds on all three.)*
+
 Decided with the user, 2026-10-19: [ADR-0045](adr/0045-exgrid-is-a-desktop-grid.md), with the
 related ADRs it amends. **These MUST criteria gate a release claiming mobile support.** A partial
 preview identifies its implemented scope and outstanding criteria; basic panning alone is not
