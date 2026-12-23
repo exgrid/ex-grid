@@ -37,6 +37,7 @@
     "packages/sheet-mui",
     "packages/mcp",
     "starters/create",
+    "samples/ExBoard.Chat",
     "samples/ExGrid.DemoHost.React",
     "samples/ExGrid.Docs.React",
     "tests/browser",
@@ -49,7 +50,7 @@
     "lint": "node tools/lint/check.mjs",
     "test": "npm run test -w packages && npm run test -w starters/create",
     "coverage": "vitest run --config tools/coverage/vitest.config.mjs --coverage --testTimeout=30000",
-    "typecheck": "npm run typecheck -w packages && npm run typecheck -w starters/create"
+    "typecheck": "npm run typecheck -w packages && npm run typecheck -w starters/create && npm run typecheck -w samples/ExBoard.Chat"
   },
   "devDependencies": {
     "@emotion/react": "11.14.0",

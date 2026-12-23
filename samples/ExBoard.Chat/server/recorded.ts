@@ -1,0 +1,14 @@
+// What the replay plays: a request, and the calls a model made for it, recorded as they were written. The draw_board
+// call is the one Claude Haiku wrote on 2026-12-22 when given only the tools' definitions and the two describe_data
+// answers (ADR-0723's "How it was checked"); it is kept byte for byte, so the replay shows what a model wrote, not what
+// this sample would like it to have written. The tools' answers are not recorded: the server answers each call afresh.
+
+/** The request the replay answers. */
+export const recordedRequest = "Show me the second half of the year: each month's total P&L as columns, against the budget as a line, and a table of the three desks with the biggest total P&L, months across. Under that, the trades themselves, losses in red.";
+
+/** The model's calls, in order, each a tool's name and its input as the model wrote it. */
+export const recordedCalls: readonly { readonly name: string; readonly input: string }[] = [
+    { name: 'describe_data', input: '{"data": "h-trades"}' },
+    { name: 'describe_data', input: '{"data": "h-monthly"}' },
+    { name: 'draw_board', input: String.raw`{"board":{"version":1,"title":"Second half of the year: P&L against budget, top desks and trades","inputs":{"monthly":{"columns":[{"name":"month","type":"date"},{"name":"pnl","type":"decimal"},{"name":"budget","type":"decimal"}]},"trades":{"columns":[{"name":"desk","type":"text"},{"name":"month","type":"date"},{"name":"trader","type":"text"},{"name":"pnl","type":"decimal"}]}},"views":[{"id":"chart","title":"Monthly P&L against budget","chart":{"version":1,"title":"Monthly P&L against budget","axis":{"values":"dates","title":"Month"},"series":[{"id":"pnl","name":"Monthly P&L","kind":"level","data":"monthly","x":"month","y":"pnl"},{"id":"budget","name":"Budget","kind":"level","data":"monthly","x":"month","y":"budget"}],"notes":["Source: h-monthly, the monthly total of trade P&L with each month's budget.","A chart draws no bars, so the monthly P&L is drawn as a line."]}},{"id":"desks","title":"Three desks with the biggest total P&L","pivot":{"data":"trades","layout":{"version":2,"form":"tabular","valuesAxis":"columns","rows":[{"field":"desk","sort":{"direction":"descending","byValue":0},"valueFilter":{"value":0,"comparison":"top","operand":3,"basis":"items"}}],"columns":[{"field":"month"}],"values":[{"field":"pnl","aggregation":"sum","caption":"Total P&L","numberFormat":"#,##0.00;-#,##0.00"}]}}},{"id":"trades","title":"Trades","grid":{"data":"trades","columns":[{"column":"desk","header":"Desk"},{"column":"month","header":"Month","format":"mmm yyyy"},{"column":"trader","header":"Trader"},{"column":"pnl","header":"P&L","format":"#,##0.00;-#,##0.00","tone":"negative"}],"sorts":[{"column":"month","direction":"Ascending"}]}}],"layout":[{"views":["chart"]},{"views":["desks"]},{"views":["trades"]}]},"data":{"monthly":"h-monthly","trades":"h-trades"}}` },
+];

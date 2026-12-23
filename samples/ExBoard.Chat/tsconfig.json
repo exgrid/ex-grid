@@ -1,0 +1,28 @@
+{
+  // The workspace's settings, so the family's sources it builds from type as they do there.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "declaration": false,
+    "emitDeclarationOnly": false,
+    "noEmit": true,
+    "types": ["vite/client", "node"],
+    "paths": {
+      "react": ["../../node_modules/@types/react/index.d.ts"],
+      "react/*": ["../../node_modules/@types/react/*"],
+      "react-dom": ["../../node_modules/@types/react-dom/index.d.ts"],
+      "react-dom/*": ["../../node_modules/@types/react-dom/*"],
+      "@ex-grid/core": ["../../packages/core/src/index.ts"],
+      "@ex-grid/react": ["../../packages/react/src/index.ts"],
+      "@ex-grid/chart": ["../../packages/chart/src/index.ts"],
+      "@ex-grid/chart-react": ["../../packages/chart-react/src/index.ts"],
+      "@ex-grid/data": ["../../packages/data/src/index.ts"],
+      "@ex-grid/pivot-engine": ["../../packages/pivot-engine/src/index.ts"],
+      "@ex-grid/pivot": ["../../packages/pivot/src/index.ts"],
+      "@ex-grid/pivot-react": ["../../packages/pivot-react/src/index.ts"],
+      "@ex-grid/board": ["../../packages/board/src/index.ts"],
+      "@ex-grid/board-react": ["../../packages/board-react/src/index.ts"]
+    }
+  },
+  "include": ["src", "server", "vite.config.ts"]
+}

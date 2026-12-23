@@ -1,0 +1,151 @@
+// The server half of the chat: it holds the key, talks to the model, and answers the model's tool calls over the tables
+// the application holds. The page never sees a key and the model never sees a row: what crosses to the model is the
+// tools' definitions, the Data Handles, describe_data's description of each, and the tools' answers.
+import Anthropic from '@anthropic-ai/sdk';
+import type { BetaContentBlock, BetaMessageParam, BetaToolResultBlockParam, BetaToolUnion } from '@anthropic-ai/sdk/resources/beta/messages/messages';
+import { BoardDiff, answerBoardSpec, answerDescribeData, boardSpecTool, describeDataTool } from '@ex-grid/board';
+import { handles, tables } from '../src/tables';
+import type { ChatRequest, ChatResponse, ChatStep } from '../src/wire';
+import { recordedCalls, recordedRequest } from './recorded';
+
+/** The model the live mode asks, unless EXBOARD_CHAT_MODEL names another. */
+const defaultModel = 'claude-opus-5-6';
+
+// Opus 5.6's default effort is medium; it is said here so a later change of default does not change the sample.
+const effort = 'medium';
+
+// A turn that calls a tool again and again is stopped here rather than run without end.
+const mostCalls = 8;
+
+const system = `You are the assistant in a chat inside a trading desk's application. You answer by drawing: the application
+draws a Board, of grids, pivots and charts, from the draw_board call you make, and the user sees it beside your reply.
+
+The application's capabilities have already computed these tables and returned their Data Handles:
+${Object.entries(handles).map(([handle, { about }]) => `- ${handle}: ${about}`).join('\n')}
+
+Call describe_data on a handle before you draw it, unless you have already described it in this conversation. Bind each
+input to its handle; never write a handle's rows. When a draw_board call is refused, read the path and the reason, and
+send the call again corrected. When it is accepted, read the Board said in words against what the user asked. Then reply
+in one or two short sentences: what the Board shows, and anything you could not draw as asked.`;
+
+const tools: BetaToolUnion[] = [boardSpecTool, describeDataTool].map(tool => ({
+    name: tool.name,
+    description: tool.description,
+    input_schema: JSON.parse(tool.inputSchema) as { type: 'object' },
+    // The request streams, so a long Board arrives as it is written; the tools below read every input in full and
+    // refuse one that is not whole, so nothing truncated is drawn.
+    eager_input_streaming: true,
+}));
+
+/** Answers one tool call as the application would: describe_data over the tables, draw_board bound to them. */
+function answerCall(name: string, input: string, drawn: ChatRequest['drawn']): { readonly text: string; readonly accepted: boolean; readonly drew: boolean } {
+    if (name === describeDataTool.name) {
+        const answer = answerDescribeData(input, tables);
+        return { text: answer.text, accepted: answer.accepted, drew: false };
+    }
+    if (name === boardSpecTool.name) {
+        // A Board sent again keeps what the user changed on the one drawn, where the call sets nothing anew (ADR-0722).
+        const again = drawn === undefined ? {} : againOf(drawn);
+        const answer = answerBoardSpec(input, tables, again);
+        return { text: answer.text, accepted: answer.accepted, drew: answer.accepted };
+    }
+    return { text: `There is no tool named '${name}'.`, accepted: false, drew: false };
+}
+
+function againOf(drawn: NonNullable<ChatRequest['drawn']>): { readonly diff: BoardDiff; readonly drawn: NonNullable<Parameters<typeof answerBoardSpec>[2]>['drawn'] } {
+    const before = answerBoardSpec(drawn.call, tables);
+    if (!before.accepted) throw new Error(`The Board drawn before is refused now: ${before.text}`);
+    return { diff: BoardDiff.read(drawn.diff), drawn: before.board };
+}
+
+/** One turn of the chat, by the mode the server was started in. */
+export async function chat(request: ChatRequest, replay: boolean): Promise<ChatResponse> {
+    return replay ? replayed(request) : await live(request);
+}
+
+/** The live mode: the model is asked, and each of its tool calls answered, until it ends its turn. */
+async function live(request: ChatRequest): Promise<ChatResponse> {
+    const model = process.env['EXBOARD_CHAT_MODEL'] ?? defaultModel;
+    // The client finds its credentials itself: ANTHROPIC_API_KEY, or the profile `ant auth login` stored.
+    const client = new Anthropic();
+    const messages = [...request.messages] as BetaMessageParam[];
+    const steps: ChatStep[] = [];
+    let drawn: string | undefined;
+    let held = request.drawn;
+    for (let round = 0; round < mostCalls; round++) {
+        const stream = client.beta.messages.stream({
+            model,
+            max_tokens: 16000,
+            system,
+            tools,
+            messages,
+            thinking: { type: 'adaptive' },
+            output_config: { effort },
+            // A refusal by the safety classifiers is answered by another model, chosen by the refusal's category.
+            fallbacks: 'default',
+            betas: ['server-side-fallback-2026-07-01'],
+        });
+        const message = await stream.finalMessage();
+        // The turn is kept whole, thinking included, and the conversation only ever grows.
+        messages.push({ role: 'assistant', content: message.content });
+        for (const block of message.content) {
+            if (block.type === 'text' && block.text.trim() !== '') steps.push({ kind: 'text', text: block.text });
+        }
+        if (message.stop_reason !== 'tool_use') {
+            const error = message.stop_reason === 'end_turn' ? undefined : stopSaid(message.stop_reason);
+            return { mode: 'live', model: message.model, messages, steps, ...(drawn === undefined ? {} : { drawn }), ...(error === undefined ? {} : { error }) };
+        }
+        const results: BetaToolResultBlockParam[] = [];
+        for (const block of message.content as BetaContentBlock[]) {
+            if (block.type !== 'tool_use') continue;
+            const input = JSON.stringify(block.input);
+            steps.push({ kind: 'call', name: block.name, input });
+            const answer = answerCall(block.name, input, held);
+            steps.push({ kind: 'result', name: block.name, accepted: answer.accepted, text: answer.text });
+            if (answer.drew) {
+                drawn = input;
+                // A second draw in the same turn replaces the first; the user has changed nothing on it yet.
+                held = { call: input, diff: BoardDiff.empty.toJson() };
+            }
+            results.push({ type: 'tool_result', tool_use_id: block.id, content: answer.text, ...(answer.accepted ? {} : { is_error: true }) });
+        }
+        // Every call's answer goes back in one message.
+        messages.push({ role: 'user', content: results });
+    }
+    return { mode: 'live', model, messages, steps, ...(drawn === undefined ? {} : { drawn }), error: `The model called tools ${String(mostCalls)} times without ending its turn; it was stopped.` };
+}
+
+function stopSaid(reason: string | null): string {
+    switch (reason) {
+        case 'refusal': return 'The model declined the request.';
+        case 'max_tokens': return 'The model\'s reply was cut off at its length limit.';
+        case null: return 'The model stopped and gave no reason.';
+        default: return `The model stopped: ${reason}.`;
+    }
+}
+
+/**
+ * The replay: the recorded calls are made again, in order, and answered afresh over the tables, so the Board drawn is
+ * the one the model's own call draws. It answers only the recorded request: anything else would be shown an answer a
+ * model never gave.
+ */
+function replayed(request: ChatRequest): ChatResponse {
+    const model = 'claude-haiku (recorded)';
+    const last = request.messages.at(-1) as BetaMessageParam | undefined;
+    const asked = typeof last?.content === 'string' ? last.content.trim() : '';
+    if (asked !== recordedRequest) {
+        return {
+            mode: 'replay', model, messages: request.messages.slice(0, -1), steps: [],
+            error: 'The replay answers only the request it recorded. Start the sample with credentials to ask anything else.',
+        };
+    }
+    const steps: ChatStep[] = [];
+    let drawn: string | undefined;
+    for (const { name, input } of recordedCalls) {
+        steps.push({ kind: 'call', name, input });
+        const answer = answerCall(name, input, request.drawn);
+        steps.push({ kind: 'result', name, accepted: answer.accepted, text: answer.text });
+        if (answer.drew) drawn = input;
+    }
+    return { mode: 'replay', model, messages: request.messages, steps, ...(drawn === undefined ? {} : { drawn }) };
+}
