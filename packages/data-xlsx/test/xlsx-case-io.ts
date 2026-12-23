@@ -5,7 +5,7 @@ import {
     XlsxError, automaticColor, defaultStyles, formatCell, indexedColor, openXlsx, parseCell, rgbColor, themeColor,
     type XlsxAlignment, type XlsxProtection, type XlsxBorderEdge, type XlsxBorderStyle, type XlsxCell, type XlsxCellInput, type XlsxCellType, type XlsxColor,
     type XlsxColumn, type XlsxColumnInput, type XlsxElement, type XlsxFormulaInput, type XlsxFormulaKind, type XlsxHorizontalAlignment,
-    type XlsxReadOptions, type XlsxStyles, type XlsxTable, type XlsxTheme, type XlsxUnderline, type XlsxVerticalAlignment,
+    type XlsxAutoFilter, type XlsxAutoFilterRead, type XlsxFilterColumn, type XlsxFilterOperator, type XlsxReadOptions, type XlsxStyles, type XlsxTable, type XlsxTheme, type XlsxUnderline, type XlsxVerticalAlignment,
     type XlsxWriteOptions,
 } from '../src/index';
 import { byteSource, dataOffset, readCentralDirectory } from '../src/zip-read';
@@ -73,6 +73,8 @@ export async function read(file: Uint8Array | Blob, holds: readonly string[], op
                     frozenPanes: sheet.frozenPanes,
                     // The runs of hidden rows, only where a row is hidden, so that the answers of sheets that hide none stay as they were.
                     ...(sheet.hiddenRowRuns.length > 0 ? { hiddenRowRuns: sheet.hiddenRowRuns.map(run => [run.first, run.last]) } : {}),
+                    // The AutoFilter, only where the sheet has one, for the same reason.
+                    ...(sheet.autoFilter === null ? {} : { autoFilter: autoFilterAnswer(sheet.autoFilter) }),
                 });
                 everyBatch.push(batches);
                 await sheet.close();
@@ -270,6 +272,49 @@ export function tableInput(value: Json): XlsxTable {
         columns: list(key(table, 'columns')).map(text),
         dataRows: number(key(table, 'dataRows')),
         autoFilter: optional(table, 'autoFilter', flag, true),
+    };
+}
+
+/** An AutoFilter as read, as a case expects it: the model's shape, each column's filter with its `kind`. */
+function autoFilterAnswer(given: XlsxAutoFilterRead): Json {
+    const filter = given.filter;
+    return {
+        reference: given.reference,
+        filter: filter === null ? null : {
+            headerRow: filter.headerRow, firstColumn: filter.firstColumn, lastRow: filter.lastRow, lastColumn: filter.lastColumn,
+            columns: filter.columns.map((c): Json => c.kind === 'values'
+                ? { kind: c.kind, column: c.column, values: [...c.values], blanks: c.blanks }
+                : { kind: c.kind, column: c.column, conditions: c.conditions.map(f => ({ operator: f.operator, value: f.value })), and: c.and }),
+        },
+        notRead: [...given.notRead],
+    };
+}
+
+/** An AutoFilter as a case writes it, the model's shape: each column's filter with its `kind`. */
+export function autoFilterInput(value: Json): XlsxAutoFilter {
+    const filter = object(value);
+    return {
+        headerRow: number(key(filter, 'headerRow')),
+        firstColumn: number(key(filter, 'firstColumn')),
+        lastRow: number(key(filter, 'lastRow')),
+        lastColumn: number(key(filter, 'lastColumn')),
+        columns: list(key(filter, 'columns')).map((item): XlsxFilterColumn => {
+            const column = object(item);
+            const kind = text(key(column, 'kind'));
+            if (kind === 'values') {
+                return { kind, column: number(key(column, 'column')), values: list(key(column, 'values')).map(text), blanks: flag(key(column, 'blanks')) };
+            }
+            if (kind === 'custom') {
+                return {
+                    kind, column: number(key(column, 'column')), and: flag(key(column, 'and')),
+                    conditions: list(key(column, 'conditions')).map(c => {
+                        const condition = object(c);
+                        return { operator: text(key(condition, 'operator')) as XlsxFilterOperator, value: text(key(condition, 'value')) };
+                    }),
+                };
+            }
+            throw new Error(`'${kind}' is no kind of AutoFilter column.`);
+        }),
     };
 }
 

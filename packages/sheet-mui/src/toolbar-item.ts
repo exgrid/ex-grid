@@ -101,10 +101,16 @@ export function MuiToolbarItem({ context }: { readonly context: SheetToolbarItem
             break;
         case 'split':
             drawn = createElement('span', { ref: listAnchor, className: 'mui-ex-sheet-toolbar-split', role: 'group', 'aria-label': view.name },
-                createElement(IconButton, {
-                    ...control, type: 'button', size: size.size, color: 'inherit', 'aria-label': view.name, className: 'mui-ex-sheet-toolbar-face',
-                    ...(swatch === undefined ? {} : { style: swatch }), onClick: press,
-                }, face),
+                // A face with no picture, as Filter's, shows its words in a Button, as the built-in Chrome's does.
+                view.icon === undefined
+                    ? createElement(Button, {
+                        ...control, type: 'button', size: size.size, variant: 'text', color: 'inherit', 'aria-label': view.name,
+                        className: 'mui-ex-sheet-toolbar-face mui-ex-sheet-toolbar-button', onClick: press,
+                    }, face)
+                    : createElement(IconButton, {
+                        ...control, type: 'button', size: size.size, color: 'inherit', 'aria-label': view.name, className: 'mui-ex-sheet-toolbar-face',
+                        ...(swatch === undefined ? {} : { style: swatch }), onClick: press,
+                    }, face),
                 createElement(IconButton, {
                     ...control, type: 'button', size: size.size, color: 'inherit', 'aria-label': view.moreName ?? view.name,
                     'aria-haspopup': 'menu', 'aria-expanded': open, className: 'mui-ex-sheet-toolbar-arrow', onClick: toggleList,

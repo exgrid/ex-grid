@@ -1246,6 +1246,8 @@ function wireRefusal(refusal: GridRefusal<BlazorRow>): unknown {
         case 'find':
         case 'mark':
         case 'placement': return refusal;
+        // ExGrid's Blazor component declares no Cell Button (ADR-0734 section 8), so none of its presses is refused.
+        case 'cellButton': throw new Error('Internal: a Cell Button refused on a grid that declares none.');
         default: throw new Error(`Internal: a refusal of the kind ${String((refusal as { readonly kind: unknown }).kind)}.`);
     }
 }

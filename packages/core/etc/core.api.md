@@ -116,6 +116,7 @@ export interface CellEditorView {
 export interface CellPaintOptions<Row> {
     readonly cellAlign?: (row: Row, column: GridColumn<Row>) => CellAlign;
     readonly cellAppearance?: (row: Row, column: GridColumn<Row>) => CellAppearance;
+    readonly cellButton?: (row: Row, column: GridColumn<Row>) => GridCellButton | undefined;
     readonly cellChangedAt?: CellChangedAt<Row>;
     readonly cellState?: (row: Row, column: GridColumn<Row>) => CellState;
     readonly cellType?: (row: Row, column: GridColumn<Row>) => ColumnType;
@@ -791,6 +792,20 @@ export interface GridActionEvent<Row> {
 }
 
 // @public
+export interface GridCellButton {
+    readonly filtered?: boolean;
+    readonly label: string;
+    readonly sorted?: 'ascending' | 'descending';
+}
+
+// @public
+export interface GridCellButtonPress<Row> {
+    readonly column: string;
+    readonly openPopover: (content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void) => boolean;
+    readonly row: Row;
+}
+
+// @public
 export interface GridCellEditorSlotContext {
     readonly column: string;
     readonly columnType: ColumnType;
@@ -1397,6 +1412,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly marks?: RowMarks<Row>;
     readonly moveReference?: (reference: string, range: SelectionRange) => string;
     readonly onAction?: (event: GridActionEvent<Row>) => void;
+    readonly onCellButtonPress?: (press: GridCellButtonPress<Row>) => void;
     readonly onCellDoubleClick?: (cell: CellPosition) => void;
     readonly onClear?: (intent: GridClearIntent) => void;
     readonly onColumnHidden?: (column: string) => void;
@@ -1655,6 +1671,14 @@ export type GridRefusal<Row = unknown> =
 * `actionWithheld` is a row that draws no toggle any more. */
 | {
     readonly kind: 'rowToggle';
+    readonly reason: ActionRefusalReason;
+    readonly row: Row | undefined;
+    readonly column: string;
+}
+/** A Cell Button's press that notified nothing (ADR-0734): for the reasons an action's is refused;
+* `actionWithheld` is a cell that carries no button any more. */
+| {
+    readonly kind: 'cellButton';
     readonly reason: ActionRefusalReason;
     readonly row: Row | undefined;
     readonly column: string;

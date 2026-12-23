@@ -162,7 +162,9 @@
                 <b><code>SUBTOTAL</code> and <code>AGGREGATE</code></b> answer as Excel's do:
                 <code>SUBTOTAL</code>'s 101 to 111 and <code>AGGREGATE</code>'s options 1, 3, 5 and 7 pass over the rows
                 <a href="exsheet/workbook#hidden-rows-and-columns">the Sheet hides</a>, and 1 to 11 and options 0, 2, 4
-                and 6 do not; hiding or showing a row computes them again. A cell
+                and 6 do not; hiding or showing a row computes them again. Every function number, and every option
+                that passes over hidden rows, passes over the rows <a href="exsheet/workbook#filtering">the AutoFilter
+                leaves out</a>, and filtering computes them again. A cell
                 whose Formula calls either anywhere — inside a larger expression, under <code>IF</code>, or in the
                 Anchor of the Spill Range it belongs to — is nested, as Excel counts one: <code>SUBTOTAL</code> and
                 <code>AGGREGATE</code>'s options 0 to 3 pass over it, and options 4 to 7 count its value. An

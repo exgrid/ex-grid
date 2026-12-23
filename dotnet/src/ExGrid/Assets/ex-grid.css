@@ -361,6 +361,63 @@
     cursor: pointer;
     pointer-events: auto;
 }
+/* A Cell Button (ADR-0734): a Consumer's drop-down at a value cell's right edge, as Excel draws
+   AutoFilter's in a header row. It stands in the column menu's band, the same Geometry Tokens the
+   core charges the cell's text for, so text keeps out from under it and a number that does not fit
+   beside it becomes ####. A square box the menu button's width, centred on the row, its picture the
+   ▾, the funnel while what it opens filters, an arrow while its column is sorted, both side by side
+   for both: told by shape, never by colour alone. Its look is three Visual Tokens. */
+:where(.ex-cell.ex-cell-button-cell) { position: relative; }
+.ex-cell.ex-cell-button-cell { padding-right: calc(var(--ex-cell-padding-x, 8px) + var(--ex-menu-button-width, 16px) + var(--ex-menu-button-inset, 6px)); }
+.ex-cell.ex-cell-numeric.ex-cell-button-cell {
+    padding-right: calc(var(--ex-cell-padding-x, 8px) + var(--ex-menu-button-width, 16px) + var(--ex-menu-button-inset, 6px) - var(--ex-number-dp));
+}
+.ex-cell-button {
+    position: absolute;
+    top: 50%;
+    right: var(--ex-menu-button-inset, 6px);
+    width: var(--ex-menu-button-width, 16px);
+    height: var(--ex-menu-button-width, 16px);
+    transform: translateY(-50%);
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    box-shadow: inset 0 0 0 1px var(--ex-cell-button-border, color-mix(in srgb, currentColor 35%, transparent));
+    background: var(--ex-cell-button-background, var(--ex-background, Canvas));
+    color: var(--ex-cell-button-color, var(--ex-color, CanvasText));
+    cursor: pointer;
+    pointer-events: auto;
+}
+.ex-cell-button::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    background-color: currentColor;
+    -webkit-mask: center / contain no-repeat;
+    mask: center / contain no-repeat;
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 6h9L8 11z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 6h9L8 11z'/%3E%3C/svg%3E");
+}
+.ex-cell-button[data-ex-filtered]::after {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 3h12L9.5 8.5v5l-3-1.5v-3.5z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 3h12L9.5 8.5v5l-3-1.5v-3.5z'/%3E%3C/svg%3E");
+}
+.ex-cell-button[data-ex-sorted="ascending"]::after {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 2.5 12.5 8H8.75v5.5h-1.5V8H3.5z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 2.5 12.5 8H8.75v5.5h-1.5V8H3.5z'/%3E%3C/svg%3E");
+}
+.ex-cell-button[data-ex-sorted="descending"]::after {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 13.5 3.5 8h3.75V2.5h1.5V8h3.75z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 13.5 3.5 8h3.75V2.5h1.5V8h3.75z'/%3E%3C/svg%3E");
+}
+.ex-cell-button[data-ex-filtered][data-ex-sorted="ascending"]::after {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M.5 3h9L6.4 7.8v5.7l-2.8-1.4V7.8zM13 3l3 4h-2.25v6.5h-1.5V7H10z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M.5 3h9L6.4 7.8v5.7l-2.8-1.4V7.8zM13 3l3 4h-2.25v6.5h-1.5V7H10z'/%3E%3C/svg%3E");
+}
+.ex-cell-button[data-ex-filtered][data-ex-sorted="descending"]::after {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M.5 3h9L6.4 7.8v5.7l-2.8-1.4V7.8zM13 13.5l-3-4h2.25V3h1.5v6.5H16z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M.5 3h9L6.4 7.8v5.7l-2.8-1.4V7.8zM13 13.5l-3-4h2.25V3h1.5v6.5H16z'/%3E%3C/svg%3E");
+}
 /* The Hidden Mark (ADR-0400 section 6): the corner a modified cell wears, in the group's top
    right corner, painted with the token of the Cell State the hidden columns hold, so a reader
    who knows what a modified cell looks like knows what the mark says. It takes the pointer
@@ -1034,7 +1091,7 @@
    Template's control — let the press through to the rows or the header, which hand it on as the
    cell or the column it landed on. Nothing else marks the grid. */
 .ex-pointed-at > .ex-scroller > .ex-spacer > :is(.ex-viewport, .ex-header) { cursor: cell; }
-.ex-pointed-at > .ex-scroller > .ex-spacer > :is(.ex-viewport, .ex-header, .ex-pinned-rows) :is(.ex-menu-button, .ex-resize-grip, .ex-mark, .ex-action, .ex-interactive, .ex-row-toggle, .ex-header-group-toggle, .ex-hidden-mark, .ex-reference-grip, .ex-selection-handle, .ex-selection-actions) { pointer-events: none; }
+.ex-pointed-at > .ex-scroller > .ex-spacer > :is(.ex-viewport, .ex-header, .ex-pinned-rows) :is(.ex-menu-button, .ex-resize-grip, .ex-mark, .ex-action, .ex-interactive, .ex-row-toggle, .ex-cell-button, .ex-header-group-toggle, .ex-hidden-mark, .ex-reference-grip, .ex-selection-handle, .ex-selection-actions) { pointer-events: none; }
 .ex-reference-1 { color: var(--ex-reference-1, light-dark(#326ac7, color-mix(in srgb, #326ac7 67%, white))); }
 .ex-reference-2 { color: var(--ex-reference-2, light-dark(#c0353e, color-mix(in srgb, #c0353e 67%, white))); }
 .ex-reference-3 { color: var(--ex-reference-3, light-dark(#8157b7, color-mix(in srgb, #8157b7 67%, white))); }
@@ -1726,6 +1783,8 @@
     /* A Header Group's toggle and its Hidden Mark keep their pictures (ADR-0400 section 7): the
        toggle's icon in ButtonText and the mark's shape in Highlight, so neither disappears. */
     .ex-header-group-toggle::before, .ex-row-toggle::before { forced-color-adjust: none; background-color: ButtonText; }
+    .ex-cell-button { forced-color-adjust: none; background: ButtonFace; box-shadow: inset 0 0 0 1px ButtonText; color: ButtonText; }
+    .ex-cell-button::after { background-color: ButtonText; }
     /* A header's marks keep their pictures too, in the header's text colour: the funnel of a
        filtered column under either display (ADR-0501), and a compact header's arrows (ADR-0500). */
     .ex-header-cell[data-ex-filtered] > :is(.ex-menu-button, .ex-header-state)::after,

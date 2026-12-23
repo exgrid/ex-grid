@@ -123,7 +123,8 @@ internal static class SheetElements
                     yield return (NotCarriedKind.Protection, "allowances");
                 break;
             case "protectedRanges": yield return (NotCarriedKind.Protection, "ranges"); break;
-            case "autoFilter" or "sortState": yield return (NotCarriedKind.AutoFilter, null); break;
+            // The AutoFilter is read whole by the file layer and carried (ADR-0733 §1); a sort state beside it is not.
+            case "sortState": yield return (NotCarriedKind.AutoFilter, "sortState"); break;
             case "tableParts": yield return (NotCarriedKind.ExcelTable, null); break;
             case "slicerList" or "timelineRefs": yield return (NotCarriedKind.Slicers, null); break;
             default: yield return (NotCarriedKind.Other, element.Name); break;

@@ -6,6 +6,7 @@ import {
     createXlsxWriter, defaultMaxCells, defaultMaxUncompressedBytes, formatCell, isValidTableName, maxColumns, maxRows, XlsxError,
     type XlsxCellInput, type XlsxSheetWriter, type XlsxWriter,
 } from '@ex-grid/data-xlsx';
+import { autoFilterToFile, hiddenInFile } from './auto-filter-file';
 import { FormatParts } from './format-parts';
 import { grouped, roundTrip } from './invariant';
 import { elementAt } from './must';
@@ -238,9 +239,11 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, pac
     try {
         for (const { sheet, plan, cells: recorded, spills } of sheets) {
             const { frozenRows: rows, frozenColumns: columns } = sheet.document;
+            // The rows an AutoFilter leaves out are written hidden, as Excel writes them (ADR-0733 §1).
             const added = writer.addSheet(sheet.name, plan.columns, 'visible', rows > 0 || columns > 0 ? { rows, columns } : undefined,
-                sheet.document.hiddenRows.runs);
+                hiddenInFile(sheet.document.hiddenRows, sheet.document.filteredRows).runs);
             if (sheet.document.isProtected) added.protect();
+            if (sheet.document.autoFilter !== undefined) added.autoFilter(autoFilterToFile(sheet.document.autoFilter, snapshot.culture));
             const out = new Paced(added, pacer);
             await writeSheet(out, sheet, plan, recorded, spills, hasSheet, columnsOf);
             pacer.sheet++;

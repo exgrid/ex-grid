@@ -8,6 +8,7 @@ import { ColumnWidth, ColumnWidthSpec } from '../columns/column-width';
 import { hashesWhenOverflowing } from '../columns/overflow-rules';
 import type { QueryColumn } from '../query/columns';
 import type { FilterUi } from './filter-panel';
+import type { GridPopoverContext } from './consumer-popover';
 
 /** An Auto width with its bounds (ADR-0016): computed from what is painted, between `minPx` and `maxPx`. */
 export interface AutoColumnWidth {
@@ -68,6 +69,20 @@ export interface GridActionEvent<Row> {
     readonly column: string;
     /** The action's `name`. */
     readonly action: string;
+}
+
+/** A Cell Button pressed (ADR-0734): by the pointer, a script's click, a tap, or Alt+↓ on its cell. */
+export interface GridCellButtonPress<Row> {
+    /** The row it was pressed on, as the Window holds that row now (ADR-0142). */
+    readonly row: Row;
+    /** The column's `name`. */
+    readonly column: string;
+    /**
+     * Stands the Consumer's popover under the pressed cell (ADR-0734 section 5), as `openPopover` stands one under
+     * the header (ADR-0050, item 16): the same frame, closed the same ways, its first control taking the keyboard.
+     * Refused (false) while an edit is open, as `openPopover` is.
+     */
+    readonly openPopover: (content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void) => boolean;
 }
 
 /**

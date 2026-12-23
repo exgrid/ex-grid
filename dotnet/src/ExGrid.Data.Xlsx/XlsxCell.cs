@@ -107,6 +107,67 @@ public sealed record XlsxFrozenPanes(int Rows, int Columns);
 /// <param name="Last">The run's last row, from zero, not before <paramref name="First"/>.</param>
 public sealed record XlsxRowRun(int First, int Last);
 
+/// <summary>A Custom AutoFilter's comparison (ECMA-376 Part 1, §18.18.31, ST_FilterOperator); <see cref="Equal"/> when the file names none.</summary>
+public enum XlsxFilterOperator
+{
+    /// <summary>Equal to the value, <c>*</c> and <c>?</c> its wildcards.</summary>
+    Equal,
+
+    /// <summary>Not equal to the value.</summary>
+    NotEqual,
+
+    /// <summary>Greater than the value.</summary>
+    GreaterThan,
+
+    /// <summary>Greater than or equal to the value.</summary>
+    GreaterThanOrEqual,
+
+    /// <summary>Less than the value.</summary>
+    LessThan,
+
+    /// <summary>Less than or equal to the value.</summary>
+    LessThanOrEqual,
+}
+
+/// <summary>One condition of a Custom AutoFilter (CT_CustomFilter): what it compares by, and the value, <c>*</c> and <c>?</c> its wildcards.</summary>
+/// <param name="Operator">The comparison.</param>
+/// <param name="Value">The value compared with, as the file holds it: a number in the file's invariant form, or text.</param>
+public sealed record XlsxCustomFilter(XlsxFilterOperator Operator, string Value);
+
+/// <summary>
+/// The filter on one column of an AutoFilter (CT_FilterColumn): an <see cref="XlsxValueFilter"/> or
+/// <see cref="XlsxCustomFilters"/>. <paramref name="Column"/> counts from the AutoFilter's first column, 0 for it (<c>colId</c>).
+/// </summary>
+/// <param name="Column">The column, from the AutoFilter's first.</param>
+public abstract record XlsxFilterColumn(int Column);
+
+/// <summary>A value list (<c>&lt;filters&gt;</c>): the texts a kept row's cell shows, as Excel lists them, and whether a blank one is kept.</summary>
+/// <param name="Column">The column, from the AutoFilter's first.</param>
+/// <param name="Values">The texts a kept row's cell shows.</param>
+/// <param name="Blanks">Whether a row whose cell is blank is kept.</param>
+public sealed record XlsxValueFilter(int Column, IReadOnlyList<string> Values, bool Blanks) : XlsxFilterColumn(Column);
+
+/// <summary>A Custom AutoFilter (<c>&lt;customFilters&gt;</c>): one condition or two, a kept row meeting both or either.</summary>
+/// <param name="Column">The column, from the AutoFilter's first.</param>
+/// <param name="Conditions">One condition or two.</param>
+/// <param name="And">Whether a kept row meets both conditions, where it otherwise meets either.</param>
+public sealed record XlsxCustomFilters(int Column, IReadOnlyList<XlsxCustomFilter> Conditions, bool And) : XlsxFilterColumn(Column);
+
+/// <summary>
+/// A worksheet's AutoFilter (ECMA-376 Part 1, §18.3.1.2), as <see cref="XlsxSheetWriter.AutoFilter"/> writes it: a range whose
+/// first row is its header, and the filters on its columns, each at most once.
+/// </summary>
+/// <param name="HeaderRow">The header's row, from zero.</param>
+/// <param name="FirstColumn">The first column, from zero.</param>
+/// <param name="LastRow">The last row, from zero, below the header's.</param>
+/// <param name="LastColumn">The last column, from zero, not before the first.</param>
+/// <param name="Columns">The filters, by column; none where the AutoFilter only shows its buttons.</param>
+public sealed record XlsxAutoFilter(int HeaderRow, int FirstColumn, int LastRow, int LastColumn, IReadOnlyList<XlsxFilterColumn> Columns)
+{
+    /// <summary>The cells the AutoFilter covers, its header's included, as <c>A1:C7</c>.</summary>
+    public string Reference => XlsxCellReference.Format(HeaderRow, FirstColumn) + ":" + XlsxCellReference.Format(LastRow, LastColumn);
+}
+
 /// <summary>
 /// A row that records a cell format of its own (<c>&lt;row s="…" customFormat="1"&gt;</c>): the format its cells take where the
 /// row holds no cell, in place of their columns'.

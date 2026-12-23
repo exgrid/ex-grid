@@ -18,6 +18,38 @@ export interface ArgumentValue {
 }
 
 // @public
+export interface AutoFilterCell {
+    readonly shown: string;
+    readonly value: Value | undefined;
+}
+
+// @public
+export interface AutoFilterCondition {
+    readonly operand: string;
+    readonly operator: AutoFilterOperator;
+}
+
+// @public
+export type AutoFilterCriterion = {
+    readonly kind: 'values';
+    readonly values: readonly string[];
+    readonly blanks: boolean;
+} | {
+    readonly kind: 'conditions';
+    readonly conditions: readonly AutoFilterCondition[];
+    readonly join: 'and' | 'or';
+};
+
+// @public
+export type AutoFilterNumberReader = (operand: string) => number | undefined;
+
+// @public
+export type AutoFilterOperator = 'equals' | 'notEquals' | 'greaterThan' | 'greaterThanOrEqual' | 'lessThan' | 'lessThanOrEqual' | 'beginsWith' | 'endsWith' | 'contains' | 'doesNotContain';
+
+// @public
+export const autoFilterOperators: readonly AutoFilterOperator[];
+
+// @public
 export class BorderChange implements BorderChangeParts {
     constructor(parts: BorderChangeParts);
     // Warning: (ae-forgotten-export) The symbol "PlaceInRange" needs to be exported by the entry point index.d.ts
@@ -268,6 +300,9 @@ export type CompletionKind = 'function' | 'linkedTable' | 'linkedTableColumn' | 
 
 // @public
 export function constantText(value: Value): string | undefined;
+
+// @public
+export function criterionKeeps(criterion: AutoFilterCriterion, cell: AutoFilterCell, readNumber: AutoFilterNumberReader): boolean;
 
 // @public
 export class Culture {
@@ -584,6 +619,18 @@ export class Sheet {
     applyRename(name: string): SheetRename;
     // @internal
     asOneChange<T>(operation: () => T): T;
+    get autoFilter(): SheetAutoFilter | undefined;
+    // @internal
+    autoFilterCell(address: CellAddress): AutoFilterCell;
+    // Warning: (ae-forgotten-export) The symbol "AutoFilterState" needs to be exported by the entry point index.d.ts
+    //
+    // @internal
+    get autoFilterState(): AutoFilterState;
+    // @internal
+    autoFilterValues(column: number): {
+        readonly values: readonly string[];
+        readonly blanks: boolean;
+    };
     // Warning: (ae-forgotten-export) The symbol "Cell" needs to be exported by the entry point index.d.ts
     //
     // @internal
@@ -648,6 +695,9 @@ export class Sheet {
     entryAddressesIn(range: CellRange): CellAddress[];
     // @internal
     static fillTargetOf(source: CellRange, target: CellRange, direction: FillDirection): CellRange;
+    // @internal
+    filteredBy(filter: SheetAutoFilter): HiddenPositions;
+    get filteredRows(): HiddenPositions;
     firstLockedIn(range: CellRange): CellAddress | undefined;
     formatAs(address: CellAddress, number: number): string | undefined;
     // @internal
@@ -772,6 +822,8 @@ export class Sheet {
     // @internal
     setAlignmentOf(addresses: Iterable<CellAddress>, alignment: HorizontalAlignment): SheetChange;
     // @internal
+    setAutoFilterState(state: AutoFilterState): boolean;
+    // @internal
     setAutomaticColumnWidth(columns: CellRange, width: number): SheetChange;
     // @internal
     setCellFormat(ranges: Iterable<CellRange>, change: CellFormatChange): SheetChange;
@@ -845,6 +897,22 @@ export class Sheet {
 }
 
 // @public
+export class SheetAutoFilter {
+    get cleared(): SheetAutoFilter;
+    readonly criteria: ReadonlyMap<number, AutoFilterCriterion>;
+    equals(other: SheetAutoFilter | undefined): boolean;
+    get filters(): boolean;
+    get headerRow(): number;
+    keeps(cellAt: (column: number) => AutoFilterCell, readNumber: AutoFilterNumberReader, skip?: number): boolean;
+    static of(range: CellRange, criteria?: ReadonlyMap<number, AutoFilterCriterion>): SheetAutoFilter;
+    static operandNumber(operand: string, culture: Culture): number | undefined;
+    static operandText(number: number, culture: Culture): string;
+    readonly range: CellRange;
+    restructured(axis: 'rows' | 'columns', start: number, count: number, edge: number): SheetAutoFilter | undefined;
+    with(column: number, criterion: AutoFilterCriterion | undefined): SheetAutoFilter;
+}
+
+// @public
 export class SheetBlock {
     // @internal
     constructor(source: CellRange, cells: readonly CellState[]);
@@ -909,13 +977,15 @@ export interface SheetDay {
 export class SheetDocument {
     // @internal
     constructor(culture: string, name: string, linkedTables: readonly SheetDocumentTable[], cells: readonly SheetDocumentCell[], layout?: SheetDocumentLayout);
+    readonly autoFilter: SheetAutoFilter | undefined;
     // @internal
     static cellJson(cell: SheetDocumentCell): string;
     readonly cells: readonly SheetDocumentCell[];
     readonly columns: readonly SheetDocumentAxisFormat[];
     readonly columnWidths: readonly SheetDocumentColumnWidth[];
     readonly culture: string;
-    static readonly currentVersion = 12;
+    static readonly currentVersion = 13;
+    readonly filteredRows: HiddenPositions;
     static fromJson(text: string): SheetDocument;
     readonly frozenColumns: number;
     readonly frozenRows: number;
@@ -994,8 +1064,10 @@ export class SheetDocumentError extends Error {
 
 // @public
 export interface SheetDocumentLayout {
+    readonly autoFilter?: SheetAutoFilter | undefined;
     readonly columns?: readonly SheetDocumentAxisFormat[];
     readonly columnWidths?: readonly SheetDocumentColumnWidth[];
+    readonly filteredRows?: HiddenPositions;
     readonly frozenColumns?: number;
     readonly frozenRows?: number;
     readonly hiddenColumns?: HiddenPositions;
@@ -1153,6 +1225,10 @@ export class Workbook {
     constructor(culture: Culture, sheetNames?: Iterable<string>, size?: SheetSize);
     // @internal
     asOneChange<T>(operation: () => T): T;
+    autoFilterValues(sheet: string, column: number): {
+        readonly values: readonly string[];
+        readonly blanks: boolean;
+    };
     get changes(): number;
     check(sheet: string, edit: SheetEdit): SheetRefusal | undefined;
     // @internal
@@ -1181,6 +1257,7 @@ export class Workbook {
     doAll(edits: readonly (readonly [string, SheetEdit])[]): WorkbookStep;
     // @internal
     entryInTabOrder(entry: Entry): Entry;
+    filterColumn(sheet: string, column: number, criterion: AutoFilterCriterion | undefined): WorkbookChange;
     find(name: string): Sheet | undefined;
     // @internal
     forgetChanges(): void;
@@ -1220,6 +1297,7 @@ export class Workbook {
     //
     // @internal
     putBack(sheet: Sheet, index: number, rewritten: readonly RewrittenEntry[], shown: boolean): SheetChange;
+    reapplyAutoFilter(sheet: string): WorkbookChange;
     recalculateVolatile(): WorkbookChange;
     // @internal
     reinsert(sheet: Sheet, index: number): SheetChange;
@@ -1227,6 +1305,7 @@ export class Workbook {
     renameSheet(sheet: Sheet, name: string): SheetRename;
     resize(size: SheetSize): WorkbookChange;
     get seed(): bigint | undefined;
+    setAutoFilter(sheet: string, range: CellRange | undefined): WorkbookChange;
     setSeed(seed: bigint | undefined, changes?: number): WorkbookChange;
     setToday(today: SheetDay | undefined): WorkbookChange;
     // @internal

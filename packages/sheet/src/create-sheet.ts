@@ -14,17 +14,18 @@ import {
     type GridFillIntent, type GridOverwriteNotice, type GridPasteIntent, type GridRefusal, type GridSelection, type GridViewRead, type EditDiscardReason, type SelectionRange,
     type ViewportSize, type GridCommand, type GridContextMenuContext, type GridEditorReference, type ReferenceKeyColour, type GridPointArrow, type GridPointState, type EditorCompletion,
     type SelectionSummary, type SummaryFigure, builtInCommandLabel, reloadNoticeLabelIds, onGridFontLoaded, GridMetrics, type FontProblem, type GridFont,
+    type GridCellButton, type GridCellButtonPress,
 } from '@ex-grid/core';
 import {
     BorderChange, BorderLine, CellAddress, CellFill, CellFormatChange, CellRange, Culture, Entry, NumberFormat, FormulaSyntaxError, RepeatedKeyError, SheetEdit, SheetRefusedError, SheetSize, Value, Workbook,
     Sheet, SheetRefusal, WorkbookDocument, referenceText, type LinkedTable, type CellColour, type SheetDay, type CellFormat, type FillDirection, type HorizontalAlignment, type SheetChange, type SheetDocument, type SheetRefusalReason, type WorkbookChange, type WorkbookStep,
-    type SortLevel, type SortOptions,
+    type SortLevel, type SortOptions, type AutoFilterCriterion, type SheetAutoFilter,
 } from '@ex-grid/sheet-engine';
 import { elementAt, unreachable } from './must';
 import { browserTimeZone, checkTimeZone, dayOf, momentIn, sameDay, untilTheDayIsReadAgainMs, untilTheMinuteTurnsMs } from './sheet-moment';
 import { exactNumberFor, isTooNarrowToShow, refusedIn, typedFor } from './sheet-clipboard';
 import { sheetCopyAnswer, type SheetOwnCopy } from './sheet-copy';
-import { appearanceLookup, charactersOfColumn, SheetColumns, sheetCellPaint } from './sheet-columns';
+import { appearanceLookup, charactersOfColumn, indexOf, SheetColumns, sheetCellPaint } from './sheet-columns';
 import { SheetHistory, type SheetOperationStepped } from './sheet-history';
 import { SheetRow, shownTextOf } from './sheet-row';
 import { planSheetReplace, planWorkbookReplace, positionsOf, sheetCellMatches, sheetFindStep, sheetFindStepWorkbook, SheetWorkbookMatches } from './sheet-find';
@@ -34,7 +35,9 @@ import { SheetPlaces } from './sheet-places';
 import { readNameBoxPlace } from './name-box-text';
 import { SheetEdges } from './sheet-edges';
 import { SheetWords, type SheetLabel, type SheetSortChoice, type SheetTabCommand, type SheetToolbarBorder, type SheetToolbarCommand } from './sheet-words';
-import { guessesHeader, sortTargetOf } from './sheet-sort';
+import { currentRegion, guessesHeader, sortTargetOf } from './sheet-sort';
+import { SheetFilterPanel } from './sheet-filter-panel';
+import { sheetFilterKeyOf, sheetFilterKeysDeclared } from './sheet-filter-keys';
 import { SheetSortPanel, type SheetSortColumn } from './sheet-sort-panel';
 import { SheetTabs } from './sheet-tabs';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
@@ -446,6 +449,35 @@ export interface SheetHandle {
     /** Shows the columns hidden among `count` columns from `start` on a Sheet (ADR-0731); as `unhideRows`. */
     unhideColumns(start: number, count: number, sheet?: string): boolean;
     /**
+     * Gives a Sheet an AutoFilter over `range` (CONTEXT.md, AutoFilter; ADR-0733), its first row the header and a button in
+     * each of its cells, with no criterion; or takes it away, every row it filtered shown, when `range` is `undefined`. The
+     * Sheet named, or with no name the only Sheet of the Workbook, as `hideRows`. It is no step on the undo stack. Raises
+     * `onWorkbookChanged`. Answers whether it changed anything.
+     *
+     * @throws RangeError No Sheet of the Workbook is named `sheet`, or `range` is one row, whole rows or whole columns;
+     * nothing changed.
+     * @throws SheetRefusedError An edit is open, the Workbook holds several Sheets and none is named, or the Sheet is
+     * protected (`sheetProtected`); nothing changed.
+     */
+    setAutoFilter(range: CellRange | undefined, sheet?: string): boolean;
+    /** Takes a Sheet's AutoFilter away, every row it filtered shown (ADR-0733); as `setAutoFilter(undefined)`. */
+    clearAutoFilter(sheet?: string): boolean;
+    /**
+     * Sets `criterion` on the AutoFilter's column `column` (0-based on the Sheet), or takes the column's away when
+     * `undefined`, and filters the AutoFilter's rows again by every criterion it holds (ADR-0733 sections 2 and 3), as
+     * the column's OK does. A number in a condition's operand is read in the Sheet's culture. As `setAutoFilter`.
+     *
+     * @throws RangeError No Sheet is named `sheet`, the Sheet has no AutoFilter, or the column is outside it; nothing changed.
+     * @throws TypeError `criterion` is not one; nothing changed.
+     * @throws SheetRefusedError As `setAutoFilter`.
+     */
+    filterColumn(column: number, criterion: AutoFilterCriterion | undefined, sheet?: string): boolean;
+    /**
+     * Filters the AutoFilter's rows again by the criteria it holds (ADR-0733 section 3): Excel's Reapply, which an edit
+     * does not do. As `setAutoFilter`; a RangeError where the Sheet has no AutoFilter.
+     */
+    reapplyAutoFilter(sheet?: string): boolean;
+    /**
      * A Consumer command: does `edit` as one operation on the user's undo stack (ADR-0048), and raises
      * `onWorkbookChanged`. It names no Sheet, so it is taken only while the Workbook holds one; with several it is
      * refused, and the Sheet is named with the other form (ADR-0331 §6). It does the edit exactly as it is written, and
@@ -679,6 +711,10 @@ export function createSheet(element: HTMLElement, options: SheetOptions = {}): S
         unhideRows: (start: number, count: number, sheet?: string) => view.hideByCode(true, false, start, count, sheet),
         hideColumns: (start: number, count: number, sheet?: string) => view.hideByCode(false, true, start, count, sheet),
         unhideColumns: (start: number, count: number, sheet?: string) => view.hideByCode(false, false, start, count, sheet),
+        setAutoFilter: (range: CellRange | undefined, sheet?: string) => view.setAutoFilterByCode(range, sheet),
+        clearAutoFilter: (sheet?: string) => view.setAutoFilterByCode(undefined, sheet),
+        filterColumn: (column: number, criterion: AutoFilterCriterion | undefined, sheet?: string) => view.filterColumnByCode(column, criterion, sheet),
+        reapplyAutoFilter: (sheet?: string) => view.reapplyAutoFilterByCode(sheet),
         setCellFormat: (change: CellFormatChange) => view.setCellFormat(change),
         setCellFormatFromFocus: (changeOf: (focus: CellFormat) => CellFormatChange) => view.setCellFormatFromFocus(changeOf),
         readFocusFormat: () => view.readFocusFormat(),
@@ -774,6 +810,14 @@ class SheetView {
     #choices: { readonly panel: SheetChoicesPanel; readonly selection: GridSelection; readonly keyTipRow: number | undefined } | undefined;
     // The Sort dialog while it stands in the grid's popover frame, the Sheet and the Selection it was opened over (ADR-0732).
     #sortDialog: { readonly panel: SheetSortPanel; readonly sheet: Sheet; readonly selection: GridSelection } | undefined;
+    // A column's AutoFilter popover where one stands (ADR-0733 section 4).
+    #filterPopover: { readonly panel: SheetFilterPanel; readonly sheet: Sheet } | undefined;
+    // The header cells' buttons the grid was last handed, by the Sheet, its AutoFilter and the words they were made with:
+    // a new function only when one of those changes, as ADR-0734 asks of a Cell Button's declaration.
+    #buttons: {
+        readonly sheet: Sheet; readonly filter: SheetAutoFilter | undefined; readonly words: SheetWords;
+        readonly of: (row: SheetRow, column: GridColumn<SheetRow>) => GridCellButton | undefined;
+    } | undefined;
     // The Alt key went down alone where the toolbar's keys are heard, and its release has not been heard: the release
     // starts the KeyTips, unless another key went down first, a chord, which is not a KeyTip.
     #altAlone = false;
@@ -1051,6 +1095,258 @@ class SheetView {
         const target = sheet === undefined ? this.#source.sheet : this.#named(sheet);
         this.#refuseWhileEditing();
         return this.#hide(target, rows, hide, [{ first: start, count }]);
+    }
+
+    setAutoFilterByCode(range: CellRange | undefined, sheet?: string): boolean {
+        const target = this.#namedForCode(sheet);
+        return this.#filterSheet(target, () => this.#workbook.setAutoFilter(target.name, range));
+    }
+
+    filterColumnByCode(column: number, criterion: AutoFilterCriterion | undefined, sheet?: string): boolean {
+        const target = this.#namedForCode(sheet);
+        return this.#filterSheet(target, () => this.#workbook.filterColumn(target.name, column, criterion));
+    }
+
+    reapplyAutoFilterByCode(sheet?: string): boolean {
+        const target = this.#namedForCode(sheet);
+        return this.#filterSheet(target, () => this.#workbook.reapplyAutoFilter(target.name));
+    }
+
+    // The Sheet a Consumer command names, or with no name the only one; refused while an edit is open.
+    #namedForCode(sheet: string | undefined): Sheet {
+        this.#alive();
+        if (sheet !== undefined && typeof sheet !== 'string') throw new TypeError('A Sheet is named by its name.');
+        if (sheet === undefined) this.#refuseUnnamedSheet();
+        const target = sheet === undefined ? this.#source.sheet : this.#named(sheet);
+        this.#refuseWhileEditing();
+        return target;
+    }
+
+    // ---- The AutoFilter (ADR-0733) ----------------------------------------------------------------------------
+
+    // Filter on the toolbar, or Ctrl+Shift+L (ADR-0733 section 4): off where the Sheet shown has an AutoFilter, every
+    // criterion with it; else on over the Selection's range where it is more than one cell, or the current region round the
+    // Focus, the first row its header.
+    #toggleAutoFilterByUser(): void {
+        const sheet = this.#source.sheet;
+        if (sheet.autoFilter !== undefined) {
+            this.#filterByUser(sheet, () => this.#workbook.setAutoFilter(sheet.name, undefined));
+            return;
+        }
+        const selection = this.#grid?.readView().selection;
+        if (selection === undefined || selection.isEmpty) return;
+        const only = selection.ranges[0];
+        if (only === undefined || selection.ranges.length > 1) {
+            this.#tell(this.#words.filterNothing);
+            return;
+        }
+        const range = this.#rangeOf(only);
+        const focus = selection.focus === undefined ? range.first : this.#source.places.address(selection.focus);
+        const one = range.rowCount === 1 && range.columnCount === 1;
+        const target = one || range.isWholeColumns || range.isWholeRows
+            ? currentRegion(sheet, new CellRange(focus, focus), this.#workbook.size.lastCell) : range;
+        if (target === undefined || target.rowCount < 2 || target.isWholeColumns || target.isWholeRows) {
+            this.#tell(this.#words.filterNothing);
+            return;
+        }
+        this.#filterByUser(sheet, () => this.#workbook.setAutoFilter(sheet.name, target));
+    }
+
+    // The Filter item's list (ADR-0733 sections 3 and 4), as Excel's Sort & Filter menu holds them: Filter turns the
+    // AutoFilter on or off; Clear takes every criterion away, the AutoFilter staying; Reapply filters the rows again by the
+    // criteria it holds. Clear and Reapply are unavailable where the Sheet shown has no AutoFilter, Clear where it holds no
+    // criterion.
+    #filterChoices(): SheetToolbarChoice[] {
+        const sheet = this.#source.sheet;
+        const filter = sheet.autoFilter;
+        const words = this.#words;
+        const none = filter === undefined ? words.filterChoiceUnavailable : undefined;
+        const nothingToClear = filter === undefined ? none : filter.filters ? undefined : words.filterChoiceNothingToClear;
+        return [
+            this.#choice(words.filterChoice('filter'), () => { this.#toggleAutoFilterByUser(); }, { selected: filter !== undefined }),
+            this.#choice(words.filterChoice('clear'), () => {
+                if (filter !== undefined) this.#filterByUser(sheet, () => this.#workbook.setAutoFilter(sheet.name, filter.range));
+            }, nothingToClear === undefined ? {} : { disabledReason: nothingToClear }),
+            this.#choice(words.filterChoice('reapply'), () => {
+                if (filter !== undefined) this.#filterByUser(sheet, () => this.#workbook.reapplyAutoFilter(sheet.name));
+            }, none === undefined ? {} : { disabledReason: none }),
+        ];
+    }
+
+    // A filter the user asks for: refused while an edit is open and on a Protected Sheet, the notice saying why; then
+    // Excel's status while a criterion filters, "3 of 6 records found".
+    #filterByUser(sheet: Sheet, act: () => WorkbookChange): void {
+        if (this.#editing) {
+            this.#tell(this.#words.filterWhileEditing);
+            return;
+        }
+        if (sheet.isProtected) {
+            this.#tell(this.#words.filterProtected(sheet.name));
+            return;
+        }
+        this.#filterSheet(sheet, act);
+        const filter = sheet.autoFilter;
+        if (filter?.filters !== true) return;
+        const first = filter.headerRow + 1;
+        const last = filter.range.last.row;
+        const all = last - first + 1;
+        const left = sheet.filteredRows.hiddenBefore(last + 1) - sheet.filteredRows.hiddenBefore(first);
+        // The status stands until the next gesture, past the Selection the grid reports as the rows it shows move.
+        this.#tell(this.#words.filterRecords(all - left, all), { outlivesMove: true });
+    }
+
+    // The AutoFilter of `sheet` set, a criterion set or the rows filtered again (ADR-0733 sections 1 and 3): no step, and
+    // the undo stack stays as it is. Where the rows filtered changed on the Sheet shown, the grid is shown the new mapping
+    // as hiding shows it; where only the AutoFilter changed, its buttons are drawn again. The document is raised. Answers
+    // whether anything changed.
+    #filterSheet(sheet: Sheet, act: () => WorkbookChange): boolean {
+        const filterBefore = sheet.autoFilter;
+        const rowsBefore = sheet.filteredRows;
+        const shown = sheet === this.#source.sheet;
+        const view = shown ? this.#grid?.readView() : undefined;
+        const places = this.#source.places;
+        const change = act();
+        const filter = sheet.autoFilter;
+        const sameFilter = filter === undefined ? filterBefore === undefined : filter.equals(filterBefore);
+        const sameRows = sheet.filteredRows.equals(rowsBefore);
+        if (sameFilter && sameRows) return false;
+        if (!shown) {
+            if (!sameRows) this.#views.delete(sheet);
+            this.#changed([change]);
+            return true;
+        }
+        this.#endFilterPopover();
+        if (sameRows) {
+            this.#grid?.update(this.#gridOptions());
+            this.#changed([change]);
+            return true;
+        }
+        this.#dropWorkbookFindAll();
+        this.#endFormatCells();
+        this.#endChoices();
+        this.#clearNotice();
+        this.#resizing = undefined;
+        this.#edges = undefined;
+        this.#columns.read(sheet);
+        this.#source.show(sheet);
+        const grid = this.#grid;
+        if (grid !== undefined && view !== undefined) {
+            const version = this.#source.snapshot().rowSequenceVersion;
+            grid.showViewWith(view, version);
+            const placed = mappedSelection(view.selection, places, this.#source.places);
+            grid.placeSelection(placed.ranges, placed.focus, version);
+        }
+        grid?.update(this.#gridOptions());
+        grid?.refreshSummary();
+        this.#paintFrame();
+        this.#changed([change]);
+        return true;
+    }
+
+    // The header cells' buttons (ADR-0733 section 4, ADR-0734): each cell of the AutoFilter's header row on the Sheet
+    // shown carries one, named by its column's header, with Excel's funnel where its column filters.
+    #cellButtons(): (row: SheetRow, column: GridColumn<SheetRow>) => GridCellButton | undefined {
+        const sheet = this.#source.sheet;
+        const filter = sheet.autoFilter;
+        const words = this.#words;
+        const held = this.#buttons;
+        if (held?.sheet === sheet && held.filter === filter && held.words === words) return held.of;
+        const of = (row: SheetRow, column: GridColumn<SheetRow>): GridCellButton | undefined => {
+            if (filter === undefined || row.sheet !== sheet || row.index !== filter.headerRow) return undefined;
+            const at = indexOf(column);
+            if (at < filter.range.first.column || at > filter.range.last.column) return undefined;
+            return { label: words.filterButton(headerName(sheet, filter.headerRow, at)), filtered: filter.criteria.has(at) };
+        };
+        this.#buttons = { sheet, filter, words, of };
+        return of;
+    }
+
+    // A header cell's button pressed, by the pointer or Alt+Down (ADR-0734): the column's popover opens under it.
+    readonly #onCellButtonPress = (press: GridCellButtonPress<SheetRow>): void => {
+        const sheet = this.#source.sheet;
+        const filter = sheet.autoFilter;
+        const column = CellAddress.tryParseColumn(press.column);
+        if (filter === undefined || column === undefined || press.row.sheet !== sheet || press.row.index !== filter.headerRow) return;
+        if (this.#editing) {
+            this.#tell(this.#words.filterWhileEditing);
+            return;
+        }
+        const words = this.#words;
+        const listed = this.#workbook.autoFilterValues(sheet.name, column);
+        let numeric = false;
+        for (let row = filter.headerRow + 1; row <= filter.range.last.row; row++) {
+            const value = sheet.getValue(new CellAddress(row, column));
+            if (value === undefined) continue;
+            numeric = value.kind === 'number';
+            break;
+        }
+        const close = (): void => {
+            if (this.#filterPopover?.panel !== panel) return;
+            this.#endFilterPopover();
+        };
+        const panel: SheetFilterPanel = new SheetFilterPanel(this.#element.ownerDocument, words, {
+            name: headerName(sheet, filter.headerRow, column), values: listed.values, blanks: listed.blanks,
+            criterion: filter.criteria.get(column), numeric,
+        }, {
+            sort: descending => {
+                close();
+                // Sort A to Z over the AutoFilter's range, its header kept, the rows it leaves out in their places (ADR-0732).
+                const refused = this.#sortRange(sheet, filter.range, [{ column, descending }], { header: true });
+                if (refused !== undefined) this.#tell(refused);
+            },
+            clear: () => {
+                close();
+                this.#filterByUser(sheet, () => this.#workbook.filterColumn(sheet.name, column, undefined));
+            },
+            ok: criterion => {
+                if (this.#editing) return words.filterWhileEditing;
+                if (sheet.isProtected) return words.filterProtected(sheet.name);
+                close();
+                this.#filterByUser(sheet, () => this.#workbook.filterColumn(sheet.name, column, criterion));
+                return undefined;
+            },
+            cancel: close,
+        });
+        this.#endFormatCells();
+        this.#endChoices();
+        this.#endSortDialog();
+        this.#clearNotice();
+        if (!press.openPopover(() => panel.element, words.filterPanel('title'), () => {
+            if (this.#filterPopover?.panel === panel) this.#filterPopover = undefined;
+        })) return;
+        this.#filterPopover = { panel, sheet };
+        panel.takeKeyboard();
+    };
+
+    // Ends a column's AutoFilter popover where it stands: the grid's popover closes and gives the keyboard back.
+    #endFilterPopover(): void {
+        const standing = this.#filterPopover;
+        if (standing === undefined) return;
+        this.#filterPopover = undefined;
+        if (this.#gridElement.contains(standing.panel.element)) this.#grid?.closePopover();
+    }
+
+    // Whether `range` spans a row its Sheet's AutoFilter leaves out.
+    #spansFiltered(range: CellRange): boolean {
+        return this.#source.sheet.filteredRows.hasAny(range.first.row, range.last.row);
+    }
+
+    // The runs of `range`'s rows the AutoFilter does not leave out (ADR-0733 section 5): what Delete clears and Ctrl+Enter
+    // writes.
+    #shownRunsOf(range: CellRange): CellRange[] {
+        const filtered = this.#source.sheet.filteredRows;
+        if (!filtered.hasAny(range.first.row, range.last.row)) return [range];
+        const runs: CellRange[] = [];
+        let start: number | undefined;
+        for (let row = range.first.row; row <= range.last.row + 1; row++) {
+            const shown = row <= range.last.row && !filtered.has(row);
+            if (shown && start === undefined) start = row;
+            if (!shown && start !== undefined) {
+                runs.push(new CellRange(new CellAddress(start, range.first.column), new CellAddress(row - 1, range.last.column)));
+                start = undefined;
+            }
+        }
+        return runs;
     }
 
     // The user's Hide or Unhide over the Sheet's `ranges`, from the Context Menu or a key (ADR-0731 section 5): refused
@@ -1643,6 +1939,9 @@ class SheetView {
             // Completion and the argument hint, beneath the surface typed in (ADR-0051, ADR-0058).
             completeEditorText: this.#completeEditorText,
             onRefused: this.#onRefused,
+            // The AutoFilter's buttons in its header cells, and their presses (ADR-0733 section 4, ADR-0734).
+            cellButton: this.#cellButtons(),
+            onCellButtonPress: this.#onCellButtonPress,
             onEditDiscarded: this.#onEditDiscarded,
             onEditNotOpened: this.#onEditNotOpened,
             onOverwriteNotice: this.#onOverwriteNotice,
@@ -1742,6 +2041,12 @@ class SheetView {
         // shifted, never a series (ADR-0050 item 5).
         if (intent.fillSource !== undefined) {
             const target = this.#rangeOf(firstTarget(intent));
+            // Ctrl+D over rows the AutoFilter leaves out would write them too (ADR-0733 section 5).
+            if (this.#spansFiltered(target)) {
+                intent.refuse();
+                this.#tell(this.#words.filterFillRefused);
+                return;
+            }
             const direction: FillDirection = firstTarget(intent).topRow > intent.fillSource.topRow + intent.fillSource.rowCount - 1 ? 'down' : 'right';
             this.#performChecked(intent, SheetEdit.fillCopy(this.#rangeOf(intent.fillSource), target, direction));
             return;
@@ -1750,7 +2055,16 @@ class SheetView {
         // the grid names, a Formula's relative References shifted by each cell's offset.
         if (intent.enteredAt !== undefined) {
             const at = intent.enteredAt;
-            this.#performRefusing(intent, () => SheetEdit.enterInto(intent.plan.targets.map(this.#rangeOf), this.#source.places.address(at), intent.valueFor(at)));
+            // Into the shown cells only, as Excel's Ctrl+Enter writes a filtered range (ADR-0733 section 5).
+            this.#performRefusing(intent, () => SheetEdit.enterInto(intent.plan.targets.map(this.#rangeOf).flatMap(range => this.#shownRunsOf(range)),
+                this.#source.places.address(at), intent.valueFor(at)));
+            return;
+        }
+        // A block pasted over rows the AutoFilter leaves out would write them too, which looks like a paste into the rows
+        // shown: refused, and the notice says why (ADR-0733 section 5).
+        if (intent.plan.targets.some(range => this.#spansFiltered(this.#pasteRangeOf(range)))) {
+            intent.refuse();
+            this.#tell(this.#words.filterPasteRefused);
             return;
         }
         // This Sheet's own copy pasted back (ADR-0048): its Entries, formats and alignment, relative References
@@ -1826,6 +2140,12 @@ class SheetView {
             intent.refuse();
             return;
         }
+        // A fill over rows the AutoFilter leaves out would write them too (ADR-0733 section 5, note of 2026-12-22).
+        if (this.#spansFiltered(this.#rangeOf(intent.target))) {
+            intent.refuse();
+            this.#tell(this.#words.filterFillRefused);
+            return;
+        }
         this.#performChecked(intent, SheetEdit.fill(this.#rangeOf(intent.source), this.#rangeOf(intent.target), intent.direction));
     };
 
@@ -1836,7 +2156,8 @@ class SheetView {
         // are written, so a Delete over whole columns costs what they hold, not a million cells each (ADR-0054);
         // formats stay, as Excel's Delete leaves them. A Delete that would clear nothing is no step.
         const sheet = this.#source.sheet;
-        const ranges = intent.targets.map(this.#rangeOf);
+        // Delete clears the shown cells only, as Excel's does over a filtered range (ADR-0733 section 5).
+        const ranges = intent.targets.map(this.#rangeOf).flatMap(range => this.#shownRunsOf(range));
         const edit = SheetEdit.clear(ranges);
         const refusal = this.#workbook.check(sheet.name, edit);
         if (refusal !== undefined) {
@@ -2027,6 +2348,8 @@ class SheetView {
             case 'action':
             case 'mark':
             case 'rowToggle': return;
+            // An AutoFilter's button refused (ADR-0734): the grid has said why through its live region.
+            case 'cellButton': return;
             default: unreachable(refusal);
         }
     };
@@ -2303,7 +2626,7 @@ class SheetView {
         const focus = this.#grid?.readView().selection.focus;
         const format = focus === undefined ? undefined : this.#source.sheet.getCellFormat(this.#source.places.address(focus));
         const words = this.#words;
-        const item = (key: SheetToolbarCommand, icon: SheetToolbarIcon | undefined, act: ((focused: CellFormat) => CellFormatChange) | 'formatCells' | undefined,
+        const item = (key: SheetToolbarCommand, icon: SheetToolbarIcon | undefined, act: ((focused: CellFormat) => CellFormatChange) | 'formatCells' | 'filter' | undefined,
             { pressed, shortcut, disabledReason, list, text, swatch }: {
                 readonly pressed?: boolean; readonly shortcut?: string; readonly disabledReason?: string | undefined;
                 // A split control's list, or a menu's, which has no `act`.
@@ -2386,6 +2709,11 @@ class SheetView {
                     this.#choice(words.sortChoice('descending'), () => { this.#sortByUser('descending'); }, { opensPopover: true }),
                     this.#choice(words.sortChoice('custom'), () => { this.#sortByUser('custom'); }, { opensPopover: true }),
                 ],
+            }),
+            // Excel's Data tab's Filter (ADR-0733 section 4), a split control: a press turns the AutoFilter on or off, and
+            // its list holds Clear and Reapply; not in the default row.
+            filter: item('filter', undefined, 'filter', {
+                text: words.toolbarItem('filter'), shortcut: 'Ctrl+Shift+L', list: () => this.#filterChoices(),
             }),
         };
         return toolbarRowsOf(this.#options).map((row, r) => {
@@ -2664,12 +2992,13 @@ class SheetView {
     // A Toolbar Item pressed: its change of the Focus cell's format on the Selection, widening as Excel's Home tab
     // buttons do, or Format Cells… opened. An edit open at the press, whatever the last pass showed, changes nothing,
     // and the notice says why.
-    #toolbarPressed(act: ((focused: CellFormat) => CellFormatChange) | 'formatCells'): void {
+    #toolbarPressed(act: ((focused: CellFormat) => CellFormatChange) | 'formatCells' | 'filter'): void {
         if (this.#editing) {
             this.#tell(this.#words.toolbarWhileEditing);
             return;
         }
         if (act === 'formatCells') this.#openFormatCells();
+        else if (act === 'filter') this.#toggleAutoFilterByUser();
         else this.#formatByUser(act, widensAsAHomeTabButtonDoes);
     }
 
@@ -2853,6 +3182,11 @@ class SheetView {
         const hiding = sheetHidingKeyOf(press.key);
         if (hiding !== undefined) {
             this.#hidingKey(hiding);
+            return;
+        }
+        const filtering = sheetFilterKeyOf(press.key);
+        if (filtering !== undefined) {
+            this.#toggleAutoFilterByUser();
             return;
         }
         const structure = sheetStructureKeyOf(press.key);
@@ -4010,7 +4344,16 @@ function refusedCellOf(cell: { readonly sheet: Sheet; readonly address: CellAddr
 const tabCommandOrder: readonly SheetTabCommand[] = ['rename', 'delete', 'moveLeft', 'moveRight', 'copy'];
 
 /** The keys the Sheet declares to its grid: Excel's formatting keys and its insert and delete keys (ADR-0050 item 14). */
-const sheetDeclaredKeys: readonly string[] = Object.freeze([...sheetFormatKeysDeclared(), ...sheetStructureKeysDeclared(), ...sheetHidingKeysDeclared()]);
+const sheetDeclaredKeys: readonly string[] = Object.freeze([...sheetFormatKeysDeclared(), ...sheetStructureKeysDeclared(), ...sheetHidingKeysDeclared(),
+    ...sheetFilterKeysDeclared()]);
+
+// A header cell's text, which names its column in the AutoFilter's button and popover; its letters where it holds none.
+function headerName(sheet: Sheet, row: number, column: number): string {
+    const value = sheet.getValue(new CellAddress(row, column));
+    if (value === undefined) return CellAddress.columnName(column);
+    const text = sheet.getDisplay(new CellAddress(row, column)).text;
+    return text === '' ? CellAddress.columnName(column) : text;
+}
 
 /** How a Reference names `sheet` before its cell, quoted where its name needs it: `Sheet2!`, `'Q1 Sales'!`. */
 function sheetQualifier(sheet: Sheet): string {
@@ -4036,6 +4379,8 @@ const toolbarKeyTips: Readonly<Record<SheetToolbarCommand, string>> = {
     freezePanes: 'F',
     // Excel's Home tab's Sort & Filter, Alt, H, S (ADR-0732 section 5).
     sort: 'S',
+    // Excel's Data tab's Filter, Alt, A, T (ADR-0733 section 4).
+    filter: 'T',
 };
 
 // Excel's Borders presets, in its list's order, each relative to every selected range as Format Cells' are (ADR-0100).

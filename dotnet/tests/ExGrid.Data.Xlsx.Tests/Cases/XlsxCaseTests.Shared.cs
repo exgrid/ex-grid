@@ -48,6 +48,9 @@ public partial class XlsxCaseTests
             case "addTable":
                 Last(writer).AddTable(TableInput(argument!.AsObject()));
                 return false;
+            case "autoFilter":
+                Last(writer).AutoFilter(AutoFilterInput(argument!.AsObject()));
+                return false;
             case "flush":
                 await Last(writer).FlushAsync(Token);
                 return false;
@@ -130,6 +133,81 @@ public partial class XlsxCaseTests
         [.. Must(table, "columns").AsArray().Select(c => Text(c!))], (int)Must(table, "dataRows"))
     {
         AutoFilter = (bool?)table["autoFilter"] ?? true,
+    };
+
+    /// <summary>An AutoFilter as read, as a case expects it: the model's shape, each column's filter with its <c>kind</c>.</summary>
+    private static JsonObject AutoFilterAnswer(XlsxAutoFilterRead read) => new()
+    {
+        ["reference"] = read.Reference,
+        ["filter"] = read.Filter is not { } filter ? null : new JsonObject
+        {
+            ["headerRow"] = filter.HeaderRow,
+            ["firstColumn"] = filter.FirstColumn,
+            ["lastRow"] = filter.LastRow,
+            ["lastColumn"] = filter.LastColumn,
+            ["columns"] = new JsonArray([.. filter.Columns.Select(column => (JsonNode)(column switch
+            {
+                XlsxValueFilter values => new JsonObject
+                {
+                    ["kind"] = "values",
+                    ["column"] = values.Column,
+                    ["values"] = new JsonArray([.. values.Values.Select(v => (JsonNode)v)]),
+                    ["blanks"] = values.Blanks,
+                },
+                XlsxCustomFilters custom => new JsonObject
+                {
+                    ["kind"] = "custom",
+                    ["column"] = custom.Column,
+                    ["conditions"] = new JsonArray([.. custom.Conditions.Select(c => (JsonNode)new JsonObject
+                    {
+                        ["operator"] = OperatorAnswer(c.Operator),
+                        ["value"] = c.Value,
+                    })]),
+                    ["and"] = custom.And,
+                },
+                _ => throw new InvalidOperationException($"{column.GetType().Name} is no AutoFilter column."),
+            }))]),
+        },
+        ["notRead"] = new JsonArray([.. read.NotRead.Select(name => (JsonNode)name)]),
+    };
+
+    private static string OperatorAnswer(XlsxFilterOperator op) => op switch
+    {
+        XlsxFilterOperator.Equal => "equal",
+        XlsxFilterOperator.NotEqual => "notEqual",
+        XlsxFilterOperator.GreaterThan => "greaterThan",
+        XlsxFilterOperator.GreaterThanOrEqual => "greaterThanOrEqual",
+        XlsxFilterOperator.LessThan => "lessThan",
+        XlsxFilterOperator.LessThanOrEqual => "lessThanOrEqual",
+        _ => throw new InvalidOperationException($"{op} is no operator."),
+    };
+
+    /// <summary>An AutoFilter as a case writes it, the model's shape: each column's filter with its <c>kind</c>.</summary>
+    internal static XlsxAutoFilter AutoFilterInput(JsonObject filter) => new(
+        (int)Must(filter, "headerRow"), (int)Must(filter, "firstColumn"), (int)Must(filter, "lastRow"), (int)Must(filter, "lastColumn"),
+        [.. Must(filter, "columns").AsArray().Select(item =>
+        {
+            var column = item!.AsObject();
+            return Text(Must(column, "kind")) switch
+            {
+                "values" => (XlsxFilterColumn)new XlsxValueFilter((int)Must(column, "column"), [.. Must(column, "values").AsArray().Select(v => Text(v!))], (bool)Must(column, "blanks")),
+                "custom" => new XlsxCustomFilters((int)Must(column, "column"),
+                    [.. Must(column, "conditions").AsArray().Select(c => new XlsxCustomFilter(OperatorInput(Text(Must(c!.AsObject(), "operator"))), Text(Must(c.AsObject(), "value"))))],
+                    (bool)Must(column, "and")),
+                var kind => throw new InvalidOperationException($"'{kind}' is no kind of AutoFilter column."),
+            };
+        })]);
+
+    /// <summary>A Custom AutoFilter's operator as the file names it; one the file does not know is passed on as no operator, for the writer to refuse.</summary>
+    private static XlsxFilterOperator OperatorInput(string name) => name switch
+    {
+        "equal" => XlsxFilterOperator.Equal,
+        "notEqual" => XlsxFilterOperator.NotEqual,
+        "greaterThan" => XlsxFilterOperator.GreaterThan,
+        "greaterThanOrEqual" => XlsxFilterOperator.GreaterThanOrEqual,
+        "lessThan" => XlsxFilterOperator.LessThan,
+        "lessThanOrEqual" => XlsxFilterOperator.LessThanOrEqual,
+        _ => (XlsxFilterOperator)(-1),
     };
 
     /// <summary>Styles as a case writes them, a list it leaves out taken from <see cref="XlsxStyles.Default"/>.</summary>
@@ -399,6 +477,9 @@ public partial class XlsxCaseTests
                     // The runs of hidden rows, only where a row is hidden, so that the answers of sheets that hide none stay as they were.
                     if (sheet.HiddenRowRuns.Count > 0)
                         shown["hiddenRowRuns"] = new JsonArray([.. sheet.HiddenRowRuns.Select(run => (JsonNode)new JsonArray(run.First, run.Last))]);
+                    // The AutoFilter, only where the sheet has one, for the same reason.
+                    if (sheet.AutoFilter is { } autoFilter)
+                        shown["autoFilter"] = AutoFilterAnswer(autoFilter);
                     sheets.Add(shown);
                     everyBatch.Add(batches);
                 }

@@ -1065,6 +1065,15 @@ the range's rows as one step; the rows stay places, so it is ExSheet's command a
 ([ADR-0732](./docs/adr/0732-a-sheet-sorts-as-excels-sort-command-does-rewriting-the-rows-of-a-range-as-one-step.md)).
 _Avoid_: sort key (a value read from a cell), sort column (a plain grid's sorted column, the Consumer's)
 
+**AutoFilter**:
+A **Sheet**'s one filter, as Excel's: a range whose first row is its header, a **Cell Button** in each header
+cell, and per column a criterion, a value list of shown texts or one or two conditions, that the engine
+judges. The rows it leaves out are **filtered**, a set apart from the **Hidden Rows and Columns**; both are
+**state of the Sheet**, recorded in its Sheet Document and its `.xlsx`. Rows are filtered when a criterion is
+set, cleared or reapplied, never on an edit, and it is never the grid's filter
+([ADR-0733](./docs/adr/0733-a-sheets-autofilter-is-document-data-and-filters-rows-the-grid-is-not-shown.md)).
+_Avoid_: filter (alone, which is a plain grid's Consumer-side filter), hidden (for a row it leaves out)
+
 **Header Group**:
 A labelled rectangle over adjacent leaf columns in the tiers above the header row, declared by
 **member column names** — `colspan`/`rowspan` expressiveness without a column tree. It paints, and
@@ -1121,6 +1130,13 @@ meaning — "pressing this fires something" — belongs to the core. **Painted a
 adds no component boundary**
 ([ADR-0020](./docs/adr/0020-action-and-template-columns.md)).
 _Avoid_: button column, command column
+
+**Cell Button**:
+A button the Consumer declares for one value cell, which the grid draws at the cell's right edge and whose
+press it notifies; the cell's text keeps out from under it. What it opens is the Consumer's, under the cell.
+ExSheet's AutoFilter puts one in each cell of a table's header row
+([ADR-0734](./docs/adr/0734-a-consumer-declares-a-cell-button-the-grid-draws-it-and-notifies-its-press.md)).
+_Avoid_: dropdown cell, filter button (for the grid's seam)
 
 **Template Column**:
 A column whose cell contents the Consumer paints with arbitrary markup. It costs whatever that

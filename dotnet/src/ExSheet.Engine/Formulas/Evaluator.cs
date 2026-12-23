@@ -14,6 +14,9 @@ internal interface ICellReader
     /// <summary>Whether the Sheet hides <paramref name="row"/> (ADR-0731), which SUBTOTAL 101 to 111 and AGGREGATE's options 1, 3, 5 and 7 pass over.</summary>
     bool IsRowHidden(int row);
 
+    /// <summary>Whether the Sheet's AutoFilter leaves <paramref name="row"/> out (ADR-0733), which SUBTOTAL, every function number, and AGGREGATE's options 1, 3, 5 and 7 pass over.</summary>
+    bool IsRowFiltered(int row);
+
     /// <summary>
     /// A Linked Table's column (ADR-0049): the column's Values, or <c>#NAME?</c> for a table never
     /// declared, <c>#REF!</c> for a column it does not have, and <c>#GETTING_DATA</c> before its

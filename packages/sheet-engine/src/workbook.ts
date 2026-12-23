@@ -9,7 +9,9 @@ import { Entry } from './entry';
 import { elementAt } from './must';
 import type { SheetDay, SheetMoment } from './formulas/cell-reader';
 import type { Reference } from './formulas/reference';
-import { Sheet, type LinkedTable, type RewrittenEntry, type TableState } from './sheet';
+import { Sheet, type AutoFilterState, type LinkedTable, type RewrittenEntry, type TableState } from './sheet';
+import { SheetAutoFilter, type AutoFilterCriterion } from './auto-filter';
+import { HiddenPositions } from './hidden-positions';
 import { SheetCell, SheetCellSet } from './sheet-cell';
 import { SheetChange, SheetRefusal, SheetRefusedError } from './sheet-change';
 import { SheetDocument, sheetDocumentOf } from './sheet-document';
@@ -402,6 +404,78 @@ export class Workbook {
         if (after.hasAll(0, size - 1)) throw new RangeError(`Every one of the Sheet's ${axis} would be hidden; a Sheet shows at least one (ADR-0731).`);
         const shown = this.#shown;
         if (!target.setHidden(axis, after) || axis === 'columns') return this.collectOn(shown, () => SheetChange.none);
+        const readers = new SheetCellSet(this.#sheets.flatMap(each => each.subtotalReaders));
+        return this.collectOn(shown, () => (readers.size === 0 ? SheetChange.none : shown.recalculateCells(readers)));
+    }
+
+    /**
+     * Gives the Sheet named `sheet` an AutoFilter over `range` (CONTEXT.md, AutoFilter; ADR-0733), whose first row is its
+     * header, with no criterion; or takes it away, with every criterion, when `range` is `undefined`. Rows it filtered
+     * are shown again. Excel's Filter command, which ExSheet turns on over the current region round the Focus. Nothing a
+     * cell holds changes; the Formulas that call SUBTOTAL or AGGREGATE, on every Sheet, are computed again. It returns
+     * no step, as hiding returns none (ADR-0733 section 3). The change is none when nothing changed.
+     *
+     * Throws a RangeError when no Sheet is named so, or when `range` is one row, whole columns or whole rows; and a
+     * `SheetRefusedError` (`sheetProtected`) when the Sheet is protected (ADR-0733 section 6).
+     */
+    setAutoFilter(sheet: string, range: CellRange | undefined): WorkbookChange {
+        const target = this.#named(sheet);
+        if (range !== undefined && (range.isWholeColumns || range.isWholeRows)) {
+            throw new RangeError(`An AutoFilter's range is a table's, a header row and the rows below it; ${range.toString()} is whole ${range.isWholeRows ? 'rows' : 'columns'}.`);
+        }
+        const filter = range === undefined ? undefined : SheetAutoFilter.of(range);
+        if (target.isProtected) throw new SheetRefusedError(target.protectedRefusal());
+        if (filter !== undefined && filter.equals(target.autoFilter)) return this.collectOn(this.#shown, () => SheetChange.none);
+        return this.#filter(target, { filter, filtered: HiddenPositions.none });
+    }
+
+    /**
+     * Sets `criterion` on the AutoFilter's column `column` (0-based on the Sheet) of the Sheet named `sheet`, or takes the
+     * column's away when `undefined` (Clear Filter From), and filters the AutoFilter's rows again by every criterion it
+     * holds (ADR-0733 sections 2 and 3). Excel's OK on a column's filter. A number in a condition's operand is read in
+     * the Sheet's culture. As `setAutoFilter`, it returns no step.
+     *
+     * Throws a RangeError when no Sheet is named so, when the Sheet has no AutoFilter, or when the column is outside it;
+     * a TypeError for a criterion that is not one; and a `SheetRefusedError` (`sheetProtected`) when the Sheet is protected.
+     */
+    filterColumn(sheet: string, column: number, criterion: AutoFilterCriterion | undefined): WorkbookChange {
+        const target = this.#named(sheet);
+        const now = target.autoFilter;
+        if (now === undefined) throw new RangeError(`${target.name} has no AutoFilter to filter by (ADR-0733).`);
+        const filter = now.with(column, criterion);
+        if (target.isProtected) throw new SheetRefusedError(target.protectedRefusal());
+        return this.#filter(target, { filter, filtered: target.filteredBy(filter) });
+    }
+
+    /**
+     * Filters the AutoFilter's rows of the Sheet named `sheet` again by the criteria it holds (ADR-0733 section 3): Excel's
+     * Reapply, which an edit does not do. As `filterColumn`; a RangeError when the Sheet has no AutoFilter.
+     */
+    reapplyAutoFilter(sheet: string): WorkbookChange {
+        const target = this.#named(sheet);
+        const filter = target.autoFilter;
+        if (filter === undefined) throw new RangeError(`${target.name} has no AutoFilter to apply again (ADR-0733).`);
+        if (target.isProtected) throw new SheetRefusedError(target.protectedRefusal());
+        return this.#filter(target, { filter, filtered: target.filteredBy(filter) });
+    }
+
+    /**
+     * The value list of the AutoFilter's column `column` on the Sheet named `sheet` (ADR-0733 section 2): the distinct texts
+     * its cells show in the rows the other columns' criteria keep, in Sort A to Z's order, and whether any is blank, which
+     * Excel lists last as (Blanks). Throws a RangeError when the Sheet has no AutoFilter or the column is outside it.
+     */
+    autoFilterValues(sheet: string, column: number): { readonly values: readonly string[]; readonly blanks: boolean } {
+        const target = this.#named(sheet);
+        const filter = target.autoFilter;
+        if (filter === undefined) throw new RangeError(`${target.name} has no AutoFilter (ADR-0733).`);
+        if (column < filter.range.first.column || column > filter.range.last.column) throw new RangeError(`The AutoFilter over ${filter.range.toString()} has no column ${String(column)}.`);
+        return target.autoFilterValues(column);
+    }
+
+    #filter(target: Sheet, state: AutoFilterState): WorkbookChange {
+        const shown = this.#shown;
+        const before = target.filteredRows;
+        if (!target.setAutoFilterState(state) || before.equals(state.filtered)) return this.collectOn(shown, () => SheetChange.none);
         const readers = new SheetCellSet(this.#sheets.flatMap(each => each.subtotalReaders));
         return this.collectOn(shown, () => (readers.size === 0 ? SheetChange.none : shown.recalculateCells(readers)));
     }

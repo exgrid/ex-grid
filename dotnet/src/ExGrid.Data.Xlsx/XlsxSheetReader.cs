@@ -85,6 +85,12 @@ public sealed class XlsxSheetReader : IDisposable
     public bool FrozenPanes { get; private set; }
 
     /// <summary>
+    /// The worksheet's AutoFilter, read whole, or null where it has none; complete once <see cref="ReadAsync"/> has returned
+    /// false. Its <c>&lt;autoFilter&gt;</c> is not among <see cref="OtherElements"/>.
+    /// </summary>
+    public XlsxAutoFilterRead? AutoFilter { get; private set; }
+
+    /// <summary>
     /// Reads the next batch of cells into <see cref="Cells"/>; false when the worksheet has no more. Refuses the file by name
     /// (<see cref="XlsxException"/>) on a cell it cannot read, or past <see cref="XlsxReadOptions.MaxCells"/>.
     /// </summary>
@@ -231,6 +237,37 @@ public sealed class XlsxSheetReader : IDisposable
                 xml.Read();
         }
         xml.Read();
+    }
+
+    /// <summary>The element at the reader with every element below it, their text left out; the reader is left past its end.</summary>
+    private WholeElement ReadWhole()
+    {
+        var name = xml.LocalName;
+        var attributes = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (xml.MoveToFirstAttribute())
+        {
+            do
+            {
+                if (xml.NamespaceURI != "http://www.w3.org/2000/xmlns/") attributes.TryAdd(xml.LocalName, xml.Value);
+            }
+            while (xml.MoveToNextAttribute());
+            xml.MoveToElement();
+        }
+        var children = new List<WholeElement>();
+        if (xml.IsEmptyElement)
+        {
+            xml.Read();
+            return new WholeElement(name, attributes, children);
+        }
+        var end = xml.Depth;
+        xml.Read();
+        while (!xml.EOF && !(xml.NodeType == XmlNodeType.EndElement && xml.Depth == end))
+        {
+            if (xml.NodeType == XmlNodeType.Element) children.Add(ReadWhole());
+            else xml.Read();
+        }
+        xml.Read();
+        return new WholeElement(name, attributes, children);
     }
 
     /// <summary>
@@ -551,7 +588,11 @@ public sealed class XlsxSheetReader : IDisposable
         {
             if (xml.NodeType == XmlNodeType.Element)
             {
-                other.Add(ReadElement(0));
+                // The AutoFilter is read whole: a value list may list more values than an XlsxElement keeps.
+                if (xml.LocalName == "autoFilter" && AutoFilter is null)
+                    AutoFilter = AutoFilterRead.Of(ReadWhole());
+                else
+                    other.Add(ReadElement(0));
             }
             else
             {

@@ -15,7 +15,7 @@ namespace ExSheet.Engine;
 /// <remarks>
 /// The document is a format with a version. A reader meeting a version it does not know refuses
 /// the document rather than guess at it (ADR-0048); so does a reader meeting anything it does not
-/// understand. This engine writes version 12 and reads versions 1 to 12: version 1 recorded no
+/// understand. This engine writes version 13 and reads versions 1 to 13: version 1 recorded no
 /// name and no Linked Table, and a Sheet opened from one is named <see cref="Sheet.DefaultName"/>
 /// and declares none; versions 1 and 2 recorded formats on cells only, where General meant the
 /// cell set nothing; versions 1 to 3 recorded no column width, and every column of a Sheet
@@ -30,12 +30,13 @@ namespace ExSheet.Engine;
 /// versions 1 to 9 recorded no protection and no Locked, and a Sheet opened from one is not protected,
 /// with every cell Locked as nothing records otherwise (ADR-0650); versions 1 to 10 recorded no Frozen
 /// Panes, and a Sheet opened from one has none frozen (ADR-0730); versions 1 to 11 recorded no hidden
-/// row or column, and a Sheet opened from one hides none (ADR-0731).
+/// row or column, and a Sheet opened from one hides none (ADR-0731); versions 1 to 12 recorded no
+/// AutoFilter, and a Sheet opened from one has none (ADR-0733).
 /// </remarks>
 public sealed class SheetDocument
 {
     /// <summary>The version this engine writes.</summary>
-    public const int CurrentVersion = 12;
+    public const int CurrentVersion = 13;
 
     /// <summary>The oldest version this engine reads.</summary>
     public const int OldestReadableVersion = 1;
@@ -181,6 +182,34 @@ public sealed class SheetDocument
         : hidden.HasAll(0, edge - 1) ? $"Every one of the Sheet's {axis} is hidden; a Sheet shows at least one."
         : null;
 
+    /// <summary>The Sheet's AutoFilter (ADR-0733): none, and none for a document read from versions 1 to 12.</summary>
+    /// <exception cref="ArgumentException">Set where <see cref="FilteredRows"/> already holds rows this AutoFilter does not filter.</exception>
+    public SheetAutoFilter? AutoFilter
+    {
+        get;
+        init => field = FilteredProblem(value, FilteredRows) is { } problem ? throw new ArgumentException(problem, nameof(value)) : value;
+    }
+
+    /// <summary>The rows the <see cref="AutoFilter"/> leaves out (ADR-0733): none, and none without an AutoFilter. Set after <see cref="AutoFilter"/>.</summary>
+    /// <exception cref="ArgumentException">Set to rows where there is no AutoFilter, or rows outside the ones below its header row.</exception>
+    public HiddenPositions FilteredRows
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            field = FilteredProblem(AutoFilter, value) is { } problem ? throw new ArgumentException(problem, nameof(value)) : value;
+        }
+    } = HiddenPositions.None;
+
+    /// <summary>What is wrong with <paramref name="filtered"/> as the rows <paramref name="filter"/> leaves out, or <see langword="null"/> (ADR-0733).</summary>
+    private static string? FilteredProblem(SheetAutoFilter? filter, HiddenPositions filtered) =>
+        filtered.IsEmpty ? null
+        : filter is null ? "A Sheet with no AutoFilter has no filtered rows."
+        : filtered.Runs[0].First <= filter.HeaderRow || filtered.Runs[^1].Last > filter.Range.Last.Row
+            ? $"The filtered rows run outside the rows the AutoFilter over {filter.Range} filters."
+            : null;
+
     /// <summary>How many leading columns are frozen (ADR-0730): 0 for none, and for a document read from versions 1 to 10.</summary>
     /// <exception cref="ArgumentOutOfRangeException">Set to a count a Sheet cannot freeze: below 0, or 16,384 or more.</exception>
     public int FrozenColumns
@@ -199,7 +228,7 @@ public sealed class SheetDocument
         new(Culture, Name, linkedTables, cells)
         {
             Columns = Columns, Rows = Rows, ColumnWidths = ColumnWidths, IsProtected = IsProtected, FrozenRows = FrozenRows, FrozenColumns = FrozenColumns,
-            HiddenRows = HiddenRows, HiddenColumns = HiddenColumns,
+            HiddenRows = HiddenRows, HiddenColumns = HiddenColumns, AutoFilter = AutoFilter, FilteredRows = FilteredRows,
         };
 
     /// <summary>Writes the document as JSON.</summary>
@@ -270,6 +299,7 @@ public sealed class SheetDocument
             WriteRuns(json, "columns", HiddenColumns, run => CellAddress.ColumnName(run.First) + ":" + CellAddress.ColumnName(run.Last));
             json.WriteEndObject();
         }
+        if (AutoFilter is { } filter) WriteAutoFilter(json, filter, FilteredRows);
         WriteAxis(json, "columns", Columns, run => CellAddress.ColumnName(run.First) + ":" + CellAddress.ColumnName(run.Last));
         WriteAxis(json, "rows", Rows, run => (run.First + 1).ToString(CultureInfo.InvariantCulture) + ":" + (run.Last + 1).ToString(CultureInfo.InvariantCulture));
         if (ColumnWidths.Count > 0)
@@ -446,6 +476,7 @@ public sealed class SheetDocument
         var isProtected = false;
         var frozen = (Rows: 0, Columns: 0);
         var hidden = (Rows: HiddenPositions.None, Columns: HiddenPositions.None);
+        (SheetAutoFilter Filter, HiddenPositions Filtered)? autoFilter = null;
         foreach (var property in root.EnumerateObject())
         {
             switch (property.Name)
@@ -472,6 +503,9 @@ public sealed class SheetDocument
                     break;
                 case "hidden" when number >= 12:
                     hidden = ReadHidden(property.Value);
+                    break;
+                case "autoFilter" when number >= 13:
+                    autoFilter = ReadAutoFilter(property.Value);
                     break;
                 case "frozen" when number >= 11:
                     frozen = ReadFrozen(property.Value);
@@ -509,7 +543,198 @@ public sealed class SheetDocument
         {
             Columns = columns, Rows = rows, ColumnWidths = widths, IsProtected = isProtected, FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns,
             HiddenRows = Checked(hidden.Rows, Sheet.RowCount, "rows"), HiddenColumns = Checked(hidden.Columns, Sheet.ColumnCount, "columns"),
+            AutoFilter = autoFilter?.Filter, FilteredRows = autoFilter is { } read ? read.Filtered : HiddenPositions.None,
         };
+    }
+
+    /// <summary>The JSON name of each AutoFilter operator, as the TypeScript engine names it (ADR-0733).</summary>
+    private static readonly (AutoFilterOperator Operator, string Name)[] OperatorNames =
+    [
+        (AutoFilterOperator.EqualTo, "equals"), (AutoFilterOperator.NotEqualTo, "notEquals"),
+        (AutoFilterOperator.GreaterThan, "greaterThan"), (AutoFilterOperator.GreaterThanOrEqual, "greaterThanOrEqual"),
+        (AutoFilterOperator.LessThan, "lessThan"), (AutoFilterOperator.LessThanOrEqual, "lessThanOrEqual"),
+        (AutoFilterOperator.BeginsWith, "beginsWith"), (AutoFilterOperator.EndsWith, "endsWith"),
+        (AutoFilterOperator.Contains, "contains"), (AutoFilterOperator.DoesNotContain, "doesNotContain"),
+    ];
+
+    /// <summary>The JSON name of <paramref name="op"/>.</summary>
+    internal static string OperatorName(AutoFilterOperator op) =>
+        OperatorNames.Single(each => each.Operator == op).Name;
+
+    /// <summary>The operator named <paramref name="name"/> in JSON, or <see langword="null"/>.</summary>
+    internal static AutoFilterOperator? OperatorNamed(string name) =>
+        OperatorNames.Where(each => each.Name == name).Select(each => (AutoFilterOperator?)each.Operator).SingleOrDefault();
+
+    /// <summary>A Sheet's <c>"autoFilter"</c>: its range, its criteria by column letter, and the rows it leaves out (version 13; ADR-0733).</summary>
+    private static void WriteAutoFilter(Utf8JsonWriter json, SheetAutoFilter filter, HiddenPositions filtered)
+    {
+        json.WriteStartObject("autoFilter");
+        json.WriteString("range", filter.Range.ToString());
+        if (filter.Filters)
+        {
+            json.WriteStartArray("columns");
+            foreach (var (column, criterion) in filter.Criteria)
+            {
+                json.WriteStartObject();
+                json.WriteString("column", CellAddress.ColumnName(column));
+                switch (criterion)
+                {
+                    case AutoFilterValueList list:
+                        json.WriteStartArray("values");
+                        foreach (var text in list.Values) json.WriteStringValue(text);
+                        json.WriteEndArray();
+                        json.WriteBoolean("blanks", list.Blanks);
+                        break;
+                    case AutoFilterConditions conditions:
+                        json.WriteStartArray("conditions");
+                        foreach (var condition in conditions.Conditions)
+                        {
+                            json.WriteStartObject();
+                            json.WriteString("operator", OperatorName(condition.Operator));
+                            json.WriteString("operand", condition.Operand);
+                            json.WriteEndObject();
+                        }
+                        json.WriteEndArray();
+                        json.WriteString("join", conditions.Join == AutoFilterJoin.And ? "and" : "or");
+                        break;
+                    default:
+                        throw new InvalidOperationException($"Internal: {criterion.GetType().Name} is no AutoFilter criterion.");
+                }
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+        }
+        WriteRuns(json, "filtered", filtered, run => $"{run.First + 1}:{run.Last + 1}");
+        json.WriteEndObject();
+    }
+
+    private static (SheetAutoFilter Filter, HiddenPositions Filtered) ReadAutoFilter(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object) throw new SheetDocumentException($"'{element.GetRawText()}' is not an AutoFilter.");
+        CellRange? range = null;
+        Dictionary<int, AutoFilterCriterion>? criteria = null;
+        HiddenPositions? filtered = null;
+        foreach (var property in element.EnumerateObject())
+        {
+            if (property.Name == "range" && range is null)
+            {
+                if (property.Value.ValueKind != JsonValueKind.String || !CellRange.TryParse(property.Value.GetString()!, out var given)
+                    || given.IsWholeColumns || given.IsWholeRows || given.RowCount < 2)
+                {
+                    throw new SheetDocumentException($"'{property.Value.GetRawText()}' is not an AutoFilter's range: a header row and the rows below it.");
+                }
+                range = given;
+            }
+            else if (property.Name == "columns" && criteria is null)
+            {
+                criteria = ReadCriteria(property.Value);
+            }
+            else if (property.Name == "filtered" && filtered is null)
+            {
+                filtered = ReadRuns(property.Value, "row", text => CellRange.TryParse(text, out var r) && r.IsWholeRows ? (r.First.Row, r.Last.Row) : null);
+            }
+            else
+            {
+                throw new SheetDocumentException($"'{property.Name}' is not part of an AutoFilter.");
+            }
+        }
+        if (range is not { } at) throw new SheetDocumentException("An AutoFilter names its range.");
+        SheetAutoFilter filter;
+        try
+        {
+            filter = SheetAutoFilter.Of(at, criteria);
+        }
+        catch (ArgumentOutOfRangeException e) // a criterion outside the range is the document's fault, said as one
+        {
+            throw new SheetDocumentException(e.Message, e);
+        }
+        var rows = filtered ?? HiddenPositions.None;
+        if (FilteredProblem(filter, rows) is { } problem) throw new SheetDocumentException(problem);
+        return (filter, rows);
+    }
+
+    private static Dictionary<int, AutoFilterCriterion> ReadCriteria(JsonElement array)
+    {
+        if (array.ValueKind != JsonValueKind.Array || array.GetArrayLength() == 0) throw new SheetDocumentException("An AutoFilter's columns are not an array of criteria.");
+        var criteria = new Dictionary<int, AutoFilterCriterion>();
+        foreach (var item in array.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object) throw new SheetDocumentException($"'{item.GetRawText()}' is not an AutoFilter's criterion.");
+            int? column = null;
+            List<string>? values = null;
+            bool? blanks = null;
+            List<AutoFilterCondition>? conditions = null;
+            AutoFilterJoin? join = null;
+            foreach (var property in item.EnumerateObject())
+            {
+                var value = property.Value;
+                if (property.Name == "column" && column is null && value.ValueKind == JsonValueKind.String)
+                {
+                    var letter = value.GetString()!;
+                    if (!CellRange.TryParse($"{letter}:{letter}", out var whole) || !whole.IsWholeColumns || whole.First.Column != whole.Last.Column)
+                    {
+                        throw new SheetDocumentException($"'{letter}' is not a column.");
+                    }
+                    column = whole.First.Column;
+                }
+                else if (property.Name == "values" && values is null && value.ValueKind == JsonValueKind.Array)
+                {
+                    values = [.. value.EnumerateArray().Select(text => text.ValueKind == JsonValueKind.String
+                        ? text.GetString()!
+                        : throw new SheetDocumentException($"'{text.GetRawText()}' is not a shown text."))];
+                }
+                else if (property.Name == "blanks" && blanks is null && value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                {
+                    blanks = value.ValueKind == JsonValueKind.True;
+                }
+                else if (property.Name == "conditions" && conditions is null && value.ValueKind == JsonValueKind.Array && value.GetArrayLength() is >= 1 and <= 2)
+                {
+                    conditions = [.. value.EnumerateArray().Select(ReadCondition)];
+                }
+                else if (property.Name == "join" && join is null && value.ValueKind == JsonValueKind.String && value.GetString() is "and" or "or")
+                {
+                    join = value.GetString() == "and" ? AutoFilterJoin.And : AutoFilterJoin.Or;
+                }
+                else
+                {
+                    throw new SheetDocumentException($"'{property.Name}' is not part of an AutoFilter's criterion, or not as written.");
+                }
+            }
+            if (column is not { } c) throw new SheetDocumentException("An AutoFilter's criterion names its column.");
+            if (criteria.ContainsKey(c)) throw new SheetDocumentException($"The AutoFilter names column {CellAddress.ColumnName(c)} twice.");
+            criteria[c] = (values, blanks, conditions, join) switch
+            {
+                ({ } v, { } b, null, null) => new AutoFilterValueList(v, b),
+                (null, null, { } list, { } j) => new AutoFilterConditions(list, j),
+                _ => throw new SheetDocumentException($"Column {CellAddress.ColumnName(c)}'s criterion is neither a value list with its blanks nor conditions with their join."),
+            };
+        }
+        return criteria;
+    }
+
+    private static AutoFilterCondition ReadCondition(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object) throw new SheetDocumentException($"'{element.GetRawText()}' is not a condition.");
+        AutoFilterOperator? op = null;
+        string? operand = null;
+        foreach (var property in element.EnumerateObject())
+        {
+            if (property.Name == "operator" && op is null && property.Value.ValueKind == JsonValueKind.String)
+            {
+                var name = property.Value.GetString()!;
+                op = OperatorNamed(name) ?? throw new SheetDocumentException($"'{name}' is no AutoFilter operator.");
+            }
+            else if (property.Name == "operand" && operand is null && property.Value.ValueKind == JsonValueKind.String)
+            {
+                operand = property.Value.GetString();
+            }
+            else
+            {
+                throw new SheetDocumentException($"'{property.Name}' is not part of a condition, or not as written.");
+            }
+        }
+        if (op is not { } o || operand is null) throw new SheetDocumentException("A condition names its operator and its operand.");
+        return new AutoFilterCondition(o, operand);
     }
 
     /// <summary>A Sheet's <c>"frozen"</c>: <c>rows</c> and <c>columns</c>, each a count a Sheet can freeze, at least one above 0 (ADR-0730).</summary>

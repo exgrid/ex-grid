@@ -395,6 +395,60 @@
     color: var(--ex-state-error-color, #b3261e);
 }
 
+/* A column's AutoFilter popover under the built-in Chrome (ADR-0733 section 4), in the popover a Cell
+   Button's press opens (ADR-0734): Excel's Sort and Clear commands above the filter, which is drawn in
+   the grid's own filter panel's classes, so the value list and the condition form look as the grid's.
+   Its classes are implementation detail (ADR-0029); no length here is one the grid computes with. */
+.ex-sheet-filter {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 18em;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+.ex-sheet-filter-commands {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 2px;
+}
+.ex-sheet-filter-command {
+    display: block;
+    font: inherit;
+    text-align: start;
+    padding: 3px 6px;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-radius: 2px;
+    cursor: pointer;
+}
+.ex-sheet-filter-command:hover:not(:disabled),
+.ex-sheet-filter-command:focus-visible { background: color-mix(in srgb, var(--ex-focus-color, Highlight) 18%, transparent); }
+.ex-sheet-filter-command:disabled { color: GrayText; cursor: default; }
+/* Block, so a page's own button reset (MudBlazor's centres a button's content in a flex box) leaves the commands and
+   (Select All) reading from the start, as the grid's column menu does. */
+.ex-sheet-filter .ex-select-all { display: block; text-align: start; }
+.ex-sheet-filter-caption { font-size: 0.9em; }
+.ex-sheet-filter-condition {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+}
+.ex-sheet-filter-condition select,
+.ex-sheet-filter-condition input { font: inherit; min-width: 0; }
+/* The fields keep a visible edge where a page resets inputs to none (MudBlazor's does), so an operand's box can be
+   found before anything is typed in it. */
+.ex-sheet-filter input[type="search"],
+.ex-sheet-filter input[type="text"],
+.ex-sheet-filter select {
+    color: inherit;
+    background: transparent;
+    border: 1px solid var(--ex-column-rule-color, GrayText);
+    border-radius: 2px;
+    padding: 2px 4px;
+}
+
 /* The Sheet Toolbar under the built-in Chrome (ADR-0100). It frames the Paper, as the Formula Bar
    does, so it follows the colour scheme through the grid's Visual Tokens. Its height and each Toolbar
    Row's are written inline from C# (ADR-0028); nothing here sets a length the Sheet computes with,

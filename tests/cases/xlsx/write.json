@@ -4355,6 +4355,294 @@
           null
         ]
       }
+    },
+    {
+      "name": "ADR-0733 §1: an AutoFilter is written after the cells as Excel writes it, a value list and a Custom AutoFilter, and its range is named _xlnm._FilterDatabase on its sheet",
+      "steps": [
+        {
+          "addSheet": "Sales",
+          "hiddenRows": [
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "write": {
+            "at": "A1",
+            "type": "inlineString",
+            "text": "Region"
+          }
+        },
+        {
+          "write": {
+            "at": "B1",
+            "type": "inlineString",
+            "text": "Units"
+          }
+        },
+        {
+          "write": {
+            "at": "A2",
+            "type": "inlineString",
+            "text": "North"
+          }
+        },
+        {
+          "write": {
+            "at": "B2",
+            "type": "number",
+            "value": "30"
+          }
+        },
+        {
+          "write": {
+            "at": "A3",
+            "type": "inlineString",
+            "text": "South"
+          }
+        },
+        {
+          "write": {
+            "at": "B3",
+            "type": "number",
+            "value": "10"
+          }
+        },
+        {
+          "autoFilter": {
+            "headerRow": 0,
+            "firstColumn": 0,
+            "lastRow": 3,
+            "lastColumn": 1,
+            "columns": [
+              {
+                "kind": "values",
+                "column": 0,
+                "values": [
+                  "North",
+                  "<East & West>"
+                ],
+                "blanks": true
+              },
+              {
+                "kind": "custom",
+                "column": 1,
+                "conditions": [
+                  {
+                    "operator": "greaterThan",
+                    "value": "20"
+                  },
+                  {
+                    "operator": "equal",
+                    "value": "3*"
+                  }
+                ],
+                "and": false
+              }
+            ]
+          }
+        },
+        {
+          "addSheet": "O'Brien",
+          "protected": true
+        },
+        {
+          "autoFilter": {
+            "headerRow": 4,
+            "firstColumn": 2,
+            "lastRow": 9,
+            "lastColumn": 3,
+            "columns": []
+          }
+        },
+        {
+          "complete": true
+        }
+      ],
+      "parts": true,
+      "expect": {
+        "create": null,
+        "outcomes": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Region</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Units</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>North</t></is></c><c r=\"B2\"><v>30</v></c></row><row r=\"3\" hidden=\"1\"><c r=\"A3\" t=\"inlineStr\"><is><t>South</t></is></c><c r=\"B3\"><v>10</v></c></row></sheetData><autoFilter ref=\"A1:B4\"><filterColumn colId=\"0\"><filters blank=\"1\"><filter val=\"North\" /><filter val=\"&lt;East &amp; West&gt;\" /></filters></filterColumn><filterColumn colId=\"1\"><customFilters><customFilter operator=\"greaterThan\" val=\"20\" /><customFilter val=\"3*\" /></customFilters></filterColumn></autoFilter></worksheet>"
+          ],
+          [
+            "xl/worksheets/sheet2.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData /><sheetProtection sheet=\"1\" objects=\"1\" scenarios=\"1\" /><autoFilter ref=\"C5:D10\" /></worksheet>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"1\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><bookViews><workbookView /></bookViews><sheets><sheet name=\"Sales\" sheetId=\"1\" r:id=\"rId1\" /><sheet name=\"O'Brien\" sheetId=\"2\" r:id=\"rId2\" /></sheets><definedNames><definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"0\" hidden=\"1\">'Sales'!$A$1:$B$4</definedName><definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"1\" hidden=\"1\">'O''Brien'!$C$5:$D$10</definedName></definedNames><calcPr calcId=\"191029\" /></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\" /><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\" /><Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\" /></Relationships>"
+          ],
+          [
+            "_rels/.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\" /></Relationships>"
+          ],
+          [
+            "[Content_Types].xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\" /><Default Extension=\"xml\" ContentType=\"application/xml\" /><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\" /><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/worksheets/sheet2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\" /></Types>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0733 §1: an AutoFilter of one row, a column outside it or filtered twice, three conditions, or a second AutoFilter is refused",
+      "steps": [
+        {
+          "addSheet": "Sales"
+        },
+        {
+          "autoFilter": {
+            "headerRow": 0,
+            "firstColumn": 0,
+            "lastRow": 0,
+            "lastColumn": 1,
+            "columns": []
+          }
+        },
+        {
+          "autoFilter": {
+            "headerRow": 0,
+            "firstColumn": 0,
+            "lastRow": 3,
+            "lastColumn": 1,
+            "columns": [
+              {
+                "kind": "values",
+                "column": 2,
+                "values": [],
+                "blanks": true
+              }
+            ]
+          }
+        },
+        {
+          "autoFilter": {
+            "headerRow": 0,
+            "firstColumn": 0,
+            "lastRow": 3,
+            "lastColumn": 1,
+            "columns": [
+              {
+                "kind": "values",
+                "column": 1,
+                "values": [],
+                "blanks": true
+              },
+              {
+                "kind": "values",
+                "column": 1,
+                "values": [
+                  "x"
+                ],
+                "blanks": false
+              }
+            ]
+          }
+        },
+        {
+          "autoFilter": {
+            "headerRow": 0,
+            "firstColumn": 0,
+            "lastRow": 3,
+            "lastColumn": 1,
+            "columns": [
+              {
+                "kind": "custom",
+                "column": 0,
+                "conditions": [
+                  {
+                    "operator": "equal",
+                    "value": "1"
+                  },
+                  {
+                    "operator": "equal",
+                    "value": "2"
+                  },
+                  {
+                    "operator": "equal",
+                    "value": "3"
+                  }
+                ],
+                "and": true
+              }
+            ]
+          }
+        },
+        {
+          "autoFilter": {
+            "headerRow": 0,
+            "firstColumn": 0,
+            "lastRow": 3,
+            "lastColumn": 1,
+            "columns": []
+          }
+        },
+        {
+          "autoFilter": {
+            "headerRow": 0,
+            "firstColumn": 0,
+            "lastRow": 5,
+            "lastColumn": 1,
+            "columns": []
+          }
+        },
+        {
+          "complete": true
+        }
+      ],
+      "expect": {
+        "create": null,
+        "outcomes": [
+          null,
+          {
+            "kind": "argument",
+            "message": "The AutoFilter's range, rows 0 to 0 and columns 0 to 1, is not a header row and the rows below it inside the sheet."
+          },
+          {
+            "kind": "argument",
+            "message": "The AutoFilter over A1:B4 has no column 2."
+          },
+          {
+            "kind": "argument",
+            "message": "The AutoFilter over A1:B4 filters its column 1 twice."
+          },
+          {
+            "kind": "argument",
+            "message": "A Custom AutoFilter holds one condition or two."
+          },
+          null,
+          {
+            "kind": "invalidOperation",
+            "message": "The sheet 'Sales' already has an AutoFilter; a sheet has one."
+          },
+          null
+        ]
+      }
     }
   ]
 }

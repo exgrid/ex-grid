@@ -85,10 +85,16 @@ export function MantineToolbarItem({ context }: { readonly context: SheetToolbar
             break;
         case 'split':
             drawn = createElement('span', { className: 'mantine-ex-sheet-toolbar-split', role: 'group', 'aria-label': view.name },
-                createElement(ActionIcon<'button'>, {
-                    ...control, type: 'button', size, variant: 'subtle', color: 'gray', 'aria-label': view.name, className: 'mantine-ex-sheet-toolbar-face',
-                    style: view.swatch === undefined ? undefined : { '--mantine-ex-sheet-swatch': view.swatch }, onClick: () => { context.invoke(); },
-                }, face),
+                // A face with no picture, as Filter's, shows its words in a Button, as the built-in Chrome's does.
+                view.icon === undefined
+                    ? createElement(Button<'button'>, {
+                        ...control, type: 'button', size, variant: 'subtle', color: 'gray', 'aria-label': view.name, className: 'mantine-ex-sheet-toolbar-face',
+                        onClick: () => { context.invoke(); },
+                    }, face)
+                    : createElement(ActionIcon<'button'>, {
+                        ...control, type: 'button', size, variant: 'subtle', color: 'gray', 'aria-label': view.name, className: 'mantine-ex-sheet-toolbar-face',
+                        style: view.swatch === undefined ? undefined : { '--mantine-ex-sheet-swatch': view.swatch }, onClick: () => { context.invoke(); },
+                    }, face),
                 createElement(ActionIcon<'button'>, {
                     ...control, type: 'button', size, variant: 'subtle', color: 'gray', 'aria-label': view.moreName ?? view.name,
                     'aria-haspopup': 'menu', 'aria-expanded': open, className: 'mantine-ex-sheet-toolbar-arrow', onClick: toggleList,

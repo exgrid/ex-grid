@@ -18,9 +18,9 @@ import {
     type SheetToolbarCommand, type SheetToolbarContent, type SheetWordId, type TableRow,
 } from '@ex-grid/sheet';
 import {
-    CellAddress, columnCount, DocumentChanges, FormulaSyntaxError, readCellFormatChange, readLinkedRows, readSheetEdit, RepeatedKeyError, SheetDocumentError, SheetRefusedError,
+    autoFilterOperators, CellAddress, CellRange, columnCount, DocumentChanges, FormulaSyntaxError, readCellFormatChange, readLinkedRows, readSheetEdit, RepeatedKeyError, SheetDocumentError, SheetRefusedError,
     WorkbookDocument, writeCellFormat, writeLinkedRows, writeRepeatedKey, type SheetDay, type SheetMoment, type SheetRefusal, type Value,
-    type Workbook,
+    type Workbook, type AutoFilterCondition, type AutoFilterCriterion,
 } from '@ex-grid/sheet-engine';
 import { isSheetRazorSlotName, sheetRazorSlotKinds, toolbarContentSlotName, type SheetRazorSlotName } from './razor-sheet-slots';
 
@@ -454,6 +454,16 @@ export function attach(root: HTMLElement, bridge: DotNetHandle, json: string): B
             if (rows) return hide ? made.hideRows(start, count, named) : made.unhideRows(start, count, named);
             return hide ? made.hideColumns(start, count, named) : made.unhideColumns(start, count, named);
         })),
+        // The AutoFilter (ADR-0733 section 4): set over a range or taken away, a column's criterion, or Reapply.
+        autoFilter: (sheet: string | null, act: string, range: string | null, column: number, criterion: string | null) => answer(answered(() => {
+            const named = sheet === null ? undefined : sheet;
+            switch (act) {
+                case 'set': return made.setAutoFilter(range === null ? undefined : CellRange.parse(range), named);
+                case 'column': return made.filterColumn(column, criterion === null ? undefined : readCriterion(criterion), named);
+                case 'reapply': return made.reapplyAutoFilter(named);
+                default: throw new Error(`Internal: '${act}' is not an AutoFilter command of the bridge.`);
+            }
+        })),
         do: (sheet: string | null, edit: string) => answer(answered(() => {
             const read = readSheetEdit(edit);
             if (sheet === null) made.do(read);
@@ -815,4 +825,33 @@ function sheetOptions(
         // Always: .NET's CanUndo and CanRedo read it.
         onHistoryChanged: heard.onHistoryChanged,
     };
+}
+
+// A criterion as ExSheet.Components writes it (ADR-0733): `{"kind":"values","values":[…],"blanks":…}` or
+// `{"kind":"conditions","conditions":[{"operator":…,"operand":…}],"join":"and"|"or"}`, the engine's own shape. The engine
+// judges what it holds; this reads only that it is that shape.
+function readCriterion(text: string): AutoFilterCriterion {
+    const read: unknown = JSON.parse(text);
+    if (typeof read !== 'object' || read === null) throw new TypeError('An AutoFilter criterion is an object.');
+    const kind: unknown = Reflect.get(read, 'kind');
+    if (kind === 'values') {
+        const values: unknown = Reflect.get(read, 'values');
+        const blanks: unknown = Reflect.get(read, 'blanks');
+        if (!Array.isArray(values) || !values.every((value): value is string => typeof value === 'string') || typeof blanks !== 'boolean') {
+            throw new TypeError('A value list holds texts and whether (Blanks) is kept.');
+        }
+        return { kind, values, blanks };
+    }
+    if (kind !== 'conditions') throw new TypeError(`'${String(kind)}' is not a kind of AutoFilter criterion.`);
+    const conditions: unknown = Reflect.get(read, 'conditions');
+    const join: unknown = Reflect.get(read, 'join');
+    if (!Array.isArray(conditions) || (join !== 'and' && join !== 'or')) throw new TypeError('Conditions are a list joined by and or or.');
+    return { kind, join, conditions: conditions.map((condition: unknown): AutoFilterCondition => {
+        if (typeof condition !== 'object' || condition === null) throw new TypeError('A condition is an object.');
+        const operator: unknown = Reflect.get(condition, 'operator');
+        const operand: unknown = Reflect.get(condition, 'operand');
+        const known = autoFilterOperators.find(each => each === operator);
+        if (known === undefined || typeof operand !== 'string') throw new TypeError('A condition is an operator and an operand.');
+        return { operator: known, operand };
+    }) };
 }

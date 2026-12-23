@@ -135,4 +135,5 @@ reserved here.
 | 10 | `claude/project-thread-hpiagg` | a Sheet's protection and a Cell Format's Locked (ADR-0650) |
 | 11 | `claude/project-thread-rzf89q` | a Sheet's Frozen Panes (ADR-0730) |
 | 12 | `claude/project-thread-rzf89q` | a Sheet's hidden rows and columns (ADR-0731) |
-| 12– | free | reserve one at a time |
+| 13 | `claude/project-thread-rzf89q` | a Sheet's AutoFilter (ADR-0733) |
+| 14– | free | reserve one at a time |

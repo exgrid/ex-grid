@@ -1282,6 +1282,9 @@
                       "2:2"
                     ]
                   },
+                  "autoFilter": {
+                    "range": "A1:B2"
+                  },
                   "cells": [
                     {
                       "at": "A1",
@@ -1307,12 +1310,6 @@
                   "sheet": "Trades",
                   "detail": null,
                   "description": "Rows of 'Trades' have heights of their own, which are not carried."
-                },
-                {
-                  "kind": "autoFilter",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "'Trades' has an AutoFilter, which is not carried; every row opens shown."
                 },
                 {
                   "kind": "mergedCells",

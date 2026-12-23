@@ -62,6 +62,10 @@ public sealed class XlsxWriter : IAsyncDisposable
     private readonly Dictionary<string, int> sharedIndex = new(StringComparer.Ordinal);
     private readonly List<string> shared = [];
     private readonly List<(int Sheet, XlsxTable Table)> tables = [];
+    private readonly SortedDictionary<int, XlsxAutoFilter> autoFilters = [];
+
+    /// <summary>The defined name Excel gives an AutoFilter's range, local to its sheet and hidden.</summary>
+    internal const string FilterDatabase = "_xlnm._FilterDatabase";
     private XlsxSheetWriter? current;
     private bool completed;
     private bool packageClosed;
@@ -278,6 +282,20 @@ public sealed class XlsxWriter : IAsyncDisposable
         return "rId" + (own.Count + 1).ToString(CultureInfo.InvariantCulture);
     }
 
+    /// <summary>Records the AutoFilter of the sheet <paramref name="sheet"/>, whose <c>_xlnm._FilterDatabase</c> the workbook part names.</summary>
+    internal void AddAutoFilter(int sheet, XlsxAutoFilter filter)
+    {
+        if ((options.DefinedNames ?? []).Any(n => string.Equals(n.Name, FilterDatabase, StringComparison.OrdinalIgnoreCase) && n.LocalSheet == sheet))
+        {
+            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture,
+                $"The sheet {sheet} is given its own {FilterDatabase}; the writer names the range of its AutoFilter itself."), nameof(filter));
+        }
+        autoFilters[sheet] = filter;
+    }
+
+    private static string Absolute(int row, int column) =>
+        "$" + XlsxCellReference.ColumnName(column) + "$" + (row + 1).ToString(CultureInfo.InvariantCulture);
+
     private static bool Overlaps(XlsxTable a, XlsxTable b) =>
         a.HeaderRow <= b.HeaderRow + b.DataRows && b.HeaderRow <= a.HeaderRow + a.DataRows
         && a.FirstColumn < b.FirstColumn + b.Columns.Count && b.FirstColumn < a.FirstColumn + a.Columns.Count;
@@ -463,7 +481,13 @@ public sealed class XlsxWriter : IAsyncDisposable
             w.WriteEndElement();
         }
         w.WriteEndElement();
-        if (options.DefinedNames is { Count: > 0 } names)
+        // An AutoFilter's range is named as Excel names it: a hidden _xlnm._FilterDatabase local to its sheet.
+        var names = (options.DefinedNames ?? []).Concat(autoFilters.Select(each => new XlsxDefinedName(
+            FilterDatabase,
+            "'" + sheets[each.Key].Name.Replace("'", "''", StringComparison.Ordinal) + "'!"
+                + Absolute(each.Value.HeaderRow, each.Value.FirstColumn) + ":" + Absolute(each.Value.LastRow, each.Value.LastColumn),
+            each.Key, Hidden: true))).ToList();
+        if (names.Count > 0)
         {
             w.WriteStartElement("definedNames");
             foreach (var name in names)
@@ -654,6 +678,7 @@ public sealed class XlsxSheetWriter
     private readonly int index;
     private readonly List<(XlsxTable Table, string RelationshipId, int[] Header)> tables = [];
     private bool isProtected;
+    private XlsxAutoFilter? autoFilter;
     private bool rowOpen;
     private bool ended;
     private int row = -1;
@@ -776,6 +801,125 @@ public sealed class XlsxSheetWriter
         var id = owner.AddTable(index, table);
         tables.Add((table, id, new int[1]));
     }
+
+    /// <summary>
+    /// Gives the sheet its AutoFilter, at any time before it ends (ECMA-376 Part 1, §18.3.1.2): an <c>autoFilter</c> element
+    /// after the cells, and the hidden <c>_xlnm._FilterDatabase</c> Excel names its range by. The rows it filters out are the
+    /// caller's to write hidden (<see cref="XlsxWriter.AddSheet(string, IReadOnlyList{XlsxRowRun}, XlsxFrozenPanes?, IReadOnlyList{XlsxColumn}?, XlsxSheetVisibility)"/>),
+    /// as Excel writes them.
+    /// </summary>
+    /// <param name="filter">The AutoFilter.</param>
+    /// <exception cref="InvalidOperationException">The sheet is ended, or already has an AutoFilter.</exception>
+    /// <exception cref="ArgumentException">A range outside the sheet or of one row, a column outside it or filtered twice, a value list or
+    /// condition the file cannot carry, or a <c>_xlnm._FilterDatabase</c> the options already give this sheet.</exception>
+    public void AutoFilter(XlsxAutoFilter filter)
+    {
+        if (ended)
+            throw new InvalidOperationException($"The sheet '{Name}' is ended: another sheet was begun, or the workbook completed.");
+        ArgumentNullException.ThrowIfNull(filter);
+        if (autoFilter is not null)
+            throw new InvalidOperationException($"The sheet '{Name}' already has an AutoFilter; a sheet has one.");
+        // A copy, so that a list the caller changes afterwards cannot change what is written.
+        ArgumentNullException.ThrowIfNull(filter.Columns, nameof(filter));
+        var copy = filter with
+        {
+            Columns = [.. filter.Columns.Select(column => column switch
+            {
+                XlsxValueFilter values => values with { Values = [.. values.Values ?? throw new ArgumentNullException(nameof(filter))] },
+                XlsxCustomFilters custom => (XlsxFilterColumn)(custom with { Conditions = [.. custom.Conditions ?? throw new ArgumentNullException(nameof(filter))] }),
+                null => throw new ArgumentNullException(nameof(filter)),
+                _ => throw new ArgumentException($"'{column.GetType().Name}' is no kind of AutoFilter column.", nameof(filter)),
+            })],
+        };
+        CheckAutoFilter(copy);
+        owner.AddAutoFilter(index, copy);
+        autoFilter = copy;
+    }
+
+    private static void CheckAutoFilter(XlsxAutoFilter filter)
+    {
+        if (filter.HeaderRow < 0 || filter.FirstColumn < 0 || filter.LastRow >= XlsxCellReference.MaxRows || filter.LastColumn >= XlsxCellReference.MaxColumns
+            || filter.LastRow <= filter.HeaderRow || filter.LastColumn < filter.FirstColumn)
+        {
+            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture,
+                $"The AutoFilter's range, rows {filter.HeaderRow} to {filter.LastRow} and columns {filter.FirstColumn} to {filter.LastColumn}, is not a header row and the rows below it inside the sheet."), nameof(filter));
+        }
+        var seen = new HashSet<int>();
+        foreach (var column in filter.Columns)
+        {
+            if (column.Column < 0 || column.Column > filter.LastColumn - filter.FirstColumn)
+                throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"The AutoFilter over {filter.Reference} has no column {column.Column}."), nameof(filter));
+            if (!seen.Add(column.Column))
+                throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"The AutoFilter over {filter.Reference} filters its column {column.Column} twice."), nameof(filter));
+            switch (column)
+            {
+                case XlsxValueFilter values:
+                    if (values.Values.Any(v => v is null || !XString.Carries(v, true)))
+                        throw new ArgumentException("An AutoFilter's value holds a character XML cannot carry: half of a surrogate pair.", nameof(filter));
+                    break;
+                case XlsxCustomFilters custom:
+                    if (custom.Conditions.Count is < 1 or > 2)
+                        throw new ArgumentException("A Custom AutoFilter holds one condition or two.", nameof(filter));
+                    if (custom.Conditions.Any(c => c is null || !Enum.IsDefined(c.Operator) || c.Value is null || !XString.Carries(c.Value, true)))
+                        throw new ArgumentException("A Custom AutoFilter's condition names no operator a file knows, or holds a character XML cannot carry.", nameof(filter));
+                    break;
+            }
+        }
+    }
+
+    /// <summary>An AutoFilter as Excel writes one: its range, then each filtered column, a value list or a Custom AutoFilter.</summary>
+    private static void WriteAutoFilter(XmlWriter xml, XlsxAutoFilter filter)
+    {
+        xml.WriteStartElement("autoFilter");
+        xml.WriteAttributeString("ref", filter.Reference);
+        foreach (var column in filter.Columns)
+        {
+            xml.WriteStartElement("filterColumn");
+            xml.WriteAttributeString("colId", column.Column.ToString(CultureInfo.InvariantCulture));
+            switch (column)
+            {
+                case XlsxValueFilter values:
+                    xml.WriteStartElement("filters");
+                    if (values.Blanks)
+                        xml.WriteAttributeString("blank", "1");
+                    foreach (var value in values.Values)
+                    {
+                        xml.WriteStartElement("filter");
+                        xml.WriteAttributeString("val", XString.Encode(value));
+                        xml.WriteEndElement();
+                    }
+                    xml.WriteEndElement();
+                    break;
+                case XlsxCustomFilters custom:
+                    xml.WriteStartElement("customFilters");
+                    if (custom.And)
+                        xml.WriteAttributeString("and", "1");
+                    foreach (var condition in custom.Conditions)
+                    {
+                        xml.WriteStartElement("customFilter");
+                        // Equal is the operator a file names by naming none, as Excel writes it.
+                        if (condition.Operator != XlsxFilterOperator.Equal)
+                            xml.WriteAttributeString("operator", OperatorName(condition.Operator));
+                        xml.WriteAttributeString("val", XString.Encode(condition.Value));
+                        xml.WriteEndElement();
+                    }
+                    xml.WriteEndElement();
+                    break;
+            }
+            xml.WriteEndElement();
+        }
+        xml.WriteEndElement();
+    }
+
+    private static string OperatorName(XlsxFilterOperator op) => op switch
+    {
+        XlsxFilterOperator.NotEqual => "notEqual",
+        XlsxFilterOperator.GreaterThan => "greaterThan",
+        XlsxFilterOperator.GreaterThanOrEqual => "greaterThanOrEqual",
+        XlsxFilterOperator.LessThan => "lessThan",
+        XlsxFilterOperator.LessThanOrEqual => "lessThanOrEqual",
+        _ => "equal",
+    };
 
     /// <summary>
     /// Begins <paramref name="row"/> with the cell format of its own that its empty cells take (<c>customFormat</c>), after
@@ -1048,6 +1192,12 @@ public sealed class XlsxSheetWriter
                     $"The sheet '{Name}' ends with {written[0]} of the {table.Columns.Count} cells of the header of the table '{table.Name}' written; each holds its column's name."));
             }
         }
+        if (autoFilter is { } filter && tables.FirstOrDefault(each => filter.HeaderRow <= each.Table.HeaderRow + each.Table.DataRows
+            && each.Table.HeaderRow <= filter.LastRow && filter.FirstColumn < each.Table.FirstColumn + each.Table.Columns.Count
+            && each.Table.FirstColumn <= filter.LastColumn).Table is { } covered)
+        {
+            throw new InvalidOperationException($"The AutoFilter of the sheet '{Name}' ({filter.Reference}) covers the table '{covered.Name}' ({covered.Reference}), which has its own.");
+        }
         ended = true;
         FillTo(XlsxCellReference.MaxRows);
         xml.WriteEndElement();
@@ -1060,6 +1210,8 @@ public sealed class XlsxSheetWriter
             xml.WriteAttributeString("scenarios", "1");
             xml.WriteEndElement();
         }
+        if (autoFilter is not null)
+            WriteAutoFilter(xml, autoFilter);
         if (tables.Count > 0)
         {
             xml.WriteStartElement("tableParts");

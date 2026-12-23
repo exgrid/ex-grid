@@ -1,0 +1,46 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+
+<div class="d-flex gap-2 mb-3">
+    <button type="button" @onclick="ByRegion">Region North or East, from code</button>
+    <button type="button" @onclick="ByAmount">Amount over 50, from code</button>
+    <button type="button" @onclick="Again">A new AutoFilter, nothing filtered</button>
+    <span>@Said</span>
+</div>
+
+@* Filter is Excel's Data tab's Filter: a Data row, KeyTip A, holds it, so Alt, A, T turns the AutoFilter on and off. *@
+<ExSheet @ref="_sheet" Document="_document" DocumentChanged="Changed" ShowToolbar="true"
+         ViewportHeight="400" ViewportWidth="ViewportSize.Stretch">
+    <ToolbarContent>
+        <DefaultToolbarRow />
+        <ToolbarRow Label="Data" KeyTip="A">
+            <FilterItem />
+        </ToolbarRow>
+    </ToolbarContent>
+</ExSheet>
+
+@code {
+    private ExSheet? _sheet;
+
+    // A week's orders with an AutoFilter over A1:F11: each header cell shows its button.
+    private SheetDocument _document = OrderBook.FilteredDocument();
+
+    // The document records the AutoFilter and the rows it leaves out.
+    private string Said => OrderBook.ShownSaid(_document);
+
+    // Raised when the user filters, or your code does.
+    private void Changed(SheetDocument document) => _document = document;
+
+    // A value list keeps the rows whose shown text is checked; conditions compare as Excel's Custom AutoFilter does.
+    private static readonly AutoFilterCriterion NorthAndEast = new AutoFilterValueList(["North", "East"], blanks: false);
+    private static readonly AutoFilterCriterion AmountOver50 =
+        new AutoFilterConditions([new AutoFilterCondition(AutoFilterOperator.GreaterThan, "50")], AutoFilterJoin.And);
+
+    // From code, a column's criterion is set as its OK sets it: the rows are filtered again by every criterion held.
+    private Task ByRegion() => _sheet!.FilterColumnAsync(1, NorthAndEast);
+
+    private Task ByAmount() => _sheet!.FilterColumnAsync(5, AmountOver50);
+
+    private Task Again() => _sheet!.SetAutoFilterAsync(OrderBook.Range);
+}

@@ -152,8 +152,8 @@ export function elementNotCarried(element: XlsxElement): ElementNotCarried[] {
             if (lockedByDefault.some(a => isFalse(attribute(a))) || allowedByDefault.some(a => isTrue(attribute(a)))) add('protection', 'allowances');
             break;
         case 'protectedRanges': add('protection', 'ranges'); break;
-        case 'autoFilter':
-        case 'sortState': add('autoFilter'); break;
+        // The AutoFilter is the file layer's to read whole (ADR-0733 §1); a sort state kept beside it is not carried.
+        case 'sortState': add('autoFilter', 'sortState'); break;
         case 'tableParts': add('excelTable'); break;
         case 'slicerList':
         case 'timelineRefs': add('slicers'); break;

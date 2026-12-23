@@ -12,7 +12,7 @@ import { AxisFormat, CellFormatChange, CellState, defaultCellFormat, own, PlaceI
 import { CellRange } from './cell-range';
 import { isPlainNumber, parseConstantWithFormat } from './constant-parser';
 import { Culture } from './culture';
-import { equalsIgnoreCase, formatExponential, formatRoundTrip, ignoreCaseKey, isDigit, toUpperInvariant, trimWhiteSpace } from './dotnet';
+import { compareOrdinal, equalsIgnoreCase, formatExponential, formatRoundTrip, ignoreCaseKey, isDigit, toUpperInvariant, trimWhiteSpace } from './dotnet';
 import { Entry } from './entry';
 import { entryText } from './entry-text';
 import { completeFormula, formulaReferences, type FormulaCompletion, type FormulaReference, type LinkedTableColumn } from './formula-entry';
@@ -20,7 +20,7 @@ import { FormulaSyntaxError } from './formula-syntax-error';
 import { atFifteenDigits } from './formulas/arithmetic';
 import type { CellReader, SheetDay, SheetMoment } from './formulas/cell-reader';
 import { drawOf } from './formulas/draws';
-import { Evaluator, isMulti } from './formulas/evaluator';
+import { compareValues, Evaluator, isMulti } from './formulas/evaluator';
 import { rewriteStructuredReferences } from './formulas/formula-text';
 import { knownShape } from './formulas/known-shape';
 import type { Node } from './formulas/nodes';
@@ -37,6 +37,8 @@ import { distinctAddresses, distinctNumbers, RepeatedKeyError, SheetChange, Shee
 import { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetDocumentTable } from './sheet-document-parts';
 import type { SheetEdit } from './sheet-edit';
 import { HiddenPositions } from './hidden-positions';
+import { SheetAutoFilter, type AutoFilterCell } from './auto-filter';
+import { parseNumber } from './constant-parser';
 import type { SheetDocument } from './sheet-document';
 import { sortOrder, type SortLevel, type SortOptions } from './sort-order';
 import { Value, type ErrorValue, type ValueKind } from './value';
@@ -229,6 +231,15 @@ export interface StructuralOutcome {
     /** The hidden positions of the edit's axis before the edit and after it (ADR-0731 section 2). */
     readonly hiddenBefore: HiddenPositions;
     readonly hiddenAfter: HiddenPositions;
+    /** The AutoFilter and the rows it filters before the edit and after it (ADR-0733 section 5). */
+    readonly autoFilterBefore: AutoFilterState;
+    readonly autoFilterAfter: AutoFilterState;
+}
+
+/** A Sheet's AutoFilter and the rows it leaves out, as one state. @internal */
+export interface AutoFilterState {
+    readonly filter: SheetAutoFilter | undefined;
+    readonly filtered: HiddenPositions;
 }
 
 /** The formats a fill from whole columns (`columns`) or whole rows writes on its target's columns (rows), by index. @internal */
@@ -456,6 +467,10 @@ class StagedReader implements CellReader {
         return this.sheet.hiddenRows.has(row);
     }
 
+    isRowFiltered(row: number): boolean {
+        return this.sheet.filteredRows.has(row);
+    }
+
     /** A Linked Table's column, which waits as a named one does (ADR-0049, ADR-0124). */
     tableColumn(table: string, column: string): Operand {
         const read = this.sheet.tableColumn(table, column);
@@ -600,6 +615,10 @@ export class Sheet {
     #hiddenRows = HiddenPositions.none;
     #hiddenColumns = HiddenPositions.none;
 
+    /** The AutoFilter and the rows it leaves out (ADR-0733). */
+    #autoFilter: SheetAutoFilter | undefined;
+    #filteredRows = HiddenPositions.none;
+
     /** How many passes the last recalculation made (ADR-0124). Layer 1 reads it. @internal */
     recalculationPasses = 0;
 
@@ -619,6 +638,8 @@ export class Sheet {
         this.#frozenColumns = document.frozenColumns;
         this.#hiddenRows = document.hiddenRows;
         this.#hiddenColumns = document.hiddenColumns;
+        this.#autoFilter = document.autoFilter;
+        this.#filteredRows = document.filteredRows;
         for (const run of document.columns) {
             for (let column = run.first; column <= run.last; column++) this.#columnFormats.set(column, this.#opened(run.level));
         }
@@ -1197,6 +1218,87 @@ export class Sheet {
     #hiddenAfter(edit: StructuralEdit): HiddenPositions {
         const now = edit.axis === 'rows' ? this.#hiddenRows : this.#hiddenColumns;
         return edit.isInsert ? now.inserted(edit.start, edit.count).within(this.#edgeOf(edit.axis)) : now.deleted(edit.start, edit.count);
+    }
+
+    // ---- AutoFilter (Sheet.AutoFilter.cs; ADR-0733) ----
+
+    /** The Sheet's AutoFilter (CONTEXT.md, AutoFilter; ADR-0733), or `undefined` where it has none. */
+    get autoFilter(): SheetAutoFilter | undefined {
+        return this.#autoFilter;
+    }
+
+    /** The rows the AutoFilter leaves out, as runs: none unless it filters. A set of their own beside the hidden rows. */
+    get filteredRows(): HiddenPositions {
+        return this.#filteredRows;
+    }
+
+    /** The AutoFilter and the rows it leaves out, as one state. @internal */
+    get autoFilterState(): AutoFilterState {
+        return { filter: this.#autoFilter, filtered: this.#filteredRows };
+    }
+
+    /** Sets the AutoFilter and the rows it leaves out; whether that changed anything. The Workbook checks them. @internal */
+    setAutoFilterState(state: AutoFilterState): boolean {
+        const same = (state.filter === undefined ? this.#autoFilter === undefined : state.filter.equals(this.#autoFilter))
+            && state.filtered.equals(this.#filteredRows);
+        this.#autoFilter = state.filter;
+        this.#filteredRows = state.filtered;
+        return !same;
+    }
+
+    /**
+     * The rows `filter` leaves out of its range now, judged over the cells' Values and shown text (ADR-0733 section 2): the
+     * header row never. @internal
+     */
+    filteredBy(filter: SheetAutoFilter): HiddenPositions {
+        if (!filter.filters) return HiddenPositions.none;
+        const left: { first: number; last: number }[] = [];
+        const readNumber = (operand: string): number | undefined => parseNumber(operand, this.culture);
+        for (let row = filter.headerRow + 1; row <= filter.range.last.row; row++) {
+            if (filter.keeps(column => this.autoFilterCell(new CellAddress(row, column)), readNumber)) continue;
+            const last = left.at(-1);
+            if (last?.last === row - 1) last.last = row;
+            else left.push({ first: row, last: row });
+        }
+        return HiddenPositions.of(left);
+    }
+
+    /** A cell as an AutoFilter judges it: its Value and the text it shows under its Number Format. @internal */
+    autoFilterCell(address: CellAddress): AutoFilterCell {
+        const value = this.getValue(address);
+        return { value, shown: value === undefined ? '' : this.getNumberFormat(address).format(value, this.culture).text };
+    }
+
+    /**
+     * The value list of the AutoFilter's `column` (ADR-0733 section 2): the distinct texts its cells show, in the rows the
+     * other columns' criteria keep, ordered as Sort A to Z orders their Values, without regard to case; and whether any
+     * such cell is blank. @internal
+     */
+    autoFilterValues(column: number): { readonly values: readonly string[]; readonly blanks: boolean } {
+        const filter = this.#autoFilter;
+        if (filter === undefined) throw new Error('Internal: the value list of a Sheet with no AutoFilter.');
+        const readNumber = (operand: string): number | undefined => parseNumber(operand, this.culture);
+        // The first cell met with a text stands for every cell showing it in another case, as Excel's list does.
+        const seen = new Map<string, { readonly value: Value; readonly shown: string }>();
+        let blanks = false;
+        for (let row = filter.headerRow + 1; row <= filter.range.last.row; row++) {
+            if (!filter.keeps(other => this.autoFilterCell(new CellAddress(row, other)), readNumber, column)) continue;
+            const cell = this.autoFilterCell(new CellAddress(row, column));
+            if (cell.value === undefined) blanks = true;
+            else if (!seen.has(ignoreCaseKey(cell.shown))) seen.set(ignoreCaseKey(cell.shown), { value: cell.value, shown: cell.shown });
+        }
+        const values = [...seen.values()]
+            .toSorted((a, b) => { const order = compareValues(a.value, b.value); return order === 0 ? compareOrdinal(a.shown, b.shown) : order; });
+        return { values: values.map(each => each.shown), blanks };
+    }
+
+    // The AutoFilter and its filtered rows after `edit` (ADR-0733 section 5).
+    #autoFilterAfter(edit: StructuralEdit): AutoFilterState {
+        const filter = this.#autoFilter?.restructured(edit.axis, edit.start, edit.isInsert ? edit.count : -edit.count, this.#edgeOf(edit.axis));
+        if (filter === undefined) return { filter: undefined, filtered: HiddenPositions.none };
+        if (edit.axis === 'columns') return { filter, filtered: this.#filteredRows };
+        const filtered = edit.isInsert ? this.#filteredRows.inserted(edit.start, edit.count).within(this.#edgeOf('rows')) : this.#filteredRows.deleted(edit.start, edit.count);
+        return { filter, filtered };
     }
 
     #edgeOf(axis: 'rows' | 'columns'): number {
@@ -2677,6 +2779,7 @@ export class Sheet {
         const widthsBefore = this.columnWidthsNow();
         const frozenBefore = [this.#frozenRows, this.#frozenColumns] as const;
         const hiddenBefore = edit.axis === 'rows' ? this.#hiddenRows : this.#hiddenColumns;
+        const autoFilterBefore = this.autoFilterState;
         const dropped: AddressedState[] = [];
         const rewritten: { address: CellAddress; entry: Entry }[] = [];
         const moved: Cell[] = [];
@@ -2725,6 +2828,8 @@ export class Sheet {
         [this.#frozenRows, this.#frozenColumns] = frozenAfter;
         const hiddenAfter = this.#hiddenAfter(edit);
         this.setHidden(edit.axis, hiddenAfter);
+        const autoFilterAfter = this.#autoFilterAfter(edit);
+        this.setAutoFilterState(autoFilterAfter);
         this.rebuildDependencies();
         for (const r of elsewhere.rewritten) r.sheet.#reregister(r.address, r.entry);
         const changed = new SheetCellSet([...dirty].map(key => new SheetCell(this, CellAddress.fromKey(key))));
@@ -2739,7 +2844,7 @@ export class Sheet {
         return {
             change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore,
             rewrittenElsewhere: elsewhere.rewritten.map(r => ({ sheet: r.sheet, address: r.address, entry: r.before })),
-            frozenBefore, frozenAfter, hiddenBefore, hiddenAfter,
+            frozenBefore, frozenAfter, hiddenBefore, hiddenAfter, autoFilterBefore, autoFilterAfter,
         };
     }
 
@@ -2847,6 +2952,7 @@ export class Sheet {
         const widthsBefore = this.columnWidthsNow();
         const frozenNow = [this.#frozenRows, this.#frozenColumns] as const;
         const hiddenNow = edit.axis === 'rows' ? this.#hiddenRows : this.#hiddenColumns;
+        const autoFilterNow = this.autoFilterState;
         const recalculated = [...this.restructure(edit.inverse, false).change.recalculated];
         // The counts the edit found come back only where they are still the ones it left: a Freeze Panes made since
         // is the user's later choice, and stands (ADR-0730 section 2).
@@ -2854,6 +2960,8 @@ export class Sheet {
             ? outcome.frozenBefore : frozenNow;
         // So do the hidden positions, where no Hide or Unhide has changed them since (ADR-0731 section 2).
         this.setHidden(edit.axis, hiddenNow.equals(outcome.hiddenAfter) ? outcome.hiddenBefore : hiddenNow);
+        // And the AutoFilter, where no filtering has changed it since (ADR-0733 section 5).
+        this.setAutoFilterState(sameAutoFilterState(autoFilterNow, outcome.autoFilterAfter) ? outcome.autoFilterBefore : autoFilterNow);
         this.#rowFormats = new Map(outcome.rowsBefore);
         this.#columnFormats = new Map(outcome.columnsBefore);
         this.#columnWidths = new Map(outcome.widthsBefore);
@@ -2949,8 +3057,9 @@ export class Sheet {
 
     /**
      * What a sort writes (ADR-0732), or why it is refused. The rows sorted are the range's below its header, down to its
-     * last row holding something, less the rows the Sheet hides, which keep their places; each row's cells, from the
-     * range's first column holding something to its last, move as a paste moves them. @internal
+     * last row holding something, less the rows the Sheet hides and those its AutoFilter leaves out, which keep their
+     * places (ADR-0733 section 5); each row's cells, from the range's first column holding something to its last, move
+     * as a paste moves them. @internal
      */
     planSort(range: CellRange, levels: readonly SortLevel[], options: SortOptions): SortPlan {
         const area = new Area(range.first.row, range.first.column, range.last.row, range.last.column);
@@ -2972,7 +3081,8 @@ export class Sheet {
         }
         const top = range.first.row + (options.header === true ? 1 : 0);
         const rows: number[] = [];
-        for (let row = top; row <= lastRow; row++) if (!this.#hiddenRows.has(row)) rows.push(row);
+        // Rows the Sheet hides, and rows its AutoFilter leaves out, keep their places (ADR-0733 section 5).
+        for (let row = top; row <= lastRow; row++) if (!this.#hiddenRows.has(row) && !this.#filteredRows.has(row)) rows.push(row);
         if (rows.length === 0) {
             return { refusal: new SheetRefusal('sortRangeEmpty', `${range.toString()} holds nothing to sort.`), states: [] };
         }
@@ -3690,3 +3800,7 @@ function listKey(name: string): string {
     return ignoreCaseKey(name.normalize('NFC').replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/gu, ''));
 }
 
+
+function sameAutoFilterState(a: AutoFilterState, b: AutoFilterState): boolean {
+    return (a.filter === undefined ? b.filter === undefined : a.filter.equals(b.filter)) && a.filtered.equals(b.filtered);
+}

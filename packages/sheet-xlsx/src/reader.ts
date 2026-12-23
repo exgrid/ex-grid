@@ -7,6 +7,7 @@ import {
     type XlsxCell, type XlsxColumn, type XlsxDefinedName, type XlsxFormula, type XlsxReader, type XlsxReadOptions, type XlsxRow,
     type XlsxRowRun, type XlsxSheetReader,
 } from '@ex-grid/data-xlsx';
+import { autoFilterFromFile, splitHidden, type FileAutoFilter } from './auto-filter-file';
 import { readWidth } from './column-width-unit';
 import { showsDate } from './date-formats';
 import { defaultFormat, FormatParts } from './format-parts';
@@ -252,11 +253,14 @@ class Mapping {
             }
             columns ??= this.#readColumns(name, sheet.columns, formats);
             const hidden = hiddenOf(sheet.hiddenRowRuns, sheet.columns);
-            this.#sheetElements(name, sheet, hidden, richCells, firstRich, printNames, formats);
+            const autoFilter = autoFilterFromFile(sheet.autoFilter, this.#culture);
+            this.#sheetElements(name, sheet, hidden, autoFilter, richCells, firstRich, printNames, formats);
             const frozen = frozenPanesOf(sheet.otherElements);
+            const rows = splitHidden(hidden.rows, autoFilter.filter);
             return SheetDocument.of(this.#culture, name, cells, {
                 columns: columns.runs, rows: rowRuns, columnWidths: widths(sheet.columns), isProtected: protectsSheet(sheet.otherElements),
-                frozenRows: frozen.rows, frozenColumns: frozen.columns, hiddenRows: hidden.rows, hiddenColumns: hidden.columns,
+                frozenRows: frozen.rows, frozenColumns: frozen.columns, hiddenRows: rows.hidden, hiddenColumns: hidden.columns,
+                autoFilter: autoFilter.filter, filteredRows: rows.filtered,
             });
         } finally {
             await sheet.close();
@@ -472,7 +476,7 @@ class Mapping {
     }
 
     /** What else a worksheet held, as the file layer reports it, said once per Sheet and kind. */
-    #sheetElements(sheet: string, read: XlsxSheetReader, hidden: FileHidden, richCells: number, firstRich: string | undefined, printNames: boolean, formats: readonly FormatNotCarried[]): void {
+    #sheetElements(sheet: string, read: XlsxSheetReader, hidden: FileHidden, autoFilter: FileAutoFilter, richCells: number, firstRich: string | undefined, printNames: boolean, formats: readonly FormatNotCarried[]): void {
         const kinds: { readonly kind: NotCarriedKind; readonly detail: string | undefined }[] = [];
         const add = (kind: NotCarriedKind, detail?: string): void => {
             if (!kinds.some(k => k.kind === kind && k.detail === detail)) kinds.push({ kind, detail });
@@ -487,6 +491,8 @@ class Mapping {
         for (const element of read.otherElements) {
             for (const { kind, detail } of elementNotCarried(element)) add(kind, detail);
         }
+        // The AutoFilter is carried (ADR-0733 §1); what is said is what of it is not.
+        for (const { kind, detail } of autoFilter.notCarried) add(kind, detail);
         if (printNames) add('printSettings');
         if (richCells > 0) add('richText', firstRich);
         for (const { kind, detail } of formats) add(kind, detail);
@@ -595,6 +601,20 @@ function rangeOf(text: string): CellRange | undefined {
     return new CellRange(new CellAddress(first.row, first.column), new CellAddress(last.row, last.column));
 }
 
+/** What an AutoFilter's criterion that is not carried filters by, as the Open Report names it (ADR-0733 §1). */
+function criterionName(detail: string | undefined): string {
+    switch (detail) {
+        case 'top10': return 'Top 10';
+        case 'colorFilter': return 'colour';
+        case 'dynamicFilter': return 'a dynamic criterion (dates relative to today, or above or below average)';
+        case 'iconFilter': return 'icon';
+        case 'dateGroupItem': return 'dates listed by year, month or day';
+        case 'filterColumn': return 'a column outside its range, or named twice';
+        case undefined: throw new Error('Internal: a criterion that is not carried is always named.');
+        default: return 'conditions of a kind ExSheet does not have';
+    }
+}
+
 function describe(kind: NotCarriedKind, sheet: string, detail: string | undefined, richCells: number): string {
     const at = detail === undefined ? '' : detail;
     switch (kind) {
@@ -624,7 +644,15 @@ function describe(kind: NotCarriedKind, sheet: string, detail: string | undefine
             return `'${sheet}' has print settings beyond Excel's defaults (margins, a header or footer, page breaks, a print area, a scale or the like), which are not carried.`;
         case 'view':
             return `'${sheet}' has view settings (hidden gridlines, headings or zeros, Formulas shown, right to left, a zoom or a page layout), which are not carried.`;
-        case 'autoFilter': return `'${sheet}' has an AutoFilter, which is not carried; every row opens shown.`;
+        case 'autoFilter':
+            // The AutoFilter is carried (ADR-0733 §1); what is said is what of it, or of a sort, is not.
+            if (detail === 'sortState') return `'${sheet}' keeps the state of a sort, which is not carried; its rows open in the order the file holds them.`;
+            if (detail === 'hiddenButton') return `The AutoFilter of '${sheet}' hides the button of some of its columns, which is not carried; each of its columns shows one.`;
+            if (detail === 'range') return `'${sheet}' has an AutoFilter over no rows below its header, which is not carried; the rows the file hides open hidden.`;
+            if (detail === undefined) throw new Error('Internal: what of an AutoFilter is not carried is always named.');
+            return `The AutoFilter of '${sheet}' holds ${detail} ExSheet has no place for, which is not carried.`;
+        case 'autoFilterCriterion':
+            return `A column of the AutoFilter of '${sheet}' filters by ${criterionName(detail)}, which is not carried; the column opens with no criterion.`;
         case 'excelTable': return `'${sheet}' has Excel Tables; their cells are carried, the Tables are not.`;
         case 'slicers': return `'${sheet}' has slicers or timelines, which are not carried.`;
         case 'sheetProperties': return `The tab colour of '${sheet}' is not carried.`;

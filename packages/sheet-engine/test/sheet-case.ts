@@ -8,6 +8,7 @@ import { CellAddress } from '../src/cell-address';
 import { BorderLine, CellColour, CellFill, type BorderLineStyle, type CellFormat, type CellBorders, type CellFont, type HorizontalAlignment } from '../src/cell-format';
 import { BorderChange, CellFormatChange } from '../src/cell-format-change';
 import { CellRange } from '../src/cell-range';
+import type { AutoFilterCriterion } from '../src/auto-filter';
 import { Culture } from '../src/culture';
 import { formatRoundTrip } from '../src/dotnet';
 import { Entry } from '../src/entry';
@@ -349,7 +350,7 @@ const verbs = new Set([
     'enter', 'enterAll', 'enterRun', 'do', 'doWire', 'check', 'undo', 'redo', 'reopen', 'remember', 'read', 'copy',
     'setNumberFormat', 'setAlignment', 'declareTable', 'pushTable', 'setToday', 'setSeed', 'setClock', 'recalculateVolatile', 'getDisplay', 'setCellFormat', 'show',
     'doAll', 'readTable', 'setColumnWidth', 'setAutomaticColumnWidth', 'rename', 'retype', 'protect', 'freeze',
-    'hideRows', 'unhideRows', 'hideColumns', 'unhideColumns',
+    'hideRows', 'unhideRows', 'hideColumns', 'unhideColumns', 'autoFilter', 'filterColumn', 'reapplyAutoFilter',
 ]);
 const modifiers = new Set(['on', 'expect', 'note']);
 
@@ -620,6 +621,21 @@ export class Run {
                 outcome.change = change.for(sheet);
                 break;
             }
+            case 'autoFilter':
+                // The Workbook's AutoFilter (ADR-0733): its range ("A1:D10"), or null to take it away.
+                outcome.change = this.workbook.setAutoFilter(sheet.name, argument === null ? undefined : CellRange.parse(text(argument, verb))).for(sheet);
+                break;
+            case 'filterColumn': {
+                // A column's criterion (ADR-0733): {"column": "B", "criterion": {...}}, or a criterion of null to clear it.
+                const given = object(argument, "'filterColumn'");
+                const column = CellRange.parse(`${text(given['column'], 'column')}1`).first.column;
+                const criterion = given['criterion'] === null || given['criterion'] === undefined ? undefined : (given['criterion'] as unknown as AutoFilterCriterion);
+                outcome.change = this.workbook.filterColumn(sheet.name, column, criterion).for(sheet);
+                break;
+            }
+            case 'reapplyAutoFilter':
+                outcome.change = this.workbook.reapplyAutoFilter(sheet.name).for(sheet);
+                break;
             case 'freeze': {
                 // The Workbook's Freeze Panes (ADR-0730): [rows, columns]; whether it changed anything is read as "switched".
                 const counts = list(argument, "'freeze'");
@@ -924,6 +940,23 @@ export class Run {
                     rows: sheet.hiddenRows.runs.map(run => `${String(run.first + 1)}:${String(run.last + 1)}`),
                     columns: sheet.hiddenColumns.runs.map(run => `${CellAddress.columnName(run.first)}:${CellAddress.columnName(run.last)}`),
                 };
+                break;
+            case 'autoFilter': {
+                // The AutoFilter (ADR-0733): null, or its range, its criteria by column letter and the rows it leaves out.
+                const filter = sheet.autoFilter;
+                actual = filter === undefined ? null : {
+                    range: filter.range.toString(),
+                    columns: Object.fromEntries([...filter.criteria].map(([column, criterion]) => [CellAddress.columnName(column), criterion as unknown as Json])),
+                    filtered: sheet.filteredRows.runs.map(run => `${String(run.first + 1)}:${String(run.last + 1)}`),
+                };
+                break;
+            }
+            case 'filterValues':
+                // Per column letter, its value list (ADR-0733): {"B": {"values": [...], "blanks": false}}.
+                actual = Object.fromEntries(Object.keys(object(expected, key)).map(letter => {
+                    const listed = this.workbook.autoFilterValues(sheet.name, CellRange.parse(`${letter}1`).first.column);
+                    return [letter, { values: [...listed.values], blanks: listed.blanks }];
+                }));
                 break;
             case 'frozen':
                 // The Frozen Panes as [rows, columns] (ADR-0730).

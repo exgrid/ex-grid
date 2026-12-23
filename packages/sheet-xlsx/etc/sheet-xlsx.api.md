@@ -64,8 +64,15 @@ export type NotCarriedKind =
 /** Print settings beyond Excel's defaults: margins, a page set-up of its own, headers and footers with text, page breaks,
 * printed gridlines or headings, a fit to pages, a print area or print titles. */
 | 'printSettings'
-/** An AutoFilter, and the sort state it keeps. */
+/** What of an AutoFilter, or of a sort, is not carried; the AutoFilter itself is (ADR-0733). `detail` says which:
+* `sortState` (the state of a sort), `hiddenButton` (a column's button hidden), `range` (an AutoFilter over no rows
+* below its header, which opens as none), or the name of another element it holds. */
 | 'autoFilter'
+/** A criterion of an AutoFilter's column that ExSheet has no place for: the column opens with no criterion (ADR-0733).
+* `detail` names it as the file does: `top10`, `colorFilter`, `dynamicFilter`, `iconFilter`, `dateGroupItem` (dates
+* listed by year, month or day), `customFilters` (conditions of another kind) or `filterColumn` (a column outside the
+* range, or named twice). */
+| 'autoFilterCriterion'
 /** The structure of an Excel Table that no Formula reads: its cells are carried. */
 | 'excelTable'
 /** The Sheet's tab colour. */

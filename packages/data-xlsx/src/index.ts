@@ -9,8 +9,8 @@ export { XlsxError, type XlsxPlace, type XlsxRefusal } from './xlsx-error';
 export { createXlsxWriter, type XlsxDefinedNameInput, type XlsxSheetWriter, type XlsxWriteOptions, type XlsxWriter } from './writer';
 export { columnName, formatCell, maxColumns, maxRows, parseCell, type XlsxPlaceOfCell } from './cell-reference';
 export {
-    elementMaxChildren, elementMaxDepth, elementMaxText, isValidTableName, referenceOf, tableReference,
-    type XlsxCell, type XlsxCellInput, type XlsxCellType, type XlsxColumn, type XlsxColumnInput, type XlsxDefinedName, type XlsxElement,
+    autoFilterReference, elementMaxChildren, elementMaxDepth, elementMaxText, isValidTableName, referenceOf, tableReference,
+    type XlsxAutoFilter, type XlsxAutoFilterRead, type XlsxCell, type XlsxCustomFilter, type XlsxFilterColumn, type XlsxFilterOperator, type XlsxCellInput, type XlsxCellType, type XlsxColumn, type XlsxColumnInput, type XlsxDefinedName, type XlsxElement,
     type XlsxFormula, type XlsxFormulaInput, type XlsxFormulaKind, type XlsxFrozenPanes, type XlsxRow, type XlsxRowRun, type XlsxSheetInfo, type XlsxSheetKind,
     type XlsxSheetVisibility, type XlsxTable,
 } from './model';

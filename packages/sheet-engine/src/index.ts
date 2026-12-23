@@ -40,6 +40,10 @@ export { SheetEdit } from './sheet-edit';
 export { SheetSize } from './sheet-size';
 export type { SortLevel, SortOptions } from './sort-order';
 export { HiddenPositions, type HiddenRun } from './hidden-positions';
+export {
+    autoFilterOperators, criterionKeeps, SheetAutoFilter, type AutoFilterCell, type AutoFilterCondition, type AutoFilterCriterion, type AutoFilterNumberReader,
+    type AutoFilterOperator,
+} from './auto-filter';
 export { readCellFormatChange, readLinkedRows, readSheetEdit, writeCellFormat, writeLinkedRows, writeRepeatedKey } from './sheet-wire';
 export { Value, type ErrorValue, type ValueKind } from './value';
 export { Workbook, WorkbookChange, WorkbookStep } from './workbook';

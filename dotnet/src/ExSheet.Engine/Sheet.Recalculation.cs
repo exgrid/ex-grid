@@ -415,6 +415,8 @@ public sealed partial class Sheet
 
         public bool IsRowHidden(int row) => sheet.HiddenRows.Has(row);
 
+        public bool IsRowFiltered(int row) => sheet.FilteredRows.Has(row);
+
         /// <summary>
         /// A Linked Table's column. One a Formula names waits before it is evaluated (<c>Taint</c>);
         /// one <c>INDIRECT</c>'s text names is met here, and waits the same way (ADR-0049, ADR-0124).

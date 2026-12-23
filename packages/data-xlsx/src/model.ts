@@ -187,6 +187,78 @@ export interface XlsxRowRun {
     readonly last: number;
 }
 
+/** A Custom AutoFilter's comparison (ECMA-376 Part 1, §18.18.31, ST_FilterOperator); `equal` when the file names none. */
+export type XlsxFilterOperator = 'equal' | 'notEqual' | 'greaterThan' | 'greaterThanOrEqual' | 'lessThan' | 'lessThanOrEqual';
+
+/** One condition of a Custom AutoFilter (CT_CustomFilter): what it compares by, and the value, `*` and `?` its wildcards. */
+export interface XlsxCustomFilter {
+    /** The comparison. */
+    readonly operator: XlsxFilterOperator;
+    /** The value compared with, as the file holds it: a number in the file's invariant form, or text. */
+    readonly value: string;
+}
+
+/**
+ * The filter on one column of an AutoFilter (CT_FilterColumn): the values a row's cell may show (`<filters>`), or one or two
+ * conditions (`<customFilters>`). `column` counts from the AutoFilter's first column, 0 for it (`colId`).
+ */
+export type XlsxFilterColumn =
+    | {
+        readonly kind: 'values';
+        readonly column: number;
+        /** The texts a kept row's cell shows, as Excel lists them. */
+        readonly values: readonly string[];
+        /** Whether a row whose cell is blank is kept. */
+        readonly blanks: boolean;
+    }
+    | {
+        readonly kind: 'custom';
+        readonly column: number;
+        /** One condition or two. */
+        readonly conditions: readonly XlsxCustomFilter[];
+        /** Whether a kept row meets both conditions, where it otherwise meets either. */
+        readonly and: boolean;
+    };
+
+/**
+ * A worksheet's AutoFilter (ECMA-376 Part 1, §18.3.1.2), as a sheet writer's `autoFilter` writes it: a range whose first row
+ * is its header, and the filters on its columns, each at most once.
+ */
+export interface XlsxAutoFilter {
+    /** The header's row, from zero. */
+    readonly headerRow: number;
+    /** The first column, from zero. */
+    readonly firstColumn: number;
+    /** The last row, from zero, below the header's. */
+    readonly lastRow: number;
+    /** The last column, from zero, not before the first. */
+    readonly lastColumn: number;
+    /** The filters, by column; none where the AutoFilter only shows its buttons. */
+    readonly columns: readonly XlsxFilterColumn[];
+}
+
+/**
+ * A worksheet's AutoFilter as read (`XlsxSheetReader.autoFilter`): its range as the file writes it, the AutoFilter where
+ * that range is a header row and a row below it, and the names of what else the file holds, which the model has no place
+ * for, each once in the file's order: a filter by `top10`, `colorFilter`, `dynamicFilter` or `iconFilter`; `dateGroupItem`
+ * (dates listed by year, month or day); `customFilters` of an operator the file layer does not know, or of more than two
+ * conditions; `hiddenButton` (a column whose button is hidden); `filterColumn` (a column outside the range, or named
+ * twice); `sortState`, and any other element. A column filtered by one of those holds no filter in `filter`.
+ */
+export interface XlsxAutoFilterRead {
+    /** The `ref` the file writes; null where it writes none. */
+    readonly reference: string | null;
+    /** The AutoFilter, or null where `reference` is not a header row and a row below it. */
+    readonly filter: XlsxAutoFilter | null;
+    /** What the file holds that `filter` does not, by element name. */
+    readonly notRead: readonly string[];
+}
+
+/** The cells an AutoFilter covers, its header's included, as `A1:C7`. */
+export function autoFilterReference(filter: XlsxAutoFilter): string {
+    return `${formatCell(filter.headerRow, filter.firstColumn)}:${formatCell(filter.lastRow, filter.lastColumn)}`;
+}
+
 /** What kind of sheet a workbook lists. */
 export type XlsxSheetKind =
     /** A worksheet of cells. */

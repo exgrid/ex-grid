@@ -13,6 +13,20 @@ import { gridCellMetrics, type GridTextOptions } from '../text-geometry';
 import type { ColumnType } from '../query/columns';
 import type { GridColumn } from './grid-column';
 
+/**
+ * A Cell Button (ADR-0734): what a Consumer declares a cell carries at its right edge, as Excel's AutoFilter draws a
+ * drop-down in each cell of a table's header row. The grid draws it and notifies its press; what it opens is the
+ * Consumer's.
+ */
+export interface GridCellButton {
+    /** The button's accessible name, in the Consumer's words; never empty (ADR-0033). */
+    readonly label: string;
+    /** Whether what it opens holds a criterion: the button shows a funnel in place of its ▾ (ADR-0501's picture). */
+    readonly filtered?: boolean;
+    /** The order its column is sorted in, shown as an arrow, beside the funnel when both (ADR-0500's pictures). */
+    readonly sorted?: 'ascending' | 'descending';
+}
+
 /** The per-cell declarations of a grid's options. */
 export interface CellPaintOptions<Row> {
     /**
@@ -64,6 +78,14 @@ export interface CellPaintOptions<Row> {
      * unless given (ADR-0068). Zero marks only a change time still to come; a negative or endless one is refused. The
      * mark's colour is the Visual Token `--ex-change-highlight-background`, never an option (ADR-0027). */
     readonly changeHighlightDuration?: number;
+    /**
+     * A cell's Cell Button (ADR-0734), or `undefined` for none: asked for each painted value cell as `cellState` is,
+     * never for an Action, Template or Mark cell. The button stands in the cell's right padding band, and the cell's
+     * text keeps out from under it: `paintedText` is asked with, and `####` judged by, the room beside it. Its press
+     * reaches `onCellButtonPress`. Its identity is the change signal, as `cellState`'s is: hand a new function when
+     * the buttons, or what they show, change.
+     */
+    readonly cellButton?: (row: Row, column: GridColumn<Row>) => GridCellButton | undefined;
 }
 
 /** The per-cell declarations taken and checked, one instance while none of them changed. */
@@ -83,6 +105,7 @@ export class CellPaint<Row> {
     readonly editorText: CellPaintOptions<Row>['editorText'];
     readonly cellChangedAt: CellPaintOptions<Row>['cellChangedAt'];
     readonly changeHighlightDuration: number;
+    readonly cellButton: CellPaintOptions<Row>['cellButton'];
 
     private constructor(options: CellPaintOptions<Row>, changeHighlightDuration: number) {
         this.cellState = options.cellState;
@@ -95,21 +118,22 @@ export class CellPaint<Row> {
         this.editorText = options.editorText;
         this.cellChangedAt = options.cellChangedAt;
         this.changeHighlightDuration = changeHighlightDuration;
+        this.cellButton = options.cellButton;
     }
 
     /** The declarations in `options`, checked as an untyped caller may hand them; `previous` again while every
      * one is the same function, so nothing is painted again for a render that changed none of them. */
     static take<Row>(options: CellPaintOptions<Row>, previous: CellPaint<Row>): CellPaint<Row> {
         // Checked as an untyped caller may hand them, where they arrive (CONVENTIONS.md).
-        const { cellState, cellType, cellAlign, paintedText, cellAppearance, edgeBorder, editorAppearance, editorText, cellChangedAt, changeHighlightDuration }: {
+        const { cellState, cellType, cellAlign, paintedText, cellAppearance, edgeBorder, editorAppearance, editorText, cellChangedAt, changeHighlightDuration, cellButton }: {
             readonly cellState?: unknown; readonly cellType?: unknown; readonly cellAlign?: unknown; readonly paintedText?: unknown; readonly cellAppearance?: unknown;
             readonly edgeBorder?: unknown; readonly editorAppearance?: unknown; readonly editorText?: unknown; readonly cellChangedAt?: unknown;
-            readonly changeHighlightDuration?: unknown;
+            readonly changeHighlightDuration?: unknown; readonly cellButton?: unknown;
         } = options;
-        const given = { cellState, cellType, cellAlign, paintedText, cellAppearance, edgeBorder, editorAppearance, editorText, cellChangedAt };
+        const given = { cellState, cellType, cellAlign, paintedText, cellAppearance, edgeBorder, editorAppearance, editorText, cellChangedAt, cellButton };
         for (const [name, value] of Object.entries(given)) {
             if (value !== undefined && typeof value !== 'function') {
-                throw new TypeError(`${name} is a function (${name === 'cellState' ? 'ADR-0006' : name === 'cellChangedAt' ? 'ADR-0068' : 'ADR-0050'}).`);
+                throw new TypeError(`${name} is a function (${name === 'cellState' ? 'ADR-0006' : name === 'cellChangedAt' ? 'ADR-0068' : name === 'cellButton' ? 'ADR-0734' : 'ADR-0050'}).`);
             }
         }
         if (changeHighlightDuration !== undefined && (typeof changeHighlightDuration !== 'number' || !Number.isFinite(changeHighlightDuration) || changeHighlightDuration < 0)) {
@@ -121,6 +145,7 @@ export class CellPaint<Row> {
             && previous.cellAppearance === cellAppearance && previous.edgeBorder === edgeBorder
             && previous.editorAppearance === editorAppearance && previous.editorText === editorText
             && previous.cellChangedAt === cellChangedAt && previous.changeHighlightDuration === duration
+            && previous.cellButton === cellButton
             ? previous
             : new CellPaint(options, duration);
     }
@@ -130,7 +155,7 @@ export class CellPaint<Row> {
     paintsRowsAs(other: CellPaint<Row>): boolean {
         return other === this || (other.cellState === this.cellState && other.cellType === this.cellType && other.cellAlign === this.cellAlign
             && other.paintedText === this.paintedText && other.cellAppearance === this.cellAppearance && other.edgeBorder === this.edgeBorder
-            && other.cellChangedAt === this.cellChangedAt
+            && other.cellChangedAt === this.cellChangedAt && other.cellButton === this.cellButton
             && (this.cellChangedAt === undefined || other.changeHighlightDuration === this.changeHighlightDuration));
     }
 
