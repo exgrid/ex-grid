@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using ExChart.Engine;
 using ExGrid.Data;
 
 namespace ExBoard.Tests;
@@ -56,6 +58,32 @@ public sealed class BoardToolTests
         Assert.Equal(["text", "decimal", "double", "integer", "date", "boolean"],
             board.GetProperty("inputs").GetProperty("additionalProperties").GetProperty("properties").GetProperty("columns")
                 .GetProperty("items").GetProperty("properties").GetProperty("type").GetProperty("enum").EnumerateArray().Select(e => e.GetString()));
+    }
+
+    [Fact] // ADR-0723: draw_board and describe_data are the definitions tests/cases/board/tools.json writes, which @ex-grid/board is held to as well
+    public void The_tools_are_the_definitions_the_shared_file_writes()
+    {
+        var expected = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "cases", "board", "tools.json")))!;
+        Assert.Equal("boardTools", (string?)expected["kind"]);
+        var tools = new JsonArray(
+            Definition(BoardSpec.Tool.Name, BoardSpec.Tool.Description, BoardSpec.Tool.InputSchema),
+            Definition(BoardSpec.DescribeTool.Name, BoardSpec.DescribeTool.Description, BoardSpec.DescribeTool.InputSchema));
+        Assert.True(JsonNode.DeepEquals(expected["tools"], tools), tools.ToJsonString());
+    }
+
+    private static JsonObject Definition(string name, string description, string inputSchema) =>
+        new() { ["name"] = name, ["description"] = description, ["inputSchema"] = JsonNode.Parse(inputSchema) };
+
+    [Fact] // ADR-0723: a chart view is described by the Chart Spec's own definitions, word for word, so neither moves alone
+    public void A_chart_view_is_described_by_the_chart_specs_own_definitions()
+    {
+        var board = JsonNode.Parse(BoardSpec.Tool.InputSchema)!["$defs"]!.AsObject();
+        var chart = JsonNode.Parse(ChartSpec.Tool.InputSchema)!["$defs"]!.AsObject();
+        string[] series = ["axis", "series", "interval", "edges", "colour", "size"];
+        // A definition the Chart Spec gains is either a Board's too, or left out as a surface is, by a decision.
+        Assert.Equal(["axis", "colour", "edges", "interval", "series", "size", "surface", "triangles"], chart.Select(d => d.Key).Order(StringComparer.Ordinal));
+        foreach (var name in series)
+            Assert.True(JsonNode.DeepEquals(chart[name], board[name]), name);
     }
 
     [Fact] // ADR-0340: what the AI is told of a source is its shape without its rows, as a Board declares an input

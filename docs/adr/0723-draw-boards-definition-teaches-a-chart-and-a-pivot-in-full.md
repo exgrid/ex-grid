@@ -1,0 +1,83 @@
+# `draw_board`'s definition teaches a chart and a pivot in full
+
+*Decided 2026-12-22, inside the work the user asked for in
+[ADR-0720](0720-an-ai-hands-a-board-its-data-by-value-or-by-name.md). The user chose `draw_board` as the one tool an
+AI draws with (ADR-0720's note of 2026-12-22), and, for now, an AI that draws in the user's own application's chat
+through function calling, the Board an ephemeral answer to a question. An AI there knows the family only by the tool
+definitions the host hands it: it has no Docs Site, no `draw_chart`, and nothing it learnt in training. The user asked
+whether the Board is built so that an AI knows how to use it. It was not, for two of its three views.*
+
+## Context
+
+`draw_board`'s JSON Schema described a grid in full, but a chart as one line, *"A Chart Spec, as draw_chart takes it,
+each series' data naming an input"*, and a pivot's layout as one line of example,
+`{"version": 1, "rows": [{"field": …}], …, "values": [{"field": …, "aggregation": "sum"}]}`. An AI given `draw_board`
+alone could not know that a series has a `kind`, which five there are and what each means, that a dates axis can be
+packed, that a level can carry an interval read from two columns, or that a pivot can be tabular, sort a field by a
+value, or keep its top ten. It would guess, be refused, and guess again; or, worse, draw a line of an
+`amountPerPeriod` as a `level`, which is accepted and looks plausible (spine rule 1).
+
+The Chart Spec's schema (ADR-0320) exists only in C#, on `ChartSpec.Tool`; the Script Core has no `draw_chart` and no
+copy of it. A pivot layout's JSON had no schema anywhere: its readers, C#'s `PivotLayoutJson` and the Script Core's
+`readPivotLayoutJson`, are its definition.
+
+The two copies of `draw_board`'s definition, `BoardSpec.Tool` and `boardSpecTool`, were kept equal by hand.
+
+## Decisions
+
+- **`draw_board`'s schema describes a chart view and a pivot's layout in full.** A chart view is the Chart Spec of an
+  axis and series: its `axis`, `series`, `interval`, `edges`, `colour` and `size` definitions are the Chart Spec's, word
+  for word, under the schema's `$defs`, and the view's own description says what each series kind means, how a
+  rate's and an amount's rows bound their intervals (the first row only opens one with `step` preceding, the last
+  only closes one with `step` following), that a chart draws no bars, and that a Data Handle in the Chart Spec's
+  words is a Board input here. A
+  `surface` is left out, as a Board refuses one (ADR-0340). A pivot's layout is a schema of its own, written from its
+  readers: its version, form, values axis, totals, the fields in filters, rows and columns with their sort, subtotals,
+  hidden items, Label Filter and Value Filter (ADR-0641), and the values with their Aggregation, caption, Show Values
+  As and number format, each enumeration in the readers' order. `toggledItems` is left out: it is what a person's
+  clicks on +/− leave, never an instruction.
+- **The definition's size is paid for, and was measured.** Written without spaces, as a host sends it, the schema
+  grows from 3,859 to 13,774 characters, about 1,000 to 3,400 tokens on every turn that offers the tool. That is
+  less than one table of 100 rows by value, the definition is the same on every turn, so a provider's prompt cache
+  holds it, and it is the cost of one tool, where per-product tools (the option the user did not choose) would have
+  paid for the Chart Spec and a pivot's layout as well as the Board. A smaller schema that leaves a chart's interval or
+  a pivot's filters out would make what it leaves out unreachable to an AI that cannot be told it otherwise.
+- **The schema refuses what a member alone shows wrong, and says the rest in words.** A kind, an Aggregation or a
+  comparison that is not one of the family's, or a member of the wrong type, fails the schema, so a provider that holds
+  a call to the schema refuses it before the host does. A rule between members (a version 2 for a filter, a second
+  operand for `between` alone, a Value Filter never beside Hidden Items) is said in the member's description and
+  refused by the reader with its path, as are what only the data can refuse (a column a Board does not declare, a
+  value field counted past the last) and a number's spelling (`1.0` for an integer). The schema is narrower than the
+  readers in one way: a member they pass over, and `toggledItems`, are not in it, as an AI has nothing to say with
+  them. Checked when it was written, with a JSON Schema validator: every Board `tests/cases/board` accepts passes it,
+  as do the layouts `tests/cases/pivot/layout-json.json` accepts but for those two, and the C# suites' Chart Specs.
+- **One file holds the definitions, and both copies are held to it.** `tests/cases/board/tools.json` holds the name,
+  description and schema of `draw_board` and of `describe_data` (ADR-0720); Vitest holds `boardSpecTool` and
+  `describeDataTool`, and xUnit `BoardSpec.Tool` and `BoardSpec.DescribeTool`, to it, as the MCP servers' tools are
+  held to theirs (ADR-0540), so neither copy moves alone. xUnit also holds the Board's chart
+  definitions to `ChartSpec.Tool`'s, so a change to the Chart Spec's schema that the Board's misses fails.
+
+## How it was checked
+
+A model that had never seen the family (Claude Haiku, in a session of its own) was given only the definitions of
+`draw_board` and `describe_data`, `describe_data`'s answers for two handles, and one request: each month's total P&L
+against a budget, the three desks with the biggest total P&L with months across, and the trades with losses in red.
+
+- **With the definition as it was**, it wrote series of kinds `column` and `line`, a chart with no `version` and no
+  `axis`, and a pivot filter `{"field": "desk", "top": 3, "by": {…}}` that no reader knows: refused at the first, and
+  each answer would have shown it one guess at a time.
+- **With the first draft of this definition**, it wrote the pivot right at once (version 2, a Value Filter for the top
+  three, sorted by the value descending), but took a month's total for an `amountPerPeriod` without the row that
+  closes its last interval, and was refused with the reason. That is why the chart's description says how such rows
+  are read, and that there are no bars.
+- **With this definition**, its call was accepted as written: the months as levels with a note that a chart draws no
+  bars, the pivot tabular with the top three desks, and the P&L column toned `negative`.
+
+## Consequences
+
+- A host that hands `draw_board` to its AI changes nothing: the definition it reads is longer.
+- A change to the Chart Spec's schema is made in `ChartSpec.cs` and in the Board's definition together, with its Change
+  Note (ADR-0320), and a change to a pivot layout's JSON is made in the Board's schema too.
+- `draw_chart` stays as it is (ADR-0340), and still describes a surface.
+- Not decided here: whether the Script Core ships `draw_chart`, and a sheet as a Board view, which would add its own
+  definitions when it is decided.

@@ -1,10 +1,13 @@
 // The draw_board tool and a Chart Spec as a Board (ADR-0340, in ADR-0320's form), as ExBoard.Tests' BoardToolTests
 // and BoardChartSpecTests hold C#'s BoardSpec to them, in the same words.
+import fs from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { answerChartSpec } from '@ex-grid/chart';
 import { BoardInput, BoardRefusedError, createSnapshot, decimalFromText, readJsonText, isJsonObject, jsonMember, jsonMemberNames, ticksFromText, type DataShape, type JsonValue, type Snapshot } from '@ex-grid/data';
 import { SnapshotPivotSource } from '@ex-grid/pivot-engine';
-import { answerBoardSpec, bindBoard, bindBoardThrough, boardChartViewId, boardDeclarationOf, boardInput, boardOfChart, boardSpecTool, readBoard, sayBoard } from '../src/index';
+import { answerBoardSpec, bindBoard, bindBoardThrough, boardChartViewId, boardDeclarationOf, boardInput, boardOfChart, boardSpecTool, describeDataTool, readBoard, sayBoard } from '../src/index';
 import { declaredChartData } from '../src/snapshot-values';
 
 const board = `{"version": 1, "title": "Desk P&L",
@@ -31,6 +34,10 @@ function trades(pnlAsDouble = false): Snapshot {
     });
 }
 
+/** A tool as a host hands it to its model: its schema as JSON, not as text. */
+const definition = (tool: { readonly name: string; readonly description: string; readonly inputSchema: string }): unknown =>
+    ({ name: tool.name, description: tool.description, inputSchema: JSON.parse(tool.inputSchema) as unknown });
+
 const call = (data = '{"trades": "h-1"}', spec = board): string => `{"board": ${spec}, "data": ${data}}`;
 
 const handles = (handle: string): Snapshot | undefined => handle === 'h-1' ? trades() : handle === 'h-2' ? trades(true) : undefined;
@@ -50,6 +57,13 @@ describe('the draw_board tool (ADR-0340, in ADR-0320\'s form)', () => {
         expect(jsonMemberNames(properties)).toEqual(['version', 'title', 'inputs', 'views', 'layout', 'links', 'outputs']);
         const type = object(object(object(object(object(object(properties, 'inputs'), 'additionalProperties'), 'properties'), 'columns'), 'items'), 'properties');
         expect(jsonMember(object(type, 'type'), 'enum')).toEqual(['text', 'decimal', 'double', 'integer', 'date', 'boolean']);
+    });
+
+    it('ADR-0723: draw_board and describe_data are the definitions tests/cases/board/tools.json writes, which ExBoard is held to as well', () => {
+        const file = resolve(dirname(fileURLToPath(import.meta.url)), '../../../tests/cases/board/tools.json');
+        const expected = JSON.parse(fs.readFileSync(file, 'utf8')) as { readonly kind: string; readonly tools: readonly unknown[] };
+        expect(expected.kind).toBe('boardTools');
+        expect([boardSpecTool, describeDataTool].map(definition)).toEqual(expected.tools);
     });
 
     it('tells the AI a source\'s shape as the declaration a Board writes, without its rows', () => {

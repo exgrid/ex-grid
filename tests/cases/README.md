@@ -40,7 +40,7 @@ One directory per area, one file per group of cases. Each file is an object:
 | Key | Meaning |
 |---|---|
 | `about` | What the file covers, and where its cases came from |
-| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `fetch`, `displayText`, `operand`, `find`, `replace`, `summary`, `aggregation`, `arrowRead`, `arrowShape`, `arrowWrite`, `changeBatch`, `csvRead`, `csvSuggest`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotXlsxFormat`, `boardInput`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
+| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `fetch`, `displayText`, `operand`, `find`, `replace`, `summary`, `aggregation`, `arrowRead`, `arrowShape`, `arrowWrite`, `changeBatch`, `csvRead`, `csvSuggest`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotXlsxFormat`, `boardInput`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardTools`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
 | `extent` | `[rows, columns]`, the grid every case of the file runs against unless it names its own |
 | `cases` | The cases. Each has a `name`, which starts with the ADR it holds to (CLAUDE.md, "Put the ADR number in the test name") |
 
@@ -845,6 +845,15 @@ ExBoard's `BoardSpec.Describe` (`dotnet/tests/ExBoard.Tests/Cases/DescribeDataCa
 `@ex-grid/board`'s `describeSnapshot` and `answerDescribeData` (`packages/board/test/describe-data-cases.test.ts`). A case
 with `declared` and `rows` makes the table as a `boardInput` case's `fromJson` does and says in `text` its description, byte
 for byte. A case with `call` answers the tool's input for a host that knows no Data Handle, `accepted` and `text`.
+
+## `boardTools`
+
+`board/tools.json` holds the definitions of `draw_board` and `describe_data` as a host hands them to its model, each
+with its `name`, `description` and `inputSchema` (the JSON Schema of its input, as JSON)
+([ADR-0723](../../docs/adr/0723-draw-boards-definition-teaches-a-chart-and-a-pivot-in-full.md)). Vitest holds
+`@ex-grid/board`'s `boardSpecTool` and `describeDataTool` to it (`packages/board/test/board-tool.test.ts`), and xUnit
+ExBoard's `BoardSpec.Tool` and `BoardSpec.DescribeTool` (`dotnet/tests/ExBoard.Tests/BoardToolTests.cs`), whatever the
+order of an object's keys. A change to a definition is made in both packages and here.
 
 ## ExPivot's engine, under `pivot/`
 
