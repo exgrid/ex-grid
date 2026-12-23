@@ -1,11 +1,11 @@
 // The page half of the chat: what the user types goes to the server, which talks to the model; what comes back is the
 // model's turn, said as its steps, and the draw_board call the tool accepted, which the page binds to its own tables
 // and draws. Nothing here holds a key, and the model's call names its data by handle, so no rows travel through it.
-import { useMemo, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Temporal } from 'temporal-polyfill';
 import { BoardDiff, answerBoardSpec, type BoundBoard } from '@ex-grid/board';
 import { ExBoard } from '@ex-grid/board-react';
-import { recordedRequest } from '../server/recorded';
+import { recordedTurns } from '../server/recorded';
 import { tables } from './tables';
 import type { ChatRequest, ChatResponse, ChatStep } from './wire';
 
@@ -66,7 +66,7 @@ function Step({ step, answer }: { readonly step: ChatStep; readonly answer: Extr
 }
 
 export function Chat(): ReactElement {
-    const [text, setText] = useState(replay ? recordedRequest : '');
+    const [text, setText] = useState(replay ? recordedTurns[0]?.request ?? '' : ''); // oxlint-disable-line ex-grid/no-stand-in-default -- an empty box when nothing is recorded
     const [entries, setEntries] = useState<Entry[]>([]);
     const [messages, setMessages] = useState<readonly unknown[]>([]);
     const [model, setModel] = useState<string | undefined>(undefined);
@@ -77,6 +77,11 @@ export function Chat(): ReactElement {
     // Made once per Board drawn: a new object each render would bind the Board afresh.
     const data = useMemo(() => drawn === undefined ? undefined : Object.fromEntries(drawn.bound.data), [drawn]);
     const diff = useMemo(() => drawn?.bound.diff, [drawn]);
+    // The log keeps its latest message in sight, as a chat does.
+    const log = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        log.current?.scrollTo({ top: log.current.scrollHeight });
+    }, [entries, waiting]);
 
     const send = async (): Promise<void> => {
         const asked = text.trim();
@@ -97,6 +102,8 @@ export function Chat(): ReactElement {
             }
             setModel(answered.model);
             setMessages(answered.messages);
+            // The replay puts its next recorded request in the box, for the user to send or change.
+            if (replay) setText(recordedTurns[answered.messages.filter(message => typeof (message as { content?: unknown }).content === 'string').length]?.request ?? ''); // oxlint-disable-line ex-grid/no-stand-in-default -- an empty box once the recording has ended
             const added: Entry[] = entriesOf(answered.steps);
             if (answered.drawn !== undefined) {
                 // The page binds the accepted call to its own tables, as the server did to answer it.
@@ -124,15 +131,15 @@ export function Chat(): ReactElement {
                 <header className="chat-head">
                     <h1>ExBoard chat</h1>
                     {replay
-                        ? <span className="chat-mode chat-mode-replay">Replay of a recorded call</span>
+                        ? <span className="chat-mode chat-mode-replay">Replay of a recorded conversation</span>
                         : <span className="chat-mode chat-mode-live">Live{model === undefined ? '' : `: ${model}`}</span>}
                     <p className="chat-mode-note">
                         {replay
-                            ? 'No model is asked. The draw_board call is the one Claude Haiku wrote for this request, played as written; each tool answers it afresh.'
+                            ? 'No model is asked. Each call and reply is the one Claude Haiku wrote for this conversation, played as written; each tool answers afresh.'
                             : 'Each message asks the model; the server answers its tool calls over the tables it holds.'}
                     </p>
                 </header>
-                <div className="chat-log" role="log">
+                <div className="chat-log" role="log" ref={log}>
                     {entries.map((entry, at) => entry.kind === 'user'
                         ? <div key={at} className="chat-user">{entry.text}</div>
                         : entry.kind === 'error'

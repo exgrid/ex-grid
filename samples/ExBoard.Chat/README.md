@@ -36,7 +36,9 @@ message is answered with the client's own error.
 npm run replay -w samples/ExBoard.Chat
 ```
 
-No model is asked. The page is marked **Replay of a recorded call**, and its box holds the one request the replay
-answers. The `draw_board` call it plays is the one Claude Haiku wrote for that request on 2026-12-22, given only the
-tools' definitions (ADR-0723, "How it was checked"), kept byte for byte in `server/recorded.ts`; the tools answer it
-afresh. Any other request is refused, because there is no recorded answer for it.
+No model is asked. The page is marked **Replay of a recorded conversation**, and its box holds the next request the
+replay answers. The conversation starts vague ("How did the second half of the year go?") and is narrowed over four
+turns: by desk, the three best desks under the monthly chart, then the trades below with a click on a desk narrowing
+them. Every call and reply in it is the one Claude Haiku wrote on 2026-12-23, given only the system prompt and the
+tools' definitions, kept byte for byte in `server/recorded.ts`; the tools answer each call afresh. Any other request
+is refused, because there is no recorded answer for it.

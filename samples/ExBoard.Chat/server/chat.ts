@@ -6,7 +6,7 @@ import type { BetaContentBlock, BetaMessageParam, BetaToolResultBlockParam, Beta
 import { BoardDiff, answerBoardSpec, answerDescribeData, boardSpecTool, describeDataTool } from '@ex-grid/board';
 import { handles, tables } from '../src/tables';
 import type { ChatRequest, ChatResponse, ChatStep } from '../src/wire';
-import { recordedCalls, recordedRequest } from './recorded';
+import { recordedTurns } from './recorded';
 
 /** The model the live mode asks, unless EXBOARD_CHAT_MODEL names another. */
 const defaultModel = 'claude-opus-5-6';
@@ -125,27 +125,38 @@ function stopSaid(reason: string | null): string {
 }
 
 /**
- * The replay: the recorded calls are made again, in order, and answered afresh over the tables, so the Board drawn is
- * the one the model's own call draws. It answers only the recorded request: anything else would be shown an answer a
+ * The replay: the next recorded turn's calls are made again, in order, and answered afresh over the tables, so each
+ * Board drawn is the one the model's own call draws, and a Board sent again keeps what the user changed on the one
+ * before (ADR-0722). It answers only the recorded requests, in their order: anything else would be shown an answer a
  * model never gave.
  */
 function replayed(request: ChatRequest): ChatResponse {
-    const model = 'claude-haiku (recorded)';
-    const last = request.messages.at(-1) as BetaMessageParam | undefined;
-    const asked = typeof last?.content === 'string' ? last.content.trim() : '';
-    if (asked !== recordedRequest) {
+    const model = 'Claude Haiku (recorded)';
+    const asked = request.messages.filter(message => typeof (message as BetaMessageParam).content === 'string');
+    const turn = recordedTurns[asked.length - 1];
+    const last = asked.at(-1) as BetaMessageParam | undefined;
+    if (turn === undefined || last?.content !== turn.request) {
+        const next = recordedTurns[asked.length - 1];
         return {
             mode: 'replay', model, messages: request.messages.slice(0, -1), steps: [],
-            error: 'The replay answers only the request it recorded. Start the sample with credentials to ask anything else.',
+            error: next === undefined
+                ? 'The recorded conversation has ended. Start the sample with credentials to go on.'
+                : `The replay answers only the requests it recorded, in order; the next is: "${next.request}"`,
         };
     }
     const steps: ChatStep[] = [];
     let drawn: string | undefined;
-    for (const { name, input } of recordedCalls) {
+    let held = request.drawn;
+    for (const { name, input } of turn.calls) {
         steps.push({ kind: 'call', name, input });
-        const answer = answerCall(name, input, request.drawn);
+        const answer = answerCall(name, input, held);
         steps.push({ kind: 'result', name, accepted: answer.accepted, text: answer.text });
-        if (answer.drew) drawn = input;
+        if (answer.drew) {
+            drawn = input;
+            held = { call: input, diff: BoardDiff.empty.toJson() };
+        }
     }
-    return { mode: 'replay', model, messages: request.messages, steps, ...(drawn === undefined ? {} : { drawn }) };
+    steps.push({ kind: 'text', text: turn.reply });
+    const messages = [...request.messages, { role: 'assistant', content: [{ type: 'text', text: turn.reply }] }];
+    return { mode: 'replay', model, messages, steps, ...(drawn === undefined ? {} : { drawn }) };
 }
