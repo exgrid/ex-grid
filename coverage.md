@@ -6,7 +6,7 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 | Product | TS line | TS branch | .NET line | .NET branch |
 |---|---|---|---|---|
 | ExGrid | 94.1% | 85.2% | 88.1% | 76.5% |
-| ExSheet | 93.8% | 85.8% | 86.6% | 85.8% |
+| ExSheet | 93.7% | 85.6% | 86.7% | 85.7% |
 | ExPivot | 92.7% | 81.9% | 84.1% | 80.7% |
 | ExChart | 92.3% | 83.3% | 90.3% | 84.3% |
 | ExBoard | 93.6% | 76.4% | 67.1% | 60.6% |
@@ -22,8 +22,8 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 | `packages/mantine` | ExGrid | 83.5% | 73.7% | 97 |
 | `packages/mui` | ExGrid | 85.8% | 75.7% | 106 |
 | `packages/blazor` | ExGrid | 83.6% | 66.9% | 1541 |
-| `packages/sheet` | ExSheet | 89.4% | 78.5% | 4473 |
-| `packages/sheet-engine` | ExSheet | 96.6% | 89.7% | 9602 |
+| `packages/sheet` | ExSheet | 89.4% | 78.1% | 4768 |
+| `packages/sheet-engine` | ExSheet | 96.7% | 89.7% | 9694 |
 | `packages/sheet-xlsx` | ExSheet | 95.4% | 87.2% | 1396 |
 | `packages/sheet-react` | ExSheet | 92.3% | 84.7% | 221 |
 | `packages/sheet-mantine` | ExSheet | 81.2% | 75.8% | 171 |
@@ -54,19 +54,19 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 
 |||
 |:---|:---|
-| Generated on: | 12/23/2026 - 03:54:56 |
+| Generated on: | 12/23/2026 - 09:37:38 |
 | Parser: | MultiReport (44x Cobertura) |
 | Assemblies: | 16 |
-| Classes: | 1196 |
-| Files: | 526 |
-| **Line coverage:** | 86.6% (65428 of 75546) |
-| Covered lines: | 65428 |
-| Uncovered lines: | 10118 |
-| Coverable lines: | 75546 |
-| Total lines: | 113514 |
-| **Branch coverage:** | 82.1% (38752 of 47173) |
-| Covered branches: | 38752 |
-| Total branches: | 47173 |
+| Classes: | 1201 |
+| Files: | 529 |
+| **Line coverage:** | 86.6% (65567 of 75695) |
+| Covered lines: | 65567 |
+| Uncovered lines: | 10128 |
+| Coverable lines: | 75695 |
+| Total lines: | 114079 |
+| **Branch coverage:** | 82.1% (38845 of 47289) |
+| Covered branches: | 38845 |
+| Total branches: | 47289 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
 </details>
@@ -1097,7 +1097,7 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExSheet**|**60.3%**|**50.7%**|
+|**ExSheet**|**60.3%**|**50.4%**|
 |ExGrid.Components.ClosingCircuit|0%|0%|
 |ExGrid.Components.CrossedText|92%|72.2%|
 |ExGrid.Components.HeldCalls|80.4%|78.5%|
@@ -1114,7 +1114,7 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExSheet.Components.ExSheet.Saving|100%||
 |ExSheet.Components.ExSheetStylesheet|100%||
 |ExSheet.Components.ScriptBridge|76.6%|25%|
-|ExSheet.Components.ScriptToolbar|88.2%|76.4%|
+|ExSheet.Components.ScriptToolbar|88.3%|76.4%|
 |ExSheet.Components.ScriptToolbarHost|100%|50%|
 |ExSheet.Components.SheetRazorSlot|97.1%|87.6%|
 |ExSheet.Components.SheetRazorSlot.AddFace|100%||
@@ -1133,7 +1133,7 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExSheet.PointingRefusal|100%||
 |ExSheet.PointingScope|57.8%|12.5%|
 |ExSheet.PointingScope<TRow>|57.8%|12.5%|
-|ExSheet.SheetCommandIds|50%|39.5%|
+|ExSheet.SheetCommandIds|41.1%|35.4%|
 |ExSheet.SheetFindLabelIds|57.1%|50%|
 |ExSheet.SheetFormatCellsBorder|40%||
 |ExSheet.SheetFormatCellsChoice|100%||
@@ -1158,11 +1158,11 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExSheet.ToolbarRow|100%|50%|
 
 </details>
-<details><summary>ExSheet.Engine - 96.9%</summary>
+<details><summary>ExSheet.Engine - 96.8%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExSheet.Engine**|**96.9%**|**89.8%**|
+|**ExSheet.Engine**|**96.8%**|**89.8%**|
 |ExGrid.Cultures.ConventionsName|100%|75%|
 |ExGrid.Cultures.CulturesWithConventions|100%||
 |ExGrid.Cultures.HeldCulture|93.8%|92.8%|
@@ -1274,13 +1274,14 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExSheet.Engine.RangeEdgeLines|100%||
 |ExSheet.Engine.ReferenceCycle|100%||
 |ExSheet.Engine.RepeatedKeyException|100%|88.8%|
-|ExSheet.Engine.Sheet|98%|95%|
+|ExSheet.Engine.Sheet|97.9%|95%|
 |ExSheet.Engine.Sheet.Cell|100%|100%|
 |ExSheet.Engine.Sheet.CellFormatOutcome|100%||
 |ExSheet.Engine.Sheet.CellFormatsOutcome|100%||
 |ExSheet.Engine.Sheet.FillLevels|100%||
 |ExSheet.Engine.Sheet.FillPlan|100%||
 |ExSheet.Engine.Sheet.ReadState|100%||
+|ExSheet.Engine.Sheet.SortPlan|100%||
 |ExSheet.Engine.Sheet.StagedReader|100%|92.5%|
 |ExSheet.Engine.Sheet.StructuralOutcome|100%||
 |ExSheet.Engine.Sheet.TableState|100%||
@@ -1296,7 +1297,7 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExSheet.Engine.SheetDocumentColumnWidth|100%||
 |ExSheet.Engine.SheetDocumentException|100%||
 |ExSheet.Engine.SheetDocumentTable|100%|100%|
-|ExSheet.Engine.SheetEdit|97.5%|87.5%|
+|ExSheet.Engine.SheetEdit|97.7%|86.1%|
 |ExSheet.Engine.SheetEdit.CellFormatEdit|100%||
 |ExSheet.Engine.SheetEdit.CellFormatsEdit|100%||
 |ExSheet.Engine.SheetEdit.CellsEdit|100%|100%|
@@ -1310,6 +1311,7 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExSheet.Engine.SheetEdit.PlacedEdit|100%|100%|
 |ExSheet.Engine.SheetEdit.RefusedEdit|66.6%||
 |ExSheet.Engine.SheetEdit.RenameEdit|100%||
+|ExSheet.Engine.SheetEdit.SortEdit|100%|75%|
 |ExSheet.Engine.SheetEdit.StructureEdit|100%|100%|
 |ExSheet.Engine.SheetEdit.WorkbookEdit|78.9%||
 |ExSheet.Engine.SheetEdit.WorkbookEdit.Done|100%||
@@ -1317,6 +1319,9 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExSheet.Engine.SheetRefusedException|100%|50%|
 |ExSheet.Engine.SheetStep|100%|50%|
 |ExSheet.Engine.SheetWire|96.5%|86.5%|
+|ExSheet.Engine.SortLevel|100%||
+|ExSheet.Engine.SortOptions|66.6%||
+|ExSheet.Engine.SortOrder|92.5%|88.2%|
 |ExSheet.Engine.Value|91.4%|79.4%|
 |ExSheet.Engine.Workbook|97.3%|91.8%|
 |ExSheet.Engine.Workbook.SheetRename|100%||
