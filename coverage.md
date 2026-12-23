@@ -6,29 +6,29 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 | Product | TS line | TS branch | .NET line | .NET branch |
 |---|---|---|---|---|
 | ExGrid | 94.1% | 85.2% | 88.1% | 76.5% |
-| ExSheet | 93.7% | 85.6% | 86.7% | 85.7% |
+| ExSheet | 93.4% | 85.1% | 86.7% | 85.3% |
 | ExPivot | 92.7% | 81.9% | 84.1% | 80.7% |
 | ExChart | 92.3% | 83.3% | 90.3% | 84.3% |
 | ExBoard | 93.6% | 76.4% | 67.1% | 60.6% |
-| Data | 94.7% | 84.5% | 94.9% | 90.3% |
-| **Total** | **93.6%** | **84.2%** | **86.6%** | **82.1%** |
+| Data | 94.7% | 84.5% | 94.8% | 90.1% |
+| **Total** | **93.5%** | **84.1%** | **86.6%** | **82%** |
 
 <details><summary>TypeScript coverage per package</summary>
 
 | Package | Product | Line | Branch | Lines |
 |---|---|---|---|---|
-| `packages/core` | ExGrid | 95.2% | 86.8% | 16998 |
+| `packages/core` | ExGrid | 95.2% | 86.7% | 17107 |
 | `packages/react` | ExGrid | 88.8% | 83.6% | 198 |
 | `packages/mantine` | ExGrid | 83.5% | 73.7% | 97 |
 | `packages/mui` | ExGrid | 85.8% | 75.7% | 106 |
-| `packages/blazor` | ExGrid | 83.6% | 66.9% | 1541 |
-| `packages/sheet` | ExSheet | 89.4% | 78.1% | 4768 |
-| `packages/sheet-engine` | ExSheet | 96.7% | 89.7% | 9694 |
-| `packages/sheet-xlsx` | ExSheet | 95.4% | 87.2% | 1396 |
-| `packages/sheet-react` | ExSheet | 92.3% | 84.7% | 221 |
-| `packages/sheet-mantine` | ExSheet | 81.2% | 75.8% | 171 |
-| `packages/sheet-mui` | ExSheet | 83.6% | 74.1% | 184 |
-| `packages/sheet-blazor` | ExSheet | 85% | 63.8% | 682 |
+| `packages/blazor` | ExGrid | 83.5% | 66.9% | 1542 |
+| `packages/sheet` | ExSheet | 89.3% | 77.4% | 5172 |
+| `packages/sheet-engine` | ExSheet | 96.7% | 89.6% | 9966 |
+| `packages/sheet-xlsx` | ExSheet | 94.8% | 86.6% | 1469 |
+| `packages/sheet-react` | ExSheet | 90.6% | 84.7% | 225 |
+| `packages/sheet-mantine` | ExSheet | 80.8% | 75.4% | 172 |
+| `packages/sheet-mui` | ExSheet | 83.6% | 73.8% | 184 |
+| `packages/sheet-blazor` | ExSheet | 81.8% | 60.2% | 709 |
 | `packages/pivot` | ExPivot | 94.4% | 82% | 3558 |
 | `packages/pivot-engine` | ExPivot | 93.8% | 84% | 7026 |
 | `packages/pivot-xlsx` | ExPivot | 96.6% | 88% | 302 |
@@ -45,7 +45,7 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 | `packages/board-react` | ExBoard | 92.5% | 74.2% | 40 |
 | `packages/board-blazor` | ExBoard | 92.3% | 66.1% | 299 |
 | `packages/data` | Data | 96.5% | 87.5% | 4016 |
-| `packages/data-xlsx` | Data | 91.9% | 79.7% | 2621 |
+| `packages/data-xlsx` | Data | 92% | 80.1% | 2758 |
 
 </details>
 
@@ -54,19 +54,19 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 
 |||
 |:---|:---|
-| Generated on: | 12/23/2026 - 09:37:38 |
+| Generated on: | 12/23/2026 - 10:58:53 |
 | Parser: | MultiReport (44x Cobertura) |
 | Assemblies: | 16 |
-| Classes: | 1201 |
-| Files: | 529 |
-| **Line coverage:** | 86.6% (65567 of 75695) |
-| Covered lines: | 65567 |
-| Uncovered lines: | 10128 |
-| Coverable lines: | 75695 |
-| Total lines: | 114079 |
-| **Branch coverage:** | 82.1% (38845 of 47289) |
-| Covered branches: | 38845 |
-| Total branches: | 47289 |
+| Classes: | 1219 |
+| Files: | 533 |
+| **Line coverage:** | 86.6% (66313 of 76544) |
+| Covered lines: | 66313 |
+| Uncovered lines: | 10231 |
+| Coverable lines: | 76544 |
+| Total lines: | 115517 |
+| **Branch coverage:** | 82% (39429 of 48049) |
+| Covered branches: | 39429 |
+| Total branches: | 48049 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
 </details>
@@ -765,6 +765,7 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
 |**ExGrid.Data.Xlsx**|**92.2%**|**85.4%**|
+|ExGrid.Data.Xlsx.AutoFilterRead|96.5%|90.4%|
 |ExGrid.Data.Xlsx.CountedPart|65%|100%|
 |ExGrid.Data.Xlsx.ForwardBuffer|72%|50%|
 |ExGrid.Data.Xlsx.OleFile|84.2%|71.4%|
@@ -776,7 +777,10 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExGrid.Data.Xlsx.Sniff|77.3%|62.9%|
 |ExGrid.Data.Xlsx.StylesReader|92.5%|81.5%|
 |ExGrid.Data.Xlsx.StylesWriter|94.2%|94.2%|
+|ExGrid.Data.Xlsx.WholeElement|100%||
 |ExGrid.Data.Xlsx.XlsxAlignment|100%||
+|ExGrid.Data.Xlsx.XlsxAutoFilter|100%||
+|ExGrid.Data.Xlsx.XlsxAutoFilterRead|100%||
 |ExGrid.Data.Xlsx.XlsxBorder|100%||
 |ExGrid.Data.Xlsx.XlsxBorderEdge|100%||
 |ExGrid.Data.Xlsx.XlsxCell|100%||
@@ -784,10 +788,13 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExGrid.Data.Xlsx.XlsxCellReference|98%|97%|
 |ExGrid.Data.Xlsx.XlsxColor|80%||
 |ExGrid.Data.Xlsx.XlsxColumn|100%||
+|ExGrid.Data.Xlsx.XlsxCustomFilter|100%||
+|ExGrid.Data.Xlsx.XlsxCustomFilters|100%||
 |ExGrid.Data.Xlsx.XlsxDefinedName|100%||
 |ExGrid.Data.Xlsx.XlsxElement|93.3%||
 |ExGrid.Data.Xlsx.XlsxException|100%|100%|
 |ExGrid.Data.Xlsx.XlsxFill|100%||
+|ExGrid.Data.Xlsx.XlsxFilterColumn|100%||
 |ExGrid.Data.Xlsx.XlsxFont|100%||
 |ExGrid.Data.Xlsx.XlsxFormula|100%||
 |ExGrid.Data.Xlsx.XlsxFrozenPanes|100%||
@@ -800,14 +807,15 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExGrid.Data.Xlsx.XlsxRowRun|100%||
 |ExGrid.Data.Xlsx.XlsxSharedStrings|81.8%||
 |ExGrid.Data.Xlsx.XlsxSheetInfo|100%||
-|ExGrid.Data.Xlsx.XlsxSheetReader|93%|81.6%|
-|ExGrid.Data.Xlsx.XlsxSheetWriter|96.6%|91.3%|
+|ExGrid.Data.Xlsx.XlsxSheetReader|93.3%|82.2%|
+|ExGrid.Data.Xlsx.XlsxSheetWriter|94.5%|88.6%|
 |ExGrid.Data.Xlsx.XlsxStyles|100%||
 |ExGrid.Data.Xlsx.XlsxTable|100%|100%|
 |ExGrid.Data.Xlsx.XlsxTheme|96.8%|90.5%|
+|ExGrid.Data.Xlsx.XlsxValueFilter|100%||
 |ExGrid.Data.Xlsx.XlsxWorksheet|40%||
 |ExGrid.Data.Xlsx.XlsxWriteOptions|100%||
-|ExGrid.Data.Xlsx.XlsxWriter|98.4%|90.5%|
+|ExGrid.Data.Xlsx.XlsxWriter|97.6%|90.2%|
 |ExGrid.Data.Xlsx.XString|100%|98.4%|
 
 </details>
@@ -1093,11 +1101,11 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExPivot.MudBlazor.PivotSlotMarkup|0%||
 
 </details>
-<details><summary>ExSheet - 60.3%</summary>
+<details><summary>ExSheet - 59.7%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExSheet**|**60.3%**|**50.4%**|
+|**ExSheet**|**59.7%**|**49.4%**|
 |ExGrid.Components.ClosingCircuit|0%|0%|
 |ExGrid.Components.CrossedText|92%|72.2%|
 |ExGrid.Components.HeldCalls|80.4%|78.5%|
@@ -1108,13 +1116,13 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExGrid.Components.ScriptJson|23.3%|29.1%|
 |ExGrid.Components.ScriptMetricsJson|31.6%|28.9%|
 |ExGrid.Components.ScriptMetricsJson.Written|0%||
-|ExSheet.Components.ExSheet|84.1%|78.4%|
+|ExSheet.Components.ExSheet|81.7%|74%|
 |ExSheet.Components.ExSheet.Opening|100%||
 |ExSheet.Components.ExSheet.Press|100%||
 |ExSheet.Components.ExSheet.Saving|100%||
 |ExSheet.Components.ExSheetStylesheet|100%||
 |ExSheet.Components.ScriptBridge|76.6%|25%|
-|ExSheet.Components.ScriptToolbar|88.3%|76.4%|
+|ExSheet.Components.ScriptToolbar|88.4%|76.4%|
 |ExSheet.Components.ScriptToolbarHost|100%|50%|
 |ExSheet.Components.SheetRazorSlot|97.1%|87.6%|
 |ExSheet.Components.SheetRazorSlot.AddFace|100%||
@@ -1162,7 +1170,7 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExSheet.Engine**|**96.8%**|**89.8%**|
+|**ExSheet.Engine**|**96.8%**|**89.5%**|
 |ExGrid.Cultures.ConventionsName|100%|75%|
 |ExGrid.Cultures.CulturesWithConventions|100%||
 |ExGrid.Cultures.HeldCulture|93.8%|92.8%|
@@ -1172,6 +1180,13 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExGrid.Cultures.HeldNumberConventions|100%||
 |ExSheet.Engine.ArgumentHint|100%||
 |ExSheet.Engine.ArgumentValue|100%||
+|ExSheet.Engine.AutoFilterCell|100%||
+|ExSheet.Engine.AutoFilterChoices|33.3%|0%|
+|ExSheet.Engine.AutoFilterCondition|100%||
+|ExSheet.Engine.AutoFilterConditions|91.1%|85.5%|
+|ExSheet.Engine.AutoFilterCriterion|50%|0%|
+|ExSheet.Engine.AutoFilterState|66.6%|100%|
+|ExSheet.Engine.AutoFilterValueList|100%|75%|
 |ExSheet.Engine.AxisFormat|100%|100%|
 |ExSheet.Engine.BorderChange|100%|100%|
 |ExSheet.Engine.BorderLine|100%|100%|
@@ -1218,7 +1233,7 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExSheet.Engine.Formulas.FormulaText|100%|98.1%|
 |ExSheet.Engine.Formulas.FunctionCall|100%|100%|
 |ExSheet.Engine.Formulas.FunctionDefinition|100%||
-|ExSheet.Engine.Formulas.FunctionLibrary|95.9%|86.7%|
+|ExSheet.Engine.Formulas.FunctionLibrary|95.9%|86.8%|
 |ExSheet.Engine.Formulas.FunctionLibrary.CriteriaRange|79.1%|43.7%|
 |ExSheet.Engine.Formulas.FunctionLibrary.Criterion|96.7%|77.9%|
 |ExSheet.Engine.Formulas.FunctionLibrary.DoubleDouble|100%||
@@ -1258,7 +1273,7 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExSheet.Engine.Formulas.UnboundNameWalk|85.3%|91.6%|
 |ExSheet.Engine.Formulas.ValueArray|100%|85%|
 |ExSheet.Engine.Formulas.Wide|100%||
-|ExSheet.Engine.Formulas.Wildcard|96.7%|83.3%|
+|ExSheet.Engine.Formulas.Wildcard|100%|90%|
 |ExSheet.Engine.FormulaSyntaxException|100%||
 |ExSheet.Engine.HiddenPositions|76.4%|73.4%|
 |ExSheet.Engine.HiddenRun|100%||
@@ -1286,12 +1301,13 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExSheet.Engine.Sheet.StructuralOutcome|100%||
 |ExSheet.Engine.Sheet.TableState|100%||
 |ExSheet.Engine.Sheet.TrendDigits|91.3%|75%|
+|ExSheet.Engine.SheetAutoFilter|97.6%|83.7%|
 |ExSheet.Engine.SheetBlock|93.3%|50%|
 |ExSheet.Engine.SheetCell|100%||
 |ExSheet.Engine.SheetChange|100%|95.8%|
 |ExSheet.Engine.SheetColumnWidth|100%||
 |ExSheet.Engine.SheetCopy|91.6%||
-|ExSheet.Engine.SheetDocument|99.8%|93.2%|
+|ExSheet.Engine.SheetDocument|98.7%|88.8%|
 |ExSheet.Engine.SheetDocumentAxisFormat|100%||
 |ExSheet.Engine.SheetDocumentCell|100%||
 |ExSheet.Engine.SheetDocumentColumnWidth|100%||
@@ -1323,7 +1339,7 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExSheet.Engine.SortOptions|66.6%||
 |ExSheet.Engine.SortOrder|92.5%|88.2%|
 |ExSheet.Engine.Value|91.4%|79.4%|
-|ExSheet.Engine.Workbook|97.3%|91.8%|
+|ExSheet.Engine.Workbook|96.9%|90.3%|
 |ExSheet.Engine.Workbook.SheetRename|100%||
 |ExSheet.Engine.WorkbookChange|100%|100%|
 |ExSheet.Engine.WorkbookDocument|95.9%|86.5%|
@@ -1334,7 +1350,7 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExSheet.MudBlazor**|**1.7%**|**5.2%**|
+|**ExSheet.MudBlazor**|**1.7%**|**5.1%**|
 |ExSheet.MudBlazor.MudExSheetStylesheet|100%||
 |ExSheet.MudBlazor.MudScriptFormatCells|0%|0%|
 |ExSheet.MudBlazor.MudScriptToolbarItem|0%|0%|
@@ -1342,11 +1358,13 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExSheet.MudBlazor.MudToolbarIcons|0%|0%|
 
 </details>
-<details><summary>ExSheet.Xlsx - 96.4%</summary>
+<details><summary>ExSheet.Xlsx - 95.7%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExSheet.Xlsx**|**96.4%**|**87.9%**|
+|**ExSheet.Xlsx**|**95.7%**|**86.7%**|
+|ExSheet.Xlsx.AutoFilterFile|92.1%|73%|
+|ExSheet.Xlsx.AutoFilterFile.FileAutoFilter|100%||
 |ExSheet.Xlsx.ColumnWidthUnit|100%|100%|
 |ExSheet.Xlsx.DateFormats|92.4%|90.3%|
 |ExSheet.Xlsx.FormatParts|100%|100%|
@@ -1355,7 +1373,7 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExSheet.Xlsx.OpenReport|100%|100%|
 |ExSheet.Xlsx.ReadFormat|100%||
 |ExSheet.Xlsx.SavePacer|100%|100%|
-|ExSheet.Xlsx.SheetElements|92.4%|64.7%|
+|ExSheet.Xlsx.SheetElements|91.3%|64.7%|
 |ExSheet.Xlsx.SheetFormatPlan|99.1%|97.6%|
 |ExSheet.Xlsx.SheetFormatPlan.Crossing|100%||
 |ExSheet.Xlsx.SheetFormatPlan.RowRun|100%||
@@ -1372,8 +1390,8 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 |ExSheet.Xlsx.XlsxSaveException|100%|100%|
 |ExSheet.Xlsx.XlsxSaveOptions|100%||
 |ExSheet.Xlsx.XlsxSaveProgress|100%||
-|ExSheet.Xlsx.XlsxWorkbookReader|96.3%|89.5%|
-|ExSheet.Xlsx.XlsxWorkbookReader.Mapping|96.8%|89.5%|
+|ExSheet.Xlsx.XlsxWorkbookReader|94.6%|87.4%|
+|ExSheet.Xlsx.XlsxWorkbookReader.Mapping|95.1%|87.4%|
 |ExSheet.Xlsx.XlsxWorkbookReader.Mapping.ColumnLevels|100%||
 |ExSheet.Xlsx.XlsxWorkbookReader.Mapping.FileHidden|100%||
 |ExSheet.Xlsx.XlsxWorkbookReader.Mapping.SharedMaster|100%||
