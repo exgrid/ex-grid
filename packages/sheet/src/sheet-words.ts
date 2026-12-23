@@ -46,15 +46,22 @@ export type SheetTabCommand = 'rename' | 'delete' | 'moveLeft' | 'moveRight' | '
 
 /** One of ExSheet's own Context Menu commands (ADR-0036). */
 export type SheetContextCommand = 'insertRows' | 'deleteRows' | 'insertColumns' | 'deleteColumns' | 'hideRows' | 'unhideRows' | 'hideColumns'
-    | 'unhideColumns' | 'formatCells';
+    | 'unhideColumns' | 'sortAscending' | 'sortDescending' | 'customSort' | 'formatCells';
 
 /** A command of the Sheet Toolbar's default row (ADR-0100), in Excel's Home tab order. */
 export type SheetToolbarCommand =
     | 'bold' | 'italic' | 'underline' | 'strikethrough' | 'fontColour' | 'fill' | 'borders' | 'alignLeft' | 'alignCenter'
-    | 'alignRight' | 'numberFormat' | 'percent' | 'comma' | 'formatCells' | 'freezePanes';
+    | 'alignRight' | 'numberFormat' | 'percent' | 'comma' | 'formatCells' | 'freezePanes' | 'sort';
 
 /** A choice of the Freeze Panes menu (ADR-0730 section 4), Excel's: Freeze Panes stands as Unfreeze Panes where a pane is frozen. */
 export type SheetFreezeChoice = 'freezePanes' | 'unfreezePanes' | 'freezeTopRow' | 'freezeFirstColumn';
+
+/** A choice of the Sort menu (ADR-0732 section 5), Excel's Home tab's Sort & Filter less its filter. */
+export type SheetSortChoice = 'ascending' | 'descending' | 'custom';
+
+/** A word of the Sort dialog (ADR-0732 section 5), as Excel's Sort dialog names its parts. */
+export type SheetSortDialogWord = 'title' | 'addLevel' | 'deleteLevel' | 'copyLevel' | 'moveUp' | 'moveDown' | 'header' | 'caseSensitive'
+    | 'sortBy' | 'thenBy' | 'column' | 'order' | 'textAscending' | 'textDescending' | 'numberAscending' | 'numberDescending' | 'ok' | 'cancel';
 
 /** A preset of the Sheet Toolbar's Borders list (ADR-0100), in Excel's order. */
 export type SheetToolbarBorder = 'bottom' | 'top' | 'left' | 'right' | 'none' | 'all' | 'outside' | 'thickOutside';
@@ -70,6 +77,9 @@ export type SheetWordId =
     | 'openingNothingToCancel' | 'editDiscardedByOpening' | 'formatKeyWhileEditing'
     | 'structureKeyWhileEditing.insert' | 'structureKeyWhileEditing.delete' | 'hidingWhileEditing' | 'hideEveryRow' | 'hideEveryColumn'
     | 'goToHiddenRow' | 'goToHiddenColumn'
+    | `sort.${SheetSortChoice}` | 'sortWhileEditing' | 'sortMultipleSelections' | 'sortNothing' | 'sortCutsArray' | 'sortProtected' | 'sortWarning.title'
+    | 'sortWarning.said' | 'sortWarning.expand' | 'sortWarning.continue' | `sortDialog.${SheetSortDialogWord}` | 'sortDialog.columnName'
+    | 'sortDialog.sameColumnTwice'
     | 'structureKeyNeedsWholeRowsOrColumns.insert' | 'structureKeyNeedsWholeRowsOrColumns.delete'
     | 'toolbarName' | 'toolbarWhileEditing' | 'toolbar.row.home' | 'toolbar.withShortcut' | `toolbar.item.${SheetToolbarCommand}` | 'toolbar.more' | 'toolbar.automatic' | 'toolbar.noFill'
     | `toolbar.border.${SheetToolbarBorder}` | 'toolbar.moreNumberFormats' | `freeze.${SheetFreezeChoice}` | 'nothingToFreeze' | 'panesFixed' | 'sheetTabsName' | 'editSheetGone'
@@ -349,6 +359,56 @@ export class SheetWords {
     /** The Number Format list's last choice, which opens Format Cells: Excel's More Number Formats…. */
     get toolbarMoreNumberFormats(): string {
         return this.word('toolbar.moreNumberFormats');
+    }
+
+    /** A choice of the Sort menu and the Context Menu (ADR-0732 section 5): `Sort A to Z`. */
+    sortChoice(choice: SheetSortChoice): string {
+        return this.word(`sort.${choice}`);
+    }
+
+    /** A sort refused while a cell is being edited (ADR-0732 section 4). */
+    get sortWhileEditing(): string {
+        return this.word('sortWhileEditing');
+    }
+
+    /** A sort refused over a Selection of several ranges, in Excel's words (ADR-0732 section 4). */
+    get sortMultipleSelections(): string {
+        return this.word('sortMultipleSelections');
+    }
+
+    /** A sort from a cell with nothing round it, or of a range that holds nothing (ADR-0732 section 4). */
+    get sortNothing(): string {
+        return this.word('sortNothing');
+    }
+
+    /** A sort refused over a cell of a Spill Range, in Excel's words (ADR-0732 section 4). */
+    get sortCutsArray(): string {
+        return this.word('sortCutsArray');
+    }
+
+    /** A sort refused because `sheet` is protected (ADR-0732 section 4, ADR-0650). */
+    sortProtected(sheet: string): string {
+        return this.#say('sortProtected', sheet);
+    }
+
+    /** The Sort Warning's title, its sentence, and its two choices (ADR-0732 section 3). */
+    sortWarning(part: 'title' | 'said' | 'expand' | 'continue'): string {
+        return this.word(`sortWarning.${part}`);
+    }
+
+    /** A word of the Sort dialog (ADR-0732 section 5): `Add Level`. */
+    sortDialog(word: SheetSortDialogWord): string {
+        return this.word(`sortDialog.${word}`);
+    }
+
+    /** A column the Sort dialog names by its letters, where the data has no headers: `Column B`. */
+    sortColumnName(letters: string): string {
+        return this.#say('sortDialog.columnName', letters);
+    }
+
+    /** OK refused in the Sort dialog where two levels sort by one column, in Excel's words. */
+    sortSameColumnTwice(column: string): string {
+        return this.#say('sortDialog.sameColumnTwice', column);
     }
 
     /** A choice of the Freeze Panes menu (ADR-0730 section 4): `Freeze Top Row`. */

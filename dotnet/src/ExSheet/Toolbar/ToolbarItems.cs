@@ -91,6 +91,14 @@ public sealed class FormatCellsItem : ToolbarItemBase;
 /// </summary>
 public sealed class FreezePanesItem : ToolbarItemBase;
 
+/// <summary>
+/// Sort (ADR-0732 section 5): Excel's Home tab's Sort &amp; Filter less its filter, KeyTip S, holding Sort A to Z, Sort Z
+/// to A and Custom Sort…, which opens the Sort dialog. They sort the Selection's range, or the current region round one
+/// cell, asking first where data stands beside it, as Excel does. It is not in <see cref="DefaultToolbarRow"/>; a
+/// Consumer places it.
+/// </summary>
+public sealed class SortItem : ToolbarItemBase;
+
 /// <summary>A gap between groups of Toolbar Items. It is never a tab stop and does nothing.</summary>
 public sealed class ToolbarSeparator : ToolbarItemBase;
 

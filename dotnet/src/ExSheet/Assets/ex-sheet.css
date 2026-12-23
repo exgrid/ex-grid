@@ -348,6 +348,53 @@
 .ex-popover .ex-format-cells-edge[aria-pressed="true"] { font-weight: 600; }
 .ex-format-cells-preview { border: 1px solid GrayText; }
 
+/* The Sort dialog under the built-in Chrome (ADR-0732 section 5), in the grid's popover frame as
+   Format Cells is: Excel's bar of level buttons and the header checkbox, a row per level, the case
+   option, and why OK was refused. Its classes are implementation detail (ADR-0029); no length here is
+   one the grid computes with. */
+.ex-sheet-sort {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 34em;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+.ex-sheet-sort-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+.ex-sheet-sort-bar .ex-sheet-sort-check { margin-left: auto; }
+.ex-sheet-sort-levels {
+    display: flex;
+    flex-direction: column;
+    min-height: 6em;
+    max-height: 14em;
+    overflow-y: auto;
+    border: 1px solid GrayText;
+}
+.ex-sheet-sort-level {
+    display: grid;
+    grid-template-columns: 9em minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    padding: 3px 6px;
+}
+.ex-sheet-sort-level[aria-current="true"] { background: color-mix(in srgb, var(--ex-focus-color, Highlight) 18%, transparent); }
+.ex-sheet-sort-level select { font: inherit; min-width: 0; }
+.ex-sheet-sort-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.ex-sheet-sort-refusal:not(:empty) {
+    display: block;
+    font-size: 0.85em;
+    color: var(--ex-state-error-color, #b3261e);
+}
+
 /* The Sheet Toolbar under the built-in Chrome (ADR-0100). It frames the Paper, as the Formula Bar
    does, so it follows the colour scheme through the grid's Visual Tokens. Its height and each Toolbar
    Row's are written inline from C# (ADR-0028); nothing here sets a length the Sheet computes with,

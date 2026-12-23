@@ -29,7 +29,7 @@ import { Area, type Reference } from './formulas/reference';
 import { StructuralEdit } from './formulas/structural-edit';
 import { textEqualityKey } from './formulas/text-order';
 import { ValueArray } from './formulas/value-array';
-import { defined, unreachable } from './must';
+import { defined, elementAt, unreachable } from './must';
 import { abbreviatedMonthNamesOf, NumberFormat } from './number-format';
 import { generalFitted, generalLimit, isGeneralScientific } from './number-text';
 import { SheetCell, SheetCellMap, SheetCellSet } from './sheet-cell';
@@ -38,6 +38,7 @@ import { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, S
 import type { SheetEdit } from './sheet-edit';
 import { HiddenPositions } from './hidden-positions';
 import type { SheetDocument } from './sheet-document';
+import { sortOrder, type SortLevel, type SortOptions } from './sort-order';
 import { Value, type ErrorValue, type ValueKind } from './value';
 import type { SheetRename, Workbook } from './workbook';
 
@@ -237,6 +238,12 @@ export interface FillLevels {
 }
 
 /** What a fill writes, or why it is refused, and then nothing. @internal */
+/** What a sort writes, or why it is refused (ADR-0732). @internal */
+export interface SortPlan {
+    readonly refusal: SheetRefusal | undefined;
+    readonly states: readonly AddressedState[];
+}
+
 export interface FillPlan {
     readonly refusal: SheetRefusal | undefined;
     readonly states: readonly AddressedState[];
@@ -1329,6 +1336,11 @@ export class Sheet {
     /** The refusal of a change to a format, a width, or the rows and columns of this Protected Sheet (ADR-0650). @internal */
     protectedRefusal(): SheetRefusal {
         return new SheetRefusal('sheetProtected', `Nothing was changed: ${this.#name} is protected, so its formats, its column widths and its rows and columns stay as they are.`);
+    }
+
+    /** Why a Protected Sheet refuses a sort, which Excel's refuses on a protected sheet unless it allows sorting (ADR-0732). @internal */
+    sortProtectedRefusal(): SheetRefusal {
+        return new SheetRefusal('sheetProtected', `Nothing was changed: ${this.#name} is protected, so its rows are not sorted.`);
     }
 
     /** Clears every Entry inside `ranges`, formats left as they are, as Excel's Delete leaves them (ADR-0054, ADR-0650). @internal */
@@ -2931,6 +2943,59 @@ export class Sheet {
             }
         }
         return undefined;
+    }
+
+    // ---- Sorting (Sheet.Sort.cs) ----
+
+    /**
+     * What a sort writes (ADR-0732), or why it is refused. The rows sorted are the range's below its header, down to its
+     * last row holding something, less the rows the Sheet hides, which keep their places; each row's cells, from the
+     * range's first column holding something to its last, move as a paste moves them. @internal
+     */
+    planSort(range: CellRange, levels: readonly SortLevel[], options: SortOptions): SortPlan {
+        const area = new Area(range.first.row, range.first.column, range.last.row, range.last.column);
+        let lastRow = -1;
+        let firstColumn = Number.MAX_SAFE_INTEGER;
+        let lastColumn = -1;
+        let spilled: CellAddress | undefined;
+        for (const address of this.cellsIn(area)) {
+            const cell = defined(this.#cells.get(address.key), 'a held cell');
+            const array = cell.array;
+            const spills = cell.spilledFrom !== undefined || (array !== undefined && !cell.spillBlocked && (array.rows > 1 || array.columns > 1));
+            if (spills && (spilled === undefined || address.compareTo(spilled) < 0)) spilled = address;
+            lastRow = Math.max(lastRow, address.row);
+            firstColumn = Math.min(firstColumn, address.column);
+            lastColumn = Math.max(lastColumn, address.column);
+        }
+        if (spilled !== undefined) {
+            return { refusal: new SheetRefusal('sortCutsArray', `${spilled.toString()} is part of a Spill Range; you can't change part of an array.`), states: [] };
+        }
+        const top = range.first.row + (options.header === true ? 1 : 0);
+        const rows: number[] = [];
+        for (let row = top; row <= lastRow; row++) if (!this.#hiddenRows.has(row)) rows.push(row);
+        if (rows.length === 0) {
+            return { refusal: new SheetRefusal('sortRangeEmpty', `${range.toString()} holds nothing to sort.`), states: [] };
+        }
+        const keys = levels.map(level => ({ values: rows.map(row => this.getValue(new CellAddress(row, level.column))), descending: level.descending }));
+        for (const [i, { values }] of keys.entries()) {
+            const at = values.findIndex(value => value?.isError === true && value.error === '#GETTING_DATA');
+            if (at >= 0) {
+                const waiting = new CellAddress(elementAt(rows, at), elementAt(levels, i).column);
+                return { refusal: new SheetRefusal('waitingForData', `${waiting.toString()} is waiting for a Linked Table's data (#GETTING_DATA), so where its row goes is not known.`), states: [] };
+            }
+        }
+        const order = sortOrder(keys, rows.length, options.caseSensitive === true);
+        const states: AddressedState[] = [];
+        order.forEach((from, i) => {
+            const source = elementAt(rows, from);
+            const target = elementAt(rows, i);
+            if (source === target) return;
+            const cells: CellState[] = [];
+            for (let column = firstColumn; column <= lastColumn; column++) cells.push(this.#carriedState(new CellAddress(source, column)));
+            const block = new SheetBlock(new CellRange(new CellAddress(source, firstColumn), new CellAddress(source, lastColumn)), cells);
+            states.push(...Sheet.place(block, new CellAddress(target, firstColumn)));
+        });
+        return { refusal: undefined, states };
     }
 
     // ---- The fill (Sheet.Fill.cs) ----

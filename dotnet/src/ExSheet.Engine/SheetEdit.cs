@@ -390,6 +390,51 @@ public abstract class SheetEdit
         return Wired(new FillEdit(source, target, direction, copyOnly: true), json => WriteFill(json, "fillCopy", source, target, direction));
     }
 
+    /// <summary>
+    /// Excel's Sort (ADR-0732): the rows of <paramref name="range"/> reordered by <paramref name="levels"/>, the first
+    /// deciding first, equal rows keeping their order, as one step. Each row's cells move together as a paste moves
+    /// them, a Formula's relative References following its row; the rows the Sheet hides keep their places, and so
+    /// does the first row where <see cref="SortOptions.Header"/>. Ascending, numbers, text in Excel's collation,
+    /// <c>FALSE</c>, <c>TRUE</c>, then Error Values, all equal; descending reverses that; a blank cell is last either
+    /// way. Refused on a Protected Sheet (<see cref="SheetRefusalReason.SheetProtected"/>), over a cell of a Spill
+    /// Range (<see cref="SheetRefusalReason.SortCutsArray"/>), over a range that holds nothing below its header
+    /// (<see cref="SheetRefusalReason.SortRangeEmpty"/>), and keyed on a <c>#GETTING_DATA</c>
+    /// (<see cref="SheetRefusalReason.WaitingForData"/>).
+    /// </summary>
+    /// <exception cref="ArgumentException">There is no level, or a level's column lies outside the range or appears twice.</exception>
+    public static SheetEdit Sort(CellRange range, IReadOnlyList<SortLevel> levels, SortOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(levels);
+        if (levels.Count == 0) throw new ArgumentException("A sort has at least one level.", nameof(levels));
+        HashSet<int> seen = [];
+        foreach (var level in levels)
+        {
+            ArgumentNullException.ThrowIfNull(level, nameof(levels));
+            if (level.Column < range.First.Column || level.Column > range.Last.Column)
+                throw new ArgumentException($"Column {level.Column} is not a column of {range}.", nameof(levels));
+            if (!seen.Add(level.Column)) throw new ArgumentException($"Column {level.Column} is sorted by twice.", nameof(levels));
+        }
+        var taken = options ?? new SortOptions();
+        SortLevel[] list = [.. levels];
+        return Wired(new SortEdit(range, list, taken), json =>
+        {
+            json.WriteStartObject("sort");
+            json.WriteString("range", range.ToString());
+            json.WriteStartArray("levels");
+            foreach (var level in list)
+            {
+                json.WriteStartObject();
+                json.WriteString("column", CellAddress.ColumnName(level.Column));
+                json.WriteBoolean("descending", level.Descending);
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+            if (taken.Header) json.WriteBoolean("header", true);
+            if (taken.CaseSensitive) json.WriteBoolean("caseSensitive", true);
+            json.WriteEndObject();
+        });
+    }
+
     private static void WriteFill(Utf8JsonWriter json, string name, CellRange source, CellRange target, FillDirection direction)
     {
         json.WriteStartObject(name);
@@ -579,6 +624,25 @@ public abstract class SheetEdit
         {
             var placed = sheet.Settle(states());
             return new CellsEdit(placed.Select(p => p.Address), s => s.Restore(placed)).Apply(sheet);
+        }
+    }
+
+    /// <summary>A sort, planned against the Sheet as it stands when it is checked or done (ADR-0732).</summary>
+    internal sealed class SortEdit(CellRange range, IReadOnlyList<SortLevel> levels, SortOptions options) : SheetEdit
+    {
+        internal override SheetRefusal? Check(Sheet sheet) => sheet.PlanSort(range, levels, options).Refusal;
+
+        // A Protected Sheet refuses sorting whatever the range, as Excel's does unless the sheet allows it (ADR-0732).
+        internal override SheetRefusal? CheckProtected(Sheet sheet) => sheet.SortProtectedRefusal();
+
+        internal override IReadOnlyList<CellRange> Ranges => [range];
+
+        internal override SheetStep Apply(Sheet sheet)
+        {
+            var plan = sheet.PlanSort(range, levels, options);
+            if (plan.Refusal is not null) throw new SheetRefusedException(plan.Refusal);
+            var settled = sheet.Settle(plan.States);
+            return new CellsEdit(settled.Select(s => s.Address), s => s.Restore(settled)).Apply(sheet);
         }
     }
 

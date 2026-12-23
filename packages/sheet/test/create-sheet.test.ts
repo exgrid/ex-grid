@@ -2255,8 +2255,8 @@ describe('the Sheet\'s Context Menu commands (ADR-0036)', () => {
         press(element, 1, 0);
         secondary(element, 1, 0);
         await vi.waitFor(() => { expect(menuItems(element).length).toBeGreaterThan(0); });
-        expect(menuItems(element).map(item => item.textContent).slice(-5))
-            .toEqual(['Insert rows above', 'Delete rows', 'Insert columns to the left', 'Delete columns', 'Format Cells…']);
+        expect(menuItems(element).map(item => item.textContent).slice(-8))
+            .toEqual(['Insert rows above', 'Delete rows', 'Insert columns to the left', 'Delete columns', 'Sort A to Z', 'Sort Z to A', 'Custom Sort…', 'Format Cells…']);
 
         menuItem(element, 'Insert rows above').click();
         await vi.waitFor(() => { expect(textAt(element, 2, 0)).toBe('two'); });

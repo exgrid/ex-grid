@@ -910,6 +910,12 @@ internal sealed class Run(CultureInfo culture)
                 var direction = SheetCases.Enum<FillDirection>(argument["direction"]!);
                 return name == "fill" ? SheetEdit.Fill(source, target, direction) : SheetEdit.FillCopy(source, target, direction);
             }
+            case "sort":
+                return SheetEdit.Sort(CellRange.Parse((string)argument["range"]!),
+                    [.. argument["levels"]!.AsArray().Select(level => new SortLevel(
+                        CellAddress.TryParseColumn((string?)level!["column"], out var column) ? column : throw new InvalidDataException($"'{level["column"]}' is no column."),
+                        (bool)level["descending"]!))],
+                    new SortOptions { Header = argument["header"] is { } header && (bool)header, CaseSensitive = argument["caseSensitive"] is { } caseSensitive && (bool)caseSensitive });
             case "paste":
             {
                 var block = argument["block"] is { } written ? Block(written)

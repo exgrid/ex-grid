@@ -1,0 +1,561 @@
+{
+  "kind": "sheet",
+  "culture": "en-US",
+  "about": "Excel's Sort command on a Sheet (ADR-0732, SH-94 and SH-95): the rows of a range reordered by its Sort Levels as one step, each row's cells moving together as a paste moves them, a Formula's relative References following its row; the order Excel documents for the command (numbers, text in Excel's collation, FALSE, TRUE, then Error Values, all equal, a blank last in either order), case sensitivity, a header row that stays, the rows the Sheet hides keeping their places, and what is refused. The order is Microsoft's documented order for the Sort command; it differs from the SORT function's (ADR-0125) only in taking every Error Value as equal.",
+  "cases": [
+    {
+      "name": "ADR-0732 (SH-94): A to Z under a header moves each row whole, its Formula following its row, and the undo puts it back",
+      "steps": [
+        {
+          "enter": {
+            "A1": "Item",
+            "B1": "Qty",
+            "C1": "Total",
+            "A2": "pear",
+            "B2": "3",
+            "C2": "=B2*2",
+            "A3": "apple",
+            "B3": "10",
+            "C3": "=B3*2",
+            "A4": "Fig",
+            "B4": "1",
+            "C4": "=B4*2",
+            "B5": "5",
+            "C5": "=B5*2",
+            "E1": "=A2"
+          }
+        },
+        {
+          "do": {
+            "sort": {
+              "range": "A1:C5",
+              "levels": [
+                {
+                  "column": "A",
+                  "descending": false
+                }
+              ],
+              "header": true
+            }
+          },
+          "expect": {
+            "values": {
+              "A1": "Item",
+              "A2": "apple",
+              "B2": 10,
+              "C2": 20,
+              "A3": "Fig",
+              "B3": 1,
+              "C3": 2,
+              "A4": "pear",
+              "B4": 3,
+              "C4": 6,
+              "A5": null,
+              "B5": 5,
+              "C5": 10,
+              "E1": "apple"
+            },
+            "formulas": {
+              "C2": "=B2*2",
+              "C3": "=B3*2",
+              "C4": "=B4*2",
+              "C5": "=B5*2",
+              "E1": "=A2"
+            }
+          }
+        },
+        {
+          "undo": "last",
+          "expect": {
+            "values": {
+              "A2": "pear",
+              "B2": 3,
+              "C2": 6,
+              "A3": "apple",
+              "A5": null,
+              "B5": 5,
+              "E1": "pear"
+            }
+          }
+        },
+        {
+          "redo": "last",
+          "expect": {
+            "values": {
+              "A2": "apple",
+              "B2": 10,
+              "A5": null,
+              "B5": 5
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0732 (SH-94): Z to A without a header; equal keys keep their order",
+      "steps": [
+        {
+          "enter": {
+            "A1": "3",
+            "B1": "first",
+            "A2": "10",
+            "B2": "second",
+            "A3": "3",
+            "B3": "third",
+            "A4": "1",
+            "B4": "fourth"
+          }
+        },
+        {
+          "do": {
+            "sort": {
+              "range": "A1:B4",
+              "levels": [
+                {
+                  "column": "A",
+                  "descending": true
+                }
+              ]
+            }
+          },
+          "expect": {
+            "values": {
+              "A1": 10,
+              "B1": "second",
+              "A2": 3,
+              "B2": "first",
+              "A3": 3,
+              "B3": "third",
+              "A4": 1,
+              "B4": "fourth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0732 (SH-94): A to Z puts numbers, text (empty text first), FALSE, TRUE, then Error Values, all equal, and a blank last",
+      "steps": [
+        {
+          "enter": {
+            "A1": "3",
+            "A2": "b",
+            "A3": "TRUE",
+            "A4": "=NA()",
+            "A5": "FALSE",
+            "A6": "a",
+            "A8": "1",
+            "A9": "=1/0",
+            "A10": "=\"\"",
+            "B1": "1",
+            "B2": "2",
+            "B3": "3",
+            "B4": "4",
+            "B5": "5",
+            "B6": "6",
+            "B7": "7",
+            "B8": "8",
+            "B9": "9",
+            "B10": "10"
+          }
+        },
+        {
+          "do": {
+            "sort": {
+              "range": "A1:B10",
+              "levels": [
+                {
+                  "column": "A",
+                  "descending": false
+                }
+              ]
+            }
+          },
+          "expect": {
+            "values": {
+              "B1": 8,
+              "B2": 1,
+              "B3": 10,
+              "B4": 6,
+              "B5": 2,
+              "B6": 5,
+              "B7": 3,
+              "B8": 4,
+              "B9": 9,
+              "B10": 7,
+              "A1": 1,
+              "A2": 3,
+              "A3": "",
+              "A4": "a",
+              "A5": "b",
+              "A6": false,
+              "A7": true,
+              "A8": {
+                "error": "#N/A"
+              },
+              "A9": {
+                "error": "#DIV/0!"
+              },
+              "A10": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0732 (SH-94): Z to A reverses every kind but keeps the blank last, and Error Values equal",
+      "steps": [
+        {
+          "enter": {
+            "A1": "3",
+            "A2": "b",
+            "A3": "TRUE",
+            "A4": "=NA()",
+            "A5": "FALSE",
+            "A6": "a",
+            "A8": "1",
+            "A9": "=1/0",
+            "A10": "=\"\"",
+            "B1": "1",
+            "B2": "2",
+            "B3": "3",
+            "B4": "4",
+            "B5": "5",
+            "B6": "6",
+            "B7": "7",
+            "B8": "8",
+            "B9": "9",
+            "B10": "10"
+          }
+        },
+        {
+          "do": {
+            "sort": {
+              "range": "A1:B10",
+              "levels": [
+                {
+                  "column": "A",
+                  "descending": true
+                }
+              ]
+            }
+          },
+          "expect": {
+            "values": {
+              "B1": 4,
+              "B2": 9,
+              "B3": 3,
+              "B4": 5,
+              "B5": 2,
+              "B6": 6,
+              "B7": 10,
+              "B8": 1,
+              "B9": 8,
+              "B10": 7
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0732 (SH-94): texts equal but for case keep their order, and a case-sensitive sort puts the lowercase first",
+      "steps": [
+        {
+          "enter": {
+            "A1": "B",
+            "A2": "a",
+            "A3": "b",
+            "A4": "A",
+            "B1": "1",
+            "B2": "2",
+            "B3": "3",
+            "B4": "4"
+          }
+        },
+        {
+          "do": {
+            "sort": {
+              "range": "A1:B4",
+              "levels": [
+                {
+                  "column": "A",
+                  "descending": false
+                }
+              ]
+            }
+          },
+          "expect": {
+            "values": {
+              "B1": 2,
+              "B2": 4,
+              "B3": 1,
+              "B4": 3
+            }
+          }
+        },
+        {
+          "undo": "last"
+        },
+        {
+          "do": {
+            "sort": {
+              "range": "A1:B4",
+              "levels": [
+                {
+                  "column": "A",
+                  "descending": false
+                }
+              ],
+              "caseSensitive": true
+            }
+          },
+          "expect": {
+            "values": {
+              "A1": "a",
+              "A2": "A",
+              "A3": "b",
+              "A4": "B"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0732 (SH-94): a second level orders the rows the first finds equal",
+      "steps": [
+        {
+          "enter": {
+            "A1": "x",
+            "B1": "2",
+            "A2": "y",
+            "B2": "1",
+            "A3": "x",
+            "B3": "1",
+            "A4": "y",
+            "B4": "2"
+          }
+        },
+        {
+          "do": {
+            "sort": {
+              "range": "A1:B4",
+              "levels": [
+                {
+                  "column": "A",
+                  "descending": false
+                },
+                {
+                  "column": "B",
+                  "descending": true
+                }
+              ]
+            }
+          },
+          "expect": {
+            "values": {
+              "A1": "x",
+              "B1": 2,
+              "A2": "x",
+              "B2": 1,
+              "A3": "y",
+              "B3": 2,
+              "A4": "y",
+              "B4": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0732 (SH-94): the rows the Sheet hides keep their places, and the shown rows are sorted among theirs",
+      "steps": [
+        {
+          "enter": {
+            "A1": "4",
+            "A2": "3",
+            "A3": "2",
+            "A4": "1"
+          }
+        },
+        {
+          "hideRows": "2:2"
+        },
+        {
+          "do": {
+            "sort": {
+              "range": "A1:A4",
+              "levels": [
+                {
+                  "column": "A",
+                  "descending": false
+                }
+              ]
+            }
+          },
+          "expect": {
+            "values": {
+              "A1": 1,
+              "A2": 3,
+              "A3": 2,
+              "A4": 4
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0732 (SH-94): whole columns sort the rows down to the last that holds something",
+      "steps": [
+        {
+          "enter": {
+            "A1": "b",
+            "B1": "1",
+            "A2": "",
+            "A3": "a",
+            "B3": "3"
+          }
+        },
+        {
+          "do": {
+            "sort": {
+              "range": "A:B",
+              "levels": [
+                {
+                  "column": "B",
+                  "descending": true
+                }
+              ]
+            }
+          },
+          "expect": {
+            "values": {
+              "A1": "a",
+              "B1": 3,
+              "A2": "b",
+              "B2": 1,
+              "A3": null,
+              "B3": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0732 (SH-95): a sort is refused over a Spill Range, over nothing, on a Protected Sheet, and for a level outside the range",
+      "steps": [
+        {
+          "enter": {
+            "A1": "=SEQUENCE(3)",
+            "B1": "x"
+          }
+        },
+        {
+          "check": {
+            "sort": {
+              "range": "A1:B3",
+              "levels": [
+                {
+                  "column": "B",
+                  "descending": false
+                }
+              ]
+            }
+          },
+          "expect": {
+            "refusal": {
+              "reason": "sortCutsArray",
+              "saying": "A1 is part of a Spill Range; you can't change part of an array."
+            }
+          }
+        },
+        {
+          "check": {
+            "sort": {
+              "range": "D1:E4",
+              "levels": [
+                {
+                  "column": "D",
+                  "descending": false
+                }
+              ]
+            }
+          },
+          "expect": {
+            "refusal": {
+              "reason": "sortRangeEmpty",
+              "saying": "D1:E4 holds nothing to sort."
+            }
+          }
+        },
+        {
+          "enter": {
+            "D1": "Header",
+            "D2": "2",
+            "D3": "1"
+          }
+        },
+        {
+          "check": {
+            "sort": {
+              "range": "D1:D1",
+              "levels": [
+                {
+                  "column": "D",
+                  "descending": false
+                }
+              ],
+              "header": true
+            }
+          },
+          "expect": {
+            "refusal": {
+              "reason": "sortRangeEmpty",
+              "saying": "D1 holds nothing to sort."
+            }
+          }
+        },
+        {
+          "do": {
+            "sort": {
+              "range": "D1:D3",
+              "levels": [
+                {
+                  "column": "E",
+                  "descending": false
+                }
+              ]
+            }
+          },
+          "expect": {
+            "throws": {
+              "refusal": "argument"
+            }
+          }
+        },
+        {
+          "protect": true
+        },
+        {
+          "check": {
+            "sort": {
+              "range": "D1:D3",
+              "levels": [
+                {
+                  "column": "D",
+                  "descending": false
+                }
+              ],
+              "header": true
+            }
+          },
+          "expect": {
+            "refusal": {
+              "reason": "sheetProtected",
+              "saying": "Nothing was changed: Sheet1 is protected, so its rows are not sorted."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

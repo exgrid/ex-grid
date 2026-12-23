@@ -729,6 +729,10 @@ export class Sheet {
     //
     // @internal
     planFill(source: CellRange, target: CellRange, direction: FillDirection, copyOnly?: boolean): FillPlan;
+    // Warning: (ae-forgotten-export) The symbol "SortPlan" needs to be exported by the entry point index.d.ts
+    //
+    // @internal
+    planSort(range: CellRange, levels: readonly SortLevel[], options: SortOptions): SortPlan;
     // @internal
     protectedRefusal(): SheetRefusal;
     // @internal
@@ -799,6 +803,8 @@ export class Sheet {
     //
     // @internal
     snapshot(): Map<number, CellState>;
+    // @internal
+    sortProtectedRefusal(): SheetRefusal;
     spilledFrom(address: CellAddress): CellAddress | undefined;
     // @internal
     get subtotalReaders(): SheetCell[];
@@ -1047,6 +1053,7 @@ export abstract class SheetEdit {
     static setEntries(entries: Iterable<EntryOfCell>): SheetEdit;
     static setNumberFormat(range: CellRange, format: NumberFormat | undefined): SheetEdit;
     static setNumberFormatOf(addresses: Iterable<CellAddress>, format: NumberFormat | undefined): SheetEdit;
+    static sort(range: CellRange, levels: readonly SortLevel[], options?: SortOptions): SheetEdit;
 }
 
 // @public
@@ -1067,7 +1074,7 @@ export class SheetRefusal {
 }
 
 // @public
-export type SheetRefusalReason = 'entriesWouldLeaveSheet' | 'blockWouldLeaveSheet' | 'waitingForData' | 'fillPatternNotSupported' | 'fillShapeNotSupported' | 'editIsOpen' | 'sheetNameTaken' | 'lastSheet' | 'sheetNotNamed' | 'selectionMoved' | 'focusFormatChanged' | 'cellLocked' | 'sheetProtected';
+export type SheetRefusalReason = 'entriesWouldLeaveSheet' | 'blockWouldLeaveSheet' | 'waitingForData' | 'fillPatternNotSupported' | 'fillShapeNotSupported' | 'editIsOpen' | 'sheetNameTaken' | 'lastSheet' | 'sheetNotNamed' | 'selectionMoved' | 'focusFormatChanged' | 'cellLocked' | 'sheetProtected' | 'sortRangeEmpty' | 'sortCutsArray';
 
 // @public
 export class SheetRefusedError extends Error {
@@ -1097,6 +1104,18 @@ export class SheetStep {
     redo(): SheetChange;
     readonly sheet: Sheet;
     undo(): SheetChange;
+}
+
+// @public
+export interface SortLevel {
+    readonly column: number;
+    readonly descending: boolean;
+}
+
+// @public
+export interface SortOptions {
+    readonly caseSensitive?: boolean;
+    readonly header?: boolean;
 }
 
 // @public

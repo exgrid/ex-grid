@@ -32,6 +32,15 @@ public static class SheetCommandIds
     /// <summary>Shows the columns hidden inside a Selection of whole columns (ADR-0731), as <c>ExSheet.UnhideColumnsAsync</c> does.</summary>
     public const string UnhideColumns = "exsheet.unhide-columns";
 
+    /// <summary>Sorts the Selection's range, or the current region round one cell, A to Z by the Focus's column (ADR-0732).</summary>
+    public const string SortAscending = "exsheet.sort-ascending";
+
+    /// <summary>Sorts as <see cref="SortAscending"/> does, Z to A (ADR-0732).</summary>
+    public const string SortDescending = "exsheet.sort-descending";
+
+    /// <summary>Opens the Sort dialog over the Selection's range, or the current region round one cell (ADR-0732).</summary>
+    public const string CustomSort = "exsheet.custom-sort";
+
     /// <summary>Opens Format Cells over the Selection (ADR-0071), as <c>ExSheet.OpenFormatCellsAsync</c> does.</summary>
     public const string FormatCells = "exsheet.format-cells";
 
@@ -66,6 +75,9 @@ public static class SheetCommandIds
         UnhideRows => "Unhide rows",
         HideColumns => "Hide columns",
         UnhideColumns => "Unhide columns",
+        SortAscending => "Sort A to Z",
+        SortDescending => "Sort Z to A",
+        CustomSort => "Custom Sort…",
         FormatCells => "Format Cells…",
         SummaryRefused => SheetWords.SummaryRefusedEnglish,
         _ => SheetFindLabelIds.EnglishFor(id) ?? SheetWords.RefusalWords(id),

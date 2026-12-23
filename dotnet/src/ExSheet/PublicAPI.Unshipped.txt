@@ -1,6 +1,9 @@
 #nullable enable
+const ExSheet.SheetCommandIds.CustomSort = "exsheet.custom-sort" -> string!
 const ExSheet.SheetCommandIds.HideColumns = "exsheet.hide-columns" -> string!
 const ExSheet.SheetCommandIds.HideRows = "exsheet.hide-rows" -> string!
+const ExSheet.SheetCommandIds.SortAscending = "exsheet.sort-ascending" -> string!
+const ExSheet.SheetCommandIds.SortDescending = "exsheet.sort-descending" -> string!
 const ExSheet.SheetCommandIds.UnhideColumns = "exsheet.unhide-columns" -> string!
 const ExSheet.SheetCommandIds.UnhideRows = "exsheet.unhide-rows" -> string!
 ExSheet.Components.ExSheet.FreezePanesAsync(int rows, int columns, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
@@ -14,3 +17,5 @@ ExSheet.Components.ExSheet.UnhideColumnsAsync(int start, int count, string? shee
 ExSheet.Components.ExSheet.UnhideRowsAsync(int start, int count, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
 ExSheet.FreezePanesItem
 ExSheet.FreezePanesItem.FreezePanesItem() -> void
+ExSheet.SortItem
+ExSheet.SortItem.SortItem() -> void

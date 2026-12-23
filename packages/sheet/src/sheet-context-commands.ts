@@ -7,7 +7,7 @@ import type { GridCommand, GridExtent, SelectionRange } from '@ex-grid/core';
 import { SheetEdit, type CellRange } from '@ex-grid/sheet-engine';
 import { sheetFindLabelIds } from './sheet-find-panel';
 import type { SheetPlaces } from './sheet-places';
-import type { SheetContextCommand, SheetFindWithinWord, SheetWords } from './sheet-words';
+import type { SheetContextCommand, SheetFindWithinWord, SheetSortChoice, SheetWords } from './sheet-words';
 
 /** The ids of the commands ExSheet adds to the grid's Context Menu, as C#'s SheetCommandIds spells them. */
 export const sheetCommandIds: Readonly<Record<SheetContextCommand, string>> = Object.freeze({
@@ -19,11 +19,15 @@ export const sheetCommandIds: Readonly<Record<SheetContextCommand, string>> = Ob
     unhideRows: 'exsheet.unhide-rows',
     hideColumns: 'exsheet.hide-columns',
     unhideColumns: 'exsheet.unhide-columns',
+    sortAscending: 'exsheet.sort-ascending',
+    sortDescending: 'exsheet.sort-descending',
+    customSort: 'exsheet.custom-sort',
     formatCells: 'exsheet.format-cells',
 });
 
 const commands: readonly SheetContextCommand[] = [
-    'insertRows', 'deleteRows', 'insertColumns', 'deleteColumns', 'hideRows', 'unhideRows', 'hideColumns', 'unhideColumns', 'formatCells',
+    'insertRows', 'deleteRows', 'insertColumns', 'deleteColumns', 'hideRows', 'unhideRows', 'hideColumns', 'unhideColumns', 'sortAscending',
+    'sortDescending', 'customSort', 'formatCells',
 ];
 const commandOfId: ReadonlyMap<string, SheetContextCommand> = new Map(commands.map(command => [sheetCommandIds[command], command]));
 
@@ -44,6 +48,8 @@ export function sheetCommandWord(words: SheetWords, id: string): string | undefi
 export interface SheetContextActions {
     readonly structure: (edit: SheetEdit) => void;
     readonly hide: (rows: boolean, hide: boolean, ranges: readonly CellRange[]) => void;
+    /** Sort A to Z, Sort Z to A or Custom Sort… over the Selection, as the toolbar's Sort menu does it (ADR-0732). */
+    readonly sort: (kind: SheetSortChoice) => void;
     readonly formatCells: () => void;
 }
 
@@ -85,6 +91,10 @@ export function sheetContextCommands(selection: readonly SelectionRange[], exten
         structure(sheetCommandIds.deleteColumns, r => SheetEdit.deleteColumns(r.first.column, r.columnCount)),
         ...hiding(true),
         ...hiding(false),
+        // Excel's Sort submenu, flat (ADR-0732 section 5): several ranges are refused when it runs, in Excel's words.
+        { id: sheetCommandIds.sortAscending, enabled: selection.length > 0, invoke: () => { actions.sort('ascending'); } },
+        { id: sheetCommandIds.sortDescending, enabled: selection.length > 0, invoke: () => { actions.sort('descending'); } },
+        { id: sheetCommandIds.customSort, enabled: selection.length > 0, invoke: () => { actions.sort('custom'); } },
         { id: sheetCommandIds.formatCells, enabled: selection.length > 0, invoke: actions.formatCells },
     ];
 }

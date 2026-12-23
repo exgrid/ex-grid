@@ -1058,6 +1058,13 @@ copy and paste cross it, and SUBTOTAL 101 to 111 pass over a hidden row
 A row AutoFilter leaves out is filtered, not hidden.
 _Avoid_: collapsed, folded (a row group's outline, which ExSheet does not have), zero-height
 
+**Sort Level**:
+One key of a **Sheet**'s sort, as a line of Excel's Sort dialog: a column of the range and an order, A to Z
+or Z to A. A sort takes one or more, each ordering the rows the ones before it found equal, and rewrites
+the range's rows as one step; the rows stay places, so it is ExSheet's command and never the grid's sort
+([ADR-0732](./docs/adr/0732-a-sheet-sorts-as-excels-sort-command-does-rewriting-the-rows-of-a-range-as-one-step.md)).
+_Avoid_: sort key (a value read from a cell), sort column (a plain grid's sorted column, the Consumer's)
+
 **Header Group**:
 A labelled rectangle over adjacent leaf columns in the tiers above the header row, declared by
 **member column names** — `colspan`/`rowspan` expressiveness without a column tree. It paints, and
