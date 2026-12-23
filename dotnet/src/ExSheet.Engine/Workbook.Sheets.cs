@@ -147,7 +147,8 @@ public sealed partial class Workbook
     /// Takes <paramref name="sheet"/> out of the Workbook. Deleted, every Reference on another Sheet
     /// qualified with its name becomes <c>#REF!</c> (ADR-0331), and a 3D Reference it ends hands that end
     /// to the Sheet next to it inward (<see cref="Deleted"/>); taken out to undo its insertion or copy,
-    /// nothing is rewritten. The Sheet shown, if it was this one, becomes the one that takes its place.
+    /// nothing is rewritten. The Sheet shown, if it was this one, becomes the next one not hidden, or the one
+    /// before where none is; where every Sheet left is hidden, the one that takes its place is shown again (ADR-0735).
     /// </summary>
     internal SheetChange TakeOut(Sheet sheet, bool delete, List<(Sheet Sheet, CellAddress Address, Entry Entry)> rewritten)
     {
@@ -162,7 +163,13 @@ public sealed partial class Workbook
                 Rewrite(r => r.IsThreeD ? Deleted(r, before, name) : r.SheetName is { } qualifier && Sheet.Names(qualifier, name) ? null : r,
                     q => Sheet.Names(q, name) ? null : q, rewritten, dirty);
             }
-            if (_shown == sheet) _shown = _sheets[Math.Min(index, _sheets.Count - 1)];
+            if (_shown == sheet)
+            {
+                // Undoing the insertion or copy of the only Sheet not hidden leaves none to show: the one that takes its
+                // place is shown again, since a Workbook shows one (ADR-0735 section 3).
+                if (_sheets.TrueForAll(other => other.IsHidden)) _sheets[Math.Min(index, _sheets.Count - 1)].SetSheetHidden(false);
+                _shown = ShownNear(index);
+            }
         });
     }
 
@@ -207,6 +214,8 @@ public sealed partial class Workbook
         {
             _sheets.Insert(index, copy);
             copy.OpenFormats(document);
+            // A copy of a hidden Sheet is shown (ADR-0735 section 4); it keeps the tab's colour.
+            copy.SetSheetHidden(false);
             foreach (var cell in document.Cells)
             {
                 if (cell.Entry is not { } entry) continue;

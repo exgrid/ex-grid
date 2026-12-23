@@ -181,7 +181,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4, ADR-0731 §1: a hidden Sheet, a chart sheet and defined names no Formula reads are listed; hidden columns are carried",
+      "name": "ADR-0330 §4, ADR-0731 §1, ADR-0735 §1: a chart sheet and defined names no Formula reads are listed; a hidden Sheet and hidden columns are carried",
       "steps": [
         {
           "open": {
@@ -259,6 +259,7 @@
                 },
                 {
                   "name": "Back",
+                  "sheetHidden": true,
                   "cells": [
                     {
                       "at": "A1",
@@ -282,12 +283,6 @@
                   "sheet": "Trades",
                   "detail": null,
                   "description": "'Trades' has print settings beyond Excel's defaults (margins, a header or footer, page breaks, a print area, a scale or the like), which are not carried."
-                },
-                {
-                  "kind": "hiddenSheet",
-                  "sheet": "Back",
-                  "detail": null,
-                  "description": "The Sheet 'Back' is hidden in the file, and opens shown."
                 }
               ],
               "unsupportedFunctions": []
@@ -1441,7 +1436,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: a tab colour, a footer and an extension's conditional formatting are listed; each changes how the Sheet looks or prints",
+      "name": "ADR-0330 §4, ADR-0735 §1: a footer and an extension's conditional formatting are listed, as each changes how the Sheet looks or prints; a tab colour is carried",
       "steps": [
         {
           "open": {
@@ -1481,6 +1476,7 @@
               "sheets": [
                 {
                   "name": "Trades",
+                  "tabColour": "#FF0000",
                   "cells": [
                     {
                       "at": "A1",
@@ -1493,12 +1489,6 @@
             "report": {
               "isEmpty": false,
               "notCarried": [
-                {
-                  "kind": "sheetProperties",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "The tab colour of 'Trades' is not carried."
-                },
                 {
                   "kind": "printSettings",
                   "sheet": "Trades",

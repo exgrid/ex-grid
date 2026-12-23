@@ -1,0 +1,30 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+@using ExSheet.MudBlazor
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ColourSummary">Colour Summary red from code</MudButton>
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ShowLimits">Unhide Limits from code</MudButton>
+    <MudText Typo="Typo.body2">@Said</MudText>
+</MudStack>
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExSheet @ref="_sheet" @bind-Workbook="_workbook" Chrome="MudSheetChrome.Default"
+             ViewportHeight="280" ViewportWidth="ViewportSize.Stretch" />
+</MudExGridPaper>
+
+@code {
+    private ExSheet? _sheet;
+
+    // The claim and its summary, coloured, and a third Sheet, Limits, that the summary reads and that is hidden.
+    private WorkbookDocument? _workbook = Expenses.Tabbed();
+
+    // A tab's colour and a hidden Sheet are recorded in the document, so a save keeps them and an .xlsx carries them.
+    private string Said => Expenses.TabsSaid(_workbook!);
+
+    // Neither is a step on the undo stack: the document is raised, and Ctrl+Z leaves them as they are.
+    private Task ColourSummary() => _sheet!.SetTabColourAsync("#C00000", "Summary");
+
+    private Task ShowLimits() => _sheet!.UnhideSheetAsync("Limits");
+}

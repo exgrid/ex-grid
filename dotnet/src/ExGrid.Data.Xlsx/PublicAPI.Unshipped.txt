@@ -79,6 +79,7 @@ ExGrid.Data.Xlsx.XlsxValueFilter.Values.init -> void
 ExGrid.Data.Xlsx.XlsxValueFilter.XlsxValueFilter(int Column, System.Collections.Generic.IReadOnlyList<string!>! Values, bool Blanks) -> void
 ExGrid.Data.Xlsx.XlsxWorksheet.HiddenRowRuns.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxRowRun!>!
 ExGrid.Data.Xlsx.XlsxWorksheet.HiddenRowRuns.init -> void
+ExGrid.Data.Xlsx.XlsxWriter.AddSheet(string! name, ExGrid.Data.Xlsx.XlsxColor tabColor, System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxRowRun!>? hiddenRows = null, ExGrid.Data.Xlsx.XlsxFrozenPanes? frozen = null, System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxColumn!>? columns = null, ExGrid.Data.Xlsx.XlsxSheetVisibility visibility = ExGrid.Data.Xlsx.XlsxSheetVisibility.Visible) -> ExGrid.Data.Xlsx.XlsxSheetWriter!
 ExGrid.Data.Xlsx.XlsxWriter.AddSheet(string! name, System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxRowRun!>! hiddenRows, ExGrid.Data.Xlsx.XlsxFrozenPanes? frozen = null, System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxColumn!>? columns = null, ExGrid.Data.Xlsx.XlsxSheetVisibility visibility = ExGrid.Data.Xlsx.XlsxSheetVisibility.Visible) -> ExGrid.Data.Xlsx.XlsxSheetWriter!
 override ExGrid.Data.Xlsx.XlsxAutoFilter.Equals(object? obj) -> bool
 override ExGrid.Data.Xlsx.XlsxAutoFilter.GetHashCode() -> int

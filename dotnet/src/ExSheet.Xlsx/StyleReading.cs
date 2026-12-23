@@ -1,3 +1,4 @@
+using System.Globalization;
 using ExGrid.Data.Xlsx;
 using ExSheet.Engine;
 
@@ -46,6 +47,16 @@ internal sealed class StyleReading(XlsxStyles styles, XlsxTheme theme)
 {
     private readonly Dictionary<int, ReadFormat> read = [];
     private readonly XlsxFont workbookFont = styles.Fonts[0];
+
+    /// <summary>
+    /// A tab's colour as a Sheet Document records it, <c>#RRGGBB</c>, resolved with the file's theme and palette (ADR-0735 §1),
+    /// and whether it names the theme; null for one that resolves to no colour (<c>auto</c>, or a slot or index the file does
+    /// not have).
+    /// </summary>
+    public (string Colour, bool NamesTheme)? TabColour(XlsxColor color) =>
+        theme.Resolve(color, styles.IndexedColors) is { } argb
+            ? ("#" + (argb & 0xFFFFFF).ToString("X6", CultureInfo.InvariantCulture), color.Kind == XlsxColorKind.Theme)
+            : null;
 
     /// <summary>The cell format at <paramref name="index"/> of the styles' cell formats, read once.</summary>
     public ReadFormat this[int index]

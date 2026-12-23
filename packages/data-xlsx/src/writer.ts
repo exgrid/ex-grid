@@ -15,8 +15,8 @@ import {
     tableContent, tableType, workbookContent, worksheetContent, worksheetType,
 } from './names';
 import { defaultMaxUncompressedBytes } from './pacer';
-import { defaultStyles, firstCustomNumberFormat, type XlsxStyles } from './styles';
-import { writeStyles } from './styles-writer';
+import { defaultStyles, firstCustomNumberFormat, type XlsxColor, type XlsxStyles } from './styles';
+import { writeColor, writeStyles } from './styles-writer';
 import { carries, encodeXString } from './x-string';
 import { XlsxError } from './xlsx-error';
 import { XmlTextWriter } from './xml-writer';
@@ -124,9 +124,10 @@ export interface XlsxWriter {
      * @param hiddenRows - The rows the sheet hides, as runs in order that do not overlap; none when left out. A hidden row
      * is written whether or not it holds a cell; where more rows are hidden than shown, the sheet hides its rows by default
      * (`zeroHeight`) and lists those shown instead, as Excel writes a sheet whose unused rows are hidden.
+     * @param tabColor - The colour of the sheet's tab (`<sheetPr><tabColor>`); none when left out.
      */
     addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes,
-        hiddenRows?: readonly XlsxRowRun[]): XlsxSheetWriter;
+        hiddenRows?: readonly XlsxRowRun[], tabColor?: XlsxColor): XlsxSheetWriter;
     /** Ends the last worksheet, writes the parts that need every sheet, and returns the package. The workbook needs a sheet,
      * and the options' active sheet must name one of them. */
     complete(): Promise<Blob>;
@@ -251,9 +252,10 @@ class WorkbookWriter implements XlsxWriter {
      * @param hiddenRows - The rows the sheet hides, as runs in order that do not overlap; none when left out. A hidden row
      * is written whether or not it holds a cell; where more rows are hidden than shown, the sheet hides its rows by default
      * (`zeroHeight`) and lists those shown instead, as Excel writes a sheet whose unused rows are hidden.
+     * @param tabColor - The colour of the sheet's tab (`<sheetPr><tabColor>`); none when left out.
      */
     addSheet(name: string, columns: readonly XlsxColumnInput[] = [], visibility: XlsxSheetVisibility = 'visible', frozen?: XlsxFrozenPanes,
-        hiddenRows: readonly XlsxRowRun[] = []): XlsxSheetWriter {
+        hiddenRows: readonly XlsxRowRun[] = [], tabColor?: XlsxColor): XlsxSheetWriter {
         this.#checkOpen();
         this.#checkName(name);
         if (frozen !== undefined) {
@@ -292,7 +294,7 @@ class WorkbookWriter implements XlsxWriter {
         this.#sheets.push({ name, visibility });
         const part = `xl/worksheets/sheet${String(index + 1)}.xml`;
         this.#current = new SheetWriter(this.#side, index, name, part, this.#zip.entry(part), sorted, index === this.#activeSheet, frozen,
-            Object.freeze([...hiddenRows]), closing => this.#closing.push(closing));
+            Object.freeze([...hiddenRows]), tabColor, closing => this.#closing.push(closing));
         return this.#current;
     }
 
@@ -762,7 +764,8 @@ class SheetWriter implements XlsxSheetWriter {
     readonly name: string;
 
     constructor(owner: WorkbookSide, index: number, name: string, part: string, entry: ZipEntryWriter, columns: readonly XlsxColumnInput[],
-        active: boolean, frozen: XlsxFrozenPanes | undefined, hidden: readonly XlsxRowRun[], closed: (closing: Promise<void>) => void) {
+        active: boolean, frozen: XlsxFrozenPanes | undefined, hidden: readonly XlsxRowRun[], tabColor: XlsxColor | undefined,
+        closed: (closing: Promise<void>) => void) {
         this.#owner = owner;
         this.#hidden = hidden;
         const hiddenCount = hidden.reduce((sum, run) => sum + run.last - run.first + 1, 0);
@@ -776,6 +779,12 @@ class SheetWriter implements XlsxSheetWriter {
         xml.startDocument();
         xml.start('worksheet', mainNamespace);
         xml.attribute('xmlns:r', relationshipsNamespace);
+        if (tabColor !== undefined) {
+            // The sheet's properties come first of its elements (ECMA-376 Part 1, §18.3.1.82).
+            xml.start('sheetPr');
+            writeColor(xml, 'tabColor', tabColor);
+            xml.end();
+        }
         xml.start('sheetViews');
         xml.start('sheetView');
         if (active) xml.attribute('tabSelected', '1');

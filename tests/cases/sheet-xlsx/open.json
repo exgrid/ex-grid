@@ -1421,7 +1421,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: a hidden worksheet is a Sheet, shown; a chart sheet is not one",
+      "name": "ADR-0330 §4, ADR-0735 §1: a hidden worksheet is a Sheet, hidden; a chart sheet is not one",
       "steps": [
         {
           "open": {
@@ -1466,6 +1466,7 @@
                 },
                 {
                   "name": "Hidden",
+                  "sheetHidden": true,
                   "cells": [
                     {
                       "at": "A1",
@@ -1476,15 +1477,8 @@
               ]
             },
             "report": {
-              "isEmpty": false,
-              "notCarried": [
-                {
-                  "kind": "hiddenSheet",
-                  "sheet": "Hidden",
-                  "detail": null,
-                  "description": "The Sheet 'Hidden' is hidden in the file, and opens shown."
-                }
-              ],
+              "isEmpty": true,
+              "notCarried": [],
               "unsupportedFunctions": []
             }
           }

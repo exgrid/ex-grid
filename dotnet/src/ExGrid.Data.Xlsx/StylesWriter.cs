@@ -225,7 +225,8 @@ internal static class StylesWriter
         w.WriteEndElement();
     }
 
-    private static void WriteColor(XmlWriter w, string name, XlsxColor color)
+    /// <summary>Writes <paramref name="color"/> as an element named <paramref name="name"/>: <c>auto</c>, <c>rgb</c>, <c>theme</c> or <c>indexed</c>, and its <c>tint</c>.</summary>
+    internal static void WriteColor(XmlWriter w, string name, XlsxColor color)
     {
         w.WriteStartElement(name);
         switch (color.Kind)

@@ -483,6 +483,7 @@ internal sealed class Run(CultureInfo culture)
         "setNumberFormat", "setAlignment", "declareTable", "pushTable", "setToday", "setSeed", "setClock", "recalculateVolatile", "getDisplay", "setCellFormat", "show",
         "doAll", "readTable", "setColumnWidth", "setAutomaticColumnWidth", "rename", "retype", "protect", "freeze",
         "hideRows", "unhideRows", "hideColumns", "unhideColumns", "autoFilter", "filterColumn", "reapplyAutoFilter",
+        "tabColour", "hideSheet",
     ];
 
     private static readonly string[] Modifiers = ["on", "expect", "note"];
@@ -790,6 +791,14 @@ internal sealed class Run(CultureInfo culture)
             }
             case "reapplyAutoFilter":
                 outcome.Change = Workbook.ReapplyAutoFilter(sheet.Name).For(sheet);
+                break;
+            case "tabColour":
+                // The tab's colour (ADR-0735): "#RRGGBB", or null to take it away; whether it changed anything is read as "switched".
+                outcome.Switched = Workbook.SetTabColour(sheet.Name, argument?.GetValue<string>());
+                break;
+            case "hideSheet":
+                // Hide (true) or Unhide (false) the Sheet (ADR-0735); whether it changed anything is read as "switched".
+                outcome.Switched = argument!.GetValue<bool>() ? Workbook.HideSheet(sheet.Name) : Workbook.ShowSheet(sheet.Name);
                 break;
             case "rename":
                 // The Sheet's own rename, outside any step.
@@ -1263,7 +1272,7 @@ internal sealed class Run(CultureInfo culture)
                 actual = new JsonArray(sheet.FrozenRows, sheet.FrozenColumns);
                 break;
             case "switched":
-                actual = outcome.Switched ?? throw new InvalidDataException($"{where}: only 'protect' and 'freeze' read whether they switched.");
+                actual = outcome.Switched ?? throw new InvalidDataException($"{where}: only 'protect', 'freeze', 'tabColour' and 'hideSheet' read whether they switched.");
                 break;
             case "clockReads":
                 actual = _clockReads - outcome.ClockReadsBefore;
@@ -1313,6 +1322,15 @@ internal sealed class Run(CultureInfo culture)
                 break;
             case "shown":
                 actual = Workbook.Shown.Name;
+                break;
+            case "hiddenSheets":
+                // The Sheets hidden, in tab order (ADR-0735).
+                actual = new JsonArray([.. Workbook.Sheets.Where(s => s.IsHidden).Select(s => (JsonNode)s.Name)]);
+                break;
+            case "tabColours":
+                // Per Sheet named, its tab's colour or null (ADR-0735).
+                actual = new JsonObject(expected!.AsObject().Select(p => KeyValuePair.Create(p.Key,
+                    (JsonNode?)((Workbook.Find(p.Key) ?? throw new InvalidDataException($"{where}: the Workbook has no Sheet '{p.Key}'.")).TabColour))));
                 break;
             case "sheetsReached":
                 actual = new JsonArray([.. (outcome.WorkbookChange ?? throw new InvalidDataException($"{where}: only a step, an undo, a redo or a push reads the Sheets it reached.")).Sheets.Select(s => (JsonNode)s.Name)]);

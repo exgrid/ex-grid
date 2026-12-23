@@ -116,7 +116,7 @@ public sealed class XlsxWriter : IAsyncDisposable
         XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible)
     {
         ArgumentNullException.ThrowIfNull(frozen);
-        return AddSheet(name, columns, visibility, frozen, []);
+        return AddSheet(name, columns, visibility, frozen, [], null);
     }
 
     /// <summary>
@@ -134,14 +134,28 @@ public sealed class XlsxWriter : IAsyncDisposable
         IReadOnlyList<XlsxColumn>? columns = null, XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible)
     {
         ArgumentNullException.ThrowIfNull(hiddenRows);
-        return AddSheet(name, columns, visibility, frozen, hiddenRows);
+        return AddSheet(name, columns, visibility, frozen, hiddenRows, null);
     }
 
+    /// <summary>
+    /// Begins the next worksheet as <see cref="AddSheet(string, IReadOnlyList{XlsxRowRun}, XlsxFrozenPanes?, IReadOnlyList{XlsxColumn}?, XlsxSheetVisibility)"/>
+    /// does, its tab wearing a colour (<c>&lt;sheetPr&gt;&lt;tabColor&gt;</c>).
+    /// </summary>
+    /// <param name="name">The sheet's name, as the other overload takes it.</param>
+    /// <param name="tabColor">The colour of the sheet's tab.</param>
+    /// <param name="hiddenRows">The rows the sheet hides, as runs in order that do not overlap, or null for none.</param>
+    /// <param name="frozen">The rows and columns the sheet's view freezes, or null for none.</param>
+    /// <param name="columns">The column widths, or null.</param>
+    /// <param name="visibility">Whether the sheet is shown.</param>
+    public XlsxSheetWriter AddSheet(string name, XlsxColor tabColor, IReadOnlyList<XlsxRowRun>? hiddenRows = null, XlsxFrozenPanes? frozen = null,
+        IReadOnlyList<XlsxColumn>? columns = null, XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible) =>
+        AddSheet(name, columns, visibility, frozen, hiddenRows ?? [], tabColor);
+
     private XlsxSheetWriter AddSheet(string name, IReadOnlyList<XlsxColumn>? columns, XlsxSheetVisibility visibility, XlsxFrozenPanes? frozen)
-        => AddSheet(name, columns, visibility, frozen, []);
+        => AddSheet(name, columns, visibility, frozen, [], null);
 
     private XlsxSheetWriter AddSheet(string name, IReadOnlyList<XlsxColumn>? columns, XlsxSheetVisibility visibility, XlsxFrozenPanes? frozen,
-        IReadOnlyList<XlsxRowRun> hiddenRows)
+        IReadOnlyList<XlsxRowRun> hiddenRows, XlsxColor? tabColor)
     {
         ObjectDisposedException.ThrowIf(completed, this);
         CheckName(name);
@@ -179,7 +193,7 @@ public sealed class XlsxWriter : IAsyncDisposable
         sheets.Add((name, visibility));
         var entry = zip.CreateEntry($"xl/worksheets/sheet{index + 1}.xml", CompressionLevel.Optimal);
         current = new XlsxSheetWriter(this, index, name, XmlWriter.Create(new CountedPart(this, entry.Open(), entry.FullName, name), Settings), columns,
-            index == options.ActiveSheet, frozen, [.. hiddenRows]);
+            index == options.ActiveSheet, frozen, [.. hiddenRows], tabColor);
         return current;
     }
 
@@ -690,7 +704,7 @@ public sealed class XlsxSheetWriter
     private int runAt;
 
     internal XlsxSheetWriter(XlsxWriter owner, int index, string name, XmlWriter xml, IReadOnlyList<XlsxColumn>? columns, bool active,
-        XlsxFrozenPanes? frozen, XlsxRowRun[] hidden)
+        XlsxFrozenPanes? frozen, XlsxRowRun[] hidden, XlsxColor? tabColor)
     {
         this.owner = owner;
         this.hidden = hidden;
@@ -702,6 +716,13 @@ public sealed class XlsxSheetWriter
         xml.WriteStartDocument(standalone: true);
         xml.WriteStartElement("worksheet", Names.Main);
         xml.WriteAttributeString("xmlns", "r", null, Names.Relationships);
+        if (tabColor is { } color)
+        {
+            // The sheet's properties come first of its elements (ECMA-376 Part 1, §18.3.1.82).
+            xml.WriteStartElement("sheetPr");
+            StylesWriter.WriteColor(xml, "tabColor", color);
+            xml.WriteEndElement();
+        }
         xml.WriteStartElement("sheetViews");
         xml.WriteStartElement("sheetView");
         if (active)

@@ -224,7 +224,12 @@ public static class XlsxWorkbookWriter
                 var frozen = document.FrozenRows > 0 || document.FrozenColumns > 0 ? new XlsxFrozenPanes(document.FrozenRows, document.FrozenColumns) : null;
                 // The rows an AutoFilter leaves out are written hidden, as Excel writes them (ADR-0733 §1).
                 var hidden = AutoFilterFile.HiddenInFile(document.HiddenRows, document.FilteredRows);
-                var added = writer.AddSheet(sheet.Name, [.. hidden.Runs.Select(run => new XlsxRowRun(run.First, run.Last))], frozen, plan.Columns);
+                // A hidden Sheet is written hidden, and a tab's colour as its RGB (ADR-0735 §1).
+                var visibility = document.IsHidden ? XlsxSheetVisibility.Hidden : XlsxSheetVisibility.Visible;
+                XlsxRowRun[] runs = [.. hidden.Runs.Select(run => new XlsxRowRun(run.First, run.Last))];
+                var added = document.TabColour is { } tab
+                    ? writer.AddSheet(sheet.Name, new XlsxColor(XlsxColorKind.Rgb, 0xFF000000 | uint.Parse(tab.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture)), runs, frozen, plan.Columns, visibility)
+                    : writer.AddSheet(sheet.Name, runs, frozen, plan.Columns, visibility);
                 if (sheet.Document.IsProtected) added.Protect();
                 if (document.AutoFilter is { } autoFilter) added.AutoFilter(AutoFilterFile.ToFile(autoFilter, snapshot.Culture));
                 await WriteSheetAsync(added, sheet, snapshot, plan, recorded, spills, ColumnsOf, pacer).ConfigureAwait(false);

@@ -12,13 +12,16 @@ ExSheet.Components.ExSheet.FreezePanesAsync(int rows, int columns, string? sheet
 *REMOVED*ExSheet.Components.ExSheet.PinnedColumnCount.get -> int
 ExSheet.Components.ExSheet.HideColumnsAsync(int start, int count, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
 ExSheet.Components.ExSheet.HideRowsAsync(int start, int count, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
+ExSheet.Components.ExSheet.HideSheetAsync(string! sheet) -> System.Threading.Tasks.Task<bool>!
 ExSheet.Components.ExSheet.PinnedColumnCount.get -> int?
 ExSheet.Components.ExSheet.PinnedRowCount.get -> int?
 ExSheet.Components.ExSheet.PinnedRowCount.set -> void
 ExSheet.Components.ExSheet.ReapplyAutoFilterAsync(string? sheet = null) -> System.Threading.Tasks.Task<bool>!
 ExSheet.Components.ExSheet.SetAutoFilterAsync(ExSheet.Engine.CellRange? range, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
+ExSheet.Components.ExSheet.SetTabColourAsync(string? colour, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
 ExSheet.Components.ExSheet.UnhideColumnsAsync(int start, int count, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
 ExSheet.Components.ExSheet.UnhideRowsAsync(int start, int count, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
+ExSheet.Components.ExSheet.UnhideSheetAsync(string! sheet) -> System.Threading.Tasks.Task<bool>!
 ExSheet.FilterItem
 ExSheet.FilterItem.FilterItem() -> void
 ExSheet.FreezePanesItem

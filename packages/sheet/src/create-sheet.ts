@@ -449,6 +449,28 @@ export interface SheetHandle {
     /** Shows the columns hidden among `count` columns from `start` on a Sheet (ADR-0731); as `unhideRows`. */
     unhideColumns(start: number, count: number, sheet?: string): boolean;
     /**
+     * Gives a Sheet's tab the colour `colour`, `#RRGGBB` in either case, or takes it away when `undefined` (ADR-0735):
+     * Excel's Tab Color. The Sheet named, or with no name the only Sheet of the Workbook, as `hideRows`. It is no step on
+     * the undo stack. Raises `onWorkbookChanged`. Answers whether it changed anything.
+     *
+     * @throws RangeError No Sheet of the Workbook is named `sheet`, or the colour is not `#RRGGBB`; nothing changed.
+     * @throws SheetRefusedError An edit is open, or the Workbook holds several Sheets and none is named; nothing changed.
+     */
+    setTabColour(colour: string | undefined, sheet?: string): boolean;
+    /**
+     * Hides the Sheet named `sheet` (ADR-0735): its tab is not drawn, Ctrl+PageUp and Ctrl+PageDown pass over it, and
+     * Find does not look in it; its cells, and every Formula reading them, are as they were. Where it was shown, the next
+     * Sheet not hidden is shown, or the one before where none is. It is no step on the undo stack. Raises
+     * `onWorkbookChanged`. Answers whether it changed anything.
+     *
+     * @throws RangeError No Sheet of the Workbook is named `sheet`; nothing changed.
+     * @throws SheetRefusedError An edit is open, or it is the only Sheet shown (`lastSheet`); nothing changed.
+     */
+    hideSheet(sheet: string): boolean;
+    /** Shows again the Sheet named `sheet`, hidden by `hideSheet` (ADR-0735): its tab is drawn in its place, and the Sheet
+     * shown stays as it is; as `hideSheet`. */
+    unhideSheet(sheet: string): boolean;
+    /**
      * Gives a Sheet an AutoFilter over `range` (CONTEXT.md, AutoFilter; ADR-0733), its first row the header and a button in
      * each of its cells, with no criterion; or takes it away, every row it filtered shown, when `range` is `undefined`. The
      * Sheet named, or with no name the only Sheet of the Workbook, as `hideRows`. It is no step on the undo stack. Raises
@@ -711,6 +733,9 @@ export function createSheet(element: HTMLElement, options: SheetOptions = {}): S
         unhideRows: (start: number, count: number, sheet?: string) => view.hideByCode(true, false, start, count, sheet),
         hideColumns: (start: number, count: number, sheet?: string) => view.hideByCode(false, true, start, count, sheet),
         unhideColumns: (start: number, count: number, sheet?: string) => view.hideByCode(false, false, start, count, sheet),
+        setTabColour: (colour: string | undefined, sheet?: string) => view.setTabColourByCode(colour, sheet),
+        hideSheet: (sheet: string) => view.hideSheetByCode(sheet, true),
+        unhideSheet: (sheet: string) => view.hideSheetByCode(sheet, false),
         setAutoFilter: (range: CellRange | undefined, sheet?: string) => view.setAutoFilterByCode(range, sheet),
         clearAutoFilter: (sheet?: string) => view.setAutoFilterByCode(undefined, sheet),
         filterColumn: (column: number, criterion: AutoFilterCriterion | undefined, sheet?: string) => view.filterColumnByCode(column, criterion, sheet),
@@ -1088,6 +1113,24 @@ class SheetView {
         return this.#freeze(target, rows, columns);
     }
 
+    setTabColourByCode(colour: string | undefined, sheet?: string): boolean {
+        this.#alive();
+        if (sheet !== undefined && typeof sheet !== 'string') throw new TypeError('A Sheet is named by its name.');
+        if (colour !== undefined && typeof colour !== 'string') throw new TypeError('A tab colour is #RRGGBB, or undefined for none.');
+        if (sheet === undefined) this.#refuseUnnamedSheet();
+        const target = sheet === undefined ? this.#source.sheet : this.#named(sheet);
+        this.#refuseWhileEditing();
+        return this.#colourTab(target, colour);
+    }
+
+    hideSheetByCode(sheet: string, hide: boolean): boolean {
+        this.#alive();
+        if (typeof sheet !== 'string') throw new TypeError('A Sheet is named by its name.');
+        const target = this.#named(sheet);
+        this.#refuseWhileEditing();
+        return hide ? this.#hideSheet(target) : this.#unhideSheet(target);
+    }
+
     hideByCode(rows: boolean, hide: boolean, start: number, count: number, sheet?: string): boolean {
         this.#alive();
         if (sheet !== undefined && typeof sheet !== 'string') throw new TypeError('A Sheet is named by its name.');
@@ -1437,6 +1480,40 @@ class SheetView {
         this.#paintFrame();
         this.#raiseDocument();
         return true;
+    }
+
+    // A tab's colour set on `sheet` (ADR-0735 sections 1 and 2): no step, and the undo stack stays as it is. The tabs are
+    // drawn again and the document is raised. Answers whether anything changed.
+    #colourTab(sheet: Sheet, colour: string | undefined): boolean {
+        if (!this.#workbook.setTabColour(sheet.name, colour)) return false;
+        this.#paintFrame();
+        this.#raiseDocument();
+        return true;
+    }
+
+    // `sheet` hidden (ADR-0735 section 3): no step. Where it was shown, the Workbook shows the Sheet near it, and so does the
+    // grid. A tab gesture on it ends. Answers whether anything changed; the only Sheet shown is refused by the engine.
+    #hideSheet(sheet: Sheet): boolean {
+        if (!this.#workbook.hideSheet(sheet.name)) return false;
+        if (this.#tabs.renaming === sheet) this.#endRename('nowhere');
+        if (this.#menuSheet === sheet) this.#closeTabMenu('grid');
+        if (sheet === this.#source.sheet) this.#showSheet(this.#workbook.shown);
+        else this.#paintFrame();
+        this.#raiseDocument();
+        return true;
+    }
+
+    // `sheet` shown again (ADR-0735 section 3): no step; its tab is drawn in its place.
+    #unhideSheet(sheet: Sheet): boolean {
+        if (!this.#workbook.showSheet(sheet.name)) return false;
+        this.#paintFrame();
+        this.#raiseDocument();
+        return true;
+    }
+
+    // The Sheets whose tabs are drawn, in tab order: every Sheet but those hidden (ADR-0735 section 4).
+    get #shownSheets(): readonly Sheet[] {
+        return this.#workbook.sheets.filter(sheet => !sheet.isHidden);
     }
 
     // The panes the grid is given (ADR-0730 section 3): the Consumer's, where it gives either count, an axis not given at
@@ -2245,6 +2322,11 @@ class SheetView {
             this.#tell(this.#words.addressUnreadable(typed));
             return;
         }
+        // A hidden Sheet is not shown by a place typed: unhidden first, as Excel's Go To does nothing there (ADR-0735 section 4).
+        if (sheet.isHidden) {
+            this.#tell(this.#words.goToHiddenSheet(sheet.name));
+            return;
+        }
         // Whole columns and whole rows are the Sheet Size's; a place past it is refused by name (ADR-0460).
         const range = this.#workbook.size.fit(place.range);
         if (range === undefined) {
@@ -2569,7 +2651,7 @@ class SheetView {
             if (!this.#tabs.area.isConnected) this.#gridElement.after(this.#tabs.area);
             this.#forgetTabGesturesGone();
             this.#tabs.paint({
-                sheets: this.#workbook.sheets, shown: this.#source.sheet, heightPx: this.#tabsHeightPx,
+                sheets: this.#shownSheets, shown: this.#source.sheet, heightPx: this.#tabsHeightPx,
                 listName: this.#words.sheetTabsName, addName: this.#words.newSheetName,
                 protectedName: name => this.#words.protectedSheetTabName(name),
                 tabFace: this.#options.chrome?.sheetTab, addFace: this.#options.chrome?.sheetTabAdd,
@@ -3030,7 +3112,7 @@ class SheetView {
             return true;
         }
         if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
-        const sheets = this.#workbook.sheets;
+        const sheets = this.#shownSheets;
         const at = sheets.indexOf(this.#source.sheet);
         switch (event.key) {
             case 'ArrowLeft':
@@ -3077,7 +3159,8 @@ class SheetView {
             return;
         }
         if (this.#refusedSwitch(true)) return;
-        const sheets = this.#workbook.sheets;
+        // A hidden Sheet is passed over (ADR-0735 section 4).
+        const sheets = this.#shownSheets;
         const sheet = sheets[sheets.indexOf(this.#source.sheet) + step];
         if (sheet === undefined) return;
         this.#clearNotice();
@@ -3387,7 +3470,8 @@ class SheetView {
         // A step asked of the Sheet shown before the last one searches that Sheet alone: the Workbook is walked from
         // the Sheet shown.
         if (this.#findWithin === 'sheet' || sheet !== this.#source.sheet) return Promise.resolve(sheetFindStep(sheet, request, places));
-        const found = sheetFindStepWorkbook(this.#workbook.sheets, sheet, request);
+        // A hidden Sheet is not looked in (ADR-0735 section 4).
+        const found = sheetFindStepWorkbook(this.#shownSheets, sheet, request);
         if (found === undefined) return Promise.resolve({ found: false });
         const column = request.columns[found.position];
         if (column === undefined) throw new Error(`Internal: no column stands at ${String(found.position)} of the request.`);
@@ -3410,7 +3494,7 @@ class SheetView {
      */
     #listWorkbook(context: GridFindPanelSlotContext): GridFindAllList {
         const view = context.view();
-        const matches = new SheetWorkbookMatches(this.#workbook.sheets, { text: view.text, matchCase: view.matchCase, wholeCell: view.wholeCell });
+        const matches = new SheetWorkbookMatches(this.#shownSheets, { text: view.text, matchCase: view.matchCase, wholeCell: view.wholeCell });
         this.#workbookFindAll = context;
         return {
             count: matches.count,
@@ -3471,7 +3555,7 @@ class SheetView {
             return;
         }
         const pattern: GridFindPattern = { text: view.text, matchCase: view.matchCase, wholeCell: view.wholeCell };
-        const plan = planWorkbookReplace(this.#workbook.sheets, pattern, view.replaceText, (sheet, address, text) => {
+        const plan = planWorkbookReplace(this.#shownSheets, pattern, view.replaceText, (sheet, address, text) => {
             const verdict = new SheetRow(sheet, address.row).judge(text, error => this.#words.formulaUnreadable(error));
             return verdict.kind === 'reject' ? verdict.message : undefined;
         });
@@ -3815,11 +3899,12 @@ class SheetView {
         });
     }
 
-    // The menu's commands for `sheet`: the five every tab has, and, where the application offers its user protection,
-    // Protect Sheet or Unprotect Sheet, whichever the Sheet's state leaves to do (ADR-0650 section 8).
+    // The menu's commands for `sheet`: the five every tab has; where the application offers its user protection, Protect
+    // Sheet or Unprotect Sheet, whichever the Sheet's state leaves to do (ADR-0650 section 8); then Tab Color, Hide and
+    // Unhide… (ADR-0735 section 3).
     #tabCommandsOf(sheet: Sheet): readonly SheetTabCommand[] {
-        if (this.#options.allowSheetProtection !== true) return tabCommandOrder;
-        return [...tabCommandOrder, sheet.isProtected ? 'unprotect' : 'protect'];
+        if (this.#options.allowSheetProtection !== true) return [...tabCommandOrder, ...tabShowingCommands];
+        return [...tabCommandOrder, sheet.isProtected ? 'unprotect' : 'protect', ...tabShowingCommands];
     }
 
     // Why `command` cannot be done on `sheet` in the Workbook as it stands now, or `undefined` where it can.
@@ -3828,8 +3913,13 @@ class SheetView {
         const at = sheets.indexOf(sheet);
         if (at < 0) return this.#words.sheetGone;
         if (command === 'delete' && sheets.length === 1) return this.#words.onlySheet;
-        if (command === 'moveLeft' && at === 0) return this.#words.firstSheet;
-        if (command === 'moveRight' && at === sheets.length - 1) return this.#words.lastSheet;
+        // Moves pass over the hidden Sheets, whose tabs are not drawn; Hide and Delete leave one Sheet shown (ADR-0735).
+        const shown = this.#shownSheets;
+        const onlyShown = shown.length === 1 && shown[0] === sheet;
+        if ((command === 'delete' || command === 'hide') && onlyShown) return this.#words.onlyShownSheet;
+        if (command === 'moveLeft' && shown.indexOf(sheet) <= 0) return this.#words.firstSheet;
+        if (command === 'moveRight' && shown.indexOf(sheet) === shown.length - 1) return this.#words.lastSheet;
+        if (command === 'unhide' && shown.length === sheets.length) return this.#words.noHiddenSheet;
         return undefined;
     }
 
@@ -3902,7 +3992,10 @@ class SheetView {
                 return;
             case 'moveLeft':
             case 'moveRight': {
-                const to = this.#workbook.sheets.indexOf(sheet) + (command === 'moveLeft' ? -1 : 1);
+                // Beside the tab drawn before or after it: hidden Sheets between keep their places (ADR-0735 section 4).
+                const shown = this.#shownSheets;
+                const beside = elementAt(shown, shown.indexOf(sheet) + (command === 'moveLeft' ? -1 : 1));
+                const to = this.#workbook.sheets.indexOf(beside);
                 if (this.#sheetOperation(sheet, SheetEdit.moveSheet(to)) === undefined) return;
                 this.#tell(this.#words.sheetMoved(name, to + 1, this.#workbook.sheets.length));
                 return;
@@ -3913,6 +4006,17 @@ class SheetView {
                 this.#tell(this.#words.sheetCopied(name, copied.sheet.name));
                 return;
             }
+            case 'tabColour':
+                this.#openChoices(this.#words.tabCommand('tabColour'), this.#tabColourChoices(sheet), undefined);
+                return;
+            case 'hide':
+                if (!this.#workbook.sheets.includes(sheet) || !this.#hideSheetByUser(sheet)) return;
+                this.#tell(this.#words.sheetHidden(name), { outlivesMove: true });
+                return;
+            case 'unhide':
+                this.#openChoices(this.#words.unhideSheetTitle, this.#workbook.sheets.filter(s => s.isHidden).map(hidden =>
+                    this.#choice(hidden.name, () => { this.#unhideSheetByUser(hidden); })), undefined);
+                return;
             case 'protect':
             case 'unprotect': {
                 const on = command === 'protect';
@@ -3922,6 +4026,42 @@ class SheetView {
                 return;
             }
         }
+    }
+
+    // Tab Color's list (ADR-0735 section 3): No Color, then the Office theme's colours and the ten standard ones, as the
+    // Font Colour and Fill lists offer them, the tab's own marked. Each sets the colour on `sheet`.
+    #tabColourChoices(sheet: Sheet): SheetToolbarChoice[] {
+        const set = (colour: string | undefined) => (): void => {
+            if (this.#workbook.sheets.includes(sheet)) this.#colourTab(sheet, colour);
+        };
+        const swatches = [...formatCellsOffer.themeColours.flat(), ...formatCellsOffer.standardColours];
+        return [
+            this.#choice(this.#words.tabColourNone, set(undefined), { selected: sheet.tabColour === undefined }),
+            ...swatches.map(swatch => {
+                const colour = `#${swatch.colour.rgb.toString(16).toUpperCase().padStart(6, '0')}`;
+                return this.#choice(this.#words.swatchName(swatch), set(colour), { swatch: swatch.colour, selected: sheet.tabColour === colour });
+            }),
+        ];
+    }
+
+    // Hide on a tab's menu: refused, and said, where the engine refuses it.
+    #hideSheetByUser(sheet: Sheet): boolean {
+        try {
+            return this.#hideSheet(sheet);
+        } catch (error) { // oxlint-disable-line ex-grid/no-catch -- the engine's refusal is an answer told to the user; anything else is rethrown
+            if (!(error instanceof SheetRefusedError)) throw error;
+            this.#tell(this.#refusalWords(error.refusal));
+            return false;
+        }
+    }
+
+    // A Sheet chosen from Unhide's list: shown again, and shown, as Excel shows the Sheet it unhides.
+    #unhideSheetByUser(sheet: Sheet): void {
+        if (!this.#workbook.sheets.includes(sheet) || !sheet.isHidden) return;
+        this.#unhideSheet(sheet);
+        this.#showSheet(sheet);
+        this.#raiseDocument();
+        this.#tell(this.#words.sheetUnhidden(sheet.name), { outlivesMove: true });
     }
 
     // `edit` done on `sheet` as one step on the undo stack, showing `show`'s Sheet when asked, else the Sheet shown
@@ -4049,7 +4189,9 @@ class SheetView {
 
     /** An undo or a redo: the Sheet it names is shown, and what it changed is painted (ADR-0331 §3). */
     #stepped(stepped: SheetOperationStepped): void {
-        const target = stepped.operation.shownAfter(this.#workbook);
+        const named = stepped.operation.shownAfter(this.#workbook);
+        // A step on a hidden Sheet is undone or redone where it stands, the Sheet shown staying (ADR-0735 section 4).
+        const target = named.isHidden ? this.#source.sheet : named;
         if (target === this.#source.sheet) {
             this.#changed(stepped.changes);
         } else {
@@ -4342,6 +4484,8 @@ function refusedCellOf(cell: { readonly sheet: Sheet; readonly address: CellAddr
 
 /** The commands of a Sheet Tab's menu, in its order (ADR-0331 §4). */
 const tabCommandOrder: readonly SheetTabCommand[] = ['rename', 'delete', 'moveLeft', 'moveRight', 'copy'];
+// After Protect Sheet, as Excel's menu has them (ADR-0735 section 3).
+const tabShowingCommands: readonly SheetTabCommand[] = ['tabColour', 'hide', 'unhide'];
 
 /** The keys the Sheet declares to its grid: Excel's formatting keys and its insert and delete keys (ADR-0050 item 14). */
 const sheetDeclaredKeys: readonly string[] = Object.freeze([...sheetFormatKeysDeclared(), ...sheetStructureKeysDeclared(), ...sheetHidingKeysDeclared(),

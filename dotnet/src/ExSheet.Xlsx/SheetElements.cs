@@ -29,6 +29,31 @@ internal static class SheetElements
     /// <summary>What a protected sheet allows unless its <c>sheetProtection</c> writes the attribute as true: selecting its cells.</summary>
     private static readonly string[] AllowedByDefault = ["selectLockedCells", "selectUnlockedCells"];
 
+    /// <summary>
+    /// The colour a worksheet's tab wears (<c>&lt;sheetPr&gt;&lt;tabColor&gt;</c>; ADR-0735 §1), as the file writes it, or
+    /// null for none: <c>rgb</c>, <c>theme</c> or <c>indexed</c> with its <c>tint</c>, and automatic for <c>auto</c> or a
+    /// colour the file writes in no form it has. The reader resolves it with the file's theme and palette.
+    /// </summary>
+    public static XlsxColor? TabColourOf(IEnumerable<XlsxElement> elements)
+    {
+        var tab = elements.FirstOrDefault(e => e.Name == "sheetPr")?.Children.FirstOrDefault(c => c.Name == "tabColor");
+        if (tab is null) return null;
+        var tint = tab.Attribute("tint") is { } tintText ? Number(tintText) : 0;
+        // A tint the file writes as no number leaves the colour unread, said as one it cannot show.
+        if (double.IsNaN(tint) || tint < -1 || tint > 1 || True(tab.Attribute("auto"))) return XlsxColor.Automatic;
+        if (tab.Attribute("rgb") is { } rgb)
+        {
+            if (rgb.Length is not (6 or 8) || !uint.TryParse(rgb, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var value))
+                return XlsxColor.Automatic;
+            return new XlsxColor(XlsxColorKind.Rgb, rgb.Length == 6 ? 0xFF000000 | value : value, tint);
+        }
+        static uint? Index(string? text) =>
+            text is { Length: >= 1 and <= 4 } && text.All(char.IsAsciiDigit) ? uint.Parse(text, CultureInfo.InvariantCulture) : null;
+        if (Index(tab.Attribute("theme")) is { } theme) return new XlsxColor(XlsxColorKind.Theme, theme, tint);
+        if (Index(tab.Attribute("indexed")) is { } indexed) return new XlsxColor(XlsxColorKind.Indexed, indexed, tint);
+        return XlsxColor.Automatic;
+    }
+
     /// <summary>Whether the worksheet's elements say the sheet is protected (<c>&lt;sheetProtection sheet="1"&gt;</c>; ADR-0650).</summary>
     public static bool ProtectsSheet(IEnumerable<XlsxElement> elements) =>
         elements.Any(e => e.Name == "sheetProtection" && True(e.Attribute("sheet")));
@@ -81,7 +106,6 @@ internal static class SheetElements
                 if (element.Children.Any(ViewSetsAnything)) yield return (NotCarriedKind.View, null);
                 break;
             case "sheetPr":
-                if (element.Children.Any(c => c.Name == "tabColor")) yield return (NotCarriedKind.SheetProperties, null);
                 if (element.Children.Any(c => c.Name == "pageSetUpPr" && True(c.Attribute("fitToPage")))) yield return (NotCarriedKind.PrintSettings, null);
                 break;
             case "pageMargins":

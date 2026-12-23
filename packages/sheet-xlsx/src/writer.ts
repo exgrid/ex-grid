@@ -3,7 +3,7 @@ import {
     type Culture, type Entry, type LinkedTable, type SheetDocument, type Value, type Workbook,
 } from '@ex-grid/sheet-engine';
 import {
-    createXlsxWriter, defaultMaxCells, defaultMaxUncompressedBytes, formatCell, isValidTableName, maxColumns, maxRows, XlsxError,
+    createXlsxWriter, defaultMaxCells, defaultMaxUncompressedBytes, formatCell, isValidTableName, maxColumns, maxRows, rgbColor, XlsxError,
     type XlsxCellInput, type XlsxSheetWriter, type XlsxWriter,
 } from '@ex-grid/data-xlsx';
 import { autoFilterToFile, hiddenInFile } from './auto-filter-file';
@@ -240,8 +240,11 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, pac
         for (const { sheet, plan, cells: recorded, spills } of sheets) {
             const { frozenRows: rows, frozenColumns: columns } = sheet.document;
             // The rows an AutoFilter leaves out are written hidden, as Excel writes them (ADR-0733 §1).
-            const added = writer.addSheet(sheet.name, plan.columns, 'visible', rows > 0 || columns > 0 ? { rows, columns } : undefined,
-                hiddenInFile(sheet.document.hiddenRows, sheet.document.filteredRows).runs);
+            // A hidden Sheet is written hidden, and a tab's colour as its RGB (ADR-0735 §1).
+            const tab = sheet.document.tabColour;
+            const added = writer.addSheet(sheet.name, plan.columns, sheet.document.isHidden ? 'hidden' : 'visible',
+                rows > 0 || columns > 0 ? { rows, columns } : undefined, hiddenInFile(sheet.document.hiddenRows, sheet.document.filteredRows).runs,
+                tab === undefined ? undefined : rgbColor((0xFF000000 | Number.parseInt(tab.slice(1), 16)) >>> 0));
             if (sheet.document.isProtected) added.protect();
             if (sheet.document.autoFilter !== undefined) added.autoFilter(autoFilterToFile(sheet.document.autoFilter, snapshot.culture));
             const out = new Paced(added, pacer);

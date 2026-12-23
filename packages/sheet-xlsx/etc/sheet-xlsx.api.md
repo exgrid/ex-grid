@@ -30,7 +30,9 @@ export interface NotCarried {
 
 // @public
 export type NotCarriedKind =
-/** A worksheet that is hidden: it opens shown (ADR-0331 §4). */
+/** A worksheet hidden in a way ExSheet's is not; hidden worksheets themselves are carried (ADR-0735). `detail` says
+* which: `veryHidden` (hidden so that Excel's Unhide does not offer it: it opens hidden, and Unhide offers it) or
+* `allHidden` (every worksheet hidden: a Workbook shows one, so the active one, or the first, opens shown). */
 'hiddenSheet'
 /** A sheet that is not a worksheet — a chart sheet, a dialog or macro sheet — which holds no cells. */
 | 'chartSheet'
@@ -75,7 +77,8 @@ export type NotCarriedKind =
 | 'autoFilterCriterion'
 /** The structure of an Excel Table that no Formula reads: its cells are carried. */
 | 'excelTable'
-/** The Sheet's tab colour. */
+/** A tab colour that names no colour the file holds (`auto`, or a theme slot or palette index it does not have): the tab
+* opens with none. A tab colour itself is carried (ADR-0735). */
 | 'sheetProperties'
 /** Rich-text runs inside cells: the text is carried, the runs' own formatting is not. */
 | 'richText'

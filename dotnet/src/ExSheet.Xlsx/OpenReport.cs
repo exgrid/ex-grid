@@ -35,7 +35,11 @@ public sealed class OpenReport
 /// <summary>What kind of thing an <see cref="OpenReport"/> says was not carried (ADR-0330 §4).</summary>
 public enum NotCarriedKind
 {
-    /// <summary>A worksheet that is hidden: it opens shown (ADR-0331 §4).</summary>
+    /// <summary>
+    /// A worksheet hidden in a way ExSheet's is not; hidden worksheets themselves are carried (ADR-0735). <c>Detail</c> says
+    /// which: <c>veryHidden</c> (hidden so that Excel's Unhide does not offer it: it opens hidden, and Unhide offers it) or
+    /// <c>allHidden</c> (every worksheet hidden: a Workbook shows one, so the active one, or the first, opens shown).
+    /// </summary>
     HiddenSheet,
 
     /// <summary>A sheet that is not a worksheet — a chart sheet, a dialog or macro sheet — which holds no cells.</summary>
@@ -100,7 +104,10 @@ public enum NotCarriedKind
     /// <summary>The structure of an Excel Table that no Formula reads: its cells are carried.</summary>
     ExcelTable,
 
-    /// <summary>The Sheet's tab colour.</summary>
+    /// <summary>
+    /// A tab colour that names no colour the file holds (<c>auto</c>, or a theme slot or palette index it does not have): the
+    /// tab opens with none. A tab colour itself is carried (ADR-0735).
+    /// </summary>
     SheetProperties,
 
     /// <summary>Rich-text runs inside cells: the text is carried, the runs' own formatting is not.</summary>

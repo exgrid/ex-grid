@@ -1,0 +1,26 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+
+<div class="d-flex gap-2 mb-3">
+    <button type="button" @onclick="ColourSummary">Colour Summary red from code</button>
+    <button type="button" @onclick="ShowLimits">Unhide Limits from code</button>
+    <span>@Said</span>
+</div>
+
+<ExSheet @ref="_sheet" @bind-Workbook="_workbook" ViewportHeight="280" ViewportWidth="ViewportSize.Stretch" />
+
+@code {
+    private ExSheet? _sheet;
+
+    // The claim and its summary, coloured, and a third Sheet, Limits, that the summary reads and that is hidden.
+    private WorkbookDocument? _workbook = Expenses.Tabbed();
+
+    // A tab's colour and a hidden Sheet are recorded in the document, so a save keeps them and an .xlsx carries them.
+    private string Said => Expenses.TabsSaid(_workbook!);
+
+    // Neither is a step on the undo stack: the document is raised, and Ctrl+Z leaves them as they are.
+    private Task ColourSummary() => _sheet!.SetTabColourAsync("#C00000", "Summary");
+
+    private Task ShowLimits() => _sheet!.UnhideSheetAsync("Limits");
+}

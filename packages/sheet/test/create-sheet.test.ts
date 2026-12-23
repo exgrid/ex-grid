@@ -618,7 +618,8 @@ describe('what the Sheet Tabs do besides showing a Sheet (ADR-0331 §4, exsheet-
         const items = (): (string | null)[][] => [...element.querySelectorAll('.ex-sheet-tab-command')]
             .map(item => [item.textContent, item.getAttribute('aria-disabled'), item.classList.contains('ex-sheet-tab-command-active') ? 'active' : null]);
         expect([document.activeElement === menu, menu?.getAttribute('aria-label')]).toEqual([true, "Sheet 'Claim'"]);
-        expect(items()).toEqual([['Rename', null, 'active'], ['Delete', null, null], ['Move Left', 'true', null], ['Move Right', null, null], ['Copy', null, null]]);
+        expect(items()).toEqual([['Rename', null, 'active'], ['Delete', null, null], ['Move Left', 'true', null], ['Move Right', null, null], ['Copy', null, null],
+            ['Tab Color', null, null], ['Hide', null, null], ['Unhide…', 'true', null]]);
         key('ArrowDown');
         key('ArrowDown');
         expect(items()[3]).toEqual(['Move Right', null, 'active']);

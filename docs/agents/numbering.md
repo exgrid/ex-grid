@@ -136,4 +136,5 @@ reserved here.
 | 11 | `claude/project-thread-rzf89q` | a Sheet's Frozen Panes (ADR-0730) |
 | 12 | `claude/project-thread-rzf89q` | a Sheet's hidden rows and columns (ADR-0731) |
 | 13 | `claude/project-thread-rzf89q` | a Sheet's AutoFilter (ADR-0733) |
-| 14– | free | reserve one at a time |
+| 14 | `claude/project-thread-rzf89q` | a Sheet's tab colour and whether it is hidden (ADR-0735) |
+| 15– | free | reserve one at a time |

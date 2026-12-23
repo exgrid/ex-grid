@@ -351,6 +351,7 @@ const verbs = new Set([
     'setNumberFormat', 'setAlignment', 'declareTable', 'pushTable', 'setToday', 'setSeed', 'setClock', 'recalculateVolatile', 'getDisplay', 'setCellFormat', 'show',
     'doAll', 'readTable', 'setColumnWidth', 'setAutomaticColumnWidth', 'rename', 'retype', 'protect', 'freeze',
     'hideRows', 'unhideRows', 'hideColumns', 'unhideColumns', 'autoFilter', 'filterColumn', 'reapplyAutoFilter',
+    'tabColour', 'hideSheet',
 ]);
 const modifiers = new Set(['on', 'expect', 'note']);
 
@@ -635,6 +636,15 @@ export class Run {
             }
             case 'reapplyAutoFilter':
                 outcome.change = this.workbook.reapplyAutoFilter(sheet.name).for(sheet);
+                break;
+            case 'tabColour':
+                // The tab's colour (ADR-0735): "#RRGGBB", or null to take it away; whether it changed anything is read as "switched".
+                outcome.switched = this.workbook.setTabColour(sheet.name, argument === null ? undefined : text(argument, verb));
+                break;
+            case 'hideSheet':
+                // Hide (true) or Unhide (false) the Sheet (ADR-0735); whether it changed anything is read as "switched".
+                if (typeof argument !== 'boolean') throw new CaseError("'hideSheet' takes true or false.");
+                outcome.switched = argument ? this.workbook.hideSheet(sheet.name) : this.workbook.showSheet(sheet.name);
                 break;
             case 'freeze': {
                 // The Workbook's Freeze Panes (ADR-0730): [rows, columns]; whether it changed anything is read as "switched".
@@ -963,7 +973,7 @@ export class Run {
                 actual = [sheet.frozenRows, sheet.frozenColumns];
                 break;
             case 'switched':
-                if (outcome.switched === undefined) throw new CaseError(`${where}: only 'protect' and 'freeze' read whether they switched.`);
+                if (outcome.switched === undefined) throw new CaseError(`${where}: only 'protect', 'freeze', 'tabColour' and 'hideSheet' read whether they switched.`);
                 actual = outcome.switched;
                 break;
             case 'clockReads':
@@ -1015,6 +1025,18 @@ export class Run {
                 break;
             case 'shown':
                 actual = this.workbook.shown.name;
+                break;
+            case 'hiddenSheets':
+                // The Sheets hidden, in tab order (ADR-0735).
+                actual = this.workbook.sheets.filter(s => s.isHidden).map(s => s.name);
+                break;
+            case 'tabColours':
+                // Per Sheet named, its tab's colour or null (ADR-0735).
+                actual = Object.fromEntries(Object.keys(object(expected, key)).map(name => {
+                    const found = this.workbook.find(name);
+                    if (found === undefined) throw new CaseError(`${where}: the Workbook has no Sheet '${name}'.`);
+                    return [name, found.tabColour === undefined ? null : found.tabColour];
+                }));
                 break;
             case 'sheetsReached':
                 if (outcome.workbookChange === undefined) throw new CaseError(`${where}: only a step, an undo, a redo or a push reads the Sheets it reached.`);

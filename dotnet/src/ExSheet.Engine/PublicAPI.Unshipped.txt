@@ -1,6 +1,6 @@
 #nullable enable
 *REMOVED*const ExSheet.Engine.SheetDocument.CurrentVersion = 10 -> int
-const ExSheet.Engine.SheetDocument.CurrentVersion = 13 -> int
+const ExSheet.Engine.SheetDocument.CurrentVersion = 14 -> int
 ExSheet.Engine.AutoFilterChoices
 ExSheet.Engine.AutoFilterChoices.<Clone>$() -> ExSheet.Engine.AutoFilterChoices!
 ExSheet.Engine.AutoFilterChoices.AutoFilterChoices(System.Collections.Generic.IReadOnlyList<string!>! Values, bool Blanks) -> void
@@ -69,6 +69,8 @@ ExSheet.Engine.Sheet.FrozenColumns.get -> int
 ExSheet.Engine.Sheet.FrozenRows.get -> int
 ExSheet.Engine.Sheet.HiddenColumns.get -> ExSheet.Engine.HiddenPositions!
 ExSheet.Engine.Sheet.HiddenRows.get -> ExSheet.Engine.HiddenPositions!
+ExSheet.Engine.Sheet.IsHidden.get -> bool
+ExSheet.Engine.Sheet.TabColour.get -> string?
 ExSheet.Engine.SheetAutoFilter
 ExSheet.Engine.SheetAutoFilter.Criteria.get -> System.Collections.Generic.IReadOnlyDictionary<int, ExSheet.Engine.AutoFilterCriterion!>!
 ExSheet.Engine.SheetAutoFilter.Equals(ExSheet.Engine.SheetAutoFilter? other) -> bool
@@ -88,6 +90,10 @@ ExSheet.Engine.SheetDocument.HiddenColumns.get -> ExSheet.Engine.HiddenPositions
 ExSheet.Engine.SheetDocument.HiddenColumns.init -> void
 ExSheet.Engine.SheetDocument.HiddenRows.get -> ExSheet.Engine.HiddenPositions!
 ExSheet.Engine.SheetDocument.HiddenRows.init -> void
+ExSheet.Engine.SheetDocument.IsHidden.get -> bool
+ExSheet.Engine.SheetDocument.IsHidden.init -> void
+ExSheet.Engine.SheetDocument.TabColour.get -> string?
+ExSheet.Engine.SheetDocument.TabColour.init -> void
 ExSheet.Engine.SheetRefusalReason.SortCutsArray = 14 -> ExSheet.Engine.SheetRefusalReason
 ExSheet.Engine.SheetRefusalReason.SortRangeEmpty = 13 -> ExSheet.Engine.SheetRefusalReason
 ExSheet.Engine.SortLevel
@@ -112,8 +118,11 @@ ExSheet.Engine.Workbook.FilterColumn(string! sheet, int column, ExSheet.Engine.A
 ExSheet.Engine.Workbook.FreezePanes(string! sheet, int rows, int columns) -> bool
 ExSheet.Engine.Workbook.HideColumns(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.HideRows(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
+ExSheet.Engine.Workbook.HideSheet(string! sheet) -> bool
 ExSheet.Engine.Workbook.ReapplyAutoFilter(string! sheet) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.SetAutoFilter(string! sheet, ExSheet.Engine.CellRange? range) -> ExSheet.Engine.WorkbookChange!
+ExSheet.Engine.Workbook.SetTabColour(string! sheet, string? colour) -> bool
+ExSheet.Engine.Workbook.ShowSheet(string! sheet) -> bool
 ExSheet.Engine.Workbook.UnhideColumns(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.UnhideRows(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
 override ExSheet.Engine.AutoFilterChoices.Equals(object? obj) -> bool
