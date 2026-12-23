@@ -121,7 +121,7 @@ import { copyValues, gatherRows, windowCovers, windowRowAt } from './grid-copy';
 import { defaultPasteByteCap, exceedsUtf8 } from './grid-paste';
 import type { ActionRefusalReason, GridRefusal } from './grid-refusal';
 import {
-    resolveColumns, type GridAction, type GridActionEvent, type GridColumn, type GridRowToggled, type GridTemplate, type GridTemplateCell, type ResolvedColumn,
+    resolveColumns, type GridAction, type GridActionEvent, type GridColumn, type GridRowToggled, type GridTemplate, type GridTemplateCell, type HeadingGap, type ResolvedColumn,
 } from './grid-column';
 import { moveByKey, movingKinds, type KeyReveal } from './key-moves';
 import { selectionLayers, type FillPaint, type GripPaint, type LayerGrip, type LayerPiece, type PointPaint, type SelectionLayers } from './selection-layers';
@@ -843,6 +843,13 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
      * so it is as cheap as `rowKind` has to be; a label that changes paints its row again.
      */
     readonly rowHeadings?: (row: number) => string;
+    /**
+     * Whether rows the Consumer leaves out lie beside a position's row, above it, below it or both (ADR-0731): its Row
+     * Heading marks that edge with a double rule, as Excel's marks hidden rows. Asked once per painted row beside
+     * `rowHeadings`, so it stays as cheap; an answer that changes paints its row again. None, and no heading is
+     * marked. It paints only: the grid neither knows nor counts the rows left out.
+     */
+    readonly rowHeadingGaps?: (row: number) => HeadingGap | undefined;
     /** The Row Headings' width in pixels (ADR-0050, ADR-0028): geometry, emitted inline. None, and it is estimated
      * from the Cell Metrics as the wider of the first and the last row's labels, which is the widest for row
      * numbers. */
@@ -1145,6 +1152,8 @@ interface PaintedRow<Row> {
     readonly stripe: boolean;
     /** Its Row Heading's label and style, or none without the band (ADR-0050, item 1). */
     readonly heading: string | undefined;
+    /** What its Row Heading marked as left out beside it (ADR-0731). */
+    readonly headingGap: HeadingGap | undefined;
     readonly headingStyle: string | undefined;
     /** The earliest end among the Change Highlights it painted, or none (ADR-0068): the time that paints it again. */
     readonly highlightEnd: number | undefined;
@@ -1308,6 +1317,7 @@ interface Taken<Row> {
     readonly cellPaint: CellPaint<Row>;
     readonly headerClickSelects: boolean;
     readonly rowHeadings: ((row: number) => string) | undefined;
+    readonly rowHeadingGaps: ((row: number) => HeadingGap | undefined) | undefined;
     readonly rowHeadingWidth: number | undefined;
     readonly hideHeader: boolean;
     readonly dataEdge: EdgeAnswer | undefined;
@@ -1474,6 +1484,8 @@ interface RowPaint<Row> {
     readonly kind: RowKind;
     /** Its Row Heading's label, or none without the band (ADR-0050, item 1). */
     readonly heading: string | undefined;
+    /** What its Row Heading marked as left out beside it (ADR-0731). */
+    readonly headingGap: HeadingGap | undefined;
     /** The time its Change Highlights are painted by, read once for the pass while they are declared (ADR-0068),
      * and the earliest end among the marks its cells painted, gathered as they are. */
     readonly now: number | undefined;
@@ -1945,6 +1957,7 @@ interface HeaderCell {
     readonly column: number;
     readonly align: GridColumn<unknown>['align'];
     readonly pinned: boolean;
+    readonly gap: HeadingGap | undefined;
 }
 
 /** The Heading Mark's runs, made once per Selection and extent (ADR-0008, 2026-10-13). */
@@ -2481,6 +2494,7 @@ export class GridView<Row> {
     #headerClickSelects = false;
     // The Row Headings' labels and declared width, and whether the header band stands (ADR-0050, item 1).
     #rowHeadings: ((row: number) => string) | undefined;
+    #rowHeadingGaps: ((row: number) => HeadingGap | undefined) | undefined;
     #rowHeadingWidth: number | undefined;
     #hideHeader = false;
     // The Row Headings' width the column geometry was made with, and the one style string every heading and the
@@ -3479,11 +3493,14 @@ export class GridView<Row> {
         if (headerClickSelects === true && onColumnOrderChanged !== undefined) {
             throw new TypeError('headerClickSelects and onColumnOrderChanged both claim a press on a header: declare one of them.');
         }
-        const { rowHeadings, rowHeadingWidth, hideHeader }: {
-            readonly rowHeadings?: unknown; readonly rowHeadingWidth?: unknown; readonly hideHeader?: unknown;
+        const { rowHeadings, rowHeadingGaps, rowHeadingWidth, hideHeader }: {
+            readonly rowHeadings?: unknown; readonly rowHeadingGaps?: unknown; readonly rowHeadingWidth?: unknown; readonly hideHeader?: unknown;
         } = options;
         if (rowHeadings !== undefined && typeof rowHeadings !== 'function') {
             throw new TypeError('rowHeadings is a function of the row\'s position (ADR-0050, item 1).');
+        }
+        if (rowHeadingGaps !== undefined && typeof rowHeadingGaps !== 'function') {
+            throw new TypeError('rowHeadingGaps is a function of the row\'s position (ADR-0731).');
         }
         if (rowHeadingWidth !== undefined && (typeof rowHeadingWidth !== 'number' || !Number.isFinite(rowHeadingWidth) || rowHeadingWidth <= 0)) {
             throw new RangeError(`rowHeadingWidth is a finite, positive number of pixels (ADR-0050, ADR-0028), not ${typeof rowHeadingWidth === 'number' ? String(rowHeadingWidth) : typeof rowHeadingWidth}.`);
@@ -3545,7 +3562,7 @@ export class GridView<Row> {
             fontKey, onFontProblem: options.onFontProblem,
             onReplace: options.onReplace, findMatch: options.findMatch, findError: options.findError, countErrors: options.countErrors, findsHeaders: options.findsHeaders !== false,
             cellPaint: CellPaint.take(options, this.#cellPaint), headerClickSelects: headerClickSelects === true, formulaBar,
-            rowHeadings: options.rowHeadings, rowHeadingWidth: options.rowHeadingWidth, hideHeader: hideHeader === true,
+            rowHeadings: options.rowHeadings, rowHeadingGaps: options.rowHeadingGaps, rowHeadingWidth: options.rowHeadingWidth, hideHeader: hideHeader === true,
             dataEdge: options.dataEdge, ...summary, referenceOutlines: referenceOutlineOptions(options),
             point: pointOptions(options), completeEditorText: checkedCompleteEditorText(options), pointedAt: checkedPointedAt(options.pointedAt),
         };
@@ -3854,8 +3871,9 @@ export class GridView<Row> {
         this.#findsHeaders = taken.findsHeaders;
         this.#cellPaint = taken.cellPaint;
         this.#headerClickSelects = taken.headerClickSelects;
-        if (taken.rowHeadings !== this.#rowHeadings) {
+        if (taken.rowHeadings !== this.#rowHeadings || taken.rowHeadingGaps !== this.#rowHeadingGaps) {
             this.#rowHeadings = taken.rowHeadings;
+            this.#rowHeadingGaps = taken.rowHeadingGaps;
             // A Placeholder wears its position's heading, and is painted again with new labels.
             this.#placeholders = new Map();
         }
@@ -14269,7 +14287,7 @@ export class GridView<Row> {
         const headerCell = (c: number, pinned: boolean): void => {
             const { column, header: label, mark } = itemAt(this.#columns, c);
             const cell = doc.createElement('div');
-            cell.className = headerClass(column.headerAlign ?? column.align, pinned, 'none');
+            cell.className = headerClass(column.headerAlign ?? column.align, pinned, 'none', column.headingGap);
             writeStyle(cell, tieredStyle(c, pinned ? this.#styles.pinnedCell(c) : this.#styles.cell(c)));
             cell.setAttribute('role', 'columnheader');
             cell.setAttribute('aria-colindex', String(c + 1));
@@ -14320,7 +14338,7 @@ export class GridView<Row> {
                 this.#grips.set(grip, c);
             }
             cells.push(cell);
-            headerCells.push({ element: cell, column: c, align: column.headerAlign ?? column.align, pinned });
+            headerCells.push({ element: cell, column: c, align: column.headerAlign ?? column.align, pinned, gap: column.headingGap });
         };
         for (let c = 0; c < this.#styles.geometry.pinnedCount; c++) headerCell(c, true);
         const scrollable = this.#scrollable;
@@ -14484,10 +14502,10 @@ export class GridView<Row> {
 
         // The Match Mark rides the same class, and the current header says so to assistive technology as its
         // mark says it to the eye (ADR-0333 §1).
-        for (const { element, column, align, pinned } of this.#headerCells) {
+        for (const { element, column, align, pinned, gap } of this.#headerCells) {
             const mark = runsHold(marks.whole, column) ? 'whole' : runsHold(marks.columns, column) ? 'marked' : 'none';
             const match = matches === undefined ? 'none' : itemAt(matches.leaves, column);
-            const className = headerClass(align, pinned, mark) + matchMarkClasses[match];
+            const className = headerClass(align, pinned, mark, gap) + matchMarkClasses[match];
             if (element.className !== className) element.className = className;
             setAttribute(element, 'aria-current', match === 'current' ? 'true' : undefined);
         }
@@ -14719,8 +14737,9 @@ export class GridView<Row> {
                 const stripe = this.#stripeAt(index);
                 const headingStyle = this.#rowHeadingStyle;
                 const heading = headingStyle === undefined ? undefined : this.#headingAt(index);
+                const headingGap = headingStyle === undefined ? undefined : this.#headingGapAt(index);
                 if (was !== undefined && was.row === row && was.index === index && was.styles === this.#styles
-                    && was.rowKind === this.#rowKind && was.stripe === stripe && was.heading === heading && was.headingStyle === headingStyle
+                    && was.rowKind === this.#rowKind && was.stripe === stripe && was.heading === heading && was.headingGap === headingGap && was.headingStyle === headingStyle
                     && was.columns === this.#columns && was.placeholder === this.#placeholderMode && sameRange(was.scrollable, scrollable)
                     && paint.paintsRowsAs(was.paint) && was.appearance === appearance && was.chosen === chosen && was.marked === marked && was.open === open
                     && was.toggleColumn === toggle?.column
@@ -14745,7 +14764,7 @@ export class GridView<Row> {
                     }
                 }
                 const kind = this.#rowKind === undefined ? 'detail' : this.#rowKind(row);
-                const rowPaint: RowPaint<Row> = { key, chosen: chosenHere, marked, open, used, slots: [], appearance, kind, heading, now, highlightEnd: undefined };
+                const rowPaint: RowPaint<Row> = { key, chosen: chosenHere, marked, open, used, slots: [], appearance, kind, heading, headingGap, now, highlightEnd: undefined };
                 const { element, matched } = this.#rowElement(row, index, scrollable, marks, current, rowPaint, stripe);
                 ended(rowPaint.highlightEnd);
                 repaint.owed = true;
@@ -14753,7 +14772,7 @@ export class GridView<Row> {
                 next.set(key, {
                     element, row, index, styles: this.#styles, columns: this.#columns, placeholder: this.#placeholderMode, scrollable,
                     marks, current, matched, paint, appearance, chosen, slots: rowPaint.slots, marked, open, toggleColumn: toggle?.column, rowKind: this.#rowKind, stripe,
-                    heading, headingStyle, highlightEnd: rowPaint.highlightEnd,
+                    heading, headingGap, headingStyle, highlightEnd: rowPaint.highlightEnd,
                 });
                 into.push(element);
                 headingState(index, into);
@@ -15187,7 +15206,7 @@ export class GridView<Row> {
         element.setAttribute('aria-busy', 'true');
         // A Row Heading is a position's label, so a row that has not arrived still has one (ADR-0050).
         const style = this.#rowHeadingStyle;
-        if (style !== undefined) element.append(this.#rowHeadingElement(this.#headingAt(index), style));
+        if (style !== undefined) element.append(this.#rowHeadingElement(this.#headingAt(index), style, this.#headingGapAt(index)));
         return element;
     }
 
@@ -15201,11 +15220,23 @@ export class GridView<Row> {
         return text;
     }
 
+    // A painted position's Heading Gap (ADR-0731), refused where the Consumer answers anything but one of the three.
+    #headingGapAt(index: number): HeadingGap | undefined {
+        const gaps = this.#rowHeadingGaps;
+        if (gaps === undefined) return undefined;
+        const gap: unknown = gaps(index);
+        if (gap !== undefined && gap !== 'before' && gap !== 'after' && gap !== 'both') {
+            throw new TypeError(`rowHeadingGaps answers 'before', 'after', 'both' or nothing, not ${typeof gap === 'string' ? gap : typeof gap} (ADR-0731).`);
+        }
+        return gap;
+    }
+
     // The Row Heading (ADR-0050): first in its row's flow and held at the left edge by the stylesheet. Paint only,
-    // and hidden from assistive technology: the row's aria-rowindex already says where it is.
-    #rowHeadingElement(label: string, style: string): HTMLElement {
+    // and hidden from assistive technology: the row's aria-rowindex already says where it is. Rows left out beside it
+    // are marked on its edge (ADR-0731).
+    #rowHeadingElement(label: string, style: string, gap: HeadingGap | undefined): HTMLElement {
         const heading = this.#root.ownerDocument.createElement('div');
-        heading.className = 'ex-row-heading';
+        heading.className = gap === undefined ? 'ex-row-heading' : `ex-row-heading${headingGapClasses[gap]}`;
         writeStyle(heading, style);
         heading.setAttribute('aria-hidden', 'true');
         heading.textContent = label;
@@ -15267,7 +15298,7 @@ export class GridView<Row> {
         element.setAttribute('aria-rowindex', String(this.#headerRowCount + index + 1));
         if (this.#placeholderMode) element.setAttribute('aria-busy', 'true');
         if (paint.heading !== undefined && this.#rowHeadingStyle !== undefined) {
-            element.append(this.#rowHeadingElement(paint.heading, this.#rowHeadingStyle));
+            element.append(this.#rowHeadingElement(paint.heading, this.#rowHeadingStyle, paint.headingGap));
         }
         this.#rowsPainted.set(element, { row, index });
         let matched = '';
@@ -15635,10 +15666,17 @@ const headingMarkClasses: Readonly<Record<HeadingMark, string>> = {
     none: '', marked: ' ex-heading-marked', whole: ' ex-heading-marked ex-heading-whole',
 };
 
-/** A header cell's classes: pinned or not, its alignment and its Heading Mark, as the C# core composes them. */
-function headerClass(align: GridColumn<unknown>['align'], pinned: boolean, mark: HeadingMark): string {
+/** A heading's mark of what is left out beside it (ADR-0731). */
+const headingGapClasses: Readonly<Record<HeadingGap, string>> = {
+    before: ' ex-heading-gap-before', after: ' ex-heading-gap-after', both: ' ex-heading-gap-before ex-heading-gap-after',
+};
+
+/** A header cell's classes: pinned or not, its alignment, its Heading Mark and what is left out beside it, as the C#
+ * core composes them. */
+function headerClass(align: GridColumn<unknown>['align'], pinned: boolean, mark: HeadingMark, gap: HeadingGap | undefined): string {
     const base = pinned ? 'ex-header-cell ex-pinned' : 'ex-header-cell';
-    return (align === undefined || align === 'auto' ? base : `${base} ex-align-${align}`) + headingMarkClasses[mark];
+    return (align === undefined || align === 'auto' ? base : `${base} ex-align-${align}`) + headingMarkClasses[mark]
+        + (gap === undefined ? '' : headingGapClasses[gap]);
 }
 
 // The core's own editor, the field its edit's box is (ADR-0010).

@@ -1169,6 +1169,49 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
         (await AnswerAsync("freeze", sheet, rows, columns)).GetBoolean();
 
     /// <summary>
+    /// Hides <paramref name="count"/> rows from <paramref name="start"/> (0-based) on a Sheet (ADR-0731), as Excel's Hide
+    /// on the Row Heading does: rows hidden already among them stay hidden. The Sheet named, or with no name the only
+    /// Sheet of the Workbook, as <see cref="ProtectSheetAsync(string?)"/> names it. The rows are recorded in the Sheet
+    /// Document and the <c>.xlsx</c>; on the Sheet shown the grid shows the rows that are left, with the Selection mapped
+    /// to them. It is no step on the undo stack, which stays as it is, and the document is raised. Answers whether it
+    /// changed anything.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">No Sheet of the Workbook is named so, the rows are not a run of the
+    /// Sheet's, or they would leave none of its rows shown; nothing changed.</exception>
+    /// <exception cref="SheetRefusedException">An edit is open, the Workbook holds several Sheets and none is named
+    /// (<see cref="SheetRefusalReason.SheetNotNamed"/>), or the Sheet is protected
+    /// (<see cref="SheetRefusalReason.SheetProtected"/>); nothing changed.</exception>
+    public async Task<bool> HideRowsAsync(int start, int count, string? sheet = null) =>
+        (await AnswerAsync("hide", sheet, true, true, start, count)).GetBoolean();
+
+    /// <summary>Shows the rows hidden among <paramref name="count"/> rows from <paramref name="start"/> on a Sheet
+    /// (ADR-0731): Excel's Unhide; as <see cref="HideRowsAsync(int, int, string?)"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">No Sheet of the Workbook is named so, or the rows are not a run of
+    /// the Sheet's; nothing changed.</exception>
+    /// <exception cref="SheetRefusedException">An edit is open, the Workbook holds several Sheets and none is named, or
+    /// the Sheet is protected; nothing changed.</exception>
+    public async Task<bool> UnhideRowsAsync(int start, int count, string? sheet = null) =>
+        (await AnswerAsync("hide", sheet, true, false, start, count)).GetBoolean();
+
+    /// <summary>Hides <paramref name="count"/> columns from <paramref name="start"/> (0-based) on a Sheet (ADR-0731); as
+    /// <see cref="HideRowsAsync(int, int, string?)"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">No Sheet of the Workbook is named so, the columns are not a run of
+    /// the Sheet's, or they would leave none of its columns shown; nothing changed.</exception>
+    /// <exception cref="SheetRefusedException">An edit is open, the Workbook holds several Sheets and none is named, or
+    /// the Sheet is protected; nothing changed.</exception>
+    public async Task<bool> HideColumnsAsync(int start, int count, string? sheet = null) =>
+        (await AnswerAsync("hide", sheet, false, true, start, count)).GetBoolean();
+
+    /// <summary>Shows the columns hidden among <paramref name="count"/> columns from <paramref name="start"/> on a Sheet
+    /// (ADR-0731); as <see cref="UnhideRowsAsync(int, int, string?)"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">No Sheet of the Workbook is named so, or the columns are not a run
+    /// of the Sheet's; nothing changed.</exception>
+    /// <exception cref="SheetRefusedException">An edit is open, the Workbook holds several Sheets and none is named, or
+    /// the Sheet is protected; nothing changed.</exception>
+    public async Task<bool> UnhideColumnsAsync(int start, int count, string? sheet = null) =>
+        (await AnswerAsync("hide", sheet, false, false, start, count)).GetBoolean();
+
+    /// <summary>
     /// A Consumer command: does <paramref name="edit"/> as one operation on the user's undo stack, in its place in the
     /// order (ADR-0048), and raises <see cref="DocumentChanged"/>. It names no Sheet, so it is taken only while the
     /// Workbook holds one; with several, name the Sheet with <see cref="DoAsync(string, SheetEdit)"/> (ADR-0331 §6).

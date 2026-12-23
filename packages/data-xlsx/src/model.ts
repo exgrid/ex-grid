@@ -179,6 +179,14 @@ export interface XlsxFrozenPanes {
     readonly columns: number;
 }
 
+/** A run of rows, from `first` to `last`, both from zero and both inside it: the rows a sheet hides. */
+export interface XlsxRowRun {
+    /** The run's first row, from zero (row 1 is 0). */
+    readonly first: number;
+    /** The run's last row, from zero, not before `first`. */
+    readonly last: number;
+}
+
 /** What kind of sheet a workbook lists. */
 export type XlsxSheetKind =
     /** A worksheet of cells. */

@@ -23,6 +23,8 @@ public sealed class XlsxSheetReader : IDisposable
     private readonly List<XlsxColumn> columns = [];
     private readonly List<XlsxRow> rows = [];
     private readonly List<XlsxElement> other = [];
+    private readonly List<XlsxRowRun> hiddenRuns = [];
+    private bool zeroHeight;
     private State state;
     private int row = -1;
     private int column = -1;
@@ -71,6 +73,13 @@ public sealed class XlsxSheetReader : IDisposable
 
     /// <summary>Whether a row read so far is hidden.</summary>
     public bool HiddenRows { get; private set; }
+
+    /// <summary>
+    /// The runs of rows hidden, read so far, in order and none touching the next: the rows marked hidden, and, where the
+    /// sheet hides its rows by default (<c>zeroHeight</c>), every row it does not list. Complete once
+    /// <see cref="ReadAsync"/> has returned false.
+    /// </summary>
+    public IReadOnlyList<XlsxRowRun> HiddenRowRuns => hiddenRuns;
 
     /// <summary>Whether the sheet's view freezes panes; known once the first <see cref="ReadAsync"/> has returned.</summary>
     public bool FrozenPanes { get; private set; }
@@ -140,6 +149,7 @@ public sealed class XlsxSheetReader : IDisposable
                     {
                         xml.Read();
                         state = State.Done;
+                        EndRows();
                     }
                     else
                     {
@@ -155,12 +165,36 @@ public sealed class XlsxSheetReader : IDisposable
                     other.Add(views);
                     FrozenPanes = views.Children.Any(view => view.Children.Any(pane => pane.Name == "pane" && pane.Attribute("state") is "frozen" or "frozenSplit"));
                     break;
+                case "sheetFormatPr":
+                    var format = ReadElement(0);
+                    other.Add(format);
+                    // Rows hidden by default: every row the sheet does not list is hidden (ECMA-376 Part 1, §18.3.1.81).
+                    zeroHeight = XlsxReader.Bool(format.Attribute("zeroHeight"));
+                    break;
                 default:
                     other.Add(ReadElement(0));
                     break;
             }
         }
         state = State.Done;
+        EndRows();
+    }
+
+    /// <summary>Hides the rows from <paramref name="first"/> to <paramref name="last"/>, joining the run before where they touch it.</summary>
+    private void Hide(int first, int last)
+    {
+        HiddenRows = true;
+        if (hiddenRuns.Count > 0 && hiddenRuns[^1].Last + 1 >= first)
+            hiddenRuns[^1] = hiddenRuns[^1] with { Last = last };
+        else
+            hiddenRuns.Add(new XlsxRowRun(first, last));
+    }
+
+    /// <summary>Ends the rows: a sheet that hides its rows by default hides those after the last it lists.</summary>
+    private void EndRows()
+    {
+        if (zeroHeight && row < XlsxCellReference.MaxRows - 1)
+            Hide(row + 1, XlsxCellReference.MaxRows - 1);
     }
 
     private void ReadColumns()
@@ -278,6 +312,7 @@ public sealed class XlsxSheetReader : IDisposable
                 case XmlNodeType.EndElement when xml.LocalName == "sheetData":
                     xml.Read();
                     state = State.Done;
+                    EndRows();
                     return;
                 default:
                     xml.Read();
@@ -291,6 +326,7 @@ public sealed class XlsxSheetReader : IDisposable
         var r = row + 1;
         string? style = null;
         var customFormat = false;
+        var hidden = false;
         if (xml.MoveToFirstAttribute())
         {
             do
@@ -303,8 +339,8 @@ public sealed class XlsxSheetReader : IDisposable
                     case "customHeight" when XlsxReader.Bool(xml.Value):
                         CustomRowHeights = true;
                         break;
-                    case "hidden" when XlsxReader.Bool(xml.Value):
-                        HiddenRows = true;
+                    case "hidden":
+                        hidden = XlsxReader.Bool(xml.Value);
                         break;
                     case "s":
                         style = xml.Value;
@@ -324,6 +360,11 @@ public sealed class XlsxSheetReader : IDisposable
             throw new XlsxException(XlsxRefusal.Malformed, string.Create(CultureInfo.InvariantCulture,
                 $"Row {r + 1} comes after row {row + 1}: a worksheet's rows are in order, each once."), part, Sheet.Name);
         }
+        // Where rows are hidden by default, those the sheet skips are; a row it lists is hidden where it says so.
+        if (zeroHeight && r > row + 1)
+            Hide(row + 1, r - 1);
+        if (hidden)
+            Hide(r, r);
         row = r;
         column = -1;
         if (!customFormat)

@@ -9,13 +9,13 @@ namespace ExSheet.Engine;
 /// name (ADR-0046), the Linked Tables declared on it — each one's name, column names and key, never
 /// its rows (ADR-0049) — its Entries — constants already parsed, Formulas in invariant syntax — the
 /// Cell Formats recorded on its columns, rows and cells (ADR-0047, ADR-0071) and the widths set on
-/// its columns (ADR-0046), whether it is protected (ADR-0650) and its Frozen Panes (ADR-0730), and never a Value: opening one
+/// its columns (ADR-0046), whether it is protected (ADR-0650), its Frozen Panes (ADR-0730) and its hidden rows and columns (ADR-0731), and never a Value: opening one
 /// computes every Value again. The Consumer persists it; ExSheet never does.
 /// </summary>
 /// <remarks>
 /// The document is a format with a version. A reader meeting a version it does not know refuses
 /// the document rather than guess at it (ADR-0048); so does a reader meeting anything it does not
-/// understand. This engine writes version 11 and reads versions 1 to 11: version 1 recorded no
+/// understand. This engine writes version 12 and reads versions 1 to 12: version 1 recorded no
 /// name and no Linked Table, and a Sheet opened from one is named <see cref="Sheet.DefaultName"/>
 /// and declares none; versions 1 and 2 recorded formats on cells only, where General meant the
 /// cell set nothing; versions 1 to 3 recorded no column width, and every column of a Sheet
@@ -29,12 +29,13 @@ namespace ExSheet.Engine;
 /// version 9 still writes as a name, and a key of several as a list (ADR-0058, amended 2026-10-03);
 /// versions 1 to 9 recorded no protection and no Locked, and a Sheet opened from one is not protected,
 /// with every cell Locked as nothing records otherwise (ADR-0650); versions 1 to 10 recorded no Frozen
-/// Panes, and a Sheet opened from one has none frozen (ADR-0730).
+/// Panes, and a Sheet opened from one has none frozen (ADR-0730); versions 1 to 11 recorded no hidden
+/// row or column, and a Sheet opened from one hides none (ADR-0731).
 /// </remarks>
 public sealed class SheetDocument
 {
     /// <summary>The version this engine writes.</summary>
-    public const int CurrentVersion = 11;
+    public const int CurrentVersion = 12;
 
     /// <summary>The oldest version this engine reads.</summary>
     public const int OldestReadableVersion = 1;
@@ -152,6 +153,34 @@ public sealed class SheetDocument
         }
     }
 
+    /// <summary>The rows hidden (ADR-0731): none, and none for a document read from versions 1 to 11.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Set to runs past the Sheet's 1,048,576 rows, or hiding every one of them.</exception>
+    public HiddenPositions HiddenRows
+    {
+        get;
+        init => field = CheckHidden(value, Sheet.RowCount, "rows");
+    } = HiddenPositions.None;
+
+    /// <summary>The columns hidden (ADR-0731): none, and none for a document read from versions 1 to 11.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Set to runs past the Sheet's 16,384 columns, or hiding every one of them.</exception>
+    public HiddenPositions HiddenColumns
+    {
+        get;
+        init => field = CheckHidden(value, Sheet.ColumnCount, "columns");
+    } = HiddenPositions.None;
+
+    private static HiddenPositions CheckHidden(HiddenPositions hidden, int edge, string axis)
+    {
+        ArgumentNullException.ThrowIfNull(hidden);
+        return HiddenProblem(hidden, edge, axis) is { } problem ? throw new ArgumentOutOfRangeException(nameof(hidden), problem) : hidden;
+    }
+
+    /// <summary>What is wrong with <paramref name="hidden"/> on an axis of <paramref name="edge"/> positions, or <see langword="null"/> (ADR-0731).</summary>
+    private static string? HiddenProblem(HiddenPositions hidden, int edge, string axis) =>
+        hidden.Runs.Count > 0 && hidden.Runs[^1].Last >= edge ? $"A Sheet has {edge} {axis}, and the hidden {axis} run past them."
+        : hidden.HasAll(0, edge - 1) ? $"Every one of the Sheet's {axis} is hidden; a Sheet shows at least one."
+        : null;
+
     /// <summary>How many leading columns are frozen (ADR-0730): 0 for none, and for a document read from versions 1 to 10.</summary>
     /// <exception cref="ArgumentOutOfRangeException">Set to a count a Sheet cannot freeze: below 0, or 16,384 or more.</exception>
     public int FrozenColumns
@@ -170,6 +199,7 @@ public sealed class SheetDocument
         new(Culture, Name, linkedTables, cells)
         {
             Columns = Columns, Rows = Rows, ColumnWidths = ColumnWidths, IsProtected = IsProtected, FrozenRows = FrozenRows, FrozenColumns = FrozenColumns,
+            HiddenRows = HiddenRows, HiddenColumns = HiddenColumns,
         };
 
     /// <summary>Writes the document as JSON.</summary>
@@ -230,6 +260,14 @@ public sealed class SheetDocument
             json.WriteStartObject("frozen");
             json.WriteNumber("rows", FrozenRows);
             json.WriteNumber("columns", FrozenColumns);
+            json.WriteEndObject();
+        }
+        // Written only where a row or a column is hidden (version 12; ADR-0731).
+        if (!HiddenRows.IsEmpty || !HiddenColumns.IsEmpty)
+        {
+            json.WriteStartObject("hidden");
+            WriteRuns(json, "rows", HiddenRows, run => $"{run.First + 1}:{run.Last + 1}");
+            WriteRuns(json, "columns", HiddenColumns, run => CellAddress.ColumnName(run.First) + ":" + CellAddress.ColumnName(run.Last));
             json.WriteEndObject();
         }
         WriteAxis(json, "columns", Columns, run => CellAddress.ColumnName(run.First) + ":" + CellAddress.ColumnName(run.Last));
@@ -407,6 +445,7 @@ public sealed class SheetDocument
         var widths = new List<SheetDocumentColumnWidth>();
         var isProtected = false;
         var frozen = (Rows: 0, Columns: 0);
+        var hidden = (Rows: HiddenPositions.None, Columns: HiddenPositions.None);
         foreach (var property in root.EnumerateObject())
         {
             switch (property.Name)
@@ -430,6 +469,9 @@ public sealed class SheetDocument
                         JsonValueKind.False => false,
                         _ => throw new SheetDocumentException($"'{property.Value}' does not say whether the Sheet is protected."),
                     };
+                    break;
+                case "hidden" when number >= 12:
+                    hidden = ReadHidden(property.Value);
                     break;
                 case "frozen" when number >= 11:
                     frozen = ReadFrozen(property.Value);
@@ -466,10 +508,61 @@ public sealed class SheetDocument
         return new SheetDocument(culture, name ?? Sheet.DefaultName, tables, cells)
         {
             Columns = columns, Rows = rows, ColumnWidths = widths, IsProtected = isProtected, FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns,
+            HiddenRows = Checked(hidden.Rows, Sheet.RowCount, "rows"), HiddenColumns = Checked(hidden.Columns, Sheet.ColumnCount, "columns"),
         };
     }
 
     /// <summary>A Sheet's <c>"frozen"</c>: <c>rows</c> and <c>columns</c>, each a count a Sheet can freeze, at least one above 0 (ADR-0730).</summary>
+    private static HiddenPositions Checked(HiddenPositions hidden, int edge, string axis) =>
+        HiddenProblem(hidden, edge, axis) is { } problem ? throw new SheetDocumentException(problem) : hidden;
+
+    private static void WriteRuns(Utf8JsonWriter json, string name, HiddenPositions hidden, Func<HiddenRun, string> at)
+    {
+        if (hidden.IsEmpty) return;
+        json.WriteStartArray(name);
+        foreach (var run in hidden.Runs) json.WriteStringValue(at(run));
+        json.WriteEndArray();
+    }
+
+    /// <summary>A Sheet's <c>"hidden"</c>: <c>rows</c> as runs such as <c>"5:6"</c>, <c>columns</c> as runs such as <c>"C:D"</c>, at least one (ADR-0731).</summary>
+    private static (HiddenPositions Rows, HiddenPositions Columns) ReadHidden(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object) throw new SheetDocumentException($"'{element}' does not say which rows and columns are hidden.");
+        HiddenPositions? rows = null;
+        HiddenPositions? columns = null;
+        foreach (var property in element.EnumerateObject())
+        {
+            if (property.Name == "rows" && rows is null)
+            {
+                rows = ReadRuns(property.Value, "row", text => CellRange.TryParse(text, out var r) && r.IsWholeRows ? (r.First.Row, r.Last.Row) : null);
+            }
+            else if (property.Name == "columns" && columns is null)
+            {
+                columns = ReadRuns(property.Value, "column", text => CellRange.TryParse(text, out var r) && r.IsWholeColumns ? (r.First.Column, r.Last.Column) : null);
+            }
+            else
+            {
+                throw new SheetDocumentException($"'{property.Name}' is not part of a Sheet's hidden rows and columns.");
+            }
+        }
+        if (rows is null && columns is null) throw new SheetDocumentException("The hidden rows and columns name neither; a Sheet with none records none.");
+        return (rows ?? HiddenPositions.None, columns ?? HiddenPositions.None);
+    }
+
+    private static HiddenPositions ReadRuns(JsonElement array, string what, Func<string, (int First, int Last)?> parse)
+    {
+        if (array.ValueKind != JsonValueKind.Array || array.GetArrayLength() == 0) throw new SheetDocumentException($"The hidden {what}s are not an array of runs.");
+        var runs = new List<HiddenRun>();
+        foreach (var item in array.EnumerateArray())
+        {
+            var at = item.ValueKind == JsonValueKind.String ? parse(item.GetString()!) : null;
+            if (at is not { } run) throw new SheetDocumentException($"'{item}' is not a {what} or a run of them.");
+            if (runs.Count > 0 && run.First <= runs[^1].Last + 1) throw new SheetDocumentException($"'{item}' does not come after the hidden {what}s before it.");
+            runs.Add(new HiddenRun(run.First, run.Last));
+        }
+        return HiddenPositions.Of(runs);
+    }
+
     private static (int Rows, int Columns) ReadFrozen(JsonElement element)
     {
         if (element.ValueKind != JsonValueKind.Object) throw new SheetDocumentException($"'{element}' does not say which panes are frozen.");

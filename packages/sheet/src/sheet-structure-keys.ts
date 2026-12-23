@@ -4,8 +4,8 @@
 // own), and Ctrl with `-`. They are the browser's zoom keys, so declaring them is what keeps a Sheet from zooming
 // the page. Like the formatting keys they are read by the character typed.
 
-import type { GridExtent, GridSelection } from '@ex-grid/core';
-import { SheetEdit } from '@ex-grid/sheet-engine';
+import type { GridExtent, GridSelection, SelectionRange } from '@ex-grid/core';
+import { CellAddress, CellRange, SheetEdit } from '@ex-grid/sheet-engine';
 
 /** What an insert or delete key does. */
 export type SheetStructureKey = 'insert' | 'delete';
@@ -31,17 +31,28 @@ export function sheetStructureKeyOf(key: string): SheetStructureKey | undefined 
  * columns a Selection of whole columns spans, inserted above or to the left, or deleted, as the Context Menu's
  * commands do. `undefined` for every other Selection — several ranges, every cell at once, or a range that is
  * not whole rows or whole columns — which the key refuses: Excel opens a dialog there that shifts cells, and
- * ExSheet shifts no cells (ADR-0050 item 14).
+ * ExSheet shifts no cells (ADR-0050 item 14). `rangeOf` turns the grid's range into the Sheet's, over the hidden rows and
+ * columns between its corners (ADR-0731 section 3); left out, the grid's positions are the Sheet's own.
  */
-export function sheetStructureEditFor(kind: SheetStructureKey, selection: GridSelection, extent: GridExtent): SheetEdit | undefined {
+export function sheetStructureEditFor(kind: SheetStructureKey, selection: GridSelection, extent: GridExtent,
+    rangeOf: (range: SelectionRange) => CellRange = sameRange): SheetEdit | undefined {
     if (selection.ranges.length !== 1) return undefined;
     const [range] = selection.ranges;
     if (range === undefined) return undefined;
     const wholeRows = range.leftColumn === 0 && range.columnCount === extent.columnCount;
     const wholeColumns = range.topRow === 0 && range.rowCount === extent.rowCount;
     if (wholeRows === wholeColumns) return undefined;
-    if (wholeRows) return kind === 'insert' ? SheetEdit.insertRows(range.topRow, range.rowCount) : SheetEdit.deleteRows(range.topRow, range.rowCount);
+    // The Sheet's rows or columns the grid's span covers, the hidden ones between included, as Excel's rows 4 to 7 over
+    // hidden 5 and 6 are four rows (ADR-0731 section 3).
+    const sheet = rangeOf(range);
+    if (wholeRows) return kind === 'insert' ? SheetEdit.insertRows(sheet.first.row, sheet.rowCount) : SheetEdit.deleteRows(sheet.first.row, sheet.rowCount);
     return kind === 'insert'
-        ? SheetEdit.insertColumns(range.leftColumn, range.columnCount)
-        : SheetEdit.deleteColumns(range.leftColumn, range.columnCount);
+        ? SheetEdit.insertColumns(sheet.first.column, sheet.columnCount)
+        : SheetEdit.deleteColumns(sheet.first.column, sheet.columnCount);
+}
+
+// The Sheet's range at a grid range's own positions: a Sheet that hides nothing.
+function sameRange(range: SelectionRange): CellRange {
+    return new CellRange(new CellAddress(range.topRow, range.leftColumn),
+        new CellAddress(range.topRow + range.rowCount - 1, range.leftColumn + range.columnCount - 1));
 }

@@ -37,6 +37,10 @@ const commandIdAliases: ReadonlyMap<string, SheetWordId> = new Map<string, Sheet
     ['exsheet.delete-rows', 'command.deleteRows'],
     ['exsheet.insert-columns', 'command.insertColumns'],
     ['exsheet.delete-columns', 'command.deleteColumns'],
+    ['exsheet.hide-rows', 'command.hideRows'],
+    ['exsheet.unhide-rows', 'command.unhideRows'],
+    ['exsheet.hide-columns', 'command.hideColumns'],
+    ['exsheet.unhide-columns', 'command.unhideColumns'],
     ['exsheet.format-cells', 'command.formatCells'],
     ['exsheet.summary-refused', 'summaryRefused'],
 ]);
@@ -442,6 +446,11 @@ export function attach(root: HTMLElement, bridge: DotNetHandle, json: string): B
         })),
         freeze: (sheet: string | null, rows: number, columns: number) => answer(answered(() =>
             made.freezePanes(rows, columns, sheet === null ? undefined : sheet))),
+        hide: (sheet: string | null, rows: boolean, hide: boolean, start: number, count: number) => answer(answered(() => {
+            const named = sheet === null ? undefined : sheet;
+            if (rows) return hide ? made.hideRows(start, count, named) : made.unhideRows(start, count, named);
+            return hide ? made.hideColumns(start, count, named) : made.unhideColumns(start, count, named);
+        })),
         do: (sheet: string | null, edit: string) => answer(answered(() => {
             const read = readSheetEdit(edit);
             if (sheet === null) made.do(read);

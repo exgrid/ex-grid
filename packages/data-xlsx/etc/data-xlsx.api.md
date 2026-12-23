@@ -398,6 +398,12 @@ export interface XlsxRow {
 }
 
 // @public
+export interface XlsxRowRun {
+    readonly first: number;
+    readonly last: number;
+}
+
+// @public
 export class XlsxSharedStrings {
     constructor(texts: readonly string[], rich: ReadonlySet<number>);
     get count(): number;
@@ -429,6 +435,7 @@ export interface XlsxSheetReader {
     readonly columns: readonly XlsxColumn[];
     readonly customRowHeights: boolean;
     readonly frozenPanes: boolean;
+    readonly hiddenRowRuns: readonly XlsxRowRun[];
     readonly hiddenRows: boolean;
     readonly otherElements: readonly XlsxElement[];
     read(): Promise<boolean>;
@@ -497,6 +504,7 @@ export interface XlsxWorksheet {
     readonly columns: readonly XlsxColumn[];
     readonly customRowHeights: boolean;
     readonly frozenPanes: boolean;
+    readonly hiddenRowRuns: readonly XlsxRowRun[];
     readonly hiddenRows: boolean;
     readonly otherElements: readonly XlsxElement[];
     readonly rows: readonly XlsxRow[];
@@ -516,7 +524,7 @@ export interface XlsxWriteOptions {
 // @public
 export interface XlsxWriter {
     abandon(): Promise<void>;
-    addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes): XlsxSheetWriter;
+    addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes, hiddenRows?: readonly XlsxRowRun[]): XlsxSheetWriter;
     complete(): Promise<Blob>;
 }
 

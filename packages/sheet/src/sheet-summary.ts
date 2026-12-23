@@ -14,6 +14,7 @@
 // The Sheet Source's `summarize` folds the cells straight into the family's one definition of the figures,
 // `GridSummaryCells`, as they are walked.
 
+import { SheetPlaces } from './sheet-places';
 import type { GridSummaryRequest, GridSummaryResult } from '@ex-grid/core';
 import { CellAddress, type Sheet } from '@ex-grid/sheet-engine';
 import type { SheetWords } from './sheet-words';
@@ -50,7 +51,7 @@ export interface SheetSummarySink {
  * status bar shows them in the active cell's, read in the Windows run of 2026-10-11). Over a refused cell what the
  * sink holds is no summary.
  */
-export function walkSheetSummary(sheet: Sheet, request: GridSummaryRequest, sink: SheetSummarySink):
+export function walkSheetSummary(sheet: Sheet, request: GridSummaryRequest, sink: SheetSummarySink, places: SheetPlaces):
     | { readonly kind: 'refused'; readonly at: CellAddress; readonly shown: string }
     | { readonly kind: 'cells'; readonly focus: CellAddress | undefined } {
     // Where each sheet column stands in the request's order; a column it does not name is not summarised.
@@ -62,7 +63,10 @@ export function walkSheetSummary(sheet: Sheet, request: GridSummaryRequest, sink
     let firstRefused: CellAddress | undefined;
     for (const address of sheet.valueAddresses) {
         const position = positions.get(address.column);
-        if (position === undefined || !inRanges(request, address.row, position)) continue;
+        // The request names the grid's rows, which show the Sheet's not hidden: a hidden cell is not summarised
+        // (ADR-0731; what Excel's status bar does over one is asked of Excel).
+        const row = places.gridRow(address.row);
+        if (position === undefined || row === undefined || !inRanges(request, row, position)) continue;
         const value = sheet.getValue(address);
         if (value === undefined) continue;
         if (value.isRefused) {
@@ -87,7 +91,7 @@ export function walkSheetSummary(sheet: Sheet, request: GridSummaryRequest, sink
     const focus = request.focus;
     const focusName = focus === undefined ? undefined : request.columns[focus.column];
     const focusColumn = focusName === undefined ? undefined : CellAddress.tryParseColumn(focusName);
-    return Object.freeze({ kind: 'cells', focus: focus === undefined || focusColumn === undefined ? undefined : new CellAddress(focus.row, focusColumn) });
+    return Object.freeze({ kind: 'cells', focus: focus === undefined || focusColumn === undefined ? undefined : new CellAddress(places.sheetRow(focus.row), focusColumn) });
 }
 
 /** The cells a request names over a Sheet, as a Selection Summary reads them (ADR-0130). */
@@ -99,7 +103,7 @@ export function sheetSummaryCells(sheet: Sheet, request: GridSummaryRequest): Sh
         addNumber: number => { numbers.push(number); },
         addError: () => { errors++; },
         addOther: () => { others++; },
-    });
+    }, SheetPlaces.of(sheet));
     if (walked.kind === 'refused') return walked;
     return Object.freeze({ kind: 'cells', numbers: Object.freeze(numbers), errors, others, focus: walked.focus });
 }

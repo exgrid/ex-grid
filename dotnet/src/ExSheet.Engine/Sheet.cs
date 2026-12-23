@@ -89,6 +89,7 @@ public sealed partial class Sheet
     {
         IsProtected = document.IsProtected;
         (FrozenRows, FrozenColumns) = (document.FrozenRows, document.FrozenColumns);
+        (HiddenRows, HiddenColumns) = (document.HiddenRows, document.HiddenColumns);
         foreach (var run in document.Columns)
         {
             for (var column = run.First; column <= run.Last; column++) _columnFormats[column] = Opened(run.Level);
@@ -146,6 +147,8 @@ public sealed partial class Sheet
             IsProtected = IsProtected,
             FrozenRows = FrozenRows,
             FrozenColumns = FrozenColumns,
+            HiddenRows = HiddenRows,
+            HiddenColumns = HiddenColumns,
             Columns = Runs(_columnFormats),
             Rows = Runs(_rowFormats),
             ColumnWidths = WidthRuns(),
@@ -425,6 +428,7 @@ public sealed partial class Sheet
         RegisterTodayReader(formulaCell, formula);
         RegisterVolatile(formulaCell, formula);
         RegisterRandomReader(formulaCell, formula);
+        RegisterSubtotalReader(formulaCell, formula);
     }
 
     private void Unregister(CellAddress formulaCell, Node formula)
@@ -444,6 +448,7 @@ public sealed partial class Sheet
         _todayReaders.Remove(formulaCell);
         _volatileFormulas.Remove(formulaCell);
         _randomReaders.Remove(formulaCell);
+        _subtotalReaders.Remove(formulaCell);
     }
 
     /// <summary>

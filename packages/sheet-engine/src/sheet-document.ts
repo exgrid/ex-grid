@@ -11,7 +11,8 @@ import { FormulaSyntaxError } from './formula-syntax-error';
 import { JsonSyntaxError, JsonWriter, jsonDouble, jsonInt32, jsonText, parseJson, type JsonElement } from './json-element';
 import { NumberFormat } from './number-format';
 import { Sheet } from './sheet';
-import { checkFrozenPanes } from './sheet-size';
+import { checkFrozenPanes, SheetSize } from './sheet-size';
+import { HiddenPositions, type HiddenRun } from './hidden-positions';
 import type { SheetColumnWidthKind } from './sheet-change';
 import { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetDocumentError, SheetDocumentTable } from './sheet-document-parts';
 import { parseTypedError, Value } from './value';
@@ -30,21 +31,25 @@ export interface SheetDocumentLayout {
     readonly frozenRows?: number;
     /** How many leading columns are frozen (ADR-0730); none unless given. */
     readonly frozenColumns?: number;
+    /** The rows hidden (ADR-0731); none unless given. */
+    readonly hiddenRows?: HiddenPositions;
+    /** The columns hidden (ADR-0731); none unless given. */
+    readonly hiddenColumns?: HiddenPositions;
 }
 
 /**
  * The serialisable form of a Sheet (CONTEXT.md, ADR-0048): its culture, its name (ADR-0046), the Linked Tables declared
  * on it — names, columns and keys, never rows (ADR-0049) — its Entries, the Cell Formats recorded on its columns, rows
- * and cells (ADR-0047, ADR-0071), the widths set on its columns (ADR-0046), whether it is protected (ADR-0650) and its
- * Frozen Panes (ADR-0730), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
+ * and cells (ADR-0047, ADR-0071), the widths set on its columns (ADR-0046), whether it is protected (ADR-0650), its
+ * Frozen Panes (ADR-0730) and its hidden rows and columns (ADR-0731), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
  *
  * The document is a format with a version. A reader meeting a version it does not know refuses the document rather
- * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 11
- * and reads versions 1 to 11, each as the C# engine's remarks on SheetDocument describe.
+ * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 12
+ * and reads versions 1 to 12, each as the C# engine's remarks on SheetDocument describe.
  */
 export class SheetDocument {
     /** The version this engine writes. */
-    static readonly currentVersion = 11;
+    static readonly currentVersion = 12;
 
     /** The oldest version this engine reads. */
     static readonly oldestReadableVersion = 1;
@@ -79,6 +84,12 @@ export class SheetDocument {
     /** How many leading columns are frozen (ADR-0730): 0 for none, and for a document read from versions 1 to 10. */
     readonly frozenColumns: number;
 
+    /** The rows hidden (ADR-0731): none, and none for a document read from versions 1 to 11. */
+    readonly hiddenRows: HiddenPositions;
+
+    /** The columns hidden (ADR-0731): none, and none for a document read from versions 1 to 11. */
+    readonly hiddenColumns: HiddenPositions;
+
     /** @internal */
     constructor(
         culture: string,
@@ -98,6 +109,8 @@ export class SheetDocument {
         this.frozenRows = layout.frozenRows ?? 0; // oxlint-disable-line ex-grid/no-stand-in-default -- none frozen is the state of a Sheet never frozen
         this.frozenColumns = layout.frozenColumns ?? 0; // oxlint-disable-line ex-grid/no-stand-in-default -- none frozen is none
         checkFrozenPanes(this.frozenRows, this.frozenColumns);
+        this.hiddenRows = checkHidden(layout.hiddenRows, SheetSize.excel.rows, 'rows');
+        this.hiddenColumns = checkHidden(layout.hiddenColumns, SheetSize.excel.columns, 'columns');
     }
 
     /**
@@ -169,6 +182,13 @@ export class SheetDocument {
             json.startObject('frozen');
             json.number('rows', this.frozenRows);
             json.number('columns', this.frozenColumns);
+            json.endObject();
+        }
+        // Written only where a row or a column is hidden (version 12; ADR-0731).
+        if (!this.hiddenRows.isEmpty || !this.hiddenColumns.isEmpty) {
+            json.startObject('hidden');
+            writeRuns(json, 'rows', this.hiddenRows, run => `${String(run.first + 1)}:${String(run.last + 1)}`);
+            writeRuns(json, 'columns', this.hiddenColumns, run => `${CellAddress.columnName(run.first)}:${CellAddress.columnName(run.last)}`);
             json.endObject();
         }
         writeAxis(json, 'columns', this.columns, run => `${CellAddress.columnName(run.first)}:${CellAddress.columnName(run.last)}`);
@@ -268,7 +288,8 @@ export function property(object: JsonElement & { kind: 'object' }, name: string)
 export function sheetDocumentOf(sheet: Sheet, tables: readonly SheetDocumentTable[] = sheet.tableDeclarations): SheetDocument {
     const parts = sheet.toDocumentParts();
     return new SheetDocument(sheet.culture.name, sheet.name, tables, parts.cells,
-        { ...parts, isProtected: sheet.isProtected, frozenRows: sheet.frozenRows, frozenColumns: sheet.frozenColumns });
+        { ...parts, isProtected: sheet.isProtected, frozenRows: sheet.frozenRows, frozenColumns: sheet.frozenColumns,
+          hiddenRows: sheet.hiddenRows, hiddenColumns: sheet.hiddenColumns });
 }
 
 /** A cell as a Sheet Document records it, one object of its `"cells"`. */
@@ -364,6 +385,7 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     let widths: SheetDocumentColumnWidth[] = [];
     let isProtected = false;
     let frozen: readonly [number, number] = [0, 0];
+    let hidden: readonly [HiddenPositions, HiddenPositions] = [HiddenPositions.none, HiddenPositions.none];
     for (const [key, value] of root.properties) {
         if (key === 'version' && workbookCulture === undefined) continue;
         if (key === 'culture' && workbookCulture === undefined) {
@@ -381,6 +403,8 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
             isProtected = value.kind === 'true';
         } else if (key === 'frozen' && number >= 11) {
             frozen = readFrozen(value);
+        } else if (key === 'hidden' && number >= 12) {
+            hidden = readHidden(value);
         } else if (key === 'columns' && number >= 3) {
             // The whole Sheet is recorded as whole columns (A:XFD), so a column run may span every row and every column.
             columns = readAxis(value, 'column', number, text => {
@@ -415,7 +439,8 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     SheetDocument.resolveCulture(culture);
     cells.sort((a, b) => a.address.compareTo(b.address));
     return new SheetDocument(culture, name ?? Sheet.defaultName, tables, cells,
-        { columns, rows, columnWidths: widths, isProtected, frozenRows: frozen[0], frozenColumns: frozen[1] });
+        { columns, rows, columnWidths: widths, isProtected, frozenRows: frozen[0], frozenColumns: frozen[1],
+          hiddenRows: hidden[0], hiddenColumns: hidden[1] });
 }
 
 /** A Sheet's `"frozen"`: `rows` and `columns`, each a count a Sheet can freeze, at least one above 0 (ADR-0730). */
@@ -437,6 +462,59 @@ function readFrozen(element: JsonElement): readonly [number, number] {
     }
     if (rows === 0 && columns === 0) throw new SheetDocumentError('The frozen panes freeze nothing; a Sheet with none records none.');
     return [rows, columns];
+}
+
+/** The hidden rows or columns a document gives, checked inside Excel's `edge` and leaving one shown (ADR-0731). */
+function checkHidden(hidden: HiddenPositions | undefined, edge: number, axis: string): HiddenPositions {
+    if (hidden === undefined) return HiddenPositions.none;
+    const last = hidden.runs.at(-1);
+    if (last !== undefined && last.last >= edge) throw new SheetDocumentError(`A Sheet has ${String(edge)} ${axis}, and the hidden ${axis} run past them.`);
+    if (hidden.hasAll(0, edge - 1)) throw new SheetDocumentError(`Every one of the Sheet's ${axis} is hidden; a Sheet shows at least one.`);
+    return hidden;
+}
+
+function writeRuns(json: JsonWriter, name: string, hidden: HiddenPositions, at: (run: HiddenRun) => string): void {
+    if (hidden.isEmpty) return;
+    json.startArray(name);
+    for (const run of hidden.runs) json.string(undefined, at(run));
+    json.endArray();
+}
+
+/** A Sheet's `"hidden"`: `rows` as runs such as `"5:6"`, `columns` as runs such as `"C:D"`, at least one (ADR-0731). */
+function readHidden(element: JsonElement): readonly [HiddenPositions, HiddenPositions] {
+    if (element.kind !== 'object') throw new SheetDocumentError(`'${jsonText(element)}' does not say which rows and columns are hidden.`);
+    let rows: HiddenPositions | undefined;
+    let columns: HiddenPositions | undefined;
+    for (const [key, value] of element.properties) {
+        if (key === 'rows' && rows === undefined) {
+            rows = readRuns(value, 'row', text => {
+                const r = CellRange.tryParse(text);
+                return r?.isWholeRows === true ? [r.first.row, r.last.row] : undefined;
+            });
+        } else if (key === 'columns' && columns === undefined) {
+            columns = readRuns(value, 'column', text => {
+                const r = CellRange.tryParse(text);
+                return r?.isWholeColumns === true ? [r.first.column, r.last.column] : undefined;
+            });
+        } else {
+            throw new SheetDocumentError(`'${key}' is not part of a Sheet's hidden rows and columns.`);
+        }
+    }
+    if (rows === undefined && columns === undefined) throw new SheetDocumentError('The hidden rows and columns name neither; a Sheet with none records none.');
+    return [rows ?? HiddenPositions.none, columns ?? HiddenPositions.none]; // an axis not recorded hides nothing
+}
+
+function readRuns(array: JsonElement, what: string, parse: (text: string) => readonly [number, number] | undefined): HiddenPositions {
+    if (array.kind !== 'array' || array.items.length === 0) throw new SheetDocumentError(`The hidden ${what}s are not an array of runs.`);
+    const runs: HiddenRun[] = [];
+    for (const item of array.items) {
+        const at = item.kind === 'string' ? parse(item.value) : undefined;
+        if (at === undefined) throw new SheetDocumentError(`'${jsonText(item)}' is not a ${what} or a run of them.`);
+        const last = runs.at(-1);
+        if (last !== undefined && at[0] <= last.last + 1) throw new SheetDocumentError(`'${jsonText(item)}' does not come after the hidden ${what}s before it.`);
+        runs.push({ first: at[0], last: at[1] });
+    }
+    return HiddenPositions.of(runs);
 }
 
 function readAxis(

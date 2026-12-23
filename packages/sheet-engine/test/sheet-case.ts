@@ -349,6 +349,7 @@ const verbs = new Set([
     'enter', 'enterAll', 'enterRun', 'do', 'doWire', 'check', 'undo', 'redo', 'reopen', 'remember', 'read', 'copy',
     'setNumberFormat', 'setAlignment', 'declareTable', 'pushTable', 'setToday', 'setSeed', 'setClock', 'recalculateVolatile', 'getDisplay', 'setCellFormat', 'show',
     'doAll', 'readTable', 'setColumnWidth', 'setAutomaticColumnWidth', 'rename', 'retype', 'protect', 'freeze',
+    'hideRows', 'unhideRows', 'hideColumns', 'unhideColumns',
 ]);
 const modifiers = new Set(['on', 'expect', 'note']);
 
@@ -604,6 +605,21 @@ export class Run {
                 if (typeof argument !== 'boolean') throw new CaseError("'protect' takes true or false.");
                 outcome.switched = argument ? this.workbook.protect(sheet.name) : this.workbook.unprotect(sheet.name);
                 break;
+            case 'hideRows':
+            case 'unhideRows':
+            case 'hideColumns':
+            case 'unhideColumns': {
+                // Hide and Unhide (ADR-0731): the rows ("5:6") or columns ("C:D") as a range; the change is read as any other.
+                const range = CellRange.parse(text(argument, verb));
+                const rows = verb === 'hideRows' || verb === 'unhideRows';
+                const [start, count] = rows ? [range.first.row, range.rowCount] : [range.first.column, range.columnCount];
+                const change = verb === 'hideRows' ? this.workbook.hideRows(sheet.name, start, count)
+                    : verb === 'unhideRows' ? this.workbook.unhideRows(sheet.name, start, count)
+                    : verb === 'hideColumns' ? this.workbook.hideColumns(sheet.name, start, count)
+                    : this.workbook.unhideColumns(sheet.name, start, count);
+                outcome.change = change.for(sheet);
+                break;
+            }
             case 'freeze': {
                 // The Workbook's Freeze Panes (ADR-0730): [rows, columns]; whether it changed anything is read as "switched".
                 const counts = list(argument, "'freeze'");
@@ -901,6 +917,13 @@ export class Run {
                 break;
             case 'protected':
                 actual = sheet.isProtected;
+                break;
+            case 'hidden':
+                // The hidden rows and columns as runs (ADR-0731): {"rows": ["5:6"], "columns": ["C:D"]}.
+                actual = {
+                    rows: sheet.hiddenRows.runs.map(run => `${String(run.first + 1)}:${String(run.last + 1)}`),
+                    columns: sheet.hiddenColumns.runs.map(run => `${CellAddress.columnName(run.first)}:${CellAddress.columnName(run.last)}`),
+                };
                 break;
             case 'frozen':
                 // The Frozen Panes as [rows, columns] (ADR-0730).

@@ -1,11 +1,12 @@
 // What the Sheet tells its grid about the Formula being edited (ADR-0057), as the C# Sheet's SheetFormulaAids: the
 // References in the editor's text, and the Linked Table columns behind the keys the grid coloured.
 
-import { EditorCompletion, EditorHint, type GridEditorReference, type GridEditorRewrite, type ReferenceKeyColour, type SelectionRange } from '@ex-grid/core';
+import { EditorCompletion, EditorHint, type GridEditorReference, type GridEditorRewrite, type ReferenceKeyColour } from '@ex-grid/core';
 import {
-    CellAddress, CellRange, cycleReference, formulaHintAt, formulaPointAt, LinkedTableColumn, moveReference, referenceText, type ArgumentHint, type Sheet,
+    type CellRange, cycleReference, formulaHintAt, formulaPointAt, LinkedTableColumn, moveReference, referenceText, type ArgumentHint, type Sheet,
 } from '@ex-grid/sheet-engine';
 import { defined } from './must';
+import { SheetPlaces } from './sheet-places';
 import type { LinkedColumnColour } from './pointing-scope';
 
 /** Whether a Reference can go at the caret (ADR-0051): after `=`, an operator, `(` or `,` in a Formula. */
@@ -50,9 +51,9 @@ export function hintOf(hint: ArgumentHint | undefined): EditorHint | undefined {
     return new EditorHint({ text });
 }
 
-/** The Reference Point mode writes for a pointed range (ADR-0051): `A3`, or `B7:C9` from its top-left. */
-export function sheetReferenceText(range: SelectionRange): string {
-    return referenceText(cellRangeOf(range));
+/** The Reference Point mode writes for a pointed range of the Sheet's (ADR-0051): `A3`, or `B7:C9` from its top-left. */
+export function sheetReferenceText(range: CellRange): string {
+    return referenceText(range);
 }
 
 /**
@@ -60,8 +61,8 @@ export function sheetReferenceText(range: SelectionRange): string {
  * on the Sheet it is typed on, and qualified with the Sheet's name on another, `Sheet2!A3`, quoted as a Reference
  * quotes a name.
  */
-export function sheetReferenceTextOn(range: SelectionRange, shown: Sheet, home: Sheet | undefined): string {
-    return home === undefined || home === shown ? sheetReferenceText(range) : referenceText(cellRangeOf(range), shown.name);
+export function sheetReferenceTextOn(range: CellRange, shown: Sheet, home: Sheet | undefined): string {
+    return home === undefined || home === shown ? sheetReferenceText(range) : referenceText(range, shown.name);
 }
 
 /**
@@ -69,13 +70,8 @@ export function sheetReferenceTextOn(range: SelectionRange, shown: Sheet, home: 
  * rewritten to name `range` on `sheet`, the Sheet shown, written as it was: each part's `$` kept, a Sheet qualifier
  * kept, and whole columns or rows still whole where they span every row or column of the Sheet's size (ADR-0460).
  */
-export function sheetMoveReference(sheet: Sheet, reference: string, range: SelectionRange): string {
-    return moveReference(reference, cellRangeOf(range), sheet.workbook.size);
-}
-
-function cellRangeOf(range: SelectionRange): CellRange {
-    return new CellRange(new CellAddress(range.topRow, range.leftColumn),
-        new CellAddress(range.topRow + range.rowCount - 1, range.leftColumn + range.columnCount - 1));
+export function sheetMoveReference(sheet: Sheet, reference: string, range: CellRange): string {
+    return moveReference(reference, range, sheet.workbook.size);
 }
 
 /**
@@ -92,14 +88,18 @@ export function sheetCycleReference(text: string, selectionStart: number, select
  * on `sheet`, for the grid to colour and outline. A structured reference names no cells here, so it carries the key
  * of its Linked Table's column instead. Nothing for text that is not a Formula.
  */
-export function sheetReferences(sheet: Sheet, text: string, home?: Sheet): readonly GridEditorReference[] {
+export function sheetReferences(sheet: Sheet, text: string, home?: Sheet, places: SheetPlaces = SheetPlaces.of(sheet)): readonly GridEditorReference[] {
     // While a Formula typed on `home` is edited with `sheet` shown, a Reference names cells on the Sheet shown only where
     // it names a Sheet: one that names none is the home Sheet's (ADR-0331 §5).
     const away = home !== undefined && home !== sheet;
     const found = sheet.references(text).filter(({ start, length, cells }) => !away || cells === undefined || text.slice(start, start + length).includes('!'));
-    return found.map(({ start, length, cells, linkedColumn }) => (cells === undefined
-        ? { start, length, key: linkedColumnKey(defined(linkedColumn, 'the Linked Table column a structured reference reads')) }
-        : { start, length, range: { topRow: cells.first.row, leftColumn: cells.first.column, rowCount: cells.rowCount, columnCount: cells.columnCount } }));
+    // The cells are outlined where the grid shows them: a range over hidden rows from its first shown row to its last
+    // (ADR-0731 section 3). One the Sheet hides whole is outlined nowhere, and coloured by what it names.
+    return found.map(({ start, length, cells, linkedColumn }) => {
+        if (cells === undefined) return { start, length, key: linkedColumnKey(defined(linkedColumn, 'the Linked Table column a structured reference reads')) };
+        const shown = places.selection(cells);
+        return shown === undefined ? { start, length, key: `hidden:${cells.toString()}` } : { start, length, range: shown };
+    });
 }
 
 /** The key a Linked Table's column is coloured under (ADR-0057): one per column, however the Formula cased its

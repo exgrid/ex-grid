@@ -909,7 +909,13 @@
             ],
             "customRowHeights": true,
             "hiddenRows": true,
-            "frozenPanes": true
+            "frozenPanes": true,
+            "hiddenRowRuns": [
+              [
+                2,
+                2
+              ]
+            ]
           }
         ]
       }

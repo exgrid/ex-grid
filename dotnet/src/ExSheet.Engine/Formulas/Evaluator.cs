@@ -11,6 +11,9 @@ internal interface ICellReader
     /// <summary>The addresses inside <paramref name="area"/> that are not blank, in row-major order.</summary>
     IEnumerable<CellAddress> NonBlankIn(Area area);
 
+    /// <summary>Whether the Sheet hides <paramref name="row"/> (ADR-0731), which SUBTOTAL 101 to 111 and AGGREGATE's options 1, 3, 5 and 7 pass over.</summary>
+    bool IsRowHidden(int row);
+
     /// <summary>
     /// A Linked Table's column (ADR-0049): the column's Values, or <c>#NAME?</c> for a table never
     /// declared, <c>#REF!</c> for a column it does not have, and <c>#GETTING_DATA</c> before its

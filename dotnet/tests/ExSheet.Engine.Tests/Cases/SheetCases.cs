@@ -443,6 +443,7 @@ internal sealed class Run(CultureInfo culture)
         "enter", "enterAll", "enterRun", "do", "doWire", "check", "undo", "redo", "reopen", "remember", "read", "copy",
         "setNumberFormat", "setAlignment", "declareTable", "pushTable", "setToday", "setSeed", "setClock", "recalculateVolatile", "getDisplay", "setCellFormat", "show",
         "doAll", "readTable", "setColumnWidth", "setAutomaticColumnWidth", "rename", "retype", "protect", "freeze",
+        "hideRows", "unhideRows", "hideColumns", "unhideColumns",
     ];
 
     private static readonly string[] Modifiers = ["on", "expect", "note"];
@@ -717,6 +718,25 @@ internal sealed class Run(CultureInfo culture)
                 if (argument is not JsonArray { Count: 2 } counts) throw new InvalidDataException("'freeze' takes [rows, columns].");
                 outcome.Switched = Workbook.FreezePanes(sheet.Name, (int)SheetCases.Number(counts[0]!), (int)SheetCases.Number(counts[1]!));
                 break;
+            case "hideRows":
+            case "unhideRows":
+            case "hideColumns":
+            case "unhideColumns":
+            {
+                // Hide and Unhide (ADR-0731): the rows ("5:6") or columns ("C:D") as a range; the change is read as any other.
+                var range = CellRange.Parse((string)argument!);
+                var rows = verb is "hideRows" or "unhideRows";
+                var (start, count) = rows ? (range.First.Row, range.RowCount) : (range.First.Column, range.ColumnCount);
+                var change = verb switch
+                {
+                    "hideRows" => Workbook.HideRows(sheet.Name, start, count),
+                    "unhideRows" => Workbook.UnhideRows(sheet.Name, start, count),
+                    "hideColumns" => Workbook.HideColumns(sheet.Name, start, count),
+                    _ => Workbook.UnhideColumns(sheet.Name, start, count),
+                };
+                outcome.Change = change.For(sheet);
+                break;
+            }
             case "rename":
                 // The Sheet's own rename, outside any step.
                 outcome.Change = sheet.Rename((string)argument!);
@@ -1148,6 +1168,14 @@ internal sealed class Run(CultureInfo culture)
                 break;
             case "protected":
                 actual = sheet.IsProtected;
+                break;
+            case "hidden":
+                // The hidden rows and columns as runs (ADR-0731): {"rows": ["5:6"], "columns": ["C:D"]}.
+                actual = new JsonObject
+                {
+                    ["rows"] = new JsonArray([.. sheet.HiddenRows.Runs.Select(run => (JsonNode)$"{run.First + 1}:{run.Last + 1}")]),
+                    ["columns"] = new JsonArray([.. sheet.HiddenColumns.Runs.Select(run => (JsonNode)$"{CellAddress.ColumnName(run.First)}:{CellAddress.ColumnName(run.Last)}")]),
+                };
                 break;
             case "frozen":
                 // The Frozen Panes as [rows, columns] (ADR-0730).

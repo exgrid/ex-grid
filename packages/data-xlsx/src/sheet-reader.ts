@@ -9,7 +9,7 @@ import { elementAt, unreachable } from './must';
 import {
     elementMaxChildren, elementMaxDepth, elementMaxText,
     type XlsxCell, type XlsxCellType, type XlsxColumn, type XlsxElement, type XlsxFormula, type XlsxFormulaKind, type XlsxRow,
-    type XlsxSheetInfo,
+    type XlsxRowRun, type XlsxSheetInfo,
 } from './model';
 import { strictPrefix } from './names';
 import { Package, type PartXml } from './package';
@@ -69,6 +69,9 @@ export interface XlsxSheetReader {
     readonly customRowHeights: boolean;
     /** Whether a row read so far is hidden. */
     readonly hiddenRows: boolean;
+    /** The runs of rows hidden, read so far, in order and none touching the next: the rows marked hidden, and, where the
+     * sheet hides its rows by default (`zeroHeight`), every row it does not list. Complete once `read` has returned false. */
+    readonly hiddenRowRuns: readonly XlsxRowRun[];
     /** Whether the sheet's view freezes panes; known once the first `read` has returned. */
     readonly frozenPanes: boolean;
     /** Reads the next batch of cells into `cells`; false when the worksheet has no more. Refuses the file by name
@@ -87,6 +90,8 @@ export class SheetReader implements XlsxSheetReader {
     readonly #columns: XlsxColumn[] = [];
     readonly #rows: XlsxRow[] = [];
     readonly #other: XlsxElement[] = [];
+    readonly #hiddenRuns: XlsxRowRun[] = [];
+    #zeroHeight = false;
     #state: State = 'start';
     #row = -1;
     #column = -1;
@@ -143,6 +148,12 @@ export class SheetReader implements XlsxSheetReader {
     /** Whether a row read so far is hidden. */
     get hiddenRows(): boolean {
         return this.#hiddenRows;
+    }
+
+    /** The runs of rows hidden, read so far, in order and none touching the next: the rows marked hidden, and, where the
+     * sheet hides its rows by default (`zeroHeight`), every row it does not list. Complete once `read` has returned false. */
+    get hiddenRowRuns(): readonly XlsxRowRun[] {
+        return this.#hiddenRuns;
     }
 
     /** Whether the sheet's view freezes panes; known once the first `read` has returned. */
@@ -204,7 +215,9 @@ export class SheetReader implements XlsxSheetReader {
         const rows = this.#rows.length;
         const columns = this.#columns.length;
         const other = this.#other.length;
-        const flags = [this.#customRowHeights, this.#hiddenRows, this.#frozenPanes] as const;
+        const hidden = this.#hiddenRuns.length;
+        const lastHidden = this.#hiddenRuns.at(-1);
+        const flags = [this.#customRowHeights, this.#hiddenRows, this.#frozenPanes, this.#zeroHeight] as const;
         const cells = this.#owner.cells();
         return () => {
             this.#state = state;
@@ -214,7 +227,9 @@ export class SheetReader implements XlsxSheetReader {
             this.#rows.length = rows;
             this.#columns.length = columns;
             this.#other.length = other;
-            [this.#customRowHeights, this.#hiddenRows, this.#frozenPanes] = flags;
+            this.#hiddenRuns.length = hidden;
+            if (lastHidden !== undefined) this.#hiddenRuns[hidden - 1] = lastHidden;
+            [this.#customRowHeights, this.#hiddenRows, this.#frozenPanes, this.#zeroHeight] = flags;
             this.#owner.rewindCells(cells);
         };
     }
@@ -262,6 +277,7 @@ export class SheetReader implements XlsxSheetReader {
             switch (xml.localName()) {
                 case 'sheetData':
                     this.#state = xml.isEmptyElement() ? 'tail' : 'cells';
+                    if (this.#state === 'tail') this.#endRows();
                     xml.read();
                     return 'done';
                 case 'cols':
@@ -276,13 +292,34 @@ export class SheetReader implements XlsxSheetReader {
                     }));
                     break;
                 }
+                case 'sheetFormatPr': {
+                    const format = this.#readElement(0);
+                    this.#other.push(format);
+                    // Rows hidden by default: every row the sheet does not list is hidden (ECMA-376 Part 1, §18.3.1.81).
+                    this.#zeroHeight = bool(format.attributes.get('zeroHeight'));
+                    break;
+                }
                 default:
                     this.#other.push(this.#readElement(0));
                     break;
             }
         }
         this.#state = 'tail';
+        this.#endRows();
         return 'done';
+    }
+
+    /** Hides the rows from `first` to `last`, joining the run before where they touch it. */
+    #hide(first: number, last: number): void {
+        this.#hiddenRows = true;
+        const before = this.#hiddenRuns.at(-1);
+        if (before !== undefined && before.last + 1 >= first) this.#hiddenRuns[this.#hiddenRuns.length - 1] = Object.freeze({ first: before.first, last });
+        else this.#hiddenRuns.push(Object.freeze({ first, last }));
+    }
+
+    /** Ends the rows: a sheet that hides its rows by default hides those after the last it lists. */
+    #endRows(): void {
+        if (this.#zeroHeight && this.#row < maxRows - 1) this.#hide(this.#row + 1, maxRows - 1);
     }
 
     #readColumns(): void {
@@ -400,6 +437,7 @@ export class SheetReader implements XlsxSheetReader {
                     if (xml.localName() === 'sheetData') {
                         xml.read();
                         this.#state = 'tail';
+                        this.#endRows();
                         return 'done';
                     }
                     xml.read();
@@ -424,6 +462,7 @@ export class SheetReader implements XlsxSheetReader {
         let r = this.#row + 1;
         let style: string | undefined;
         let customFormat = false;
+        let hidden = false;
         for (const attribute of xml.attributes()) {
             switch (attribute.localName) {
                 case 'r':
@@ -433,7 +472,7 @@ export class SheetReader implements XlsxSheetReader {
                     if (bool(attribute.value)) this.#customRowHeights = true;
                     break;
                 case 'hidden':
-                    if (bool(attribute.value)) this.#hiddenRows = true;
+                    hidden = bool(attribute.value);
                     break;
                 case 's':
                     style = attribute.value;
@@ -449,6 +488,9 @@ export class SheetReader implements XlsxSheetReader {
         if (r <= this.#row) {
             throw new XlsxError('malformed', `Row ${String(r + 1)} comes after row ${String(this.#row + 1)}: a worksheet's rows are in order, each once.`, where);
         }
+        // Where rows are hidden by default, those the sheet skips are; a row it lists is hidden where it says so.
+        if (this.#zeroHeight && r > this.#row + 1) this.#hide(this.#row + 1, r - 1);
+        if (hidden) this.#hide(r, r);
         this.#row = r;
         this.#column = -1;
         if (!customFormat) return;

@@ -36,6 +36,7 @@ import { SheetCell, SheetCellMap, SheetCellSet } from './sheet-cell';
 import { distinctAddresses, distinctNumbers, RepeatedKeyError, SheetChange, SheetColumnWidth, SheetRefusal, SheetRefusedError } from './sheet-change';
 import { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetDocumentTable } from './sheet-document-parts';
 import type { SheetEdit } from './sheet-edit';
+import { HiddenPositions } from './hidden-positions';
 import type { SheetDocument } from './sheet-document';
 import { Value, type ErrorValue, type ValueKind } from './value';
 import type { SheetRename, Workbook } from './workbook';
@@ -224,6 +225,9 @@ export interface StructuralOutcome {
     /** The Frozen Panes before the edit and after it, as rows then columns (ADR-0730 section 2). */
     readonly frozenBefore: readonly [number, number];
     readonly frozenAfter: readonly [number, number];
+    /** The hidden positions of the edit's axis before the edit and after it (ADR-0731 section 2). */
+    readonly hiddenBefore: HiddenPositions;
+    readonly hiddenAfter: HiddenPositions;
 }
 
 /** The formats a fill from whole columns (`columns`) or whole rows writes on its target's columns (rows), by index. @internal */
@@ -441,6 +445,10 @@ class StagedReader implements CellReader {
         return [...this.sheet.cellsIn(area)].filter(a => this.read(a) !== undefined).toSorted((a, b) => a.compareTo(b));
     }
 
+    isRowHidden(row: number): boolean {
+        return this.sheet.hiddenRows.has(row);
+    }
+
     /** A Linked Table's column, which waits as a named one does (ADR-0049, ADR-0124). */
     tableColumn(table: string, column: string): Operand {
         const read = this.sheet.tableColumn(table, column);
@@ -563,6 +571,9 @@ export class Sheet {
     /** The Formula cells that call `TODAY`, recalculated when the Sheet Day changes. */
     readonly #todayReaders = new Set<number>();
 
+    /** The Formula cells that call SUBTOTAL or AGGREGATE, which hiding a row computes again (ADR-0731). */
+    readonly #subtotalReaders = new Set<number>();
+
     /** The Formula cells that call `RAND` or `RANDBETWEEN`. */
     readonly #randomReaders = new Set<number>();
 
@@ -577,6 +588,10 @@ export class Sheet {
     /** How many leading rows and columns are frozen (ADR-0730). */
     #frozenRows = 0;
     #frozenColumns = 0;
+
+    /** The rows and the columns hidden (ADR-0731). */
+    #hiddenRows = HiddenPositions.none;
+    #hiddenColumns = HiddenPositions.none;
 
     /** How many passes the last recalculation made (ADR-0124). Layer 1 reads it. @internal */
     recalculationPasses = 0;
@@ -595,6 +610,8 @@ export class Sheet {
         this.#protected = document.isProtected;
         this.#frozenRows = document.frozenRows;
         this.#frozenColumns = document.frozenColumns;
+        this.#hiddenRows = document.hiddenRows;
+        this.#hiddenColumns = document.hiddenColumns;
         for (const run of document.columns) {
             for (let column = run.first; column <= run.last; column++) this.#columnFormats.set(column, this.#opened(run.level));
         }
@@ -854,9 +871,14 @@ export class Sheet {
             this.#registerRemote(formulaCell, remote);
         }
         this.#registerTableReaders(formulaCell, formula);
-        if (callsToday(formula)) this.#todayReaders.add(formulaCell.key);
-        if ([...formula.calls()].some(call => call.function !== undefined && volatileFunctions.has(call.name))) this.#volatileFormulas.add(formulaCell.key);
-        if (callsRandom(formula)) this.#randomReaders.add(formulaCell.key);
+        // The calls read once: a chain of a hundred thousand Formulas registers each (recalculation.json).
+        for (const call of formula.calls()) {
+            if (call.function === undefined) continue;
+            if (call.name === 'TODAY') this.#todayReaders.add(formulaCell.key);
+            if (volatileFunctions.has(call.name)) this.#volatileFormulas.add(formulaCell.key);
+            if (call.name === 'RAND' || call.name === 'RANDBETWEEN') this.#randomReaders.add(formulaCell.key);
+            if (call.name === 'SUBTOTAL' || call.name === 'AGGREGATE') this.#subtotalReaders.add(formulaCell.key);
+        }
     }
 
     #unregister(formulaCell: CellAddress, formula: Node): void {
@@ -874,6 +896,7 @@ export class Sheet {
         this.#todayReaders.delete(formulaCell.key);
         this.#volatileFormulas.delete(formulaCell.key);
         this.#randomReaders.delete(formulaCell.key);
+        this.#subtotalReaders.delete(formulaCell.key);
     }
 
     /** Records a Formula cell's References to other Sheets on the Sheets they name; a 3D Reference on every Sheet of its span (ADR-0331 §7). */
@@ -1042,6 +1065,7 @@ export class Sheet {
         this.#todayReaders.clear();
         this.#volatileFormulas.clear();
         this.#randomReaders.clear();
+        this.#subtotalReaders.clear();
         for (const cell of this.#cells.values()) {
             const parsed = cell.entry?.parsed;
             if (parsed !== undefined) this.#register(cell.address, parsed);
@@ -1136,6 +1160,40 @@ export class Sheet {
             return count - deleted;
         };
         return edit.axis === 'rows' ? [shift(this.#frozenRows), this.#frozenColumns] : [this.#frozenRows, shift(this.#frozenColumns)];
+    }
+
+    // ---- Hidden rows and columns (Sheet.Hidden.cs; ADR-0731) ----
+
+    /**
+     * The rows the Sheet hides (CONTEXT.md, Hidden Rows and Columns; ADR-0731), as runs: none unless hidden. ExSheet
+     * shows the grid the rest. `Workbook.hideRows` and `Workbook.unhideRows` change it, and the Sheet Document records it.
+     */
+    get hiddenRows(): HiddenPositions {
+        return this.#hiddenRows;
+    }
+
+    /** The columns the Sheet hides (ADR-0731), as runs: none unless hidden. */
+    get hiddenColumns(): HiddenPositions {
+        return this.#hiddenColumns;
+    }
+
+    /** Sets the hidden rows or columns; whether that changed anything. The Workbook checks them. @internal */
+    setHidden(axis: 'rows' | 'columns', hidden: HiddenPositions): boolean {
+        const now = axis === 'rows' ? this.#hiddenRows : this.#hiddenColumns;
+        if (now.equals(hidden)) return false;
+        if (axis === 'rows') this.#hiddenRows = hidden;
+        else this.#hiddenColumns = hidden;
+        return true;
+    }
+
+    // The edit's axis's hidden positions after `edit` (ADR-0731 section 2).
+    #hiddenAfter(edit: StructuralEdit): HiddenPositions {
+        const now = edit.axis === 'rows' ? this.#hiddenRows : this.#hiddenColumns;
+        return edit.isInsert ? now.inserted(edit.start, edit.count).within(this.#edgeOf(edit.axis)) : now.deleted(edit.start, edit.count);
+    }
+
+    #edgeOf(axis: 'rows' | 'columns'): number {
+        return (axis === 'rows' ? this.workbook.size.rows : this.workbook.size.columns) - 1;
     }
 
     // ---- Protection (Sheet.Protection.cs; ADR-0650) ----
@@ -2018,6 +2076,11 @@ export class Sheet {
         return this.workbook.today === undefined && callsToday(node);
     }
 
+    /** The Formula cells of this Sheet that call SUBTOTAL or AGGREGATE (ADR-0731). @internal */
+    get subtotalReaders(): SheetCell[] {
+        return [...this.#subtotalReaders].map(key => new SheetCell(this, CellAddress.fromKey(key)));
+    }
+
     /** The Formula cells of this Sheet that call `RAND` or `RANDBETWEEN`. @internal */
     get randomReaders(): SheetCell[] {
         return [...this.#randomReaders].map(key => new SheetCell(this, CellAddress.fromKey(key)));
@@ -2601,6 +2664,7 @@ export class Sheet {
         const columnsBefore = new Map(this.#columnFormats);
         const widthsBefore = this.columnWidthsNow();
         const frozenBefore = [this.#frozenRows, this.#frozenColumns] as const;
+        const hiddenBefore = edit.axis === 'rows' ? this.#hiddenRows : this.#hiddenColumns;
         const dropped: AddressedState[] = [];
         const rewritten: { address: CellAddress; entry: Entry }[] = [];
         const moved: Cell[] = [];
@@ -2647,6 +2711,8 @@ export class Sheet {
         this.#shiftColumnWidths(edit, formatInserted);
         const frozenAfter = this.#frozenAfter(edit);
         [this.#frozenRows, this.#frozenColumns] = frozenAfter;
+        const hiddenAfter = this.#hiddenAfter(edit);
+        this.setHidden(edit.axis, hiddenAfter);
         this.rebuildDependencies();
         for (const r of elsewhere.rewritten) r.sheet.#reregister(r.address, r.entry);
         const changed = new SheetCellSet([...dirty].map(key => new SheetCell(this, CellAddress.fromKey(key))));
@@ -2661,7 +2727,7 @@ export class Sheet {
         return {
             change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore,
             rewrittenElsewhere: elsewhere.rewritten.map(r => ({ sheet: r.sheet, address: r.address, entry: r.before })),
-            frozenBefore, frozenAfter,
+            frozenBefore, frozenAfter, hiddenBefore, hiddenAfter,
         };
     }
 
@@ -2768,11 +2834,14 @@ export class Sheet {
         const shownBefore = this.#shownSnapshot();
         const widthsBefore = this.columnWidthsNow();
         const frozenNow = [this.#frozenRows, this.#frozenColumns] as const;
+        const hiddenNow = edit.axis === 'rows' ? this.#hiddenRows : this.#hiddenColumns;
         const recalculated = [...this.restructure(edit.inverse, false).change.recalculated];
         // The counts the edit found come back only where they are still the ones it left: a Freeze Panes made since
         // is the user's later choice, and stands (ADR-0730 section 2).
         [this.#frozenRows, this.#frozenColumns] = frozenNow[0] === outcome.frozenAfter[0] && frozenNow[1] === outcome.frozenAfter[1]
             ? outcome.frozenBefore : frozenNow;
+        // So do the hidden positions, where no Hide or Unhide has changed them since (ADR-0731 section 2).
+        this.setHidden(edit.axis, hiddenNow.equals(outcome.hiddenAfter) ? outcome.hiddenBefore : hiddenNow);
         this.#rowFormats = new Map(outcome.rowsBefore);
         this.#columnFormats = new Map(outcome.columnsBefore);
         this.#columnWidths = new Map(outcome.widthsBefore);

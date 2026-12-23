@@ -18,7 +18,7 @@ is read and written by `ExGrid.Data.Xlsx`.
   another workbook or to an Excel Table, a legacy array formula, and every file the file layer
   refuses.
 - **The Open Report** lists what was not carried — merged cells, conditional formatting, notes,
-  hyperlinks, frozen panes, hidden rows and columns, row heights, defined names and the rest — and
+  hyperlinks, row heights, defined names and the rest — and
   the cells whose Formulas name a function ExSheet does not support, which open as `#NAME?`. The
   package shows nothing; the application decides how to tell the user.
 

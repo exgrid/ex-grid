@@ -10,6 +10,7 @@ import {
     sheetFormatChangeFor, sheetFormatKeyOf, sheetFormatKeysDeclared, sheetStructureEditFor, sheetStructureKeyOf,
     sheetStructureKeysDeclared, sheetTabKeysDeclared, sheetTabStepOf,
 } from '../src/index';
+import { sheetHidingKeysDeclared } from '../src/sheet-hiding-keys';
 
 const plain = new CellFormat(NumberFormat.general, 'general', CellFont.default, CellFill.none, CellBorders.none);
 
@@ -117,7 +118,7 @@ describe('the keys the Keyboard page is held to', () => {
         expect.hasAssertions();
         const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../tests/cases/sheet/sheet-keys.json');
         const listed = (JSON.parse(fs.readFileSync(file, 'utf8')) as { readonly declared: readonly string[] }).declared;
-        const declared = [...sheetFormatKeysDeclared(), ...sheetStructureKeysDeclared(), ...sheetTabKeysDeclared()];
+        const declared = [...sheetFormatKeysDeclared(), ...sheetStructureKeysDeclared(), ...sheetHidingKeysDeclared(), ...sheetTabKeysDeclared()];
         expect(declared.toSorted()).toEqual(listed.toSorted());
     });
 });

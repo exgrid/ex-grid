@@ -63,7 +63,7 @@ export type { CommitRefusalReason, EditDiscardReason, EditVerdict, GridEditInten
 export { GridRuleset, type Breach, type BreachCell, type GridErrorCount, type GridErrorCountRequest, type GridErrorStepRequest, type RuleViolation } from './cells/grid-ruleset';
 export { actionColumn, markColumn } from './dom/grid-column';
 export type {
-    ActionColumnOptions, AutoColumnWidth, FixedColumnWidth, GridAction, GridActionEvent, GridRowToggled, GridColumn, GridColumnWidth, GridTemplate, GridTemplateCell,
+    ActionColumnOptions, AutoColumnWidth, FixedColumnWidth, GridAction, GridActionEvent, GridRowToggled, GridColumn, GridColumnWidth, GridTemplate, GridTemplateCell, HeadingGap,
 } from './dom/grid-column';
 export type { FilterUi } from './dom/filter-panel';
 export type { TemporalLike } from './chrome/operand-reading';

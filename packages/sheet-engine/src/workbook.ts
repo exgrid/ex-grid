@@ -356,6 +356,56 @@ export class Workbook {
         return target.setFrozen(rows, columns);
     }
 
+    /**
+     * Hides `count` rows from `start` (0-based) on the Sheet named `sheet` (CONTEXT.md, Hidden Rows and Columns;
+     * ADR-0731), as Excel's Hide on the Row Heading does: rows already hidden among them stay hidden. Nothing a cell holds
+     * changes; the Formulas that call SUBTOTAL or AGGREGATE, on every Sheet, are computed again, with what reads
+     * them, since some pass over hidden rows. It returns no step: it is not an operation a user undoes, and a step
+     * made before it stays good (ADR-0731 section 1). The change is none when nothing was hidden that was not.
+     *
+     * Throws a RangeError when no Sheet is named so, when the rows are not a run inside Excel's 1,048,576, or when
+     * they would leave no row of the Workbook's size shown; and a `SheetRefusedError` (`sheetProtected`) when the Sheet is
+     * protected, since the engine judges protection (ADR-0650); nothing changes then.
+     */
+    hideRows(sheet: string, start: number, count: number): WorkbookChange {
+        return this.#hide(sheet, 'rows', start, count, true);
+    }
+
+    /** Shows `count` rows from `start` on the Sheet named `sheet` (ADR-0731): Excel's Unhide; as `hideRows`. */
+    unhideRows(sheet: string, start: number, count: number): WorkbookChange {
+        return this.#hide(sheet, 'rows', start, count, false);
+    }
+
+    /**
+     * Hides `count` columns from `start` (0-based) on the Sheet named `sheet` (ADR-0731); as `hideRows`, inside Excel's
+     * 16,384 columns. No Formula passes over a hidden column, so nothing is computed again.
+     */
+    hideColumns(sheet: string, start: number, count: number): WorkbookChange {
+        return this.#hide(sheet, 'columns', start, count, true);
+    }
+
+    /** Shows `count` columns from `start` on the Sheet named `sheet` (ADR-0731); as `unhideRows`. */
+    unhideColumns(sheet: string, start: number, count: number): WorkbookChange {
+        return this.#hide(sheet, 'columns', start, count, false);
+    }
+
+    #hide(sheet: string, axis: 'rows' | 'columns', start: number, count: number, hide: boolean): WorkbookChange {
+        const target = this.#named(sheet);
+        const edge = axis === 'rows' ? SheetSize.excel.rows : SheetSize.excel.columns;
+        if (!Number.isInteger(start) || !Number.isInteger(count) || start < 0 || count < 1 || start + count > edge) {
+            throw new RangeError(`${String(count)} ${axis} from ${String(start)} are not ${axis} of a Sheet (ADR-0731).`);
+        }
+        if (target.isProtected) throw new SheetRefusedError(target.protectedRefusal());
+        const now = axis === 'rows' ? target.hiddenRows : target.hiddenColumns;
+        const after = hide ? now.hide(start, start + count - 1) : now.show(start, start + count - 1);
+        const size = axis === 'rows' ? this.#size.rows : this.#size.columns;
+        if (after.hasAll(0, size - 1)) throw new RangeError(`Every one of the Sheet's ${axis} would be hidden; a Sheet shows at least one (ADR-0731).`);
+        const shown = this.#shown;
+        if (!target.setHidden(axis, after) || axis === 'columns') return this.collectOn(shown, () => SheetChange.none);
+        const readers = new SheetCellSet(this.#sheets.flatMap(each => each.subtotalReaders));
+        return this.collectOn(shown, () => (readers.size === 0 ? SheetChange.none : shown.recalculateCells(readers)));
+    }
+
     /** Whether `do` would refuse `edit` on the Sheet named `sheet` as it stands, and why; `undefined` when it would not. */
     check(sheet: string, edit: SheetEdit): SheetRefusal | undefined {
         return this.#named(sheet).check(edit);

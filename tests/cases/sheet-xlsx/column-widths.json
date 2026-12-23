@@ -67,6 +67,11 @@
               "sheets": [
                 {
                   "name": "Trades",
+                  "hidden": {
+                    "columns": [
+                      "G:G"
+                    ]
+                  },
                   "columnWidths": [
                     {
                       "at": "A:A",
@@ -94,15 +99,8 @@
               ]
             },
             "report": {
-              "isEmpty": false,
-              "notCarried": [
-                {
-                  "kind": "hiddenColumns",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "Columns of 'Trades' are hidden in the file, and open shown."
-                }
-              ],
+              "isEmpty": true,
+              "notCarried": [],
               "unsupportedFunctions": []
             }
           }
@@ -297,7 +295,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: a column of width 0 is one Excel shows hidden: it opens at the default, and is listed",
+      "name": "ADR-0330 §4, ADR-0731 §1: a column of width 0 is one Excel shows hidden: it opens hidden at the default width, and is not listed",
       "steps": [
         {
           "open": {
@@ -329,6 +327,11 @@
               "sheets": [
                 {
                   "name": "Trades",
+                  "hidden": {
+                    "columns": [
+                      "B:B"
+                    ]
+                  },
                   "cells": [
                     {
                       "at": "A1",
@@ -339,15 +342,8 @@
               ]
             },
             "report": {
-              "isEmpty": false,
-              "notCarried": [
-                {
-                  "kind": "hiddenColumns",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "Columns of 'Trades' are hidden in the file, and open shown."
-                }
-              ],
+              "isEmpty": true,
+              "notCarried": [],
               "unsupportedFunctions": []
             }
           }

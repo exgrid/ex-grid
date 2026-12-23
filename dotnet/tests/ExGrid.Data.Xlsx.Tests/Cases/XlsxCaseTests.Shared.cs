@@ -20,15 +20,18 @@ public partial class XlsxCaseTests
     /// <summary>Takes one step of a write case; true when the step completed the workbook.</summary>
     internal static async Task<bool> Step(XlsxWriter writer, JsonObject step)
     {
-        var (verb, argument) = step.Single(p => p.Key is not ("columns" or "visibility" or "protected" or "frozen"));
+        var (verb, argument) = step.Single(p => p.Key is not ("columns" or "visibility" or "protected" or "frozen" or "hiddenRows"));
         switch (verb)
         {
             case "addSheet":
                 var columns = step["columns"]?.AsArray().Select(c => ColumnInput(c!.AsObject())).ToList();
                 var visibility = step["visibility"] is { } v ? Enum.Parse<XlsxSheetVisibility>((string)v!, ignoreCase: true) : XlsxSheetVisibility.Visible;
-                LastSheet.AddOrUpdate(writer, step["frozen"] is JsonArray frozen
-                    ? writer.AddSheet(Text(argument!), new XlsxFrozenPanes((int)frozen[0]!, (int)frozen[1]!), columns, visibility)
-                    : writer.AddSheet(Text(argument!), columns, visibility));
+                var frozenPanes = step["frozen"] is JsonArray frozen ? new XlsxFrozenPanes((int)frozen[0]!, (int)frozen[1]!) : null;
+                LastSheet.AddOrUpdate(writer, step["hiddenRows"] is JsonArray hiddenRows
+                    ? writer.AddSheet(Text(argument!), [.. hiddenRows.Select(r => new XlsxRowRun((int)r![0]!, (int)r[1]!))], frozenPanes, columns, visibility)
+                    : frozenPanes is not null
+                        ? writer.AddSheet(Text(argument!), frozenPanes, columns, visibility)
+                        : writer.AddSheet(Text(argument!), columns, visibility));
                 if ((bool?)step["protected"] == true)
                     Last(writer).Protect();
                 return false;
@@ -393,6 +396,9 @@ public partial class XlsxCaseTests
                         ["hiddenRows"] = sheet.HiddenRows,
                         ["frozenPanes"] = sheet.FrozenPanes,
                     };
+                    // The runs of hidden rows, only where a row is hidden, so that the answers of sheets that hide none stay as they were.
+                    if (sheet.HiddenRowRuns.Count > 0)
+                        shown["hiddenRowRuns"] = new JsonArray([.. sheet.HiddenRowRuns.Select(run => (JsonNode)new JsonArray(run.First, run.Last))]);
                     sheets.Add(shown);
                     everyBatch.Add(batches);
                 }

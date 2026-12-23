@@ -321,6 +321,64 @@ public sealed partial class Workbook
         return target.SetFrozen(rows, columns);
     }
 
+    /// <summary>
+    /// Hides <paramref name="count"/> rows from <paramref name="start"/> (0-based) on the Sheet named
+    /// <paramref name="sheet"/> (<c>CONTEXT.md</c>, Hidden Rows and Columns; ADR-0731), as Excel's Hide on the
+    /// Row Heading does: rows already hidden among them stay hidden. Nothing a cell holds changes; the Formulas
+    /// that call SUBTOTAL or AGGREGATE, on every Sheet, are computed again, with what reads them, since some pass
+    /// over hidden rows. It returns no step: it is not an operation a user undoes, and a step made before it
+    /// stays good (ADR-0731 section 1). The change is none when nothing was hidden that was not.
+    /// </summary>
+    /// <exception cref="ArgumentException">No Sheet of the Workbook is named <paramref name="sheet"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The rows are not a run inside Excel's 1,048,576, or would leave no row shown; nothing changed.</exception>
+    /// <exception cref="SheetRefusedException">The Sheet is protected (ADR-0650): its rows and columns stay as they are, and nothing changed.</exception>
+    public WorkbookChange HideRows(string sheet, int start, int count) => Hide(sheet, Formulas.SheetAxis.Rows, start, count, hide: true);
+
+    /// <summary>Shows <paramref name="count"/> rows from <paramref name="start"/> on the Sheet named <paramref name="sheet"/> (ADR-0731): Excel's Unhide; as <see cref="HideRows"/>.</summary>
+    /// <exception cref="ArgumentException">No Sheet of the Workbook is named <paramref name="sheet"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The rows are not a run inside Excel's 1,048,576; nothing changed.</exception>
+    /// <exception cref="SheetRefusedException">The Sheet is protected (ADR-0650): its rows and columns stay as they are, and nothing changed.</exception>
+    public WorkbookChange UnhideRows(string sheet, int start, int count) => Hide(sheet, Formulas.SheetAxis.Rows, start, count, hide: false);
+
+    /// <summary>
+    /// Hides <paramref name="count"/> columns from <paramref name="start"/> (0-based) on the Sheet named
+    /// <paramref name="sheet"/> (ADR-0731); as <see cref="HideRows"/>, inside Excel's 16,384 columns. No Formula
+    /// passes over a hidden column, so nothing is computed again.
+    /// </summary>
+    /// <exception cref="ArgumentException">No Sheet of the Workbook is named <paramref name="sheet"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The columns are not a run inside Excel's 16,384, or would leave no column shown; nothing changed.</exception>
+    /// <exception cref="SheetRefusedException">The Sheet is protected (ADR-0650): its rows and columns stay as they are, and nothing changed.</exception>
+    public WorkbookChange HideColumns(string sheet, int start, int count) => Hide(sheet, Formulas.SheetAxis.Columns, start, count, hide: true);
+
+    /// <summary>Shows <paramref name="count"/> columns from <paramref name="start"/> on the Sheet named <paramref name="sheet"/> (ADR-0731); as <see cref="UnhideRows"/>.</summary>
+    /// <exception cref="ArgumentException">No Sheet of the Workbook is named <paramref name="sheet"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The columns are not a run inside Excel's 16,384; nothing changed.</exception>
+    /// <exception cref="SheetRefusedException">The Sheet is protected (ADR-0650): its rows and columns stay as they are, and nothing changed.</exception>
+    public WorkbookChange UnhideColumns(string sheet, int start, int count) => Hide(sheet, Formulas.SheetAxis.Columns, start, count, hide: false);
+
+    private WorkbookChange Hide(string sheet, Formulas.SheetAxis axis, int start, int count, bool hide)
+    {
+        var target = Named(sheet);
+        var rows = axis == Formulas.SheetAxis.Rows;
+        var edge = rows ? Sheet.RowCount : Sheet.ColumnCount;
+        var name = rows ? "rows" : "columns";
+        if (start < 0 || count < 1 || (long)start + count > edge)
+        {
+            throw new ArgumentOutOfRangeException(nameof(start), start, $"{count} {name} from {start} are not {name} of a Sheet (ADR-0731).");
+        }
+        if (target.IsProtected) throw new SheetRefusedException(target.ProtectedRefusal());
+        var now = rows ? target.HiddenRows : target.HiddenColumns;
+        var after = hide ? now.Hide(start, start + count - 1) : now.Show(start, start + count - 1);
+        if (after.HasAll(0, edge - 1))
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), count, $"Every one of the Sheet's {name} would be hidden; a Sheet shows at least one (ADR-0731).");
+        }
+        var shown = _shown;
+        if (!target.SetHidden(axis, after) || !rows) return Collecting(shown, () => SheetChange.None);
+        var readers = new HashSet<SheetCell>(_sheets.SelectMany(each => each.SubtotalReaders));
+        return Collecting(shown, () => readers.Count == 0 ? SheetChange.None : shown.RecalculateCells(readers));
+    }
+
     /// <summary>Whether <see cref="Do(string, SheetEdit)"/> would refuse <paramref name="edit"/> on the Sheet named <paramref name="sheet"/> as it stands, and why; <see langword="null"/> when it would not.</summary>
     /// <exception cref="ArgumentException">No Sheet of the Workbook is named <paramref name="sheet"/>.</exception>
     public SheetRefusal? Check(string sheet, SheetEdit edit) => Named(sheet).Check(edit);

@@ -54,11 +54,12 @@ describe('the engine surface', () => {
     });
 
     // ADR-0047 (2026-10-10), SH-68: SUBTOTAL's 101 to 111 and AGGREGATE's options 1, 3, 5 and 7 were admitted only while
-    // no row can be hidden, and give what 1 to 11 and options 0, 2, 4 and 6 give (tests/cases/sheet/subtotal.json). The
-    // day the package's surface can hide a row, this fails: open ADR-0047's note of 2026-10-10 and decide with the user
-    // how they pass over a hidden or filtered row. Do not make it pass by changing its expectation.
-    it('has no row that can be hidden while SUBTOTAL and AGGREGATE skip nothing', () => {
-        const hiding = /hid(e|den|ing)|rowheight|visib|filter(ed|s)?row|autofilter|collapse|outline(level|row)/iu;
+    // no row could be hidden. Rows hidden by hand were decided with the user in ADR-0731, and both pass over them
+    // (tests/cases/sheet/hidden-rows-and-columns.json). A row a filter hides is still undecided: the day the package's
+    // surface can filter a row, this fails. Open ADR-0047's note of 2026-10-10 and ADR-0731, and decide with the user how
+    // they pass over a filtered row. Do not make it pass by changing its expectation.
+    it('has no row that can be filtered while SUBTOTAL and AGGREGATE pass over hidden rows alone', () => {
+        const filtering = /filter(ed|s)?row|autofilter|collapse|outline(level|row)/iu;
         const names = Object.entries(engine).flatMap(([name, exported]) => [
             name,
             ...(typeof exported === 'function'
@@ -69,7 +70,7 @@ describe('the engine surface', () => {
                   ].map(member => `${name}.${member}`)
                 : []),
         ]);
-        expect(names.filter(name => hiding.test(name))).toEqual([]);
+        expect(names.filter(name => filtering.test(name))).toEqual([]);
     });
 
     // ADR-0331: the Sheet shown is one of the Workbook's, and a Sheet of another is refused.

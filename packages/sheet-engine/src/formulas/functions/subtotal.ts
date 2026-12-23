@@ -1,6 +1,6 @@
-// SUBTOTAL and AGGREGATE (C#'s Functions.Subtotal.cs; ADR-0047's note of 2026-10-10), admitted while a Sheet
-// cannot hide a row (ADR-0046): the function numbers and options that pass over hidden rows give what the
-// others give, as they do in Excel over such a sheet. A cell is nested when its Formula, or for a cell of a
+// SUBTOTAL and AGGREGATE (C#'s Functions.Subtotal.cs; ADR-0047's note of 2026-10-10): the function numbers and
+// options that pass over hidden rows pass over the rows the referenced Sheet hides (ADR-0731), and over no hidden
+// column, as Excel's do. A cell is nested when its Formula, or for a cell of a
 // Spill Range its Anchor's, calls SUBTOTAL or AGGREGATE anywhere in its text, as the seventeenth Windows run
 // read Excel's answers (SH-68): SUBTOTAL and AGGREGATE's options 0 to 3 pass over it, and AGGREGATE's options
 // 4 to 7 count its Value.
@@ -27,20 +27,20 @@ function isNested(formula: Node | undefined): boolean {
 
 /**
  * SUBTOTAL: function numbers 1 to 11 — AVERAGE, COUNT, COUNTA, MAX, MIN, PRODUCT, STDEV.S, STDEV.P, SUM, VAR.S,
- * VAR.P — over its references, each function as it reads a range; 101 to 111 give the same while no row can be
- * hidden. A function number that is not whole is truncated toward zero, as Excel's is (SUBTOTAL-027: 9.5 is 9).
+ * VAR.P — over its references, each function as it reads a range; 101 to 111 the same over the rows the Sheet does
+ * not hide (ADR-0731). A function number that is not whole is truncated toward zero, as Excel's is (SUBTOTAL-027: 9.5 is 9).
  * A nested cell (`isNested`) is passed over. `#VALUE!`, as Excel's was for 12 and 0 (SUBTOTAL-025, 026):
  * another function number; and an argument that is no reference when it is computed.
  */
 export function subtotal(call: FunctionCall): Operand {
     const number = truncatedArgument(call, 0);
     if (number instanceof Operand) return number;
-    // No row can be hidden yet (ADR-0046), so 101 to 111 skip nothing 1 to 11 do not.
-    const fn = number >= 101 && number <= 111 ? number - 100 : number;
+    const skipHidden = number >= 101 && number <= 111;
+    const fn = skipHidden ? number - 100 : number;
     if (fn < 1 || fn > 11) return Operand.ofError('#VALUE!');
     const values: Value[] = [];
     for (let i = 1; i < call.count; i++) {
-        const failure = collect(call.operand(i), false, true, false, values);
+        const failure = collect(call.operand(i), false, true, false, skipHidden, values);
         if (failure !== undefined) return failure;
     }
     return reduce(fn, values, undefined);
@@ -50,8 +50,7 @@ export function subtotal(call: FunctionCall): Operand {
  * AGGREGATE: function numbers 1 to 12 over references (the reference form) and 14 and 15 — LARGE and SMALL —
  * over an array and its k (the array form), with options 0 to 7. Options 0 to 3 pass over a nested cell
  * (`isNested`), and options 4 to 7 count its Value, as Excel does (AGGREGATE-025, 042 to 051); options 2, 3, 6
- * and 7 pass over Error Values; options 1, 3, 5 and 7, which pass over hidden rows, give what 0, 2, 4 and 6
- * give, since no row can be hidden. A function number or option that is not whole is truncated toward zero, as
+ * and 7 pass over Error Values; options 1, 3, 5 and 7 pass over the rows the referenced Sheet hides (ADR-0731). A function number or option that is not whole is truncated toward zero, as
  * SUBTOTAL's is. The array form takes a Value given directly as an array of that one Value: a number is its one
  * number (AGGREGATE-039), and text or a boolean leaves no number, so `#NUM!` (AGGREGATE-061). Its k is read as
  * LARGE's and SMALL's (`kthOf`). Refused (`Evaluator.refuse`): the function numbers of functions the engine does
@@ -73,10 +72,11 @@ export function aggregate(call: FunctionCall): Operand {
     if (fn === 13 || fn > 15) return call.evaluator.refuse();
     const skipNested = option <= 3;
     const passOverErrors = option === 2 || option === 3 || option === 6 || option === 7;
+    const skipHidden = option % 2 === 1;
     const values: Value[] = [];
     if (fn <= 12) {
         for (let i = 2; i < call.count; i++) {
-            const failure = collect(call.operand(i), false, skipNested, passOverErrors, values);
+            const failure = collect(call.operand(i), false, skipNested, passOverErrors, skipHidden, values);
             if (failure !== undefined) return failure;
         }
         return reduce(fn, values, undefined);
@@ -84,7 +84,7 @@ export function aggregate(call: FunctionCall): Operand {
 
     // The array form: the array, and k.
     if (call.count !== 4) return Operand.ofError('#VALUE!');
-    const failure = collect(call.operand(2), true, skipNested, passOverErrors, values);
+    const failure = collect(call.operand(2), true, skipNested, passOverErrors, skipHidden, values);
     if (failure !== undefined) return failure;
     const error = values.find(v => v.isError);
     if (error !== undefined) return Operand.of(error);
@@ -111,9 +111,9 @@ function truncatedArgument(call: FunctionCall, index: number): number | Operand 
  * that are not blank, a Linked Table's column, or, where `arrays` allows it, a computed array or a number, text
  * or boolean given directly, which is an array of that one Value (`reduce` counts only its numbers). A nested
  * cell (`isNested`) is passed over when `skipNested`, and its Value counted otherwise; an Error Value is passed
- * over when `passOverErrors`. The failure when the argument is refused, or is an Error Value itself.
+ * over when `passOverErrors`, and a cell of a row its Sheet hides when `skipHidden` (ADR-0731). The failure when the argument is refused, or is an Error Value itself.
  */
-function collect(operand: Operand, arrays: boolean, skipNested: boolean, passOverErrors: boolean, values: Value[]): Operand | undefined {
+function collect(operand: Operand, arrays: boolean, skipNested: boolean, passOverErrors: boolean, skipHidden: boolean, values: Value[]): Operand | undefined {
     const add = (value: Value): void => {
         if (!(value.isError && passOverErrors)) values.push(value);
     };
@@ -122,6 +122,7 @@ function collect(operand: Operand, arrays: boolean, skipNested: boolean, passOve
             const cells = operand.cellsOf();
             for (const address of cells.nonBlankIn(operand.area)) {
                 if (skipNested && isNested(cells.formulaAt(address))) continue;
+                if (skipHidden && cells.isRowHidden(address.row)) continue;
                 const value = cells.read(address);
                 if (value === undefined) throw new Error(`Internal: ${address.toString()} was listed as not blank.`);
                 add(value);

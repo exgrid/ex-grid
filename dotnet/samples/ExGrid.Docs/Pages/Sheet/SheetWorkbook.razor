@@ -398,6 +398,62 @@ await sheet.DoAsync("Totals", SheetEdit.MoveSheet(0));</code></pre>
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Hidden rows and columns">
+        <p>
+            A Sheet's rows and columns can be hidden, as Excel's Hide hides them. They are the Sheet's: its document
+            records them (<code>SheetDocument.HiddenRows</code> and <code>HiddenColumns</code>, each a list of runs),
+            and an <code>.xlsx</code> carries them both ways. Nothing a cell holds changes, and Formulas read a hidden
+            cell as any other.
+        </p>
+        <ul>
+            <li>
+                <b>The user hides them from the Context Menu or the keys.</b> Select whole rows (press their Row
+                Headings) and the Context Menu offers <b>Hide rows</b> and <b>Unhide rows</b>; whole columns,
+                <b>Hide columns</b> and <b>Unhide columns</b>. <kbd>Ctrl</kbd>+<kbd>9</kbd> hides the rows the Selection
+                spans, <kbd>Ctrl</kbd>+<kbd>0</kbd> its columns, and <kbd>Ctrl</kbd>+<kbd>(</kbd>
+                (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>9</kbd> on a US keyboard) shows the rows hidden inside it. To
+                unhide, select the rows on both sides of a hidden run, as in Excel. Excel's
+                <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>0</kbd> is not offered, since Windows takes it.
+            </li>
+            <li>
+                <b>Your code hides them</b> with <code>HideRowsAsync(start, count)</code>, <code>UnhideRowsAsync</code>,
+                <code>HideColumnsAsync</code> and <code>UnhideColumnsAsync</code> (<code>hideRows</code> and the rest on
+                a React ref), each from 0, naming the Sheet where the Workbook holds several. On the engine,
+                <code>workbook.HideRows(sheet, start, count)</code> and its siblings.
+            </li>
+            <li>
+                <b>The headings keep the Sheet's numbers and letters.</b> Row 4 is followed by row 7 where 5 and 6
+                are hidden, and a heading beside a hidden run is drawn with a darker edge there, as Excel's double
+                line marks it.
+            </li>
+            <li>
+                <b>Hiding is not undone.</b> It is no step on the undo stack, which stays as it is, and it raises
+                <code>DocumentChanged</code>. A Sheet always shows at least one row and one column, and a Protected
+                Sheet refuses Hide and Unhide; in each case the notice says why.
+            </li>
+            <li>
+                <b>What crosses a hidden cell is Excel's.</b> The arrows, <kbd>Tab</kbd>, <kbd>Enter</kbd> and
+                <kbd>Ctrl</kbd>+arrow move over shown cells. A Selection from row 4 to row 7 is rows 4 to 7, so a copy,
+                a paste, a fill or a Delete over it reaches the hidden rows inside it too. <code>SUBTOTAL</code> 101 to
+                111 and <code>AGGREGATE</code>'s options that skip hidden rows pass over them. Find and the Selection
+                Summary pass over hidden cells.
+            </li>
+            <li>
+                <b>Not as Excel: the Name Box will not go to a hidden cell.</b> Excel puts the selected cell there
+                unseen, where typing changes a cell nobody can see. ExSheet refuses, and the notice says to unhide the
+                row or the column first.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(HiddenRows)" Mud="typeof(HiddenRowsMud)" CodeOpen="true"
+                     Files="@(["Examples/Sheet/RegionSales.cs"])">
+            A quarter's sales by region, with rows 5 and 6 and column F hidden: the Row Headings read 4 then 7, and
+            Every row (SUM) is larger than Shown rows (SUBTOTAL 109). Press the Row Headings of rows 4 and 7 to select
+            both, right-click and choose Unhide rows: the two rows come back and the totals agree. Select a row and
+            press Ctrl+9 to hide it again. The line above the Sheet reads what is hidden from the document the Sheet
+            raises.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Find and Replace">
         <p>
             <kbd>Ctrl</kbd> + <kbd>F</kbd> on a Sheet opens its find panel, and <kbd>Ctrl</kbd> + <kbd>H</kbd> opens it with

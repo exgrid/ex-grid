@@ -251,6 +251,35 @@ describe('Row Headings', () => {
     });
 });
 
+const headingGaps = (row: number): 'before' | 'after' | 'both' | undefined => (row === 2 ? 'before' : row === 5 ? 'both' : undefined);
+
+describe('Heading Gaps', () => {
+    it('ADR-0731: a Row Heading and a header cell beside what the Consumer leaves out wear the edge it lies on, and an answer that changes paints its row again', async () => {
+        const rows = trades(20);
+        const [book, notional] = columns;
+        if (book === undefined || notional === undefined) throw new Error('The harness declares two columns.');
+        const gapped: readonly GridColumn<Trade>[] = [{ ...book, headingGap: 'after' }, { ...notional, headingGap: 'both' }];
+        const { root, view } = mount({ columns: gapped, rows, rowHeight: 24, viewportHeight: 480, rowHeadings: headings, rowHeadingWidth: 40, rowHeadingGaps: headingGaps });
+        await painted();
+        const headingClasses = (): (string | undefined)[] => rowsOf(root).slice(0, 7).map(row => row.firstElementChild?.className);
+        expect(headingClasses()).toEqual([
+            'ex-row-heading', 'ex-row-heading', 'ex-row-heading ex-heading-gap-before', 'ex-row-heading', 'ex-row-heading',
+            'ex-row-heading ex-heading-gap-before ex-heading-gap-after', 'ex-row-heading',
+        ]);
+        expect([...q(root, '.ex-header').querySelectorAll('[role="columnheader"]')].map(cell => cell.className)).toEqual([
+            'ex-header-cell ex-heading-gap-after', 'ex-header-cell ex-heading-gap-before ex-heading-gap-after',
+        ]);
+        const second = rowsOf(root)[1];
+        view.update({ columns: gapped, rows, rowHeight: 24, viewportHeight: 480, rowHeadings: headings, rowHeadingWidth: 40, rowHeadingGaps: row => (row === 1 ? 'after' : undefined) });
+        await painted();
+        expect(headingClasses().slice(0, 3)).toEqual(['ex-row-heading', 'ex-row-heading ex-heading-gap-after', 'ex-row-heading']);
+        expect(rowsOf(root)[1]).not.toBe(second);
+        expect(() => { view.update({ columns, rows, rowHeight: 24, viewportHeight: 480, rowHeadings: headings, rowHeadingGaps: 'n' as never }); })
+            .toThrow(/rowHeadingGaps is a function/);
+        expect(() => { view.update({ columns: [{ ...book, headingGap: 'up' as never }], rows }); }).toThrow(/headingGap is 'before', 'after' or 'both'/);
+    });
+});
+
 describe('A hidden header', () => {
     it('ADR-0050 item 1: the band goes, the rows start at the Viewport\'s top and are counted from 1, and it comes back', async () => {
         const rows = trades(100);

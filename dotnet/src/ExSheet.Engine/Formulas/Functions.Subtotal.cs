@@ -1,9 +1,9 @@
 namespace ExSheet.Engine.Formulas;
 
 /// <summary>
-/// SUBTOTAL and AGGREGATE (ADR-0047's note of 2026-10-10), admitted while a Sheet cannot hide a
-/// row (ADR-0046): the function numbers and options that pass over hidden rows give what the others
-/// give, as they do in Excel over such a sheet. A cell is nested when its Formula, or for a cell of a
+/// SUBTOTAL and AGGREGATE (ADR-0047's note of 2026-10-10): the function numbers and options that
+/// pass over hidden rows pass over the rows the referenced Sheet hides (ADR-0731), and over no hidden
+/// column, as Excel's do. A cell is nested when its Formula, or for a cell of a
 /// Spill Range its Anchor's, calls SUBTOTAL or AGGREGATE anywhere in its text, as the seventeenth
 /// Windows run read Excel's answers (SH-68): SUBTOTAL and AGGREGATE's options 0 to 3 pass over it,
 /// and AGGREGATE's options 4 to 7 count its Value.
@@ -22,7 +22,7 @@ internal static partial class FunctionLibrary
     /// <summary>
     /// SUBTOTAL: function numbers 1 to 11 — AVERAGE, COUNT, COUNTA, MAX, MIN, PRODUCT, STDEV.S,
     /// STDEV.P, SUM, VAR.S, VAR.P — over its references, each function as it reads a range; 101 to
-    /// 111 give the same while no row can be hidden. A function number that is not whole is truncated
+    /// 111 the same over the rows the Sheet does not hide (ADR-0731). A function number that is not whole is truncated
     /// toward zero, as Excel's is (SUBTOTAL-027: 9.5 is 9). A nested cell (<see cref="IsNested"/>)
     /// is passed over. <c>#VALUE!</c>, as Excel's was for 12 and 0 (SUBTOTAL-025, 026): another function
     /// number; and an argument that is no reference when it is computed (a Formula that gives one something that can never be a
@@ -31,13 +31,13 @@ internal static partial class FunctionLibrary
     private static Operand Subtotal(FunctionCall call)
     {
         if (!TryTruncated(call, 0, out var number, out var failure)) return failure;
-        // No row can be hidden yet (ADR-0046), so 101 to 111 skip nothing 1 to 11 do not.
-        var function = number is >= 101 and <= 111 ? number - 100 : number;
+        var skipHidden = number is >= 101 and <= 111;
+        var function = skipHidden ? number - 100 : number;
         if (function is < 1 or > 11) return Operand.Of(ErrorValue.Value);
         var values = new List<Value>();
         for (var i = 1; i < call.Count; i++)
         {
-            if (!TryCollect(call, call.Operand(i), arrays: false, skipNested: true, passOverErrors: false, values, out failure)) return failure;
+            if (!TryCollect(call, call.Operand(i), arrays: false, skipNested: true, passOverErrors: false, skipHidden, values, out failure)) return failure;
         }
         return Reduce(function, values, k: null);
     }
@@ -47,7 +47,7 @@ internal static partial class FunctionLibrary
     /// LARGE and SMALL — over an array and its k (the array form), with options 0 to 7. Options 0 to 3
     /// pass over a nested cell (<see cref="IsNested"/>), and options 4 to 7 count its Value, as Excel
     /// does (AGGREGATE-025, 042 to 051); options 2, 3, 6 and 7 pass over Error Values; options 1, 3,
-    /// 5 and 7, which pass over hidden rows, give what 0, 2, 4 and 6 give, since no row can be hidden.
+    /// 5 and 7 pass over the rows the referenced Sheet hides (ADR-0731).
     /// A function number or option that is not whole is truncated toward zero, as SUBTOTAL's is. The
     /// array form takes a Value given directly as an array of that one Value: a number is its one
     /// number (AGGREGATE-039), and text or a boolean leaves no number, so <c>#NUM!</c> (AGGREGATE-061).
@@ -68,19 +68,20 @@ internal static partial class FunctionLibrary
         if (function is 13 or > 15) return call.Evaluator.Refuse();
         var skipNested = option <= 3;
         var passOverErrors = option is 2 or 3 or 6 or 7;
+        var skipHidden = option % 2 == 1;
         var values = new List<Value>();
         if (function <= 12)
         {
             for (var i = 2; i < call.Count; i++)
             {
-                if (!TryCollect(call, call.Operand(i), arrays: false, skipNested, passOverErrors, values, out failure)) return failure;
+                if (!TryCollect(call, call.Operand(i), arrays: false, skipNested, passOverErrors, skipHidden, values, out failure)) return failure;
             }
             return Reduce(function, values, k: null);
         }
 
         // The array form: the array, and k.
         if (call.Count != 4) return Operand.Of(ErrorValue.Value);
-        if (!TryCollect(call, call.Operand(2), arrays: true, skipNested, passOverErrors, values, out failure)) return failure;
+        if (!TryCollect(call, call.Operand(2), arrays: true, skipNested, passOverErrors, skipHidden, values, out failure)) return failure;
         if (values.FirstOrDefault(v => v.IsError) is { IsError: true } error) return Operand.Of(error);
         if (!TryNumber(call, 3, out var k, out failure)) return failure;
         return Reduce(function, values, k);
@@ -112,10 +113,10 @@ internal static partial class FunctionLibrary
     /// where <paramref name="arrays"/> allows it, a computed array or a number, text or boolean given
     /// directly, which is an array of that one Value (<see cref="Reduce"/> counts only its numbers). A
     /// nested cell (<see cref="IsNested"/>) is passed over when <paramref name="skipNested"/>, and its
-    /// Value counted otherwise; an Error Value is passed over when <paramref name="passOverErrors"/>. <see langword="false"/> with <paramref name="failure"/>
+    /// Value counted otherwise; an Error Value is passed over when <paramref name="passOverErrors"/>, and a cell of a row its Sheet hides when <paramref name="skipHidden"/> (ADR-0731). <see langword="false"/> with <paramref name="failure"/>
     /// when the argument is refused, or is an Error Value itself.
     /// </summary>
-    private static bool TryCollect(FunctionCall call, Operand operand, bool arrays, bool skipNested, bool passOverErrors, List<Value> values, out Operand failure)
+    private static bool TryCollect(FunctionCall call, Operand operand, bool arrays, bool skipNested, bool passOverErrors, bool skipHidden, List<Value> values, out Operand failure)
     {
         failure = default;
         switch (operand.Kind)
@@ -125,6 +126,7 @@ internal static partial class FunctionLibrary
                 foreach (var address in cells.NonBlankIn(operand.Area))
                 {
                     if (skipNested && IsNested(cells.FormulaAt(address))) continue;
+                    if (skipHidden && cells.IsRowHidden(address.Row)) continue;
                     Add(cells.Read(address)!.Value);
                 }
                 return true;

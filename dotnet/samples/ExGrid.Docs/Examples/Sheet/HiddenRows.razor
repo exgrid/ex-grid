@@ -1,0 +1,32 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+
+<div class="d-flex gap-2 mb-3">
+    <button type="button" @onclick="HideClosed">Hide rows 5 and 6 from code</button>
+    <button type="button" @onclick="ShowEverything">Show everything from code</button>
+    <span>@Said</span>
+</div>
+
+<ExSheet @ref="_sheet" Document="_document" DocumentChanged="Changed" ViewportHeight="360" ViewportWidth="ViewportSize.Stretch" />
+
+@code {
+    private ExSheet? _sheet;
+
+    // A quarter's sales by region: rows 5 and 6, two branches closed this year, and the working column F are hidden.
+    private SheetDocument _document = RegionSales.Document();
+
+    // Hidden rows and columns are the Sheet's, recorded in its document, so a save keeps them and an .xlsx carries them.
+    private string Said => RegionSales.HiddenSaid(_document);
+
+    // Raised when the user hides or shows from the menu or the keys, or your code does.
+    private void Changed(SheetDocument document) => _document = document;
+
+    private Task HideClosed() => _sheet!.HideRowsAsync(4, 2);
+
+    private async Task ShowEverything()
+    {
+        await _sheet!.UnhideRowsAsync(0, 12);
+        await _sheet.UnhideColumnsAsync(0, 6);
+    }
+}

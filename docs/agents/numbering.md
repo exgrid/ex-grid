@@ -134,4 +134,5 @@ reserved here.
 | 9 | `claude/excel-formulas-management-4clj80` | a Linked Table's key of several columns (ADR-0058, amended 2026-10-03) |
 | 10 | `claude/project-thread-hpiagg` | a Sheet's protection and a Cell Format's Locked (ADR-0650) |
 | 11 | `claude/project-thread-rzf89q` | a Sheet's Frozen Panes (ADR-0730) |
+| 12 | `claude/project-thread-rzf89q` | a Sheet's hidden rows and columns (ADR-0731) |
 | 12– | free | reserve one at a time |

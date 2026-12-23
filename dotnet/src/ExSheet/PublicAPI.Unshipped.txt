@@ -1,8 +1,16 @@
 #nullable enable
+const ExSheet.SheetCommandIds.HideColumns = "exsheet.hide-columns" -> string!
+const ExSheet.SheetCommandIds.HideRows = "exsheet.hide-rows" -> string!
+const ExSheet.SheetCommandIds.UnhideColumns = "exsheet.unhide-columns" -> string!
+const ExSheet.SheetCommandIds.UnhideRows = "exsheet.unhide-rows" -> string!
 ExSheet.Components.ExSheet.FreezePanesAsync(int rows, int columns, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
 *REMOVED*ExSheet.Components.ExSheet.PinnedColumnCount.get -> int
+ExSheet.Components.ExSheet.HideColumnsAsync(int start, int count, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
+ExSheet.Components.ExSheet.HideRowsAsync(int start, int count, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
 ExSheet.Components.ExSheet.PinnedColumnCount.get -> int?
 ExSheet.Components.ExSheet.PinnedRowCount.get -> int?
 ExSheet.Components.ExSheet.PinnedRowCount.set -> void
+ExSheet.Components.ExSheet.UnhideColumnsAsync(int start, int count, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
+ExSheet.Components.ExSheet.UnhideRowsAsync(int start, int count, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
 ExSheet.FreezePanesItem
 ExSheet.FreezePanesItem.FreezePanesItem() -> void

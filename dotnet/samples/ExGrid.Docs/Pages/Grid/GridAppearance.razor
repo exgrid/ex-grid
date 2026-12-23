@@ -145,6 +145,15 @@
             including at display scales above 100%.
         </p>
         <p>
+            A heading can also mark rows or columns you leave out beside it, as Excel's double line marks hidden ones
+            and as ExSheet's <a href="exsheet/workbook#hidden-rows-and-columns">hidden rows and columns</a> use it.
+            In script, <code>rowHeadingGaps</code> answers for a row's position which edge of its Row Heading to mark
+            (<code>'before'</code>, <code>'after'</code> or <code>'both'</code>), and a column's
+            <code>headingGap</code> marks its header the same way. The edge is drawn twice as wide as a heading's
+            rule, in <code>--ex-heading-gap-color</code>, which is the text's colour at 55% unless you set it. It
+            only paints: the grid knows nothing of what you left out.
+        </p>
+        <p>
             The font family is the exception. The grid decides whether a number fits — or becomes <code>####</code> —
             from the width of its glyphs, so <code>--ex-font-family</code> is a metric as much as a look: whoever
             changes it also passes matching <code>CellMetrics</code>. <code>MudExGridPaper</code> does this for

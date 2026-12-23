@@ -112,13 +112,45 @@ public sealed class XlsxWriter : IAsyncDisposable
         XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible)
     {
         ArgumentNullException.ThrowIfNull(frozen);
-        return AddSheet(name, columns, visibility, frozen);
+        return AddSheet(name, columns, visibility, frozen, []);
+    }
+
+    /// <summary>
+    /// Begins the next worksheet as <see cref="AddSheet(string, IReadOnlyList{XlsxColumn}?, XlsxSheetVisibility)"/> does,
+    /// hiding rows. A hidden row is written whether or not it holds a cell; where more rows are hidden than shown, the
+    /// sheet hides its rows by default (<c>zeroHeight</c>) and lists those shown instead, as Excel writes a sheet whose
+    /// unused rows are hidden.
+    /// </summary>
+    /// <param name="name">The sheet's name, as the other overload takes it.</param>
+    /// <param name="hiddenRows">The rows the sheet hides, as runs in order that do not overlap.</param>
+    /// <param name="frozen">The rows and columns the sheet's view freezes, or null for none.</param>
+    /// <param name="columns">The column widths, or null.</param>
+    /// <param name="visibility">Whether the sheet is shown.</param>
+    public XlsxSheetWriter AddSheet(string name, IReadOnlyList<XlsxRowRun> hiddenRows, XlsxFrozenPanes? frozen = null,
+        IReadOnlyList<XlsxColumn>? columns = null, XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible)
+    {
+        ArgumentNullException.ThrowIfNull(hiddenRows);
+        return AddSheet(name, columns, visibility, frozen, hiddenRows);
     }
 
     private XlsxSheetWriter AddSheet(string name, IReadOnlyList<XlsxColumn>? columns, XlsxSheetVisibility visibility, XlsxFrozenPanes? frozen)
+        => AddSheet(name, columns, visibility, frozen, []);
+
+    private XlsxSheetWriter AddSheet(string name, IReadOnlyList<XlsxColumn>? columns, XlsxSheetVisibility visibility, XlsxFrozenPanes? frozen,
+        IReadOnlyList<XlsxRowRun> hiddenRows)
     {
         ObjectDisposedException.ThrowIf(completed, this);
         CheckName(name);
+        var hiddenLast = -1;
+        foreach (var run in hiddenRows)
+        {
+            ArgumentNullException.ThrowIfNull(run, nameof(hiddenRows));
+            if (run.First < 0 || run.Last < run.First || run.Last >= XlsxCellReference.MaxRows)
+                throw new ArgumentException($"The hidden rows {run.First} to {run.Last} lie outside the sheet's rows.", nameof(hiddenRows));
+            if (run.First <= hiddenLast)
+                throw new ArgumentException($"The hidden rows {run.First} to {run.Last} come before or overlap others, which end at {hiddenLast}.", nameof(hiddenRows));
+            hiddenLast = run.Last;
+        }
         if (frozen is not null)
         {
             if (frozen.Rows < 0 || frozen.Columns < 0 || frozen.Rows >= XlsxCellReference.MaxRows || frozen.Columns >= XlsxCellReference.MaxColumns)
@@ -143,7 +175,7 @@ public sealed class XlsxWriter : IAsyncDisposable
         sheets.Add((name, visibility));
         var entry = zip.CreateEntry($"xl/worksheets/sheet{index + 1}.xml", CompressionLevel.Optimal);
         current = new XlsxSheetWriter(this, index, name, XmlWriter.Create(new CountedPart(this, entry.Open(), entry.FullName, name), Settings), columns,
-            index == options.ActiveSheet, frozen);
+            index == options.ActiveSheet, frozen, [.. hiddenRows]);
         return current;
     }
 
@@ -626,11 +658,19 @@ public sealed class XlsxSheetWriter
     private bool ended;
     private int row = -1;
     private int column = -1;
+    /// <summary>The rows hidden, as runs in order; where more are hidden than shown, the sheet hides rows by default and lists the rest.</summary>
+    private readonly XlsxRowRun[] hidden;
+    private readonly bool zeroHeight;
+    /// <summary>The first run that does not end before the row being begun: rows are begun in order, so it only moves on.</summary>
+    private int runAt;
 
     internal XlsxSheetWriter(XlsxWriter owner, int index, string name, XmlWriter xml, IReadOnlyList<XlsxColumn>? columns, bool active,
-        XlsxFrozenPanes? frozen)
+        XlsxFrozenPanes? frozen, XlsxRowRun[] hidden)
     {
         this.owner = owner;
+        this.hidden = hidden;
+        var hiddenCount = hidden.Sum(run => (long)run.Last - run.First + 1);
+        zeroHeight = hiddenCount > XlsxCellReference.MaxRows - hiddenCount;
         this.xml = xml;
         this.index = index;
         Name = name;
@@ -664,6 +704,8 @@ public sealed class XlsxSheetWriter
         xml.WriteEndElement();
         xml.WriteStartElement("sheetFormatPr");
         xml.WriteAttributeString("defaultRowHeight", "15");
+        if (zeroHeight)
+            xml.WriteAttributeString("zeroHeight", "1");
         xml.WriteEndElement();
         if (columns is { Count: > 0 })
         {
@@ -756,12 +798,13 @@ public sealed class XlsxSheetWriter
         }
         if (row.StyleIndex < 0 || row.StyleIndex >= owner.Styles.CellFormats.Count)
             throw new ArgumentException($"The row {row.Row + 1} names the cell format {row.StyleIndex}, which the styles do not hold.", nameof(row));
-        if (rowOpen)
-            xml.WriteEndElement();
+        FillTo(row.Row);
         xml.WriteStartElement("row");
         xml.WriteAttributeString("r", (row.Row + 1).ToString(CultureInfo.InvariantCulture));
         xml.WriteAttributeString("s", row.StyleIndex.ToString(CultureInfo.InvariantCulture));
         xml.WriteAttributeString("customFormat", "1");
+        if (IsHidden(row.Row))
+            xml.WriteAttributeString("hidden", "1");
         rowOpen = true;
         this.row = row.Row;
         column = -1;
@@ -803,10 +846,11 @@ public sealed class XlsxSheetWriter
         var header = HeaderOf(cell);
         if (cell.Row != row)
         {
-            if (rowOpen)
-                xml.WriteEndElement();
+            FillTo(cell.Row);
             xml.WriteStartElement("row");
             xml.WriteAttributeString("r", (cell.Row + 1).ToString(CultureInfo.InvariantCulture));
+            if (IsHidden(cell.Row))
+                xml.WriteAttributeString("hidden", "1");
             rowOpen = true;
             row = cell.Row;
         }
@@ -934,6 +978,62 @@ public sealed class XlsxSheetWriter
         return null;
     }
 
+    /// <summary>The first hidden run that does not end before <paramref name="row"/>, which is not before any row asked of it before.</summary>
+    private XlsxRowRun? RunFrom(int row)
+    {
+        while (runAt < hidden.Length && hidden[runAt].Last < row)
+            runAt++;
+        return runAt < hidden.Length ? hidden[runAt] : null;
+    }
+
+    private bool IsHidden(int row) => RunFrom(row) is { } run && run.First <= row;
+
+    /// <summary>
+    /// Ends the row open, and writes the rows after the last one begun and before <paramref name="end"/> that hold no cell
+    /// but must be listed: the hidden ones, marked so, or, where the sheet hides rows by default, the shown ones.
+    /// </summary>
+    private void FillTo(int end)
+    {
+        if (rowOpen)
+            xml.WriteEndElement();
+        rowOpen = false;
+        if (hidden.Length == 0)
+            return;
+        var next = row + 1;
+        while (next < end)
+        {
+            var run = RunFrom(next);
+            if (zeroHeight)
+            {
+                var shownEnd = Math.Min(end, run is null ? XlsxCellReference.MaxRows : run.First);
+                for (; next < shownEnd; next++)
+                    ListRow(next, hidden: false);
+                if (run is null)
+                    return;
+                next = Math.Max(next, run.Last + 1);
+            }
+            else
+            {
+                if (run is null)
+                    return;
+                var last = Math.Min(end - 1, run.Last);
+                for (var r = Math.Max(next, run.First); r <= last; r++)
+                    ListRow(r, hidden: true);
+                next = run.Last + 1;
+            }
+        }
+    }
+
+    /// <summary>Writes <paramref name="row"/> with no cell: hidden, or listed as shown where the sheet hides rows by default.</summary>
+    private void ListRow(int row, bool hidden)
+    {
+        xml.WriteStartElement("row");
+        xml.WriteAttributeString("r", (row + 1).ToString(CultureInfo.InvariantCulture));
+        if (hidden)
+            xml.WriteAttributeString("hidden", "1");
+        xml.WriteEndElement();
+    }
+
     internal void End()
     {
         if (ended)
@@ -949,8 +1049,7 @@ public sealed class XlsxSheetWriter
             }
         }
         ended = true;
-        if (rowOpen)
-            xml.WriteEndElement();
+        FillTo(XlsxCellReference.MaxRows);
         xml.WriteEndElement();
         if (isProtected)
         {
