@@ -1,14 +1,15 @@
 import { Value, type ErrorValue } from '../value';
 import type { CellReader } from './cell-reader';
+import type { Lambda } from './lambda';
 import { Area } from './reference';
 import { ValueArray } from './value-array';
 
 /**
  * What an operand is: a Value (or a blank read from one cell); a rectangle of cells not yet read; an argument
- * left empty; a Linked Table's column (ADR-0049); an array a Formula computed (ADR-0125); or a 3D Reference,
- * one rectangle on each Sheet of a span (ADR-0331 §7).
+ * left empty; a Linked Table's column (ADR-0049); an array a Formula computed (ADR-0125); a 3D Reference,
+ * one rectangle on each Sheet of a span (ADR-0331 §7); or a function a `LAMBDA` wrote (ADR-0845).
  */
-export type OperandKind = 'scalar' | 'area' | 'missing' | 'column' | 'array' | 'threeD';
+export type OperandKind = 'scalar' | 'area' | 'missing' | 'column' | 'array' | 'threeD' | 'lambda';
 
 interface OperandParts {
     readonly kind: OperandKind;
@@ -21,6 +22,7 @@ interface OperandParts {
     readonly cells?: CellReader | undefined;
     readonly sheets?: readonly CellReader[] | undefined;
     readonly handedOn?: boolean;
+    readonly lambda?: Lambda;
 }
 
 const noArea = new Area(0, 0, 0, 0);
@@ -46,6 +48,8 @@ export class Operand {
     readonly handedOn: boolean;
     /** For `column`: the column's Values top to bottom, blank as `undefined`. */
     readonly column: readonly (Value | undefined)[] | undefined;
+    /** For `lambda`: the function, to be called (ADR-0845). */
+    readonly lambda: Lambda | undefined;
     /** For `array`: the computed Values. */
     readonly array: ValueArray | undefined;
     /** For `array`: whether the Values are a Spill Range's, read through `A1#` (ADR-0125): a Reference to cells in Excel. */
@@ -65,6 +69,7 @@ export class Operand {
         this.cells = parts.cells;
         this.sheets = parts.sheets;
         this.handedOn = parts.handedOn === true;
+        this.lambda = parts.lambda;
         this.column = parts.column;
         this.array = parts.array;
         this.isSpillRange = parts.isSpillRange === true;
@@ -103,6 +108,11 @@ export class Operand {
     /** A rectangle of the Sheet `cells` reads (ADR-0331). */
     static ofArea(area: Area, cells: CellReader): Operand {
         return new Operand({ kind: 'area', area, cells });
+    }
+
+    /** A `LAMBDA`'s function (ADR-0845). */
+    static ofLambda(lambda: Lambda): Operand {
+        return new Operand({ kind: 'lambda', lambda });
     }
 
     /** A 3D Reference's rectangle on each Sheet of its span, `sheets` in tab order (ADR-0331 §7). */
@@ -154,6 +164,7 @@ export class Operand {
             case 'missing':
             case 'column':
             case 'threeD':
+            case 'lambda':
                 return false;
             default: throw new Error(`Internal: ${String(this.kind)} is no kind of operand.`);
         }

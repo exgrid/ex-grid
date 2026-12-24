@@ -18,7 +18,7 @@
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=I|'",
       "call": "FormulaEntry.complete",
       "args": ["=I", 2, []],
-      "is": {"candidates": [{"name": "IF"}, {"name": "IFERROR"}, {"name": "IFNA"}, {"name": "IFS"}, {"name": "INDEX"}, {"name": "INDIRECT"}, {"name": "INT"}, {"name": "INTERCEPT"}, {"name": "INTRATE"}, {"name": "IPMT"}, {"name": "IRR"}, {"name": "ISBLANK"}, {"name": "ISERR"}, {"name": "ISERROR"}, {"name": "ISEVEN"}, {"name": "ISFORMULA"}, {"name": "ISLOGICAL"}, {"name": "ISNA"}, {"name": "ISNONTEXT"}, {"name": "ISNUMBER"}, {"name": "ISO.CEILING"}, {"name": "ISODD"}, {"name": "ISOWEEKNUM"}, {"name": "ISPMT"}, {"name": "ISREF"}, {"name": "ISTEXT"}]}
+      "is": {"candidates": [{"name": "IF"}, {"name": "IFERROR"}, {"name": "IFNA"}, {"name": "IFS"}, {"name": "INDEX"}, {"name": "INDIRECT"}, {"name": "INT"}, {"name": "INTERCEPT"}, {"name": "INTRATE"}, {"name": "IPMT"}, {"name": "IRR"}, {"name": "ISBLANK"}, {"name": "ISERR"}, {"name": "ISERROR"}, {"name": "ISEVEN"}, {"name": "ISFORMULA"}, {"name": "ISLOGICAL"}, {"name": "ISNA"}, {"name": "ISNONTEXT"}, {"name": "ISNUMBER"}, {"name": "ISO.CEILING"}, {"name": "ISODD"}, {"name": "ISOMITTED"}, {"name": "ISOWEEKNUM"}, {"name": "ISPMT"}, {"name": "ISREF"}, {"name": "ISTEXT"}]}
     },
     {
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=IFE|'",
@@ -36,7 +36,7 @@
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=SUM(A1,m|'",
       "call": "FormulaEntry.complete",
       "args": ["=SUM(A1,m", 9, []],
-      "is": {"candidates": [{"name": "MATCH"}, {"name": "MAX"}, {"name": "MAXA"}, {"name": "MAXIFS"}, {"name": "MDETERM"}, {"name": "MDURATION"}, {"name": "MEDIAN"}, {"name": "MID"}, {"name": "MIN"}, {"name": "MINA"}, {"name": "MINIFS"}, {"name": "MINUTE"}, {"name": "MINVERSE"}, {"name": "MIRR"}, {"name": "MMULT"}, {"name": "MOD"}, {"name": "MODE"}, {"name": "MODE.MULT"}, {"name": "MODE.SNGL"}, {"name": "MONTH"}, {"name": "MROUND"}, {"name": "MULTINOMIAL"}, {"name": "MUNIT"}]}
+      "is": {"candidates": [{"name": "MAKEARRAY"}, {"name": "MAP"}, {"name": "MATCH"}, {"name": "MAX"}, {"name": "MAXA"}, {"name": "MAXIFS"}, {"name": "MDETERM"}, {"name": "MDURATION"}, {"name": "MEDIAN"}, {"name": "MID"}, {"name": "MIN"}, {"name": "MINA"}, {"name": "MINIFS"}, {"name": "MINUTE"}, {"name": "MINVERSE"}, {"name": "MIRR"}, {"name": "MMULT"}, {"name": "MOD"}, {"name": "MODE"}, {"name": "MODE.MULT"}, {"name": "MODE.SNGL"}, {"name": "MONTH"}, {"name": "MROUND"}, {"name": "MULTINOMIAL"}, {"name": "MUNIT"}]}
     },
     {
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=IF(A1>0,x|'",

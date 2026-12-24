@@ -12,6 +12,10 @@ internal enum TokenKind
     Reference,
     Name,
     StructuredReference,
+
+    /// <summary><c>[y]</c>: a <c>LAMBDA</c>'s parameter a call may leave out (ADR-0845). Its text is the name.</summary>
+    OptionalName,
+
     Operator,
     LeftParenthesis,
     RightParenthesis,
@@ -126,7 +130,7 @@ internal static partial class Lexer
 
     /// <summary>
     /// The first name of another script than ASCII among <paramref name="tokens"/>, when none of them
-    /// is <c>LET</c>: such a name is a <c>LET</c> name or nothing (ADR-0181). <see langword="null"/>
+    /// is <c>LET</c> or <c>LAMBDA</c>: such a name is one they bind or nothing (ADR-0181, ADR-0845). <see langword="null"/>
     /// otherwise.
     /// </summary>
     public static Token? WideNameOutsideLet(IReadOnlyList<Token> tokens)
@@ -135,7 +139,7 @@ internal static partial class Lexer
         foreach (var token in tokens)
         {
             if (token.Kind != TokenKind.Name) continue;
-            if (token.Text.Equals("LET", StringComparison.OrdinalIgnoreCase)) return null;
+            if (token.Text.Equals("LET", StringComparison.OrdinalIgnoreCase) || token.Text.Equals("LAMBDA", StringComparison.OrdinalIgnoreCase)) return null;
             if (wide is null && FirstWide(token.Text) >= 0) wide = token;
         }
         return wide;
@@ -210,6 +214,14 @@ internal static partial class Lexer
             {
                 tokens.Add(new Token(c == '(' ? TokenKind.LeftParenthesis : c == ')' ? TokenKind.RightParenthesis : TokenKind.Comma, i, c.ToString(), afterSpace) { Length = 1 });
                 i++;
+                continue;
+            }
+
+            if (c == '[' && WideNamePattern().Match(formula, i + 1) is { Success: true } optional
+                && i + 1 + optional.Length < formula.Length && formula[i + 1 + optional.Length] == ']')
+            {
+                tokens.Add(new Token(TokenKind.OptionalName, i, optional.Value, afterSpace) { Length = optional.Length + 2 });
+                i += optional.Length + 2;
                 continue;
             }
 

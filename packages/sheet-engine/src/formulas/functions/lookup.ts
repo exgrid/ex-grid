@@ -404,6 +404,8 @@ function pick(call: FunctionCall, source: Operand): Operand {
             case 'missing':
             case 'threeD':
                 break;
+            case 'lambda':
+                throw new Error('Internal: a LAMBDA is refused before a function reads it.');
             default: throw new Error(`Internal: ${String(source.kind)} is no kind of operand.`);
         }
     }
@@ -417,6 +419,8 @@ function pick(call: FunctionCall, source: Operand): Operand {
         case 'missing':
         case 'threeD':
             return source;
+        case 'lambda':
+            throw new Error('Internal: a LAMBDA is refused before a function reads it.');
         default: throw new Error(`Internal: ${String(source.kind)} is no kind of operand.`);
     }
 }

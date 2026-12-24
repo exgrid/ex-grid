@@ -486,7 +486,7 @@ public static class XlsxWorkbookWriter
             {
                 case WrittenFormulaProblem.BoundCall:
                     throw new XlsxSaveException(XlsxSaveRefusal.Formula,
-                        "The Formula calls a name a LET binds or a LAMBDA takes, which ExSheet reads as an unknown function and Excel would call.", sheet.Name, at.ToString(), formula);
+                        "The Formula calls a name a LET binds inside that name's own value, and how Excel stores such a call has not been seen.", sheet.Name, at.ToString(), formula);
                 case WrittenFormulaProblem.LongText:
                     throw new XlsxSaveException(XlsxSaveRefusal.Formula, string.Create(CultureInfo.InvariantCulture,
                         $"The Formula holds a text constant longer than the {WrittenFormula.MaxText} characters Excel takes in one."), sheet.Name, at.ToString(), formula);

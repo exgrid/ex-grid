@@ -292,6 +292,8 @@ export function cellCount(operand: Operand): number {
         case 'missing':
         case 'threeD':
             return 1;
+        case 'lambda':
+            throw new Error('Internal: a LAMBDA is refused before a function reads it.');
         default: throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
     }
 }
@@ -307,6 +309,8 @@ export function cellsOf(call: FunctionCall, index: number): (Value | undefined)[
         case 'missing':
         case 'threeD':
             return [undefined];
+        case 'lambda':
+            throw new Error('Internal: a LAMBDA is refused before a function reads it.');
         default: throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
     }
 }

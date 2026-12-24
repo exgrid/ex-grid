@@ -496,7 +496,7 @@ function cellOf(
         const { text: stored, problem } = writeFormula(entry, hasSheet, columnsOf);
         switch (problem) {
             case 'boundCall':
-                throw new XlsxSaveError('formula', 'The Formula calls a name a LET binds or a LAMBDA takes, which ExSheet reads as an unknown function and Excel would call.', where);
+                throw new XlsxSaveError('formula', "The Formula calls a name a LET binds inside that name's own value, and how Excel stores such a call has not been seen.", where);
             case 'longText':
                 throw new XlsxSaveError('formula', `The Formula holds a text constant longer than the ${String(maxText)} characters Excel takes in one.`, where);
             case 'tooDeep':

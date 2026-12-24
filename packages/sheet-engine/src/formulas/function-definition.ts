@@ -1,5 +1,6 @@
 import type { Evaluator } from './evaluator';
-import { MissingNode, type Node } from './nodes';
+import type { Lambda } from './lambda';
+import type { Node } from './nodes';
 import { Operand } from './operand';
 
 /**
@@ -110,11 +111,13 @@ export class FunctionCall {
 
     /**
      * What a 3D Reference given as argument `index` is to the function called, as Excel answered (ADR-0331 §7);
-     * any other operand as it is. Every door an argument comes in by passes through here.
+     * any other operand but a `LAMBDA` as it is. Every door an argument comes in by passes through here.
      */
     #admitted(index: number, operand: Operand): Operand {
-        if (operand.kind !== 'threeD') return operand;
+        if (operand.kind !== 'threeD' && operand.kind !== 'lambda') return operand;
         const policy = this.threeD === undefined ? 'value' : this.threeD(index, this.#arguments.length);
+        // A LAMBDA is handed on by the functions that hand a value on, and no page says what any other makes of one (ADR-0845).
+        if (operand.kind === 'lambda') return policy === 'handOn' ? operand : this.evaluator.refuse();
         switch (policy) {
             case 'range': return operand;
             case 'handOn': return operand.handOn();
@@ -155,9 +158,14 @@ export class FunctionCall {
         return this.#admitted(index, this.evaluator.operand(this.argument(index)));
     }
 
+    /** Argument `index` as a function to call with `count` arguments (`Evaluator.functionOf`), or the failure (ADR-0845). */
+    lambda(index: number, count: number): Lambda | Operand {
+        return this.evaluator.functionOf(this.argument(index), count);
+    }
+
     /** Whether argument `index` was given and not left empty (`MissingNode.isEmpty`). */
     has(index: number): boolean {
         const node = this.#arguments[index];
-        return node !== undefined && !MissingNode.isEmpty(node);
+        return node !== undefined && !this.evaluator.isLeftEmpty(node);
     }
 }

@@ -634,6 +634,15 @@ internal static partial class FunctionLibrary
         new("YIELD", 6, 7, "settlement, maturity, rate, pr, redemption, frequency, [basis]", "Returns the yield of a bond.", Yield) { ThreeD = Unasked },
         new("YIELDDISC", 4, 5, "settlement, maturity, pr, redemption, [basis]", "Returns the yearly yield of a discounted security.", IntRate) { ThreeD = Unasked },
         new("YIELDMAT", 5, 6, "settlement, maturity, issue, rate, pr, [basis]", "Returns the yearly yield of a security that pays interest at maturity.", YieldMat) { ThreeD = Unasked },
+        // ADR-0845: LAMBDA, and the functions that call one.
+        new("LAMBDA", 1, 254, "parameter_or_calculation, ...", "Writes a function, to be called where it stands, by a LET name or by MAP and its kin.", LambdaFunction) { ReturnsReference = true, ThreeD = Unasked },
+        new("MAP", 2, Open, "array1, lambda_or_array2, ...", "Returns the array a LAMBDA makes of each value.", Map) { ThreeD = Unasked },
+        new("REDUCE", 3, 3, "[initial_value], array, lambda", "Reduces an array to one accumulated value by a LAMBDA.", Accumulate) { ReturnsReference = true, ThreeD = Unasked },
+        new("SCAN", 3, 3, "[initial_value], array, lambda", "Returns every value REDUCE accumulates on its way.", Scan) { ThreeD = Unasked },
+        new("BYROW", 2, 2, "array, lambda", "Returns what a LAMBDA answers for each row.", ByRow) { ThreeD = Unasked },
+        new("BYCOL", 2, 2, "array, lambda", "Returns what a LAMBDA answers for each column.", ByCol) { ThreeD = Unasked },
+        new("MAKEARRAY", 3, 3, "rows, cols, lambda", "Returns an array of the size asked, each value a LAMBDA's.", MakeArray) { ThreeD = Unasked },
+        new("ISOMITTED", 1, 1, "argument", "Checks whether a LAMBDA's parameter was left out.", IsOmitted) { ThreeD = Unasked },
     ];
 
     // ---- Aggregates: SUM, AVERAGE, MIN, MAX ----------------------------------------------

@@ -80,6 +80,8 @@ export function knownShape(node: Node, isLocal: (reference: Reference) => boolea
         }
         case 'name':
         case 'let':
+        case 'lambda':
+        case 'invoke':
         case 'intersection':
         case 'structuredReference':
             return undefined;

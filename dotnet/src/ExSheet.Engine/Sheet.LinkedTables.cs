@@ -262,7 +262,7 @@ public sealed partial class Sheet
     private static IEnumerable<string> TablesRead(Node formula) =>
         formula.StructuredReferences.Select(r => r.Table).Concat(BareNames(formula)).Distinct(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The names a Formula holds that no <c>LET</c> binds, which a Linked Table's name could be.</summary>
+    /// <summary>The names a Formula holds that no <c>LET</c> or <c>LAMBDA</c> binds, which a Linked Table's name could be.</summary>
     private static IEnumerable<string> BareNames(Node node) => node switch
     {
         NameNode { Binding: null } name => [name.Name],
@@ -273,6 +273,8 @@ public sealed partial class Sheet
         PercentNode p => BareNames(p.Operand),
         BinaryNode b => b.Operands.SelectMany(BareNames),
         FunctionNode f => f.Arguments.SelectMany(BareNames),
+        LambdaNode l => BareNames(l.Calculation),
+        InvokeNode i => i.Parts.SelectMany(BareNames),
         LetNode l => l.Bindings.SelectMany(b => BareNames(b.Value)).Concat(BareNames(l.Calculation)),
         _ => [],
     };

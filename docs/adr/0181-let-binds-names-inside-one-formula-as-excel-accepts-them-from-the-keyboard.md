@@ -109,6 +109,10 @@ argument, and where the name stands it reads as the empty argument would read th
 `LET(IRR, …)` would stop opening on the day `IRR` is declared, disappears once no function's name is
 refused.)*
 
+*(2026-12-24, [ADR-0845](0845-a-lambda-is-a-value-a-formula-calls-and-what-microsofts-pages-leave-open-is-refused.md): a
+`LET` name may now hold a `LAMBDA`. A name followed by `(` is still the call of a function ExSheet declares; where it
+declares none of that name, the call is one of what the name is bound to.)*
+
 ## Considered options
 
 - **Microsoft's documented name rules.** Rejected. They call `c` invalid, which Excel's keyboard

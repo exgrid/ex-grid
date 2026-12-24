@@ -53,11 +53,12 @@ internal sealed class MissingNode : Node
     /// Whether an argument is left empty: written empty, or a <c>LET</c> name bound to a value left
     /// empty, as in <c>LET(x,,IF(A1,x,1))</c>. Such a name reads as the empty argument it is bound
     /// to would read in its place (ADR-0181; Excel's keyboard took <c>LET(x,,x)</c>, LET-107, run 17).
+    /// A <c>LAMBDA</c>'s parameter is as <paramref name="isOmitted"/> says the call left it (ADR-0845).
     /// </summary>
-    public static bool IsEmpty(Node argument) => argument switch
+    public static bool IsEmpty(Node argument, Func<LetBinding, bool> isOmitted) => argument switch
     {
         MissingNode => true,
-        NameNode { Binding: { } binding } => IsEmpty(binding.Value),
+        NameNode { Binding: { } binding } => binding.IsParameter ? isOmitted(binding) : IsEmpty(binding.Value, isOmitted),
         _ => false,
     };
 }
@@ -90,16 +91,19 @@ internal sealed class NameNode(string name, int position, LetBinding? binding) :
     /// <summary>Where the name stands in the Formula's text.</summary>
     public int Position { get; } = position;
 
-    /// <summary>The <c>LET</c> binding the name reads, as the text's scopes resolve it; <see langword="null"/> for none (<c>#NAME?</c>).</summary>
+    /// <summary>The binding of a <c>LET</c>, or the parameter of a <c>LAMBDA</c>, the name reads, as the text's scopes resolve it; <see langword="null"/> for none (<c>#NAME?</c>).</summary>
     public LetBinding? Binding { get; } = binding;
 
     /// <summary>Reading a bound name computes its value there, so it is one deeper than the value; the value is bound before any name can read it.</summary>
     public override int Depth { get; } = binding is null ? 1 : binding.Value.Depth + 1;
 }
 
-/// <summary>One name a <c>LET</c> binds, and the value it is bound to (ADR-0181).</summary>
-internal sealed class LetBinding(string name)
+/// <summary>One name a <c>LET</c> binds, and the value it is bound to (ADR-0181); or a <c>LAMBDA</c>'s parameter, whose Value each call gives (ADR-0845).</summary>
+internal sealed class LetBinding(string name, bool isParameter = false)
 {
+    /// <summary>Whether it is a <c>LAMBDA</c>'s parameter, whose <see cref="Value"/> is never read.</summary>
+    public bool IsParameter { get; } = isParameter;
+
     /// <summary>The name as typed; names compare without regard to case.</summary>
     public string Name { get; } = name;
 
@@ -128,6 +132,50 @@ internal sealed class LetNode(IReadOnlyList<LetBinding> bindings, Node calculati
     public override IEnumerable<FunctionNode> Calls => Parts.SelectMany(p => p.Calls);
 
     public override int Depth { get; } = Math.Max(bindings.Select(b => b.Value.Depth).DefaultIfEmpty(0).Max(), calculation.Depth) + 1;
+}
+
+/// <summary>
+/// <c>LAMBDA(parameter1, [parameter2], …, calculation)</c> (ADR-0845): a function written in the
+/// Formula, its parameters seen by its calculation alone. Its References, Linked Tables and calls are
+/// the calculation's, whether it is called or not.
+/// </summary>
+internal sealed class LambdaNode(IReadOnlyList<LetBinding> parameters, int required, Node calculation) : Node
+{
+    public IReadOnlyList<LetBinding> Parameters { get; } = parameters;
+
+    /// <summary>How many of them a call must give: those before the first written <c>[y]</c>.</summary>
+    public int Required { get; } = required;
+
+    public Node Calculation { get; } = calculation;
+
+    public override IEnumerable<Reference> References => Calculation.References;
+
+    public override IEnumerable<StructuredReferenceNode> StructuredReferences => Calculation.StructuredReferences;
+
+    public override IEnumerable<FunctionNode> Calls => Calculation.Calls;
+
+    public override int Depth { get; } = calculation.Depth + 1;
+}
+
+/// <summary>
+/// A <c>LAMBDA</c> called where it stands, <c>LAMBDA(x,x+1)(2)</c>, or through the name it is bound to,
+/// <c>f(2)</c> (ADR-0845).
+/// </summary>
+internal sealed class InvokeNode(Node callee, IReadOnlyList<Node> arguments) : Node
+{
+    public Node Callee { get; } = callee;
+
+    public IReadOnlyList<Node> Arguments { get; } = arguments;
+
+    public IEnumerable<Node> Parts => Arguments.Prepend(Callee);
+
+    public override IEnumerable<Reference> References => Parts.SelectMany(p => p.References);
+
+    public override IEnumerable<StructuredReferenceNode> StructuredReferences => Parts.SelectMany(p => p.StructuredReferences);
+
+    public override IEnumerable<FunctionNode> Calls => Parts.SelectMany(p => p.Calls);
+
+    public override int Depth { get; } = arguments.Select(a => a.Depth).Append(callee.Depth).Max() + 1;
 }
 
 /// <summary>

@@ -160,6 +160,8 @@ class CriteriaRange {
             case 'array':
             case 'threeD':
                 return undefined;
+            case 'lambda':
+                throw new Error('Internal: a LAMBDA is refused before a function reads it.');
             default: throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
         }
     }

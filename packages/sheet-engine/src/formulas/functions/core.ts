@@ -100,6 +100,8 @@ export function count(call: FunctionCall): Operand {
                 else if (scalar.kind === 'text' && readsAsNumber(scalar.text, evaluator)) counted++;
                 break;
             }
+            case 'lambda':
+                throw new Error('Internal: a LAMBDA is refused before a function reads it.');
             default: throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
         }
     }
@@ -142,6 +144,8 @@ export function countA(call: FunctionCall): Operand {
             case 'scalar':
                 if (operand.scalar !== undefined) counted++;
                 break;
+            case 'lambda':
+                throw new Error('Internal: a LAMBDA is refused before a function reads it.');
             default: throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
         }
     }

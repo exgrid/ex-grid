@@ -377,5 +377,6 @@ function boundOf(call: FunctionCall, index: number): number | Operand {
 /** This call's draw, from the cell it is computed in; `undefined` while the Sheet has no seed. */
 export function drawFor(call: FunctionCall): bigint | undefined {
     const self = call.evaluator.self;
-    return self === undefined ? undefined : call.evaluator.cells.draw(self, call.place);
+    const draw = self === undefined ? undefined : call.evaluator.cells.draw(self, call.place);
+    return draw === undefined ? undefined : call.evaluator.drawInCall(draw);
 }

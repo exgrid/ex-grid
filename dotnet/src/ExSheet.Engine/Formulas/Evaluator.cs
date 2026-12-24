@@ -119,6 +119,8 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
     /// </summary>
     public Operand EvaluateResult(Node node)
     {
+        var (outerCalls, outerCall) = (_lambdaCalls, _lambdaCall);
+        (_lambdaCalls, _lambdaCall) = (0, 0);
         // A Formula computed on demand while another is evaluated has its own refusal; the outer
         // Formula's is put back after it.
         var outerRefusal = _refusal;
@@ -131,6 +133,7 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
         finally
         {
             _refusal = outerRefusal;
+            (_lambdaCalls, _lambdaCall) = (outerCalls, outerCall);
         }
     }
 
@@ -198,6 +201,8 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
         }
         var result = Operand(node);
         if (IsMulti(result)) return result;
+        // A LAMBDA in a cell that does not call it, as its page says (ADR-0845).
+        if (result.Kind == OperandKind.Lambda) return Formulas.Operand.Of(ErrorValue.Calc);
         return Formulas.Operand.Of(ScalarOf(result) ?? Value.FromNumber(0));
     }
 
@@ -273,8 +278,8 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
     public Operand Operand(Node node) => node switch
     {
         BinaryNode or ParenthesesNode or UnaryNode or PercentNode or NameNode { Binding: not null } => Operator(node),
-        LetNode l => Let(l),
-        FunctionNode f => Call(f),
+        LetNode or FunctionNode or InvokeNode => Deeper(node),
+        LambdaNode l => Formulas.Operand.Of(new Lambda(l, new Dictionary<LetBinding, BindingSlot>(_bindings))),
         _ => Leaf(node),
     };
 
@@ -355,6 +360,8 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
         OperandKind.Column when operand.Column!.Count == 1 => operand.Column[0],
         OperandKind.Column => Refused(),
         OperandKind.Array => operand.Array!.IsSingle ? operand.Array[0, 0] : Refused(),
+        // No page says what a LAMBDA read as a Value is (ADR-0845).
+        OperandKind.Lambda => Refused(),
         OperandKind.ThreeD => Value.FromError(operand.HandedOn ? ErrorValue.Value : ErrorValue.Ref),
         _ => null,
     };
@@ -372,14 +379,143 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
 
     public Value? Scalar(Node node) => ScalarOf(Operand(node));
 
-    /// <summary>The <c>LET</c> bindings in scope while their <c>LET</c> is evaluated, each computed when first read (ADR-0181).</summary>
-    private readonly Dictionary<LetBinding, BindingSlot> _bindings = [];
+    /// <summary>
+    /// The <c>LET</c> bindings in scope while their <c>LET</c> is evaluated, each computed when first read
+    /// (ADR-0181), and the parameters of the <c>LAMBDA</c> being called: a call's own scope, while it lasts
+    /// (ADR-0845).
+    /// </summary>
+    private Dictionary<LetBinding, BindingSlot> _bindings = [];
 
-    /// <summary>A binding's one Value, once it has been read.</summary>
-    private sealed class BindingSlot
+    /// <summary>
+    /// How deep calls go inside a <c>LAMBDA</c>'s own (ADR-0845): each function, <c>LET</c> and <c>LAMBDA</c>
+    /// read inside another. Excel's page says too deep a recursion fails and gives no depth; deeper than
+    /// this, one of a function given itself could exhaust the stack, so the Formula is refused.
+    /// </summary>
+    internal const int MostLambdaLevels = 256;
+
+    /// <summary>The most calls of its <c>LAMBDA</c>s one Formula makes, past which it is refused rather than run on (ADR-0845): a call for each cell of a whole column.</summary>
+    internal const int MostLambdaCalls = 1 << 20;
+
+    /// <summary>How many calls of a <c>LAMBDA</c> the Formula being evaluated has made.</summary>
+    private int _lambdaCalls;
+
+    /// <summary>Which of them is being computed, from 1; 0 outside every one. A draw in it is its own (<see cref="DrawInCall"/>).</summary>
+    private int _lambdaCall;
+
+    /// <summary>How deep the calls go inside it.</summary>
+    private int _levels;
+
+    /// <summary>A <c>LET</c> or a call; inside a <c>LAMBDA</c>'s own call one level deeper, and refused past <see cref="MostLambdaLevels"/> (ADR-0845).</summary>
+    private Operand Deeper(Node node)
     {
-        public Operand? Value { get; set; }
+        if (_levels == 0) return Within(node);
+        if (_levels >= MostLambdaLevels) return Refuse();
+        _levels++;
+        try
+        {
+            return Within(node);
+        }
+        finally
+        {
+            _levels--;
+        }
     }
+
+    private Operand Within(Node node) => node switch
+    {
+        LetNode l => Let(l),
+        InvokeNode i => Invoke(i),
+        _ => Call((FunctionNode)node),
+    };
+
+    /// <summary>
+    /// A <c>LAMBDA</c> called (ADR-0845). Refused, as no page says: what is no <c>LAMBDA</c> called, a name
+    /// of a function Excel has and ExSheet does not declare, a 3D Reference given, and <c>()</c> after one
+    /// that must be given one.
+    /// </summary>
+    private Operand Invoke(InvokeNode node)
+    {
+        if (node.Callee is NameNode name && ExcelFunctionNames.Undeclared(name.Name)) return RefuseName();
+        if (Operand(node.Callee).Lambda is not { } callee) return Refuse();
+        if (node.Arguments.Count == 0 && callee.Node.Required == 1) return Refuse();
+        var arguments = new Operand[node.Arguments.Count];
+        for (var i = 0; i < arguments.Length; i++) arguments[i] = Operand(node.Arguments[i]);
+        return Array.Exists(arguments, a => a.Kind == OperandKind.ThreeD) ? Refuse() : Apply(callee, arguments);
+    }
+
+    /// <summary>
+    /// What <paramref name="lambda"/> answers for the arguments, a parameter left out left empty: more of
+    /// them than its parameters, or fewer than it asks for, is <c>#VALUE!</c>, as its page says. Its
+    /// calculation reads the names in scope where the <c>LAMBDA</c> stands, and its parameters. Once the
+    /// Formula is refused no call is made: nothing it could answer would show.
+    /// </summary>
+    public Operand Apply(Lambda lambda, params ReadOnlySpan<Operand> arguments)
+    {
+        var parameters = lambda.Node.Parameters;
+        if (arguments.Length < lambda.Node.Required || arguments.Length > parameters.Count) return Formulas.Operand.Of(ErrorValue.Value);
+        if (_refusal is { Error: ErrorValue.Value } refusal) return Formulas.Operand.Of(refusal);
+        if (++_lambdaCalls > MostLambdaCalls || _levels >= MostLambdaLevels || !RuntimeHelpers.TryEnsureSufficientExecutionStack()) return Refuse();
+        var (outerBindings, outerOutOfScope, outerCall) = (_bindings, _bindingsOutOfScope, _lambdaCall);
+        _bindings = new Dictionary<LetBinding, BindingSlot>(lambda.Scope);
+        for (var i = 0; i < parameters.Count; i++)
+        {
+            _bindings[parameters[i]] = new BindingSlot { Value = i < arguments.Length ? arguments[i] : Formulas.Operand.Missing };
+        }
+        _bindingsOutOfScope = [];
+        _lambdaCall = _lambdaCalls;
+        _levels++;
+        try
+        {
+            return Operand(lambda.Node.Calculation);
+        }
+        finally
+        {
+            _levels--;
+            (_bindings, _bindingsOutOfScope, _lambdaCall) = (outerBindings, outerOutOfScope, outerCall);
+        }
+    }
+
+    /// <summary>
+    /// An argument that asks for a function of <paramref name="count"/> arguments (ADR-0845): a
+    /// <c>LAMBDA</c>, of any count, or the name of one of those <see cref="Lambda.NamedFunction"/> finds,
+    /// which is the <c>LAMBDA</c> that calls it. Anything else is refused, one left empty included.
+    /// </summary>
+    public bool TryFunction(Node argument, int count, out Lambda lambda, out Operand failure)
+    {
+        lambda = null!;
+        failure = default;
+        if (argument is NameNode { Binding: null } name)
+        {
+            if (Formulas.Lambda.NamedFunction(name.Name) is not { } definition)
+            {
+                failure = Refuse();
+                return false;
+            }
+            if (count < definition.MinimumArguments || count > definition.MaximumArguments)
+            {
+                failure = Formulas.Operand.Of(ErrorValue.Value);
+                return false;
+            }
+            var parameters = Enumerable.Range(0, count).Select(i => new LetBinding($"_{i}", isParameter: true)).ToArray();
+            var call = new FunctionNode(definition.Name, [.. parameters.Select(p => new NameNode(p.Name, name.Position, p))], definition);
+            lambda = new Lambda(new LambdaNode(parameters, count, call), new Dictionary<LetBinding, BindingSlot>());
+            return true;
+        }
+        if (Operand(argument).Lambda is { } given)
+        {
+            lambda = given;
+            return true;
+        }
+        failure = Refuse();
+        return false;
+    }
+
+    /// <summary>Whether an argument is left empty where it is read, a <c>LAMBDA</c>'s parameter as its call left it (<see cref="MissingNode.IsEmpty"/>).</summary>
+    public bool IsLeftEmpty(Node argument) =>
+        MissingNode.IsEmpty(argument, parameter => _bindings.TryGetValue(parameter, out var slot) && slot.Value is { Kind: OperandKind.Missing });
+
+    /// <summary>A draw as a call of a <c>LAMBDA</c> reads it: each call draws its own, the next after the last's (ADR-0845).</summary>
+    public ulong DrawInCall(ulong draw) => _lambdaCall == 0 ? draw : Draws.Nth(draw, _lambdaCall);
 
     /// <summary>
     /// <c>LET</c> (ADR-0181): its calculation, with its names in scope. A binding is computed when its
@@ -465,7 +601,7 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
     private readonly record struct Step(Node Node, bool Operands);
 
     /// <summary>The slots of the bindings <see cref="Operator"/> has taken out of scope while their value is computed.</summary>
-    private readonly Dictionary<LetBinding, BindingSlot> _bindingsOutOfScope = [];
+    private Dictionary<LetBinding, BindingSlot> _bindingsOutOfScope = [];
 
     /// <summary>Puts a node's operands on the work stack, after itself, or computes a node that holds none of those.</summary>
     private void Expand(Node node, Stack<Step> work, Stack<Operand> done, List<LetBinding> computing)

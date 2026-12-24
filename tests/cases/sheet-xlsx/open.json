@@ -2317,18 +2317,9 @@
               ]
             },
             "report": {
-              "isEmpty": false,
+              "isEmpty": true,
               "notCarried": [],
-              "unsupportedFunctions": [
-                {
-                  "sheet": "Trades",
-                  "cell": "B1",
-                  "functions": [
-                    "MAP",
-                    "LAMBDA"
-                  ]
-                }
-              ]
+              "unsupportedFunctions": []
             }
           }
         },

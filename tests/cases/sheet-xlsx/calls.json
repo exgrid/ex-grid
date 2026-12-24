@@ -1084,14 +1084,14 @@
       }
     },
     {
-      "name": "ADR-0330 §4: a LAMBDA called where it is written never reaches the writer: the engine refuses it as it is typed",
+      "name": "ADR-0330 §4: a LAMBDA called where it is written is written with its parameters' prefix (ADR-0845)",
       "call": "writtenFormula",
       "argument": {
         "formula": "=LAMBDA(x,y,x+y)(1,2)"
       },
       "expect": {
-        "refused": "formulaSyntax",
-        "beyondLimit": false
+        "stored": "_xlfn.LAMBDA(_xlpm.x,_xlpm.y,_xlpm.x+_xlpm.y)(1,2)",
+        "problem": "none"
       }
     },
     {
@@ -1732,10 +1732,32 @@
       }
     },
     {
-      "name": "ADR-0330 §4: a bound name called is a call of an unknown function to the engine and of the binding to Excel: refused: =LET(f,LAMBDA(x,x+1),f(2))",
+      "name": "ADR-0330 §4: a bound name called is a call of the binding, written with the name's prefix (ADR-0845): =LET(f,LAMBDA(x,x+1),f(2))",
       "call": "writtenFormula",
       "argument": {
         "formula": "=LET(f,LAMBDA(x,x+1),f(2))"
+      },
+      "expect": {
+        "stored": "_xlfn.LET(_xlpm.f,_xlfn.LAMBDA(_xlpm.x,_xlpm.x+1),_xlpm.f(2))",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0330 §4: a bound name called is a call of the binding, written with the name's prefix (ADR-0845): =MAP(A1:A3,LAMBDA(g,g(1)))",
+      "call": "writtenFormula",
+      "argument": {
+        "formula": "=MAP(A1:A3,LAMBDA(g,g(1)))"
+      },
+      "expect": {
+        "stored": "_xlfn.MAP(A1:A3,_xlfn.LAMBDA(_xlpm.g,_xlpm.g(1)))",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0330 §4: a name called inside its own value, before it is bound, is refused: =LET(f,LAMBDA(n,f(n)),f(1))",
+      "call": "writtenFormula",
+      "argument": {
+        "formula": "=LET(f,LAMBDA(n,f(n)),f(1))"
       },
       "expect": {
         "stored": null,
@@ -1743,14 +1765,36 @@
       }
     },
     {
-      "name": "ADR-0330 §4: a bound name called is a call of an unknown function to the engine and of the binding to Excel: refused: =MAP(A1:A3,LAMBDA(g,g(1)))",
+      "name": "ADR-0330 §4: a parameter a call may leave out is written with _xlop., its uses with _xlpm. (ADR-0845)",
       "call": "writtenFormula",
       "argument": {
-        "formula": "=MAP(A1:A3,LAMBDA(g,g(1)))"
+        "formula": "=LAMBDA(x,[y],IF(ISOMITTED(y),x,x*y))(5)"
       },
       "expect": {
-        "stored": null,
-        "problem": "boundCall"
+        "stored": "_xlfn.LAMBDA(_xlpm.x,_xlop.y,IF(_xlfn.ISOMITTED(_xlpm.y),_xlpm.x,_xlpm.x*_xlpm.y))(5)",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0330 §4: a function named where a LAMBDA is asked for is written with _xleta. (ADR-0845)",
+      "call": "writtenFormula",
+      "argument": {
+        "formula": "=BYROW(A1:C2,SUM)"
+      },
+      "expect": {
+        "stored": "_xlfn.BYROW(A1:C2,_xleta.SUM)",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0330 §4: a bound name where a LAMBDA is asked for is the name, though a function has it (ADR-0845)",
+      "call": "writtenFormula",
+      "argument": {
+        "formula": "=LET(sum,LAMBDA(r,MAX(r)),BYROW(A1:C2,sum))"
+      },
+      "expect": {
+        "stored": "_xlfn.LET(_xlpm.sum,_xlfn.LAMBDA(_xlpm.r,MAX(_xlpm.r)),_xlfn.BYROW(A1:C2,_xlpm.sum))",
+        "problem": "none"
       }
     },
     {

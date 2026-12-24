@@ -469,6 +469,14 @@ Computed in doubles as Microsoft writes each formula, and refused where its page
 |---|---|---|---|
 | `TRUE` | Supported | — | `TRUE()`; without parentheses it is the constant |
 | `FALSE` | Supported | — | As `TRUE` |
+| `LAMBDA` | Supported | — | Called as `LAMBDA(x,x+1)(2)`, by a `LET` name or by the functions below; `[y]` may be left out. `#CALC!` where a cell does not call it. Functions named in Name Manager are not read (ADR-0845) |
+| `MAP` | Supported | — | Each call must answer one Value, or the Formula is refused (ADR-0845); arrays of different sizes are refused |
+| `REDUCE` | Supported | — | The accumulator may be an array |
+| `SCAN` | Supported | — | Each call must answer one Value, or the Formula is refused (ADR-0845) |
+| `BYROW` | Supported | — | Each call must answer one Value, or the Formula is refused (ADR-0845). A function named in the `LAMBDA`'s place, as in `BYROW(A1:C2,SUM)`, is one of the 16 `GROUPBY` offers |
+| `BYCOL` | Supported | — | As `BYROW` |
+| `MAKEARRAY` | Supported | — | Each call must answer one Value, or the Formula is refused (ADR-0845) |
+| `ISOMITTED` | Supported | — | Of a `LAMBDA`'s parameter alone |
 
 ### Engineering
 
@@ -615,7 +623,7 @@ letter, in order, and has no row. Cataloguing a function moves its name from her
 function Excel adds is listed here.
 
 - **A**: `AREAS`
-- **B**: `BAHTTEXT`, `BESSELI`, `BESSELJ`, `BESSELK`, `BESSELY`, `BYCOL`, `BYROW`
+- **B**: `BAHTTEXT`, `BESSELI`, `BESSELJ`, `BESSELK`, `BESSELY`
 - **C**: `CALL`, `CELL`, `COMPLEX`, `CONVERT`, `COPILOT`, `CUBEKPIMEMBER`, `CUBEMEMBER`,
   `CUBEMEMBERPROPERTY`, `CUBERANKEDMEMBER`, `CUBESET`, `CUBESETCOUNT`, `CUBEVALUE`
 - **D**: `DETECTLANGUAGE`
@@ -626,14 +634,13 @@ function Excel adds is listed here.
 - **H**: `HYPERLINK`
 - **I**: `IMABS`, `IMAGE`, `IMAGINARY`, `IMARGUMENT`, `IMCONJUGATE`, `IMCOS`, `IMCOSH`, `IMCOT`,
   `IMCSC`, `IMCSCH`, `IMDIV`, `IMEXP`, `IMLN`, `IMLOG10`, `IMLOG2`, `IMPOWER`, `IMPRODUCT`,
-  `IMREAL`, `IMSEC`, `IMSECH`, `IMSIN`, `IMSINH`, `IMSQRT`, `IMSUB`, `IMSUM`, `IMTAN`, `INFO`,
-  `ISOMITTED`
+  `IMREAL`, `IMSEC`, `IMSECH`, `IMSIN`, `IMSINH`, `IMSQRT`, `IMSUB`, `IMSUM`, `IMTAN`, `INFO`
 - **J**: `JIS`
-- **L**: `LAMBDA`, `LEFTB`, `LENB`
-- **M**: `MAKEARRAY`, `MAP`, `MIDB`
+- **L**: `LEFTB`, `LENB`
+- **M**: `MIDB`
 - **P**: `PHONETIC`, `PIVOTBY`, `PY`
-- **R**: `REDUCE`, `REGISTER.ID`, `REPLACEB`, `RIGHTB`, `RTD`
-- **S**: `SCAN`, `SEARCHB`, `SHEET`, `SHEETS`, `STOCKHISTORY`
+- **R**: `REGISTER.ID`, `REPLACEB`, `RIGHTB`, `RTD`
+- **S**: `SEARCHB`, `SHEET`, `SHEETS`, `STOCKHISTORY`
 - **T**: `TRANSLATE`
 - **W**: `WEBSERVICE`
 

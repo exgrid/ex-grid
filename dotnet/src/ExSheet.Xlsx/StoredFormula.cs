@@ -24,14 +24,17 @@ internal enum StoredFormulaProblem
 /// <summary>
 /// A Formula's text as an <c>.xlsx</c> stores it, read into the text ExSheet's engine reads (ADR-0330 §4): Excel's
 /// stored prefixes taken off — <c>_xlfn.</c> before a function newer than Excel 2007, <c>_xlws.</c> before a worksheet-only
-/// one, and <c>_xlpm.</c> before a name a <c>LET</c> binds — and <c>_xlfn.ANCHORARRAY(A1)</c> written as the Spill Range
+/// one, <c>_xlpm.</c> before a name a <c>LET</c> binds or a <c>LAMBDA</c> takes, and <c>_xleta.</c> before a function named
+/// where a <c>LAMBDA</c> is asked for (ADR-0845) — a parameter a call may leave out, <c>_xlop.y</c>, written <c>[y]</c>, and <c>_xlfn.ANCHORARRAY(A1)</c> written as the Spill Range
 /// reference <c>A1#</c> it stands for (ADR-0125). What the engine cannot reach is refused here, by name, before it would
 /// read as a plausible <c>#REF!</c> or <c>#NAME?</c>: another workbook, an Excel Table, and the implicit intersection
 /// operator. Text in quotes, and a Sheet's name in quotes, are never touched.
 /// </summary>
 internal static partial class StoredFormula
 {
-    private static readonly string[] Prefixes = ["_xlfn.", "_xlws.", "_xlpm."];
+    private static readonly string[] Prefixes = ["_xlfn.", "_xlws.", "_xlpm.", "_xleta."];
+
+    private const string OptionalPrefix = "_xlop.";
 
     /// <summary>The Formula ExSheet reads, with its <c>=</c>, or the problem that refuses it.</summary>
     public static string Read(string stored, out StoredFormulaProblem problem)
@@ -44,7 +47,7 @@ internal static partial class StoredFormula
         return "=" + text;
     }
 
-    /// <summary>The text with every stored prefix taken off, outside quotes.</summary>
+    /// <summary>The text with every stored prefix taken off, outside quotes, and a parameter that may be left out written <c>[y]</c>.</summary>
     public static string Strip(string stored)
     {
         var text = new StringBuilder(stored.Length);
@@ -62,6 +65,14 @@ internal static partial class StoredFormula
             if (c == '_' && (text.Length == 0 || !IsNameChar(text[^1])) && Prefixes.FirstOrDefault(p => string.Compare(stored, i, p, 0, p.Length, StringComparison.OrdinalIgnoreCase) == 0) is { } prefix)
             {
                 i += prefix.Length;
+                continue;
+            }
+            if (c == '_' && (text.Length == 0 || !IsNameChar(text[^1])) && string.Compare(stored, i, OptionalPrefix, 0, OptionalPrefix.Length, StringComparison.OrdinalIgnoreCase) == 0)
+            {
+                var start = i + OptionalPrefix.Length;
+                i = start;
+                while (i < stored.Length && IsNameChar(stored[i])) i++;
+                text.Append('[').Append(stored, start, i - start).Append(']');
                 continue;
             }
             text.Append(c);

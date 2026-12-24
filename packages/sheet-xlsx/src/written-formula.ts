@@ -4,7 +4,8 @@ import { equalsIgnoreCase, foldCase, startsWithIgnoreCase } from './text-casing'
 
 // A Formula as ExSheet holds it, in the engine's invariant syntax (ADR-0047), written as an .xlsx stores it (ADR-0330 §4), as
 // ExSheet.Xlsx's WrittenFormula writes it, the reverse of stored-formula.ts: `_xlfn.` put back before each function newer
-// than Excel 2007, `_xlfn._xlws.` before `FILTER` and `SORT`, `_xlpm.` before each name a `LET` binds or a `LAMBDA` takes, and
+// than Excel 2007, `_xlfn._xlws.` before `FILTER` and `SORT`, `_xlpm.` before each name a `LET` binds or a `LAMBDA` takes,
+// `_xlop.` before a parameter written `[y]`, `_xleta.` before a function named where a `LAMBDA` is asked for (ADR-0845), and
 // the Spill Range reference `A1#` written `_xlfn.ANCHORARRAY(A1)`. Without its prefix, Excel reads a newer function as a name
 // it does not know, and shows `#NAME?`. Text in quotes, a Sheet's name, a Reference and a number are never touched. A
 // structured reference to a Linked Table, which is written as an Excel Table of its name (ADR-0330 §6), is written as the
@@ -33,8 +34,7 @@ export type WrittenFormulaProblem =
     | 'unreadable'
     /** A Reference names a Sheet the Workbook does not have: Excel would read it as another workbook's. */
     | 'missingSheet'
-    /** A name a `LET` binds or a `LAMBDA` takes is called, and the engine declares no function of that name: the engine reads
-     * the call as one of an unknown function (`#NAME?`), and Excel calls what the name is bound to. */
+    /** A name a `LET` binds is called inside its own value, before it is bound: how Excel stores such a call has not been seen. */
     | 'boundCall'
     /** A text constant in the Formula is longer than the 255 characters Excel takes in one. */
     | 'longText'
@@ -99,7 +99,7 @@ export const maxArguments = 255;
  */
 const unseenInColumns = /[@,:."{}$^&*+=\-<>/\t\n\r]/;
 
-type Kind = 'space' | 'text' | 'error' | 'reference' | 'number' | 'name' | 'open' | 'close' | 'comma' | 'operator' | 'structuredReference';
+type Kind = 'space' | 'text' | 'error' | 'reference' | 'number' | 'name' | 'open' | 'close' | 'comma' | 'operator' | 'optionalName' | 'structuredReference';
 
 class Token {
     readonly kind: Kind;
@@ -115,6 +115,8 @@ class Token {
     readonly called: boolean;
     /** A name a `LET` binds or a `LAMBDA` takes, or a use of one where it is bound. */
     bound = false;
+    /** A function's name that stands for the function, where a `LAMBDA` is asked for (ADR-0845). */
+    function = false;
 
     constructor(kind: Kind, text: string, more: { spilled?: boolean; sheet?: string | undefined; lastSheet?: string; called?: boolean } = {}) {
         this.kind = kind;
@@ -150,13 +152,15 @@ export function writeFormula(
     }
     const bound = bind(tokens);
     if (bound !== 'none') return refused(bound);
-    if (columnsOf !== undefined && tokens.some(t => t.kind === 'name' && !t.called && !t.bound && columnsOf(t.text) !== undefined)) return refused('tableName');
+    if (columnsOf !== undefined && tokens.some(t => t.kind === 'name' && !t.called && !t.bound && !t.function && columnsOf(t.text) !== undefined)) return refused('tableName');
     if (tokens.some(t => t.kind === 'text' && t.text.length - 2 - count(t.text, '""') > maxText)) return refused('longText');
     if (!sameUnbound(tokens, entry.unboundNames)) return refused('unreadable');
     let text = '';
     for (const token of tokens) {
         if (token.kind === 'reference' && token.spilled) text += `_xlfn.ANCHORARRAY(${token.text})`;
         else if (token.kind === 'name' && token.bound) text += `_xlpm.${token.text}`;
+        else if (token.kind === 'name' && token.function) text += `_xleta.${token.text}`;
+        else if (token.kind === 'optionalName') text += `_xlop.${token.text}`;
         else if (token.kind === 'name' && token.called && isNewerFunction(token.text)) text += (worksheetOnly.has(foldCase(token.text)) ? '_xlfn._xlws.' : '_xlfn.') + token.text;
         else text += token.text;
     }
@@ -229,6 +233,12 @@ function splitFormula(formula: string, columnsOf: ((name: string) => readonly st
         if (c === '(' || c === ')' || c === ',') {
             tokens.push(new Token(c === '(' ? 'open' : c === ')' ? 'close' : 'comma', c));
             i++;
+            continue;
+        }
+        const optional = c === '[' ? matchAt(namePattern, formula, i + 1) : null;
+        if (optional !== null && formula.charAt(i + 1 + optional[0].length) === ']') {
+            tokens.push(new Token('optionalName', optional[0]));
+            i += optional[0].length + 2;
             continue;
         }
         const qualifiedError = matchAt(qualifiedRefError, formula, i);
@@ -358,11 +368,23 @@ interface Frame {
     readonly arguments: number[][];
 }
 
-interface Binding { readonly name: string; readonly first: number; readonly last: number }
+/** A name bound over the tokens from `first` to `last`; a call of it is one of what it is bound to from `called` on. */
+interface Binding { readonly name: string; readonly first: number; readonly last: number; readonly called: number }
+
+/** Where a `LAMBDA` is asked for, by function, from 0; -1 is the last argument (ADR-0845). */
+const lambdaPlaces: ReadonlyMap<string, number> = new Map([
+    [foldCase('BYROW'), 1], [foldCase('BYCOL'), 1], [foldCase('REDUCE'), 2], [foldCase('SCAN'), 2], [foldCase('MAKEARRAY'), 2], [foldCase('MAP'), -1],
+]);
+
+/** The functions the engine takes by name there, as Excel does. */
+const namedFunctions: ReadonlySet<string> = new Set([
+    'SUM', 'PERCENTOF', 'AVERAGE', 'MEDIAN', 'COUNT', 'COUNTA', 'MAX', 'MIN', 'PRODUCT', 'ARRAYTOTEXT', 'CONCAT',
+    'STDEV.S', 'STDEV.P', 'VAR.S', 'VAR.P', 'MODE.SNGL',
+].map(foldCase));
 
 /**
  * Marks every name a `LET` binds or a `LAMBDA` takes, and each use of one where it is bound; or the problem that refuses the
- * Formula: calls nested or argued beyond Excel's limits, or a bound name called.
+ * Formula: calls nested or argued beyond Excel's limits, or a name called before it is bound.
  */
 function bind(tokens: readonly Token[]): WrittenFormulaProblem {
     const bindings: Binding[] = [];
@@ -408,6 +430,7 @@ function bind(tokens: readonly Token[]): WrittenFormulaProblem {
             case 'number':
             case 'name':
             case 'operator':
+            case 'optionalName':
             case 'structuredReference':
                 lastArgument(top()).push(i);
                 break;
@@ -417,11 +440,11 @@ function bind(tokens: readonly Token[]): WrittenFormulaProblem {
     }
     for (let i = 0; i < tokens.length; i++) {
         const name = elementAt(tokens, i);
-        if (name.kind !== 'name' || !bindings.some(b => b.first <= i && i <= b.last && equalsIgnoreCase(b.name, name.text))) continue;
-        // A call is of a function wherever the engine declares one of its name, bound or not, as the engine's parser takes it;
-        // a bound name called otherwise is a call the engine and Excel read differently.
-        if (!name.called) name.bound = true;
-        else if (DeclaredFunction.find(name.text) === undefined) return 'boundCall';
+        const over = name.kind === 'name' ? bindings.filter(b => b.first <= i && i <= b.last && equalsIgnoreCase(b.name, name.text)) : [];
+        // A call is of a function wherever the engine declares one of its name, bound or not, as the engine's parser takes it.
+        if (over.length === 0 || (name.called && DeclaredFunction.find(name.text) !== undefined)) continue;
+        if (name.called && !over.some(b => b.called <= i)) return 'boundCall';
+        name.bound = true;
     }
     return 'none';
 }
@@ -431,7 +454,7 @@ function unreachableKind(kind: never): never {
 }
 
 /** What a closed `LET` or `LAMBDA` call binds: a `LET`'s names over what follows each in the call, and a `LAMBDA`'s parameters
- * over its last argument. */
+ * over its last argument. A function named where a `LAMBDA` is asked for is marked as one. */
 function binds(frame: Frame, tokens: readonly Token[], close: number, bindings: Binding[]): void {
     const fn = frame.function;
     if (fn === undefined) return;
@@ -440,20 +463,24 @@ function binds(frame: Frame, tokens: readonly Token[], close: number, bindings: 
         if (argument.length !== 1) return undefined;
         const at = elementAt(argument, 0);
         const token = elementAt(tokens, at);
-        return token.kind === 'name' && !token.called ? [at, token] : undefined;
+        return (token.kind === 'name' && !token.called) || token.kind === 'optionalName' ? [at, token] : undefined;
     };
+    const place = lambdaPlaces.get(foldCase(fn.text));
+    const asked = place === undefined ? undefined : args.at(place);
+    const standing = asked === undefined ? undefined : loneName(asked);
+    if (standing !== undefined && namedFunctions.has(foldCase(standing[1].text))) standing[1].function = true;
     if (equalsIgnoreCase(fn.text, 'LET')) {
         for (let k = 0; k + 1 < args.length; k += 2) {
             const named = loneName(elementAt(args, k));
-            if (named !== undefined) bindings.push({ name: named[1].text, first: named[0], last: close });
+            if (named !== undefined) bindings.push({ name: named[1].text, first: named[0], last: close, called: elementAt(args, k + 2)[0] ?? close });
         }
     } else if (equalsIgnoreCase(fn.text, 'LAMBDA') && args.length > 0 && elementAt(args, args.length - 1).length > 0) {
         const body = elementAt(args, args.length - 1);
         for (let k = 0; k + 1 < args.length; k++) {
             const named = loneName(elementAt(args, k));
             if (named !== undefined) {
-                bindings.push({ name: named[1].text, first: named[0], last: named[0] });
-                bindings.push({ name: named[1].text, first: elementAt(body, 0), last: elementAt(body, body.length - 1) });
+                bindings.push({ name: named[1].text, first: named[0], last: named[0], called: named[0] });
+                bindings.push({ name: named[1].text, first: elementAt(body, 0), last: elementAt(body, body.length - 1), called: elementAt(body, 0) });
             }
         }
     }
@@ -465,7 +492,7 @@ function binds(frame: Frame, tokens: readonly Token[], close: number, bindings: 
  */
 function sameUnbound(tokens: readonly Token[], engine: readonly string[]): boolean {
     const unbound = new Set(tokens
-        .filter(t => t.kind === 'name' && !t.called && !t.bound && !isBoolean(t.text) && isAscii(t.text))
+        .filter(t => t.kind === 'name' && !t.called && !t.bound && !t.function && !isBoolean(t.text) && isAscii(t.text))
         .map(t => foldCase(t.text)));
     const found = new Set(engine.map(foldCase));
     return unbound.size === found.size && [...found].every(name => unbound.has(name));

@@ -251,8 +251,8 @@ export type XlsxSaveRefusal =
 * A Formula that cannot be written as Excel stores it, or as Excel takes it: its text is longer than Excel's 8,192
 * characters, holds a text constant longer than 255, nests its calls deeper than 64 levels or makes one with more than 255
 * arguments; it holds half of a surrogate pair, which a file cannot carry; it reads a Sheet the Workbook does not have
-* (Excel would read another workbook's); it calls a name a `LET` binds or a `LAMBDA` takes, which ExSheet reads as an
-* unknown function and Excel would call; it reads, by a structured reference, a Linked Table or a column the Workbook does
+* (Excel would read another workbook's); it calls a name a `LET` binds inside that name's own value, whose
+* stored form has not been seen; it reads, by a structured reference, a Linked Table or a column the Workbook does
 * not declare, or a column whose name begins or ends with a space or holds `@`, a tab, a line break or one of
 * `, : . " { } $ ^ & * + = - < > /`, whose form Excel has not been seen to write; it reads a Linked Table's name as a name
 * of its own (`=SUM(Positions)`), which ExSheet shows as `#NAME?` and Excel would read as the table; or it does not read

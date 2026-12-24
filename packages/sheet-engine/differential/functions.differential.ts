@@ -89,6 +89,13 @@ const kinds = {
     yearly: (r: Draw) => r.pick(['1', '2', '4', '2', '2.9', '3']),
     interest: (r: Draw) => r.pick([`${String(r.int(120))}/1000`, String(r.next() / 10), '0', '-0.01']),
     paid: (r: Draw) => r.pick([`${String(8000 + r.int(4000))}/100`, '100', '1000', '0']),
+    /** What a function that calls is given: a LAMBDA of one, two or three parameters, and now and then what is none. */
+    each: (r: Draw) => r.pick(['LAMBDA(v,v*2)', 'LAMBDA(v,SUM(v))', 'LAMBDA(v,ROW(v))', 'LAMBDA(v,IF(v>3,v,"low"))', 'LAMBDA(v,v)', 'LAMBDA(v,TAKE(v,1,1)&"!")', 'LAMBDA(v,LAMBDA(w,w+1)(SUM(v)))', 'LAMBDA(v,A2)', 'LAMBDA(v,ISOMITTED(v))', 'SUM', 'MAX', 'CONCAT', 'ABS', 'LAMBDA(v,w,v)', '7']),
+    fold: (r: Draw) => r.pick(['LAMBDA(a,v,a+v)', 'LAMBDA(a,v,a*2+LEN(v))', 'LAMBDA(a,v,a&v)', 'LAMBDA(a,v,MAX(a,v))', 'LAMBDA(a,v,IFERROR(a+v,a))', 'LAMBDA(a,v,VSTACK(a,v))', 'LAMBDA(a,v,v)', 'SUM', 'LAMBDA(a,a)', 'LAMBDA(a,v,ROWS(a)+COLUMNS(v))']),
+    start: (r: Draw) => r.pick(['', '0', '1', '""', 'A3', 'A1:B2', '1/0', '"x"']),
+    letName: () => 'f',
+    size: (r: Draw) => r.pick(['1', '2', '3', '4', '0', '2.5', 'A2', '"2"', '-1']),
+    called: (r: Draw) => r.pick(['f(2)', 'f(A1:A3)', 'f(f(1))', 'f()', 'f(1,2)', 'SUM(f(B1:B4))', 'MAP(A1:B2,f)', 'BYROW(A1:C3,f)', 'f']),
     table: (r: Draw) => r.pick(['A1:C12', 'A1:E3', 'C1:D12', 'E1:E12']),
 } as const;
 type Kind = keyof typeof kinds;
@@ -174,6 +181,8 @@ const calls: readonly (readonly [string, ...Kind[]])[] = [
     ...['DISC', 'INTRATE', 'YIELDDISC'].map(name => [name, 'settled', 'matures', 'paid', 'paid', 'basis'] as const), ['PRICEDISC', 'settled', 'matures', 'interest', 'paid', 'basis'], ['RECEIVED', 'settled', 'matures', 'paid', 'interest', 'basis'],
     ['PRICEMAT', 'settled', 'matures', 'issued', 'interest', 'interest', 'basis'], ['YIELDMAT', 'settled', 'matures', 'issued', 'interest', 'paid', 'basis'],
     ...['TBILLEQ', 'TBILLPRICE'].map(name => [name, 'settled', 'firstPaid', 'interest'] as const), ['TBILLYIELD', 'settled', 'firstPaid', 'paid'],
+    ['MAP', 'block', 'each'], ['MAP', 'block', 'block', 'fold'], ['MAP', 'xs', 'fold'], ['BYROW', 'block', 'each'], ['BYCOL', 'block', 'each'],
+    ['REDUCE', 'start', 'block', 'fold'], ['SCAN', 'start', 'block', 'fold'], ['MAKEARRAY', 'size', 'size', 'fold'], ['LET', 'letName', 'each', 'called'],
     ['FORECAST', 'number', 'x', 'y'], ['FREQUENCY', 'positive', 'bins'], ['STANDARDIZE', 'number', 'number', 'number'], ['PROB', 'ties', 'ties', 'small', 'small'],
 ];
 

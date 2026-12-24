@@ -232,13 +232,29 @@
                 <code>_</code>, then letters, digits and <code>_</code>, at most 249 characters, and at most 126
                 of them. The name of a function is a name too, whether this engine has the function or not
                 (<code>sum</code>, <code>irr</code>, <code>n</code>), and so are <code>R1C1</code> and <code>RC</code>;
-                a name followed by <code>(</code> is still the function's call. A value may be left empty:
+                a name followed by <code>(</code> is still the function's call, and calls the <code>LAMBDA</code> the name
+                is bound to where ExSheet has no function of that name. A value may be left empty:
                 <code>=LET(x,,x)</code> shows 0, as it does in Excel. A name that reads as a cell, such as
                 <code>A1</code> or <code>R2</code>, and <code>TRUE</code> are refused as the Formula is typed, as a
                 Formula that cannot be read is, because Excel's keyboard refuses them; so are a name bound twice and
                 a missing calculation. A binding is computed only when its name is read,
                 but the <code>LET</code> still depends on everything its text names, so an unused binding over
                 a cycle shows <code>#CIRC!</code> and one over a Linked Table still on its way waits.
+            </li>
+            <li>
+                <b><code>LAMBDA</code></b> is called where it stands, <code>=LAMBDA(x,x+1)(2)</code>, by the name a
+                <code>LET</code> gives it, or by <code>MAP</code>, <code>REDUCE</code>, <code>SCAN</code>,
+                <code>BYROW</code>, <code>BYCOL</code> and <code>MAKEARRAY</code>. One that a cell does not call is
+                <code>#CALC!</code>, and a call with the wrong count of arguments <code>#VALUE!</code>. A parameter
+                written <code>[y]</code> may be left out, and <code>ISOMITTED(y)</code> tells that it was. The functions
+                that take a <code>LAMBDA</code> also take the name of one of 16 functions, such as <code>SUM</code> or
+                <code>AVERAGE</code>, and hand a <code>LAMBDA</code> over a range the cells themselves, so
+                <code>ROW</code> and <code>SUBTOTAL</code> read them. Names given in Excel's Name Manager are not read.
+                Refused with <code>#VALUE!</code>, because Microsoft's pages do not say what Excel answers: a call by
+                <code>MAP</code>, <code>SCAN</code>, <code>BYROW</code>, <code>BYCOL</code> or
+                <code>MAKEARRAY</code> that gives more than one Value, <code>MAP</code> over arrays of different sizes,
+                a <code>LAMBDA</code> given to a function that takes none, calls more than 256 deep and more than
+                1,048,576 calls in one Formula.
             </li>
             <li>
                 <b><code>RAND</code> and <code>RANDBETWEEN</code></b> draw from the Sheet Seed. Each draw is made from

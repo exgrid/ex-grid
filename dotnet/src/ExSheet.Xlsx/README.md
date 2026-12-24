@@ -127,8 +127,8 @@ an ASP.NET response body accepts.
   cell that shows `#CIRC!` (a file cannot hold it,
   and Excel would show 0), a Formula Excel
   would not take (longer than its 8,192 characters, a text constant over 255, calls nested past
-  64 levels, a call of more than 255 arguments, a name a `LET` binds or a `LAMBDA` takes called as
-  a function), text longer than its 32,767, half of a surrogate pair, a Sheet's name a file cannot
+  64 levels, a call of more than 255 arguments, a name a `LET` binds called
+  inside that name's own value), text longer than its 32,767, half of a surrogate pair, a Sheet's name a file cannot
   carry, more cells than `XlsxSaveOptions.MaxCells`, and more uncompressed bytes than
   `XlsxSaveOptions.MaxUncompressedBytes`. Both limits are by default the most a file is read with,
   so what is written opens again; a Sheet formatted on many rows and many columns counts a cell

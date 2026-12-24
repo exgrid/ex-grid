@@ -4311,13 +4311,13 @@
       ]
     },
     {
-      "name": "ADR-0330 §6: a Formula Excel would not take is refused by name, with its Sheet, cell and text: a bound name called",
+      "name": "ADR-0330 §6: a Formula Excel would not take is refused by name, with its Sheet, cell and text: a name called inside its own value",
       "steps": [
         {
           "do": {
             "setEntries": {
               "D4": {
-                "formula": "=LET(f,LAMBDA(x,x+1),f(2))"
+                "formula": "=LET(f,LAMBDA(n,f(n)),f(1))"
               }
             }
           }
@@ -4329,8 +4329,8 @@
               "reason": "formula",
               "sheet": "Sheet1",
               "cell": "D4",
-              "held": "=LET(f,LAMBDA(x,x+1),f(2))",
-              "message": "Sheet 'Sheet1', cell D4 (=LET(f,LAMBDA(x,x+1),f(2))): The Formula calls a name a LET binds or a LAMBDA takes, which ExSheet reads as an unknown function and Excel would call."
+              "held": "=LET(f,LAMBDA(n,f(n)),f(1))",
+              "message": "Sheet 'Sheet1', cell D4 (=LET(f,LAMBDA(n,f(n)),f(1))): The Formula calls a name a LET binds inside that name's own value, and how Excel stores such a call has not been seen."
             }
           }
         }
