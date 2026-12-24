@@ -11,6 +11,7 @@ import { firstBy, greatest, least } from './numbers';
 import { valueRange } from './point-scales';
 import type { ChartScene } from './scene';
 import { toNumber, writePosition, writeValue } from './values';
+import { walkNotes, walkOf } from './walks';
 
 /**
  * The chart's name, the horizontal axis with its range, each panel's vertical axes with theirs, and each
@@ -69,6 +70,9 @@ function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
         }
         return said;
     }
+    if (s.kind === 'change') {
+        return walk(s, axis, scene);
+    }
     const f = s.sampler;
     const points: readonly ChartPoint[] = f === undefined
         ? s.points.filter(p => p.x >= scene.xFrom && p.x <= scene.xTo)
@@ -85,6 +89,31 @@ function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
         return `${s.name}${s.stack === undefined ? '' : ` (stacked in ${s.stack})`}: maximum ${writeValue(s, max.y)} at ${writePosition(axis, max.x)}${lowest}.`;
     }
     return `${s.name}: maximum ${writeValue(s, max.y)} at ${writePosition(axis, max.x)}.`;
+}
+
+// A Change's walk (ADR-0751): where it starts and ends in range, its largest rise and its largest fall, and what it must
+// say of itself.
+function walk(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
+    const steps = walkOf(s).filter(step => step.x >= scene.xFrom && step.x <= scene.xTo);
+    const changes = valued(steps.filter(step => step.part === 'change').map(step => ({ x: step.x, y: step.value })));
+    const stands = valued(steps.map(step => ({ x: step.x, y: step.stands })));
+    const said = (which: string, p: Valued): string => `${which} ${writeValue(s, p.y)} at ${writePosition(axis, p.x)}`;
+    const parts: string[] = [];
+    const [first] = steps;
+    if (first !== undefined && first.part !== 'change' && first.stands !== null) {
+        parts.push(said('from', { x: first.x, y: first.stands }));
+    }
+    const last = stands.at(-1);
+    if (last !== undefined && last.x !== first?.x) {
+        parts.push(said(parts.length === 0 ? 'comes to' : 'to', last));
+    }
+    const words = parts.length === 0 ? [] : [parts.join(' ')];
+    if (changes.length > 0) {
+        const rise = firstBy(changes, p => toNumber(p.y), (a, b) => a > b);
+        const fall = firstBy(changes, p => toNumber(p.y), (a, b) => a < b);
+        words.push(...(toNumber(rise.y) > 0 ? [said('largest rise', rise)] : []), ...(toNumber(fall.y) < 0 ? [said('largest fall', fall)] : []));
+    }
+    return [`${s.name}: ${words.length === 0 ? 'no value in range' : words.join(', ')}.`, ...walkNotes(s, axis, scene.xFrom, scene.xTo)].join(' ');
 }
 
 // What each Stack of two visible series or more adds up to: its highest total, its lowest where that is below zero, and

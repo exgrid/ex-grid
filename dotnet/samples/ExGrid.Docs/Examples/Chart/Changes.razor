@@ -1,0 +1,15 @@
+@using ExChart.Components
+@using ExChart.Engine
+
+<ExChart Definition="Explain" Title="What moved the NPV, USD m" Width="720" Height="320" />
+<ExChart Definition="Firm" Title="The desks that make up the firm's P&L, USD m" Width="720" Height="280" />
+
+@code {
+    // A total is handed in, and drawn as it is: where the steps do not come to it, the chart says by how much.
+    private static readonly ChartDefinition Explain =
+        new(ChartAxis.Categories(ChartData.ExplainSteps, "Step"), [ChartData.NpvExplain()]);
+
+    // A sum is the chart's own: the desks' P&L added up, exactly.
+    private static readonly ChartDefinition Firm =
+        new(ChartAxis.Categories(ChartData.DesksAndFirm, "Desk") with { Down = true }, [ChartData.DesksToFirm()]);
+}

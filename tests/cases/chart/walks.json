@@ -1,0 +1,2347 @@
+{
+  "about": "Changes (ADR-0751): a walk from one total to the next, its bars and the lines that join them, a total the changes do not come to, a missing change, the sum the chart adds up, the refusals, and what the tooltip, the summary and the files say.",
+  "kind": "chart",
+  "definitions": {
+    "explain": {
+      "axis": {
+        "values": "labels",
+        "title": "Step",
+        "labels": [
+          "Opening",
+          "Delta",
+          "Gamma",
+          "Vega",
+          "Theta",
+          "New trades",
+          "Closing"
+        ]
+      },
+      "series": [
+        {
+          "id": "npv",
+          "name": "NPV",
+          "kind": "change",
+          "points": [
+            {
+              "x": 0,
+              "y": 100,
+              "part": "total"
+            },
+            [
+              1,
+              12
+            ],
+            [
+              2,
+              3.5
+            ],
+            [
+              3,
+              -2
+            ],
+            [
+              4,
+              -5
+            ],
+            [
+              5,
+              9.5
+            ],
+            {
+              "x": 6,
+              "y": 118,
+              "part": "total"
+            }
+          ]
+        }
+      ]
+    },
+    "agrees": {
+      "axis": {
+        "values": "labels",
+        "title": "Step",
+        "labels": [
+          "Opening",
+          "Delta",
+          "Gamma",
+          "Theta",
+          "Closing"
+        ]
+      },
+      "series": [
+        {
+          "id": "npv",
+          "name": "NPV",
+          "kind": "change",
+          "points": [
+            {
+              "x": 0,
+              "y": 100,
+              "part": "total"
+            },
+            [
+              1,
+              12
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              -7
+            ],
+            {
+              "x": 4,
+              "y": 105,
+              "part": "total"
+            }
+          ]
+        }
+      ]
+    },
+    "desks": {
+      "axis": {
+        "values": "labels",
+        "title": "Desk",
+        "labels": [
+          "Rates",
+          "Credit",
+          "FX",
+          "Firm"
+        ]
+      },
+      "series": [
+        {
+          "id": "pnl",
+          "name": "P&L",
+          "kind": "change",
+          "points": [
+            [
+              0,
+              0.1
+            ],
+            [
+              1,
+              0.2
+            ],
+            [
+              2,
+              -0.4
+            ],
+            {
+              "x": 3,
+              "y": null,
+              "part": "sum"
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "axis": {
+        "values": "labels",
+        "title": "Step",
+        "labels": [
+          "Opening",
+          "Delta",
+          "Gamma",
+          "Vega",
+          "Theta",
+          "New trades",
+          "Closing"
+        ]
+      },
+      "series": [
+        {
+          "id": "npv",
+          "name": "NPV",
+          "kind": "change",
+          "points": [
+            {
+              "x": 0,
+              "y": 100,
+              "part": "total"
+            },
+            [
+              1,
+              12
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              null
+            ],
+            [
+              4,
+              -5
+            ],
+            [
+              5,
+              9
+            ],
+            {
+              "x": 6,
+              "y": 118,
+              "part": "total"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0751: a Change's bar stands from where the walk stood to where it takes it, a total's from zero",
+      "definition": "agrees",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars",
+          "map": "role",
+          "is": [
+            "total",
+            "rise",
+            "unchanged",
+            "fall",
+            "total"
+          ]
+        },
+        {
+          "at": "panels.0.series.0.bars.0.baseY",
+          "sameAs": "panels.0.zeroY"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            100
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.0.endY"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            100
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.1.baseY"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            112
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.1.endY"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            112
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.3.baseY"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            105
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.3.endY"
+        },
+        {
+          "at": "panels.0.series.0.bars.4.baseY",
+          "sameAs": "panels.0.zeroY"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            105
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.4.endY"
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: a change of zero is still a bar two pixels high, where the walk stands",
+      "definition": "agrees",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "yOf": [
+            0,
+            "left",
+            112
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.2.baseY"
+        },
+        {
+          "at": "panels.0.series.0.bars.2.endY",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.series.0.bars.2.baseY",
+            "plus": -2
+          },
+          "atMost": {
+            "at": "panels.0.series.0.bars.2.baseY",
+            "plus": -2
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: a line joins the end of each bar to the start of the next, at the height the walk stands at",
+      "definition": "agrees",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.joins",
+          "count": true,
+          "is": 4
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            100
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.joins.0.y"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            112
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.joins.1.y"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            112
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.joins.2.y"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            105
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.joins.3.y"
+        },
+        {
+          "at": "panels.0.series.0.joins.0.from",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.series.0.bars.0.x",
+            "plus": {
+              "at": "panels.0.series.0.bars.0.halfWidth"
+            }
+          },
+          "atMost": {
+            "at": "panels.0.series.0.bars.0.x",
+            "plus": {
+              "at": "panels.0.series.0.bars.0.halfWidth"
+            }
+          }
+        },
+        {
+          "at": "panels.0.series.0.joins.0.to",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.series.0.bars.1.x",
+            "plus": {
+              "at": "panels.0.series.0.bars.1.halfWidth",
+              "times": -1
+            }
+          },
+          "atMost": {
+            "at": "panels.0.series.0.bars.1.x",
+            "plus": {
+              "at": "panels.0.series.0.bars.1.halfWidth",
+              "times": -1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: a total is drawn as it was handed in, and a note says what the changes bring it to",
+      "definition": "explain",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "yOf": [
+            0,
+            "left",
+            118
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.5.endY"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            118
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.6.endY"
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: where the changes come to another figure than the total handed in, both are said and neither is moved",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Vega",
+            "Closing",
+            "Next day"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "points": [
+              {
+                "x": 0,
+                "y": 100,
+                "part": "total"
+              },
+              [
+                1,
+                12
+              ],
+              [
+                2,
+                4.5
+              ],
+              {
+                "x": 3,
+                "y": 118,
+                "part": "total"
+              },
+              [
+                4,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "yOf": [
+            0,
+            "left",
+            116.5
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.2.endY"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            118
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.3.endY"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            116.5
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.joins.2.y"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            118
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.4.baseY"
+        },
+        {
+          "at": "notes",
+          "is": [
+            "NPV: the changes bring it to 116.5 at Closing, and its total there is 118."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: a total that differs only in the last digits a double holds agrees",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Closing"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "points": [
+              {
+                "x": 0,
+                "y": 0.1,
+                "part": "total"
+              },
+              [
+                1,
+                0.2
+              ],
+              {
+                "x": 2,
+                "y": 0.30000000000000004,
+                "part": "total"
+              }
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: a total with no change before it has nothing to disagree with",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Budget",
+            "Actual"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "points": [
+              {
+                "x": 0,
+                "y": 100,
+                "part": "total"
+              },
+              {
+                "x": 1,
+                "y": 90,
+                "part": "total"
+              }
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "notes",
+          "empty": true
+        },
+        {
+          "at": "panels.0.series.0.bars",
+          "map": "role",
+          "is": [
+            "total",
+            "total"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: a walk with no opening starts at zero, and its sum is the chart's own, exact",
+      "definition": "desks",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars",
+          "map": "role",
+          "is": [
+            "rise",
+            "rise",
+            "fall",
+            "total"
+          ]
+        },
+        {
+          "at": "panels.0.series.0.bars.0.baseY",
+          "sameAs": "panels.0.zeroY"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            0.1
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.1.baseY"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            -0.1
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.3.endY"
+        },
+        {
+          "at": "panels.0.series.0.bars.3.baseY",
+          "sameAs": "panels.0.zeroY"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: a change with no value ends the walk until the next total, and the ones between are not drawn",
+      "definition": "missing",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars",
+          "map": "point",
+          "is": [
+            0,
+            1,
+            2,
+            6
+          ]
+        },
+        {
+          "at": "panels.0.series.0.joins",
+          "count": true,
+          "is": 2
+        },
+        {
+          "at": "notes",
+          "is": [
+            "NPV: no value at Vega, so where it stands is not known until Closing."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: where no total follows a missing change, the walk is not known after it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Vega",
+            "Theta",
+            "Closing"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "points": [
+              {
+                "x": 0,
+                "y": 100,
+                "part": "total"
+              },
+              [
+                1,
+                null
+              ],
+              [
+                2,
+                null
+              ],
+              [
+                3,
+                5
+              ],
+              {
+                "x": 4,
+                "y": null,
+                "part": "sum"
+              }
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars",
+          "map": "point",
+          "is": [
+            0
+          ]
+        },
+        {
+          "at": "notes",
+          "is": [
+            "NPV: no value at 2 positions, so where it stands is not known after that."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: a total with no value draws nothing, and the walk goes on through it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Midday",
+            "Theta"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "points": [
+              {
+                "x": 0,
+                "y": 100,
+                "part": "total"
+              },
+              [
+                1,
+                12
+              ],
+              {
+                "x": 2,
+                "y": null,
+                "part": "total"
+              },
+              [
+                3,
+                -5
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars",
+          "map": "point",
+          "is": [
+            0,
+            1,
+            3
+          ]
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            112
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.2.baseY"
+        },
+        {
+          "at": "panels.0.series.0.joins",
+          "count": true,
+          "is": 2
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: the walk goes along the axis whatever order its points come in",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Theta"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "points": [
+              [
+                2,
+                -7
+              ],
+              {
+                "x": 0,
+                "y": 100,
+                "part": "total"
+              },
+              [
+                1,
+                12
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars",
+          "map": "point",
+          "is": [
+            1,
+            2,
+            0
+          ]
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            112
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.2.baseY"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            105
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.2.endY"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: a walk through zero crosses it, its bars standing on both sides",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Theta"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "points": [
+              {
+                "x": 0,
+                "y": 5,
+                "part": "total"
+              },
+              [
+                1,
+                -12
+              ],
+              [
+                2,
+                4
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "yOf": [
+            0,
+            "left",
+            5
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.1.baseY"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            -7
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.1.endY"
+        },
+        {
+          "at": "panels.0.series.0.bars.1.role",
+          "is": "fall"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            -3
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.2.endY"
+        },
+        {
+          "at": "panels.0.left.min",
+          "atMost": -7
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: a Change may leave zero, and then says that its totals' bars do not show their size",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Theta",
+            "Closing"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "fromZero": false,
+            "points": [
+              {
+                "x": 0,
+                "y": 1204,
+                "part": "total"
+              },
+              [
+                1,
+                8
+              ],
+              [
+                2,
+                -3
+              ],
+              {
+                "x": 3,
+                "y": 1209,
+                "part": "total"
+              }
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.min",
+          "above": 1000
+        },
+        {
+          "at": "panels.0.left.broken",
+          "is": true
+        },
+        {
+          "at": "notes",
+          "is": [
+            "NPV: the axis does not reach zero, so its totals' bars do not show their size."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: away from zero, a total that would end on the axis' foot has the axis go one step further, so that its bar is seen",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Theta",
+            "Closing"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "fromZero": false,
+            "points": [
+              {
+                "x": 0,
+                "y": 1204,
+                "part": "total"
+              },
+              [
+                1,
+                9
+              ],
+              [
+                2,
+                -3.8
+              ],
+              {
+                "x": 3,
+                "y": 1209.2,
+                "part": "total"
+              }
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.min",
+          "is": 1202
+        },
+        {
+          "at": "panels.0.left.max",
+          "is": 1214
+        },
+        {
+          "at": "panels.0.left.ticks.0.0",
+          "is": 1202
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: and one that would end on its head, where totals are negative",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Theta",
+            "Closing"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "fromZero": false,
+            "points": [
+              {
+                "x": 0,
+                "y": -1204,
+                "part": "total"
+              },
+              [
+                1,
+                -9
+              ],
+              [
+                2,
+                3.8
+              ],
+              {
+                "x": 3,
+                "y": -1209.2,
+                "part": "total"
+              }
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.min",
+          "is": -1214
+        },
+        {
+          "at": "panels.0.left.max",
+          "is": -1202
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: a step further that comes to zero is an axis that reaches it, with nothing to say",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "fromZero": false,
+            "points": [
+              {
+                "x": 0,
+                "y": 1,
+                "part": "total"
+              },
+              [
+                1,
+                4
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.min",
+          "is": 0
+        },
+        {
+          "at": "panels.0.left.broken",
+          "is": false
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: a Change's axis holds zero unless it is told otherwise",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "points": [
+              {
+                "x": 0,
+                "y": 1204,
+                "part": "total"
+              },
+              [
+                1,
+                8
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.min",
+          "is": 0
+        },
+        {
+          "at": "panels.0.left.broken",
+          "is": false
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: a Change stands beside an Amount at each position, neither covering the other",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "points": [
+              [
+                0,
+                5
+              ],
+              [
+                1,
+                3
+              ]
+            ]
+          },
+          {
+            "id": "t",
+            "name": "Trades",
+            "kind": "amount",
+            "axis": "right",
+            "points": [
+              [
+                0,
+                7
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.1.bars.0.x",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.series.0.bars.0.x",
+            "plus": {
+              "at": "panels.0.series.0.bars.0.halfWidth",
+              "times": 2
+            }
+          },
+          "atMost": {
+            "at": "panels.0.series.0.bars.0.x",
+            "plus": {
+              "at": "panels.0.series.0.bars.0.halfWidth",
+              "times": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751, ADR-0753: on a down axis the walk goes down the side, and the lines join the bars from one row to the next",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Theta"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "points": [
+              {
+                "x": 0,
+                "y": 100,
+                "part": "total"
+              },
+              [
+                1,
+                12
+              ],
+              [
+                2,
+                -7
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars.1.x",
+          "above": {
+            "at": "panels.0.series.0.bars.0.x"
+          }
+        },
+        {
+          "at": "panels.0.series.0.bars.1.endY",
+          "above": {
+            "at": "panels.0.series.0.bars.1.baseY"
+          }
+        },
+        {
+          "at": "panels.0.series.0.bars.2.endY",
+          "below": {
+            "at": "panels.0.series.0.bars.2.baseY"
+          }
+        },
+        {
+          "at": "panels.0.series.0.joins.0.y",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.series.0.bars.0.endY"
+          },
+          "atMost": {
+            "at": "panels.0.series.0.bars.0.endY"
+          }
+        },
+        {
+          "at": "panels.0.series.0.joins.0.to",
+          "above": {
+            "at": "panels.0.series.0.joins.0.from"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: narrowing the range keeps where the walk had come to",
+      "definition": "agrees",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {
+          "from": 3,
+          "to": 4
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars",
+          "map": "point",
+          "is": [
+            3,
+            4
+          ]
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            112
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.0.baseY"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: a disagreement out of range is not said",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Vega",
+            "Closing",
+            "Next day"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "points": [
+              {
+                "x": 0,
+                "y": 100,
+                "part": "total"
+              },
+              [
+                1,
+                12
+              ],
+              [
+                2,
+                4.5
+              ],
+              {
+                "x": 3,
+                "y": 118,
+                "part": "total"
+              },
+              [
+                4,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {
+          "from": 0,
+          "to": 2
+        }
+      },
+      "expect": [
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: Changes narrower than a device pixel are not drawn, and the chart says so",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Flow",
+            "kind": "change",
+            "points": [
+              {
+                "generate": {
+                  "count": 4000,
+                  "x": {
+                    "from": 0,
+                    "step": 1
+                  },
+                  "y": {
+                    "sin": 50
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars",
+          "empty": true
+        },
+        {
+          "at": "notes.0",
+          "isNot": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751, CH-2: hiding a Change leaves its walk and its look as they were",
+      "definition": "agrees",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {
+          "hidden": [
+            "npv"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series",
+          "empty": true
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: two steps at one position are refused by name",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Gamma",
+            "Vega",
+            "Theta",
+            "New trades",
+            "Closing"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "points": [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "'NPV' has two values at Delta: a walk takes one step at a position."
+      ]
+    },
+    {
+      "name": "ADR-0751: a value on a point the chart is asked to add up is refused, never written over",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Gamma",
+            "Vega",
+            "Theta",
+            "New trades",
+            "Closing"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "points": [
+              [
+                0,
+                1
+              ],
+              {
+                "x": 1,
+                "y": 2,
+                "part": "sum"
+              }
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "'NPV' has a value at Delta, which the chart is asked to add up: hand it in as a total, or with no value."
+      ]
+    },
+    {
+      "name": "ADR-0751: a total on a series that is no Change is refused",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Gamma",
+            "Vega",
+            "Theta",
+            "New trades",
+            "Closing"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [
+              {
+                "x": 0,
+                "y": 1,
+                "part": "total"
+              }
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "'P&L' marks Opening as a total, which is a part of a walk: only a Change has one."
+      ]
+    },
+    {
+      "name": "ADR-0751: a Change in a stack is refused",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Gamma",
+            "Vega",
+            "Theta",
+            "New trades",
+            "Closing"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "P&L",
+            "kind": "change",
+            "stack": "S",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "'P&L' is in the stack 'S', but is not an Amount"
+      ]
+    },
+    {
+      "name": "ADR-0751: a Change has no line-style key, its fill being taken",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Gamma",
+            "Vega",
+            "Theta",
+            "New trades",
+            "Closing"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "keys": {
+              "colour": "a",
+              "lineStyle": "b"
+            },
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "'NPV' is a Change, whose bars rise and fall by their fill: a line-style key has no line to choose."
+      ]
+    },
+    {
+      "name": "ADR-0751: a Change has no marker key",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Gamma",
+            "Vega",
+            "Theta",
+            "New trades",
+            "Closing"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "keys": {
+              "colour": "a",
+              "marker": "b"
+            },
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "a marker key has no marker to choose."
+      ]
+    },
+    {
+      "name": "ADR-0751: a walk past what a number holds is refused",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Gamma",
+            "Vega",
+            "Theta",
+            "New trades",
+            "Closing"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "points": [
+              [
+                0,
+                1e+308
+              ],
+              [
+                1,
+                1e+308
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "'NPV' adds up to more than a number holds."
+      ]
+    },
+    {
+      "name": "ADR-0751: the tooltip says the change, and under it where the walk stands, exactly",
+      "definition": "desks",
+      "reading": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "position": 1,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "lines.0.value",
+          "is": "0.2"
+        },
+        {
+          "at": "lines.0.note",
+          "is": null
+        },
+        {
+          "at": "totals",
+          "is": [
+            {
+              "name": "P&L so far",
+              "value": "0.3",
+              "note": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: over a total the tooltip says it is one",
+      "definition": "agrees",
+      "reading": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "position": 0,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "lines.0.value",
+          "is": "100"
+        },
+        {
+          "at": "lines.0.note",
+          "is": "total"
+        },
+        {
+          "at": "totals",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: over a total the changes do not come to, the tooltip says both figures",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Closing"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "points": [
+              {
+                "x": 0,
+                "y": 100,
+                "part": "total"
+              },
+              [
+                1,
+                16.5
+              ],
+              {
+                "x": 2,
+                "y": 118,
+                "part": "total"
+              }
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "position": 2,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "lines.0.value",
+          "is": "118"
+        },
+        {
+          "at": "lines.0.note",
+          "is": "total, the changes bring it to 116.5"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: over a sum the tooltip says that the chart added it up",
+      "definition": "desks",
+      "reading": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "position": 3,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "lines.0.value",
+          "is": "-0.1"
+        },
+        {
+          "at": "lines.0.note",
+          "is": "added up by the chart"
+        },
+        {
+          "at": "totals",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: a change after a missing one still says its value, and that where the walk stands is not known",
+      "definition": "missing",
+      "reading": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "position": 4,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "lines.0.value",
+          "is": "-5"
+        },
+        {
+          "at": "lines.0.y",
+          "is": null
+        },
+        {
+          "at": "totals",
+          "is": [
+            {
+              "name": "NPV so far",
+              "value": null,
+              "note": "no value at Vega"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: a missing change is said",
+      "definition": "missing",
+      "reading": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "position": 3,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "lines.0.value",
+          "is": null
+        },
+        {
+          "at": "lines.0.note",
+          "is": "missing"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: a sum over a missing change is missing",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Delta",
+            "Vega",
+            "Total"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "points": [
+              [
+                0,
+                5
+              ],
+              [
+                1,
+                null
+              ],
+              {
+                "x": 2,
+                "y": null,
+                "part": "sum"
+              }
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "position": 2,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "lines.0.value",
+          "is": null
+        },
+        {
+          "at": "lines.0.note",
+          "is": "added up by the chart, no value at Vega"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: where a walk stands is written as its values are",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "formatCode": "#,##0.00",
+            "points": [
+              {
+                "x": 0,
+                "y": 1000,
+                "part": "total"
+              },
+              [
+                1,
+                234.5
+              ]
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "position": 1,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "lines.0.value",
+          "is": "234.50"
+        },
+        {
+          "at": "totals.0.value",
+          "is": "1,234.50"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751, ADR-0275: the summary says where the walk starts and ends, its largest rise and its largest fall",
+      "definition": "explain",
+      "summary": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "title": "P&L explain"
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "P&L explain. Step, Opening to Closing. Left axis, 0 to 125. NPV: from 100 at Opening to 118 at Closing, largest rise 12 at Delta, largest fall -5 at Theta."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751, ADR-0275: the summary says a missing change",
+      "definition": "missing",
+      "summary": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "Step, Opening to Closing. Left axis, 0 to 125. NPV: from 100 at Opening to 118 at Closing, largest rise 12 at Delta, largest fall -5 at Theta. NPV: no value at Vega, so where it stands is not known until Closing."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751, ADR-0275: a walk with no opening says where it ends",
+      "definition": "desks",
+      "summary": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "Desk, Rates to Firm. Left axis, -0.1 to 0.3. P&L: comes to -0.1 at Firm, largest rise 0.2 at Credit, largest fall -0.4 at FX."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: the wide file has a Change's changes in one column and where its walk stands in another",
+      "definition": "explain",
+      "csv": {
+        "form": "table",
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "header",
+          "is": [
+            "Step",
+            "NPV change",
+            "NPV"
+          ]
+        },
+        {
+          "at": "rows",
+          "is": [
+            [
+              "Opening",
+              "",
+              "100"
+            ],
+            [
+              "Delta",
+              "12",
+              "112"
+            ],
+            [
+              "Gamma",
+              "3.5",
+              "115.5"
+            ],
+            [
+              "Vega",
+              "-2",
+              "113.5"
+            ],
+            [
+              "Theta",
+              "-5",
+              "108.5"
+            ],
+            [
+              "New trades",
+              "9.5",
+              "118"
+            ],
+            [
+              "Closing",
+              "",
+              "118"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: the long file says what each row of a Change is, a sum with what it comes to",
+      "definition": "desks",
+      "csv": {
+        "form": "long",
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "﻿Series,Desk,Value,Kind,Method\r\nP&L,Rates,0.1,change,\r\nP&L,Credit,0.2,change,\r\nP&L,FX,-0.4,change,\r\nP&L,Firm,-0.1,sum,\r\n"
+        }
+      ]
+    }
+  ]
+}

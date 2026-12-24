@@ -3,14 +3,18 @@ using ExGrid.Data;
 
 namespace ExChart.Engine;
 
-/// <summary>An Amount's bar in the axes' units (ADR-0750): one value, from zero or from the values under it in its Stack.</summary>
+/// <summary>
+/// An Amount's bar in the axes' units (ADR-0750), from zero or from the values under it in its Stack, or a step of a
+/// Change's walk (ADR-0751).
+/// </summary>
 /// <param name="X">The position across.</param>
-/// <param name="Base">The height it starts at: zero, or where its Stack has reached.</param>
+/// <param name="Base">The height it starts at: zero, or where its Stack or its walk has reached.</param>
 /// <param name="End">The height it ends at.</param>
 /// <param name="Point">The index of the series' point it stands for.</param>
-public readonly record struct DrawnBar(double X, double Base, double End, int Point);
+/// <param name="Role">What it stands for.</param>
+public readonly record struct DrawnBar(double X, double Base, double End, int Point, BarRole Role);
 
-/// <summary>An Amount's bar in pixels (ADR-0750): a rectangle from its base to its end.</summary>
+/// <summary>An Amount's or a Change's bar in pixels (ADR-0750, ADR-0751): a rectangle from its base to its end.</summary>
 /// <param name="X">Its centre across.</param>
 /// <param name="HalfWidth">Half its width.</param>
 /// <param name="BaseY">The height it starts at: zero's, or the end of the bar under it in its Stack.</param>
@@ -19,7 +23,8 @@ public readonly record struct DrawnBar(double X, double Base, double End, int Po
 /// <param name="Rows">How many of the series' points it stands for.</param>
 /// <param name="From">The first position it stands for.</param>
 /// <param name="To">The last.</param>
-public readonly record struct PlacedBar(double X, double HalfWidth, double BaseY, double EndY, int Point, int Rows, double From, double To);
+/// <param name="Role">What it stands for.</param>
+public readonly record struct PlacedBar(double X, double HalfWidth, double BaseY, double EndY, int Point, int Rows, double From, double To, BarRole Role);
 
 /// <summary>The line across a Stack that holds values of both signs, at the height of their total (ADR-0750).</summary>
 /// <param name="Stack">The Stack's name.</param>
@@ -41,11 +46,14 @@ internal sealed record StackAt(double X, ChartValue? Total, IReadOnlyList<string
 
 /// <summary>
 /// An Amount's bars (ADR-0750): where each stands in the vertical axis' units, the place each has beside the others
-/// at a position, and what a Stack adds up to. No pixel is read here; the scene places what this says. Held to the
+/// at a position, a Change's among them (ADR-0751), and what a Stack adds up to. No pixel is read here; the scene places what this says. Held to the
 /// Script Core's <c>bars.ts</c> by the shared cases under tests/cases/chart/.
 /// </summary>
 internal static class Bars
 {
+    /// <summary>Whether a series is drawn as bars: an Amount or a Change.</summary>
+    public static bool Drawn(ChartSeries s) => s.Kind is SeriesKind.Amount or SeriesKind.Change;
+
     /// <summary>The Stacks among <paramref name="members"/>, the series of one panel, in the order each is first named.</summary>
     public static List<Stack> StacksOf(IEnumerable<ChartSeries> members)
     {
@@ -90,7 +98,7 @@ internal static class Bars
                 var from = v < 0 ? at.Down : at.Up;
                 var end = from + v;
                 reached[p.X] = v < 0 ? (at.Up, end) : (end, at.Down);
-                own.Add(new DrawnBar(p.X, from, end, i));
+                own.Add(new DrawnBar(p.X, from, end, i, BarRole.Amount));
             }
             bars[s.Id] = own;
         }
@@ -98,15 +106,15 @@ internal static class Bars
     }
 
     /// <summary>
-    /// The place each Amount among <paramref name="members"/> has at a position, by its identity, from 0, and how many
-    /// places there are: one for each that stands alone, and one a Stack's series share, where the first of them stands.
+    /// The place each Amount and Change among <paramref name="members"/> has at a position, by its identity, from 0, and how
+    /// many places there are: one for each that stands alone, and one a Stack's series share, where the first of them stands.
     /// </summary>
     public static (Dictionary<string, int> Places, int Count) PlacesOf(IEnumerable<ChartSeries> members)
     {
         var places = new Dictionary<string, int>(StringComparer.Ordinal);
         var stacks = new Dictionary<string, int>(StringComparer.Ordinal);
         var count = 0;
-        foreach (var s in members.Where(s => s.Kind == SeriesKind.Amount))
+        foreach (var s in members.Where(Drawn))
         {
             if (s.Stack is { } name && !stacks.TryAdd(name, count))
             {
@@ -154,33 +162,12 @@ internal static class Bars
             values.Any(v => v.ToDouble() > 0) && values.Any(v => v.ToDouble() < 0));
     }
 
-    /// <summary>
-    /// The sum of <paramref name="values"/> as a Selection Summary adds up the cells that hold them (ADR-0130):
-    /// exactly, 0.1 and 0.2 being 0.3, and in Excel's <c>double</c> only where no decimal holds them.
-    /// </summary>
-    public static ChartValue ExactSum(IReadOnlyList<ChartValue> values)
+    /// <summary>The exact sum of <paramref name="values"/> (<see cref="ExactTotal"/>).</summary>
+    public static ChartValue ExactSum(IEnumerable<ChartValue> values)
     {
-        var sum = new AggregateAccumulator();
-        foreach (var v in values)
-        {
-            if (Exact(v) is { } exact) sum.AddExact(exact);
-            else sum.AddDouble(v.ToDouble());
-        }
-        var answer = sum.Read(Aggregation.Sum);
-        if (!answer.IsNumber)
-            throw new InvalidOperationException("Internal: the values of a stack have no sum, which the definition refuses.");
-        return answer.Exact is { } total ? ChartValue.Of(total) : ChartValue.Of(answer.Number);
-    }
-
-    // A double as the decimal of its fifteen digits, or null where no decimal holds it: past a decimal's range, or
-    // so small that it would read as zero.
-    private static decimal? Exact(ChartValue value)
-    {
-        if (value.Value is decimal exact) return exact;
-        var v = value.ToDouble();
-        if (Math.Abs(v) >= (double)decimal.MaxValue) return null;
-        var read = DecimalReading.Of(v);
-        return read == 0m && v != 0 ? null : read;
+        var total = new ExactTotal();
+        foreach (var v in values) total.Add(v);
+        return total.Value;
     }
 
     /// <summary>The narrowest gap between two neighbours of <paramref name="xs"/>, or null for fewer than two different ones.</summary>
@@ -243,4 +230,46 @@ internal static class Bars
     private static string Side(ChartSeries s) => s.Axis == AxisSide.Right ? "right" : "left";
 
     private static string CodeName(ChartSeries s) => s.FormatCode is { } code ? $"the format code \"{code}\"" : "no format code";
+}
+
+/// <summary>
+/// A sum added to one value at a time, as a Selection Summary adds up the cells that hold them (ADR-0130): exactly, 0.1
+/// and 0.2 being 0.3, and in Excel's <c>double</c> only where no decimal holds them.
+/// </summary>
+internal sealed class ExactTotal
+{
+    private readonly AggregateAccumulator _sum = new();
+    private bool _any;
+
+    /// <summary>Adds a value.</summary>
+    public void Add(ChartValue value)
+    {
+        _any = true;
+        if (Exact(value) is { } exact) _sum.AddExact(exact);
+        else _sum.AddDouble(value.ToDouble());
+    }
+
+    /// <summary>What the values added come to; zero where there are none.</summary>
+    public ChartValue Value
+    {
+        get
+        {
+            if (!_any) return ChartValue.Of(0m);
+            var answer = _sum.Read(Aggregation.Sum);
+            if (!answer.IsNumber)
+                throw new InvalidOperationException("Internal: the values of a chart have no sum, which the definition refuses.");
+            return answer.Exact is { } total ? ChartValue.Of(total) : ChartValue.Of(answer.Number);
+        }
+    }
+
+    // A double as the decimal of its fifteen digits, or null where no decimal holds it: past a decimal's range, or
+    // so small that it would read as zero.
+    private static decimal? Exact(ChartValue value)
+    {
+        if (value.Value is decimal exact) return exact;
+        var v = value.ToDouble();
+        if (Math.Abs(v) >= (double)decimal.MaxValue) return null;
+        var read = DecimalReading.Of(v);
+        return read == 0m && v != 0 ? null : read;
+    }
 }

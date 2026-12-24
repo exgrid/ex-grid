@@ -75,6 +75,13 @@
             level, as a <code>"band"</code>; an observation's horizontal one is <code>xInterval</code>, its bounds in
             the units across (ADR-0303, ADR-0304). The meaning is required, and is said in the legend and the tooltip.
         </p>
+        <p>
+            Bars are an <code>"amount"</code>, stacked where the series name the same <code>"stack"</code> (ADR-0750), and a
+            <a href="exchart/series#waterfall">waterfall</a> is a <code>"change"</code> (ADR-0751). Its
+            <code>"total"</code> names a column of true and false that says which rows are totals, and its
+            <code>"sum"</code> names a bar the chart adds after the last row for what the changes come to, as
+            <code>"sum": "Firm"</code>, so a model never adds up a figure itself.
+        </p>
     </DocsSection>
 
     <DocsSection Title="One view of a Board">

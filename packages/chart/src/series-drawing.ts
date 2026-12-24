@@ -1,6 +1,7 @@
 // What one series draws, in the axes' units, before any pixel (ADR-0253): a Level's points joined only to
 // their neighbours, a step's levels with filled and open ends, a gap where a value is missing.
 import { barsOf, type DrawnBar } from './bars';
+import { walkBars } from './walks';
 import type { ChartAxis, ChartPoint, ChartSeries, IntervalBound, Segment, SeriesInterval, SeriesSampler } from './model';
 import { elementAt, unreachable } from './must';
 import { bitDecrement } from './numbers';
@@ -63,7 +64,7 @@ export interface SeriesDrawing {
     readonly whiskers: readonly DrawnWhisker[];
     /** A Level's Interval drawn as a band: each run of neighbours that all have one (ADR-0303). */
     readonly bands: readonly (readonly DrawnWhisker[])[];
-    /** An Amount's bars (ADR-0750). */
+    /** An Amount's bars (ADR-0750), or a Change's (ADR-0751). */
     readonly bars: readonly DrawnBar[];
 }
 
@@ -117,6 +118,8 @@ export function drawSeries(series: ChartSeries, axis: ChartAxis, range: DrawingR
             return observations(series);
         case 'amount':
             return seriesDrawing([], [], { bars: [...barsOf([series]).values()].flat() });
+        case 'change':
+            return seriesDrawing([], [], { bars: walkBars(series) });
         default:
             return unreachable(series.kind);
     }

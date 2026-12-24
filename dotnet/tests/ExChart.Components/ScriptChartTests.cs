@@ -336,6 +336,23 @@ public class ScriptChartTests : BunitContext
         Assert.False(Down(across));
     }
 
+    [Fact] // ADR-0751 / ADR-0420, spine rule 1: a walk crosses with what each point is; its Format would be asked to write where it stands, a value the browser computes, and is refused by name
+    public void A_walk_crosses_with_its_totals_and_its_Format_is_refused()
+    {
+        var npv = ChartSeries.Of("npv", "NPV", SeriesKind.Change,
+            [P(0, 100) with { Part = WalkPart.Total }, P(1, 5), new ChartPoint(2, null) { Part = WalkPart.Sum }]);
+        var flows = ChartSeries.Of("flows", "Flows", SeriesKind.Change, [P(0, 1), P(1, 2)]);
+        var axis = ChartAxis.Categories(["Opening", "Delta", "Closing"]);
+        var series = Parsed(ChartWire.Definition(new ChartDefinition(axis, [npv, flows])).Json).GetProperty("series");
+        Assert.Equal("change", series[0].GetProperty("kind").GetString());
+        Assert.Equal("[\"total\",\"change\",\"sum\"]", series[0].GetProperty("parts").GetRawText());
+        Assert.Equal(JsonValueKind.Null, series[1].GetProperty("parts").ValueKind);
+
+        var refused = Assert.Throws<NotSupportedException>(() => ChartWire.Definition(new ChartDefinition(axis, [npv with { Format = v => $"{v} USD" }]))).Message;
+        Assert.Contains("'NPV' has a Format", refused, StringComparison.Ordinal);
+        Assert.Contains("where the walk stands", refused, StringComparison.Ordinal);
+    }
+
     [Fact] // ADR-0420: a format code crosses as itself, for the Script Core's reader to write every value by, so a candle's change is written by it too
     public void A_format_code_crosses_as_itself_in_place_of_texts()
     {

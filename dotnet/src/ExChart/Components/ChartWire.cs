@@ -46,6 +46,11 @@ internal static class ChartWire
                 return $"'{s.Name}' has a Format, a .NET function the chart in the browser would ask to write a candle's change and a merged candle's volume, "
                     + "values it does not hold, and cannot call (ADR-0420). Give the series a FormatCode or a FormatScript in its place.";
             }
+            if (s.Format is not null && s.Kind == SeriesKind.Change)
+            {
+                return $"'{s.Name}' has a Format, a .NET function the chart in the browser would ask to write where the walk stands, "
+                    + "a value it does not hold, and cannot call (ADR-0420). Give the series a FormatCode or a FormatScript in its place.";
+            }
             if (s.Format is not null && s.Stack is { } stack && definition.Series.Count(o => o.Panel == s.Panel && o.Stack == stack) > 1)
             {
                 return $"'{s.Name}' has a Format, a .NET function the chart in the browser would ask to write the total of the stack '{stack}', "
@@ -291,6 +296,17 @@ internal static class ChartWire
         else
         {
             w.WriteNull("rows");
+        }
+        if (s.Points.Any(p => p.Part != WalkPart.Change))
+        {
+            w.WriteStartArray("parts");
+            foreach (var p in s.Points)
+                w.WriteStringValue(Camel(p.Part));
+            w.WriteEndArray();
+        }
+        else
+        {
+            w.WriteNull("parts");
         }
 
         if (s.ColourBy is { } colour)

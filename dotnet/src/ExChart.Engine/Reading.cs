@@ -17,8 +17,8 @@ public sealed record ReadingLine(string Id, string Name, SeriesLook Look, string
 
 /// <summary>What a Stack adds up to at the position, under the tooltip's lines (ADR-0750).</summary>
 /// <param name="Name">What it is: the Stack's name, and that it is the total.</param>
-/// <param name="Value">The total, written as the Stack's first series writes its values; null where a series has no value.</param>
-/// <param name="Note">How many of the Stack's series it adds up where some are hidden, or which of them has no value.</param>
+/// <param name="Value">The total, written as the Stack's first series writes its values, or the Change as its own; null where a value is missing.</param>
+/// <param name="Note">How many of the Stack's series it adds up where some are hidden, or which of them, or which change, has no value.</param>
 public sealed record ReadingTotal(string Name, string? Value, string? Note);
 
 /// <summary>What the tooltip says at one position in one panel (ADR-0270).</summary>
@@ -27,7 +27,7 @@ public sealed record ReadingTotal(string Name, string? Value, string? Note);
 /// <param name="More">How many series are not listed, which the tooltip says as "and M more series"; never a silent cut.</param>
 public sealed record ChartReading(string Position, EquatableList<ReadingLine> Lines, int More)
 {
-    /// <summary>The totals of the panel's Stacks at the position (ADR-0750).</summary>
+    /// <summary>The totals of the panel's Stacks at the position (ADR-0750), and where its walks stand after a change there (ADR-0751).</summary>
     public EquatableList<ReadingTotal> Totals { get; init; } = EquatableList<ReadingTotal>.Empty;
 }
 
@@ -57,7 +57,10 @@ public static class ChartReadings
             ? Candle(byId[piece.Id], piece, p, scene, axis, position)
             : Line(byId[piece.Id], piece, p, axis, position)).ToList();
 
-        var totals = p.VolumeOf is null ? TotalsAt(definition, p, p.Series.Select(piece => byId[piece.Id]), position).ToEquatableList() : EquatableList<ReadingTotal>.Empty;
+        var visible = p.Series.Select(piece => byId[piece.Id]).ToList();
+        var totals = p.VolumeOf is null
+            ? TotalsAt(definition, p, visible, position).Concat(visible.SelectMany(s => StandsAt(s, axis, position))).ToEquatableList()
+            : EquatableList<ReadingTotal>.Empty;
 
         // A header line, the lines, the "more" line and the totals, all inside the plot's height.
         var room = Math.Max(1, (int)Math.Floor(p.Plot.Height / metrics.LineHeight) - 2 - totals.Count);
@@ -82,6 +85,26 @@ public static class ChartReadings
             yield return new ReadingTotal($"{stack.Name} total", at.Total is { } total ? stack.Members[0].Write(total) : null, Join(lacks, shown));
         }
     }
+
+    // Where a Change's walk stands after the change at `x` (ADR-0751); at a total its own line says it.
+    private static IEnumerable<ReadingTotal> StandsAt(ChartSeries s, ChartAxis axis, double x)
+    {
+        if (StepAt(s, x) is { Part: WalkPart.Change } step)
+            yield return new ReadingTotal($"{s.Name} so far", step.Stands is { } stands ? s.Write(stands) : null,
+                step.Stands is null ? Walks.Lacking(axis, step.Missing) : null);
+    }
+
+    private static WalkStep? StepAt(ChartSeries s, double x) => s.Kind == SeriesKind.Change ? Walks.Of(s).FirstOrDefault(step => step.X == x) : null;
+
+    // What a step of a walk is, beside its value (ADR-0751): that it is a total, whose sum it is, and where the changes
+    // do not come to it.
+    private static string? StepNote(ChartSeries s, ChartAxis axis, WalkStep step) => step.Part switch
+    {
+        WalkPart.Total => step.Value is null ? "total, missing"
+            : Join("total", step.Otherwise is { } otherwise ? $"the changes bring it to {s.Write(otherwise)}" : null),
+        WalkPart.Sum => Join("added up by the chart", step.Value is null ? Walks.Lacking(axis, step.Missing) : null),
+        _ => step.Value is null ? "missing" : null,
+    };
 
     /// <summary>
     /// What the tooltip says over an Observation's mark (ADR-0290): the point's name, or its position
@@ -164,6 +187,12 @@ public static class ChartReadings
             if (!points.Any(q => q.X == x)) return Make(null, "no amount here", null);
             if (points.First(q => q.X == x).Y is not { } amount) return Make(null, "missing", null);
             return Make(s.Write(amount), null, piece.Bars.Where(b => b.From <= x && x <= b.To).Select(b => (double?)b.EndY).FirstOrDefault());
+        }
+        if (s.Kind == SeriesKind.Change)
+        {
+            if (StepAt(s, x) is not { } step) return Make(null, "no change here", null);
+            return Make(step.Value is { } value ? s.Write(value) : null, StepNote(s, axis, step),
+                piece.Bars.Where(b => b.From == x).Select(b => (double?)b.EndY).FirstOrDefault());
         }
         if (s.Kind == SeriesKind.Level)
         {

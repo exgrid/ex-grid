@@ -20,7 +20,13 @@ export type SeriesKind =
     /** One period's open, high, low and close, and optionally its volume: a candle (ADR-0300). */
     | 'priceRange'
     /** A quantity that belongs whole to one position, a desk's P&L or a cash flow on its date: a bar from zero (ADR-0750). */
-    | 'amount';
+    | 'amount'
+    /** What a position adds to the ones before it: a bar from where they had come to, between the totals (ADR-0751). */
+    | 'change';
+
+/** What a point of a Change is in its walk (ADR-0751): a change; a total handed in, such as an opening or a closing value;
+ * or a sum the chart adds up, whose point has no value. */
+export type WalkPart = 'change' | 'total' | 'sum';
 
 /** Which interval a step's point stands for: `preceding` is (tᵢ₋₁, tᵢ], `following` is [tᵢ, tᵢ₊₁). */
 export type StepSide = 'preceding' | 'following';
@@ -56,6 +62,8 @@ export interface ChartPoint {
     readonly name?: string;
     /** The Row Key of the row the point was read from, raised when it is clicked (ADR-0290). */
     readonly row?: unknown;
+    /** What the point of a Change is in its walk; a change by default (ADR-0751). */
+    readonly part?: WalkPart;
 }
 
 /** A column an Observation's tooltip says beside its values, one value a point (ADR-0321). */
@@ -259,7 +267,7 @@ export interface ChartSeriesOptions {
     readonly interpolated?: boolean;
     /** The ranges of an Interpolated series and each one's method (ADR-0257). */
     readonly segments?: readonly Segment[];
-    /** Its points, in increasing position (an Observation's and an Amount's in any order). */
+    /** Its points, in increasing position (an Observation's, an Amount's and a Change's in any order). */
     readonly points?: readonly ChartPoint[];
     /** An Observation's colour read from a column (ADR-0320). */
     readonly colourBy?: PointColour;

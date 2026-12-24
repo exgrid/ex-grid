@@ -1,6 +1,6 @@
 // What a chart is of, in the data's own terms (ADR-0251). A definition that cannot be drawn honestly is
 // refused when it is made, with the sentence that says why (spine rule 1).
-import { amountRefusal, checkStacks } from './bars';
+import { amountRefusal, checkStacks, isBars } from './bars';
 import { edgeRefusal } from './edges';
 import { roundTrip } from './invariant-text';
 import type {
@@ -11,8 +11,9 @@ import { pointScaleRefusal } from './point-scales';
 import { disagreement, hasOpen, wholeBar } from './price-ranges';
 import { codeResolution } from './ticks';
 import { ChartRefusedError, readCode, toNumber, writePosition, writeValue } from './values';
+import { changeRefusal } from './walks';
 
-const kinds = new Set(['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount']);
+const kinds = new Set(['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change']);
 
 /** The horizontal axis with its defaults applied. */
 export function chartAxis(options: ChartAxisOptions): ChartAxis {
@@ -269,6 +270,7 @@ function notLying(s: ChartSeries): string | undefined {
     }
     switch (s.kind) {
         case 'amount':
+        case 'change':
         case 'level':
             return undefined;
         case 'rateOverInterval':
@@ -298,7 +300,7 @@ function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
         checkSeriesCode(s);
         ids.add(s.id);
         if (!kinds.has(s.kind)) {
-            throw new ChartRefusedError(`'${s.name}' declares no Series Kind: say whether it is a Level, a Rate over an interval, an Amount per period or an Amount.`);
+            throw new ChartRefusedError(`'${s.name}' declares no Series Kind: say whether it is a Level, a Rate over an interval, an Amount per period, an Amount or a Change.`);
         }
         if (s.kind === 'amountPerPeriod' && s.fromZero === false) {
             throw new ChartRefusedError(`'${s.name}' is an Amount per period, which is always drawn from zero.`);
@@ -313,7 +315,7 @@ function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
             throw new ChartRefusedError(`'${s.name}' is a function, which has no values between categories to sample.`);
         }
         if (s.sampler !== undefined && s.kind !== 'level') {
-            throw new ChartRefusedError(`'${s.name}' is a function, which is drawn as a Level; ${s.kind === 'amount' ? 'an Amount' : 'a step'} is handed in as its points.`);
+            throw new ChartRefusedError(`'${s.name}' is a function, which is drawn as a Level; ${s.kind === 'amount' ? 'an Amount' : s.kind === 'change' ? 'a Change' : 'a step'} is handed in as its points.`);
         }
         const edge = s.kind === 'amountPerPeriod' ? edgeWithoutInterval(s) : undefined;
         if (edge !== undefined) {
@@ -337,14 +339,15 @@ function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
         }
         const across = axis.down ? notLying(s) : undefined;
         if (across !== undefined) {
-            throw new ChartRefusedError(`'${s.name}' ${across}: a down axis takes Amounts and Levels.`);
+            throw new ChartRefusedError(`'${s.name}' ${across}: a down axis takes Amounts, Changes and Levels.`);
         }
-        const unfit = amountRefusal(s, axis);
+        const unfit = amountRefusal(s, axis) ?? changeRefusal(s, axis);
         if (unfit !== undefined) {
             throw new ChartRefusedError(unfit);
         }
-        // An Observation's points are neither ordered nor unique in x (ADR-0290), and nothing joins an Amount's (ADR-0750).
-        for (let i = 1; i < s.points.length && s.kind !== 'observation' && s.kind !== 'amount'; i++) {
+        // An Observation's points are neither ordered nor unique in x (ADR-0290), and nothing joins an Amount's (ADR-0750); a
+        // Change's walk takes them in the axis' order (ADR-0751).
+        for (let i = 1; i < s.points.length && s.kind !== 'observation' && !isBars(s); i++) {
             if (!(elementAt(s.points, i - 1).x < elementAt(s.points, i).x)) {
                 throw new ChartRefusedError(`'${s.name}' has its points out of order at position ${roundTrip(elementAt(s.points, i).x)}; a line joins only neighbours, so the order must be the data's.`);
             }

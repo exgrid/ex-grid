@@ -25,7 +25,9 @@ The two copies of `draw_board`'s definition, `BoardSpec.Tool` and `boardSpecTool
 
 *(2026-12-24, [ADR-0750](0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md): a chart
 draws bars. The definition now names the `amount` kind and its `stack` where it said that a chart draws no bars, and
-is about 600 characters longer for it. The trial below is of the definition as it was.)*
+is about 600 characters longer for it. With the `change` kind, its `total` and its `sum`
+([ADR-0751](0751-a-change-is-a-step-of-a-walk-from-one-total-to-the-next.md)) and the Down axis it is some 1,100 more. The
+trial below is of the definition as it was.)*
 
 ## Decisions
 

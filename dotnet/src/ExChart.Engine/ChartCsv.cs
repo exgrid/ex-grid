@@ -16,8 +16,8 @@ public static partial class ChartCsv
 
     /// <summary>
     /// A row per point: Series, the axis' title, Value, Kind (quoted, interpolated, extrapolated; a
-    /// Price Range's columns are "price range", an Interval's bounds "interval") and
-    /// Method (the Segment's). Its empty Value is only ever a missing one.
+    /// Price Range's columns are "price range", an Interval's bounds "interval"; a Change's are change, total and
+    /// sum) and Method (the Segment's). Its empty Value is only ever a missing one.
     /// </summary>
     /// <param name="definition">The chart.</param>
     /// <param name="metrics">Its size, which decides the points a sampled series shows.</param>
@@ -64,7 +64,7 @@ public static partial class ChartCsv
             }
             foreach (var p in points)
             {
-                var (kind, method) = KindOf(s, p.X);
+                var (kind, method) = s.Kind == SeriesKind.Change ? (PartName(p.Part), "") : KindOf(s, p.X);
                 string[] tail = [X(definition.Axis, p.X), p.Y?.ToInvariantString() ?? "", kind, method];
                 Row(sb, named ? [s.Name, p.Name ?? "", .. tail] : [s.Name, .. tail], sanitizeFormulas);
             }
@@ -73,8 +73,9 @@ public static partial class ChartCsv
     }
 
     /// <summary>
-    /// A row per position, a column per series — an Interpolated series' column says so, and a
-    /// series with extrapolated points has a column of its own for them. An empty cell cannot tell a
+    /// A row per position, a column per series — an Interpolated series' column says so, a series with
+    /// extrapolated points has a column of its own for them, and a Change has two: its changes, and where its
+    /// walk stands after each position. An empty cell cannot tell a
     /// missing value from a position the series has no point at; the long form can.
     /// </summary>
     /// <param name="definition">The chart.</param>
@@ -114,6 +115,11 @@ public static partial class ChartCsv
                 columns.AddRange(Extra(s, points));
                 continue;
             }
+            if (s.Kind == SeriesKind.Change)
+            {
+                columns.AddRange(WalkColumns(s, points));
+                continue;
+            }
             var main = new Dictionary<double, string>();
             var extra = new Dictionary<double, string>();
             foreach (var p in points)
@@ -133,8 +139,21 @@ public static partial class ChartCsv
         var (axis, visible, from, to, _, _, devicePixels, _) = ChartScene.Frame(d, metrics, view);
         return visible.Select(s => (s, (IReadOnlyList<ChartPoint>)(s.Sampler is { } f
             ? SeriesDrawing.Sample(f, s.Segments, from, to, devicePixels, ChartScene.QuotesOf(s, visible), axis.EffectiveScale == AxisScale.Logarithmic)
+            // A sum is written as what it comes to (ADR-0751).
+            : s.Kind == SeriesKind.Change ? Walks.Of(s).Where(step => step.X >= from && step.X <= to).Select(step => new ChartPoint(step.X, step.Value) { Part = step.Part }).ToList()
             : s.Points.Where(p => p.X >= from && p.X <= to).ToList()))).ToList();
     }
+
+    // A walk's changes, and where it stands after each position (ADR-0751).
+    private static IEnumerable<(string Header, Dictionary<double, string> Values)> WalkColumns(ChartSeries s, IReadOnlyList<ChartPoint> points)
+    {
+        var xs = points.Select(p => p.X).ToHashSet();
+        var steps = Walks.Of(s).Where(step => xs.Contains(step.X)).ToList();
+        yield return ($"{s.Name} change", steps.Where(step => step.Part == WalkPart.Change).ToDictionary(step => step.X, step => step.Value?.ToInvariantString() ?? ""));
+        yield return (s.Name, steps.ToDictionary(step => step.X, step => step.Stands?.ToInvariantString() ?? ""));
+    }
+
+    private static string PartName(WalkPart part) => part switch { WalkPart.Total => "total", WalkPart.Sum => "sum", _ => "change" };
 
     // A scatter's table, a row per point, with a lower and an upper column for each quantity that has
     // an interval: named by its meaning when every series means the same, else with the meaning in a

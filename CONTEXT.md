@@ -58,10 +58,10 @@ _Avoid_: chart panel (a chart's panels are parts of one chart), chart window, fl
 
 **Series Kind**:
 What a series' numbers are — a **Level** at an instant, a **Rate over an interval**, an **Amount
-per period**, an **Amount**, a **Price Range**, or an **Observation** (one thing measured on two
-quantities, a scatter's point) — declared by the Consumer for every series, and what decides how it is
-drawn: a line only for a Level, a step for a Rate or an Amount per period, a bar from zero for an Amount,
-a candle for a Price Range, an unjoined marker for an Observation
+per period**, an **Amount**, a **Change**, a **Price Range**, or an **Observation** (one thing measured on
+two quantities, a scatter's point) — declared by the Consumer for every series, and what decides how it is
+drawn: a line only for a Level, a step for a Rate or an Amount per period, a bar from zero for an Amount and
+one from where the last ended for a Change, a candle for a Price Range, an unjoined marker for an Observation
 ([ADR-0253](./docs/adr/0253-every-series-declares-its-series-kind-and-its-drawing-follows.md),
 [ADR-0290](./docs/adr/0290-a-scatter-is-a-series-of-observations-each-a-row.md)).
 _Avoid_: chart type (a series kind is the data's, not the drawing's), series type
@@ -78,6 +78,20 @@ positive values up from zero and negative ones down from it. Its **total** is ex
 lacks a value has none
 ([ADR-0750](./docs/adr/0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md)).
 _Avoid_: stacked chart (a panel holds several stacks), group (the bars side by side at a position)
+
+**Change**:
+A Series Kind whose value is what its position adds to the ones before it: a step of a P&L explain, or a desk on
+the way to the firm's figure. An Amount is what a position holds
+([ADR-0751](./docs/adr/0751-a-change-is-a-step-of-a-walk-from-one-total-to-the-next.md)).
+_Avoid_: waterfall (in this trade the order in which a deal pays; the Docs Site says it for whoever looks for the
+chart), delta (a sensitivity), bridge (the selection bridge)
+
+**Walk**:
+Where a series of Changes has come to, position by position. It starts at zero, and goes on from a **total**, which the
+Consumer hands in and the chart draws as it is, saying so where the Changes do not come to it. A **sum** is a total the
+chart adds up itself, exactly
+([ADR-0751](./docs/adr/0751-a-change-is-a-step-of-a-walk-from-one-total-to-the-next.md)).
+_Avoid_: running total, cumulative series
 
 **Down axis**:
 A chart's axis of positions drawn down its left side instead of across its foot, so that an Amount's bars lie

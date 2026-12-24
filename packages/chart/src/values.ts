@@ -150,6 +150,8 @@ export function kindName(kind: SeriesKind): string {
             return 'PriceRange';
         case 'amount':
             return 'Amount';
+        case 'change':
+            return 'Change';
         default:
             return unreachable(kind);
     }

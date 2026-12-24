@@ -232,7 +232,7 @@ describe('the selection bridge (ADR-0251, ADR-0258)', () => {
         const f = new Fixture();
         const declarations = f.declarations({ kindOf: c => (c === 'ene' ? undefined : 'level') });
         const reading = await f.read([r(0, 0, 3, 1), r(0, 2, 3, 2)], { declarations });
-        expect(refusalOf(reading)).toBe('\'Exposure · ENE\' declares no Series Kind: say whether it is a Level, a Rate over an interval, an Amount per period or an Amount.');
+        expect(refusalOf(reading)).toBe('\'Exposure · ENE\' declares no Series Kind: say whether it is a Level, a Rate over an interval, an Amount per period, an Amount or a Change.');
     });
 
     it('ADR-0258: series in rows, a row across the columns at declared positions', async () => {

@@ -545,7 +545,7 @@ export function definitionOf(drawing: Drawing, validate: boolean): ChartDefiniti
         if (before.some(b => b.id === s.id)) {
             throw new ChartRefusedError(`Two series are named '${s.id}'; each series needs an identity of its own.`);
         }
-        throw new ChartRefusedError(`'${s.name}' declares no Series Kind: say whether it is a Level, a Rate over an interval, an Amount per period or an Amount.`);
+        throw new ChartRefusedError(`'${s.name}' declares no Series Kind: say whether it is a Level, a Rate over an interval, an Amount per period, an Amount or a Change.`);
     }
     return new ChartDefinition({ axis: drawing.axis, series: drawing.series.map(s => seriesOptions(s, kindOrLevel(s))), notes: drawing.notes });
 }

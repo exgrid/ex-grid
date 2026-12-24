@@ -120,6 +120,7 @@ line's four points, and a bar's row must be whole.
 ## Later
 
 A value's label on its bar, shares (100%), a bar coloured by its sign, a click on a bar going to its row, error bars on
-bars, and an Amount through a Chart Source. The waterfall and ExPivot's pivot chart follow in ADR-0751 and ADR-0752.
+bars, and an Amount through a Chart Source. The waterfall is
+[ADR-0751](0751-a-change-is-a-step-of-a-walk-from-one-total-to-the-next.md); ExPivot's pivot chart follows in ADR-0752.
 
 *Bars lying down were in this list and are [ADR-0753](0753-a-charts-positions-run-down-its-side-and-its-bars-lie-across.md).*

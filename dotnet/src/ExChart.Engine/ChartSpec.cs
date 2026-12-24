@@ -90,7 +90,7 @@ public static class ChartSpec
     internal static readonly string[] TriangleKeys = ["data", "a", "b", "c"];
     internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down"];
     internal static readonly string[] SeriesKeys =
-        ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "label", "panel", "stack", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval"];
+        ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "label", "panel", "stack", "total", "sum", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval"];
     internal static readonly string[] EdgeKeys = ["data", "from", "to"];
     internal static readonly string[] ColourKeys = ["column", "scale", "centre", "title"];
     internal static readonly string[] SizeKeys = ["column", "title"];
@@ -103,6 +103,7 @@ public static class ChartSpec
         ["rateOverInterval"] = SeriesKind.RateOverInterval,
         ["amountPerPeriod"] = SeriesKind.AmountPerPeriod,
         ["amount"] = SeriesKind.Amount,
+        ["change"] = SeriesKind.Change,
         ["observation"] = SeriesKind.Observation,
         ["priceRange"] = SeriesKind.PriceRange,
     };
@@ -114,7 +115,9 @@ public static class ChartSpec
         "Draws a chart of data a capability already made. Name each table by the Data Handle the capability returned, and its columns; "
         + "never write the values themselves. Every series says its kind: level (a quantity at an instant), rateOverInterval "
         + "(a rate constant over an interval), amountPerPeriod (a total over its interval), amount (a quantity that "
-        + "belongs whole to one position, such as a desk's P&L: a bar from zero, one row a position), observation (one thing "
+        + "belongs whole to one position, such as a desk's P&L: a bar from zero, one row a position), change (what a position "
+        + "adds to the ones before it, such as what a risk factor added to a book's value: a bar from where they had come to, "
+        + "a waterfall, its totals marked in a column or added up by the chart), observation (one thing "
         + "measured on two quantities, never joined) or priceRange (open, high, low and close); a level or an observation may carry an interval "
         + "read from lower and upper columns, with its meaning. A 3D surface is a spec with a surface in place of axis and series: "
         + "its x, y and z columns on a grid, or a mesh of the nodes' keys and a table of triangles. A spec that cannot be drawn is refused "
@@ -301,7 +304,7 @@ public static class ChartSpec
                 "title": { "type": "string" },
                 "scale": { "enum": ["proportional", "categories", "logarithmic"], "description": "How positions are placed; by default labels are categories and the rest proportional." },
                 "packed": { "type": "boolean", "description": "A dates axis with a priceRange: one slot a session, the days nobody traded skipped." },
-                "down": { "type": "boolean", "description": "Runs the positions down the left side, each name whole beside its row, so that amounts lie as horizontal bars: for long names, or for more than about ten. Takes amount and level series only." }
+                "down": { "type": "boolean", "description": "Runs the positions down the left side, each name whole beside its row, so that amounts and changes lie as horizontal bars: for long names, or for more than about ten. Takes amount, change and level series only." }
               }
             },
             "series": {
@@ -311,7 +314,7 @@ public static class ChartSpec
               "properties": {
                 "id": { "type": "string", "description": "Its identity, unique in the chart." },
                 "name": { "type": "string", "description": "Its name in the legend and the tooltip." },
-                "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "observation", "priceRange"] },
+                "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange"] },
                 "data": { "type": "string", "description": "The Data Handle of the table its values are read from." },
                 "x": { "type": "string", "description": "The column of its positions across." },
                 "y": { "type": "string", "description": "The column of its values; every kind but priceRange." },
@@ -323,6 +326,8 @@ public static class ChartSpec
                 "label": { "type": "string", "description": "A column naming each point, for its tooltip." },
                 "panel": { "type": "string", "description": "The panel it is drawn in; series naming the same panel share it." },
                 "stack": { "type": "string", "description": "An amount's stack, for quantities that add up: a panel's amounts naming the same one stand on top of one another, and their total is said under this name." },
+                "total": { "type": "string", "description": "A change's column of true and false, true where the row is a total the running value stands at, such as an opening or a closing value: y holds that total, and its bar is drawn from zero." },
+                "sum": { "type": "string", "description": "On a labels axis, the name of a bar the chart adds after a change's last row for what its rows come to: name one instead of adding the rows up yourself." },
                 "axis": { "enum": ["left", "right"], "description": "The vertical axis it reads on." },
                 "fromZero": { "type": "boolean", "description": "Whether its axis reaches zero; false for a rate or a volatility." },
                 "step": { "enum": ["preceding", "following"], "description": "Which interval a step's point stands for." },
@@ -392,6 +397,9 @@ public static class ChartSpec
         private readonly List<string> _labels = [];
         private readonly Dictionary<string, int> _labelIndex = new(StringComparer.Ordinal);
 
+        // The bar each series asks to have added up after the last row, by the series' index (ADR-0751).
+        private readonly Dictionary<int, string> _sums = [];
+
         public ChartSpecReading Read(JsonElement root)
         {
             if (root.ValueKind != JsonValueKind.Object)
@@ -431,7 +439,13 @@ public static class ChartSpec
             var series = new List<ChartSeries>();
             var i = 0;
             foreach (var s in seriesArray.EnumerateArray())
-                series.Add(Series(s, $"series[{i++}]", values));
+            {
+                series.Add(Series(s, i, values));
+                i++;
+            }
+            var rowLabels = _labels.ToHashSet(StringComparer.Ordinal);
+            foreach (var (index, sum) in _sums.OrderBy(e => e.Key))
+                series[index] = Summed(series[index], $"series[{index}].sum", sum, rowLabels);
             var notes = Notes(root);
             var axis = new ChartAxis
             {
@@ -564,12 +578,7 @@ public static class ChartSpec
                     taken[j][i] = true;
                     grid[j][i] = zs[r];
                     if (interpolated is not null)
-                        marked[j][i] = table.Value(interpolated, r) switch
-                        {
-                            bool b => b,
-                            null => false,
-                            var v => throw Refuse($"{path}.interpolated", $"{path}.interpolated: row {r + 1} of \"{handle}\" holds \"{Text(v)}\", which is not true or false."),
-                        };
+                        marked[j][i] = Flag(table.Value(interpolated, r), $"{path}.interpolated", handle, r);
                 }
                 // A row that alone holds its x, or its y, joins a surface only by interpolation, which is not the chart's.
                 // Counted once over the rows, each value looked up by its index on the axis.
@@ -630,8 +639,54 @@ public static class ChartSpec
             ValueOf(value, path, handle, row) is { } v ? v.ToDouble()
             : throw Refuse(path, $"{path}: row {row + 1} of \"{handle}\" has no position; a node needs one in the plane.");
 
-        private ChartSeries Series(JsonElement s, string path, AxisValues values)
+        // A walk with the bar it asks for after the last row, which holds no value: the chart adds it up (ADR-0751).
+        private ChartSeries Summed(ChartSeries series, string path, string sum, HashSet<string> rowLabels)
         {
+            if (rowLabels.Contains(sum))
+                throw Refuse(path, $"{path} \"{sum}\" is a row's label already: the bar added after the last row needs a name of its own.");
+            return series with { Points = [.. series.Points, new ChartPoint(Labelled(sum), null) { Part = WalkPart.Sum }] };
+        }
+
+        // A label's position, one of its own from the first time it is met.
+        private int Labelled(string label)
+        {
+            if (_labelIndex.TryGetValue(label, out var at)) return at;
+            at = _labels.Count;
+            _labels.Add(label);
+            _labelIndex[label] = at;
+            return at;
+        }
+
+        // What makes a series a walk (ADR-0751): the column that says which rows are totals, and the name of the bar the
+        // chart adds up after them.
+        private string? WalkOf(JsonElement s, int number, string kindText, AxisValues values, string handle, IChartData table)
+        {
+            var path = $"series[{number}]";
+            foreach (var key in new[] { "total", "sum" })
+                if (kindText != "change" && s.TryGetProperty(key, out _))
+                    throw Refuse($"{path}.{key}", $"{path}.{key} belongs to a change, whose rows walk to one; a series of kind \"{kindText}\" has none.");
+            if (String(s, "sum", path) is { } sum)
+            {
+                if (values != AxisValues.Labels)
+                    throw Refuse($"{path}.sum", $"{path}.sum adds a bar after the last row, which only a labels axis has a place for: on {(values == AxisValues.Dates ? "dates" : "numbers")}, hand the total in as a row, and name its column in \"total\".");
+                if (string.IsNullOrWhiteSpace(sum))
+                    throw Refuse($"{path}.sum", $"{path}.sum is empty: it names the bar the chart adds after the last row, such as \"Total\".");
+                _sums[number] = sum;
+            }
+            return Column(s, "total", path, handle, table, required: false);
+        }
+
+        // Whether a row is marked in a column of true and false, an empty cell being false.
+        private static bool Flag(object? mark, string path, string handle, int row) => mark switch
+        {
+            bool b => b,
+            null => false,
+            var v => throw Refuse(path, $"{path}: row {row + 1} of \"{handle}\" holds \"{Text(v)}\", which is not true or false."),
+        };
+
+        private ChartSeries Series(JsonElement s, int number, AxisValues values)
+        {
+            var path = $"series[{number}]";
             if (s.ValueKind != JsonValueKind.Object)
                 throw Refuse(path, $"{path} is a JSON object.");
             Known(s, path, SeriesKeys);
@@ -671,12 +726,14 @@ public static class ChartSpec
                     if (s.TryGetProperty(c, out _))
                         throw Refuse($"{path}.{c}", $"{path}.{c} belongs to a priceRange; a {kindText} reads one value a row, from y.");
                 var y = Column(s, "y", path, handle, table, required: true)!;
+                var total = WalkOf(s, number, kindText, values, handle, table);
                 var points = new ChartPoint[rows];
                 for (var r = 0; r < rows; r++)
                     points[r] = new ChartPoint(positions[r], ValueOf(table.Value(y, r), $"{path}.y", handle, r))
                     {
                         Name = label is null ? null : Text(table.Value(label, r)),
                         Row = key is null ? null : Key(table.Value(key, r), $"{path}.key", handle, r),
+                        Part = total is not null && Flag(table.Value(total, r), $"{path}.total", handle, r) ? WalkPart.Total : WalkPart.Change,
                     };
                 result = result with { Points = points };
             }
@@ -732,7 +789,8 @@ public static class ChartSpec
             var panel = String(s, "panel", path) ?? "";
             var stack = String(s, "stack", path);
             if (stack is not null && kind != SeriesKind.Amount)
-                throw Refuse($"{path}.stack", $"{path}.stack belongs to an amount: a {kindText} added to another is no quantity.");
+                throw Refuse($"{path}.stack", kind == SeriesKind.Change ? $"{path}.stack belongs to an amount: a change stands on the ones before it, not on another series."
+                    : $"{path}.stack belongs to an amount: a {kindText} added to another is no quantity.");
             return result with
             {
                 Panel = panel,
@@ -844,16 +902,7 @@ public static class ChartSpec
                     if (ValueOf(value, path, handle, row) is { } n) return n.ToDouble();
                     break;
                 default:
-                    if (value is string s)
-                    {
-                        if (!_labelIndex.TryGetValue(s, out var at))
-                        {
-                            at = _labels.Count;
-                            _labels.Add(s);
-                            _labelIndex[s] = at;
-                        }
-                        return at;
-                    }
+                    if (value is string s) return Labelled(s);
                     break;
             }
             if (value is null)

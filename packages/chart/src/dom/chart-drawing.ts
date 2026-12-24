@@ -3,6 +3,7 @@
 // written from the immutable piece of the scene it draws, so the element that holds it is rewritten only
 // when its markup changed, and a move of the pointer rewrites the tooltip and the guide and nothing else.
 // The same writers draw a saved file (ADR-0282), so a file cannot drift from the screen.
+import { isBars, type BarRole } from '../bars';
 import type { Box } from '../metrics';
 import type { ChartReading } from '../reading';
 import type { ColourKey, SizeKey } from '../point-scales';
@@ -134,6 +135,15 @@ const rect = (x0: number, y0: number, x1: number, y1: number): string =>
 
 const vLine = (x: number, y0: number, y1: number): string => `M${n(x)},${n(y0)}V${n(y1)}`;
 
+// The class each bar is filled by: a rise hollow, a fall half filled, and every other solid (ADR-0751).
+const riseClass = 'ex-chart-bars ex-chart-bars-rise';
+const fallClass = 'ex-chart-bars ex-chart-bars-fall';
+const barFills: readonly (readonly [cls: string, roles: readonly BarRole[]])[] = [
+    ['ex-chart-bars', ['amount', 'total', 'unchanged']],
+    [riseClass, ['rise']],
+    [fallClass, ['fall']],
+];
+
 /** One series: its lines as one path, its markers as two (filled and open), its extrapolated ranges. Its node count does not grow with its points (CH-3). */
 export function seriesMarkup(piece: SeriesPiece, plot: Box, lineHeight: number, down: boolean): string {
     const at = down ? lying : across;
@@ -148,10 +158,12 @@ export function seriesMarkup(piece: SeriesPiece, plot: Box, lineHeight: number, 
         out += element('path', [['class', 'ex-chart-edges'], ['d', piece.edges.map(e => `M${n(e.x1)},${n(e.y1)}L${n(e.x2)},${n(e.y2)}`).join('')]]);
     }
     if (piece.bars.length > 0) {
-        // An Amount's bars, one path for all of them (ADR-0750, CH-3).
-        out += path('ex-chart-bars', piece.bars.map(b => (down
-            ? rect(Math.min(b.baseY, b.endY), b.x - b.halfWidth, Math.max(b.baseY, b.endY), b.x + b.halfWidth)
-            : rect(b.x - b.halfWidth, b.baseY, b.x + b.halfWidth, b.endY))).join(''));
+        // An Amount's bars, one path for all of them (ADR-0750, CH-3), and a Change's one for each way they are filled.
+        for (const [cls, roles] of barFills) {
+            out += path(cls, piece.bars.filter(b => roles.includes(b.role)).map(b => (down
+                ? rect(Math.min(b.baseY, b.endY), b.x - b.halfWidth, Math.max(b.baseY, b.endY), b.x + b.halfWidth)
+                : rect(b.x - b.halfWidth, b.baseY, b.x + b.halfWidth, b.endY))).join(''));
+        }
     }
     let d = '';
     for (const line of piece.lines) {
@@ -195,6 +207,13 @@ export function seriesMarkup(piece: SeriesPiece, plot: Box, lineHeight: number, 
     }
     const classes = `ex-chart-series ${lookClasses(piece.look)}${piece.interpolated ? ' ex-chart-interpolated' : ''}`;
     return element('g', [['class', classes], ['data-series', piece.id]], out);
+}
+
+// The lines a Change's walk goes along, under the bars of every series beside it (ADR-0751).
+function joinsMarkup(piece: SeriesPiece, down: boolean): string {
+    const at = down ? lying : across;
+    return element('path', [['class', `ex-chart-joins ${lookClasses(piece.look)}`], ['data-series', piece.id],
+        ['d', piece.joins.map(j => `M${at(j.from, j.y)}L${at(j.to, j.y)}`).join('')]]);
 }
 
 // A candle's wick runs from its high to the body and from the body to its low, never through a hollow
@@ -276,12 +295,19 @@ function markIntervals(piece: SeriesPiece, r: number): string {
     return path('ex-chart-whiskers', d);
 }
 
-// A series' swatch, a line and a half of text wide from `x`: its line with its marker, or a bar's box (ADR-0750).
+// A series' swatch, a line and a half of text wide from `x`: its line with its marker, a bar's box (ADR-0750), or a
+// total, a rise and a fall beside one another (ADR-0751).
 function swatchMarkup(kind: SeriesKind, look: SeriesLook, x: number, mid: number, lineHeight: number): string {
     const width = lineHeight * 1.5;
     if (kind === 'amount') {
         const half = lineHeight * 0.3;
         return path('ex-chart-bars', rect(x + width / 2 - lineHeight / 2, mid - half, x + width / 2 + lineHeight / 2, mid + half));
+    }
+    if (kind === 'change') {
+        const third = width / 3;
+        const bar = (i: number, from: number, to: number): string =>
+            rect(x + i * third + third * 0.1, mid + from * lineHeight, x + (i + 1) * third - third * 0.1, mid + to * lineHeight);
+        return path('ex-chart-bars', bar(0, 0, 0.35)) + path(riseClass, bar(1, -0.35, 0)) + path(fallClass, bar(2, -0.35, 0.1));
     }
     return element('line', [['class', 'ex-chart-path'], ['x1', n(x)], ['x2', n(x + width)], ['y1', n(mid)], ['y2', n(mid)]])
         + element('path', [['class', 'ex-chart-markers'], ['d', markerPath(look.shape, x + width / 2, mid, lineHeight / 5)]]);
@@ -361,14 +387,15 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
             ? lyingAxesMarkup(panel, scene.xTicks, i === 0, lineHeight)
             : axesMarkup(panel, scene.xTicks, i === scene.panels.length - 1, lineHeight, scene.xAngle) });
         // Bars first, so that no bar covers a line or a mark of its panel (ADR-0750).
-        const bars = panel.series.filter(p => p.kind === 'amount');
+        const bars = panel.series.filter(isBars);
+        parts.push(...bars.filter(p => p.joins.length > 0).map(p => ({ key: `joins:${p.id}`, markup: joinsMarkup(p, scene.down) })));
         const drawn = (piece: SeriesPiece): DrawingPart =>
             ({ key: `${panel.volumeOf === null ? 'series:' : 'volume:'}${piece.id}`, markup: seriesMarkup(piece, panel.plot, lineHeight, scene.down) });
         parts.push(...bars.map(drawn));
         if (panel.totals.length > 0) {
             parts.push({ key: `totals:${panel.name}`, markup: totalsMarkup(panel.totals, scene.down) });
         }
-        parts.push(...panel.series.filter(p => p.kind !== 'amount').map(drawn));
+        parts.push(...panel.series.filter(p => !isBars(p)).map(drawn));
         parts.push({ key: `legend:${panel.name}`, markup: legendMarkup(panel.legend, lineHeight) });
     });
     for (const key of scene.colourKeys) {
@@ -421,6 +448,11 @@ export interface TooltipPlace {
     readonly above: boolean;
 }
 
+/** The style that stands a tooltip at `left`, or ends it there where it opens to the left. Held by its right edge there, it
+ * is as wide as its words ask and the room to the left allows; held by its left edge and moved, it had only the room to
+ * the right, a sliver at the chart's end (ADR-0270). */
+export const tooltipAt = (left: number, flip: boolean): string => (flip ? `right:calc(100% - ${n(left)}px)` : `left:${n(left)}px`);
+
 /** The tooltip (ADR-0270): the position, then a line per series, then "and M more series", as HTML. */
 export function tooltipMarkup(reading: ChartReading | null, place: TooltipPlace, lineHeight: number, more: (count: number) => string): string {
     if (reading === null) {
@@ -446,12 +478,12 @@ export function tooltipMarkup(reading: ChartReading | null, place: TooltipPlace,
         out += element('div', [['class', 'ex-chart-tooltip-line ex-chart-tooltip-total']],
             element('span', [['class', 'ex-chart-swatch'], ['style', `width:${n(lh * 1.5)}px`]])
             + element('span', [['class', 'ex-chart-tooltip-name']], escapeText(total.name))
-            // oxlint-disable-next-line ex-grid/no-stand-in-default -- ADR-0750: a stack that lacks a value has no total and shows a dash, its note naming the series
+            // oxlint-disable-next-line ex-grid/no-stand-in-default -- ADR-0750, ADR-0751: a stack or a walk that lacks a value has no total and shows a dash, its note naming what is missing
             + element('span', [['class', 'ex-chart-tooltip-value']], escapeText(total.value ?? '–'))
             + (total.note === null ? '' : element('span', [['class', 'ex-chart-tooltip-note']], escapeText(total.note))));
     }
     return element('div', [
-        ['class', `ex-chart-tooltip${place.flip ? ' ex-chart-tooltip-flip' : ''}${place.above ? ' ex-chart-tooltip-above' : ''}`],
-        ['style', `left:${n(place.left)}px;top:${n(place.top)}px;line-height:${n(lh)}px`],
+        ['class', `ex-chart-tooltip${place.above ? ' ex-chart-tooltip-above' : ''}`],
+        ['style', `${tooltipAt(place.left, place.flip)};top:${n(place.top)}px;line-height:${n(lh)}px`],
     ], out);
 }

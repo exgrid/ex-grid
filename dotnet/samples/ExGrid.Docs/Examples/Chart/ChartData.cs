@@ -103,6 +103,31 @@ public static class ChartData
         Amounts("notional", "Notional", [1840m, 960m, 420m, 610m, 300m, 220m]) with { Panel = "Notional", FormatCode = "#,##0" },
     ];
 
+    /// <summary>From one day's value of a book to the next, the steps' names.</summary>
+    public static readonly string[] ExplainSteps = ["Yesterday", "Trades", "Delta", "Gamma", "Vega", "Theta", "Today"];
+
+    /// <summary>What moved the book's value, in USD millions, between two values handed in: the steps leave 1.5 unexplained.</summary>
+    public static ChartSeries NpvExplain() =>
+        ChartSeries.Of("npv", "NPV", SeriesKind.Change,
+        [
+            new(0, 100.0m) { Part = WalkPart.Total },
+            new(1, 9.5m), new(2, 14.2m), new(3, 3.1m), new(4, -8.4m), new(5, -5.2m),
+            new(6, 114.7m) { Part = WalkPart.Total },
+        ])
+        with { FormatCode = "#,##0.0" };
+
+    /// <summary>The desks, and after them the firm they make up.</summary>
+    public static readonly string[] DesksAndFirm = [.. Desks, "Firm"];
+
+    /// <summary>Each desk's P&amp;L as its step to the firm's, which the chart adds up.</summary>
+    public static ChartSeries DesksToFirm() =>
+        ChartSeries.Of("pnl", "P&L", SeriesKind.Change,
+        [
+            new(0, 18.4m), new(1, 9.2m), new(2, -6.3m), new(3, 12.7m), new(4, 4.1m), new(5, -2.5m),
+            new(6, null) { Part = WalkPart.Sum },
+        ])
+        with { FormatCode = "#,##0.0" };
+
     /// <summary>Twelve counterparties, the greatest exposure first.</summary>
     public static readonly string[] Counterparties =
     [

@@ -33,7 +33,7 @@
     --_ex-chart-band: var(--ex-chart-band, color-mix(in srgb, var(--_ex-chart-colour-0) 15%, transparent));
     --_ex-chart-extrapolated: var(--ex-chart-extrapolated, color-mix(in srgb, var(--_ex-chart-text) 6%, transparent));
     --_ex-chart-error: var(--ex-chart-error, var(--ex-state-error-color, #b3261e));
-    /* A candle's rise and fall colours (ADR-0300): by default the series' own, so shape alone tells
+    /* A candle's and a Change's rise and fall colours (ADR-0300, ADR-0751): by default the series' own, so shape alone tells
        them apart; a Consumer or the Wrapper sets Japan's, the West's or China's. */
     --_ex-chart-rise: var(--ex-chart-rise, currentColor);
     --_ex-chart-fall: var(--ex-chart-fall, currentColor);
@@ -143,6 +143,11 @@
 .ex-chart-line-1 .ex-chart-bars { stroke-dasharray: var(--_ex-chart-dash-1); }
 .ex-chart-line-2 .ex-chart-bars { stroke-dasharray: var(--_ex-chart-dash-2); }
 .ex-chart-line-3 .ex-chart-bars { stroke-dasharray: var(--_ex-chart-dash-3); }
+/* A Change's bars (ADR-0751): a rise hollow, a fall half filled, both in a candle's colours, and a total solid, so that
+   the three differ without colour; a thin line joins each to the next. */
+.ex-chart-bars-rise { fill: var(--_ex-chart-background); stroke: var(--_ex-chart-rise); stroke-width: 1.25; }
+.ex-chart-bars-fall { fill: color-mix(in srgb, var(--_ex-chart-fall) 50%, var(--_ex-chart-background)); stroke: var(--_ex-chart-fall); stroke-width: 1.25; }
+.ex-chart-joins { fill: none; stroke: currentColor; stroke-width: 1; }
 /* A stack's total where its bars do not end at it: the text's colour, in a halo of the background's. */
 .ex-chart-total { fill: none; stroke: var(--_ex-chart-text); stroke-width: 2; }
 .ex-chart-total-halo { stroke: var(--_ex-chart-background); stroke-width: 5; }
@@ -180,10 +185,8 @@
     border-radius: 3px;
     box-shadow: 0 1px 4px color-mix(in srgb, var(--_ex-chart-text) 18%, transparent);
 }
-.ex-chart-tooltip-flip { transform: translateX(-100%); }
 /* Where the bars lie, the tooltip may open above its row (ADR-0753). */
 .ex-chart-tooltip-above { transform: translateY(-100%); }
-.ex-chart-tooltip-flip.ex-chart-tooltip-above { transform: translate(-100%, -100%); }
 .ex-chart-tooltip-position { font-weight: 600; }
 .ex-chart-tooltip-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.4em; max-width: 30em; }
 .ex-chart-swatch { flex: none; overflow: visible; }

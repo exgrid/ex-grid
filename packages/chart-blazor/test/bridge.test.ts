@@ -23,7 +23,7 @@ class FakeDotNet implements DotNetHandle {
 function series(overrides: Partial<WireSeries> = {}): WireSeries {
     return {
         id: 'bonds', name: 'Bonds', kind: 'observation', step: 'following', axis: 'left', panel: '', stack: null, formatCode: null, formatScript: null, keys: null, fromZero: null, interpolated: false,
-        segments: [], sampler: null, x: [0, 10, 5], y: [0, 10, 2], names: ['A', 'B', 'C'], rows: ['a', 7, true], colourBy: null, sizeBy: null, details: [],
+        segments: [], sampler: null, x: [0, 10, 5], y: [0, 10, 2], names: ['A', 'B', 'C'], rows: ['a', 7, true], parts: null, colourBy: null, sizeBy: null, details: [],
         edges: [], bars: null, mergeTo: null, interval: null, xInterval: null, thinned: [], texts: null,
         ...overrides,
     };
@@ -84,6 +84,13 @@ describe('a definition .NET wrote', () => {
         const wire = definition(series({ kind: 'amount', names: null, rows: null }));
         expect(readDefinition({ ...wire, axis: { ...wire.axis, down: true } }).axis.down).toBe(true);
         expect(readDefinition(wire).axis.down).not.toBe(true);
+    });
+
+    it('ADR-0751: a Change crosses with what each of its points is, and a series of changes alone with no such column', () => {
+        const npv = series({ kind: 'change', x: [0, 1, 2], y: [100, 5, null], names: null, rows: null, parts: ['total', 'change', 'sum'] });
+        expect(readDefinition(definition(npv)).series[0]?.points.map(p => p.part)).toEqual(['total', 'change', 'sum']);
+        expect(readDefinition(definition()).series[0]?.points[0]).not.toHaveProperty('part');
+        expect(() => readDefinition(definition({ ...npv, parts: ['total'] }))).toThrow('columns of different lengths');
     });
 
     it('ADR-0420: an axis\' and a series\' format codes cross as themselves, for the Script Core\'s reader to write by', () => {

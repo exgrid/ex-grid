@@ -6,12 +6,13 @@ import { stackAt, stacksOf } from './bars';
 import type { ChartDefinition } from './definition';
 import { resolveMetrics, type ChartMetrics } from './metrics';
 import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, SeriesInterval, SeriesKind, SeriesLook, StepSide } from './model';
-import { defined, elementAt } from './must';
+import { defined, elementAt, unreachable } from './must';
 import { firstBy } from './numbers';
 import { candlesOf, hasOpen, percentChange, periodStart, wholeBar } from './price-ranges';
 import { yOf, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
 import { segmentAt } from './series-drawing';
 import { invariantText, toNumber, writeObject, writePosition, writeValue, yearsBetween } from './values';
+import { lacking, walkOf, type WalkStep } from './walks';
 
 /** One series' line in the tooltip (ADR-0270). */
 export interface ReadingLine {
@@ -31,13 +32,13 @@ export interface ReadingLine {
     readonly y: number | null;
 }
 
-/** What a Stack adds up to at the position, under the tooltip's lines (ADR-0750). */
+/** What a Stack adds up to at the position, or where a walk stands after it, under the tooltip's lines (ADR-0750, ADR-0751). */
 export interface ReadingTotal {
-    /** What it is: the Stack's name, and that it is the total. */
+    /** What it is: the Stack's name and that it is the total, or the Change's name and that it is what it comes to so far. */
     readonly name: string;
-    /** The total, written as the Stack's first series writes its values; `null` where a series has no value. */
+    /** The total, written as the Stack's first series writes its values, or the Change as its own; `null` where a value is missing. */
     readonly value: string | null;
-    /** How many of the Stack's series it adds up where some are hidden, or which of them has no value. */
+    /** How many of the Stack's series it adds up where some are hidden, or which of them, or which change, has no value. */
     readonly note: string | null;
 }
 
@@ -49,7 +50,7 @@ export interface ChartReading {
     readonly lines: readonly ReadingLine[];
     /** How many series are not listed, which the tooltip says as "and M more series"; never a silent cut. */
     readonly more: number;
-    /** The totals of the panel's Stacks at the position (ADR-0750). */
+    /** The totals of the panel's Stacks at the position (ADR-0750), and where its walks stand after a change there (ADR-0751). */
     readonly totals: readonly ReadingTotal[];
 }
 
@@ -71,7 +72,8 @@ export function readingAt(definition: ChartDefinition, scene: ChartScene, metric
         return s.kind === 'priceRange' ? candle(s, piece, p, scene, axis, position) : line(s, piece, p, axis, position);
     });
 
-    const totals = p.volumeOf === null ? totalsAt(definition, p, p.series.map(piece => defined(byId.get(piece.id), `the series '${piece.id}'`)), position) : [];
+    const visible = p.series.map(piece => defined(byId.get(piece.id), `the series '${piece.id}'`));
+    const totals = p.volumeOf === null ? [...totalsAt(definition, p, visible, position), ...visible.flatMap(s => standsAt(s, axis, position))] : [];
 
     // A header line, the lines, the "more" line and the totals, all inside the plot's height.
     const room = Math.max(1, Math.floor(p.plot.height / resolveMetrics(metrics).lineHeight) - 2 - totals.length);
@@ -167,6 +169,39 @@ function totalsAt(definition: ChartDefinition, panel: PanelScene, visible: reado
     });
 }
 
+// Where a Change's walk stands after the change at `x` (ADR-0751); at a total its own line says it.
+function standsAt(s: ChartSeries, axis: ChartAxis, x: number): ReadingTotal[] {
+    const step = stepAt(s, x);
+    if (step === undefined || step.part !== 'change') {
+        return [];
+    }
+    return [Object.freeze({
+        name: `${s.name} so far`,
+        value: step.stands === null ? null : writeValue(s, step.stands),
+        note: step.stands === null ? lacking(axis, step.missing) : null,
+    })];
+}
+
+function stepAt(s: ChartSeries, x: number): WalkStep | undefined {
+    return s.kind === 'change' ? walkOf(s).find(step => step.x === x) : undefined;
+}
+
+// What a step of a walk is, beside its value (ADR-0751): that it is a total, whose sum it is, and where the changes do
+// not come to it.
+function stepNote(s: ChartSeries, axis: ChartAxis, step: WalkStep): string | null {
+    switch (step.part) {
+        case 'change':
+            return step.value === null ? 'missing' : null;
+        case 'total':
+            return step.value === null ? 'total, missing'
+                : join('total', step.otherwise === null ? null : `the changes bring it to ${writeValue(s, step.otherwise)}`);
+        case 'sum':
+            return join('added up by the chart', step.value === null ? lacking(axis, step.missing) : null);
+        default:
+            return unreachable(step.part);
+    }
+}
+
 function seriesOf(definition: ChartDefinition, id: string): ChartSeries {
     const s = definition.series.find(x => x.id === id);
     if (s === undefined) {
@@ -231,6 +266,14 @@ function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: Chart
         }
         const bar = piece.bars.find(b => b.from <= x && x <= b.to);
         return own.y === null ? make(null, 'missing', null) : make(writeValue(s, own.y), null, bar === undefined ? null : bar.endY);
+    }
+    if (s.kind === 'change') {
+        const step = stepAt(s, x);
+        if (step === undefined) {
+            return make(null, 'no change here', null);
+        }
+        const bar = piece.bars.find(b => b.from === x);
+        return make(step.value === null ? null : writeValue(s, step.value), stepNote(s, axis, step), bar === undefined ? null : bar.endY);
     }
     if (s.kind === 'level') {
         const point = points.find(q => q.x === x);
