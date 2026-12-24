@@ -9,7 +9,7 @@
 // same, so a new instance repaints its own row, and its neighbours only where a line they share has moved.
 
 import type { CellAppearance, CellBorder, EdgeBorderOf } from '../cells/cell-appearance';
-import { checkBar, checkIcon, drawingKey, type CellBar, type CellIcon } from '../cells/cell-drawing';
+import { checkBar, checkIcon, checkMark, drawingKey, type CellBar, type CellIcon, type CellMark } from '../cells/cell-drawing';
 import { itemAt } from '../must';
 import type { ColumnRange } from '../columns/column-geometry';
 import { AppearanceStyles, lineShare, noShare, reachesPast, type Share } from './appearance-styles';
@@ -17,10 +17,11 @@ import { AppearanceStyles, lineShare, noShare, reachesPast, type Share } from '.
 const none: CellAppearance = Object.freeze({});
 const noLine: CellBorder = Object.freeze({ style: 'none' });
 
-/** What a cell has drawn beside its text (ADR-0771), and the text that is the same for two cells drawn alike. */
+/** What a cell has drawn beside its text (ADR-0771, ADR-0775), and the text that is the same for two cells drawn alike. */
 export interface CellDrawing {
     readonly bar: CellBar | undefined;
     readonly icon: CellIcon | undefined;
+    readonly mark: CellMark | undefined;
     readonly key: string;
 }
 
@@ -54,7 +55,7 @@ export class RowAppearance {
         return slot >= 0 && this.#bold[slot] === true;
     }
 
-    /** The cell's bar and icon (ADR-0771), or undefined for neither. */
+    /** The cell's bar, icon (ADR-0771) and mark (ADR-0775), or undefined for none of them. */
     drawingOf(column: number): CellDrawing | undefined {
         const slot = this.#slot(column);
         return slot < 0 ? undefined : this.#drawings[slot];
@@ -203,9 +204,9 @@ export class RowAppearances<Row> {
             const name = this.styles.classFor(cell, top, share(rightLine), share(bottomLine), leftShare, rightCover, bottomCover);
             classes.push(name);
             bold.push(cell.bold === true);
-            const { bar, icon } = cell;
-            const key = drawingKey(bar, icon);
-            drawings.push(key === undefined ? undefined : Object.freeze({ bar, icon, key }));
+            const { bar, icon, mark } = cell;
+            const key = drawingKey(bar, icon, mark);
+            drawings.push(key === undefined ? undefined : Object.freeze({ bar, icon, mark, key }));
             any ||= name !== undefined || cell.bold === true || key !== undefined;
         }
         return any ? new RowAppearance(this.#pinned, scrollStart, classes, bold, drawings) : undefined;
@@ -278,6 +279,7 @@ export function checkedAppearance(appearance: CellAppearance): CellAppearance {
     }
     if (appearance.bar !== undefined) checkBar(appearance.bar);
     if (appearance.icon !== undefined) checkIcon(appearance.icon);
+    if (appearance.mark !== undefined) checkMark(appearance.mark);
     return appearance;
 }
 

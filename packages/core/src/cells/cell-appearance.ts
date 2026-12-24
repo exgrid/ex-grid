@@ -3,7 +3,7 @@
 // breach is the user's choice and reads as chosen, so it is the one kind of colour that reaches the paint
 // from the Consumer, and it reaches it only as the six hex digits of a class the core generates.
 
-import type { CellBar, CellIcon } from './cell-drawing';
+import type { CellBar, CellIcon, CellMark } from './cell-drawing';
 
 /** Excel's thirteen line styles for a Border (ADR-0071), and `none`, named as `@ex-grid/sheet-engine` names
  * them. Each is drawn at the eleventh Windows run's geometry: centred on the gridline, in device pixels. */
@@ -19,8 +19,8 @@ export interface CellBorder {
 }
 
 /**
- * A cell's appearance (ADR-0050, item 15): its Font, its Fill, the Border on each side, and a Cell Bar and a Cell
- * Icon (ADR-0771). A part not given paints as a grid without the declaration does. A Fill may be split diagonally
+ * A cell's appearance (ADR-0050, item 15): its Font, its Fill, the Border on each side, a Cell Bar and a Cell
+ * Icon (ADR-0771), and a Cell Mark (ADR-0775). A part not given paints as a grid without the declaration does. A Fill may be split diagonally
  * between two colours (ADR-0490).
  *
  * Each part is painted as Excel paints it (ADR-0071). The Font gives way on a Stale or Error cell, whose
@@ -60,6 +60,8 @@ export interface CellAppearance {
     readonly bar?: CellBar;
     /** A small drawing at the text's left, which takes room from the text (ADR-0771); none unless given. */
     readonly icon?: CellIcon;
+    /** A small triangle in the top-right corner, which takes no room (ADR-0775); none unless given. */
+    readonly mark?: CellMark;
 }
 
 /** Which line is drawn on an edge whose two cells record different lines (ADR-0050, item 15): asked with the

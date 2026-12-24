@@ -97,6 +97,7 @@ internal sealed record RowPaint<TRow>(
         WriteBorder(json, "left", appearance.Left);
         WriteBar(json, appearance.Bar);
         WriteIcon(json, appearance.Icon);
+        WriteMark(json, appearance.Mark);
         json.WriteEndObject();
     }
 
@@ -143,6 +144,16 @@ internal sealed record RowPaint<TRow>(
             json.WriteEndObject();
         }
         json.WriteEndArray();
+        json.WriteEndObject();
+    }
+
+    private static void WriteMark(Utf8JsonWriter json, CellMark? mark)
+    {
+        if (mark is null)
+            return;
+        json.WriteStartObject("mark");
+        json.WriteNumber("colour", mark.Colour.Rgb);
+        json.WriteString("label", mark.Label);
         json.WriteEndObject();
     }
 

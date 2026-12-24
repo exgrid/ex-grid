@@ -129,7 +129,7 @@ import { handle as paintedHandle, handleCell, handleCentrePx, type ReadableEdge 
 import { SummaryMenu, toggledFigures } from './summary-menu';
 import { rowsMovedUnder, selectsTwoCells, summaryFiguresShown, SummaryBox, SummaryQuestions, type SelectionSummary, type SummaryAnswerer } from './selection-summary';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
-import { barElements, iconElement } from './cell-drawing';
+import { barElements, iconElement, markElement } from './cell-drawing';
 import { CellPaint, type CellPaintOptions, type GridCellButton } from './cell-paint';
 import { GroupPanel, groupPanelDeclarations, groupedWith, type GroupPanelDeclarations, type GroupPanelOptions } from './group-panel';
 import { FormulaBar, formulaBarDeclarations, type FormulaBarDeclarations, type FormulaBarHooks, type FormulaBarOptions } from './formula-bar';
@@ -4865,7 +4865,7 @@ export class GridView<Row> {
         // F2 and a character the key table does not name open the Cell Editor on a cell that edits (ADR-0010):
         // the character typed onto it is not lost, since the editor opens holding it; Caret keeps the cell's
         // text. Shift+Space and Ctrl+Space are the key table's, and select.
-        const typed = action.kind === 'none' && opensAnEdit(event.key, event.ctrlKey, event.altKey, event.metaKey);
+        const typed = action.kind === 'none' && opensAnEdit(event.key, event.ctrlKey, event.altKey, event.metaKey, event.shiftKey);
         if (this.#canEdit && typed) {
             const caret = event.key === 'F2';
             if (this.#tryOpenEdit(caret ? 'caret' : 'overwrite', caret ? undefined : event.key)) {
@@ -15732,8 +15732,9 @@ export class GridView<Row> {
     }
 
     // A cell's bar and icon (ADR-0771): the bar beneath the text, the icon at its left, or where the text would stand when
-    // none is painted. A cell with an icon is named by its value and the icon's words, since a reader is told no drawing.
-    #draw(cell: HTMLElement, { bar, icon }: CellDrawing, text: string, shown: string): void {
+    // none is painted; and its mark, in the corner beneath the text (ADR-0775). A cell with an icon or a mark is named by its
+    // value and their words, since a reader is told no drawing.
+    #draw(cell: HTMLElement, { bar, icon, mark }: CellDrawing, text: string, shown: string): void {
         const document = this.#root.ownerDocument;
         if (bar !== undefined) {
             cell.classList.add('ex-cell-bar-cell');
@@ -15741,8 +15742,14 @@ export class GridView<Row> {
         }
         if (icon !== undefined) {
             cell.classList.add(shown === '' ? 'ex-cell-icon-alone' : 'ex-cell-icon-cell');
-            cell.setAttribute('aria-label', text === '' ? icon.label : `${text}, ${icon.label}`);
             cell.append(iconElement(document, icon));
+        }
+        if (mark !== undefined) {
+            cell.classList.add('ex-cell-mark-cell');
+            cell.append(markElement(document, mark));
+        }
+        if (icon !== undefined || mark !== undefined) {
+            cell.setAttribute('aria-label', [text, icon?.label, mark?.label].filter(word => word !== undefined && word !== '').join(', '));
         }
     }
 

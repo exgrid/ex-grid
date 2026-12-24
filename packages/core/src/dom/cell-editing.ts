@@ -20,10 +20,11 @@ const waitingStyle = 'left: 0px; top: 0px; width: 0px; height: 0px';
 /**
  * Whether a key pressed with no edit open would open one (ADR-0010): F2, or a character typed. Not a chord,
  * except AltGr, which reports Control and Alt together and is how several layouts type @ { [ €: either
- * modifier alone is a shortcut and stays the browser's. Meta is never typing.
+ * modifier alone is a shortcut and stays the browser's. Meta is never typing. Shift+F2 opens a cell's Note in Excel, so it is a
+ * key a Consumer may declare and opens no edit (ADR-0776 section 4).
  */
-export function opensAnEdit(key: string, ctrl: boolean, alt: boolean, meta: boolean): boolean {
-    return !meta && ctrl === alt && ((key === 'F2' && !ctrl) || key.length === 1);
+export function opensAnEdit(key: string, ctrl: boolean, alt: boolean, meta: boolean, shift: boolean): boolean {
+    return !meta && ctrl === alt && ((key === 'F2' && !ctrl && !shift) || key.length === 1);
 }
 
 /** The cell's box in the layer its column belongs to: the pinned one over a Pinned Column, the scrollable one

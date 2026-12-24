@@ -411,6 +411,20 @@
 .ex-cell-icon-alone { text-align: left; }
 /* On the text's line, its middle where the text's middle is, and no taller to the line than nothing. */
 .ex-cell-icon-alone > .ex-cell-icon { position: relative; top: calc(var(--ex-cell-icon-size, 16px) / 2 - 0.5ex); margin-top: calc(-1 * var(--ex-cell-icon-size, 16px)); }
+/* A Cell Mark (ADR-0775): a triangle in the cell's top-right corner, half its text's size, over what the
+   bar lies over and the bar itself, beneath the text, and inside the lines at the cell's edges. */
+:where(.ex-cell.ex-cell-mark-cell) { position: relative; isolation: isolate; }
+.ex-cell-mark {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    right: var(--ex-rule-dp, 1px);
+    width: 0.5em;
+    height: 0.5em;
+    background: var(--ex-cell-mark-color);
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+    pointer-events: none;
+}
 .ex-cell-button {
     position: absolute;
     top: 50%;
@@ -1903,6 +1917,8 @@
        legible; its axis is a border, which forced colours keep (ADR-0771). An icon keeps its colours. */
     .ex-cell-bar, .ex-cell-bar[data-ex-fade] { background: none; border-color: CanvasText; }
     .ex-cell-icon { forced-color-adjust: none; }
+    /* A Cell Mark is one shape of one colour, so it takes the reader's (ADR-0775). */
+    .ex-cell-mark { forced-color-adjust: none; background: CanvasText; }
     /* A header's marks keep their pictures too, in the header's text colour: the funnel of a
        filtered column under either display (ADR-0501), and a compact header's arrows (ADR-0500). */
     .ex-header-cell[data-ex-filtered] > :is(.ex-menu-button, .ex-header-state)::after,

@@ -1,7 +1,7 @@
-// The elements of a Cell Bar and a Cell Icon (ADR-0771): out of flow in the cell, told to no reader (the cell's name says
-// what the icon does), with no listener. Colours and shares are the Consumer's data, written through the CSSOM (ADR-0590).
+// The elements of a Cell Bar and a Cell Icon (ADR-0771) and of a Cell Mark (ADR-0775): out of flow in the cell, told to no
+// reader (the cell's name says what the icon and the mark do), with no listener. Colours and shares are the Consumer's data, written through the CSSOM (ADR-0590).
 
-import type { CellBar, CellIcon } from '../cells/cell-drawing';
+import type { CellBar, CellIcon, CellMark } from '../cells/cell-drawing';
 import { writeStyle } from './own-styles';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
@@ -46,4 +46,13 @@ export function iconElement(document: Document, icon: CellIcon): SVGSVGElement {
         svg.append(path);
     }
     return svg;
+}
+
+/** The triangle of `mark`. */
+export function markElement(document: Document, mark: CellMark): HTMLElement {
+    const corner = document.createElement('span');
+    corner.className = 'ex-cell-mark';
+    corner.setAttribute('aria-hidden', 'true');
+    writeStyle(corner, `--ex-cell-mark-color: ${hex(mark.colour)}`);
+    return corner;
 }

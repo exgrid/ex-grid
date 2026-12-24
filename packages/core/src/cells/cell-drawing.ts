@@ -1,5 +1,5 @@
-// What a Consumer has drawn in a cell beside its text (ADR-0771): a Cell Bar behind it and a Cell Icon at its left.
-// Data, as a Fill is: the grid draws both and knows what neither means.
+// What a Consumer has drawn in a cell beside its text: a Cell Bar behind it and a Cell Icon at its left (ADR-0771), and a Cell
+// Mark in its corner (ADR-0775). Data, as a Fill is: the grid draws each and knows what none means.
 
 /** The dashed line a Cell Bar grows from (ADR-0771), from the top of the cell to its bottom. */
 export interface CellBarAxis {
@@ -51,6 +51,18 @@ export interface CellIcon {
     readonly paths: readonly CellIconPath[];
 }
 
+/**
+ * A Cell Mark (`CONTEXT.md`; ADR-0775): a small triangle in the top-right corner of one cell, which says that there is more to
+ * be known about the cell than it shows. It takes no room from the text. What it is about is not the grid's: `cellMessage`
+ * answers a sentence for it, as for any cell.
+ */
+export interface CellMark {
+    /** Its colour as `0xRRGGBB`. */
+    readonly colour: number;
+    /** What it says, in the Consumer's words: a reader is told it after the cell's value. Never empty. */
+    readonly label: string;
+}
+
 const isRgb = (value: unknown): boolean => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xffffff;
 
 const isShare = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1;
@@ -86,11 +98,21 @@ export function checkIcon(icon: CellIcon): void {
     }
 }
 
-/** What a bar and an icon paint, as one text: two cells of the same key paint the same. */
-export function drawingKey(bar: CellBar | undefined, icon: CellIcon | undefined): string | undefined {
-    if (bar === undefined && icon === undefined) return undefined;
+/** Refuses a mark an untyped Consumer answered that would be drawn as something else, or told as nothing. */
+export function checkMark(mark: CellMark): void {
+    const given: unknown = mark;
+    if (typeof given !== 'object' || given === null) throw new TypeError('A Cell Mark is { colour, label } (ADR-0775).');
+    const { colour, label }: { readonly colour?: unknown; readonly label?: unknown } = given;
+    if (!isRgb(colour)) throw new RangeError('A Cell Mark\'s colour is an RGB number, 0x000000 to 0xFFFFFF (ADR-0775).');
+    if (typeof label !== 'string' || label.trim() === '') throw new TypeError('A Cell Mark says what it is about in the Consumer\'s words: its label is not empty (ADR-0033, ADR-0775).');
+}
+
+/** What a bar, an icon and a mark paint, as one text: two cells of the same key paint the same. */
+export function drawingKey(bar: CellBar | undefined, icon: CellIcon | undefined, mark: CellMark | undefined): string | undefined {
+    if (bar === undefined && icon === undefined && mark === undefined) return undefined;
     return JSON.stringify([
         bar === undefined ? null : [bar.from, bar.to, bar.colour, bar.fade, bar.borderColour, bar.axis?.at, bar.axis?.colour],
         icon === undefined ? null : [icon.label, icon.paths.map(path => [path.d, path.fill, path.stroke, path.strokeWidth])],
+        mark === undefined ? null : [mark.colour, mark.label],
     ]);
 }

@@ -117,8 +117,8 @@ public class KeyboardCompletenessTests
     }
 
     // Whether ExGrid's core answers `key` itself, as @ex-grid/core's declareKeys refuses a Consumer's declaration of
-    // it (ADR-0050 item 14): its table, the keys it answers outside the table, and typing — a character or F2 with
-    // nothing but Shift, or a character with Control and Alt together, AltGr's (ADR-0010).
+    // it (ADR-0050 item 14): its table, the keys it answers outside the table, and typing — a character with
+    // nothing but Shift, F2 alone, or a character with Control and Alt together, AltGr's (ADR-0010).
     private static bool CoreAnswers(string key)
     {
         Assert.True(KeyboardReference.IsCanonicalForm(key), $"'{key}' is not in the canonical form.");
@@ -127,9 +127,9 @@ public class KeyboardCompletenessTests
         var rest = key;
         var control = Take(ref rest, "Control+");
         var meta = Take(ref rest, "Meta+");
-        Take(ref rest, "Shift+");
+        var shift = Take(ref rest, "Shift+");
         var alt = Take(ref rest, "Alt+");
-        return (!control && !meta && !alt && (rest.Length == 1 || rest == "F2")) || (control && alt && rest.Length == 1);
+        return (!control && !meta && !alt && (rest.Length == 1 || (rest == "F2" && !shift))) || (control && alt && rest.Length == 1);
     }
 
     private static bool Take(ref string rest, string prefix)

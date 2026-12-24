@@ -381,6 +381,10 @@ Excel's formatting keys: Ctrl+B, Ctrl+I, Ctrl+U and Ctrl+2 to Ctrl+5; Ctrl+Shift
 - **The key table keeps its arbitration** ([ADR-0010](./0010-chrome-seams-column-menu-editor-loading.md)).
   A declared key never takes a key the core already answers for itself. A declaration naming one is
   refused by name.
+  *(2026-12-24: Shift+F2 is not among them any more. The core answered it as F2, by not looking at Shift, and
+  Excel's Shift+F2 is another command, the cell's Note. The core leaves it alone, so ExSheet declares it
+  ([ADR-0776](./0776-a-cell-carries-a-note-or-a-comment-thread-and-the-file-keeps-both-as-excel-does.md), section 4);
+  a grid whose Consumer does not declare it opens no Cell Editor on it.)*
 - **A declared key is raised with the Selection as the grid holds it at the key, and the Row
   Sequence Version it is written in.** `SelectionChanged` is raised after the render that shows a
   move, which on a circuit is a round trip later. So a key pressed straight after a move can reach

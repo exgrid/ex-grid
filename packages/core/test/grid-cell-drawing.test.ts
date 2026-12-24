@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-// Layer 2 (ADR-0350 section 13): a Cell Bar and a Cell Icon (ADR-0771). The Consumer says where a bar lies and what an icon
+// Layer 2 (ADR-0350 section 13): a Cell Bar and a Cell Icon (ADR-0771), and a Cell Mark (ADR-0775). The Consumer says where a bar lies and what an icon
 // looks like; the grid draws both, charges the icon's room to the text and tells a reader the icon's words.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CellAppearance } from '../src/cells/cell-appearance';
-import type { CellBar, CellIcon } from '../src/cells/cell-drawing';
+import type { CellBar, CellIcon, CellMark } from '../src/cells/cell-drawing';
 import type { GridColumn } from '../src/dom/grid-column';
 import type { GridOptions } from '../src/dom/grid-view';
 import { GridSource } from '../src/source/grid-source';
@@ -130,5 +130,61 @@ describe('a Cell Icon', () => {
         for (const wrong of [{ ...up, label: ' ' }, { ...up, paths: [] }, { ...up, paths: [{ d: '' }] }, { ...up, paths: [{ d: 'M0 0', fill: -1 }] }]) {
             expect(() => gridOf(onAmount({ icon: wrong }))).toThrow(/ADR-0771/u);
         }
+    });
+});
+
+describe('a Cell Mark', () => {
+    const noted: CellMark = { colour: 0xC00000, label: 'has a note' };
+
+    it('ADR-0775: stands in the corner in its colour, told by the cell\'s name after its value, and leaves the text as it was', async () => {
+        const { root } = gridOf(onAmount({ mark: noted }));
+        await painted();
+        const cell = cellAt(root, 0, 1);
+        const mark = part(cell, 'ex-cell-mark');
+        expect(mark.getAttribute('style')).toContain('--ex-cell-mark-color: #c00000');
+        expect(mark.getAttribute('aria-hidden')).toBe('true');
+        expect(cell.textContent).toBe('5');
+        expect(cell.getAttribute('aria-label')).toBe('5, has a note');
+        expect(cellAt(root, 0, 0).querySelector('.ex-cell-mark')).toBeNull();
+    });
+
+    it('ADR-0775, ADR-0016: takes no room, so a number that fits its cell fits it with a mark', async () => {
+        const narrow = { ...amount, width: 92 };
+        const appearance = (mark: CellAppearance) => (_: Line, column: GridColumn<Line>): CellAppearance => (column === narrow ? mark : {});
+        const plain = gridOf(appearance({}), { columns: [desk, narrow] });
+        const marked = gridOf(appearance({ mark: noted }), { columns: [desk, narrow] });
+        const iconed = gridOf(appearance({ icon: up }), { columns: [desk, narrow] });
+        await painted();
+        expect(cellAt(plain.root, 1, 1).textContent).toBe('1234567');
+        expect(cellAt(marked.root, 1, 1).textContent).toBe('1234567');
+        expect(cellAt(iconed.root, 1, 1).querySelector('.ex-hashes')).not.toBeNull();
+    });
+
+    it('ADR-0775: beside an icon the cell is named by its value, the icon\'s words and then the mark\'s, and with no value by the mark\'s alone', async () => {
+        const { root } = gridOf((_, column) => (column === desk ? { mark: noted } : { icon: up, mark: noted }),
+            { source: GridSource.from([{ id: '1', desk: '', amount: 5 }], { rowKey: line => line.id }) });
+        await painted();
+        expect(cellAt(root, 0, 1).getAttribute('aria-label')).toBe('5, up arrow, has a note');
+        expect(cellAt(root, 0, 0).getAttribute('aria-label')).toBe('has a note');
+    });
+
+    it('ADR-0775, ADR-0003: a row is painted again only where its mark changed', async () => {
+        const marked = (line: Line, column: GridColumn<Line>): CellAppearance => (column === amount && line.desk.endsWith('!') ? { mark: { ...noted } } : {});
+        const [credit, rates]: readonly [Line, Line] = [{ id: '1', desk: 'Credit!', amount: 5 }, { id: '2', desk: 'Rates', amount: 7 }];
+        const { root, view } = mount<Line>({ ...sized, rows: [credit, rates], cellAppearance: marked });
+        await painted();
+        const [first, second] = [cellAt(root, 0, 1), cellAt(root, 1, 1)];
+        view.update({ ...sized, rows: [credit, { ...rates, desk: 'Rates!' }], cellAppearance: marked });
+        await painted();
+        expect(cellAt(root, 0, 1)).toBe(first);
+        expect(cellAt(root, 1, 1)).not.toBe(second);
+        expect(cellAt(root, 1, 1).querySelector('.ex-cell-mark')).not.toBeNull();
+    });
+
+    it('ADR-0775, ADR-0033: a mark with no words or a colour that is no RGB is refused by name', () => {
+        const refused = (mark: unknown) => () => gridOf(onAmount({ mark: mark as CellMark }));
+        expect(refused({ colour: 0xC00000, label: ' ' })).toThrow('its label is not empty');
+        expect(refused({ colour: -1, label: 'x' })).toThrow('A Cell Mark\'s colour is an RGB number');
+        expect(refused('red')).toThrow('A Cell Mark is { colour, label }');
     });
 });

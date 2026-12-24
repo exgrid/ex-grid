@@ -307,10 +307,9 @@
       ]
     },
     {
-      "name": "ADR-0050 item 14 / ADR-0010 / DC-57: declaring \"Shift+F2\", a key the core answers, is refused by name",
+      "name": "ADR-0776 section 4 / ADR-0050 item 14: Shift+F2 opens no edit, so a Consumer may declare it",
       "expect": [
-        {"static": "declare", "args": [["Control+b", "Shift+F2"]], "throws": "argument", "saying": "'Shift+F2' is one the core answers itself: "},
-        {"static": "declare", "args": [["Control+b", "Shift+F2"]], "throws": "argument", "saying": "opens the Cell Editor"}
+        {"static": "declare", "args": [["Shift+F2", "Control+Shift+F2"]], "is": ["Shift+F2", "Control+Shift+F2"]}
       ]
     },
     {

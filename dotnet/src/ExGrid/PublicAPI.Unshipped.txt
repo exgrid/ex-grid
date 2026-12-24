@@ -53,6 +53,8 @@ ExGrid.Cells.CellAppearance.Bar.get -> ExGrid.Cells.CellBar?
 ExGrid.Cells.CellAppearance.Bar.init -> void
 ExGrid.Cells.CellAppearance.Icon.get -> ExGrid.Cells.CellIcon?
 ExGrid.Cells.CellAppearance.Icon.init -> void
+ExGrid.Cells.CellAppearance.Mark.get -> ExGrid.Cells.CellMark?
+ExGrid.Cells.CellAppearance.Mark.init -> void
 ExGrid.Cells.CellBar
 ExGrid.Cells.CellBar.<Clone>$() -> ExGrid.Cells.CellBar!
 ExGrid.Cells.CellBar.Axis.get -> ExGrid.Cells.CellBarAxis?
@@ -93,6 +95,12 @@ ExGrid.Cells.CellIconPath.Stroke.get -> ExGrid.Cells.RgbColour?
 ExGrid.Cells.CellIconPath.Stroke.init -> void
 ExGrid.Cells.CellIconPath.StrokeWidth.get -> double
 ExGrid.Cells.CellIconPath.StrokeWidth.init -> void
+ExGrid.Cells.CellMark
+ExGrid.Cells.CellMark.<Clone>$() -> ExGrid.Cells.CellMark!
+ExGrid.Cells.CellMark.CellMark(string! label, ExGrid.Cells.RgbColour colour) -> void
+ExGrid.Cells.CellMark.Colour.get -> ExGrid.Cells.RgbColour
+ExGrid.Cells.CellMark.Equals(ExGrid.Cells.CellMark? other) -> bool
+ExGrid.Cells.CellMark.Label.get -> string!
 ExGrid.Cells.EditVerdictKind.Discard = 3 -> ExGrid.Cells.EditVerdictKind
 ExGrid.ShapedColumn.Tone.get -> ExGrid.ShapedTone?
 ExGrid.ShapedColumn.Tone.init -> void
@@ -112,6 +120,9 @@ override ExGrid.Cells.CellIcon.ToString() -> string!
 override ExGrid.Cells.CellIconPath.Equals(object? obj) -> bool
 override ExGrid.Cells.CellIconPath.GetHashCode() -> int
 override ExGrid.Cells.CellIconPath.ToString() -> string!
+override ExGrid.Cells.CellMark.Equals(object? obj) -> bool
+override ExGrid.Cells.CellMark.GetHashCode() -> int
+override ExGrid.Cells.CellMark.ToString() -> string!
 static ExGrid.Cells.CellBar.operator !=(ExGrid.Cells.CellBar? left, ExGrid.Cells.CellBar? right) -> bool
 static ExGrid.Cells.CellBar.operator ==(ExGrid.Cells.CellBar? left, ExGrid.Cells.CellBar? right) -> bool
 static ExGrid.Cells.CellBarAxis.operator !=(ExGrid.Cells.CellBarAxis? left, ExGrid.Cells.CellBarAxis? right) -> bool
@@ -120,6 +131,8 @@ static ExGrid.Cells.CellIcon.operator !=(ExGrid.Cells.CellIcon? left, ExGrid.Cel
 static ExGrid.Cells.CellIcon.operator ==(ExGrid.Cells.CellIcon? left, ExGrid.Cells.CellIcon? right) -> bool
 static ExGrid.Cells.CellIconPath.operator !=(ExGrid.Cells.CellIconPath? left, ExGrid.Cells.CellIconPath? right) -> bool
 static ExGrid.Cells.CellIconPath.operator ==(ExGrid.Cells.CellIconPath? left, ExGrid.Cells.CellIconPath? right) -> bool
+static ExGrid.Cells.CellMark.operator !=(ExGrid.Cells.CellMark? left, ExGrid.Cells.CellMark? right) -> bool
+static ExGrid.Cells.CellMark.operator ==(ExGrid.Cells.CellMark? left, ExGrid.Cells.CellMark? right) -> bool
 static ExGrid.Cells.EditVerdict.Discard.get -> ExGrid.Cells.EditVerdict
 static ExGrid.GridViewStateJson.Read<TRow>(string! json, System.Collections.Generic.IEnumerable<ExGrid.GridColumn<TRow>!>! columns) -> ExGrid.GridViewState!
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.Rows.RowToggled<TRow!>!>
