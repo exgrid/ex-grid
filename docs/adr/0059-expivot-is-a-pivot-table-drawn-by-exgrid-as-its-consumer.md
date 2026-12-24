@@ -255,6 +255,7 @@ measurements, and the Japanese words with Q6.
 | **Date parts**: year, quarter and month declared as fields in one line, in calendar order (ADR-0060) | ✓ | | |
 | **The words of Excel's Japanese edition**, chosen by the Consumer (ADR-0060) | ✓ | | |
 | **The report written to `.xlsx`**, as the cells it shows, by a package beside the component *(added 2026-12-16, [ADR-0640](./0640-a-pivot-report-is-written-to-xlsx-as-the-cells-it-shows.md); it was in neither column before)* | ✓ | | |
+| **The report's chart**, a Chart Definition made from the report by a package beside the component *(added 2026-12-24, [ADR-0752](./0752-a-pivot-chart-is-the-chart-of-a-pivot-report-made-from-the-report-itself.md); it was in neither column before)* | ✓ | | |
 | Σ Values at any position but the innermost | | ✓ | its subtotal rules differ, ADR-0060 |
 | Collapsing one column Item | | ✓ | the ± would sit in a header cell, which ExGrid draws |
 | Excel's Group… command: ranges of numbers, and dates grouped from the report | | ✓ | the date parts serve the common case |

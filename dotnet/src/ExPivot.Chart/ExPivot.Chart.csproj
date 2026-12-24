@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- One target per runtime the packages are tested on (ADR-0022). -->
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <Description>The chart of an ExPivot report: the report a Pivot Layout makes of a report source's data as a Chart Definition ExChart draws. The report's rows are its positions and its columns and Value Fields its series, in the report's order, under its filters and in its number formats; subtotals and grand totals are left out. Reads a report once, or follows it as the layout and the data move. No component: the Consumer draws the definition with the ExChart it has. Ships at the same version as ExPivot.Engine and ExChart.Engine, and depends on exactly those versions.</Description>
+    <PackageTags>pivot;pivotchart;pivottable;chart;excel;report</PackageTags>
+    <IsTrimmable>true</IsTrimmable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The one direction there is (ADR-0752 §1): ExPivot.Chart makes a report source's report a Chart Definition. It
+         references no component, and neither package it references knows it exists. -->
+    <ProjectReference Include="..\ExChart.Engine\ExChart.Engine.csproj" />
+    <ProjectReference Include="..\ExPivot.Engine\ExPivot.Engine.csproj" />
+  </ItemGroup>
+
+  <!-- ExPivot.Chart depends on exactly the two engines it was built with, as ExPivot.Xlsx does (ADR-0042); the package
+       check reads it back from the .nuspec. -->
+  <Target Name="DependOnExactlyTheseVersions" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Update="@(_ProjectReferencesWithVersions)" ProjectVersion="[%(ProjectVersion)]" />
+    </ItemGroup>
+  </Target>
+
+</Project>

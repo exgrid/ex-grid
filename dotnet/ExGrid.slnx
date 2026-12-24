@@ -25,6 +25,7 @@
   <Project Path="src/ExSheet.MudBlazor/ExSheet.MudBlazor.csproj" />
   <Project Path="src/ExSheet.Xlsx/ExSheet.Xlsx.csproj" />
   <Project Path="src/ExPivot.Xlsx/ExPivot.Xlsx.csproj" />
+  <Project Path="src/ExPivot.Chart/ExPivot.Chart.csproj" />
   <Project Path="tests/ExGrid.Components/ExGrid.Components.csproj" />
   <Project Path="tests/ExGrid.Data.Arrow.Tests/ExGrid.Data.Arrow.Tests.csproj" />
   <Project Path="tests/ExGrid.Data.Tests/ExGrid.Data.Tests.csproj" />
@@ -47,6 +48,7 @@
   <Project Path="tests/ExSheet.MudBlazor.Tests/ExSheet.MudBlazor.Tests.csproj" />
   <Project Path="tests/ExSheet.Xlsx.Tests/ExSheet.Xlsx.Tests.csproj" />
   <Project Path="tests/ExPivot.Xlsx.Tests/ExPivot.Xlsx.Tests.csproj" />
+  <Project Path="tests/ExPivot.Chart.Tests/ExPivot.Chart.Tests.csproj" />
   <Project Path="tools/culture-table/ExGrid.CultureTable.csproj" />
   <Project Path="tools/pivot-oracle/ExPivot.Oracle.csproj" />
   <Project Path="tools/sheet-oracle/ExSheet.Oracle.csproj" />

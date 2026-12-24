@@ -998,6 +998,22 @@ the file layer refuses by a refusal as an engine case's.
 **`pivotXlsxFormat`.** Each of a case's `formats`, a .NET number format, is answered by the Excel format code that
 shows the same under the case's `locale`, or `null` where Excel has none.
 
+### `pivotChart`
+
+The chart of a Pivot Report (ADR-0752): xUnit runs them against ExPivot.Chart
+(`dotnet/tests/ExPivot.Chart.Tests/Cases/PivotChartCaseTests.cs`) and Vitest against `@ex-grid/pivot-chart`
+(`packages/pivot-chart/test/pivot-chart-cases.test.ts`). ExPivot.Chart writes the answers, with
+`EXGRID_WRITE_PIVOT_CHART_CASES=1`, and each was read before it went in.
+
+A report source over a Pivot Source of the data set, made as a `pivotXlsx` case makes one, is read under the case's
+`layout`, `locale` and `words`, with the `options` it names: `kind`, `stack`, `across`, `down`, `maxLeaves`, and
+`valueFields`, a list by the Value Field's place of what `valueField` answers for it. It is answered by the chart's
+`title`, its `notes`, its `axis` (what stands across and its title, with the `labels` where it stands by name, and `down`
+where it does), and its `series`: each one's `id`, `name`, `kind`, `panel`, colour key, Excel format code, whatever else it
+declares, and its `points`, each `[position, figure, the figure as the chart writes it, the Items of its row, the value
+column it was read from]`, the last two through `cellOf`. A reading refused by name is answered by
+`{"refused": reason, "saying", "source"}`.
+
 ## ExSheet's engine, under `sheet/`
 
 The cases of ExSheet's engine (ADR-0370, section 2), beside `ExcelCases` and `ExcelOracle`, which hold

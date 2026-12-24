@@ -36,6 +36,16 @@ public class ItemTests
         Assert.Equal("5", Cell(report, 0, 0));
     }
 
+    [Fact] // ADR-0752 §6: a key's value is one the same key is read back from, but for the Items that name no value
+    public void ADR0752_A_key_gives_the_value_it_names()
+    {
+        object[] values = ["East", 12.5, -3.0, 1e300, new DateTime(2026, 12, 24, 9, 30, 0).AddTicks(1), true, false];
+
+        Assert.All(values, value => Assert.Equal(value, PivotItemKey.For(value).ToValue()));
+        Assert.Null(PivotItemKey.Blank.ToValue());
+        Assert.Null(PivotItemKey.Error.ToValue());
+    }
+
     [Fact] // ADR-0060: a date is its clock value; DateOnly is midnight of that day
     public void Dates_are_their_clock_value()
     {

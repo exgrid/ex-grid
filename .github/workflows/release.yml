@@ -1,15 +1,15 @@
-# Publishes the family's seventeen packages, at one version, from a v* tag (ADR-0042, ADR-0205):
+# Publishes the family's eighteen packages, at one version, from a v* tag (ADR-0042, ADR-0205):
 # ExGrid, ExGrid.MudBlazor, ExSheet.Engine, ExSheet, ExSheet.MudBlazor, ExSheet.Xlsx, ExGrid.Data,
 # ExGrid.Data.Arrow, ExGrid.Data.Xlsx (ADR-0330), ExPivot.Engine, ExPivot, ExPivot.MudBlazor, ExPivot.Xlsx (ADR-0640),
-# ExChart.Engine, ExChart and ExChart.MudBlazor (ADR-0283), and ExBoard (ADR-0340); and the Starter for Blazor,
+# ExPivot.Chart (ADR-0752), ExChart.Engine, ExChart and ExChart.MudBlazor (ADR-0283), and ExBoard (ADR-0340); and the Starter for Blazor,
 # ExGrid.Templates, which `dotnet new install` takes (ADR-0550).
 # From the same tag, at the same version, it publishes to npm every member of packages/ not marked private,
-# twenty-four of them (ADR-0370 sections 5 and 9), and then the Starter for React, @ex-grid/create (ADR-0550): the
+# twenty-five of them (ADR-0370 sections 5 and 9), and then the Starter for React, @ex-grid/create (ADR-0550): the
 # tarballs ci.yml's script-core job packed and took as a Consumer takes them (tools/npm-package/check.mjs).
 # With them, at the same version, go the two packages that are programs, the MCP server of the documentation
 # (ADR-0540): ExGrid.Mcp to nuget.org and @ex-grid/mcp to npm, the two files ci.yml's mcp job packed, started and
-# compared (tools/mcp-package/check.mjs). They are no product's and are not among the seventeen and the
-# twenty-four; each is pushed after the libraries of its registry.
+# compared (tools/mcp-package/check.mjs). They are no product's and are not among the eighteen and the
+# twenty-five; each is pushed after the libraries of its registry.
 #
 #   git tag v0.1.0-rc.1 <a commit on main or a release/* branch> && git push origin v0.1.0-rc.1
 #
@@ -199,7 +199,7 @@ jobs:
         run: |
           set -euo pipefail
           ls -l nupkg
-          ids="ExGrid ExGrid.MudBlazor ExSheet.Engine ExSheet ExSheet.MudBlazor ExSheet.Xlsx ExGrid.Data ExGrid.Data.Arrow ExGrid.Data.Xlsx ExPivot.Engine ExPivot ExPivot.MudBlazor ExPivot.Xlsx ExChart.Engine ExChart ExChart.MudBlazor ExBoard"
+          ids="ExGrid ExGrid.MudBlazor ExSheet.Engine ExSheet ExSheet.MudBlazor ExSheet.Xlsx ExGrid.Data ExGrid.Data.Arrow ExGrid.Data.Xlsx ExPivot.Engine ExPivot ExPivot.MudBlazor ExPivot.Xlsx ExPivot.Chart ExChart.Engine ExChart ExChart.MudBlazor ExBoard"
           for id in $ids; do
             for ext in nupkg snupkg; do
               [ -f "nupkg/$id.$VERSION.$ext" ] || { echo "::error::nupkg/$id.$VERSION.$ext is missing"; exit 1; }
@@ -207,10 +207,10 @@ jobs:
           done
           # The Starter carries no assembly, so it has no symbol package (ADR-0550).
           [ -f "nupkg/ExGrid.Templates.$VERSION.nupkg" ] || { echo "::error::nupkg/ExGrid.Templates.$VERSION.nupkg is missing"; exit 1; }
-          [ "$(ls nupkg | wc -l)" -eq 35 ] || { echo "::error::the artifact holds more than the thirty-five expected files"; exit 1; }
+          [ "$(ls nupkg | wc -l)" -eq 37 ] || { echo "::error::the artifact holds more than the thirty-seven expected files"; exit 1; }
 
       # The MCP server (ADR-0540): the .nupkg ci.yml's mcp job packed, started and compared with npm's. A tool has
-      # no symbol package. It joins the folder the push below reads, after the check of the seventeen above.
+      # no symbol package. It joins the folder the push below reads, after the check of the eighteen above.
       - uses: actions/download-artifact@v8
         with:
           name: mcp-packages

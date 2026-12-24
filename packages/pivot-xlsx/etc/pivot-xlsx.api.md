@@ -4,14 +4,13 @@
 
 ```ts
 
-import type { HeldNumberConventions } from '@ex-grid/data';
+import { excelFormatCode } from '@ex-grid/pivot-engine';
 import { PivotLayout } from '@ex-grid/pivot-engine';
 import type { PivotReportRefusal } from '@ex-grid/pivot-engine';
 import type { PivotReportSettings } from '@ex-grid/pivot-engine';
 import { PivotReportSource } from '@ex-grid/pivot-engine';
 
-// @public
-export function excelFormatCode(format: string, numbers: HeldNumberConventions): string | undefined;
+export { excelFormatCode }
 
 // @public
 export class PivotXlsxError extends Error {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Packs the family's seventeen packages — ExGrid and ExGrid.MudBlazor; ExSheet.Engine, ExSheet,
+# Packs the family's eighteen packages — ExGrid and ExGrid.MudBlazor; ExSheet.Engine, ExSheet,
 # ExSheet.MudBlazor and ExSheet.Xlsx; ExGrid.Data, ExGrid.Data.Arrow and ExGrid.Data.Xlsx; ExPivot.Engine, ExPivot,
-# ExPivot.MudBlazor and ExPivot.Xlsx (ADR-0640); ExChart.Engine, ExChart and ExChart.MudBlazor (ADR-0283); and ExBoard
+# ExPivot.MudBlazor, ExPivot.Xlsx (ADR-0640) and ExPivot.Chart (ADR-0752); ExChart.Engine, ExChart and ExChart.MudBlazor (ADR-0283); and ExBoard
 # (ADR-0340) — reads back what
 # each declares, and builds and publishes an application that takes them from the packed files
 # alone (ADR-0042; the family ships at one version since its note of 2026-10-03). A Snapshot is written to an Arrow stream and read back through the packed data
@@ -38,7 +38,7 @@ rm -rf "$feed" "$cache" "$out" "$here/bin" "$here/obj" "$here/RoundTrip/bin" "$h
 mkdir -p "$feed"
 
 echo "== pack $version"
-packages="ExGrid ExGrid.MudBlazor ExSheet.Engine ExSheet ExSheet.MudBlazor ExSheet.Xlsx ExGrid.Data ExGrid.Data.Arrow ExGrid.Data.Xlsx ExPivot.Engine ExPivot ExPivot.MudBlazor ExPivot.Xlsx ExChart.Engine ExChart ExChart.MudBlazor ExBoard"
+packages="ExGrid ExGrid.MudBlazor ExSheet.Engine ExSheet ExSheet.MudBlazor ExSheet.Xlsx ExGrid.Data ExGrid.Data.Arrow ExGrid.Data.Xlsx ExPivot.Engine ExPivot ExPivot.MudBlazor ExPivot.Xlsx ExPivot.Chart ExChart.Engine ExChart ExChart.MudBlazor ExBoard"
 for project in $packages; do
   dotnet pack "$root/src/$project" -c Release -o "$feed" -p:Version="$version" --nologo
 done
@@ -152,6 +152,11 @@ sheetxlsxdeps=$(grep -o '<dependency id="[^"]*" version="[^"]*"' <<<"$(group ExS
 pivotxlsxdeps=$(grep -o '<dependency id="[^"]*" version="[^"]*"' <<<"$(group ExPivot.Xlsx)" | sort)
 [ "$pivotxlsxdeps" = "$(printf '%s\n' "<dependency id=\"ExGrid.Data.Xlsx\" version=\"[$version]\"" "<dependency id=\"ExPivot.Engine\" version=\"[$version]\"" | sort)" ] \
   || fail "ExPivot.Xlsx's dependencies are not exactly ExGrid.Data.Xlsx $version and ExPivot.Engine $version: $pivotxlsxdeps"
+# ExPivot's chart package depends on exactly the two engines it was built with, and on nothing else: no
+# component, so the definition is drawn by the ExChart the application has (ADR-0752 §1).
+pivotchartdeps=$(grep -o '<dependency id="[^"]*" version="[^"]*"' <<<"$(group ExPivot.Chart)" | sort)
+[ "$pivotchartdeps" = "$(printf '%s\n' "<dependency id=\"ExChart.Engine\" version=\"[$version]\"" "<dependency id=\"ExPivot.Engine\" version=\"[$version]\"" | sort)" ] \
+  || fail "ExPivot.Chart's dependencies are not exactly ExChart.Engine $version and ExPivot.Engine $version: $pivotchartdeps"
 # ExPivot's engine depends on exactly the ExGrid.Data it was built with, and on nothing else: it
 # aggregates a Snapshot (ADR-0064, PV-1).
 enginedeps=$(grep -o '<dependency id="[^"]*" version="[^"]*"' <<<"$(group ExPivot.Engine)" | sort)
@@ -223,11 +228,11 @@ for id in $starters; do
   if grep -qF '0.0.0-dev' <<<"$manifest"; then fail "$id's template still names 0.0.0-dev"; fi
 done
 
-# The release publishes .feed as it is, so it holds the seventeen packages and their symbol packages, and the
+# The release publishes .feed as it is, so it holds the eighteen packages and their symbol packages, and the
 # Starter, and nothing else (ADR-0042, ADR-0550).
 expected=$( (for id in $packages; do printf '%s\n' "$id.$version.nupkg" "$id.$version.snupkg"; done
              for id in $starters; do printf '%s\n' "$id.$version.nupkg"; done) | sort)
-[ "$(ls "$feed" | sort)" = "$expected" ] || fail "the release feed $feed does not hold exactly the seventeen packages and the Starter: $(ls "$feed" | tr '\n' ' ')"
+[ "$(ls "$feed" | sort)" = "$expected" ] || fail "the release feed $feed does not hold exactly the eighteen packages and the Starter: $(ls "$feed" | tr '\n' ' ')"
 
 echo "== an application that takes them, on each target"
 for tfm in net10.0 net11.0; do

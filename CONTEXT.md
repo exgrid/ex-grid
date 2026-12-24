@@ -1552,6 +1552,13 @@ computed and read-only
 _Avoid_: pivot table (the whole product on screen), result (ExGrid's word for rows after a
 filter), view
 
+**Pivot Chart**:
+The chart of a Pivot Report, made from the report itself: a position for each row with no row under it, a
+series for each column Item and Value Field, totals left out and filters as the table has them. It is a
+Chart Definition, drawn by the chart the Consumer already has; no component is called one
+([ADR-0752](./docs/adr/0752-a-pivot-chart-is-the-chart-of-a-pivot-report-made-from-the-report-itself.md)).
+_Avoid_: PivotChart component, chart view, report chart
+
 **Stale Report**:
 A Pivot Report left on the last version of the data it could be computed from, because the newest
 cannot be shown — the layout would break a cap, or the source failed — and saying so: what

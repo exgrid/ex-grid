@@ -6,7 +6,8 @@
 // culture, and only the decimal separator is the culture's.
 
 import type { SnapshotDecimal } from '@ex-grid/data';
-import type { NumberCulture } from '../culture/culture-data';
+import type { PivotNumber } from '../cube/answer';
+import { cultureOf, type NumberCulture } from '../culture/culture-data';
 import { invariantNumbers } from './invariant';
 import { formatDecimal, formatDouble } from './number-text';
 
@@ -127,4 +128,16 @@ function round(digits: string, exponent: number, keep: number): [string, number]
         kept[i] = String.fromCharCode((kept[i] ?? '0').charCodeAt(0) + 1); // oxlint-disable-line ex-grid/no-stand-in-default -- i lies within kept, checked by the loop above
     }
     return [kept.join(''), exponent];
+}
+
+/**
+ * A figure written in a number format in `locale`, as C#'s `ToString(format, culture)` writes the decimal or the
+ * double it is: a Selection Summary's figure in the Focus value's format, as the report shows that value (ADR-0130).
+ * With no format it is written in General, at most eleven characters besides a minus sign, as a report writes a Value
+ * Field that has none (ADR-0060). A format .NET cannot format a number with throws a `PivotFormatError`.
+ */
+export function formatPivotFigure(value: PivotNumber, format: string | undefined, locale: string): string {
+    const culture = cultureOf(locale).data.number;
+    if (format === undefined) return value.kind === 'exact' ? generalOfDecimal(value.value, culture) : generalOfDouble(value.value, culture);
+    return value.kind === 'exact' ? formatDecimal(value.value, format, culture) : formatDouble(value.value, format, culture);
 }

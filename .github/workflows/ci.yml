@@ -178,7 +178,7 @@ jobs:
           }
           product ExGrid  "+ExGrid;+ExGrid.MudBlazor"
           product ExSheet "+ExSheet;+ExSheet.Engine;+ExSheet.MudBlazor;+ExSheet.Xlsx"
-          product ExPivot "+ExPivot;+ExPivot.Engine;+ExPivot.MudBlazor;+ExPivot.Xlsx"
+          product ExPivot "+ExPivot;+ExPivot.Engine;+ExPivot.MudBlazor;+ExPivot.Xlsx;+ExPivot.Chart"
           product ExChart "+ExChart;+ExChart.Engine;+ExChart.MudBlazor"
           product ExBoard "+ExBoard"
           product Data    "+ExGrid.Data;+ExGrid.Data.Arrow;+ExGrid.Data.Xlsx"
@@ -1058,7 +1058,7 @@ jobs:
         with:
           fallback: ${{ !inputs.version }}
 
-      # Packs the family's seventeen and the Starter for Blazor, reads back what each .nuspec declares, publishes a
+      # Packs the family's eighteen and the Starter for Blazor, reads back what each .nuspec declares, publishes a
       # net10.0 application that restores them from the packed files alone, and opens what the Starter writes in the
       # installed Chrome (ADR-0550).
       - name: Pack, read back, and consume
@@ -1193,7 +1193,7 @@ jobs:
             echo '## Coverage per product'
             echo
             echo 'Line and branch coverage of what ships: the npm packages'"'"' sources under `packages/*/src` (TypeScript), and'
-            echo 'the seventeen NuGet packages'"'"' assemblies (.NET). Each is counted against every test of its platform.'
+            echo 'the eighteen NuGet packages'"'"' assemblies (.NET). Each is counted against every test of its platform.'
             echo
             echo '| Product | TS line | TS branch | .NET line | .NET branch |'
             echo '|---|---|---|---|---|'

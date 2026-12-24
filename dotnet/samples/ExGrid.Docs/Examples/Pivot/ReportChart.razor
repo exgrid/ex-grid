@@ -1,0 +1,77 @@
+@implements IAsyncDisposable
+@using ExChart
+@using ExChart.Components
+@using ExPivot.Chart
+@using ExPivot.Components
+@using ExPivot.Engine
+
+<div class="d-flex gap-4 mb-3 align-center flex-wrap">
+    <label><input type="checkbox" checked="@_stack" @onchange="on => Draw(stack: (bool)on.Value!)" /> On top of one another</label>
+    <label><input type="checkbox" checked="@_down" @onchange="on => Draw(down: (bool)on.Value!)" /> Lying across</label>
+    <span role="status">@_failed</span>
+</div>
+
+@if (_chart is not null)
+{
+    <ExChart Definition="_chart.Definition" Title="@_chart.Title" Width="720" Height="360" OnPointClick="Open" />
+}
+<ExPivot Source="_source" Layout="_layout" LayoutChanged="Show" ViewportHeight="320" />
+
+@code {
+    private readonly PivotSource _source = PivotSource.From(Sales.Sample(), Sales.Fields);
+
+    // One layout for the pivot and the chart: whatever the user changes in the table, the chart shows.
+    private PivotLayout _layout = new()
+    {
+        Filters = [new PivotFieldPlacement("Channel")],
+        Rows = [new PivotFieldPlacement("Region") { Collapsed = true }, new PivotFieldPlacement("Country")],
+        Columns = [new PivotFieldPlacement("Year")],
+        Values = [new PivotValueField("Revenue", PivotAggregation.Sum) { NumberFormat = "#,##0" }],
+    };
+
+    private PivotReportSource? _reports;
+    private PivotChartFollower? _follower;
+    private PivotChart? _chart;
+    private string? _failed;
+    private bool _stack;
+    private bool _down;
+
+    protected override void OnInitialized()
+    {
+        // The chart reads the same data through a report source of its own: one holds the versions its one reader still needs.
+        _reports = PivotReportSource.From(_source);
+        // Told each chart, and why one was not made; the last chart still stands then. Every layout is given in turn, and
+        // only the newest one's chart is ever told.
+        _follower = new(_reports,
+            chart => { (_chart, _failed) = (chart, null); StateHasChanged(); },
+            failure => { _failed = failure.Message; StateHasChanged(); });
+        Show(_layout);
+    }
+
+    private void Show(PivotLayout layout)
+    {
+        _layout = layout;
+        _follower?.Follow(layout, new() { Stack = _stack, Down = _down });
+    }
+
+    private void Draw(bool? stack = null, bool? down = null)
+    {
+        (_stack, _down) = (stack ?? _stack, down ?? _down);
+        Show(_layout);
+    }
+
+    // The bar leads to the row it was read from: a closed Region opens in the table and in the chart, a Country's bar closes
+    // its Region again.
+    private void Open(ChartPointClick click)
+    {
+        if (_chart?.CellOf(click.SeriesId, click.Position)?.Row.RowPath is [var outermost, ..] path)
+            Show(PivotLayoutEdits.SetCollapsed(_layout, outermost.Field, outermost.Item, collapsed: path.Count > 1));
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _follower?.Dispose();
+        if (_reports is not null)
+            await _reports.DisposeAsync();
+    }
+}

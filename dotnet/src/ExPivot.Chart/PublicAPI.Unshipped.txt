@@ -1,0 +1,106 @@
+#nullable enable
+ExPivot.Chart.PivotChart
+ExPivot.Chart.PivotChart.CellOf(string! seriesId, double position) -> ExPivot.Chart.PivotChartCell?
+ExPivot.Chart.PivotChart.Definition.get -> ExChart.Engine.ChartDefinition!
+ExPivot.Chart.PivotChart.Metadata.get -> ExPivot.Engine.PivotReportMetadata!
+ExPivot.Chart.PivotChart.Title.get -> string!
+ExPivot.Chart.PivotChartAcross
+ExPivot.Chart.PivotChartAcross.Names = 0 -> ExPivot.Chart.PivotChartAcross
+ExPivot.Chart.PivotChartAcross.Values = 1 -> ExPivot.Chart.PivotChartAcross
+ExPivot.Chart.PivotChartCell
+ExPivot.Chart.PivotChartCell.<Clone>$() -> ExPivot.Chart.PivotChartCell!
+ExPivot.Chart.PivotChartCell.Column.get -> ExPivot.Engine.PivotDisplayColumn!
+ExPivot.Chart.PivotChartCell.Column.init -> void
+ExPivot.Chart.PivotChartCell.Deconstruct(out ExPivot.Engine.PivotDisplayRow! Row, out int ValueColumn, out ExPivot.Engine.PivotDisplayColumn! Column, out int ValueField) -> void
+ExPivot.Chart.PivotChartCell.Equals(ExPivot.Chart.PivotChartCell? other) -> bool
+ExPivot.Chart.PivotChartCell.PivotChartCell(ExPivot.Engine.PivotDisplayRow! Row, int ValueColumn, ExPivot.Engine.PivotDisplayColumn! Column, int ValueField) -> void
+ExPivot.Chart.PivotChartCell.Row.get -> ExPivot.Engine.PivotDisplayRow!
+ExPivot.Chart.PivotChartCell.Row.init -> void
+ExPivot.Chart.PivotChartCell.ValueColumn.get -> int
+ExPivot.Chart.PivotChartCell.ValueColumn.init -> void
+ExPivot.Chart.PivotChartCell.ValueField.get -> int
+ExPivot.Chart.PivotChartCell.ValueField.init -> void
+ExPivot.Chart.PivotChartException
+ExPivot.Chart.PivotChartException.PivotChartException(ExPivot.Chart.PivotChartRefusal reason, string! message, ExPivot.Engine.PivotReportRefusal? sourceRefusal = null) -> void
+ExPivot.Chart.PivotChartException.Reason.get -> ExPivot.Chart.PivotChartRefusal
+ExPivot.Chart.PivotChartException.SourceRefusal.get -> ExPivot.Engine.PivotReportRefusal?
+ExPivot.Chart.PivotChartFollower
+ExPivot.Chart.PivotChartFollower.Dispose() -> void
+ExPivot.Chart.PivotChartFollower.Follow(ExPivot.Engine.PivotLayout! layout, ExPivot.Chart.PivotChartOptions? options = null) -> void
+ExPivot.Chart.PivotChartFollower.PivotChartFollower(ExPivot.Engine.PivotReportSource! source, System.Action<ExPivot.Chart.PivotChart!>! onChart, System.Action<System.Exception!>! onFailed) -> void
+ExPivot.Chart.PivotChartKind
+ExPivot.Chart.PivotChartKind.Amount = 0 -> ExPivot.Chart.PivotChartKind
+ExPivot.Chart.PivotChartKind.Level = 1 -> ExPivot.Chart.PivotChartKind
+ExPivot.Chart.PivotChartOptions
+ExPivot.Chart.PivotChartOptions.<Clone>$() -> ExPivot.Chart.PivotChartOptions!
+ExPivot.Chart.PivotChartOptions.Across.get -> ExPivot.Chart.PivotChartAcross
+ExPivot.Chart.PivotChartOptions.Across.init -> void
+ExPivot.Chart.PivotChartOptions.Down.get -> bool
+ExPivot.Chart.PivotChartOptions.Down.init -> void
+ExPivot.Chart.PivotChartOptions.Equals(ExPivot.Chart.PivotChartOptions? other) -> bool
+ExPivot.Chart.PivotChartOptions.Kind.get -> ExPivot.Chart.PivotChartKind
+ExPivot.Chart.PivotChartOptions.Kind.init -> void
+ExPivot.Chart.PivotChartOptions.MaxLeaves.get -> int?
+ExPivot.Chart.PivotChartOptions.MaxLeaves.init -> void
+ExPivot.Chart.PivotChartOptions.PivotChartOptions() -> void
+ExPivot.Chart.PivotChartOptions.Settings.get -> ExPivot.Engine.PivotReportSettings?
+ExPivot.Chart.PivotChartOptions.Settings.init -> void
+ExPivot.Chart.PivotChartOptions.Stack.get -> bool
+ExPivot.Chart.PivotChartOptions.Stack.init -> void
+ExPivot.Chart.PivotChartOptions.ValueField.get -> System.Func<ExPivot.Chart.PivotChartValueField!, ExPivot.Chart.PivotChartValueOptions?>?
+ExPivot.Chart.PivotChartOptions.ValueField.init -> void
+ExPivot.Chart.PivotChartRefusal
+ExPivot.Chart.PivotChartRefusal.Source = 0 -> ExPivot.Chart.PivotChartRefusal
+ExPivot.Chart.PivotChartRefusal.TooManyRows = 1 -> ExPivot.Chart.PivotChartRefusal
+ExPivot.Chart.PivotChartValueField
+ExPivot.Chart.PivotChartValueField.<Clone>$() -> ExPivot.Chart.PivotChartValueField!
+ExPivot.Chart.PivotChartValueField.Aggregation.get -> ExPivot.Engine.PivotAggregation
+ExPivot.Chart.PivotChartValueField.Aggregation.init -> void
+ExPivot.Chart.PivotChartValueField.Caption.get -> string!
+ExPivot.Chart.PivotChartValueField.Caption.init -> void
+ExPivot.Chart.PivotChartValueField.Deconstruct(out int Index, out string! Field, out string! Caption, out ExPivot.Engine.PivotAggregation Aggregation, out ExPivot.Engine.PivotShowValuesAs ShowValuesAs) -> void
+ExPivot.Chart.PivotChartValueField.Equals(ExPivot.Chart.PivotChartValueField? other) -> bool
+ExPivot.Chart.PivotChartValueField.Field.get -> string!
+ExPivot.Chart.PivotChartValueField.Field.init -> void
+ExPivot.Chart.PivotChartValueField.Index.get -> int
+ExPivot.Chart.PivotChartValueField.Index.init -> void
+ExPivot.Chart.PivotChartValueField.PivotChartValueField(int Index, string! Field, string! Caption, ExPivot.Engine.PivotAggregation Aggregation, ExPivot.Engine.PivotShowValuesAs ShowValuesAs) -> void
+ExPivot.Chart.PivotChartValueField.ShowValuesAs.get -> ExPivot.Engine.PivotShowValuesAs
+ExPivot.Chart.PivotChartValueField.ShowValuesAs.init -> void
+ExPivot.Chart.PivotChartValueOptions
+ExPivot.Chart.PivotChartValueOptions.<Clone>$() -> ExPivot.Chart.PivotChartValueOptions!
+ExPivot.Chart.PivotChartValueOptions.Axis.get -> ExChart.Engine.AxisSide
+ExPivot.Chart.PivotChartValueOptions.Axis.init -> void
+ExPivot.Chart.PivotChartValueOptions.Equals(ExPivot.Chart.PivotChartValueOptions? other) -> bool
+ExPivot.Chart.PivotChartValueOptions.FromZero.get -> bool?
+ExPivot.Chart.PivotChartValueOptions.FromZero.init -> void
+ExPivot.Chart.PivotChartValueOptions.Kind.get -> ExPivot.Chart.PivotChartKind?
+ExPivot.Chart.PivotChartValueOptions.Kind.init -> void
+ExPivot.Chart.PivotChartValueOptions.Panel.get -> string?
+ExPivot.Chart.PivotChartValueOptions.Panel.init -> void
+ExPivot.Chart.PivotChartValueOptions.PivotChartValueOptions() -> void
+ExPivot.Chart.PivotChartValueOptions.Shown.get -> bool
+ExPivot.Chart.PivotChartValueOptions.Shown.init -> void
+ExPivot.Chart.PivotChartValueOptions.Stack.get -> bool?
+ExPivot.Chart.PivotChartValueOptions.Stack.init -> void
+override ExPivot.Chart.PivotChartCell.Equals(object? obj) -> bool
+override ExPivot.Chart.PivotChartCell.GetHashCode() -> int
+override ExPivot.Chart.PivotChartCell.ToString() -> string!
+override ExPivot.Chart.PivotChartOptions.Equals(object? obj) -> bool
+override ExPivot.Chart.PivotChartOptions.GetHashCode() -> int
+override ExPivot.Chart.PivotChartOptions.ToString() -> string!
+override ExPivot.Chart.PivotChartValueField.Equals(object? obj) -> bool
+override ExPivot.Chart.PivotChartValueField.GetHashCode() -> int
+override ExPivot.Chart.PivotChartValueField.ToString() -> string!
+override ExPivot.Chart.PivotChartValueOptions.Equals(object? obj) -> bool
+override ExPivot.Chart.PivotChartValueOptions.GetHashCode() -> int
+override ExPivot.Chart.PivotChartValueOptions.ToString() -> string!
+static ExPivot.Chart.PivotChart.ReadAsync(ExPivot.Engine.PivotReportSource! source, ExPivot.Engine.PivotLayout! layout, ExPivot.Chart.PivotChartOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<ExPivot.Chart.PivotChart!>
+static ExPivot.Chart.PivotChartCell.operator !=(ExPivot.Chart.PivotChartCell? left, ExPivot.Chart.PivotChartCell? right) -> bool
+static ExPivot.Chart.PivotChartCell.operator ==(ExPivot.Chart.PivotChartCell? left, ExPivot.Chart.PivotChartCell? right) -> bool
+static ExPivot.Chart.PivotChartOptions.operator !=(ExPivot.Chart.PivotChartOptions? left, ExPivot.Chart.PivotChartOptions? right) -> bool
+static ExPivot.Chart.PivotChartOptions.operator ==(ExPivot.Chart.PivotChartOptions? left, ExPivot.Chart.PivotChartOptions? right) -> bool
+static ExPivot.Chart.PivotChartValueField.operator !=(ExPivot.Chart.PivotChartValueField? left, ExPivot.Chart.PivotChartValueField? right) -> bool
+static ExPivot.Chart.PivotChartValueField.operator ==(ExPivot.Chart.PivotChartValueField? left, ExPivot.Chart.PivotChartValueField? right) -> bool
+static ExPivot.Chart.PivotChartValueOptions.operator !=(ExPivot.Chart.PivotChartValueOptions? left, ExPivot.Chart.PivotChartValueOptions? right) -> bool
+static ExPivot.Chart.PivotChartValueOptions.operator ==(ExPivot.Chart.PivotChartValueOptions? left, ExPivot.Chart.PivotChartValueOptions? right) -> bool

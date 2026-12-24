@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Mirrors dotnet/tests/ExSheet.Xlsx.Tests: net10.0 and net11.0 (ADR-0022), xunit v3 on Microsoft.Testing.Platform,
+         and no native apphost (dotnet/tests/Directory.Build.targets has the account). -->
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+    <!-- A failed test's name and message in `dotnet test`'s output, where CI's log shows them;
+         the summary alone names only the assembly. -->
+    <TestingPlatformShowTestsFailure>true</TestingPlatformShowTestsFailure>
+    <UseAppHost>false</UseAppHost>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="2.0.3" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="17.14.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ExPivot.Chart\ExPivot.Chart.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The shared cases of ExPivot.Chart (ADR-0752, ADR-0370 section 2): written once as data, run here against
+         ExPivot.Chart and by Vitest against @ex-grid/pivot-chart. A case names its data and its layout as the engine's
+         cases do, so the engine's case reader is compiled in. tests/cases/README.md says what a file holds. -->
+    <Compile Include="..\ExPivot.Engine.Tests\Pivot.cs" Link="Cases\Pivot.cs" />
+    <Compile Include="..\ExPivot.Engine.Tests\Cases\PivotCases.cs" Link="Cases\PivotCases.cs" />
+    <Compile Include="..\ExPivot.Engine.Tests\Cases\PivotSourceCases.cs" Link="Cases\PivotSourceCases.cs" />
+    <Compile Include="..\ExPivot.Engine.Tests\Cases\PivotReadings.cs" Link="Cases\PivotReadings.cs" />
+    <Compile Include="..\ExPivot.Engine.Tests\Cases\PivotTheories.cs" Link="Cases\PivotTheories.cs" />
+    <None Include="..\..\..\tests\cases\pivot\**\*.json" Link="cases\pivot\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

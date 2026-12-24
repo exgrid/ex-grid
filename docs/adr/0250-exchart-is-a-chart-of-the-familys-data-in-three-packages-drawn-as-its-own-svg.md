@@ -73,4 +73,5 @@ what was found; no file of it is moved into `src/`. It has no tests, renders its
   [ADR-0750](./0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md), which places the
   waterfall and the pivot chart after them; bars lying across are
   [ADR-0753](./0753-a-charts-positions-run-down-its-side-and-its-bars-lie-across.md), and the waterfall is
-  [ADR-0751](./0751-a-change-is-a-step-of-a-walk-from-one-total-to-the-next.md).)*
+  [ADR-0751](./0751-a-change-is-a-step-of-a-walk-from-one-total-to-the-next.md). ExPivot's pivot chart is
+  [ADR-0752](./0752-a-pivot-chart-is-the-chart-of-a-pivot-report-made-from-the-report-itself.md).)*
