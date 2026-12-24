@@ -137,6 +137,13 @@ public class QueryCaseTests
                 ? new FilterSpec(clauses, Member<FilterCombinator>(combinator))
                 : new FilterSpec(clauses);
         }
-        return new GridFilter(columns, filter.TryGetProperty("opaque", out var opaque) ? Value(opaque) : null);
+        return new GridFilter(columns, filter.TryGetProperty("opaque", out var opaque) ? Value(opaque) : null) { Search = SearchOf(filter) };
+    }
+
+    internal static GridSearch? SearchOf(JsonElement filter)
+    {
+        if (!filter.TryGetProperty("search", out var search))
+            return null;
+        return new GridSearch(search.GetProperty("text").GetString()!, [.. search.GetProperty("columns").EnumerateArray().Select(name => name.GetString()!)]);
     }
 }

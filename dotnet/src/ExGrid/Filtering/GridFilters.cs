@@ -33,7 +33,7 @@ internal static class GridFilters
             columns[name] = new FilterSpec(clauses, spec.Combinator);
         }
 
-        return filter with { Columns = columns };
+        return filter with { Columns = columns, Search = filter.Search is { } search ? search with { Columns = [.. search.Columns] } : null };
     }
 
     /// <summary>The Filter with one column's own spec removed — Excel's rule for the
@@ -47,8 +47,8 @@ internal static class GridFilters
 
         var remaining = filter.Columns.Where(pair => pair.Key != column)
             .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
-        return remaining.Count > 0 || filter.Opaque is not null
-            ? new GridFilter(remaining, filter.Opaque)
+        return remaining.Count > 0 || filter.Opaque is not null || filter.Search is not null
+            ? filter with { Columns = remaining }
             : null;
     }
 
@@ -58,7 +58,7 @@ internal static class GridFilters
             return true;
         if (a is null || b is null)
             return false;
-        if (!Equals(a.Opaque, b.Opaque) || a.Columns.Count != b.Columns.Count)
+        if (!Equals(a.Opaque, b.Opaque) || !Equals(a.Search, b.Search) || a.Columns.Count != b.Columns.Count)
             return false;
         foreach (var (name, spec) in a.Columns)
         {

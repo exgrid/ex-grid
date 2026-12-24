@@ -17,7 +17,8 @@ namespace ExGrid;
 /// display order, each as <c>{"column", "width", "pinned"}</c>, a width being <c>"Auto"</c> — the
 /// intent, never the width an Auto column was painted at (ADR-0016) — or a number of pixels; then the
 /// <c>"sorts"</c>, each <c>{"column", "direction"}</c>, and the <c>"filter"</c>, left out when there
-/// is none, whose <c>"columns"</c> hold each column's <c>{"combinator", "clauses"}</c>. A Query holds
+/// is none, whose <c>"columns"</c> hold each column's <c>{"combinator", "clauses"}</c> and whose
+/// <c>"search"</c>, a member of version 2, holds <c>{"text", "columns"}</c> (ADR-0852). A Query holds
 /// its <c>"range"</c> (<c>{"start", "count"}</c>), its sorts and its filter. Enum members are written
 /// by their names. Each operand carries its type: <c>{"type", "value"}</c>, where the tag is one of
 /// <c>String</c>, <c>Boolean</c>, <c>Decimal</c>, <c>Double</c>, <c>Single</c>, <c>Int64</c>,
@@ -33,8 +34,7 @@ namespace ExGrid;
 ///
 /// <para><b>What reading refuses</b>, with a <see cref="JsonException"/> whose message names the
 /// part, and whose <see cref="JsonException.Path"/> says where it stands: text that is not JSON; a
-/// document that is not an object; a version that is missing, not a number, or not
-/// <see cref="Version"/> — an earlier one or a later one; a member this version does not have, a
+/// document that is not an object; a version that is missing, not a number, or neither 1 nor 2; a member this version does not have, a
 /// member it requires that is missing or null, a member of the wrong JSON type, and a member named
 /// twice; a column the grid does not have, in the View State's columns, its sort or its
 /// filter (<see cref="Read(string, IEnumerable{string})"/> is told the grid's columns); a column named twice among the columns, or
@@ -65,8 +65,14 @@ namespace ExGrid;
 /// </summary>
 public static class GridViewStateJson
 {
-    /// <summary>The version this writer writes and the only one this reader reads (ADR-0207).</summary>
+    /// <summary>The version a View State or a Query is written as (ADR-0207); one whose filter holds a
+    /// <see cref="GridSearch"/> is version 2 (ADR-0852). Both are read.</summary>
     public const int Version = 1;
+
+    // A document whose filter holds a Search, which a release that knows only version 1 refuses by its version
+    // rather than read without it.
+    private const int SearchVersion = 2;
+    private static readonly string VersionsRead = $"this reader reads versions {Version} and {SearchVersion}";
 
     private const string AutoWidth = "Auto";
     private const string DateTimeFormat = "yyyy-MM-dd'T'HH:mm:ss.fffffff";
@@ -97,7 +103,7 @@ public static class GridViewStateJson
         ArgumentNullException.ThrowIfNull(viewState);
         var document = new ViewStateDocument
         {
-            Version = Version,
+            Version = VersionOf(viewState.Filter),
             Columns = [.. viewState.Columns.Select(column => new ColumnDocument
             {
                 Column = column.Column,
@@ -125,13 +131,15 @@ public static class GridViewStateJson
         }
         var document = new QueryDocument
         {
-            Version = Version,
+            Version = VersionOf(query.Filter),
             Range = new RangeDocument { Start = query.Range.Start, Count = query.Range.Count },
             Sorts = WriteSorts(query.Sorts ?? throw new ArgumentException("A Query's sorts are a list, empty for none.", nameof(query)), nameof(query)),
             Filter = WriteFilter(query.Filter, nameof(query)),
         };
         return JsonSerializer.Serialize(document, Context.QueryDocument);
     }
+
+    private static int VersionOf(GridFilter? filter) => filter?.Search is null ? Version : SearchVersion;
 
     private static JsonElement WidthElement(ColumnWidth width)
     {
@@ -196,7 +204,18 @@ public static class GridViewStateJson
                 })],
             };
         }
-        return new FilterDocument { Columns = columns };
+        return new FilterDocument { Columns = columns, Search = WriteSearch(filter.Search, parameter) };
+    }
+
+    private static SearchDocument? WriteSearch(GridSearch? search, string parameter)
+    {
+        if (search is null)
+            return null;
+        if (search.Words.Count == 0)
+            throw new ArgumentException("The filter's Search has no word to look for; leave it out instead (ADR-0852).", parameter);
+        if (search.Columns is not { Count: > 0 } || search.Columns.Any(string.IsNullOrEmpty))
+            throw new ArgumentException("The filter's Search names the columns it looks in, at least one (ADR-0852).", parameter);
+        return new SearchDocument { Text = search.Text, Columns = [.. search.Columns] };
     }
 
     private static OperandDocument WriteOperand(object value, string where) => value switch
@@ -232,7 +251,7 @@ public static class GridViewStateJson
     /// A View State read back from <see cref="Write"/>'s JSON, every column it names checked against
     /// <paramref name="columns"/>: the names of every column the grid can show, hidden ones included.
     /// Refuses, with a <see cref="JsonException"/> naming the part, everything the class lists —
-    /// among them a version other than <see cref="Version"/>, a column the grid does not have, a
+    /// among them a version that is neither 1 nor 2, a column the grid does not have, a
     /// width that is neither form, an unknown operand type and a value that does not parse as its
     /// type.
     /// </summary>
@@ -317,6 +336,11 @@ public static class GridViewStateJson
 
     private static void CheckFilterMeans<TRow>(GridFilter filter, Dictionary<string, GridColumn<TRow>> declared)
     {
+        foreach (var name in filter.Search?.Columns ?? [])
+        {
+            if (!declared[name].IsQueryable)
+                throw Refused($"The filter's Search looks in column '{name}', which carries no value to look in (ADR-0020).");
+        }
         foreach (var (name, spec) in filter.Columns)
         {
             var column = declared[name];
@@ -454,10 +478,13 @@ public static class GridViewStateJson
         // The version is read first and alone: a later version's members are not this version's, and
         // would be refused as unknown under a message that hides the reason (ADR-0207).
         if (!root.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number)
-            throw Refused($"{what} names its version as a number; this reader reads version {Version} (ADR-0207).");
-        if (!version.TryGetInt32(out var number) || number != Version)
-            throw Refused($"{what} of version {version.GetRawText()} cannot be read; this reader reads version {Version} (ADR-0207).");
-        CheckShape(root, typeInfo, "$", "the document", what);
+            throw Refused($"{what} names its version as a number; {VersionsRead} (ADR-0207).");
+        if (!version.TryGetInt32(out var number) || number is not (Version or SearchVersion))
+            throw Refused($"{what} of version {version.GetRawText()} cannot be read; {VersionsRead} (ADR-0207).");
+        if (number == Version && root.TryGetProperty("filter", out var filter) && filter.ValueKind == JsonValueKind.Object
+            && filter.TryGetProperty("search", out _))
+            throw Misshapen(what, "$.filter", $"it has no member 'search' in version {Version}");
+        CheckShape(root, typeInfo, "$", "the document", what, number);
         try
         {
             return root.Deserialize(typeInfo) ?? throw Refused($"{what} is a JSON object.");
@@ -467,7 +494,7 @@ public static class GridViewStateJson
             // The shape was held to the form above, so the serializer has nothing left to refuse; were
             // it to, the refusal is still the form's, never the serializer's own words, which name the
             // internal types the form is read into.
-            throw new JsonException($"{what} cannot be read at {ex.Path ?? "$"}: it is not in the form of version {Version} (ADR-0207).",
+            throw new JsonException($"{what} cannot be read at {ex.Path ?? "$"}: it is not in the form of version {number} (ADR-0207).",
                 ex.Path, ex.LineNumber, ex.BytePositionInLine, ex);
         }
     }
@@ -481,7 +508,7 @@ public static class GridViewStateJson
     // the form is read into. A null inside a list or a dictionary is left to the reader, which refuses
     // it by what it stands for, or takes it: a Blank among In's operands.
 
-    private static void CheckShape(JsonElement element, JsonTypeInfo type, string path, string label, string what)
+    private static void CheckShape(JsonElement element, JsonTypeInfo type, string path, string label, string what, int version)
     {
         switch (type.Kind)
         {
@@ -491,8 +518,8 @@ public static class GridViewStateJson
                 foreach (var member in element.EnumerateObject())
                 {
                     var property = PropertyNamed(type, member.Name)
-                        ?? throw Misshapen(what, path, $"it has no member '{member.Name}' in version {Version}");
-                    CheckMember(member.Value, property, $"{path}.{member.Name}", what);
+                        ?? throw Misshapen(what, path, $"it has no member '{member.Name}' in version {version}");
+                    CheckMember(member.Value, property, $"{path}.{member.Name}", what, version);
                 }
                 foreach (var property in type.Properties)
                 {
@@ -509,7 +536,7 @@ public static class GridViewStateJson
                 foreach (var value in element.EnumerateArray())
                 {
                     if (value.ValueKind != JsonValueKind.Null)
-                        CheckShape(value, item, $"{path}[{i}]", $"item {i + 1} of {label}", what);
+                        CheckShape(value, item, $"{path}[{i}]", $"item {i + 1} of {label}", what, version);
                     i++;
                 }
                 return;
@@ -522,7 +549,7 @@ public static class GridViewStateJson
                 foreach (var member in element.EnumerateObject())
                 {
                     if (member.Value.ValueKind != JsonValueKind.Null)
-                        CheckShape(member.Value, entry, $"{path}['{member.Name}']", $"'{member.Name}' in {label}", what);
+                        CheckShape(member.Value, entry, $"{path}['{member.Name}']", $"'{member.Name}' in {label}", what, version);
                 }
                 return;
             }
@@ -537,7 +564,7 @@ public static class GridViewStateJson
         }
     }
 
-    private static void CheckMember(JsonElement value, JsonPropertyInfo property, string path, string what)
+    private static void CheckMember(JsonElement value, JsonPropertyInfo property, string path, string what, int version)
     {
         // A width is any JSON here: ReadWidth refuses what is neither form, naming its column.
         if (property.PropertyType == typeof(JsonElement))
@@ -549,7 +576,7 @@ public static class GridViewStateJson
                 return;
             throw Misshapen(what, path, $"'{property.Name}' is null, and it is {Expected(type)}");
         }
-        CheckShape(value, type, path, $"'{property.Name}'", what);
+        CheckShape(value, type, path, $"'{property.Name}'", what, version);
     }
 
     private static JsonPropertyInfo? PropertyNamed(JsonTypeInfo type, string name)
@@ -645,7 +672,19 @@ public static class GridViewStateJson
             }
             columns.Add(column, new FilterSpec(clauses, ParseCombinator(spec.Combinator, where)));
         }
-        return new GridFilter(columns);
+        return new GridFilter(columns) { Search = ReadSearch(filter.Search, known) };
+    }
+
+    private static GridSearch? ReadSearch(SearchDocument? search, HashSet<string>? known)
+    {
+        if (search is null)
+            return null;
+        var read = new GridSearch(search.Text, [.. search.Columns.Select(name => Known(name, known, "The filter's Search"))]);
+        if (read.Words.Count == 0)
+            throw Refused("The filter's Search has no word to look for (ADR-0852).");
+        if (read.Columns.Count == 0)
+            throw Refused("The filter's Search names the columns it looks in, at least one (ADR-0852).");
+        return read;
     }
 
     private static object ReadOperand(OperandDocument operand, string where)

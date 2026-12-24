@@ -1252,6 +1252,7 @@ export class GridFillIntent {
 export interface GridFilter {
     readonly columns: Readonly<Record<string, FilterSpec>>;
     readonly opaque?: unknown;
+    readonly search?: GridSearch;
 }
 
 // @public
@@ -1404,6 +1405,7 @@ export interface GridHandle<Row> {
     readView(): GridViewRead;
     refreshSummary(): void;
     returnKeyboard(from?: Element): void;
+    search(text: string): void;
     showNewView(rowSequenceVersion: number, place?: ViewPlace): void;
     showViewWith(view: GridViewRead, rowSequenceVersion: number, place?: ViewPlace): void;
     takeBackPointedText(): boolean;
@@ -1476,6 +1478,8 @@ export const gridLabelIds: Readonly<{
     readonly groupPanel: 'group-panel';
     readonly groupPanelEmpty: 'group-panel-empty';
     readonly groupPanelRemove: 'group-panel-remove';
+    readonly searchBox: 'search-box';
+    readonly searchBoxClear: 'search-box-clear';
     readonly columnMenu: 'column-menu';
     readonly columnMenuFiltered: 'column-menu-filtered';
     readonly columnFiltered: 'column-filtered';
@@ -1579,8 +1583,10 @@ export interface GridNameBoxSlotContext {
 // @public
 export function gridNumberOf(value: SnapshotDecimal): number;
 
+// Warning: (ae-forgotten-export) The symbol "SearchBoxOptions" needs to be exported by the entry point index.d.ts
+//
 // @public
-export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row>, GroupPanelOptions {
+export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row>, GroupPanelOptions, SearchBoxOptions {
     readonly ariaLabel?: string;
     readonly cellMessage?: (row: Row, column: GridColumn<Row>) => string | undefined | PromiseLike<string | undefined>;
     readonly cellMetrics?: CellTextMetrics;
@@ -2009,6 +2015,12 @@ export class GridRuleset<Row extends object> {
     row(rule: (row: Row) => Iterable<RuleViolation>): this;
     set(rule: (rows: readonly Row[]) => Iterable<Breach>): this;
     validatorFor(column: string): ((row: Row, text: string) => EditVerdict) | undefined;
+}
+
+// @public
+export interface GridSearch {
+    readonly columns: readonly string[];
+    readonly text: string;
 }
 
 // @public
@@ -2623,6 +2635,9 @@ export function sameGridFilter(a: GridFilter | undefined, b: GridFilter | undefi
 
 // @public
 export function sameGridQuery(a: GridQuery, b: GridQuery): boolean;
+
+// @public
+export function searchWords(text: string): readonly string[];
 
 // @public
 export type SelectAllState = 'checked' | 'unchecked' | 'mixed';

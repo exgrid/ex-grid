@@ -31,6 +31,7 @@ const scrollbar = 'the grid\'s own scrollbar, which the browser lays out and rep
 const touchFrame = 'the editing dialog a touch opens, a frame placed in the visual viewport outside the row flow, whose box no arithmetic reads; its targets are 44px for touch and its field at least 16px so that iOS does not zoom (ADR-0700 section 9)';
 const groupPanel = 'a chip in the Group Panel, whose band has the header row\'s height and whose chips no arithmetic reads (ADR-0862)';
 const calendar = 'painted inside a day of the calendar under a date\'s editor, whose box is the row height\'s token and which no arithmetic reads (ADR-0851)';
+const searchBox = 'a button inside the Search Box\'s band, whose height is the header row\'s token and which no arithmetic reads (ADR-0852)';
 const referenceInset = 'a Reference outline\'s painted inset inside a box the grid places (ADR-0058)';
 
 /** The Visual Tokens whose default is a length, as `token literal`, with the reason it is appearance and not geometry. */
@@ -155,6 +156,16 @@ const bareLengths = new Map<string, string>([
     ['.ex-group-panel-drop | outline-offset | -2px', outline],
     ['.ex-group-chip-before | box-shadow | -3px', mark],
     ['.ex-group-chip-after | box-shadow | 3px', mark],
+
+    ['.ex-search-glass | width | 1em', em],
+    ['.ex-search-glass | height | 1em', em],
+    ['.ex-search-glass | margin-right | 0.5em', em],
+    ['.ex-search-glass::before | border | 0.12em', em],
+    ['.ex-search-glass::after | border-top | 0.14em', em],
+    ['.ex-search-clear | width | 24px', searchBox],
+    ['.ex-search-clear::before, .ex-search-clear::after | width | 0.8em', em],
+    ['.ex-search-clear::before, .ex-search-clear::after | border-top | 0.12em', em],
+    ['.ex-search-box:focus-within | outline-offset | -2px', outline],
 
     ['.ex-pager, .ex-status | padding | 4px', strip],
     ['.ex-summary | min-height | 1lh', strip],

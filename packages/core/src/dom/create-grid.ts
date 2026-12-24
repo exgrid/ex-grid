@@ -54,6 +54,10 @@ export interface GridHandle<Row> {
     /** The open edit's text as the grid holds it, or undefined while no edit is open: what a Consumer's own key is
      * pressed over (ADR-0331 §5). */
     readEditText(): string | undefined;
+    /** Searches the rows for `text` (ADR-0852), as the Search Box does, for a box of the Consumer's own: every word of it
+     * must be in some column the grid shows, as it is displayed. The source is handed its Filter with the Search beside
+     * the columns' own conditions; a text of no word takes the Search away. Throws where no column can be searched. */
+    search(text: string): void;
     /** Hands the keyboard to the grid: to the field an open edit is typed in, else to where the grid takes keys
      * (ADR-0080). A Consumer's control beside the grid, such as a Sheet's tabs, gives it back with this. */
     focus(): void;
@@ -190,6 +194,7 @@ export function createGrid<Row>(element: HTMLElement, options: GridOptions<Row>)
             view.showNewView(rowSequenceVersion, place);
         },
         readEditText: () => view.readEditText(),
+        search: (text: string) => { view.search(text); },
         focus: () => { view.focus(); },
         returnKeyboard: (from?: Element) => { view.returnKeyboard(from); },
         announce: (sentence: string) => { view.announce(sentence); },

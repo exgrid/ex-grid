@@ -218,6 +218,15 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     [Parameter] public EventCallback<IReadOnlyList<string>> OnGroupedByChanged { get; set; }
 
     /// <summary>
+    /// Shows the Search Box (ADR-0852): a band above the header with one field, whose words the rows are narrowed to.
+    /// A row stays while every word is in some column the grid shows, as that column is displayed, and it meets the
+    /// columns' own conditions; the source is handed them as one <see cref="GridFilter"/>, its
+    /// <see cref="GridFilter.Search"/>. Its height is the header row's and comes off <see cref="ViewportHeight"/>.
+    /// Off unless given; <see cref="SearchAsync"/> searches either way, for a box of your own.
+    /// </summary>
+    [Parameter] public bool ShowSearchBox { get; set; }
+
+    /// <summary>
     /// Hears Enter in the Name Box (ADR-0051): the text the user typed there. The Consumer resolves it to a position,
     /// the grid reads no address, and places the Selection and the Focus with <see cref="PlaceSelectionAsync(SelectionRange, CellPosition, int)"/>
     /// (ADR-0050, item 4). The keyboard is the grid's again as Enter is typed.
@@ -903,6 +912,20 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         return await grid.InvokeAsync<bool>("placeSelection", placed, ScriptJson.Cell(focus), rowSequenceVersion);
     }
 
+    /// <summary>
+    /// Searches the rows for <paramref name="text"/> (ADR-0852), as the Search Box does, for a box of the Consumer's own:
+    /// every word of it must be in some column the grid shows, as it is displayed. The source is handed its Filter with
+    /// the Search beside the columns' own conditions; a text of no word takes the Search away. It throws where no column
+    /// can be searched.
+    /// </summary>
+    public async Task SearchAsync(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var grid = _grid ?? throw new InvalidOperationException("This ExGrid is not attached: a grid not drawn searches nothing.");
+        await SendStateAsync();
+        await grid.InvokeVoidAsync("search", text);
+    }
+
     /// <summary>Hands the keyboard to the grid (ADR-0080).</summary>
     public async Task FocusAsync()
     {
@@ -1274,6 +1297,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
                 json.WriteStringValue(name);
             json.WriteEndArray();
         }
+        json.WriteBoolean("showSearchBox", ShowSearchBox);
         json.WriteBoolean("findsHeaders", FindsHeaders);
         WriteSurfaceOptions(json);
         if (CopyCellCap is { } copyCap)

@@ -877,8 +877,8 @@ function fitFilter(
             dropped.push(`${path}: the filter on column '${column}', set on ${then}, which the column now is not; it is ${kindAt(declared, column)}.`);
         } else kept[column] = spec;
     }
-    if (Object.keys(kept).length === 0 && held.opaque === undefined) return undefined;
-    return held.opaque === undefined ? { columns: kept } : { columns: kept, opaque: held.opaque };
+    if (Object.keys(kept).length === 0 && held.opaque === undefined && held.search === undefined) return undefined;
+    return { ...held, columns: kept };
 }
 
 function kindAt(declared: ReadonlyMap<string, SnapshotKind>, column: string): SnapshotKind {

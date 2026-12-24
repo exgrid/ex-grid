@@ -67,6 +67,7 @@ export function ExGrid<Row>(props: ExGridProps<Row>): ReactElement {
     });
     useImperativeHandle(ref, () => ({
         placeSelection: (ranges, focus, rowSequenceVersion) => mounted(grid.current).placeSelection(ranges, focus, rowSequenceVersion),
+        search: text => { mounted(grid.current).search(text); },
         placeMatch: (cell, rowSequenceVersion) => mounted(grid.current).placeMatch(cell, rowSequenceVersion),
         readView: () => mounted(grid.current).readView(),
         announce: (sentence) => { mounted(grid.current).announce(sentence); },

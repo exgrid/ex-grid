@@ -1,0 +1,229 @@
+{
+  "about": "The Search a Filter holds (ADR-0852), as a View State's and a Query's JSON carry it: in version 2, which is written only for a filter that holds one.",
+  "kind": "viewStateJson",
+  "columns": [
+    "Notional",
+    "Book"
+  ],
+  "cases": [
+    {
+      "name": "ADR-0852: a view whose filter holds a Search is written as version 2",
+      "write": {
+        "columns": [],
+        "sorts": [],
+        "filter": {
+          "columns": {},
+          "search": {
+            "text": "rates 150",
+            "columns": [
+              "Book",
+              "Notional"
+            ]
+          }
+        }
+      },
+      "writes": "{\"version\":2,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{},\"search\":{\"text\":\"rates 150\",\"columns\":[\"Book\",\"Notional\"]}}}"
+    },
+    {
+      "name": "ADR-0852: a Query whose filter holds a Search is written as version 2",
+      "writeQuery": {
+        "range": {
+          "start": 0,
+          "count": 1
+        },
+        "sorts": [],
+        "filter": {
+          "columns": {},
+          "search": {
+            "text": "rates 150",
+            "columns": [
+              "Book",
+              "Notional"
+            ]
+          }
+        }
+      },
+      "writes": "{\"version\":2,\"range\":{\"start\":0,\"count\":1},\"sorts\":[],\"filter\":{\"columns\":{},\"search\":{\"text\":\"rates 150\",\"columns\":[\"Book\",\"Notional\"]}}}"
+    },
+    {
+      "name": "ADR-0852: a Search of no words is not written",
+      "write": {
+        "columns": [],
+        "sorts": [],
+        "filter": {
+          "columns": {},
+          "search": {
+            "text": " ",
+            "columns": [
+              "Book"
+            ]
+          }
+        }
+      },
+      "refused": {
+        "kind": "argument",
+        "saying": "no word to look for"
+      }
+    },
+    {
+      "name": "ADR-0852: a Search is read back as it was written",
+      "read": "{\"version\":2,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{},\"search\":{\"text\":\"rates 150\",\"columns\":[\"Book\",\"Notional\"]}}}",
+      "writes": "{\"version\":2,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{},\"search\":{\"text\":\"rates 150\",\"columns\":[\"Book\",\"Notional\"]}}}"
+    },
+    {
+      "name": "ADR-0852: a Query's Search is read back as it was written",
+      "readQuery": "{\"version\":2,\"range\":{\"start\":0,\"count\":1},\"sorts\":[],\"filter\":{\"columns\":{},\"search\":{\"text\":\"rates 150\",\"columns\":[\"Book\",\"Notional\"]}}}",
+      "writes": "{\"version\":2,\"range\":{\"start\":0,\"count\":1},\"sorts\":[],\"filter\":{\"columns\":{},\"search\":{\"text\":\"rates 150\",\"columns\":[\"Book\",\"Notional\"]}}}"
+    },
+    {
+      "name": "ADR-0852: a version 2 document without a Search is read, and written again as version 1",
+      "read": "{\"version\":2,\"columns\":[],\"sorts\":[]}",
+      "writes": "{\"version\":1,\"columns\":[],\"sorts\":[]}"
+    },
+    {
+      "name": "ADR-0852: version 1 has no Search",
+      "read": "{\"version\":1,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{},\"search\":{\"text\":\"rates 150\",\"columns\":[\"Book\",\"Notional\"]}}}",
+      "refused": {
+        "path": "$.filter",
+        "says": "A View State cannot be read at $.filter: it has no member 'search' in version 1 (ADR-0207)."
+      }
+    },
+    {
+      "name": "ADR-0852: a Search in a column the grid does not have is refused by name",
+      "read": "{\"version\":2,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{},\"search\":{\"text\":\"rates 150\",\"columns\":[\"Gone\",\"Notional\"]}}}",
+      "refused": {
+        "path": null,
+        "says": "The filter's Search names column 'Gone', which the grid does not have (ADR-0207)."
+      }
+    },
+    {
+      "name": "ADR-0852: a Search of no words is refused",
+      "read": "{\"version\":2,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{},\"search\":{\"text\":\"  \",\"columns\":[\"Book\",\"Notional\"]}}}",
+      "refused": {
+        "path": null,
+        "says": "The filter's Search has no word to look for (ADR-0852)."
+      }
+    },
+    {
+      "name": "ADR-0852: a Search that names no column is refused",
+      "read": "{\"version\":2,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{},\"search\":{\"text\":\"rates 150\",\"columns\":[]}}}",
+      "refused": {
+        "path": null,
+        "says": "The filter's Search names the columns it looks in, at least one (ADR-0852)."
+      }
+    },
+    {
+      "name": "ADR-0852: two Queries whose Searches name the same columns in another order ask for the same thing",
+      "equalQuery": [
+        {
+          "range": {
+            "start": 0,
+            "count": 1
+          },
+          "sorts": [],
+          "filter": {
+            "columns": {},
+            "search": {
+              "text": "rates 150",
+              "columns": [
+                "Book",
+                "Notional"
+              ]
+            }
+          }
+        },
+        {
+          "range": {
+            "start": 0,
+            "count": 1
+          },
+          "sorts": [],
+          "filter": {
+            "columns": {},
+            "search": {
+              "text": "rates 150",
+              "columns": [
+                "Notional",
+                "Book"
+              ]
+            }
+          }
+        }
+      ],
+      "is": true
+    },
+    {
+      "name": "ADR-0852: two Queries whose Searches look for other text do not ask for the same thing",
+      "equalQuery": [
+        {
+          "range": {
+            "start": 0,
+            "count": 1
+          },
+          "sorts": [],
+          "filter": {
+            "columns": {},
+            "search": {
+              "text": "rates 150",
+              "columns": [
+                "Book",
+                "Notional"
+              ]
+            }
+          }
+        },
+        {
+          "range": {
+            "start": 0,
+            "count": 1
+          },
+          "sorts": [],
+          "filter": {
+            "columns": {},
+            "search": {
+              "text": "rates",
+              "columns": [
+                "Book",
+                "Notional"
+              ]
+            }
+          }
+        }
+      ],
+      "is": false
+    },
+    {
+      "name": "ADR-0852: a Query with a Search and one without do not ask for the same thing",
+      "equalQuery": [
+        {
+          "range": {
+            "start": 0,
+            "count": 1
+          },
+          "sorts": [],
+          "filter": {
+            "columns": {},
+            "search": {
+              "text": "rates 150",
+              "columns": [
+                "Book",
+                "Notional"
+              ]
+            }
+          }
+        },
+        {
+          "range": {
+            "start": 0,
+            "count": 1
+          },
+          "sorts": [],
+          "filter": {
+            "columns": {}
+          }
+        }
+      ],
+      "is": false
+    }
+  ]
+}

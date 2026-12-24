@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace ExGrid;
 
-// The View State's JSON form, version 1 (ADR-0207), as the documents the source-generated context
+// The View State's JSON form, versions 1 and 2 (ADR-0207, ADR-0852), as the documents the source-generated context
 // below reads and writes. Internal: a Consumer goes through GridViewStateJson and needs no options,
 // no converters and no context of their own, and the form is the same under reflection and under
 // trimming. A member is the part it names and nothing is guessed: the enum names, a width and an
@@ -61,6 +61,14 @@ internal sealed class SortDocument
 internal sealed class FilterDocument
 {
     public required Dictionary<string, FilterSpecDocument> Columns { get; init; }
+    public SearchDocument? Search { get; init; }
+}
+
+/// <summary>What the rows are searched for, of version 2 (ADR-0852).</summary>
+internal sealed class SearchDocument
+{
+    public required string Text { get; init; }
+    public required List<string> Columns { get; init; }
 }
 
 internal sealed class FilterSpecDocument

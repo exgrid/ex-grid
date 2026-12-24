@@ -1,0 +1,33 @@
+@page "/search"
+@using System.Globalization
+
+<DemoNav />
+
+<h1>Search</h1>
+
+<p>One field above the header narrows the rows to those that hold every word typed, in any column shown (ADR-0852).</p>
+
+<ExGrid TRow="SearchedTrade" Source="_source" Columns="Columns" ShowSearchBox="true"
+        RowHeight="28" ViewportHeight="360" ViewportWidth="560" />
+
+@code {
+    /// <summary>A trade looked for by any of its columns.</summary>
+    public sealed record SearchedTrade(int Id, string Book, string Trader, decimal Notional);
+
+    private static readonly string[] Books = ["Rates", "Credit", "FX", "Equities"];
+    private static readonly string[] Traders = ["Novak", "Osei", "Laurent"];
+
+    private static readonly GridColumn<SearchedTrade>[] Columns =
+    [
+        new("Id", ColumnType.Number, t => t.Id, width: Fixed(80)),
+        new("Book", ColumnType.Text, t => t.Book, width: Fixed(130)),
+        new("Trader", ColumnType.Text, t => t.Trader, width: Fixed(130)),
+        new("Notional", ColumnType.Number, t => t.Notional, width: Fixed(130), format: v => ((decimal)v).ToString("N0", CultureInfo.InvariantCulture)),
+    ];
+
+    // The trades search.tsx makes.
+    private readonly InMemoryGridSource<SearchedTrade> _source = GridSource.From<SearchedTrade>(
+        [.. Enumerable.Range(0, 1200).Select(i => new SearchedTrade(i + 1, Books[i % 4], Traders[i % 3], (i + 1) * 1000m))]);
+
+    private static ColumnWidthSpec Fixed(double px) => new(ColumnWidth.Fixed(px));
+}

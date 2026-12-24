@@ -856,6 +856,70 @@
     box-shadow: inset calc(0px - var(--ex-rule-width, 1px)) 0 var(--ex-header-rule-color, rgba(128, 128, 128, 0.45));
 }
 .ex-formula-bar-text { flex: 1 1 auto; min-width: 0; }
+/* The Search Box (ADR-0852): a band above the header with one field. Its place and its height arrive inline, as the
+   Formula Bar's do. The glass before the words and the cross after them are drawn, not pictures. */
+.ex-search-box {
+    position: absolute;
+    left: 0;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    padding: 0 var(--ex-cell-padding-x, 8px);
+    background: var(--ex-search-box-background, var(--ex-header-background, Canvas));
+    background-image: linear-gradient(to top, var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)) 0 var(--ex-rule-width, 1px), transparent var(--ex-rule-width, 1px));
+}
+.ex-search-glass {
+    flex: 0 0 auto;
+    position: relative;
+    width: 1em;
+    height: 1em;
+    margin-right: 0.5em;
+    opacity: 0.65;
+}
+.ex-search-glass::before, .ex-search-glass::after { content: ''; position: absolute; }
+.ex-search-glass::before { inset: 0 25% 25% 0; border: 0.12em solid; border-radius: 50%; }
+.ex-search-glass::after { left: 60%; top: 74%; width: 42%; border-top: 0.14em solid; transform: rotate(45deg); }
+.ex-search-field {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font: inherit;
+    line-height: inherit;
+    color: inherit;
+    background: transparent;
+    border: none;
+    outline: none;
+    text-overflow: ellipsis;
+}
+.ex-search-field::placeholder { color: inherit; opacity: 0.65; }
+.ex-search-box:focus-within { outline: var(--ex-editor-outline, 2px solid Highlight); outline-offset: -2px; }
+.ex-search-clear {
+    flex: 0 0 auto;
+    align-self: stretch;
+    position: relative;
+    width: 24px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    opacity: 0.7;
+    cursor: pointer;
+}
+.ex-search-clear[hidden] { display: none; }
+.ex-search-clear:hover { opacity: 1; }
+.ex-search-clear::before, .ex-search-clear::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0.8em;
+    border-top: 0.12em solid;
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+.ex-search-clear::after { transform: translate(-50%, -50%) rotate(-45deg); }
 /* The text field's padding is the coloured text's beside it too (ADR-0057): one rule, so the
    two cannot drift. */
 .ex-name-box, .ex-formula-bar-text, .ex-reference-text.ex-reference-text-bar { padding: 0 var(--ex-cell-padding-x, 8px); }

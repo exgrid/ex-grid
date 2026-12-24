@@ -192,7 +192,27 @@ public static class GridQueryEngine
         FilterCombinator Combinator,
         IReadOnlyList<PreparedClause> Clauses);
 
-    private static List<PreparedColumn<TRow>> Prepare<TRow>(
+    /// <summary>A Search checked once: its words, and the columns whose shown text is looked in.</summary>
+    private sealed record PreparedSearch<TRow>(string[] Words, ColumnInfo<TRow>[] Columns);
+
+    private sealed record PreparedFilter<TRow>(List<PreparedColumn<TRow>> Columns, PreparedSearch<TRow>? Search);
+
+    private static PreparedFilter<TRow> Prepare<TRow>(Dictionary<string, ColumnInfo<TRow>> columns, GridFilter filter)
+        => new(PrepareColumns(columns, filter), filter.Search is { } search ? PrepareSearch(columns, search) : null);
+
+    private static PreparedSearch<TRow> PrepareSearch<TRow>(Dictionary<string, ColumnInfo<TRow>> columns, GridSearch search)
+    {
+        string[] words = [.. search.Words];
+        if (words.Length == 0)
+            throw new InvalidOperationException("A Search needs a word to look for. Remove the Search from the Filter instead (ADR-0852).");
+        if (search.Columns is not { Count: > 0 })
+            throw new InvalidOperationException("A Search names the columns it looks in, at least one (ADR-0852).");
+        // A column the source is not told of, or that carries no value, is skipped, as Find skips it.
+        return new(words, [.. search.Columns.Distinct(StringComparer.Ordinal)
+            .Select(name => columns.GetValueOrDefault(name)).OfType<ColumnInfo<TRow>>().Where(column => column.IsQueryable)]);
+    }
+
+    private static List<PreparedColumn<TRow>> PrepareColumns<TRow>(
         Dictionary<string, ColumnInfo<TRow>> columns, GridFilter filter)
     {
         // Columns combine with And (ADR-0009). The Opaque Filter is ignored (ADR-0023).
@@ -252,9 +272,9 @@ public static class GridQueryEngine
         return new PreparedClause(FilterOperator.In, null, operands, set, operands.Contains(null));
     }
 
-    private static bool Matches<TRow>(TRow row, List<PreparedColumn<TRow>> prepared)
+    private static bool Matches<TRow>(TRow row, PreparedFilter<TRow> prepared)
     {
-        foreach (var (column, combinator, clauses) in prepared)
+        foreach (var (column, combinator, clauses) in prepared.Columns)
         {
             // Held to the declared type eagerly at extraction, not lazily inside whichever
             // operator happens to compare — the same data must be accepted or refused
@@ -270,7 +290,30 @@ public static class GridQueryEngine
                 return false;
         }
 
-        return true;
+        return prepared.Search is not { } search || Found(row, search);
+    }
+
+    // Each word stands in the shown text of some column (ADR-0852).
+    private static bool Found<TRow>(TRow row, PreparedSearch<TRow> search)
+    {
+        var (words, columns) = search;
+        Span<bool> found = words.Length <= 64 ? stackalloc bool[words.Length] : new bool[words.Length];
+        var left = words.Length;
+        foreach (var column in columns)
+        {
+            var text = column.TextOf(row);
+            if (text.Length == 0)
+                continue;
+            for (var i = 0; i < words.Length; i++)
+            {
+                if (found[i] || !text.Contains(words[i], StringComparison.OrdinalIgnoreCase))
+                    continue;
+                found[i] = true;
+                if (--left == 0)
+                    return true;
+            }
+        }
+        return false;
     }
 
     private static bool MatchesClause<TRow>(ColumnInfo<TRow> column, object? cell, PreparedClause clause)

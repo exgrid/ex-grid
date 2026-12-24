@@ -210,7 +210,7 @@ public class ViewStateJsonCaseTests
         var columns = new Dictionary<string, FilterSpec>(StringComparer.Ordinal);
         foreach (var column in built.GetProperty("columns").EnumerateObject())
             columns.Add(column.Name, column.Value.ValueKind == JsonValueKind.Null ? null! : Spec(column.Value));
-        return new GridFilter(columns, built.TryGetProperty("opaque", out var opaque) ? opaque.GetString() : null);
+        return new GridFilter(columns, built.TryGetProperty("opaque", out var opaque) ? opaque.GetString() : null) { Search = QueryCaseTests.SearchOf(built) };
     }
 
     private static FilterSpec Spec(JsonElement built)

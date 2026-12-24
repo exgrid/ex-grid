@@ -730,6 +730,17 @@ describe('a Pointing Scope held in the page (ADR-0430)', () => {
     });
 });
 
+describe('search', () => {
+    it('FL-22 / ADR-0852: the box and the handle hand the Search to .NET inside the Filter', () => {
+        const dotnet = new FakeDotNet();
+        const { root, grid } = mount({ options: { ...options(), showSearchBox: true } }, dotnet);
+        grid.search(' rates  5 ');
+        const asked = dotnet.calls.filter(call => call.method === 'SetFilter').at(-1)?.args.find(arg => typeof arg === 'string' && arg.includes('search'));
+        expect(JSON.parse(String(asked))).toMatchObject({ version: 2, filter: { search: { text: 'rates  5', columns: ['Book', 'Notional'] } } });
+        expect(root.querySelector('.ex-search-box input')).not.toBeNull();
+    });
+});
+
 describe('keyboard', () => {
     it('DC-61 / ADR-0070: a control the grid holds the keyboard for is handed it, and the keyboard comes back from it', () => {
         const { root, grid } = mount();

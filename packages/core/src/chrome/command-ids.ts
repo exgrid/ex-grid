@@ -90,6 +90,10 @@ export const gridLabelIds = Object.freeze({
     groupPanelEmpty: 'group-panel-empty',
     /** A Group Panel's button that takes a column out; `{label}` is the column's header (ADR-0862). */
     groupPanelRemove: 'group-panel-remove',
+    /** The Search Box's field, and its placeholder (ADR-0852). */
+    searchBox: 'search-box',
+    /** The Search Box's button that empties it (ADR-0852). */
+    searchBoxClear: 'search-box-clear',
     /** A header's ▾, which opens the column menu (ADR-0044). */
     columnMenu: 'column-menu',
     /** A header's ▾ on a column the Filter holds a spec for, which shows the filter's mark under either Header

@@ -56,6 +56,8 @@ public static class DemoPageList
             "Editing, the clipboard, sorting, filtering and Header Groups on one page, with every notification written out."),
         new("editable-rows", "Cells a row decides", "Interaction",
             "Columns whose Editable asks the row: a blank line takes typing in one column, a record in the others, and a write that covers a cell whose row answers no is refused whole (ADR-0520)."),
+        new("search", "Search", "Interaction",
+            "One field above the header narrows the rows to those that hold every word typed, in any column shown (ADR-0852)."),
         new("column-editors", "Column editors", "Interaction",
             "Columns that say how their cells are written: a list to choose from, a list each row decides, a number with bounds and a step, and a checkbox (ADR-0850)."),
         new("group-toggle", "Header Groups that open and close", "Interaction",

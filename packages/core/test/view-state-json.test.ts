@@ -97,7 +97,8 @@ function sort(built: unknown): SortSpec {
 
 function filter(built: Built): GridFilter {
     const columns = Object.fromEntries(Object.entries(member(built, 'columns') as Built).map(([name, spec]) => [name, spec === null ? null : specOf(spec as Built)]));
-    return (Object.hasOwn(built, 'opaque') ? { columns, opaque: member(built, 'opaque') } : { columns }) as GridFilter;
+    const read: unknown = { ...built, columns };
+    return read as GridFilter;
 }
 
 function specOf(built: Built): FilterSpec {

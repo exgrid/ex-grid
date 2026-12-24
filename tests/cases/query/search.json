@@ -1,0 +1,545 @@
+{
+  "about": "The Search a Filter holds (ADR-0852): the words of its text, each shown by some column it names.",
+  "kind": "query",
+  "columns": [
+    {
+      "name": "Book",
+      "type": "text"
+    },
+    {
+      "name": "Desk",
+      "type": "text"
+    },
+    {
+      "name": "Amount",
+      "type": "number"
+    },
+    {
+      "name": "Cleared",
+      "type": "boolean"
+    }
+  ],
+  "cases": [
+    {
+      "name": "ADR-0852: a word is found in any column named, whatever its case",
+      "rows": [
+        [
+          "Rates London",
+          "Swaps",
+          1500,
+          true
+        ],
+        [
+          "Credit",
+          "London",
+          20.5,
+          false
+        ],
+        [
+          "金利 スワップ",
+          "東京",
+          null,
+          null
+        ],
+        [
+          "RATES",
+          "Repo",
+          150,
+          true
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "search": {
+          "text": "london",
+          "columns": [
+            "Book",
+            "Desk",
+            "Amount",
+            "Cleared"
+          ]
+        }
+      },
+      "keeps": [
+        0,
+        1
+      ]
+    },
+    {
+      "name": "ADR-0852: every word is found, each in a column of its own",
+      "rows": [
+        [
+          "Rates London",
+          "Swaps",
+          1500,
+          true
+        ],
+        [
+          "Credit",
+          "London",
+          20.5,
+          false
+        ],
+        [
+          "金利 スワップ",
+          "東京",
+          null,
+          null
+        ],
+        [
+          "RATES",
+          "Repo",
+          150,
+          true
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "search": {
+          "text": "swaps rates",
+          "columns": [
+            "Book",
+            "Desk",
+            "Amount",
+            "Cleared"
+          ]
+        }
+      },
+      "keeps": [
+        0
+      ]
+    },
+    {
+      "name": "ADR-0852: a word is looked for in the text a number shows",
+      "rows": [
+        [
+          "Rates London",
+          "Swaps",
+          1500,
+          true
+        ],
+        [
+          "Credit",
+          "London",
+          20.5,
+          false
+        ],
+        [
+          "金利 スワップ",
+          "東京",
+          null,
+          null
+        ],
+        [
+          "RATES",
+          "Repo",
+          150,
+          true
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "search": {
+          "text": "150",
+          "columns": [
+            "Book",
+            "Desk",
+            "Amount",
+            "Cleared"
+          ]
+        }
+      },
+      "keeps": [
+        0,
+        3
+      ]
+    },
+    {
+      "name": "ADR-0852: a word is looked for in the text a boolean shows",
+      "rows": [
+        [
+          "Rates London",
+          "Swaps",
+          1500,
+          true
+        ],
+        [
+          "Credit",
+          "London",
+          20.5,
+          false
+        ],
+        [
+          "金利 スワップ",
+          "東京",
+          null,
+          null
+        ],
+        [
+          "RATES",
+          "Repo",
+          150,
+          true
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "search": {
+          "text": "false",
+          "columns": [
+            "Book",
+            "Desk",
+            "Amount",
+            "Cleared"
+          ]
+        }
+      },
+      "keeps": [
+        1
+      ]
+    },
+    {
+      "name": "ADR-0852: a full-width space parts words, and a word is found inside a run of Japanese",
+      "rows": [
+        [
+          "Rates London",
+          "Swaps",
+          1500,
+          true
+        ],
+        [
+          "Credit",
+          "London",
+          20.5,
+          false
+        ],
+        [
+          "金利 スワップ",
+          "東京",
+          null,
+          null
+        ],
+        [
+          "RATES",
+          "Repo",
+          150,
+          true
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "search": {
+          "text": "　スワ　東京 ",
+          "columns": [
+            "Book",
+            "Desk",
+            "Amount",
+            "Cleared"
+          ]
+        }
+      },
+      "keeps": [
+        2
+      ]
+    },
+    {
+      "name": "ADR-0852: a column that is not named is not looked in",
+      "rows": [
+        [
+          "Rates London",
+          "Swaps",
+          1500,
+          true
+        ],
+        [
+          "Credit",
+          "London",
+          20.5,
+          false
+        ],
+        [
+          "金利 スワップ",
+          "東京",
+          null,
+          null
+        ],
+        [
+          "RATES",
+          "Repo",
+          150,
+          true
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "search": {
+          "text": "london",
+          "columns": [
+            "Book",
+            "Amount"
+          ]
+        }
+      },
+      "keeps": [
+        0
+      ]
+    },
+    {
+      "name": "ADR-0852: a column the source is not told of is skipped, as Find skips it",
+      "rows": [
+        [
+          "Rates London",
+          "Swaps",
+          1500,
+          true
+        ],
+        [
+          "Credit",
+          "London",
+          20.5,
+          false
+        ],
+        [
+          "金利 スワップ",
+          "東京",
+          null,
+          null
+        ],
+        [
+          "RATES",
+          "Repo",
+          150,
+          true
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "search": {
+          "text": "london",
+          "columns": [
+            "Gone",
+            "Desk"
+          ]
+        }
+      },
+      "keeps": [
+        1
+      ]
+    },
+    {
+      "name": "ADR-0852: a Search only over columns the source is not told of keeps nothing",
+      "rows": [
+        [
+          "Rates London",
+          "Swaps",
+          1500,
+          true
+        ],
+        [
+          "Credit",
+          "London",
+          20.5,
+          false
+        ],
+        [
+          "金利 スワップ",
+          "東京",
+          null,
+          null
+        ],
+        [
+          "RATES",
+          "Repo",
+          150,
+          true
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "search": {
+          "text": "london",
+          "columns": [
+            "Gone"
+          ]
+        }
+      },
+      "keeps": []
+    },
+    {
+      "name": "ADR-0852: a Search and a column's condition combine with And",
+      "rows": [
+        [
+          "Rates London",
+          "Swaps",
+          1500,
+          true
+        ],
+        [
+          "Credit",
+          "London",
+          20.5,
+          false
+        ],
+        [
+          "金利 スワップ",
+          "東京",
+          null,
+          null
+        ],
+        [
+          "RATES",
+          "Repo",
+          150,
+          true
+        ]
+      ],
+      "filter": {
+        "columns": {
+          "Amount": {
+            "clauses": [
+              {
+                "operator": "lessThan",
+                "value": 1000
+              }
+            ]
+          }
+        },
+        "search": {
+          "text": "rates",
+          "columns": [
+            "Book",
+            "Desk",
+            "Amount",
+            "Cleared"
+          ]
+        }
+      },
+      "keeps": [
+        3
+      ]
+    },
+    {
+      "name": "ADR-0852: a Blank shows nothing to find",
+      "rows": [
+        [
+          "Rates London",
+          "Swaps",
+          1500,
+          true
+        ],
+        [
+          "Credit",
+          "London",
+          20.5,
+          false
+        ],
+        [
+          "金利 スワップ",
+          "東京",
+          null,
+          null
+        ],
+        [
+          "RATES",
+          "Repo",
+          150,
+          true
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "search": {
+          "text": "null",
+          "columns": [
+            "Book",
+            "Desk",
+            "Amount",
+            "Cleared"
+          ]
+        }
+      },
+      "keeps": []
+    },
+    {
+      "name": "ADR-0852: a Search of no words is refused",
+      "rows": [
+        [
+          "Rates London",
+          "Swaps",
+          1500,
+          true
+        ],
+        [
+          "Credit",
+          "London",
+          20.5,
+          false
+        ],
+        [
+          "金利 スワップ",
+          "東京",
+          null,
+          null
+        ],
+        [
+          "RATES",
+          "Repo",
+          150,
+          true
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "search": {
+          "text": " 　",
+          "columns": [
+            "Book",
+            "Desk",
+            "Amount",
+            "Cleared"
+          ]
+        }
+      },
+      "throws": "invalidOperation",
+      "saying": "A Search needs a word"
+    },
+    {
+      "name": "ADR-0852: a Search that names no column is refused",
+      "rows": [
+        [
+          "Rates London",
+          "Swaps",
+          1500,
+          true
+        ],
+        [
+          "Credit",
+          "London",
+          20.5,
+          false
+        ],
+        [
+          "金利 スワップ",
+          "東京",
+          null,
+          null
+        ],
+        [
+          "RATES",
+          "Repo",
+          150,
+          true
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "search": {
+          "text": "rates",
+          "columns": []
+        }
+      },
+      "throws": "invalidOperation",
+      "saying": "names the columns it looks in"
+    }
+  ]
+}

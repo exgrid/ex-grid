@@ -42,6 +42,8 @@ const words: ReadonlyMap<string, string> = new Map([
     [gridCommandIds.clear, 'Clear contents'],
     [gridLabelIds.grid, 'Grid'],
     [gridLabelIds.nameBox, 'Name Box'],
+    [gridLabelIds.searchBox, 'Search the rows'],
+    [gridLabelIds.searchBoxClear, 'Clear the search'],
     [gridLabelIds.formulaBar, 'Formula Bar'],
     [gridLabelIds.groupPanel, 'Grouped by'],
     [gridLabelIds.groupPanelEmpty, 'Drag a column header here to group by it'],

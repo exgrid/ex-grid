@@ -66,6 +66,47 @@
                      Files="@(["Examples/Data/Trade.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Search every column">
+        <p>
+            <code>ShowSearchBox</code> (<code>showSearchBox</code> in React) puts one field above the header. What is
+            typed there narrows the rows, so a user who knows a word of the row they want need not know its column.
+            Find is the other way to look: it hides nothing, and goes from match to match.
+        </p>
+        <ul>
+            <li>
+                <strong>Every word must be in the row, in any column.</strong> "novak eur" keeps the rows where one
+                column shows "Novak" and one shows "EUR". A word is looked for inside the text a cell displays, whatever
+                its case: "26,500" finds a formatted number, and a date is found as it is written.
+            </li>
+            <li>
+                <strong>It is part of the filter.</strong> A row must also meet the conditions of its columns. The
+                search is <code>GridFilter.Search</code>, a text and the columns to look in, so a
+                <code>FetchingGridSource</code> sends it to your server in the same query, and a saved view keeps it.
+            </li>
+            <li>
+                <strong>The columns searched are the ones shown.</strong> A column hidden or shown again changes them
+                with it: no row stays for a word nobody can see. A column with <code>Queryable = false</code> is not
+                looked in.
+            </li>
+            <li>
+                <strong>Keys.</strong> <kbd>Tab</kbd> reaches the field before the grid. The rows follow when typing
+                rests for a moment, and at once on <kbd>Enter</kbd>. <kbd>↓</kbd> goes to the grid, and
+                <kbd>Esc</kbd> empties the field, then leaves it.
+            </li>
+            <li>
+                <strong>A box of your own.</strong> Leave <code>ShowSearchBox</code> off and call
+                <code>SearchAsync(text)</code> (<code>search(text)</code> on the React handle) from wherever your
+                application has its search.
+            </li>
+        </ul>
+        <p>
+            A view saved while a search is in force is written as version 2 of the View State's JSON, which a grid older
+            than this one refuses by name. One without a search is written as before.
+        </p>
+        <DocsExample Title="Search every column" Builtin="typeof(SearchRows)" Mud="typeof(SearchRowsMud)"
+                     Files="@(["Examples/Data/Trade.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Find in the headers">
         <p>
             <strong>Find searches the column headers and the Header Group labels too</strong>, as they are shown,

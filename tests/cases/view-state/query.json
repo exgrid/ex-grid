@@ -8,15 +8,15 @@
       "readQuery": "{\"version\":0,\"range\":{\"start\":0,\"count\":1},\"sorts\":[]}",
       "refused": {
         "path": null,
-        "says": "A Query of version 0 cannot be read; this reader reads version 1 (ADR-0207)."
+        "says": "A Query of version 0 cannot be read; this reader reads versions 1 and 2 (ADR-0207)."
       }
     },
     {
-      "name": "FN-13: a Query of version 2 is refused by name",
-      "readQuery": "{\"version\":2,\"range\":{\"start\":0,\"count\":1},\"sorts\":[]}",
+      "name": "FN-13: a Query of version 3 is refused by name",
+      "readQuery": "{\"version\":3,\"range\":{\"start\":0,\"count\":1},\"sorts\":[]}",
       "refused": {
         "path": null,
-        "says": "A Query of version 2 cannot be read; this reader reads version 1 (ADR-0207)."
+        "says": "A Query of version 3 cannot be read; this reader reads versions 1 and 2 (ADR-0207)."
       }
     },
     {
@@ -24,7 +24,7 @@
       "readQuery": "{\"range\":{\"start\":0,\"count\":1},\"sorts\":[]}",
       "refused": {
         "path": null,
-        "says": "A Query names its version as a number; this reader reads version 1 (ADR-0207)."
+        "says": "A Query names its version as a number; this reader reads versions 1 and 2 (ADR-0207)."
       }
     },
     {

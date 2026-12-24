@@ -239,10 +239,10 @@
     },
     {
       "name": "ADR-0340 Q7: a grid's View State is refused as its own reader refuses it",
-      "read": "{\"version\": 1, \"views\": {\"blotter\": {\"grid\": {\"viewState\": {\"version\": 2, \"columns\": [], \"sorts\": []}}}}}",
+      "read": "{\"version\": 1, \"views\": {\"blotter\": {\"grid\": {\"viewState\": {\"version\": 3, \"columns\": [], \"sorts\": []}}}}}",
       "refused": {
         "path": "views.blotter.grid.viewState",
-        "message": "A View State of version 2 cannot be read; this reader reads version 1 (ADR-0207)."
+        "message": "A View State of version 3 cannot be read; this reader reads versions 1 and 2 (ADR-0207)."
       }
     },
     {

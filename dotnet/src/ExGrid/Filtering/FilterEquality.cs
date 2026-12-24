@@ -4,7 +4,7 @@ namespace ExGrid;
 /// Whether two filters are the same condition, compared by what they hold rather than by which lists
 /// and dictionaries hold it, so that a filter read back from JSON is the same as the one written
 /// (ADR-0207; FN-13, ST-4): the same columns, each with the same combinator and the same clauses in
-/// the same order, each with the same operator and operands of the same type and value, and the same
+/// the same order, each with the same operator and operands of the same type and value, the same Search, and the same
 /// Opaque Filter.
 /// </summary>
 internal static class FilterEquality
@@ -16,7 +16,7 @@ internal static class FilterEquality
             return a is null && b is null;
         if (ReferenceEquals(a, b))
             return true;
-        if (a.Columns.Count != b.Columns.Count || !SameOperand(a.Opaque, b.Opaque))
+        if (a.Columns.Count != b.Columns.Count || !SameOperand(a.Opaque, b.Opaque) || !Equals(a.Search, b.Search))
             return false;
         foreach (var (column, spec) in a.Columns)
         {
