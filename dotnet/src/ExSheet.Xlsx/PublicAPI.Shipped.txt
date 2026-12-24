@@ -154,3 +154,4 @@ static ExSheet.Xlsx.XlsxWorkbookWriter.WriteAsync(ExSheet.Engine.Workbook! workb
 ~override ExSheet.Xlsx.XlsxSaveProgress.Equals(object obj) -> bool
 ~override ExSheet.Xlsx.XlsxSaveProgress.ToString() -> string
 ExSheet.Xlsx.NotCarriedKind.HiddenFormulas = 34 -> ExSheet.Xlsx.NotCarriedKind
+ExSheet.Xlsx.NotCarriedKind.AutoFilterCriterion = 35 -> ExSheet.Xlsx.NotCarriedKind

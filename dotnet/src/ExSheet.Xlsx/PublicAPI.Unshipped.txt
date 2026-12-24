@@ -1,2 +1,1 @@
 #nullable enable
-ExSheet.Xlsx.NotCarriedKind.AutoFilterCriterion = 35 -> ExSheet.Xlsx.NotCarriedKind
