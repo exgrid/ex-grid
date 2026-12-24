@@ -16,7 +16,7 @@ import type { BoundSheetView } from './bound-sheet';
 import { emsOf, type FigureTrendPoint } from './figure';
 import { figureName, keptText } from './figure-spec';
 import { elementAt, messageOf } from './must';
-import type { ShapedRow } from './shaped-grid';
+import { shapedRowKind, type ShapedRow } from './shaped-grid';
 
 /** The gap between views and between rows, in CSS pixels. */
 export const boardGap = 12;
@@ -421,10 +421,23 @@ export class BoardDrawing {
             grid.update(options());
             this.#changed();
         };
+        // The groups' rows and the grand total's are drawn as what they are, and only where the Board makes any (ADR-0801).
+        const { rowToggleColumn, pinnedTrailingRowCount } = view;
+        const gathered: Partial<GridOptions<ShapedRow>> = {
+            ...(rowToggleColumn === undefined && pinnedTrailingRowCount === 0 ? {} : { rowKind: shapedRowKind, pinnedTrailingRowCount }),
+            ...(rowToggleColumn === undefined ? {} : {
+                rowToggleColumn, rowOpen: view.rowOpen, rowToggleLabel: view.rowToggleLabel,
+                // The source tells the grid of the rows this shows or takes away.
+                onRowToggled: ({ row: toggled, open }) => {
+                    if (this.#bound === bound && view.toggle(toggled, open)) this.#changed();
+                },
+            }),
+        };
         const options = (): GridOptions<ShapedRow> => ({
             columns: view.columns,
             source: view.source,
             pinnedColumnCount: view.pinnedColumnCount,
+            ...gathered,
             viewportHeight: row.height,
             viewportWidth: 'stretch',
             locale: this.#locale(),
@@ -465,8 +478,9 @@ export class BoardDrawing {
                 // dispatches the next event, so a press reads the selection it was made against.
                 const raised = bound.confirm(output.name);
                 if (raised === undefined) {
-                    // Over a server, a selection reaching rows not fetched says so, rather than that none was made.
-                    status.textContent = view.unread === undefined ? 'Select the rows to hand on first.' : view.unread;
+                    // Over a server, a selection reaching rows not fetched says so, and one holding a group without its
+                    // rows that, rather than that none was made.
+                    status.textContent = whyNothing(view);
                     return;
                 }
                 status.textContent = '';
@@ -788,6 +802,12 @@ function statusOf(view: BoundGridView): string {
     if (view.unread !== undefined) return view.unread;
     if (view.failure !== undefined) return view.failure;
     return '';
+}
+
+// Why a press on an output's button handed nothing on.
+function whyNothing({ unread, withheld }: BoundGridView): string {
+    if (unread !== undefined) return unread;
+    return withheld === undefined ? 'Select the rows to hand on first.' : withheld;
 }
 
 function made<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {

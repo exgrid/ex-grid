@@ -33,8 +33,8 @@ internal sealed record MadeRow(RowGroupId Id, bool Heads);
 /// <summary>
 /// The grouping of one source (ADR-0710): arranges a result, already filtered and sorted, into the Window the grid is
 /// shown. The Script Core's <c>row-groups.ts</c> says the same: the detail rows of a group keep the order the Sort gave
-/// them, and sibling groups are ordered by the same Sort, read from the group rows the Consumer made, and then by
-/// their own values.
+/// them, and sibling groups are ordered by the same Sort, read from the group rows the Consumer made or by the numbers it
+/// answers for them (ADR-0801), and then by their own values.
 /// </summary>
 internal sealed class RowGroupArranger<TRow> : IRowArranger<TRow>
 {
@@ -50,13 +50,15 @@ internal sealed class RowGroupArranger<TRow> : IRowArranger<TRow>
 
     private readonly Func<GridRowGroup<TRow>, TRow> _groupRow;
     private readonly Func<GridRowGroup<TRow>, TRow?>? _subtotalRow;
+    private readonly Func<GridRowGroup<TRow>, string, double?>? _orderValue;
     // Weak, so a group row the grid still paints can be named until it is painted again.
     private readonly ConditionalWeakTable<object, Standing> _stands = new();
     private readonly bool _holds;
     private IReadOnlyList<GridColumn<TRow>> _by;
     private int _openLevels;
-    // The groups opened or closed one by one, which the count of open levels does not answer for.
-    private Dictionary<RowGroupId, bool> _set = new();
+    // The paths of the groups opened or closed one by one, by what names each and in the order they were: those whose state
+    // is not the count of open levels' own.
+    private OrderedDictionary<RowGroupId, IReadOnlyList<object?>> _toggled = new();
     // The groups as last arranged, so a group none of whose rows changed keeps its rows' instances, and the grid
     // skips painting them (ADR-0003).
     private Dictionary<RowGroupId, Kept> _kept = new();
@@ -67,6 +69,7 @@ internal sealed class RowGroupArranger<TRow> : IRowArranger<TRow>
         _holds = grouping.HoldGroupRows;
         _groupRow = grouping.GroupRow;
         _subtotalRow = grouping.SubtotalRow;
+        _orderValue = grouping.OrderValue;
         _openLevels = CheckedCount(grouping.OpenLevels ?? int.MaxValue);
     }
 
@@ -75,21 +78,21 @@ internal sealed class RowGroupArranger<TRow> : IRowArranger<TRow>
     internal void SetBy(IReadOnlyList<GridColumn<TRow>> by)
     {
         _by = CheckedLevels(by);
-        _set = new();
+        _toggled = new();
         _kept = new();
     }
 
     internal void OpenLevels(int count)
     {
         _openLevels = CheckedCount(count);
-        _set = new();
+        _toggled = new();
     }
 
     /// <summary>What is grouped by, what is open and what is kept, as it stands: the answer puts it back.</summary>
     public Action Held()
     {
-        var (by, levels, set, kept) = (_by, _openLevels, _set, _kept);
-        return () => (_by, _openLevels, _set, _kept) = (by, levels, set, kept);
+        var (by, levels, toggled, kept) = (_by, _openLevels, _toggled, _kept);
+        return () => (_by, _openLevels, _toggled, _kept) = (by, levels, toggled, kept);
     }
 
     internal GridRowGroup<TRow>? GroupOf(TRow row) => StandingOf(row)?.Group;
@@ -104,8 +107,34 @@ internal sealed class RowGroupArranger<TRow> : IRowArranger<TRow>
     {
         var standing = StandingOf(row) ?? throw new ArgumentException(
             "The row is no group's: a group is opened or closed by its group row or its subtotal row, as this source shows it (ADR-0710).", nameof(row));
-        if (IsOpenAt(standing.Id, standing.Group.Level) != open)
-            _set = new(_set) { [standing.Id] = open };
+        if (IsOpenAt(standing.Id, standing.Group.Level) == open)
+            return;
+        var toggled = new OrderedDictionary<RowGroupId, IReadOnlyList<object?>>(_toggled);
+        if (!toggled.Remove(standing.Id))
+            toggled.Add(standing.Id, standing.Group.Path);
+        _toggled = toggled;
+    }
+
+    internal IReadOnlyList<IReadOnlyList<object?>> Toggled => Array.AsReadOnly([.. _toggled.Values]);
+
+    internal void SetToggled(IEnumerable<IReadOnlyList<object?>> paths)
+    {
+        var toggled = new OrderedDictionary<RowGroupId, IReadOnlyList<object?>>();
+        foreach (var path in paths)
+        {
+            if (path is null)
+                throw new ArgumentException("A group is named by the values of its path, a list from the outermost level down (ADR-0801).", nameof(paths));
+            if (path.Count == 0 || path.Count > _by.Count)
+            {
+                throw new ArgumentException(
+                    $"A group's path holds a value for each level down to its own, and one here holds {path.Count} where the rows are grouped by {_by.Count} (ADR-0801).", nameof(paths));
+            }
+            RowGroupId? id = null;
+            for (var level = 0; level < path.Count; level++)
+                id = new RowGroupId(id, GridQueryEngine.ComparedPathValue(_by[level].Info, path[level]));
+            toggled[id!] = Array.AsReadOnly([.. path]);
+        }
+        _toggled = toggled;
     }
 
     /// <summary>The Window over <paramref name="result"/>, which <paramref name="sorts"/> put in order reading
@@ -141,7 +170,7 @@ internal sealed class RowGroupArranger<TRow> : IRowArranger<TRow>
                 kept[id] = group;
                 made.Add((id, group));
             }
-            foreach (var (id, group) in InOrder(made, _by[level].Info, columns, sorts))
+            foreach (var (id, group) in InOrder(made, _by[level].Info, OrderedBy(made, _by[level].Info, columns, sorts), sorts))
             {
                 rows.Add(group.GroupRow);
                 madeFor.Add(new MadeRow(id, Heads: true));
@@ -162,7 +191,7 @@ internal sealed class RowGroupArranger<TRow> : IRowArranger<TRow>
 
     private Standing? StandingOf(TRow row) => row is not null && _stands.TryGetValue(row, out var standing) ? standing : null;
 
-    private bool IsOpenAt(RowGroupId id, int level) => _set.TryGetValue(id, out var open) ? open : level < _openLevels;
+    private bool IsOpenAt(RowGroupId id, int level) => _toggled.ContainsKey(id) != (level < _openLevels);
 
     private Kept Made(RowGroupId id, object? value, List<TRow> rows, int level, IReadOnlyList<object?> above)
     {
@@ -220,6 +249,32 @@ internal sealed class RowGroupArranger<TRow> : IRowArranger<TRow>
             groups[held].Rows.Add(row);
         }
         return groups;
+    }
+
+    // The columns with those the Sort names, but for the one grouped by, read as the numbers OrderValue answers, where the
+    // grouping has one (ADR-0801): each group is asked once for each, before any two are compared.
+    private IReadOnlyList<ColumnInfo<TRow>> OrderedBy(
+        List<(RowGroupId Id, Kept Group)> made, ColumnInfo<TRow> by, IReadOnlyList<ColumnInfo<TRow>> columns, IReadOnlyList<SortSpec> sorts)
+    {
+        if (_orderValue is not { } orderValue || made.Count < 2)
+            return columns;
+        return [.. columns.Select(column =>
+        {
+            if (column.Name == by.Name || !sorts.Any(sort => sort.Column == column.Name))
+                return column;
+            var numbers = new Dictionary<object, object?>(ReferenceEqualityComparer.Instance);
+            foreach (var (_, group) in made)
+            {
+                var number = orderValue(group.Group, column.Name);
+                if (number is { } answered && !double.IsFinite(answered))
+                {
+                    throw new InvalidOperationException(
+                        $"OrderValue answered {answered} for the group {Named(group.Group)} and column '{column.Name}', which is not a finite number (ADR-0801).");
+                }
+                numbers[group.GroupRow!] = number;
+            }
+            return new ColumnInfo<TRow>(column.Name, ColumnType.Number, row => numbers[row!]);
+        })];
     }
 
     // Sibling groups in the Sort's order, read from their group rows, and then by their own value, ascending and a Blank

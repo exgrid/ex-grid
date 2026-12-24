@@ -2,6 +2,7 @@ using System.Globalization;
 using ExChart.Engine;
 using ExGrid;
 using ExGrid.Data;
+using ExGrid.Rows;
 using ExPivot.Engine;
 using static ExBoard.Words;
 
@@ -14,7 +15,7 @@ public static partial class BoardSpec
     /// <summary>How many figures a pivot's report is told whole up to.</summary>
     private const int WholeReport = 60;
 
-    /// <summary>How many of its outermost Items a larger one is told by.</summary>
+    /// <summary>How many of its outermost Items a larger one is told by, and of its outermost groups a grid.</summary>
     private const int Outermost = 10;
 
     /// <summary>How many value columns a larger one is told across; past them, by its grand total's.</summary>
@@ -30,7 +31,8 @@ public static partial class BoardSpec
 
     /// <summary>
     /// The key figures of a Board, as its views show them now (ADR-0761): a line for each view in the layout's order, a
-    /// pivot's followed by its report as a table. What the user changed is in them, and what a link narrows. A view over
+    /// pivot's followed by its report as a table, and a grid's that gathers or totals its rows by the figures of its
+    /// outermost groups and of its total (ADR-0801). What the user changed is in them, and what a link narrows. A view over
     /// a source held on a server is said to be, except a Figure View, whose answer the Board holds. Written in the
     /// invariant culture, whatever culture the Board is drawn in; no row of the data is in it, and its length is bounded
     /// by what the Board shows.
@@ -92,11 +94,18 @@ public static partial class BoardSpec
         if (view.Grid is not { } held)
             return $": {Elsewhere}";
         var snapshot = held.Snapshot;
-        var rows = view.Source.Window;
+        var spec = view.Spec;
+        var window = view.Source.Window;
+        // Every row the grid holds is under one of its outermost groups, open or closed; without groups each is in the window.
+        var groups = window.Where(row => row.Kind == RowKind.Group && row.Level == 0).ToList();
+        IReadOnlyList<ShapedRow> rows = spec.GroupBy.Count > 0 ? [.. groups.SelectMany(group => group.Rows)]
+            : spec.GrandTotalRow ? [.. window.Where(row => row.Kind == RowKind.Detail)] : window;
         var parts = new List<string> { rows.Count == snapshot.RowCount ? Count(rows.Count, "row") : string.Create(CultureInfo.InvariantCulture, $"{rows.Count:N0} of {Count(snapshot.RowCount, "row")}") };
         if (rows.Count == 0)
             return $": {parts[0]}.";
-        var numbers = view.Columns.Select(shown => view.Spec.Columns.First(c => c.Column == shown.Name)).Where(c => FigureSpec.IsNumber(c.Kind)).ToList();
+        var columns = view.Columns.Select(shown => spec.Columns.First(c => c.Column == shown.Name)).ToList();
+        // A column with an Aggregation is told by the table of its figures, below.
+        var numbers = columns.Where(c => c.Aggregation is null && FigureSpec.IsNumber(c.Kind)).ToList();
         foreach (var number in numbers.Take(NumberColumns))
         {
             var column = snapshot[number.Column];
@@ -117,8 +126,29 @@ public static partial class BoardSpec
         }
         if (numbers.Count > NumberColumns)
             parts.Add($"and {Count(numbers.Count - NumberColumns, "more number column")}");
-        return $": {string.Join("; ", parts)}.";
+        var figured = columns.Where(c => c.Aggregation is not null).ToList();
+        if (figured.Count == 0)
+            return $": {string.Join("; ", parts)}.";
+        var heads = figured.Select(c => Label(view.Columns.First(shown => shown.Name == c.Column).Header));
+        IEnumerable<string> Cells(ShapedRow row) => figured.Select(c => row.Figures.GetValueOrDefault(c.Column)?.Text() ?? "");
+        var total = window.Where(row => row.Kind == RowKind.Total);
+        if (spec.GroupBy.Count == 0)
+        {
+            parts.Add("its total row");
+            return $": {string.Join("; ", parts)}:{Lined([heads, .. total.Select(Cells)])}";
+        }
+        // Its outermost groups, the first of them in the order shown, and its grand total, as a larger pivot's items are told.
+        var by = Label(spec.Columns.First(c => c.Column == spec.GroupBy[0]).Header);
+        parts.Add(groups.Count > Outermost ? $"the first {Outermost} of {Count(groups.Count, "group")} of {by}" : $"each group of {by}");
+        return $": {string.Join("; ", parts)}:{Lined([
+            heads.Prepend(by),
+            .. groups.Take(Outermost).Select(group => Cells(group).Prepend(Label(held.PathOf(group)[0]))),
+            .. total.Select(row => Cells(row).Prepend("Total")),
+        ])}";
     }
+
+    // Lines of cells, each on its own line under what they are the figures of.
+    private static string Lined(IEnumerable<IEnumerable<string>> lines) => string.Concat(lines.Select(cells => $"\n  {string.Join(" | ", cells)}".TrimEnd()));
 
     private static string PivotTold(BoundPivotView view)
     {
@@ -189,7 +219,7 @@ public static partial class BoardSpec
         var heads = report.Metadata.LabelColumns.Select(column => Label(column.Header)).Concat(columns.Select(c => HeaderOf(report.Metadata, c)));
         var lines = rows.Where(row => row.CarriesValues).Select(row => row.Labels.Select(one => one.Text is { } text ? Label(text) : "")
             .Concat(columns.Select(c => row.Values[c]?.Text ?? "")));
-        return string.Concat(lines.Prepend(heads).Select(cells => $"\n  {string.Join(" | ", cells)}".TrimEnd()));
+        return Lined(lines.Prepend(heads));
     }
 
     // A value column's header with those over it, outermost first: `Q3 / Sum of pnl`.

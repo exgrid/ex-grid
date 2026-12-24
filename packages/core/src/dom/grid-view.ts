@@ -312,7 +312,14 @@ function wholeCount(name: string, given: unknown): number {
 // The rows' toggles as declared (ADR-0710): the three options together, over a column that paints a value.
 function checkedRowToggles<Row>(options: GridOptions<Row>, columns: readonly ResolvedColumn<Row>[]): RowToggles<Row> | undefined {
     const { rowToggleColumn, rowOpen, onRowToggled, rowDepth } = options;
+    const { rowToggleLabel }: { readonly rowToggleLabel?: unknown } = options;
+    if (rowToggleLabel !== undefined && typeof rowToggleLabel !== 'function') {
+        throw new TypeError('rowToggleLabel is a function of the row, answering the name its toggle is called by, or undefined for its cell\'s text (ADR-0801).');
+    }
     if (rowToggleColumn === undefined && rowOpen === undefined && onRowToggled === undefined) {
+        if (rowToggleLabel !== undefined) {
+            throw new TypeError('rowToggleLabel names the toggles that rowToggleColumn, rowOpen and onRowToggled draw, and is given beside them (ADR-0801).');
+        }
         if (rowDepth === undefined) return undefined;
         throw new TypeError('rowDepth says how far in a row\'s toggle stands, so it is given with rowToggleColumn, rowOpen and onRowToggled (ADR-0860).');
     }
@@ -324,7 +331,7 @@ function checkedRowToggles<Row>(options: GridOptions<Row>, columns: readonly Res
         throw new TypeError(`rowToggleColumn names '${rowToggleColumn}', whose cells hold content of their own: a toggle stands before a value (ADR-0710).`);
     }
     if (rowDepth !== undefined && typeof rowDepth !== 'function') throw new TypeError('rowDepth is a function of the row, answering how deep it stands (ADR-0860).');
-    return { column: rowToggleColumn, isOpen: rowOpen, heard: onRowToggled, depth: rowDepth };
+    return { column: rowToggleColumn, isOpen: rowOpen, heard: onRowToggled, nameOf: options.rowToggleLabel, depth: rowDepth };
 }
 
 // How deep a row stands as the Consumer declares it (ADR-0860): 0 where it declares none, and never a depth made up for
@@ -336,6 +343,17 @@ function depthOf<Row>(toggles: RowToggles<Row> | undefined, row: Row): number {
         throw new RangeError(`rowDepth answered ${typeof depth === 'number' ? String(depth) : typeof depth}. How deep a row stands is a whole number of at least 0 (ADR-0860).`);
     }
     return depth;
+}
+
+// The name a row's toggle is called by where the Consumer gives one, or `undefined` for its cell's text (ADR-0801).
+// Anything but a text is refused, since it would be read out as one.
+function toggleNameOf<Row>(toggle: RowToggles<Row>, row: Row): string | undefined {
+    if (toggle.nameOf === undefined) return undefined;
+    const name: unknown = toggle.nameOf(row);
+    if (name !== undefined && typeof name !== 'string') {
+        throw new TypeError(`rowToggleLabel answered ${name === null ? 'null' : typeof name} for a row. It answers a text, or undefined for the cell's own (ADR-0801).`);
+    }
+    return name;
 }
 
 function checkedPinnedRows<Row>(options: GridOptions<Row>, source: GridSource<Row>): PinnedRowCounts {
@@ -777,6 +795,14 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
      * source that groups answers it as `groups.depthOf`.
      */
     readonly rowDepth?: (row: Row) => number | undefined;
+    /**
+     * The name of a row in its toggle's accessible words, `Expand {name}` and `Collapse {name}`, given beside `rowOpen`
+     * (ADR-0801): for rows whose cells in `rowToggleColumn` read alike, as a trader's under its desk's name. Left out, or
+     * for a row it answers `undefined` for, the name is the cell's text. Nothing drawn changes, and the cell is named by its
+     * value as before. Asked of every row painted that draws a toggle, on every paint, so it is a cheap read; an answer that
+     * changes paints its row again and no other.
+     */
+    readonly rowToggleLabel?: (row: Row) => string | undefined;
     /** Hears the Pinned Columns' count the column menu asks for (ADR-0004, ADR-0010): "Pin up to this column"
      * and "Unpin all columns". The grid changes nothing until the Consumer hands back `pinnedColumnCount`.
      * Without it both commands are shown disabled. */
@@ -1182,6 +1208,8 @@ interface PaintedRow<Row> {
     readonly toggleColumn: string | undefined;
     /** How deep it was painted (ADR-0860). */
     readonly depth: number;
+    /** The name the Consumer gave its toggle, where it draws one and the Consumer names them (ADR-0801). */
+    readonly toggleName: string | undefined;
     /** The Row Kind it was asked under, and whether it wore a stripe (ADR-0024, ADR-0038). */
     readonly rowKind: ((row: Row) => RowKind) | undefined;
     readonly stripe: boolean;
@@ -1510,6 +1538,8 @@ interface RowToggles<Row> {
     readonly isOpen: (row: Row) => boolean | undefined;
     readonly heard: (toggle: GridRowToggled<Row>) => void;
     readonly depth: ((row: Row) => number | undefined) | undefined;
+    /** The name of a row in its toggle's words, where the Consumer gives one (ADR-0801). */
+    readonly nameOf: ((row: Row) => string | undefined) | undefined;
 }
 
 /** What a row being painted is told and gathers (ADR-0037, ADR-0020): its key, the chosen action of an
@@ -1522,6 +1552,8 @@ interface RowPaint<Row> {
     readonly open: boolean | undefined;
     /** How deep it stands (ADR-0860). */
     readonly depth: number;
+    /** The name the Consumer gave its toggle, or `undefined` for the cell's text (ADR-0801). */
+    readonly toggleName: string | undefined;
     readonly used: Set<MountedTemplate<Row>>;
     readonly slots: MountedTemplate<Row>[];
     /** Its cells' appearance (ADR-0050, item 15). */
@@ -15062,6 +15094,7 @@ export class GridView<Row> {
                 const toggle = this.#rowToggle;
                 const open = toggle?.isOpen(row);
                 const depth = depthOf(toggle, row);
+                const toggleName = toggle === undefined || open === undefined ? undefined : toggleNameOf(toggle, row);
                 const stripe = this.#stripeAt(index);
                 const headingStyle = this.#rowHeadingStyle;
                 const heading = headingStyle === undefined ? undefined : this.#headingAt(index);
@@ -15070,7 +15103,7 @@ export class GridView<Row> {
                     && was.rowKind === this.#rowKind && was.stripe === stripe && was.heading === heading && was.headingGap === headingGap && was.headingStyle === headingStyle
                     && was.columns === this.#columns && was.placeholder === this.#placeholderMode && sameRange(was.scrollable, scrollable)
                     && paint.paintsRowsAs(was.paint) && was.appearance === appearance && was.chosen === chosen && was.marked === marked && was.open === open
-                    && was.toggleColumn === toggle?.column && was.depth === depth
+                    && was.toggleColumn === toggle?.column && was.toggleName === toggleName && was.depth === depth
                     && (was.highlightEnd === undefined || (now !== undefined && now < was.highlightEnd))) {
                     if (was.marks === marks && was.current === current) {
                         ended(was.highlightEnd);
@@ -15092,14 +15125,14 @@ export class GridView<Row> {
                     }
                 }
                 const kind = this.#rowKind === undefined ? 'detail' : this.#rowKind(row);
-                const rowPaint: RowPaint<Row> = { key, chosen: chosenHere, marked, open, depth, used, slots: [], appearance, kind, heading, headingGap, now, highlightEnd: undefined };
+                const rowPaint: RowPaint<Row> = { key, chosen: chosenHere, marked, open, toggleName, depth, used, slots: [], appearance, kind, heading, headingGap, now, highlightEnd: undefined };
                 const { element, matched } = this.#rowElement(row, index, scrollable, marks, current, rowPaint, stripe);
                 ended(rowPaint.highlightEnd);
                 repaint.owed = true;
                 // A key met twice in one pass was refused above (`paintedKey`), so each painted row is kept by its own.
                 next.set(key, {
                     element, row, index, styles: this.#styles, columns: this.#columns, placeholder: this.#placeholderMode, scrollable,
-                    marks, current, matched, paint, appearance, chosen, slots: rowPaint.slots, marked, open, depth, toggleColumn: toggle?.column, rowKind: this.#rowKind, stripe,
+                    marks, current, matched, paint, appearance, chosen, slots: rowPaint.slots, marked, open, depth, toggleColumn: toggle?.column, toggleName, rowKind: this.#rowKind, stripe,
                     heading, headingGap, headingStyle, highlightEnd: rowPaint.highlightEnd,
                 });
                 into.push(element);
@@ -15728,7 +15761,7 @@ export class GridView<Row> {
                 // named by its value alone, not by the button's words before it (ADR-0710, ADR-0033).
                 cell.setAttribute('aria-expanded', String(paint.open));
                 cell.setAttribute('aria-label', text);
-                cell.prepend(this.#rowToggleButton(itemAt(this.#columns, c), paint.open, text));
+                cell.prepend(this.#rowToggleButton(itemAt(this.#columns, c), paint.open, paint.toggleName ?? text));
             }
         }
         // One beside the Focus is drawn in no cell: its cell says what Alt+↓ opens (ADR-0774).

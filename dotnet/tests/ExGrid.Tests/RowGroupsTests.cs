@@ -122,6 +122,42 @@ public class RowGroupsTests
         Assert.Equal(["+Rates", "1", "3", "5", "+Credit", "2", "4"], Ids(source));
     }
 
+    [Fact] // ADR-0801: OrderValue is asked once a group and a column the Sort names, and for no Sort not at all
+    public void OrderValue_is_asked_once_for_each_group()
+    {
+        var asked = new List<string>();
+        var source = SourceOf(new([Desk], GroupRow)
+        {
+            OpenLevels = 0,
+            OrderValue = (group, column) =>
+            {
+                asked.Add($"{NameOf(group)}.{column}");
+                return column == "Book" ? group.Rows.Count : null;
+            },
+        });
+        Assert.Empty(asked);
+        source.OnSortChanged([new("Desk", SortDirection.Descending), new("Book", SortDirection.Descending), new("Amount", SortDirection.Ascending)]);
+        Assert.Equal(["Credit.Amount", "Credit.Book", "Rates.Amount", "Rates.Book"], asked.Order(StringComparer.Ordinal));
+        Assert.Equal(["+Rates", "+Credit"], Ids(source));
+    }
+
+    [Fact] // ADR-0801: OrderValue follows live data, and an answer that is no number is refused by name, the source as it was
+    public void OrderValue_follows_live_data_and_is_a_number()
+    {
+        Func<GridRowGroup<Line>, double?> answer = group => group.Aggregate(Aggregation.Sum, line => line.Amount).Number;
+        var source = Live(new([Desk], GroupRow) { OpenLevels = 0, OrderValue = (group, _) => answer(group) });
+        source.OnSortChanged([new("Book", SortDirection.Descending)]);
+        Assert.Equal(["+Rates", "+Credit"], Ids(source));
+        source.Apply(new GridChangeBatch<Line>(changed: [new("2", "Credit", "Bonds", 100)]));
+        Assert.Equal(["+Credit", "+Rates"], Ids(source));
+
+        answer = _ => double.NaN;
+        var refused = Assert.Throws<InvalidOperationException>(() => source.OnSortChanged([new("Amount", SortDirection.Descending)]));
+        Assert.Contains("OrderValue answered NaN for the group 'Credit' and column 'Amount'", refused.Message, StringComparison.Ordinal);
+        Assert.Equal("Book", Assert.Single(source.Sorts).Column);
+        Assert.Equal(["+Credit", "+Rates"], Ids(source));
+    }
+
     [Fact] // ADR-0710: the Filter comes before the grouping, and what is open outlives it
     public void A_filter_comes_before_the_grouping()
     {
@@ -150,6 +186,58 @@ public class RowGroupsTests
         Assert.Same(rates, RowOf(source, "+Rates"));
         Assert.Same(subtotal, RowOf(source, "=Rates"));
         Assert.Equal([false, true, null], [groups.IsOpen(RowOf(source, "+Credit")), groups.IsOpen(rates), groups.IsOpen(subtotal)]);
+    }
+
+    [Fact] // ADR-0801: the groups opened or closed one by one are answered by their paths, and taken back
+    public void Toggled_groups_are_answered_and_given()
+    {
+        var source = SourceOf(new([Desk, Book], GroupRow) { OpenLevels = 1 });
+        var groups = source.Groups!;
+        Assert.Empty(groups.Toggled);
+        groups.SetOpen(RowOf(source, "+Rates/Swaps"), true);
+        groups.SetOpen(RowOf(source, "+Credit"), false);
+        Assert.Equal([["Rates", "Swaps"], ["Credit"]], groups.Toggled);
+        var shown = Ids(source);
+        // One put back as its level has it is not among them.
+        groups.SetOpen(RowOf(source, "+Credit"), true);
+        Assert.Equal([["Rates", "Swaps"]], groups.Toggled);
+
+        var later = SourceOf(new([Desk, Book], GroupRow) { OpenLevels = 1 });
+        var version = later.RowSequenceVersion;
+        later.Groups!.SetToggled([["rates", "SWAPS"], ["Credit"]]);
+        Assert.Equal(shown, Ids(later));
+        Assert.Equal(version + 1, later.RowSequenceVersion);
+        // Exactly those: a group left out stands as its level does.
+        later.Groups.SetToggled([["Credit"]]);
+        Assert.Equal(["+Credit", "+Rates", "+Rates/Bonds", "+Rates/Swaps"], Ids(later));
+        later.Groups.OpenLevels(1);
+        Assert.Empty(later.Groups.Toggled);
+    }
+
+    [Fact] // ADR-0801: a toggled group no row is under is kept, and opens when one comes
+    public void A_toggled_group_without_rows_is_kept()
+    {
+        var source = Live(new([Desk], GroupRow) { OpenLevels = 0 });
+        source.Groups!.SetToggled([["FX"], [null]]);
+        Assert.Equal(["+Credit", "+Rates"], Ids(source));
+        Assert.Equal([["FX"], [null]], source.Groups.Toggled);
+        source.Apply(new GridChangeBatch<Line>(added: [new("6", "FX", "Spot", 7), new("7", null, "Spot", 8)]));
+        Assert.Equal(["+Credit", "+FX", "6", "+Rates", "+null", "7"], Ids(source));
+    }
+
+    [Fact] // ADR-0801: a path that names no group is refused by name, and the source stands as it was
+    public void A_path_that_names_no_group_is_refused()
+    {
+        var source = SourceOf(new([Desk], GroupRow) { OpenLevels = 0 });
+        var groups = source.Groups!;
+        groups.SetToggled([["Rates"]]);
+        Assert.Contains("one here holds 2 where the rows are grouped by 1", Assert.Throws<ArgumentException>(() => groups.SetToggled([["Credit"], ["Rates", "Swaps"]])).Message);
+        Assert.Throws<ArgumentException>(() => groups.SetToggled([[]]));
+        Assert.Contains("the path of a group holds '3' (Int32) contradicts the declared type", Assert.Throws<InvalidOperationException>(() => groups.SetToggled([[3]])).Message);
+        Assert.Equal([["Rates"]], groups.Toggled);
+        Assert.Equal(["+Credit", "+Rates", "1", "3", "5"], Ids(source));
+        groups.SetBy([Book]);
+        Assert.Empty(groups.Toggled);
     }
 
     [Fact] // ADR-0710: levels open as Excel's outline buttons open them

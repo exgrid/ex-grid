@@ -7,6 +7,13 @@ ExBoard.BoardDiff.Without(System.Collections.Generic.IEnumerable<string!>! ids) 
 ExBoard.BoardFigureView
 ExBoard.BoardFigureView.Equals(ExBoard.BoardFigureView? other) -> bool
 ExBoard.BoardFigureView.Figure.get -> ExBoard.FigureSpecReading!
+ExBoard.BoardGridChange.BoardGridChange(ExGrid.GridViewState! viewState, System.Collections.Generic.IEnumerable<string!>! hidden, System.Collections.Generic.IReadOnlyDictionary<string!, ExGrid.Data.SnapshotKind>? kinds, ExBoard.BoardGridGroups? groups) -> void
+ExBoard.BoardGridChange.Groups.get -> ExBoard.BoardGridGroups?
+ExBoard.BoardGridGroups
+ExBoard.BoardGridGroups.BoardGridGroups(System.Collections.Generic.IReadOnlyList<string!>! by, int openLevels, System.Collections.Generic.IEnumerable<System.Collections.Generic.IReadOnlyList<object?>!>! toggled) -> void
+ExBoard.BoardGridGroups.By.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExBoard.BoardGridGroups.OpenLevels.get -> int
+ExBoard.BoardGridGroups.Toggled.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<object?>!>!
 ExBoard.BoardRange
 ExBoard.BoardRange.Before.get -> object?
 ExBoard.BoardRange.BoardRange(string! column, object? from = null, object? to = null, object? before = null) -> void
@@ -30,6 +37,7 @@ ExBoard.BoundFigureView.Failure.get -> string?
 ExBoard.BoundFigureView.Figure.get -> ExBoard.FigureSpecReading!
 ExBoard.BoundFigureView.Served.get -> bool
 ExBoard.BoundFigureView.Shown.get -> ExBoard.FigureShown?
+ExBoard.BoundGridView.Withheld.get -> string?
 ExBoard.BoundSheetView
 ExBoard.BoundSheetView.Change.get -> ExBoard.BoardSheetChange?
 ExBoard.BoundSheetView.Document.get -> ExSheet.Engine.WorkbookDocument!

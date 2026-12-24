@@ -3,7 +3,7 @@
 
 import { FormatCode } from '@ex-grid/core';
 import {
-    aggregatePartsOf, AggregateAccumulator, decimalAdd, decimalCanonical, decimalOfWhole, decimalText, decimalToNumber, decimalZero, jsonDoubleText, ticksFromText,
+    aggregatePartsOf, AggregateAccumulator, decimalAdd, decimalCanonical, decimalText, decimalToNumber, decimalZero, jsonDoubleText, ticksFromText,
     ticksText, type AggregateResult, type Snapshot, type SnapshotDecimal, type SnapshotKind,
 } from '@ex-grid/data';
 import {
@@ -12,6 +12,7 @@ import {
 } from './figure-spec';
 import { LinkCondition, narrowedPositions } from './link-condition';
 import { defined, elementAt } from './must';
+import { foldSnapshotValue } from './snapshot-values';
 import { grouped } from './words';
 
 /** A figure as computed: the Aggregation's answer, or two divided, and how many rows it is over. */
@@ -108,12 +109,7 @@ class Folded {
 
     add(value: Value, kind: SnapshotKind): void {
         this.#rows++;
-        if (value === null) return;
-        if (typeof value === 'object') this.#sum.addExact(value);
-        else if (typeof value === 'number') this.#sum.addDouble(value);
-        // A date is a whole number of ticks and never a number (ADR-0060).
-        else if (typeof value === 'bigint' && kind === 'integer') this.#sum.addExact(decimalOfWhole(value));
-        else this.#sum.addOther();
+        foldSnapshotValue(this.#sum, value, kind);
     }
 
     get answer(): FigureAnswer {

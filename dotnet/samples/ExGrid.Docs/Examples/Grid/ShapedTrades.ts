@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { readGridViewSpec, shapedGrid, type ShapedGrid } from '@ex-grid/board';
+import type { GridRowToggled } from '@ex-grid/core';
+import { readGridViewSpec, shapedGrid, shapedRowKind, type ShapedGrid, type ShapedRow } from '@ex-grid/board';
 import { BoardInput, BoardRefusedError, JsonTextError, readJsonText } from '@ex-grid/data';
 
 // What a tool handed back as JSON, the input that says its types, and the grid's spec: all three only text, as they
@@ -30,13 +31,25 @@ export const spec = `{"data": "trades",
  ],
  "sorts": [{"column": "notional", "direction": "Descending"}]}`;
 
+/** What the grid is handed beside its source and columns where the spec groups or totals its rows: which rows stand for a group
+ * or the total, the total kept in sight, and, with groups, the toggles and what they are answered with. */
+function gathered({ source, pinnedTrailingRowCount, rowToggleColumn, rowToggleLabel }: ShapedGrid) {
+    const { groups } = source;
+    if (rowToggleColumn === undefined || groups === undefined) return { rowKind: shapedRowKind, pinnedTrailingRowCount };
+    return {
+        rowKind: shapedRowKind, pinnedTrailingRowCount, rowToggleColumn, rowToggleLabel, rowOpen: groups.isOpen,
+        onRowToggled: ({ row, open }: GridRowToggled<ShapedRow>) => { groups.setOpen(row, open); },
+    };
+}
+
 /** The grid the three texts describe, or the refusal that names what is wrong. */
-export function build(inputText: string, dataText: string, specText: string): { readonly grid: ShapedGrid } | { readonly refusal: string } {
+export function build(inputText: string, dataText: string, specText: string): { readonly grid: ShapedGrid; readonly rows: ReturnType<typeof gathered> } | { readonly refusal: string } {
     try {
         const trades = BoardInput.read('trades', readJsonText(inputText), 'inputs.trades');
         const snapshot = trades.fromJson(dataText);
         const reading = readGridViewSpec(readJsonText(specText), name => name === trades.name ? trades.shape : undefined, '');
-        return { grid: shapedGrid(snapshot, reading) };
+        const grid = shapedGrid(snapshot, reading);
+        return { grid, rows: gathered(grid) };
     } catch (error) {
         if (error instanceof BoardRefusedError) return { refusal: error.path === '' ? error.message : `${error.path}: ${error.message}` };
         if (error instanceof JsonTextError) return { refusal: `The input is not JSON: ${error.message}` };

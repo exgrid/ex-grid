@@ -54,6 +54,13 @@ public sealed partial class ExGrid<TRow>
     /// <see cref="RowGroups{TRow}.DepthOf"/>.</summary>
     [Parameter] public Func<TRow, int>? RowDepth { get; set; }
 
+    /// <summary>The name of a row in its toggle's accessible words, "Expand {name}" and "Collapse {name}", given beside
+    /// <see cref="RowOpen"/> (ADR-0801): for rows whose cells in <see cref="RowToggleColumn"/> read alike, as a trader's
+    /// under its desk's name. None, or null for a row, and the name is the cell's text. Nothing drawn changes, and the cell
+    /// is named by its value as before. Asked of each row that draws a toggle as it crosses to the browser, so it stays a
+    /// cheap read of the row. Its identity is the change signal, as <see cref="RowKind"/>'s is.</summary>
+    [Parameter] public Func<TRow, string?>? RowToggleLabel { get; set; }
+
     /// <summary>A cell's Font, Fill and Borders (ADR-0050 item 15), asked of each cell of each row as it crosses to the
     /// browser, as <see cref="CellState"/> is. Its identity is the change signal.</summary>
     [Parameter] public CellAppearanceOf<TRow>? CellAppearance { get; set; }
@@ -248,6 +255,11 @@ public sealed partial class ExGrid<TRow>
             throw new InvalidOperationException("RowDepth says how far in a row's toggle stands, so it is given with RowToggleColumn, RowOpen and OnRowToggled "
                 + "(ADR-0860).");
         }
+        if (RowToggleLabel is not null && RowToggleColumn is null)
+        {
+            throw new InvalidOperationException("RowToggleLabel names the toggles that RowToggleColumn, RowOpen and OnRowToggled draw, and is given beside them "
+                + "(ADR-0801).");
+        }
         if (PageSize is < 1)
             throw new ArgumentOutOfRangeException(nameof(PageSize), PageSize, "A page holds at least one row (ADR-0015).");
         if (RangeRequestMargin < 0)
@@ -285,7 +297,7 @@ public sealed partial class ExGrid<TRow>
         if (marks is not null && (marksReplaced || !ReferenceEquals(RowKind, _paint?.RowKind)))
             marks.OnRowKindChanged(RowKind);
 
-        var paint = new RowPaint<TRow>(CellState, RowKind, CellAppearance, CellChangedAt, _marks, RowOpen, RowDepth);
+        var paint = new RowPaint<TRow>(CellState, RowKind, CellAppearance, CellChangedAt, _marks, RowOpen, RowToggleLabel, RowDepth);
         if (_paint is null || !paint.Same(_paint))
         {
             // Another judgement of what a row paints: the rows the browser shows go again, with it (ADR-0006).

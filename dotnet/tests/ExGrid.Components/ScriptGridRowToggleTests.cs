@@ -9,7 +9,7 @@ using Xunit;
 namespace ExGrid.Components.Tests;
 
 /// <summary>
-/// ADR-0710 section 6: Blazor's ExGrid carries the column a row's toggle stands in, and with each row whether it is open,
+/// ADR-0710 section 6: Blazor's ExGrid carries the column a row's toggle stands in, and with each row whether it is open and its toggle's name,
 /// and hands what the core notifies to <c>OnRowToggled</c>. What the toggle does is the core's, tested there.
 /// </summary>
 public class ScriptGridRowToggleTests : BunitContext
@@ -73,6 +73,44 @@ public class ScriptGridRowToggleTests : BunitContext
         ComponentParameterCollectionBuilder<global::ExGrid.Components.ExGrid<TestRow>> ps, InMemoryGridSource<TestRow> source) => ps
         .Add(g => g.Source, source).Add(g => g.Columns, Columns)
         .Add(g => g.RowToggleColumn, "Book").Add(g => g.RowOpen, source.Groups!.IsOpen).Add(g => g.OnRowToggled, (RowToggled<TestRow> _) => { });
+
+    [Fact] // ADR-0801 / ADR-0440: the name of a toggle crosses with the rows that draw one, and is asked of no other
+    public void ADR0801_the_name_of_a_toggle_crosses_with_its_row()
+    {
+        var source = Grouped(TestRows.Window());
+        var asked = new List<TestRow>();
+        var groups = source.Groups!;
+        string Name(TestRow row)
+        {
+            asked.Add(row);
+            return $"{row.Book}, all desks";
+        }
+        var cut = Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => ps
+            .Add(g => g.Source, source).Add(g => g.Columns, Columns)
+            .Add(g => g.RowToggleColumn, "Book").Add(g => g.RowOpen, groups.IsOpen).Add(g => g.OnRowToggled, (RowToggled<TestRow> _) => { })
+            .Add(g => g.RowToggleLabel, Name));
+
+        var window = Attached().GetProperty("state").GetProperty("window");
+        Assert.Equal($"{source.Window[0].Book}, all desks", window[0].GetProperty("l").GetString());
+        Assert.False(window[1].TryGetProperty("l", out _));
+        Assert.All(asked, row => Assert.NotNull(groups.IsOpen(row)));
+
+        // Another function is another judgement: the rows the browser shows are sent again with its names (ADR-0003).
+        cut.Render(ps => ps.Add(g => g.RowToggleLabel, row => $"Book {row.Book}"));
+        var again = Payload(Assert.IsType<string>(Assert.Single(_grid.Invocations["state"]).Arguments[0]));
+        Assert.Equal($"Book {source.Window[0].Book}", again.GetProperty("window")[0].GetProperty("l").GetString());
+
+        // A row it answers null for crosses with no name, and is called by its cell's text.
+        cut.Render(ps => ps.Add(g => g.RowToggleLabel, _ => null));
+        var unnamed = Payload(Assert.IsType<string>(_grid.Invocations["state"][^1].Arguments[0]));
+        Assert.True(unnamed.GetProperty("window")[0].GetProperty("e").GetBoolean());
+        Assert.False(unnamed.GetProperty("window")[0].TryGetProperty("l", out _));
+    }
+
+    [Fact] // ADR-0801: a name for toggles nothing draws is refused by name
+    public void ADR0801_a_name_is_given_beside_the_toggle()
+        => Assert.Contains("given beside them", Assert.Throws<InvalidOperationException>(() => Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => ps
+            .Add(g => g.Rows, TestRows.Window()).Add(g => g.Columns, Columns).Add(g => g.RowToggleLabel, row => row.Book))).Message, StringComparison.Ordinal);
 
     [Fact] // ADR-0710: the toggle reaches the Consumer with the Consumer's own row, and the source closes that group
     public async Task ADR0710_the_toggle_the_core_notifies_reaches_OnRowToggled_and_the_groups()

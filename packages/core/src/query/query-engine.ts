@@ -83,9 +83,16 @@ export function filterPredicate<Row>(columns: readonly QueryColumn<Row>[], filte
  * declared type, as every cell the engine reads is. */
 export function valueIdentity<Row>(column: QueryColumn<Row>): (row: Row) => string | null {
     return row => {
-        const key = keyOf(column, column.value(row), false);
+        const key = keyOf(column, column.value(row), 'cell');
         return key === null ? null : identity(column.type, key);
     };
+}
+
+/** What {@link valueIdentity} answers for a row holding `value` in `column`, for a group named by its values rather than
+ * met among the rows (ADR-0801). Held to the column's declared type as a cell is. */
+export function identityOf<Row>(column: QueryColumn<Row>, value: unknown): string | null {
+    const key = keyOf(column, value, 'path');
+    return key === null ? null : identity(column.type, key);
 }
 
 /** A row's sort keys, one per level of a Sort, read and held to their columns' types once. */
@@ -107,10 +114,10 @@ export interface RowOrder<Row> {
 export function rowOrder<Row>(columns: readonly QueryColumn<Row>[], sorts: readonly SortSpec[]): RowOrder<Row> {
     const levels = sorts.length === 0 ? [] : levelsOf(indexColumns(columns), sorts);
     return Object.freeze({
-        keysOf: (row: Row) => Object.freeze(levels.map(({ column }) => keyOf(column, column.value(row), false))),
+        keysOf: (row: Row) => Object.freeze(levels.map(({ column }) => keyOf(column, column.value(row), 'cell'))),
         compare: (row: Row, keys: SortKeys) => {
             for (const [level, { column, direction }] of levels.entries()) {
-                const result = compareKeys(column.type, keyOf(column, column.value(row), false), elementAt(keys, level), direction);
+                const result = compareKeys(column.type, keyOf(column, column.value(row), 'cell'), elementAt(keys, level), direction);
                 if (result !== 0) return result;
             }
             return 0;
@@ -180,7 +187,7 @@ function prepareClause<Row>(column: QueryColumn<Row>, clause: FilterClause): Pre
             throw new Error(`Operator in on column '${column.name}' requires a non-empty values list.`);
         }
         if (!isBlank(value)) throw new Error(`Operator in on column '${column.name}' does not take a value.`);
-        const keys = values.map(listed => keyOf(column, listed, true));
+        const keys = values.map(listed => keyOf(column, listed, 'operand'));
         // A value list can hold tens of thousands of entries (ADR-0009): membership is a set built once.
         const set = new Set<string>();
         for (const key of keys) if (key !== null) set.add(identity(column.type, key));
@@ -196,7 +203,7 @@ function prepareClause<Row>(column: QueryColumn<Row>, clause: FilterClause): Pre
     if (!wantsValue && !isBlank(value)) {
         throw new Error(`Operator ${operator} on column '${column.name}' does not take a value.`);
     }
-    return { operator, operand: wantsValue ? keyOf(column, value, true) : null };
+    return { operator, operand: wantsValue ? keyOf(column, value, 'operand') : null };
 }
 
 /** Absent, as a Query that came through JSON writes it: `undefined`, or `null`. */
@@ -208,7 +215,7 @@ function matches<Row>(row: Row, prepared: readonly PreparedColumn<Row>[]): boole
     return prepared.every(({ column, combinator, clauses }) => {
         // Held to the declared type as it is read, not inside whichever operator compares, so the same data
         // is accepted or refused whatever the operator (ADR-0023).
-        const cell = keyOf(column, column.value(row), false);
+        const cell = keyOf(column, column.value(row), 'cell');
         return combinator === 'and'
             ? clauses.every(clause => matchesClause(column.type, cell, clause))
             : clauses.some(clause => matchesClause(column.type, cell, clause));
@@ -252,7 +259,7 @@ function levelsOf<Row>(columns: ReadonlyMap<string, QueryColumn<Row>>, sorts: re
 function sortKept<Row>(kept: readonly Kept<Row>[], levels: readonly Level<Row>[]): Kept<Row>[] {
     // Every key is read before the sort, so the declared-type refusal fires for the same Query and data
     // whatever ties with what (ADR-0023), and no comparison throws midway.
-    const keyed = kept.map(entry => ({ entry, keys: levels.map(({ column }) => keyOf(column, column.value(entry.row), false)) }));
+    const keyed = kept.map(entry => ({ entry, keys: levels.map(({ column }) => keyOf(column, column.value(entry.row), 'cell')) }));
     // toSorted is stable, so equal keys keep the filtered order, which is the input order (ADR-0023).
     return keyed.toSorted((a, b) => {
         for (const [level, { column, direction }] of levels.entries()) {
@@ -293,12 +300,14 @@ function identity(type: ColumnType, key: NonNullable<Key>): string {
     }
 }
 
-/** A cell or an operand held to its column's declared type (ADR-0002, ADR-0023). */
-function keyOf<Row>(column: QueryColumn<Row>, value: unknown, isOperand: boolean): Key {
+/** Where a value held to its column's type was read, as a refusal of it says. */
+const readFrom = Object.freeze({ cell: 'the value accessor returned', operand: 'the filter value', path: 'the path of a group holds' });
+
+/** A cell, an operand or a value of a group's path held to its column's declared type (ADR-0002, ADR-0023). */
+function keyOf<Row>(column: QueryColumn<Row>, value: unknown, from: keyof typeof readFrom): Key {
     if (isBlank(value)) return null;
     const refuse = (reason: string): never => {
-        const role = isOperand ? 'the filter value' : 'the value accessor returned';
-        throw new Error(`Column '${column.name}' (${column.type}): ${role} ${shown(value)} ${reason}.`);
+        throw new Error(`Column '${column.name}' (${column.type}): ${readFrom[from]} ${shown(value)} ${reason}.`);
     };
     switch (column.type) {
         case 'text': return typeof value === 'string' ? foldCase(value) : refuse('contradicts the declared type');

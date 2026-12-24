@@ -474,7 +474,7 @@ describe('a completion list filled with Razor', () => {
     });
 });
 
-const row = (id: number): BlazorRow => ({ id, key: undefined, cells: ['Alpha'], states: undefined, withheld: undefined, table: undefined, kind: undefined, marked: undefined, open: undefined, depth: undefined, appearances: undefined, changedAt: undefined, notEditable: undefined });
+const row = (id: number): BlazorRow => ({ id, key: undefined, cells: ['Alpha'], states: undefined, withheld: undefined, table: undefined, kind: undefined, marked: undefined, open: undefined, toggleLabel: undefined, depth: undefined, appearances: undefined, changedAt: undefined, notEditable: undefined });
 const cell = (of: BlazorRow, focusRequest: number): GridTemplateCell<BlazorRow> => ({ row: of, column: 'Note', focusRequest, takeKeyboard: () => undefined });
 const sent = (dotnet: FakeDotNet, at: number): unknown => JSON.parse(String(dotnet.calls[at]?.args.at(-1)));
 

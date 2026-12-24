@@ -224,8 +224,8 @@ columns are the selected rows' own, compared as tuples, never as a list per colu
 _Avoid_: filter link, cross-filter, master-detail
 
 **Board Diff**:
-What the user changed while a Board ran (sorts, widths, a pivot's layout, a chart's range, a sheet's
-cells), raised as one diff the host may lay over the Board next time
+What the user changed while a Board ran (sorts, widths, the groups opened or closed in a grid, a pivot's
+layout, a chart's range, a sheet's cells), raised as one diff the host may lay over the Board next time
 ([ADR-0340](./docs/adr/0340-an-ai-composes-a-board-once-and-a-workflow-reuses-it-without-ai.md)).
 _Avoid_: board state, user settings
 

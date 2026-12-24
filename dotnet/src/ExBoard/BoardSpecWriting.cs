@@ -275,6 +275,8 @@ public static partial class BoardSpec
                 json.WriteString("format", format);
             if (column.Tone is { } tone)
                 json.WriteString("tone", tone == ShapedTone.Sign ? "sign" : "negative");
+            if (column.Aggregation is { } aggregation)
+                json.WriteString("aggregation", FigureSpec.Written(aggregation));
             json.WritePropertyName("width");
             Member(held, "width").WriteTo(json);
             json.WritePropertyName("pinned");
@@ -289,6 +291,14 @@ public static partial class BoardSpec
             json.WritePropertyName("filter");
             filter.WriteTo(json);
         }
+        if (grid.GroupBy.Count > 0)
+        {
+            WriteNames(json, "groupBy", grid.GroupBy);
+            json.WriteNumber("openLevels", grid.OpenLevels);
+        }
+        // Written where a column has an aggregation, since the row is there then unless the Board leaves it out.
+        if (grid.Columns.Any(column => column.Aggregation is not null))
+            json.WriteBoolean("grandTotalRow", grid.GrandTotalRow);
         json.WriteEndObject();
     }
 

@@ -12,8 +12,8 @@ namespace ExBoard;
 
 /// <summary>
 /// What the user changed in a running Board (ADR-0340, Q7), one part per view that differs from what
-/// the Board writes: a grid's View State and the columns hidden from it, a pivot's layout, a
-/// chart's hidden series, range and axis (ADR-0272), and a sheet's Workbook Document (ADR-0800).
+/// the Board writes: a grid's View State, the columns hidden from it and the groups opened or closed in it (ADR-0801), a
+/// pivot's layout, a chart's hidden series, range and axis (ADR-0272), and a sheet's Workbook Document (ADR-0800).
 /// Running a Board never rewrites it; the host may
 /// keep this per user (<see cref="ToJson"/>), read it back (<see cref="Read"/>) and lay it over the
 /// Board next time (the <c>ExBoard</c> component's <c>Diff</c>, <see cref="FitTo"/>). Making it the default is writing a
@@ -26,7 +26,8 @@ public sealed class BoardDiff
 
     private static readonly string[] RootKeys = ["version", "views"];
     private static readonly string[] Kinds = ["grid", "pivot", "chart", "sheet"];
-    private static readonly string[] GridKeys = ["viewState", "hidden", "kinds"];
+    private static readonly string[] GridKeys = ["viewState", "hidden", "kinds", "groups"];
+    private static readonly string[] GroupKeys = ["by", "openLevels", "toggled"];
     private static readonly string[] PivotKeys = ["layout", "kinds"];
     private static readonly string[] ChartKeys = ["hidden", "range", "scale"];
     private static readonly string[] SheetKeys = ["written", "workbook"];
@@ -88,7 +89,9 @@ public sealed class BoardDiff
     /// "scale": "categories"}}}}</c>. A grid's View State is <see cref="GridViewStateJson"/>'s, a pivot's layout
     /// <see cref="PivotLayoutJson"/>'s and a sheet's <c>written</c> and <c>workbook</c> are Workbook Documents, each with
     /// its own version; <c>kinds</c> are the kinds the input declared
-    /// the columns a part depends on as, when it was made.
+    /// the columns a part depends on as, when it was made. A grid whose groups the user opened or closed has
+    /// <c>"groups": {"by": ["desk", "trader"], "toggled": [["Rates", "Ann"], ["FX"]]}</c> after them, its values written as an
+    /// output's are (<see cref="BoardOutput.ToJson"/>), with <c>openLevels</c> where the Board opens a level.
     /// </summary>
     /// <exception cref="NotSupportedException">A grid's View State holds what its JSON cannot write
     /// (<see cref="GridViewStateJson.Write"/>).</exception>
@@ -98,15 +101,7 @@ public sealed class BoardDiff
         foreach (var id in Ids.Order(StringComparer.Ordinal))
         {
             views[id] = Grids.TryGetValue(id, out var grid)
-                ? new JsonObject
-                {
-                    ["grid"] = new JsonObject
-                    {
-                        ["viewState"] = JsonNode.Parse(GridViewStateJson.Write(grid.ViewState)),
-                        ["hidden"] = Strings(grid.Hidden),
-                        ["kinds"] = KindsJson(grid.Kinds),
-                    },
-                }
+                ? new JsonObject { ["grid"] = Grid(grid) }
                 : Pivots.TryGetValue(id, out var pivot)
                     ? new JsonObject
                     {
@@ -140,8 +135,8 @@ public sealed class BoardDiff
     /// </summary>
     /// <exception cref="BoardRefusedException">The JSON is not a Diff this reader reads: not JSON, a
     /// version other than <see cref="Version"/>, a member it does not have, a view that is not one of
-    /// grid, pivot, chart and sheet, a column both shown and hidden, an end of a chart's range that is no finite
-    /// number, or a part its own reader refuses. Naming the path, as a Board's refusal does.</exception>
+    /// grid, pivot, chart and sheet, a column both shown and hidden, a group named by no value of its columns' kinds, an end of
+    /// a chart's range that is no finite number, or a part its own reader refuses. Naming the path, as a Board's refusal does.</exception>
     public static BoardDiff Read(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
@@ -199,7 +194,9 @@ public sealed class BoardDiff
     /// does not dropped by name, never applied to something else (spine rule 1). A part of a view the
     /// Board no longer has, or no longer has of that kind, is dropped; so is a column, a sort level or
     /// a column's filter on a column the grid no longer shows, and a pivot layout placing a field its
-    /// input no longer declares, and a sheet the Board writes otherwise than when the user changed it (ADR-0800). A column the grid shows that the part neither shows nor hides — one
+    /// input no longer declares, and a sheet the Board writes otherwise than when the user changed it (ADR-0800), and the groups
+    /// opened or closed in a grid the Board groups by other columns, or by them to other levels (ADR-0801); a group the data no
+    /// longer has is kept, and matches nothing until it comes back. A column the grid shows that the part neither shows nor hides — one
     /// the Board has added since — is shown, last. A part that comes to what the Board writes is left out.
     /// </summary>
     public BoardDiffReading FitTo(BoardReading board)
@@ -258,7 +255,7 @@ public sealed class BoardDiff
     /// This Diff, made on the Board <paramref name="drawn"/>, laid against <paramref name="board"/>, the Board sent
     /// since (ADR-0722): each part <paramref name="board"/> sets differently from <paramref name="drawn"/> is the
     /// Board's newer word and drops the user's change to it — a grid's sorts, its filter, its columns' order, a
-    /// column's width or pin; a pivot's layout; a chart's range and scale, when its axis changed — and every other part
+    /// column's width or pin, the groups opened or closed; a pivot's layout; a chart's range and scale, when its axis changed — and every other part
     /// is kept. A part dropped where the user had changed it is named; one where the user had not is the Board's own
     /// and goes unsaid. A sheet's part is kept whole or dropped whole, by what it was made on. What no longer fits <paramref name="board"/> at all is <see cref="FitTo"/>'s, laid after this.
     /// </summary>
@@ -275,7 +272,7 @@ public sealed class BoardDiff
         foreach (var (id, change) in Grids)
         {
             grids[id] = drawn.View(id) is BoardGridView was && board.View(id) is BoardGridView now
-                ? GridSince(id, change, was.Grid.ViewState, now.Grid.ViewState, dropped)
+                ? GridSince(id, change, was.Grid, now.Grid, dropped)
                 : change;
         }
         foreach (var (id, change) in Pivots)
@@ -322,9 +319,10 @@ public sealed class BoardDiff
     }
 
     // A grid's part laid against a Board that sets its grid as `now`, where it set it as `was` when the user changed it.
-    private static BoardGridChange GridSince(string id, BoardGridChange change, GridViewState was, GridViewState now, List<string> dropped)
+    private static BoardGridChange GridSince(string id, BoardGridChange change, GridViewSpecReading drawn, GridViewSpecReading sent, List<string> dropped)
     {
         var path = $"views.{id}.grid";
+        var (was, now) = (drawn.ViewState, sent.ViewState);
         var state = change.ViewState;
         var sorts = state.Sorts;
         if (!was.Sorts.SequenceEqual(now.Sorts))
@@ -397,10 +395,18 @@ public sealed class BoardDiff
                 dropped.Add($"{path}.columns.{column.Column}.pinned: the Board orders the columns anew, and a pinned column stands before every other.");
             columns[i] = new ColumnViewState(column.Column, column.Width, pinned: false);
         }
-        var filtered = filter is null ? [] : filter.Columns.Keys.ToHashSet(StringComparer.Ordinal);
+        var groups = change.Groups;
+        if (groups is not null && !(drawn.OpenLevels == sent.OpenLevels && drawn.GroupBy.SequenceEqual(sent.GroupBy, StringComparer.Ordinal)))
+        {
+            dropped.Add(GroupedAnew(path));
+            groups = null;
+        }
+        var read = (filter?.Columns.Keys ?? []).Concat(groups?.By ?? []).ToHashSet(StringComparer.Ordinal);
         return new BoardGridChange(new GridViewState(columns, sorts, filter), change.Hidden,
-            change.Kinds.Where(k => filtered.Contains(k.Key)).ToDictionary(StringComparer.Ordinal));
+            change.Kinds.Where(k => read.Contains(k.Key)).ToDictionary(StringComparer.Ordinal), groups);
     }
+
+    private static string GroupedAnew(string path) => $"{path}.groups: the Board groups this grid anew.";
 
     // Whether two filters are the same condition, as a View State compares them.
     private static bool SameFilter(GridFilter? a, GridFilter? b) => new GridViewState([], [], a) == new GridViewState([], [], b);
@@ -426,6 +432,16 @@ public sealed class BoardDiff
         }
     }
 
+    // Puts column `name` back among `columns`, after the nearest one before it in the Board's order, as the Board pins and
+    // sizes it, but never pinned past one that is not nor left between two that are: the pinned lead.
+    private static void ShowAgain(List<ColumnViewState> columns, string name, IReadOnlyList<ColumnViewState> declared)
+    {
+        var at = declared.TakeWhile(column => column.Column != name).Count();
+        var to = declared.Take(at).Select(column => columns.FindIndex(shown => shown.Column == column.Column)).LastOrDefault(position => position >= 0, -1) + 1;
+        var pinned = (to < columns.Count && columns[to].Pinned) || (declared[at].Pinned && columns.Take(to).All(column => column.Pinned));
+        columns.Insert(to, new ColumnViewState(name, declared[at].Width, pinned));
+    }
+
     private static BoardGridChange? FitGrid(BoardReading board, BoardGridView view, BoardGridChange change, List<string> dropped)
     {
         var path = $"views.{view.Id}.grid";
@@ -443,7 +459,13 @@ public sealed class BoardDiff
         var hidden = new List<string>();
         foreach (var column in change.Hidden)
         {
-            if (shown.Contains(column))
+            if (view.Grid.GroupBy.Contains(column, StringComparer.Ordinal))
+            {
+                // A group's row would stand with no name (ADR-0801).
+                dropped.Add($"{path}.hidden: the Board groups this grid by column '{column}'.");
+                ShowAgain(columns, column, view.Grid.ViewState.Columns);
+            }
+            else if (shown.Contains(column))
                 hidden.Add(column);
             else
                 dropped.Add($"{path}: column '{column}', hidden, is no longer shown by view '{view.Id}'.");
@@ -481,9 +503,18 @@ public sealed class BoardDiff
             }
             filter = kept.Count == 0 && held.Opaque is null ? null : new GridFilter(kept, held.Opaque);
         }
+        // The groups the user opened or closed, where the grid is grouped as it was then, by columns of the same kinds: opened
+        // means closed where the Board opens another number of levels, and a value of another kind names no group (ADR-0801).
+        var groups = change.Groups is { Toggled.Count: > 0 } toggled ? toggled : null;
+        if (groups is not null && !(groups.OpenLevels == view.Grid.OpenLevels && groups.By.SequenceEqual(view.Grid.GroupBy, StringComparer.Ordinal)
+            && groups.By.All(column => change.Kinds[column] == kinds[column])))
+        {
+            dropped.Add(GroupedAnew(path));
+            groups = null;
+        }
         var fitted = new BoardGridChange(new GridViewState(columns, sorts, filter), hidden,
-            filter is null ? null : filter.Columns.Keys.ToDictionary(c => c, c => kinds[c], StringComparer.Ordinal));
-        return fitted.ViewState == view.Grid.ViewState && fitted.Hidden.Count == 0 ? null : fitted;
+            (filter?.Columns.Keys ?? []).Concat(groups?.By ?? []).Distinct(StringComparer.Ordinal).ToDictionary(c => c, c => kinds[c], StringComparer.Ordinal), groups);
+        return fitted.ViewState == view.Grid.ViewState && fitted.Hidden.Count == 0 && groups is null ? null : fitted;
     }
 
     private static BoardGridChange ReadGrid(JsonNode? node, string path)
@@ -521,7 +552,89 @@ public sealed class BoardDiff
         var hidden = Texts(grid["hidden"], $"{path}.hidden", "A grid's 'hidden' is a list of column names.");
         if (hidden.FirstOrDefault(h => state.Columns.Any(c => c.Column == h)) is { } both)
             throw new BoardRefusedException($"{path}.hidden", $"Column '{both}' is both shown and hidden.");
-        return new BoardGridChange(state, hidden, ReadKinds(grid["kinds"], $"{path}.kinds"));
+        var kinds = ReadKinds(grid["kinds"], $"{path}.kinds");
+        return new BoardGridChange(state, hidden, kinds, grid["groups"] is { } groups ? ReadGroups(groups, kinds, $"{path}.groups") : null);
+    }
+
+    private static BoardGridGroups ReadGroups(JsonNode node, IReadOnlyDictionary<string, SnapshotKind>? kinds, string path)
+    {
+        const string GroupedByList = "A grid's groups name the columns they are 'by', outermost first.";
+        const string ToggledList = "The groups 'toggled' are a list, each the list of its values from the outermost level down.";
+        if (node is not JsonObject groups)
+            throw new BoardRefusedException(path, "A grid's 'groups' is an object: the columns it is grouped 'by', and the groups 'toggled'.");
+        Members(groups, GroupKeys, path, "A grid's 'groups'");
+        var by = Texts(groups["by"], $"{path}.by", GroupedByList);
+        if (by.Length == 0)
+            throw new BoardRefusedException($"{path}.by", GroupedByList);
+        var columns = new DataShapeColumn[by.Length];
+        for (var i = 0; i < by.Length; i++)
+        {
+            if (Array.IndexOf(by, by[i]) != i)
+                throw new BoardRefusedException($"{path}.by[{i}]", $"The grid groups by column '{by[i]}' twice.");
+            if (kinds is null || !kinds.TryGetValue(by[i], out var kind))
+                throw new BoardRefusedException($"{path}.by[{i}]", $"The grid groups by column '{by[i]}', whose kind its 'kinds' does not say.");
+            columns[i] = new DataShapeColumn(by[i], kind);
+        }
+        // Left out, as a Board leaves it out, it is none.
+        var openLevels = 0;
+        if (groups["openLevels"] is { } levels
+            && !(levels is JsonValue number && number.GetValueKind() == JsonValueKind.Number && number.TryGetValue(out openLevels) && openLevels >= 0 && openLevels <= by.Length))
+        {
+            throw new BoardRefusedException($"{path}.openLevels", $"The grid opens a number of its {by.Length} {(by.Length == 1 ? "level" : "levels")}, 0 to {by.Length}.");
+        }
+        if (groups["toggled"] is not JsonArray toggled)
+            throw new BoardRefusedException($"{path}.toggled", ToggledList);
+        var paths = new List<IReadOnlyList<object?>>();
+        for (var i = 0; i < toggled.Count; i++)
+        {
+            var at = $"{path}.toggled[{i}]";
+            if (toggled[i] is not JsonArray group)
+                throw new BoardRefusedException(at, ToggledList);
+            if (group.Count == 0 || group.Count > by.Length)
+                throw new BoardRefusedException(at, $"A group's path holds a value for each level down to its own, at most {by.Length}, and this one holds {group.Count}.");
+            paths.Add([.. group.Select((value, level) => ReadValue(value, columns[level], $"{at}[{level}]"))]);
+        }
+        return new BoardGridGroups(by, openLevels, paths);
+    }
+
+    // A value written as an output's is, read as a Board Input reads one of its column (ADR-0341).
+    private static object? ReadValue(JsonNode? value, DataShapeColumn column, string path)
+    {
+        try
+        {
+            var read = new BoardInput("groups", [column]).FromJson(new JsonArray(new JsonObject { [column.Name] = value?.DeepClone() }).ToJsonString());
+            return read.ValueAt(read.Rows.Single(), read[column.Name]);
+        }
+        catch (BoardRefusedException)
+        {
+            throw new BoardRefusedException(path, $"Column '{column.Name}' is {BoardInput.NameOf(column.Kind)}, and this value is not.");
+        }
+    }
+
+    private static JsonObject Grid(BoardGridChange change)
+    {
+        var grid = new JsonObject
+        {
+            ["viewState"] = JsonNode.Parse(GridViewStateJson.Write(change.ViewState)),
+            ["hidden"] = Strings(change.Hidden),
+            ["kinds"] = KindsJson(change.Kinds),
+        };
+        if (change.Groups is not { } groups)
+            return grid;
+        var written = new JsonObject { ["by"] = Strings(groups.By) };
+        if (groups.OpenLevels != 0)
+            written["openLevels"] = groups.OpenLevels;
+        written["toggled"] = new JsonArray([.. groups.Toggled.Select(path => (JsonNode)new JsonArray([.. path.Select(Value)]))]);
+        grid["groups"] = written;
+        return grid;
+    }
+
+    private static JsonNode? Value(object? value)
+    {
+        using var stream = new MemoryStream();
+        using (var json = new Utf8JsonWriter(stream))
+            BoardOutput.Write(json, value);
+        return JsonNode.Parse(stream.ToArray());
     }
 
     private static BoardPivotChange ReadPivot(JsonNode? node, string path)
@@ -696,9 +809,60 @@ public sealed class BoardDiff
 /// <param name="Dropped">One sentence per part, or part of one, that no longer fits, naming its path.</param>
 public sealed record BoardDiffReading(BoardDiff Diff, IReadOnlyList<string> Dropped);
 
-/// <summary>A grid's part of a Board Diff: the View State it is shown under, and the columns the user
+/// <summary>The groups the user opened or closed in a Board's grid (ADR-0801): those that stand otherwise than the Board's
+/// <c>openLevels</c> has them, each named by the values of its path. They are said of a grid grouped by these columns with this
+/// many levels open, and mean nothing in another.</summary>
+public sealed class BoardGridGroups
+{
+    /// <summary>Groups of a grid grouped by <paramref name="by"/>, <paramref name="openLevels"/> of its levels open.</summary>
+    /// <param name="by">The columns, outermost first.</param>
+    /// <param name="openLevels">How many levels the Board opens, from the outermost.</param>
+    /// <param name="toggled">Each group opened or closed, by its values from the outermost level down to its own; one named
+    /// twice is kept once.</param>
+    /// <exception cref="ArgumentException">No column, one named twice, or a path of no value or of more than the
+    /// levels.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A count its levels do not have.</exception>
+    public BoardGridGroups(IReadOnlyList<string> by, int openLevels, IEnumerable<IReadOnlyList<object?>> toggled)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        ArgumentNullException.ThrowIfNull(toggled);
+        By = Array.AsReadOnly([.. by]);
+        if (By.Count == 0)
+            throw new ArgumentException("A grid of groups is grouped by one column at least.", nameof(by));
+        if (By.Distinct(StringComparer.Ordinal).Count() != By.Count)
+            throw new ArgumentException("A grid is grouped by a column once.", nameof(by));
+        if (openLevels < 0 || openLevels > By.Count)
+            throw new ArgumentOutOfRangeException(nameof(openLevels), openLevels, $"A grid of {By.Count} levels opens 0 to {By.Count} of them.");
+        OpenLevels = openLevels;
+        var paths = new List<IReadOnlyList<object?>>();
+        // Each once, as a link's condition holds its tuples.
+        var named = new HashSet<object?[]>(LinkCondition.TupleComparer.Instance);
+        foreach (var path in toggled)
+        {
+            ArgumentNullException.ThrowIfNull(path, nameof(toggled));
+            if (path.Count == 0 || path.Count > By.Count)
+                throw new ArgumentException($"A group is named by 1 to {By.Count} values, and {path.Count} are given.", nameof(toggled));
+            var values = path.ToArray();
+            if (named.Add(values))
+                paths.Add(Array.AsReadOnly(values));
+        }
+        Toggled = paths.AsReadOnly();
+    }
+
+    /// <summary>The columns the grid was grouped by, outermost first.</summary>
+    public IReadOnlyList<string> By { get; }
+
+    /// <summary>How many levels the Board opened, from the outermost.</summary>
+    public int OpenLevels { get; }
+
+    /// <summary>Each group opened or closed, by its values from the outermost level down to its own, once, in the order the user
+    /// did.</summary>
+    public IReadOnlyList<IReadOnlyList<object?>> Toggled { get; }
+}
+
+/// <summary>A grid's part of a Board Diff: the View State it is shown under, the columns the user
 /// hid, which the View State leaves out — so that a column the Board adds later is shown, not taken
-/// for one hidden.</summary>
+/// for one hidden — and the groups the user opened or closed.</summary>
 public sealed class BoardGridChange
 {
     /// <summary>A grid's part: <paramref name="viewState"/>, and <paramref name="hidden"/>, the columns it
@@ -707,6 +871,18 @@ public sealed class BoardGridChange
     /// not laid over it. Null where they are not known, which checks nothing.</summary>
     /// <exception cref="ArgumentException">A column is both shown and hidden.</exception>
     public BoardGridChange(GridViewState viewState, IEnumerable<string> hidden, IReadOnlyDictionary<string, SnapshotKind>? kinds = null)
+        : this(viewState, hidden, kinds, null)
+    {
+    }
+
+    /// <summary>A grid's part, the groups the user opened or closed among it (ADR-0801).</summary>
+    /// <param name="viewState">The columns shown, and the sort and the filter.</param>
+    /// <param name="hidden">The columns the user hid.</param>
+    /// <param name="kinds">The kinds of the columns its filter reads and of those <paramref name="groups"/> are by.</param>
+    /// <param name="groups">The groups; null where every one stands as the Board has it.</param>
+    /// <exception cref="ArgumentException">A column is both shown and hidden, or <paramref name="kinds"/> does not say the kind
+    /// of a column the groups are by, by which their values are read.</exception>
+    public BoardGridChange(GridViewState viewState, IEnumerable<string> hidden, IReadOnlyDictionary<string, SnapshotKind>? kinds, BoardGridGroups? groups)
     {
         Kinds = new Dictionary<string, SnapshotKind>(kinds ?? new Dictionary<string, SnapshotKind>(), StringComparer.Ordinal).AsReadOnly();
         ArgumentNullException.ThrowIfNull(viewState);
@@ -715,6 +891,9 @@ public sealed class BoardGridChange
         Hidden = Array.AsReadOnly(hidden.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray());
         if (Hidden.FirstOrDefault(h => viewState.Columns.Any(c => c.Column == h)) is { } both)
             throw new ArgumentException($"Column '{both}' is both shown and hidden.", nameof(hidden));
+        if (groups?.By.FirstOrDefault(column => !Kinds.ContainsKey(column)) is { } unknown)
+            throw new ArgumentException($"The groups are by column '{unknown}', whose kind is not given.", nameof(kinds));
+        Groups = groups;
     }
 
     /// <summary>The columns shown, their order, widths and pinning, and the sort and the filter.</summary>
@@ -723,8 +902,12 @@ public sealed class BoardGridChange
     /// <summary>The columns the user hid, in the order of their names.</summary>
     public IReadOnlyList<string> Hidden { get; }
 
-    /// <summary>The kinds of the columns its filter reads, as declared when it was set.</summary>
+    /// <summary>The kinds of the columns its filter reads and of those its groups are by, as declared when they were
+    /// set.</summary>
     public IReadOnlyDictionary<string, SnapshotKind> Kinds { get; }
+
+    /// <summary>The groups the user opened or closed; null where every group stands as the Board has it (ADR-0801).</summary>
+    public BoardGridGroups? Groups { get; }
 }
 
 /// <summary>A pivot's part of a Board Diff: the layout the user made, and the kinds of the fields it

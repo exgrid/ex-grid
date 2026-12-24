@@ -1,0 +1,87 @@
+{
+  "about": "The order of a grouped source's groups (ADR-0710 section 3, ADR-0801): read from the group rows, and by orderValue where the grouping has one. The rest of a grouping is held by packages/core/test/row-groups.test.ts and dotnet/tests/ExGrid.Tests/RowGroupsTests.cs.",
+  "kind": "source",
+  "columns": [{"name": "Desk", "type": "text"}, {"name": "Trader", "type": "text"}, {"name": "Trade", "type": "text"}, {"name": "Amount", "type": "number"}],
+  "cases": [
+    {
+      "name": "ADR-0801: without an orderValue a count shown in a column of text cannot order the groups, and the source stays as it was",
+      "rows": [["Rates", "Ann", "T1", 30], ["Credit", "Bob", "T2", 10], ["Rates", "Cy", "T3", 20]],
+      "grouping": {"by": ["Desk"], "openLevels": 0, "groupRow": {"Trade": "count"}},
+      "steps": [
+        {"setColumns": true},
+        {"setSorts": [{"column": "Trade", "direction": "descending"}], "throws": "invalidOperation", "saying": "Column 'Trade'"},
+        {"expect": {"values": [["Credit", null, 1, null], ["Rates", null, 2, null]], "sorts": []}}
+      ]
+    },
+    {
+      "name": "ADR-0801: with an orderValue the groups stand by the number it answers, as a number and not as the text beside it, and the rows within by their own values",
+      "rows": [
+        ["Rates", "Ann", "T1", 1], ["Credit", "Bob", "T2", 1], ["Rates", "Cy", "T3", 1], ["FX", "Di", "T4", 1], ["FX", "Di", "T5", 1], ["FX", "Di", "T6", 1]
+      ],
+      "grouping": {"by": ["Desk"], "groupRow": {"Trade": "count"}, "orderValue": {"Trade": "count"}},
+      "steps": [
+        {"setColumns": true},
+        {"setSorts": [{"column": "Trade", "direction": "descending"}]},
+        {"expect": {"values": [
+          ["FX", null, 3, null], ["FX", "Di", "T6", 1], ["FX", "Di", "T5", 1], ["FX", "Di", "T4", 1],
+          ["Rates", null, 2, null], ["Rates", "Cy", "T3", 1], ["Rates", "Ann", "T1", 1],
+          ["Credit", null, 1, null], ["Credit", "Bob", "T2", 1]
+        ]}},
+        {"setSorts": [{"column": "Trade", "direction": "ascending"}]},
+        {"expect": {"values": [
+          ["Credit", null, 1, null], ["Credit", "Bob", "T2", 1],
+          ["Rates", null, 2, null], ["Rates", "Ann", "T1", 1], ["Rates", "Cy", "T3", 1],
+          ["FX", null, 3, null], ["FX", "Di", "T4", 1], ["FX", "Di", "T5", 1], ["FX", "Di", "T6", 1]
+        ]}}
+      ]
+    },
+    {
+      "name": "ADR-0801: groups equal by orderValue stand by their own value, ascending in both directions",
+      "rows": [["Rates", "Ann", "T1", 5], ["Credit", "Bob", "T2", 5], ["FX", "Di", "T3", 7]],
+      "grouping": {"by": ["Desk"], "openLevels": 0, "groupRow": {"Amount": "sum"}, "orderValue": {"Amount": "sum"}},
+      "steps": [
+        {"setColumns": true},
+        {"setSorts": [{"column": "Amount", "direction": "descending"}]},
+        {"expect": {"values": [["FX", null, null, 7], ["Credit", null, null, 5], ["Rates", null, null, 5]]}},
+        {"setSorts": [{"column": "Amount", "direction": "ascending"}]},
+        {"expect": {"values": [["Credit", null, null, 5], ["Rates", null, null, 5], ["FX", null, null, 7]]}}
+      ]
+    },
+    {
+      "name": "ADR-0801, ADR-0023: a group orderValue answers nothing for stands last in both directions, as a Blank does",
+      "rows": [["Credit", "Bob", "T1", null], ["Rates", "Ann", "T2", 5], ["FX", "Di", "T3", -7], ["Agency", "Cy", "T4", null]],
+      "grouping": {"by": ["Desk"], "openLevels": 0, "groupRow": {"Trade": "count"}, "orderValue": {"Amount": "sum"}},
+      "steps": [
+        {"setColumns": true},
+        {"setSorts": [{"column": "Amount", "direction": "ascending"}]},
+        {"expect": {"values": [["FX", null, 1, null], ["Rates", null, 1, null], ["Agency", null, 1, null], ["Credit", null, 1, null]]}},
+        {"setSorts": [{"column": "Amount", "direction": "descending"}]},
+        {"expect": {"values": [["Rates", null, 1, null], ["FX", null, 1, null], ["Agency", null, 1, null], ["Credit", null, 1, null]]}}
+      ]
+    },
+    {
+      "name": "ADR-0801: a Sort on the column a level is grouped by reads the groups' value there, and every other level asks orderValue",
+      "rows": [["Credit", "Ann", "T1", 1], ["Credit", "Ann", "T2", 1], ["Credit", "Cy", "T3", 1], ["Rates", "Bob", "T4", 1]],
+      "grouping": {"by": ["Desk", "Trader"], "openLevels": 1, "groupRow": {"Trade": "count"}, "orderValue": {"Desk": "count", "Trade": "count"}},
+      "steps": [
+        {"setColumns": true},
+        {"setSorts": [{"column": "Desk", "direction": "ascending"}]},
+        {"expect": {"values": [["Credit", null, 3, null], ["Credit", "Cy", 1, null], ["Credit", "Ann", 2, null], ["Rates", null, 1, null], ["Rates", "Bob", 1, null]]}},
+        {"setSorts": [{"column": "Trader", "direction": "descending"}]},
+        {"expect": {"values": [["Credit", null, 3, null], ["Credit", "Cy", 1, null], ["Credit", "Ann", 2, null], ["Rates", null, 1, null], ["Rates", "Bob", 1, null]]}},
+        {"setSorts": [{"column": "Trade", "direction": "ascending"}]},
+        {"expect": {"values": [["Rates", null, 1, null], ["Rates", "Bob", 1, null], ["Credit", null, 3, null], ["Credit", "Cy", 1, null], ["Credit", "Ann", 2, null]]}}
+      ]
+    },
+    {
+      "name": "ADR-0801: orderValue's number is the one a grid holds, so two equal to fifteen digits are a tie on both platforms",
+      "rows": [["Rates", "Ann", "T1", 1234567890123456], ["Credit", "Bob", "T2", 1234567890123457], ["FX", "Di", "T3", 1234567890123440]],
+      "grouping": {"by": ["Desk"], "openLevels": 0, "groupRow": {"Trade": "count"}, "orderValue": {"Amount": "sum"}},
+      "steps": [
+        {"setColumns": true},
+        {"setSorts": [{"column": "Amount", "direction": "ascending"}]},
+        {"expect": {"values": [["FX", null, 1, null], ["Credit", null, 1, null], ["Rates", null, 1, null]]}}
+      ]
+    }
+  ]
+}

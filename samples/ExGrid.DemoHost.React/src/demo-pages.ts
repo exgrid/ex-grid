@@ -239,6 +239,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'Three Figure Views in a row over a pivot: a long loss beside its budget with the line of its months, a share and a count, in a box as wide as the address says (ADR-0760).',
     },
     {
+        route: 'board-groups', title: 'Groups on a Board', group: 'ExBoard',
+        description: 'A Board\'s grid gathered by desk and trader, each group and the grand total with its figures; a selected group narrows the list beside it, whose last row totals what is left (ADR-0801).',
+    },
+    {
         route: 'board-sheet', title: 'A sheet on a Board', group: 'ExBoard',
         description: 'A sheet written in a Board\'s JSON, as an AI writes it: Excel\'s Formulas over the Board\'s input beside the grid of its rows, whose selection narrows what they sum; its cells are the user\'s to change (ADR-0800).',
     },

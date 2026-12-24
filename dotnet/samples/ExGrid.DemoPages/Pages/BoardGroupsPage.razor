@@ -1,0 +1,61 @@
+@page "/board-groups"
+@using global::ExBoard
+@using global::ExGrid.Data
+
+<DemoNav />
+
+@* A Board's grid that gathers its rows into groups and totals them (/board-groups, ADR-0801): the desks first, each opened
+   to its traders and their trades, a selected group narrowing the list beside it, whose last row totals what is left. The
+   React host's page is the same Board over the same rows; here the Board crosses as the JSON BoardSpec writes of it. *@
+<DemoChromeAssets />
+
+<h1>Groups on a Board</h1>
+@* The host's colours for a tone, which is none until a page says so (ADR-0721). *@
+<div style="--ex-tone-positive-color: light-dark(#1b7f3b, #56d364); --ex-tone-negative-color: light-dark(#c62828, #f85149)">
+    <ExBoard.Components.ExBoard Board="Reading" Data="Data" Width="1180" OnOutput="Raised" />
+</div>
+<pre id="raised" role="log">@_raised</pre>
+
+@code {
+    private string? _raised;
+
+    private void Raised(BoardOutput output) => _raised = output.ToJson();
+
+    private const string Json = """
+        {"version": 1, "title": "Trades by desk",
+         "inputs": {"trades": {"columns": [{"name": "tradeId", "type": "text"}, {"name": "desk", "type": "text"}, {"name": "trader", "type": "text"},
+           {"name": "product", "type": "text"}, {"name": "pnl", "type": "decimal"}, {"name": "lots", "type": "integer"}]}},
+         "views": [
+           {"id": "blotter", "title": "Trades by desk and trader", "grid": {"data": "trades",
+             "columns": [{"column": "desk", "header": "Desk"}, {"column": "trader", "header": "Trader"}, {"column": "tradeId", "header": "Trades", "aggregation": "count"},
+                         {"column": "pnl", "header": "P&L", "format": "#,##0.00", "tone": "sign", "aggregation": "sum"},
+                         {"column": "lots", "header": "Lots", "format": "#,##0.0", "aggregation": "average"}],
+             "groupBy": ["desk", "trader"]}},
+           {"id": "chosen", "title": "Trades of the rows selected", "grid": {"data": "trades",
+             "columns": [{"column": "tradeId", "header": "Trade"}, {"column": "product", "header": "Product"},
+                         {"column": "pnl", "header": "P&L", "format": "#,##0.00", "tone": "sign", "aggregation": "sum"}]}}],
+         "layout": [{"views": ["blotter", "chosen"], "widths": [2, 1], "height": 330}],
+         "links": [{"from": "blotter", "to": ["chosen"], "on": ["desk", "trader"]}],
+         "outputs": {"approved": {"from": "blotter", "on": ["tradeId"], "confirm": "Approve"}}}
+        """;
+
+    private static readonly BoardReading Reading = BoardSpec.Read(Json);
+
+    // Thirty-seven trades, every value computed from the trade's number, so every load, and the React host's page, is the
+    // same: four desks of two traders, and one trade no desk has taken yet.
+    private static readonly string[][] Desks = [["Rates", "Ann", "Bob"], ["FX", "Cho", "Dan"], ["Credit", "Eve", "Fay"], ["Equities", "Gus", "Hal"]];
+    private static readonly string[] Products = ["Swap", "Bond", "Future"];
+
+    private static readonly IReadOnlyDictionary<string, Snapshot> Data = new Dictionary<string, Snapshot>
+    {
+        ["trades"] = Reading.Input("trades")!.FromJson(System.Text.Json.JsonSerializer.Serialize(Enumerable.Range(0, 37).Select(i => new
+        {
+            tradeId = $"T-{100 + i}",
+            desk = i == 36 ? null : Desks[i % 4][0],
+            trader = Desks[i % 4][i % 8 < 4 ? 1 : 2],
+            product = Products[i % 3],
+            pnl = $"{i * 7919 % 90001 - 30000}.25",
+            lots = 1 + i * 7 % 40,
+        }))),
+    };
+}

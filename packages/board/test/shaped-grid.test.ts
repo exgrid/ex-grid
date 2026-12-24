@@ -15,7 +15,7 @@ describe('shapedGrid', () => {
             {"column": "notional", "format": "#,##0"}, {"column": "month"}], "sorts": [{"column": "notional", "direction": "Descending"}],
             "filter": {"columns": {"month": {"combinator": "And", "clauses": [{"operator": "Equals", "value": {"type": "String", "value": "Jan"}}]}}}}`));
         const desk = snapshot.column('desk');
-        expect(grid.source.snapshot().window.map(row => desk.valueAt(row.at))).toEqual(['Rates', 'Credit']);
+        expect(grid.source.snapshot().window.filter(row => row.kind === 'detail').map(row => desk.valueAt(row.at))).toEqual(['Rates', 'Credit']);
         expect(grid.pinnedColumnCount).toBe(1);
         expect(grid.columns.map(column => column.name)).toEqual(['desk', 'notional', 'month']);
     });

@@ -55,9 +55,9 @@ function tagged(value: unknown, kind: SnapshotKind, column: string): ViewStateOp
     }
 }
 
-// A number as the Decimal its shortest text names, 12.5 as 12.5 and 1e-7 as 0.0000001, or undefined where a Decimal
-// holds no such number: more than 28 places, or more than 96 bits of digits.
-function decimalOfNumber(value: number): SnapshotDecimal | undefined {
+/** A number as the Decimal its shortest text names, 12.5 as 12.5 and 1e-7 as 0.0000001, or undefined where a Decimal
+ * holds no such number: more than 28 places, or more than 96 bits of digits. */
+export function decimalOfNumber(value: number): SnapshotDecimal | undefined {
     const [mantissa = '', exponent = ''] = value.toExponential().split('e');
     const digits = mantissa.replace('.', '').replace('-', '');
     const places = digits.length - 1 - Number(exponent);

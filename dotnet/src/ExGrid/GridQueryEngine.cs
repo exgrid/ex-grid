@@ -80,6 +80,10 @@ public static class GridQueryEngine
     /// a Blank: what a grouping gathers rows by (ADR-0710). A text still compares without regard to case.</summary>
     internal static object? ComparedValue<TRow>(ColumnInfo<TRow> column, TRow row) => NormalizeCell(column, column.Value(row));
 
+    /// <summary>What <see cref="ComparedValue{TRow}"/> answers for a row holding
+    /// <paramref name="value"/>, for a group named by its values rather than met among the rows (ADR-0801).</summary>
+    internal static object? ComparedPathValue<TRow>(ColumnInfo<TRow> column, object? value) => Normalize(column, value, ReadFromPath);
+
     /// <summary>The order of <see cref="OrderOf{TRow}"/>: a row's sort keys, extracted and
     /// normalised once, compared with another row's level by level.</summary>
     internal sealed class RowOrder<TRow>
@@ -422,13 +426,18 @@ public static class GridQueryEngine
 
     // ---- Value normalisation (declared type is the law — ADR-0002, ADR-0023) ----
 
+    // Where a value held to its column's type was read, as a refusal of it says.
+    private const string ReadFromCell = "the value accessor returned";
+    private const string ReadFromFilter = "the filter value";
+    private const string ReadFromPath = "the path of a group holds";
+
     private static object? NormalizeCell<TRow>(ColumnInfo<TRow> column, object? value)
-        => Normalize(column, value, isOperand: false);
+        => Normalize(column, value, ReadFromCell);
 
     private static object NormalizeOperand<TRow>(ColumnInfo<TRow> column, object value)
-        => Normalize(column, value, isOperand: true)!;
+        => Normalize(column, value, ReadFromFilter)!;
 
-    private static object? Normalize<TRow>(ColumnInfo<TRow> column, object? value, bool isOperand)
+    private static object? Normalize<TRow>(ColumnInfo<TRow> column, object? value, string from)
     {
         if (value is null)
             return null;
@@ -448,7 +457,7 @@ public static class GridQueryEngine
             case ColumnType.Date when value is DateTime or DateTimeOffset or DateOnly:
                 return value.GetType() == DateClrType(column.DateType)
                     ? value
-                    : throw Mismatch(column, value, isOperand, $"is not the column's declared {column.DateType}");
+                    : throw Mismatch(column, value, from, $"is not the column's declared {column.DateType}");
             case ColumnType.Number:
                 return value switch
                 {
@@ -461,14 +470,14 @@ public static class GridQueryEngine
                     ushort whole => (decimal)whole,
                     uint whole => (decimal)whole,
                     ulong whole => (decimal)whole,
-                    float f when !float.IsFinite(f) => throw Mismatch(column, value, isOperand, "is not a finite number"),
-                    double f when !double.IsFinite(f) => throw Mismatch(column, value, isOperand, "is not a finite number"),
-                    float f => ToDecimalChecked(column, f, isOperand),
-                    double f => ToDecimalChecked(column, f, isOperand),
-                    _ => throw Mismatch(column, value, isOperand, null),
+                    float f when !float.IsFinite(f) => throw Mismatch(column, value, from, "is not a finite number"),
+                    double f when !double.IsFinite(f) => throw Mismatch(column, value, from, "is not a finite number"),
+                    float f => ToDecimalChecked(column, f, from),
+                    double f => ToDecimalChecked(column, f, from),
+                    _ => throw Mismatch(column, value, from, null),
                 };
             default:
-                throw Mismatch(column, value, isOperand, null);
+                throw Mismatch(column, value, from, null);
         }
     }
 
@@ -480,7 +489,7 @@ public static class GridQueryEngine
         _ => throw new ArgumentOutOfRangeException(nameof(declared), declared, null),
     };
 
-    private static object ToDecimalChecked<TRow>(ColumnInfo<TRow> column, double value, bool isOperand)
+    private static object ToDecimalChecked<TRow>(ColumnInfo<TRow> column, double value, string from)
     {
         try
         {
@@ -489,16 +498,16 @@ public static class GridQueryEngine
             // non-zero value that converts to 0m would silently pass Equals 0 and tie
             // with true zeros — quietly flattened, on a grid that displays risk numbers.
             if (converted == 0m && value != 0)
-                throw Mismatch(column, value, isOperand, "is too small in magnitude for a Number to represent");
+                throw Mismatch(column, value, from, "is too small in magnitude for a Number to represent");
             return converted;
         }
         catch (OverflowException)
         {
-            throw Mismatch(column, value, isOperand, "is outside the range a Number can represent");
+            throw Mismatch(column, value, from, "is outside the range a Number can represent");
         }
     }
 
-    private static object ToDecimalChecked<TRow>(ColumnInfo<TRow> column, float value, bool isOperand)
+    private static object ToDecimalChecked<TRow>(ColumnInfo<TRow> column, float value, string from)
     {
         // Cast the float directly: widening to double first manufactures phantom digits
         // ((decimal)(double)0.1f is 0.100000001490116) that break equality and ordering.
@@ -506,21 +515,20 @@ public static class GridQueryEngine
         {
             var converted = DecimalReading.Of(value);
             if (converted == 0m && value != 0)
-                throw Mismatch(column, value, isOperand, "is too small in magnitude for a Number to represent");
+                throw Mismatch(column, value, from, "is too small in magnitude for a Number to represent");
             return converted;
         }
         catch (OverflowException)
         {
-            throw Mismatch(column, value, isOperand, "is outside the range a Number can represent");
+            throw Mismatch(column, value, from, "is outside the range a Number can represent");
         }
     }
 
     private static InvalidOperationException Mismatch<TRow>(
-        ColumnInfo<TRow> column, object value, bool isOperand, string? reason)
+        ColumnInfo<TRow> column, object value, string from, string? reason)
     {
-        var role = isOperand ? "the filter value" : "the value accessor returned";
         reason ??= "contradicts the declared type";
         return new InvalidOperationException(
-            $"Column '{column.Name}' ({column.Type}): {role} '{value}' ({value.GetType().Name}) {reason}.");
+            $"Column '{column.Name}' ({column.Type}): {from} '{value}' ({value.GetType().Name}) {reason}.");
     }
 }

@@ -12,7 +12,7 @@ import {
 } from '@ex-grid/core';
 import { BoardRefusedError, type BoardInput, type DataShape, type DataShapeColumn, type Snapshot, type SnapshotKind } from '@ex-grid/data';
 import { SnapshotPivotSource, writePivotLayoutJson, type PivotLayout, type PivotSource } from '@ex-grid/pivot-engine';
-import { BoardChartChange, BoardDiff, BoardGridChange, BoardPivotChange, kindsOf, placed, type BoardSheetChange } from './board-diff';
+import { BoardChartChange, BoardDiff, BoardGridChange, BoardGridGroups, BoardPivotChange, kindsOf, placed, type BoardSheetChange } from './board-diff';
 import { BoardOutput } from './board-output';
 import { valuesUnder, type BoardSource, type PivotCellItems } from './board-source';
 import {
@@ -22,9 +22,13 @@ import { BoundSheetView } from './bound-sheet';
 import { divided, figureOver, figureShown, trendMeasured, trendOf, trendOver, type FigureAnswer, type FigureAnswers, type FigureShown, type TrendMeasured } from './figure';
 import { askSource, measureServed, sameQuestion, trendServed, type AskServed, type ServedAnswer, type ServedQuestion } from './figure-served';
 import type { FigureMeasure, FigurePart, FigureTrend } from './figure-spec';
-import { LinkCondition, narrowedPositions, narrowedSnapshot, valueAt, type BoardValue } from './link-condition';
-import { checkShapedPage, checkSortsShown, engineFilterAt, fetchedColumns, resized, shapedColumns, shapedRows, type ShapedRow } from './shaped-grid';
-import { declaredChartData } from './snapshot-values';
+import { checkUngathered } from './grid-view-spec';
+import { LinkCondition, narrowedPositions, narrowedSnapshot, valueAt } from './link-condition';
+import {
+    checkedColumns, checkShapedPage, checkSortsShown, engineFilterAt, fetchedColumns, gatheringOf, resized, rowsOptions, shapedRows, totalled,
+    type ShapedDetailRow, type ShapedGathering, type ShapedRow,
+} from './shaped-grid';
+import { boardValueOf, declaredChartData, gridValueOf } from './snapshot-values';
 import { defined, elementAt, messageOf } from './must';
 import { taggedFilter } from './tagged-filter';
 
@@ -169,6 +173,8 @@ function make(board: BoardReading, bound: ReadonlyMap<string, Snapshot>, held: R
             case 'grid': {
                 const source = held.get(view.grid.data);
                 if (source === undefined) return new BoundGridView(view, { snapshot: heldData(bound, view.grid.data) }, locale, `views[${i}].grid`);
+                // A figure over the pages scrolled to would be a total of what the user happened to have read (ADR-0801).
+                checkUngathered(view.grid, `views[${i}].grid`);
                 // A page is checked for the columns the grid's links and outputs read too, which it may not show.
                 const input = declaredInput(board, view.grid.data);
                 const read = new Set([...board.links, ...board.outputs].filter(l => l.from === view.id).flatMap(l => l.on));
@@ -377,14 +383,16 @@ export class BoundBoard {
 
     /**
      * The condition `selection`, made in `link`'s grid, narrows by: the values in the link's columns of every row
-     * the selection covers, in any column, read from the rows the grid shows; undefined when it selects nothing,
+     * the selection covers, in any column, read from the rows the grid shows, a group's row standing for its rows and the
+     * grand total for every row, shown or not (ADR-0801); undefined when it selects nothing,
      * which narrows nothing (ADR-0011), or reaches rows the grid does not hold. A link not the Board's, or one from a
      * pivot, is refused with a `RangeError`.
      */
     gridCondition(link: BoardLink, selection: SelectedRows): LinkCondition | undefined {
         const from = this.#linkFrom(link);
         if (from.kind !== 'grid') throw new RangeError(`The link starts at pivot '${link.from}', whose selection narrows by the Items its cells stand for.`);
-        return from.condition(link.on, selection)?.condition;
+        const selected = from.selected(selection);
+        return selected === undefined ? undefined : conditionOn(link.on, selected.stoodFor).condition;
     }
 
     /**
@@ -417,7 +425,9 @@ export class BoundBoard {
      * makes, each view they reach is narrowed once, and each output from it takes what the selection holds. A
      * selection that moves within the same values narrows nothing again. Over a source held on a server, a selection
      * reaching rows not fetched narrows nothing and hands nothing on, and the grid says so in
-     * {@link BoundGridView.unread} (ADR-0343). Answers whether any view was narrowed.
+     * {@link BoundGridView.unread} (ADR-0343). One holding a group's row, or the grand total's, without every row it stands
+     * for narrows by them all and hands nothing on, and {@link BoundGridView.withheld} says why (ADR-0801). Answers whether
+     * any view was narrowed.
      */
     select(from: string, selection: SelectedRows): boolean {
         const grid = this.view(from);
@@ -426,9 +436,12 @@ export class BoundBoard {
         grid.unread = grid.fetched !== undefined && !grid.holds(selection)
             ? 'The selection reaches rows not fetched from the source, so it narrows nothing and hands nothing on.'
             : undefined;
-        let changed = false;
+        const { withheld } = grid;
+        const selected = grid.selected(selection);
+        grid.withheld = selected?.withheld;
+        let changed = grid.withheld !== withheld;
         for (const output of this.board.outputs.filter(o => o.from === from)) {
-            const read = grid.condition(output.on, selection);
+            const read = selected === undefined || selected.withheld !== undefined ? undefined : conditionOn(output.on, selected.rows);
             if (read !== undefined && read.from === undefined) grid.unread = 'The selected rows were read at different versions of the source, so nothing is handed on.';
             const was = this.#taken.get(output.name);
             if (read?.from === undefined) changed = this.#taken.delete(output.name) || changed;
@@ -440,7 +453,7 @@ export class BoundBoard {
         changed = changed || grid.unread !== unread;
         const targets = new Set<string>();
         for (const link of this.board.links.filter(l => l.from === from)) {
-            if (this.#set(link, grid.condition(link.on, selection)?.condition)) for (const target of link.to) targets.add(target);
+            if (this.#set(link, selected === undefined ? undefined : conditionOn(link.on, selected.stoodFor).condition)) for (const target of link.to) targets.add(target);
         }
         for (const target of targets) this.#narrowView(target);
         if (changed || targets.size > 0) this.#tell();
@@ -512,7 +525,7 @@ export class BoundBoard {
         return targets.size > 0;
     }
 
-    /** Whether output `name` can be confirmed: its grid selects something. */
+    /** Whether output `name` can be confirmed: its grid selects something, and no group without all of its rows. */
     canConfirm(name: string): boolean {
         return this.#taken.has(name);
     }
@@ -520,9 +533,9 @@ export class BoundBoard {
     /**
      * What confirming output `name` hands on (ADR-0340, Q6): the values its grid's selection holds in its columns,
      * on its input, with the version of the input's data they were taken against, over a source held on a server the
-     * version of the page they were read from; undefined while its grid selects nothing. Nothing is raised by a
-     * selection on the way: only this, called when the user confirms. A name the Board does not declare is refused
-     * with a `RangeError`.
+     * version of the page they were read from; undefined while its grid selects nothing, or what
+     * {@link BoundGridView.withheld} says is not handed on. Nothing is raised by a selection on the way: only this, called
+     * when the user confirms. A name the Board does not declare is refused with a `RangeError`.
      */
     confirm(name: string): BoardOutput | undefined {
         const declared = this.board.outputs.find(output => output.name === name);
@@ -730,6 +743,7 @@ export class BoundBoard {
                 // Its rows changed, so its selection is dropped (ADR-0011): what it held is let go now, so nothing is
                 // confirmed or narrowed by a selection the grid no longer shows.
                 view.unread = undefined;
+                view.withheld = undefined;
                 for (const output of this.board.outputs.filter(o => o.from === id)) this.#taken.delete(output.name);
                 this.#letGo(id);
                 break;
@@ -786,6 +800,27 @@ export class BoundBoard {
     }
 }
 
+// What the status line says where a press hands nothing on although rows are selected.
+const groupWithheld = 'The selection holds a group whose rows are not all selected. Open it and select the rows to hand on.';
+const totalWithheld = 'The selection holds the total, and not every row it counts. Select the rows to hand on.';
+
+// The values `rows` hold in the columns `on`, and the data they were read from: the grid's Snapshot, or, over a fetched
+// source, the page they came back in, undefined when they came back in pages of different versions.
+function conditionOn(on: readonly string[], rows: readonly ShapedDetailRow[]): { readonly condition: LinkCondition; readonly from: Snapshot | undefined } {
+    const versions = new Set<bigint>();
+    let page: Snapshot | undefined;
+    let columns: ReturnType<Snapshot['column']>[] = [];
+    const tuples = rows.map(({ snapshot, at }) => {
+        if (snapshot !== page) {
+            page = snapshot;
+            columns = on.map(name => snapshot.column(name));
+            versions.add(snapshot.version);
+        }
+        return columns.map(column => valueAt(column, at));
+    });
+    return { condition: new LinkCondition(on, tuples), from: versions.size === 1 ? page : undefined };
+}
+
 /**
  * A grid view, its columns built from its input's shape (ADR-0342), and shown as the user has changed them since:
  * the columns' order, widths, pinning and those hidden. The Board's own spec is never rewritten (ADR-0340, Q7). Over
@@ -794,7 +829,8 @@ export class BoundBoard {
 export class BoundGridView {
     readonly #declared: ReadonlyMap<string, GridColumn<ShapedRow>>;
     readonly #held: InMemoryGridSource<ShapedRow> | undefined;
-    readonly #rows: readonly ShapedRow[];
+    readonly #rows: readonly ShapedDetailRow[];
+    readonly #gathering: ShapedGathering;
     #shown: ColumnViewState[];
     #hidden: string[] = [];
     // The filter in the View State's form, and the engine's filter it was set as: while the source holds that one, the
@@ -821,14 +857,19 @@ export class BoundGridView {
     /** Why the last selection narrowed nothing and hands nothing on, over a source held on a server: it reached rows
      * not fetched, or rows read at different versions (ADR-0343). Undefined otherwise. */
     unread: string | undefined;
+    /** Why the last selection hands nothing on although it selects rows (ADR-0801): it holds a group's row, or the grand
+     * total's, and not every row that stands for. Its links narrow by them all. Undefined otherwise. */
+    withheld: string | undefined;
 
     /** @internal Made by {@link bindBoard} and {@link bindBoardThrough}. */
     constructor(view: BoardGridView, rows: { readonly snapshot: Snapshot } | { readonly source: BoardSource; readonly alsoRead: readonly DataShapeColumn[] },
         locale: string, path: string) {
         this.view = view;
         this.#kinds = new Map(view.grid.columns.map(column => [column.column, column.kind]));
-        const columns = 'snapshot' in rows ? shapedColumns(rows.snapshot, view.grid, locale) : fetchedColumns(view.grid, locale);
-        this.#declared = new Map(columns.map(column => [column.name, column]));
+        const declared = 'snapshot' in rows ? checkedColumns(rows.snapshot, view.grid, locale) : fetchedColumns(view.grid, locale);
+        this.#declared = new Map(declared.map(column => [column.name, column]));
+        this.#gathering = gatheringOf(view.grid, declared);
+        const columns = totalled(declared, view.grid);
         this.#shown = view.grid.viewState.columns.map(state => ({
             column: state.column,
             width: state.width,
@@ -839,7 +880,7 @@ export class BoundGridView {
             this.snapshot = rows.snapshot;
             this.#rows = shapedRows(rows.snapshot);
             // Its rows change only when a link narrows them, a step the user took, which reaches the grid at once.
-            const held = InMemoryGridSource.from(this.#rows, { rowKey: row => row.at });
+            const held = InMemoryGridSource.from<ShapedRow>(this.#rows, rowsOptions(rows.snapshot, view.grid, declared));
             held.gatherInterval = 0;
             this.source = this.#held = held;
             held.setColumns(columns);
@@ -903,13 +944,19 @@ export class BoundGridView {
     /** What differs from the Board's spec, or undefined where nothing does. */
     get change(): BoardGridChange | undefined {
         const state = this.viewState;
-        if (state.equals(this.view.grid.viewState) && this.#hidden.length === 0) return undefined;
-        const filtered = state.filter === undefined ? [] : Object.keys(state.filter.columns);
-        return new BoardGridChange(state, this.#hidden, new Map(filtered.map(column => {
-            const kind = this.#kinds.get(column);
-            if (kind === undefined) throw new Error(`Internal: the grid filters column '${column}', which it does not show.`);
-            return [column, kind] as const;
-        })));
+        const { groupBy, openLevels } = this.view.grid;
+        const paths = this.#held?.groups?.toggled;
+        const groups = paths === undefined || paths.length === 0 ? undefined
+            : new BoardGridGroups(groupBy, openLevels, paths.map(path => path.map((held, level) => boardValueOf(held, this.#kindOf(elementAt(groupBy, level))))));
+        if (state.equals(this.view.grid.viewState) && this.#hidden.length === 0 && groups === undefined) return undefined;
+        const read = [...(state.filter === undefined ? [] : Object.keys(state.filter.columns)), ...(groups === undefined ? [] : groupBy)];
+        return new BoardGridChange(state, this.#hidden, new Map(read.map(column => [column, this.#kindOf(column)] as const)), groups);
+    }
+
+    #kindOf(column: string): SnapshotKind {
+        const kind = this.#kinds.get(column);
+        if (kind === undefined) throw new Error(`Internal: the grid reads column '${column}', which it does not show.`);
+        return kind;
     }
 
     /** @internal A part of a Diff already fitted to this view ({@link BoardDiff.fitTo}). A filter whose operands the
@@ -918,6 +965,11 @@ export class BoundGridView {
         this.#shown = change.viewState.columns.map(shown => ({ ...shown }));
         this.#hidden = [...change.hidden];
         this.#rebuild();
+        const { groups } = change;
+        if (groups !== undefined) {
+            const kinds = groups.by.map(column => this.#kindOf(column));
+            this.#held?.groups?.setToggled(groups.toggled.map(path => path.map((value, level) => gridValueOf(value, elementAt(kinds, level)))));
+        }
         this.source.setSorts(change.viewState.sorts);
         try {
             this.#engineSet = engineFilterOf(change.viewState.filter, name => this.#declared.get(name));
@@ -933,6 +985,34 @@ export class BoundGridView {
     /** How many leading columns are pinned. */
     get pinnedColumnCount(): number {
         return this.#shown.filter(column => column.pinned).length;
+    }
+
+    /** How many trailing rows stay in sight at the bottom: 1, the grand total's, or 0 without one (ADR-0801). */
+    get pinnedTrailingRowCount(): number {
+        return this.#gathering.pinnedTrailingRowCount;
+    }
+
+    /** The column whose cells open and close the groups, the outermost grouped by; undefined without groups (ADR-0801). */
+    get rowToggleColumn(): string | undefined {
+        return this.#gathering.rowToggleColumn;
+    }
+
+    /** A group's row named by its path, `Rates, Ann`, which its toggle is called by; undefined for any other row: one function
+     * for the view's life. */
+    get rowToggleLabel(): (row: ShapedRow) => string | undefined {
+        return this.#gathering.rowToggleLabel;
+    }
+
+    /** Whether a group's row shows open, or undefined for any other row: one function for the view's life. */
+    readonly rowOpen = (row: ShapedRow): boolean | undefined => this.#held?.groups?.isOpen(row);
+
+    /** The user opened or closed the group of a group's row (ADR-0801), named by any row that stood for it, so a press as its
+     * figures move acts on the group it was on. False for a row that stands for none. */
+    toggle(row: ShapedRow, open: boolean): boolean {
+        const groups = this.#held?.groups;
+        if (groups?.groupOf(row) === undefined) return false;
+        groups.setOpen(row, open);
+        return true;
     }
 
     /** The columns the user hid, in the order of their names. */
@@ -965,11 +1045,11 @@ export class BoundGridView {
         return true;
     }
 
-    /** The column menu's "hide this column" (ADR-0010). The last column shown is kept. False for a column not shown,
-     * or the last one. */
+    /** The column menu's "hide this column" (ADR-0010). The last column shown is kept, and one the rows are grouped by, whose
+     * groups would stand with no name (ADR-0801). False for a column not shown, or one kept. */
     hide(column: string): boolean {
         const at = this.#at(column);
-        if (at < 0 || this.#shown.length === 1) return false;
+        if (at < 0 || this.#shown.length === 1 || this.view.grid.groupBy.includes(column)) return false;
         this.#shown.splice(at, 1);
         this.#hidden = [...this.#hidden, column].toSorted();
         this.#rebuild();
@@ -990,33 +1070,31 @@ export class BoundGridView {
         return selection.ranges.every(range => range.topRow >= windowStart && range.topRow + range.rowCount <= windowStart + window.length);
     }
 
-    /** @internal The condition the selection makes on the rows the grid holds, in the columns `on`, and the data they
-     * were read from: the grid's Snapshot, or, over a fetched source, the page they came back in, undefined when they
-     * came back in pages of different versions. Undefined when it selects nothing, or reaches past the rows held. */
-    condition(on: readonly string[], selection: SelectedRows): { readonly condition: LinkCondition; readonly from: Snapshot | undefined } | undefined {
+    /** @internal The rows the selection covers, each once and in the order met; undefined when it selects none, or reaches
+     * past the rows held (ADR-0801): `rows`, those of the data selected themselves, which an output hands on; `stoodFor`, those and
+     * the rows each group's row and the grand total stand for, shown or not, which a link narrows by; and `withheld`, why an
+     * output takes none of them, where a row that stands for others is selected without every one of those. */
+    selected(selection: SelectedRows): {
+        readonly rows: readonly ShapedDetailRow[]; readonly stoodFor: readonly ShapedDetailRow[]; readonly withheld: string | undefined;
+    } | undefined {
         // A selection taken against other rows than these is dropped, never read against them.
         if (selection.ranges.length === 0 || !this.holds(selection)) return undefined;
         const { window, windowStart } = this.source.snapshot();
-        const taken = new Set<number>();
-        const tuples: BoardValue[][] = [];
-        const versions = new Set<bigint>();
-        let page: Snapshot | undefined;
-        let columns: ReturnType<Snapshot['column']>[] = [];
+        const taken = new Set<ShapedRow>();
         for (const range of selection.ranges) {
-            for (let r = range.topRow; r < range.topRow + range.rowCount; r++) {
-                if (taken.has(r)) continue;
-                taken.add(r);
-                const row = window[r - windowStart];
-                if (row === undefined) throw new Error(`Internal: row ${r} is held and not in the window.`);
-                if (row.snapshot !== page) {
-                    page = row.snapshot;
-                    columns = on.map(name => row.snapshot.column(name));
-                    versions.add(page.version);
-                }
-                tuples.push(columns.map(column => valueAt(column, row.at)));
-            }
+            for (let r = range.topRow; r < range.topRow + range.rowCount; r++) taken.add(elementAt(window, r - windowStart));
         }
-        return { condition: new LinkCondition(on, tuples), from: versions.size === 1 ? page : undefined };
+        const rows = [...taken].filter(row => row.kind === 'detail');
+        const made = [...taken].filter(row => row.kind !== 'detail');
+        if (made.length === 0) return { rows, stoodFor: rows, withheld: undefined };
+        const stoodFor = [...new Set([...taken].flatMap(row => (row.kind === 'detail' ? [row] : row.rows)))];
+        // The total of a grid left with no row stands for none, and so selects nothing.
+        if (stoodFor.length === 0) return undefined;
+        const short = made.find(row => row.rows.length > rows.length || row.rows.some(under => !taken.has(under)));
+        return {
+            rows, stoodFor,
+            withheld: short === undefined ? undefined : short.kind === 'group' ? groupWithheld : totalWithheld,
+        };
     }
 
     /** @internal Shows the rows `conditions` let through, or every row given none: over a Snapshot, the rows at their
@@ -1034,7 +1112,7 @@ export class BoundGridView {
         held.publishGathered();
     }
 
-    #rowAt(position: number): ShapedRow {
+    #rowAt(position: number): ShapedDetailRow {
         const row = this.#rows[position];
         if (row === undefined) throw new Error(`Internal: row ${position} is not one of the grid's.`);
         return row;
@@ -1051,11 +1129,11 @@ export class BoundGridView {
     }
 
     #rebuild(): void {
-        this.columns = Object.freeze(this.#shown.map(shown => {
+        this.columns = totalled(Object.freeze(this.#shown.map(shown => {
             const declared = this.#declared.get(shown.column);
             if (declared === undefined) throw new Error(`Internal: column '${shown.column}' is not the grid's.`);
             return resized(declared, shown.width);
-        }));
+        })), this.view.grid);
     }
 }
 

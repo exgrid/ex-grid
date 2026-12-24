@@ -100,3 +100,86 @@ test('ADR-0340: a pivot\'s selected cells narrow by their items; narrowed by the
 
     await expect.poll(() => shown(page)).toEqual({ limits: 1, traders: ['Aoki', 'Brandt'], points: 2 });
 });
+
+// A Board's grid that gathers its rows into groups and totals them (ADR-0801), on /board-groups: thirty-seven trades by desk
+// and trader, a list beside them which a selected row narrows by desk and trader, each with its total in the last row, and an
+// output of the chosen trades. What a group's figures are, and what an output takes, are the shared cases' and layer 1's
+// (packages/board/test/grid-groups.test.ts, dotnet/tests/ExBoard.Tests/GridGroupTests.cs); that a press on the page reaches
+// them, and that the Board crosses to a Blazor host with them, is here.
+test.describe('groups', () => {
+    const scrolling = (page, id) => grid(page, id).locator('.ex-viewport .ex-row');
+    const pinned = (page, id) => grid(page, id).locator('.ex-pinned-rows-bottom .ex-row');
+    const toggle = (page, name) => grid(page, 'blotter').getByRole('button', { name, exact: true });
+
+    /** A grid's rows as they read, each cell's text, once the page and the host are still. */
+    async function read(page, id, rows = scrolling) {
+        await circuitQuiet();
+        await settled(grid(page, id));
+        return rows(page, id).evaluateAll(all => all.map(row => [...row.querySelectorAll('.ex-cell')].map(one => one.innerText.trim()).join(' | ')));
+    }
+
+    async function opened(page) {
+        await page.goto('/board-groups');
+        await expect(pinned(page, 'blotter')).toBeVisible();
+        await expect(pinned(page, 'chosen')).toBeVisible();
+    }
+
+    async function opensAGroup(page) {
+        await opened(page);
+        expect(await read(page, 'blotter')).toEqual([
+            'Credit |  | 9 | 202,869.75 | 20.3', 'Equities |  | 9 | 94,138.25 | 18.4', 'FX |  | 9 | 131,598.75 | 22.2', 'Rates |  | 9 | 60,327.75 | 19.7', '(Blank) |  | 1 | -14,919.25 | 13.0',
+        ]);
+
+        await toggle(page, 'Expand Credit').click();
+        // The trader's toggle is called by the whole path, which a press finds it by.
+        await toggle(page, 'Expand Credit, Eve').click();
+
+        await expect(toggle(page, 'Collapse Credit, Eve')).toHaveAttribute('aria-expanded', 'true');
+        await expect.poll(async () => (await read(page, 'blotter')).slice(0, 8)).toEqual([
+            'Credit |  | 9 | 202,869.75 | 20.3', 'Credit | Eve | 5 | 112,705.25 | 23.0', 'Credit | Eve | T-102 | -14,162.25 | 15.0', 'Credit | Eve | T-110 | 49,190.25 | 31.0',
+            'Credit | Eve | T-118 | 22,541.25 | 7.0', 'Credit | Eve | T-126 | -4,108.25 | 23.0', 'Credit | Eve | T-134 | 59,244.25 | 39.0', 'Credit | Fay | 4 | 90,164.50 | 17.0',
+        ]);
+        expect(await read(page, 'blotter', pinned)).toEqual(['Total |  | 37 | 474,015.25 | 20.0']);
+    }
+
+    test('ADR-0801: a desk opens to its traders and a trader to her trades, under their figures, and the total stays @behaviour', async ({ page }) => {
+        await opensAGroup(page);
+    });
+
+    test('ADR-0801: the Board crosses with its groups, and a press on a group\'s toggle opens it @blazor', async ({ page }) => {
+        await opensAGroup(page);
+    });
+
+    test('ADR-0801: a closed group\'s row narrows by the rows under it, and the total in sight is of what is left @behaviour', async ({ page }) => {
+        await opened(page);
+        // More trades than the list shows at once, and their total in sight all the same.
+        expect(await read(page, 'chosen', pinned)).toEqual(['Total |  | 474,015.25']);
+        expect(await dataRowCount(grid(page, 'chosen'))).toBe(38);
+
+        await cell(page, 'blotter', 'Rates').click({ force: true });
+
+        await expect.poll(() => read(page, 'chosen', pinned)).toEqual(['Total |  | 60,327.75']);
+        expect(await dataRowCount(grid(page, 'chosen'))).toBe(10);
+        // It narrows the other view alone: the grid the row stands in keeps every row, and its own total.
+        expect(await read(page, 'blotter', pinned)).toEqual(['Total |  | 37 | 474,015.25 | 20.0']);
+    });
+
+    test('ADR-0801: a group\'s row alone is not handed on, and says why; with every row of it, its rows are @behaviour', async ({ page }) => {
+        await opened(page);
+        await toggle(page, 'Expand (Blank)').click();
+        await toggle(page, 'Expand (Blank), Bob').click();
+        await settled(grid(page, 'blotter'));
+        const approve = view(page, 'blotter').getByRole('button', { name: 'Approve' });
+
+        // The trader's row, which its toggle's press selected, stands for one trade that is not selected.
+        await approve.click();
+        await expect(view(page, 'blotter').locator('.ex-board-confirm-status')).toHaveText('The selection holds a group whose rows are not all selected. Open it and select the rows to hand on.');
+        await expect(page.locator('#raised')).toHaveText('');
+
+        await cell(page, 'blotter', 'T-136').click({ force: true, modifiers: ['Shift'] });
+        await approve.click();
+
+        await expect(page.locator('#raised')).toHaveText('{"output":"approved","input":"trades","version":0,"on":["tradeId"],"values":[["T-136"]]}');
+        await expect(view(page, 'blotter').locator('.ex-board-confirm-status')).toHaveText('');
+    });
+});

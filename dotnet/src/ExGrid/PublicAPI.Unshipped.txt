@@ -102,8 +102,38 @@ ExGrid.Cells.CellMark.Colour.get -> ExGrid.Cells.RgbColour
 ExGrid.Cells.CellMark.Equals(ExGrid.Cells.CellMark? other) -> bool
 ExGrid.Cells.CellMark.Label.get -> string!
 ExGrid.Cells.EditVerdictKind.Discard = 3 -> ExGrid.Cells.EditVerdictKind
+ExGrid.Components.ExGrid<TRow>.RowToggleLabel.get -> System.Func<TRow!, string?>?
+ExGrid.Components.ExGrid<TRow>.RowToggleLabel.set -> void
+ExGrid.FetchedShapedGrid.Arranged(System.Collections.Generic.IReadOnlyList<ExGrid.ColumnViewState!>! shown) -> System.Collections.Generic.IReadOnlyList<ExGrid.GridColumn<ExGrid.ShapedRow!>!>!
+ExGrid.GridViewSpecReading.GrandTotalRow.get -> bool
+ExGrid.GridViewSpecReading.GrandTotalRow.init -> void
+ExGrid.GridViewSpecReading.GroupBy.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExGrid.GridViewSpecReading.GroupBy.init -> void
+ExGrid.GridViewSpecReading.OpenLevels.get -> int
+ExGrid.GridViewSpecReading.OpenLevels.init -> void
+ExGrid.Rows.GridRowGrouping<TRow>.OrderValue.get -> System.Func<ExGrid.Rows.GridRowGroup<TRow>!, string!, double?>?
+ExGrid.Rows.GridRowGrouping<TRow>.OrderValue.init -> void
+ExGrid.Rows.RowGroups<TRow>.SetToggled(System.Collections.Generic.IEnumerable<System.Collections.Generic.IReadOnlyList<object?>!>! paths) -> void
+ExGrid.Rows.RowGroups<TRow>.Toggled.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<object?>!>!
+ExGrid.ShapedColumn.Aggregation.get -> ExGrid.Data.Aggregation?
+ExGrid.ShapedColumn.Aggregation.init -> void
 ExGrid.ShapedColumn.Tone.get -> ExGrid.ShapedTone?
 ExGrid.ShapedColumn.Tone.init -> void
+ExGrid.ShapedFigure
+ExGrid.ShapedFigure.Aggregation.get -> ExGrid.Data.Aggregation
+ExGrid.ShapedFigure.Result.get -> ExGrid.Data.AggregateResult
+ExGrid.ShapedFigure.Text(System.Globalization.CultureInfo? culture = null) -> string!
+ExGrid.ShapedGrid.Arranged(System.Collections.Generic.IReadOnlyList<ExGrid.ColumnViewState!>! shown) -> System.Collections.Generic.IReadOnlyList<ExGrid.GridColumn<ExGrid.ShapedRow!>!>!
+ExGrid.ShapedGrid.PathOf(ExGrid.ShapedRow! row, System.Globalization.CultureInfo? culture = null) -> System.Collections.Generic.IReadOnlyList<string!>!
+ExGrid.ShapedGrid.PinnedTrailingRowCount.get -> int
+ExGrid.ShapedGrid.RowToggleColumn.get -> string?
+ExGrid.ShapedGrid.RowToggleLabel.get -> System.Func<ExGrid.ShapedRow!, string?>?
+ExGrid.ShapedRow.Figures.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExGrid.ShapedFigure!>!
+ExGrid.ShapedRow.IsOpen.get -> bool
+ExGrid.ShapedRow.Kind.get -> ExGrid.Rows.RowKind
+ExGrid.ShapedRow.Level.get -> int
+ExGrid.ShapedRow.Path.get -> System.Collections.Generic.IReadOnlyList<object?>!
+ExGrid.ShapedRow.Rows.get -> System.Collections.Generic.IReadOnlyList<ExGrid.ShapedRow!>!
 ExGrid.ShapedTone
 ExGrid.ShapedTone.Negative = 1 -> ExGrid.ShapedTone
 ExGrid.ShapedTone.Sign = 0 -> ExGrid.ShapedTone
@@ -134,6 +164,7 @@ static ExGrid.Cells.CellIconPath.operator ==(ExGrid.Cells.CellIconPath? left, Ex
 static ExGrid.Cells.CellMark.operator !=(ExGrid.Cells.CellMark? left, ExGrid.Cells.CellMark? right) -> bool
 static ExGrid.Cells.CellMark.operator ==(ExGrid.Cells.CellMark? left, ExGrid.Cells.CellMark? right) -> bool
 static ExGrid.Cells.EditVerdict.Discard.get -> ExGrid.Cells.EditVerdict
+override ExGrid.ShapedFigure.ToString() -> string!
 static ExGrid.GridViewStateJson.Read<TRow>(string! json, System.Collections.Generic.IEnumerable<ExGrid.GridColumn<TRow>!>! columns) -> ExGrid.GridViewState!
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.Rows.RowToggled<TRow!>!>
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.set -> void
@@ -225,6 +256,7 @@ static ExGrid.GridGroupSpans<TRow>.operator ==(ExGrid.GridGroupSpans<TRow>? left
 static ExGrid.GridSource.From<TRow>(System.Collections.Generic.IReadOnlyList<TRow>! rows, ExGrid.Rows.GridRowGrouping<TRow>! grouping, System.Func<TRow, object!>? rowKey = null, System.Func<System.Collections.Generic.IReadOnlyList<TRow>!, System.Collections.Generic.IReadOnlyList<TRow>!>? trailingRows = null, System.TimeProvider? clock = null) -> ExGrid.InMemoryGridSource<TRow>!
 static ExGrid.Rows.RowToggled<TRow>.operator !=(ExGrid.Rows.RowToggled<TRow>? left, ExGrid.Rows.RowToggled<TRow>? right) -> bool
 static ExGrid.Rows.RowToggled<TRow>.operator ==(ExGrid.Rows.RowToggled<TRow>? left, ExGrid.Rows.RowToggled<TRow>? right) -> bool
+static ExGrid.ShapedGrid.KindOf.get -> System.Func<ExGrid.ShapedRow!, ExGrid.Rows.RowKind>!
 ~ExGrid.Components.GridRefusal<TRow>.RowToggle.Equals(ExGrid.Components.GridRefusal<TRow>.RowToggle? other) -> bool
 ~override ExGrid.Components.GridRefusal<TRow>.RowToggle.<Clone>$() -> ExGrid.Components.GridRefusal<TRow>.RowToggle!
 ~override ExGrid.GridGroupSpan<TRow>.Equals(object obj) -> bool

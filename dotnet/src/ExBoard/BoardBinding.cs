@@ -4,6 +4,7 @@ using ExChart.Engine;
 using ExGrid;
 using ExGrid.Columns;
 using ExGrid.Data;
+using ExGrid.Rows;
 using ExGrid.Selection;
 using ExPivot.Engine;
 using ExSheet.Engine;
@@ -77,7 +78,8 @@ public sealed class BoundBoard
     /// <summary>
     /// The condition <paramref name="selection"/>, made in <paramref name="link"/>'s grid, narrows by:
     /// the values in the link's columns of every row the selection covers, in any column, read from
-    /// the rows the grid shows; null when it selects nothing, which narrows nothing (ADR-0011), and
+    /// the rows the grid shows, a group's row standing for its rows and the grand total for every row, shown or not
+    /// (ADR-0801); null when it selects nothing, which narrows nothing (ADR-0011), and
     /// when it reaches rows the grid does not hold, which a grid over a source held on a server has not
     /// fetched (ADR-0343).
     /// </summary>
@@ -86,7 +88,7 @@ public sealed class BoundBoard
     {
         ArgumentNullException.ThrowIfNull(selection);
         return LinkFrom(link) is BoundGridView grid
-            ? Condition(grid, link.On, selection).Condition
+            ? SelectedIn(grid, selection) is { } selected ? ConditionOn(link.On, selected.StoodFor).Condition : null
             : throw new ArgumentException($"The link starts at pivot '{link.From}', whose selection narrows by the Items its cells stand for.", nameof(link));
     }
 
@@ -125,40 +127,64 @@ public sealed class BoundBoard
         }
     }
 
-    // The condition the selection makes on the rows the grid holds, and the data its rows were read
-    // from: the grid's Snapshot, or, over a fetched source, the page they came back in, null when they
-    // came back in pages of different versions. Null throughout when the selection reaches past the rows
-    // held (Unheld).
-    private static (LinkCondition? Condition, Snapshot? From) Condition(BoundGridView grid, IReadOnlyList<string> on, GridSelection selection)
+    /// <summary>The rows a selection covers, each once and in the order met (ADR-0801).</summary>
+    /// <param name="Rows">Those of the data selected themselves: what an output hands on.</param>
+    /// <param name="StoodFor">Those, and the rows each group's row and the grand total stand for, shown or not: what a link
+    /// narrows by.</param>
+    /// <param name="Withheld">Why an output takes none of them: a row that stands for others is selected, and not every one
+    /// of those.</param>
+    private sealed record SelectedRows(IReadOnlyList<ShapedRow> Rows, IReadOnlyList<ShapedRow> StoodFor, string? Withheld);
+
+    // The rows of the grid's the selection covers; null when it selects none, or reaches past the rows held (Unheld).
+    private static SelectedRows? SelectedIn(BoundGridView grid, GridSelection selection)
     {
-        if (selection.Ranges.Count == 0)
-            return (null, null);
-        var source = grid.Source;
-        var shown = source.Window;
-        var start = source.WindowStart;
-        var taken = new HashSet<int>();
-        var tuples = new List<object?[]>();
+        // A selection taken against other rows than these is dropped, never read against them.
+        if (selection.Ranges.Count == 0 || selection.Ranges.Any(range => Unheld(grid, range)))
+            return null;
+        var (shown, start) = (grid.Source.Window, grid.Source.WindowStart);
+        var taken = new HashSet<ShapedRow>();
+        var met = new List<ShapedRow>();
+        foreach (var range in selection.Ranges)
+        {
+            for (var r = range.TopRow; r <= range.BottomRow; r++)
+            {
+                if (taken.Add(shown[r - start]))
+                    met.Add(shown[r - start]);
+            }
+        }
+        var rows = met.Where(row => row.Kind == RowKind.Detail).ToList();
+        if (rows.Count == met.Count)
+            return new SelectedRows(rows, rows, null);
+        var stoodFor = met.SelectMany(row => row.Kind == RowKind.Detail ? [row] : row.Rows).Distinct().ToList();
+        // The total of a grid left with no row stands for none, and so selects nothing.
+        if (stoodFor.Count == 0)
+            return null;
+        var unmet = met.Find(row => row.Rows.Count > rows.Count || row.Rows.Any(under => !taken.Contains(under)));
+        return new SelectedRows(rows, stoodFor, unmet?.Kind switch
+        {
+            null => null,
+            RowKind.Group => "The selection holds a group whose rows are not all selected. Open it and select the rows to hand on.",
+            _ => "The selection holds the total, and not every row it counts. Select the rows to hand on.",
+        });
+    }
+
+    // The values `rows` hold in the columns `on`, and the data they were read from: the grid's Snapshot, or, over a fetched
+    // source, the page they came back in, null when they came back in pages of different versions.
+    private static (LinkCondition Condition, Snapshot? From) ConditionOn(IReadOnlyList<string> on, IReadOnlyList<ShapedRow> rows)
+    {
+        var tuples = new List<object?[]>(rows.Count);
         Snapshot? page = null;
         SnapshotColumn[] columns = [];
         var versions = new HashSet<long>();
-        foreach (var range in selection.Ranges)
+        foreach (var row in rows)
         {
-            // A selection taken against other rows than these is dropped, never read against them.
-            if (Unheld(grid, range))
-                return (null, null);
-            for (var r = range.TopRow; r <= range.BottomRow; r++)
+            if (!ReferenceEquals(row.Page, page))
             {
-                if (!taken.Add(r))
-                    continue;
-                var row = shown[r - start];
-                if (!ReferenceEquals(row.Page, page))
-                {
-                    page = row.Page;
-                    columns = [.. on.Select(n => page[n])];
-                    versions.Add(page.Version);
-                }
-                tuples.Add([.. columns.Select(c => row.Page.ValueAt(row.At, c))]);
+                page = row.Page;
+                columns = [.. on.Select(n => page[n])];
+                versions.Add(page.Version);
             }
+            tuples.Add([.. columns.Select(c => row.Page.ValueAt(row.At, c))]);
         }
         return (new LinkCondition(on, tuples), versions.Count == 1 ? page : null);
     }
@@ -188,34 +214,48 @@ public sealed class BoundBoard
     /// Narrows by <paramref name="selection"/>, made in grid view <paramref name="from"/>: each link
     /// from it narrows by the condition the selection makes (<see cref="ConditionOf(BoardLink, GridSelection)"/>),
     /// and each view they reach is narrowed once. A selection that moves within the same values, an
-    /// arrow key inside the selected rows, narrows nothing again.
+    /// arrow key inside the selected rows, narrows nothing again. One holding a group's row, or the grand total's, without
+    /// every row it stands for narrows by them all and hands nothing on, and <see cref="BoundGridView.Withheld"/> says why
+    /// (ADR-0801).
     /// </summary>
     /// <returns>Whether any view was narrowed again.</returns>
     public bool Select(string from, GridSelection selection)
     {
         ArgumentNullException.ThrowIfNull(from);
         ArgumentNullException.ThrowIfNull(selection);
+        SelectedRows? selected = null;
         if (this[from] is BoundGridView grid)
         {
+            selected = SelectedIn(grid, selection);
+            grid.Withheld = selected?.Withheld;
             // Over a source held on a server, a selection reaching rows not fetched is said, not read (ADR-0343).
             grid.Unread = grid.Fetched is not null && selection.Ranges.Any(r => Unheld(grid, r))
                 ? "The selection reaches rows not fetched from the source, so it narrows nothing and hands nothing on."
                 : null;
             foreach (var output in Board.Outputs.Where(o => o.From == from))
             {
-                var (condition, read) = Condition(grid, output.On, selection);
-                if (condition is not null && read is null)
-                    grid.Unread = "The selected rows were read at different versions of the source, so nothing is handed on.";
-                if (condition is null || read is null)
+                if (selected is null || selected.Withheld is not null)
+                {
                     _taken.Remove(output.Name);
+                    continue;
+                }
+                var (condition, read) = ConditionOn(output.On, selected.Rows);
+                if (read is null)
+                {
+                    grid.Unread = "The selected rows were read at different versions of the source, so nothing is handed on.";
+                    _taken.Remove(output.Name);
+                }
                 else
+                {
                     _taken[output.Name] = (condition, read);
+                }
             }
         }
         var targets = new HashSet<string>(StringComparer.Ordinal);
         foreach (var link in Board.Links.Where(l => l.From == from))
         {
-            if (Set(link, ConditionOf(link, selection)))
+            // Read once for them all; a selection of none, and one made in a pivot, is ConditionOf's to answer or refuse.
+            if (Set(link, selected is null ? ConditionOf(link, selection) : ConditionOn(link.On, selected.StoodFor).Condition))
                 targets.UnionWith(link.To);
         }
         foreach (var target in targets)
@@ -522,6 +562,7 @@ public sealed class BoundBoard
     private void LetGo(BoundGridView grid, string id)
     {
         grid.Unread = null;
+        grid.Withheld = null;
         foreach (var output in Board.Outputs.Where(o => o.From == id))
             _taken.Remove(output.Name);
         foreach (var link in Board.Links.Where(l => l.From == id))
@@ -731,7 +772,7 @@ public sealed class BoundBoard
             var path = $"views[{i}]";
             views.Add(board.Views[i] switch
             {
-                BoardGridView grid when held.TryGetValue(grid.Grid.Data, out var source) => FetchedGrid(grid, source, culture),
+                BoardGridView grid when held.TryGetValue(grid.Grid.Data, out var source) => FetchedGrid(grid, source, culture, $"{path}.grid"),
                 BoardGridView grid => new BoundGridView(grid, GridOf(bound[grid.Grid.Data], grid.Grid, culture)),
                 BoardPivotView pivot when held.TryGetValue(pivot.Input, out var source) => source.Pivot is { } over
                     ? new BoundPivotView(pivot, PivotReportSource.From(over([])), inputs[pivot.Input].Shape)
@@ -822,10 +863,18 @@ public sealed class BoundBoard
     }
 
     // Each fetch hands the source the grid's query and the narrowing the view holds when it is asked.
-    private static BoundGridView FetchedGrid(BoardGridView view, BoardSource source, CultureInfo? culture)
+    private static BoundGridView FetchedGrid(BoardGridView view, BoardSource source, CultureInfo? culture, string path)
     {
         BoundGridView? made = null;
-        var grid = ShapedGrid.Fetch(view.Grid, (query, cancellation) => source.Fetch(new BoardQuery(view.Id, query, made?.Narrowing ?? []), cancellation), culture);
+        FetchedShapedGrid grid;
+        try
+        {
+            grid = ShapedGrid.Fetch(view.Grid, (query, cancellation) => source.Fetch(new BoardQuery(view.Id, query, made?.Narrowing ?? []), cancellation), culture);
+        }
+        catch (BoardRefusedException e)
+        {
+            throw new BoardRefusedException($"{path}.{e.Path}", e.Message);
+        }
         made = new BoundGridView(view, grid);
         return made;
     }
@@ -874,22 +923,23 @@ public abstract class BoundView
 /// </summary>
 public sealed class BoundGridView : BoundView
 {
-    private readonly Dictionary<string, GridColumn<ShapedRow>> _declared;
+    private readonly Func<IReadOnlyList<ColumnViewState>, IReadOnlyList<GridColumn<ShapedRow>>> _arranged;
     private List<ColumnViewState> _shown;
     private SortedSet<string> _hidden = new(StringComparer.Ordinal);
 
     internal BoundGridView(BoardGridView view, ShapedGrid grid)
-        : this(view, grid.Spec, grid.Columns, grid.Source) => Grid = grid;
+        : this(view, grid.Spec, grid.Columns, grid.Source, grid.Arranged) => Grid = grid;
 
     internal BoundGridView(BoardGridView view, FetchedShapedGrid grid)
-        : this(view, grid.Spec, grid.Columns, grid.Source) => Fetched = grid;
+        : this(view, grid.Spec, grid.Columns, grid.Source, grid.Arranged) => Fetched = grid;
 
-    private BoundGridView(BoardGridView view, GridViewSpecReading spec, IReadOnlyList<GridColumn<ShapedRow>> columns, IGridSource<ShapedRow> source)
+    private BoundGridView(BoardGridView view, GridViewSpecReading spec, IReadOnlyList<GridColumn<ShapedRow>> columns, IGridSource<ShapedRow> source,
+        Func<IReadOnlyList<ColumnViewState>, IReadOnlyList<GridColumn<ShapedRow>>> arranged)
         : base(view)
     {
         Spec = spec;
         Source = source;
-        _declared = columns.ToDictionary(c => c.Name, StringComparer.Ordinal);
+        _arranged = arranged;
         _shown = [.. spec.ViewState.Columns];
         Columns = columns;
     }
@@ -911,6 +961,11 @@ public sealed class BoundGridView : BoundView
     /// <summary>Why the grid's selection narrows nothing and hands nothing on although it selects rows, a
     /// sentence the Board shows under the grid; null otherwise (ADR-0343).</summary>
     public string? Unread { get; internal set; }
+
+    /// <summary>Why the grid's selection hands nothing on although it selects rows, a sentence the Board shows where the user
+    /// confirms: it holds a group's row, or the grand total's, and not every row that stands for (ADR-0801). Its links narrow by
+    /// them all. Null otherwise.</summary>
+    public string? Withheld { get; internal set; }
 
     // The links' conditions narrowing a fetched grid now, handed to its source with each fetch.
     internal IReadOnlyList<LinkCondition> Narrowing { get; set; } = [];
@@ -934,11 +989,14 @@ public sealed class BoundGridView : BoundView
         get
         {
             var state = ViewState;
-            if (state == Spec.ViewState && _hidden.Count == 0)
+            var groups = Grid?.Source.Groups?.Toggled is { Count: > 0 } toggled ? new BoardGridGroups(Spec.GroupBy, Spec.OpenLevels, toggled) : null;
+            if (state == Spec.ViewState && _hidden.Count == 0 && groups is null)
                 return null;
             var kinds = Spec.Columns.ToDictionary(c => c.Column, c => c.Kind, StringComparer.Ordinal);
             return new BoardGridChange(state, _hidden,
-                state.Filter?.Columns.Keys.Where(kinds.ContainsKey).ToDictionary(c => c, c => kinds[c], StringComparer.Ordinal));
+                (state.Filter?.Columns.Keys.Where(kinds.ContainsKey) ?? []).Concat(groups?.By ?? []).Distinct(StringComparer.Ordinal)
+                    .ToDictionary(c => c, c => kinds[c], StringComparer.Ordinal),
+                groups);
         }
     }
 
@@ -976,12 +1034,13 @@ public sealed class BoundGridView : BoundView
     }
 
     /// <summary>The column menu's "hide this column" (ADR-0010). The last column shown is kept: a grid
-    /// of none could not be shown a column again.</summary>
-    /// <returns>Whether the column was hidden: false for a column not shown, or the last one.</returns>
+    /// of none could not be shown a column again. So is one the rows are grouped by, whose groups would stand with no name
+    /// (ADR-0801).</summary>
+    /// <returns>Whether the column was hidden: false for a column not shown, or one kept.</returns>
     public bool Hide(string column)
     {
         var at = Shown(column);
-        if (at < 0 || _shown.Count == 1)
+        if (at < 0 || _shown.Count == 1 || Spec.GroupBy.Contains(column, StringComparer.Ordinal))
             return false;
         _shown.RemoveAt(at);
         _hidden.Add(column);
@@ -1006,6 +1065,8 @@ public sealed class BoundGridView : BoundView
         _shown = [.. change.ViewState.Columns];
         _hidden = new SortedSet<string>(change.Hidden, StringComparer.Ordinal);
         Rebuild();
+        if (change.Groups is { } groups)
+            Grid?.Source.Groups?.SetToggled(groups.Toggled);
         Source.OnSortChanged(change.ViewState.Sorts);
         Source.OnFilterChanged(change.ViewState.Filter);
     }
@@ -1016,14 +1077,7 @@ public sealed class BoundGridView : BoundView
         return _shown.FindIndex(c => c.Column == column);
     }
 
-    private void Rebuild() => Columns = [.. _shown.Select(c => Sized(_declared[c.Column], c.Width))];
-
-    private static GridColumn<ShapedRow> Sized(GridColumn<ShapedRow> column, ColumnWidth width) => width == column.Width.Width
-        ? column
-        : new(column.Name, column.Type, column.Value, column.Header,
-            new ColumnWidthSpec(width, column.Width.MinWidthPx, column.Width.MaxWidthPx),
-            align: column.Align, format: column.Format,
-            dateType: column.Type == ColumnType.Date ? column.DateType : null);
+    private void Rebuild() => Columns = _arranged(_shown);
 }
 
 /// <summary>A pivot view over its input's Snapshot, or over a report source its input's source held

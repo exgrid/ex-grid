@@ -95,8 +95,16 @@ public class BoardSpecCaseTests
                     var column = new JsonObject { ["column"] = c.Column, ["kind"] = BoardInput.NameOf(c.Kind), ["header"] = c.Header, ["format"] = c.Format };
                     if (c.Tone is { } tone)
                         column["tone"] = tone == ShapedTone.Sign ? "sign" : "negative";
+                    if (c.Aggregation is { } aggregation)
+                        column["aggregation"] = FigureSpec.Written(aggregation);
                     return (JsonNode)column;
                 })]);
+                if (grid.Grid.GroupBy.Count > 0)
+                    shown["groupBy"] = Names(grid.Grid.GroupBy);
+                if (grid.Grid.OpenLevels > 0)
+                    shown["openLevels"] = grid.Grid.OpenLevels;
+                if (grid.Grid.GrandTotalRow)
+                    shown["grandTotalRow"] = true;
                 break;
             case BoardPivotView pivot:
                 shown["rows"] = Names(pivot.Layout.Rows.Select(f => f.Field));

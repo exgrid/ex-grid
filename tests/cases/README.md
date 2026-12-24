@@ -203,6 +203,12 @@ case reads its Window by key (`keys`), since a row it hands over is new and stan
 step hands over is an entry: its values, a new object, or `{"same": key}`, the object last handed under that
 key, the rows' own to begin with.
 
+A case with a `grouping` makes a source that groups its rows (ADR-0710): `by` names the columns, `openLevels` how many
+levels are open, and `groupRow` the figures a group's row shows, each column's an Aggregation of that column's own values
+over the group (`{"Trade": "count"}`), beside the group's path in the columns grouped by and `null` elsewhere.
+`orderValue`, written as `groupRow` is, is the number a group is ordered by for each column it names, and nothing for any
+other (ADR-0801). A group's row stands for no place, so a grouped Window is read as `values`.
+
 A row of `rows` written `{"sameAs": place}` is the object at that earlier place again, one row by identity
 (ADR-0003), and reads as that place.
 
@@ -810,7 +816,9 @@ Board with ExBoard.Spec as a browser reads it.
 
 `read` is a Board's text. A case read whole says what the reading holds in `expect`: its `title`, its `inputs` as a
 `boardInput` case writes a declaration, each view's `id`, `kind`, `title` and the inputs it reads (`data`), a grid's
-`columns` (`column`, `kind`, `header`, `format` or `null`), a pivot's `rows`, `columns` and `values` fields, and a `figure`
+`columns` (`column`, `kind`, `header`, `format` or `null`, and a `tone` and an `aggregation` where it has one) and, where it has
+them, its `groupBy`, its `openLevels` and its `grandTotalRow`
+([ADR-0801](../../docs/adr/0801-a-boards-grid-gathers-its-rows-into-groups-and-totals-them-by-the-boards-word.md)), a pivot's `rows`, `columns` and `values` fields, and a `figure`
 whole ([ADR-0760](../../docs/adr/0760-a-board-shows-one-figure-large-with-what-it-is-compared-with.md)), its `per`, each of its
 `compare` and its `trend` with what they took from the figure, each `where` as the list of what it keeps of a `column`:
 `values`, or `from` and `to`, a date's `{"day": …}` where it was written without a time; the

@@ -105,7 +105,7 @@ describe('a bound Board\'s Diff (ADR-0340 Q7)', () => {
         expect(json).toContain('"kinds":{"desk":"text","pnl":"decimal"}');
         // Read back, it filters the rows as it did.
         const again = view(bindBoard(board, data(), { diff: BoardDiff.read(json) }), 'blotter', 'grid');
-        expect(again.source.snapshot().window.map(row => row.at)).toEqual([0, 2]);
+        expect(again.source.snapshot().window.filter(row => row.kind === 'detail').map(row => row.at)).toEqual([0, 2]);
     });
 
     it('raises nothing for a spec\'s own filter, its operands as the spec types them', () => {
@@ -120,7 +120,7 @@ describe('a bound Board\'s Diff (ADR-0340 Q7)', () => {
         const bound = bindBoard(filtered, { trades: trades.fromJson('[{"id": "T-1", "pnl": 1}, {"id": "T-2", "pnl": 2}]') });
 
         expect(bound.diff.isEmpty).toBe(true);
-        expect(view(bound, 'blotter', 'grid').source.snapshot().window.map(row => row.at)).toEqual([1]);
+        expect(view(bound, 'blotter', 'grid').source.snapshot().window.filter(row => row.kind === 'detail').map(row => row.at)).toEqual([1]);
     });
 
     it('drops by name a filter whose operands the grid cannot compare, and applies the rest', () => {

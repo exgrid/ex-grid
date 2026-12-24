@@ -537,6 +537,19 @@ describe('the grid', () => {
         expect([named, renamed, unnamed.root.querySelector('.ex-table')?.getAttribute('aria-label')]).toEqual(['Rates', 'Rates, London', 'Grid']);
     });
 
+    it('ADR-0710, ADR-0801: a row\'s toggle is called by the name that came with the row, and follows the name a row named by its id brings', async () => {
+        const { root, grid } = mount({ options: options({ rowToggleColumn: 'Book' }), state: state(1, [{ ...rates, e: true, l: 'Rates, Ann' }, credit]) });
+        const names = (): (string | null)[] => [...root.querySelectorAll('.ex-row-toggle')].map(toggle => toggle.getAttribute('aria-label'));
+        await Promise.resolve();
+        expect(names()).toEqual(['Collapse Rates, Ann']);
+        grid.state(JSON.stringify(state(2, [{ i: 1, e: true, l: 'Rates, Bob' }, { i: 2 }])));
+        await Promise.resolve();
+        expect(names()).toEqual(['Collapse Rates, Bob']);
+        grid.state(JSON.stringify(state(3, [{ i: 1, e: true }, { i: 2 }])));
+        await Promise.resolve();
+        expect(names()).toEqual(['Collapse Rates']);
+    });
+
     it('ADR-0142: another source .NET sends replaces the one the grid reads, with its own state', async () => {
         const { root, grid } = mount();
         grid.update(JSON.stringify({
