@@ -113,6 +113,8 @@ export type {
 } from './columns/computed-columns';
 export { errorCountLabelIds } from './chrome/error-count-words';
 export type { MarkRefusalReason, RowMarkHeaderState, RowMarks } from './rows/row-marks';
+export { RowHeights } from './viewport/row-heights';
+export type { RowHeightRun } from './viewport/row-heights';
 export type { RowRange } from './viewport/row-range';
 export type { RowKeyOf } from './source/row-key';
 export { searchWords, type GridFilter, type GridSearch } from './query/filter';

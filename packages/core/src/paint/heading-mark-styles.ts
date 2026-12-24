@@ -10,6 +10,7 @@
 // painted rows, one row beyond each end (ADR-0053).
 
 import type { ColumnBand, ColumnGeometry, ColumnRange } from '../columns/column-geometry';
+import type { RowPlacement } from '../viewport/row-heights';
 import type { RowRange } from '../viewport/row-range';
 
 /**
@@ -33,9 +34,9 @@ export function columnMark(run: ColumnRange, columns: ColumnGeometry, band: Colu
  * `painted`: cut to the painted rows, one row beyond each end, or `undefined` when it shares none of them
  * (ADR-0053).
  */
-export function rowMark(run: RowRange, painted: RowRange, rowHeightPx: number, leadWidthPx: number): string | undefined {
+export function rowMark(run: RowRange, painted: RowRange, placement: RowPlacement, leadWidthPx: number): string | undefined {
     const top = Math.max(run.start, painted.start - 1);
     const bottom = Math.min(run.start + run.count - 1, painted.start + painted.count);
     if (bottom < top) return undefined;
-    return `left: 0; top: ${(top - painted.start) * rowHeightPx}px; width: ${leadWidthPx}px; height: ${(bottom - top + 1) * rowHeightPx}px`;
+    return `left: 0; top: ${placement.spanPx(painted.start, top)}px; width: ${leadWidthPx}px; height: ${placement.spanPx(top, bottom + 1)}px`;
 }

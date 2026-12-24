@@ -20,6 +20,15 @@ export function itemAt<T>(list: readonly T[], index: number): T {
     return list[index] as T; // oxlint-disable-line typescript/no-unsafe-type-assertion -- the index was checked against the length above
 }
 
+/** The number at `index` of a list of numbers, a typed array among them, which the caller knows is there. A miss throws. */
+export function numberAt(list: ArrayLike<number>, index: number): number {
+    const value = list[index];
+    if (value === undefined) {
+        throw new Error(`Internal: index ${index} is outside a list of ${list.length}.`);
+    }
+    return value;
+}
+
 /** The value, which the caller knows is there. `undefined` throws, naming what was missing. */
 export function defined<T>(value: T | undefined, what: string): T {
     if (value === undefined) {

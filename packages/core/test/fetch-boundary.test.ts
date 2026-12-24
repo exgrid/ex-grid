@@ -8,6 +8,7 @@ import type { SortSpec } from '../src/query/sort';
 import { notFound, type GridFindRequest } from '../src/finding/find';
 import { declinedSummary, type GridSummaryRequest } from '../src/summary/grid-summary';
 import { GridSource } from '../src/source/grid-source';
+import { RowHeights } from '../src/viewport/row-heights';
 import type { GridPage, GridQuery, QueryInForce } from '../src/source/fetching-source';
 
 interface Call {
@@ -47,6 +48,30 @@ describe('GridSource.fetch', () => {
         expect(failure).toBeInstanceOf(RangeError);
         expect(source.snapshot().window).toEqual([]);
         expect(source.snapshot().lastError).toBe(failure);
+    });
+
+    it('ADR-0870: the heights a page names stand while the order and the total do, and a page past which they name one is refused', async () => {
+        const { source, calls, failures } = server();
+        const heights = RowHeights.of([{ row: 7, heightPx: 60 }]);
+        elementAt(calls, 0).resolve({ rows: ['Row 0'], start: 0, totalCount: 10, orderToken: 'a', rowHeights: heights });
+        await settle();
+        expect(source.snapshot().rowHeights).toBe(heights);
+
+        void source.needRange({ start: 5, count: 1 });
+        elementAt(calls, 1).resolve({ rows: ['Row 5'], start: 5, totalCount: 10, orderToken: 'a' });
+        await settle();
+        expect(source.snapshot().rowHeights).toBe(heights);
+
+        void source.needRange({ start: 2, count: 1 });
+        elementAt(calls, 2).resolve({ rows: ['Row 2'], start: 2, totalCount: 10, orderToken: 'b' });
+        await settle();
+        expect(source.snapshot().rowHeights).toBeUndefined();
+
+        void source.needRange({ start: 8, count: 1 });
+        elementAt(calls, 3).resolve({ rows: ['Row 7'], start: 7, totalCount: 8, orderToken: 'b', rowHeights: RowHeights.of([{ row: 8, heightPx: 60 }]) });
+        await settle();
+        expect(failures).toHaveLength(1);
+        expect(failures[0]).toBeInstanceOf(RangeError);
     });
 
     it('ADR-0001: a page that is not a page is refused by name', async () => {

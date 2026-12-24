@@ -56,6 +56,21 @@ public sealed record GridPage<TRow>
     /// </summary>
     public string? OrderToken { get; init; }
 
+    /// <summary>
+    /// The heights of the rows that are not the grid's row height, by position in the <em>whole</em> filtered result, the
+    /// rows of other pages among them (ADR-0870): only the server knows them, and the grid places every row by them. A page
+    /// that leaves them null stands by the ones held while the order and the total stand; a page that moves either names
+    /// them again, or every row is at the grid's height. A height named for a row past the total is refused.
+    /// </summary>
+    public RowHeights? RowHeights
+    {
+        get => _rowHeights;
+        init => _rowHeights = value is null || value.End <= TotalCount ? value : throw new ArgumentOutOfRangeException(nameof(value), value.End,
+            $"A page names a height for row {value.End - 1}, past a TotalCount of {TotalCount} (ADR-0870).");
+    }
+
+    private readonly RowHeights? _rowHeights;
+
     /// <summary>The empty answer: a query that matched nothing.</summary>
     public static GridPage<TRow> Empty { get; } = new([], 0, 0);
 }

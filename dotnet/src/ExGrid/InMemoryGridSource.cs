@@ -31,7 +31,7 @@ namespace ExGrid;
 /// test, they are replaced on the thread that applies them. The grid's own calls (a sort, a filter,
 /// <see cref="ReplaceRow"/>, <see cref="PublishGathered"/>) arrive on that context.</para>
 /// </summary>
-public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSource<TRow>, IGroupSpansSource<TRow>, IRestoringSource<TRow>, IBindsToOneCircuit
+public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSource<TRow>, IGroupSpansSource<TRow>, IRestoringSource<TRow>, IRowHeightsSource, IBindsToOneCircuit
 {
     CircuitBinding IBindsToOneCircuit.Binding { get; } = new();
 
@@ -310,6 +310,66 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     /// <summary>How far each open group of a grouped source, or each open row of a tree, reaches, so the grid holds its row while
     /// its rows scroll by; null without either, or where it holds none (ADR-0711).</summary>
     public GridGroupSpans<TRow>? GroupSpans { get; private set; }
+
+    private Func<TRow, double?>? _rowHeightOf;
+    // The heights last answered, and the Window they were answered for: null while they are owed.
+    private RowHeights? _rowHeights;
+    private IReadOnlyList<TRow>? _heightsOf;
+
+    /// <summary>
+    /// The height of a row that is not the grid's row height, in CSS pixels, and null for one that is (ADR-0870); null, as
+    /// it is unless set, where every row stands at the grid's. Asked of every row of the result each time the result
+    /// changes, the group, subtotal and trailing rows among them, so the grid knows where each row stands without painting
+    /// it. Heights kept beside the rows, one the user dragged, say, are asked again by <see cref="RowHeightsChanged"/>.
+    /// Setting it asks every row, and raises <see cref="StateChanged"/>.
+    /// </summary>
+    public Func<TRow, double?>? RowHeightOf
+    {
+        get => _rowHeightOf;
+        set
+        {
+            if (ReferenceEquals(_rowHeightOf, value))
+                return;
+            _rowHeightOf = value;
+            _heightsOf = null;
+            if (value is null)
+                _rowHeights = null;
+            StateChanged?.Invoke();
+        }
+    }
+
+    /// <summary>The heights <see cref="RowHeightOf"/> answers for the rows of the result (ADR-0870), or null where it is not
+    /// set. The same instance while no height has changed.</summary>
+    public RowHeights? RowHeights
+    {
+        get
+        {
+            if (_rowHeightOf is not { } heightOf)
+                return null;
+            var window = Window;
+            if (!ReferenceEquals(_heightsOf, window))
+            {
+                var heights = global::ExGrid.RowHeights.OfRows(window.Count, at => heightOf(window[at]));
+                if (!heights.Equals(_rowHeights))
+                    _rowHeights = heights;
+                _heightsOf = window;
+            }
+            return _rowHeights;
+        }
+    }
+
+    /// <summary>Asks <see cref="RowHeightOf"/> again for every row of the result (ADR-0870): call it when a height kept beside
+    /// the rows changed. The grid keeps the row at its top edge where it is; the rows, their order and the Selection
+    /// stand. Refused while <see cref="RowHeightOf"/> is not set.</summary>
+    public void RowHeightsChanged()
+    {
+        if (_rowHeightOf is null)
+            throw new InvalidOperationException("RowHeightOf is not set, so no row of this source has a height of its own to ask again (ADR-0870).");
+        var before = RowHeights;
+        _heightsOf = null;
+        if (!ReferenceEquals(before, RowHeights))
+            StateChanged?.Invoke();
+    }
 
     /// <summary>Always 0: everything is in hand, so the Window is the whole result and
     /// starts at its beginning (ADR-0001).</summary>

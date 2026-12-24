@@ -239,7 +239,7 @@ describe('the spans a source hands', () => {
     it('ADR-0711: a row past the Window is taken to stand under as many group rows as there can be', () => {
         const spans = index({ levels: 3, spans: [{ position: 2, through: 30 }, { position: 12, through: 14 }] });
         expect([spans.over(13), spans.over(12), spans.over(15)]).toEqual([[2, 12], [2, 12], [2]]);
-        expect([spans.countAbove(12), spans.countAbove(13), spans.countAbove(20), spans.countAbove(9)]).toEqual([1, 2, 3, 3]);
+        expect([spans.above(12)?.length, spans.above(13)?.length, spans.above(20), spans.above(9)]).toEqual([1, 2, undefined, undefined]);
     });
 
     it('ADR-0711: spans out of order, crossing, or deeper than said are refused by name', () => {

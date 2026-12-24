@@ -22,6 +22,7 @@ import type { QueryColumn } from '../query/columns';
 import type { GridFilter } from '../query/filter';
 import { checkedSorts, sortsEqual, type SortSpec } from '../query/sort';
 import { defined } from '../must';
+import { RowHeights } from '../viewport/row-heights';
 import { rowRange, type RowRange } from '../viewport/row-range';
 import type { GridStepDirection } from '../history/grid-history';
 import { checkedRestoredCells, type GridRestored, type GridRestoredCells } from '../history/restored';
@@ -74,6 +75,11 @@ export interface GridPage<Row> {
      * which changes whenever a row anywhere in it was added, removed or moved. An answer whose token differs
      * from the previous answer's moves the Row Sequence Version. Compared as a string. */
     readonly orderToken?: string | undefined;
+    /** The heights of the rows that are not the grid's row height, by position in the whole filtered result, the rows of
+     * other pages among them (ADR-0870): only the server knows them, and the grid places every row by them. A page that
+     * leaves them out stands by the ones held while the order and the total stand; a page that moves either names them
+     * again, or every row is at the grid's height. */
+    readonly rowHeights?: RowHeights | undefined;
 }
 
 /** One answer to a Query asked after an undo or a redo the server took (`readRestored`, ADR-0790): the page, and where
@@ -730,7 +736,7 @@ export class FetchingGridSource<Row> implements GridSource<Row> {
         this.#windowAsked = undefined;
         this.#startPinnedEpoch();
         this.#state = Object.freeze({
-            ...withoutPinned(this.#state),
+            ...withoutHeights(withoutPinned(this.#state)),
             ...query,
             window: Object.freeze([]),
             windowStart: 0,
@@ -855,8 +861,12 @@ export class FetchingGridSource<Row> implements GridSource<Row> {
         // The Pinned Rows held stand while the order, the total and the data stand; otherwise they are read again.
         const pinnedStand = !moved && !carries && this.#state.totalCount === page.totalCount;
         if (!pinnedStand) this.#startPinnedEpoch();
+        const heldHeights = this.#state.rowHeights;
+        const rowHeights = page.rowHeights === undefined ? (!moved && !totalMoved ? heldHeights : undefined)
+            : heldHeights?.equals(page.rowHeights) === true ? heldHeights : page.rowHeights;
         this.#state = Object.freeze({
-            ...(pinnedStand ? this.#state : withoutPinned(this.#state)),
+            ...withoutHeights(pinnedStand ? this.#state : withoutPinned(this.#state)),
+            ...(rowHeights === undefined ? {} : { rowHeights }),
             window: Object.freeze([...page.rows]),
             windowStart: page.start,
             totalCount: page.totalCount,
@@ -1026,12 +1036,19 @@ function withoutPinned<Row>(state: FetchingSourceState<Row>): FetchingSourceStat
     return Object.freeze(rest);
 }
 
+/** The state with every row at the grid's height (ADR-0870): what stands until an answer names other heights. */
+function withoutHeights<Row>(state: FetchingSourceState<Row>): FetchingSourceState<Row> {
+    if (state.rowHeights === undefined) return state;
+    const { rowHeights: _dropped, ...rest } = state;
+    return Object.freeze(rest);
+}
+
 /** An answer as the Consumer's server gave it, checked where it arrives: a page that contradicts itself
  * would be painted at a position nothing else agrees with (ADR-0001). */
 function checkedPage<Row>(page: GridPage<Row>): GridPage<Row> {
     const answer: unknown = page;
     if (typeof answer !== 'object' || answer === null) throw new TypeError('A fetch answers with a page: its rows, their start and the total.');
-    const { rows, start, totalCount, orderToken } = page;
+    const { rows, start, totalCount, orderToken, rowHeights } = page;
     if (!Array.isArray(rows)) throw new TypeError('A page\'s rows are an array.');
     if (!Number.isSafeInteger(start) || start < 0) throw new RangeError(`A page starts at a whole number of at least 0, not ${String(start)}.`);
     if (!Number.isSafeInteger(totalCount) || totalCount < 0) throw new RangeError(`A page's total is a whole number of at least 0, not ${String(totalCount)}.`);
@@ -1040,6 +1057,13 @@ function checkedPage<Row>(page: GridPage<Row>): GridPage<Row> {
     }
     const token: unknown = orderToken;
     if (token !== undefined && typeof token !== 'string') throw new TypeError('A page\'s order token is a string.');
+    const heights: unknown = rowHeights;
+    if (heights !== undefined && !(heights instanceof RowHeights)) {
+        throw new TypeError('A page\'s rowHeights are a RowHeights, made with RowHeights.of from the runs the server names (ADR-0870).');
+    }
+    if (rowHeights !== undefined && rowHeights.end > totalCount) {
+        throw new RangeError(`A page names a height for row ${rowHeights.end - 1}, past a total of ${totalCount} (ADR-0870).`);
+    }
     return page;
 }
 

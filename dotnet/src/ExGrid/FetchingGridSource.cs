@@ -32,7 +32,7 @@ namespace ExGrid;
 /// server's data moved under the write — a row changed upstream since that answer — is the
 /// Consumer's server's to judge when it takes the write (ADR-0141).</para>
 /// </summary>
-public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSource<TRow>, IRestoringSource<TRow>, IDisposable, IBindsToOneCircuit, Data.IShapedSource
+public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSource<TRow>, IRestoringSource<TRow>, IRowHeightsSource, IDisposable, IBindsToOneCircuit, Data.IShapedSource
 {
     CircuitBinding IBindsToOneCircuit.Binding { get; } = new();
 
@@ -454,6 +454,11 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     /// answer reported it (ADR-0001).</summary>
     public int WindowStart { get; private set; }
 
+    /// <summary>The heights of the result's rows as the server last named them (<see cref="GridPage{TRow}.RowHeights"/>,
+    /// ADR-0870): null until an answer names some, and again once the Query, the order or the total moves and the answer
+    /// that says so names none.</summary>
+    public RowHeights? RowHeights { get; private set; }
+
     /// <summary>Zero rather than null until the first answer: null would claim this empty
     /// Window <em>is</em> the whole result, and a later non-zero start would contradict
     /// it (ADR-0001).</summary>
@@ -687,6 +692,7 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         Window = [];
         WindowStart = 0;
         TotalCount = 0;
+        RowHeights = null;
         // A new query's first answer is compared with no order token: the restart has moved the
         // version already.
         _orderToken = null;
@@ -898,6 +904,9 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         Window = page.Rows;
         WindowStart = page.Start;
         TotalCount = page.TotalCount;
+        // The heights held stand while the order and the total do, where a page names none (ADR-0870).
+        if (page.RowHeights is not null ? !page.RowHeights.Equals(RowHeights) : moved || totalMoved)
+            RowHeights = page.RowHeights;
         FetchPinned();
         StateChanged?.Invoke();
         // A result that grew or shrank changed what the counts are made of.

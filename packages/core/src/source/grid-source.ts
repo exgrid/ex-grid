@@ -16,6 +16,7 @@ import type { GridFindAllPage, GridFindAllRequest } from '../finding/find-all';
 import type { GridSummaryRequest, GridSummaryResult } from '../summary/grid-summary';
 import type { RowMarks } from '../rows/row-marks';
 import type { RowKey, RowKeyOf } from './row-key';
+import type { RowHeights } from '../viewport/row-heights';
 import type { RowRange } from '../viewport/row-range';
 import type { GridRestored } from '../history/restored';
 
@@ -55,6 +56,10 @@ export interface GridSourceState<Row> {
     /** What the last undo or redo put back, which the grid selects, brings into view and says (ADR-0790). A new object
      * for each step, kept in every state until the next; left out while there has been none. */
     readonly restored?: GridRestored<Row>;
+    /** The heights of the result's rows that are not the grid's row height, by position in the result as it is sorted and
+     * filtered now, the rows outside the Window among them (ADR-0870): the grid places every row by them and measures
+     * none. The same object while no height has changed. Left out by a source whose rows are all of one height. */
+    readonly rowHeights?: RowHeights;
 }
 
 /** The group rows that stand over a source's rows (ADR-0711). */

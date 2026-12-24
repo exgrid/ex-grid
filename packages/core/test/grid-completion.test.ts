@@ -309,9 +309,17 @@ describe('The answer and the box (ADR-0051, ADR-0040)', () => {
     });
 
     it('ADR-0040: a box with no row\'s height of room on either side is not shown', () => {
-        const geometry = { inBar: false, barPx: 0, nameBoxWidthPx: 0, bandHeightPx: 24, rowHeightPx: 30, visibleHeightPx: 40, cellLeftPx: 0, cellTopPx: 0 };
+        const geometry = { inBar: false, barPx: 0, nameBoxWidthPx: 0, bandHeightPx: 24, rowHeightPx: 30, visibleHeightPx: 40, cellLeftPx: 0, cellTopPx: 0, cellHeightPx: 30 };
         expect(completionPlace(geometry)).toBeUndefined();
         expect(completionPlace({ ...geometry, visibleHeightPx: 84 })).toEqual({ leftPx: 0, topPx: 54, roomPx: 30, above: false });
+    });
+
+    it('ADR-0870: the box stands beneath the whole of a tall cell, and above it where that leaves no room', () => {
+        const geometry = { inBar: false, barPx: 0, nameBoxWidthPx: 0, bandHeightPx: 24, rowHeightPx: 30, visibleHeightPx: 300, cellLeftPx: 0, cellTopPx: 40, cellHeightPx: 90 };
+        expect(completionPlace(geometry)).toEqual({ leftPx: 0, topPx: 154, roomPx: 146, above: false });
+        // Scrolled half under the header band, the cell still ends where it ends.
+        expect(completionPlace({ ...geometry, cellTopPx: -50 })).toEqual({ leftPx: 0, topPx: 64, roomPx: 236, above: false });
+        expect(completionPlace({ ...geometry, cellTopPx: 150 })).toEqual({ leftPx: 0, topPx: 174, roomPx: 174, above: true });
     });
 });
 

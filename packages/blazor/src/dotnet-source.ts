@@ -6,8 +6,8 @@
 // Consumer's: it sorts, filters and answers in .NET, and the grid neither holds nor executes.
 
 import {
-    engineFilterOf, readGridQueryJson, RowMarkCounts, type DistinctValues, type GridFilter, type GridFindAllPage, type GridFindAllRequest, type GridFindRequest, type GridFindResult, type GridSource,
-    type GridSourceState, type GridRestoredRun, type GridStepDirection, type GridSummaryRequest, type GridSummaryResult, type QueryColumn, type RowKey, type RowKeyOf, type RowRange, type SortSpec,
+    engineFilterOf, readGridQueryJson, RowHeights, RowMarkCounts, type DistinctValues, type GridFilter, type GridFindAllPage, type GridFindAllRequest, type GridFindRequest, type GridFindResult, type GridSource,
+    type GridSourceState, type GridRestoredRun, type GridStepDirection, type GridSummaryRequest, type GridSummaryResult, type QueryColumn, type RowKey, type RowHeightRun, type RowKeyOf, type RowRange, type SortSpec,
 } from '@ex-grid/core';
 import { LostCall } from './input-numbers';
 import { filterText, sortsText } from './wire-query';
@@ -56,6 +56,12 @@ export interface WireState {
     /** The cells the last undo or redo put back, where .NET's source says so (`IRestoringSource`, ADR-0790): sent once
      * for each step, with the Window the cells stand in. */
     readonly restored?: { readonly direction: GridStepDirection; readonly runs: readonly GridRestoredRun[]; readonly hidden: boolean; readonly wentFrom?: number };
+    /** Which heights of its own .NET's source names for the result's rows (`IRowHeightsSource`, ADR-0870), by the version
+     * they were sent under; absent where every row stands at the grid's. */
+    readonly heights?: number;
+    /** Those heights, in the first state under their version: three numbers a run, the rows between it and the run before,
+     * how many rows it holds, and their height. */
+    readonly rowHeights?: readonly number[];
 }
 
 /** Row Marks' counts, as .NET's `RowMarkCounts` holds them. */
@@ -123,6 +129,7 @@ export class DotNetSource implements GridSource<BlazorRow> {
     /** A Selection Summary, answered by .NET's source where it summarises: none is asked where this is absent. */
     readonly summarize?: (request: GridSummaryRequest, signal: AbortSignal) => Promise<GridSummaryResult>;
     #markCounts: RowMarkCounts | undefined;
+    #heights: { readonly version: number; readonly value: RowHeights } | undefined;
     /** Tells .NET the Pinned Rows the grid holds, where .NET's source hands them (ADR-0600): the core refuses Pinned
      * Rows where this is absent. */
     readonly setPinnedRows?: (leading: number, trailing: number) => void;
@@ -197,6 +204,7 @@ export class DotNetSource implements GridSource<BlazorRow> {
                     })),
                 }),
             }),
+            ...this.#heightsOf(state),
             windowStart: state.windowStart,
             totalCount: state.totalCount === null ? undefined : state.totalCount,
             loading: state.loading,
@@ -207,6 +215,14 @@ export class DotNetSource implements GridSource<BlazorRow> {
             ...(restored === undefined ? {} : { restored }),
         });
         this.#publish();
+    }
+
+    // The heights a state was read under: the ones it carries, or the ones held under the version it names.
+    #heightsOf({ heights, rowHeights }: WireState): { readonly rowHeights?: RowHeights } {
+        if (heights === undefined) return {};
+        if (rowHeights !== undefined) this.#heights = { version: heights, value: RowHeights.of(runsOf(rowHeights)) };
+        if (this.#heights?.version !== heights) throw new Error(`Internal: .NET named the row heights ${heights}, and the grid holds ${String(this.#heights?.version)}.`);
+        return { rowHeights: this.#heights.value };
     }
 
     // The state as .NET sent it, with the Sorts and Filters asked for since laid over its own, and told to everyone who
@@ -377,6 +393,18 @@ async function givenUp(signal: AbortSignal): Promise<never> {
 function answerOf(answer: unknown): unknown {
     if (typeof answer !== 'string') throw new TypeError('.NET answered the source\'s question with something other than JSON text.');
     return JSON.parse(answer);
+}
+
+/** The runs .NET wrote as three numbers each: the rows between a run and the one before, its rows, and their height. */
+function* runsOf(numbers: readonly number[]): Generator<RowHeightRun> {
+    if (numbers.length % 3 !== 0) throw new Error(`Internal: .NET sent ${numbers.length} numbers for the row heights, not three a run.`);
+    let end = 0;
+    for (let at = 0; at < numbers.length; at += 3) {
+        const [gap, count, heightPx] = numbers.slice(at, at + 3);
+        if (gap === undefined || count === undefined || heightPx === undefined) throw new Error('Internal: a run of row heights is short of a number.');
+        yield { row: end + gap, count, heightPx };
+        end += gap + count;
+    }
 }
 
 function keyOf(row: BlazorRow): string | number | bigint {
