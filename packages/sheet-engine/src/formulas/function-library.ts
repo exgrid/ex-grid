@@ -23,6 +23,7 @@ import * as math from './functions/math';
 import * as matrices from './functions/matrices';
 import * as regression from './functions/regression';
 import * as reshaping from './functions/reshaping';
+import * as splitting from './functions/splitting';
 import * as statistics from './functions/statistics';
 import * as subtotal from './functions/subtotal';
 import * as text from './functions/text';
@@ -625,6 +626,13 @@ function declare(): FunctionDefinition[] {
         new FunctionDefinition('TRIMRANGE', 1, 3, 'range, [trim_rows], [trim_cols]', 'Returns a range without the blank rows and columns at its edges.', reshaping.trimRange, { threeD: unasked, returnsReference: true }),
         new FunctionDefinition('RANDARRAY', 0, 5, '[rows], [columns], [min], [max], [integer]', 'Returns an array of random numbers.', reshaping.randArray, { threeD: unasked }),
         new FunctionDefinition('PERCENTOF', 2, 2, 'data_subset, data_all', 'Returns the sum of a subset as a part of the sum of all the data.', reshaping.percentOf, { threeD: unasked }),
+        // ADR-0842: texts taken apart.
+        new FunctionDefinition('TEXTSPLIT', 2, 6, 'text, col_delimiter, [row_delimiter], [ignore_empty], [match_mode], [pad_with]', 'Splits a text into columns and rows by delimiters.', splitting.textSplit, { threeD: unasked }),
+        new FunctionDefinition('TEXTBEFORE', 2, 6, 'text, delimiter, [instance_num], [match_mode], [match_end], [if_not_found]', 'Returns the text before a delimiter.', splitting.textBefore, { threeD: unasked }),
+        new FunctionDefinition('TEXTAFTER', 2, 6, 'text, delimiter, [instance_num], [match_mode], [match_end], [if_not_found]', 'Returns the text after a delimiter.', splitting.textAfter, { threeD: unasked }),
+        new FunctionDefinition('REGEXTEST', 2, 3, 'text, pattern, [case_sensitivity]', 'Tests whether any part of a text matches a regular expression.', splitting.regexTest, { threeD: unasked }),
+        new FunctionDefinition('REGEXEXTRACT', 2, 4, 'text, pattern, [return_mode], [case_sensitivity]', 'Returns what matches a regular expression in a text.', splitting.regexExtract, { threeD: unasked }),
+        new FunctionDefinition('REGEXREPLACE', 3, 5, 'text, pattern, replacement, [occurrence], [case_sensitivity]', 'Replaces what matches a regular expression in a text.', splitting.regexReplace, { threeD: unasked }),
     ];
 }
 

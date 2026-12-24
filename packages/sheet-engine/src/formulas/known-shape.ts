@@ -26,6 +26,7 @@ const one: Shape = { rows: 1, columns: 1 };
 /** The functions that can give an array from arguments of one Value each. */
 const arrayFromOneValue = new Set([
     'SEQUENCE', 'FREQUENCY', 'MUNIT', 'RANDARRAY', 'EXPAND', 'VSTACK', 'HSTACK', 'CHOOSECOLS', 'CHOOSEROWS',
+    'TEXTSPLIT', 'REGEXEXTRACT',
 ]);
 
 const pairedOperators = new Set(['+', '-', '*', '/', '^', '&', '=', '<>', '<', '>', '<=', '>=']);

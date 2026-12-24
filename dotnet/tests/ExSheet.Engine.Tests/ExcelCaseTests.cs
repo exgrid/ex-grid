@@ -452,7 +452,7 @@ public class ExcelCaseTests
 
     private static readonly string[] Read =
     [
-        "abs", "acos", "acosh", "acot", "acoth", "aggregate", "and", "arithmetic", "asin", "asinh", "atan", "atan2", "atanh", "average", "averageif", "averageifs", "calendar", "ceiling-math", "characters", "choose", "column", "column-widths", "columns", "concat", "concatenate", "copy", "cos", "cosh", "cot", "coth", "count", "counta", "countblank", "countif", "countifs", "csc", "csch", "database", "date", "datedif", "dates", "day", "days", "degrees", "distributions", "edate", "engineering", "eomonth", "error-type", "errors", "exact", "exp", "fill", "filter", "find", "floor-math", "format-levels", "formula-formats", "formula-text", "fv", "general-width", "hlookup", "hour", "if", "iferror", "ifna", "ifs", "index", "indirect", "information", "int", "integers", "inverses", "isblank", "iserror", "isna", "isnumber", "istext", "large", "left", "len", "let", "linked-tables", "ln", "log", "log10", "lookup", "lower", "match", "matrices", "max", "maxifs", "median", "mid", "min", "minifs", "minute", "mod", "month", "mround", "na", "networkdays", "not", "npv", "number-formats", "numbervalue", "offset", "or", "pi", "pmt", "power", "product", "proper", "pv", "radians", "rand", "randbetween", "rank-eq", "references", "regression", "replace", "rept", "right", "round", "rounddown", "roundup", "row", "rows", "search", "sec", "sech", "second", "sequence", "sheet-names", "sign", "significance", "sin", "sinh", "small", "sort", "sortby", "sqrt", "stacking", "statistics", "stdev-p", "stdev-s", "structure", "substitute", "subtotal", "sum", "sumif", "sumifs", "sumproduct", "switch", "taking", "tan", "tanh", "text", "textjoin", "time", "transpose", "trim", "trimming", "trunc", "typed-constants", "unique", "upper", "value", "var-p", "var-s", "vlookup", "weekday", "workday", "wrapping", "xlookup", "xmatch", "xnpv", "xor", "year", "yearfrac",
+        "abs", "acos", "acosh", "acot", "acoth", "aggregate", "and", "arithmetic", "asin", "asinh", "atan", "atan2", "atanh", "average", "averageif", "averageifs", "calendar", "ceiling-math", "characters", "choose", "column", "column-widths", "columns", "concat", "concatenate", "copy", "cos", "cosh", "cot", "coth", "count", "counta", "countblank", "countif", "countifs", "csc", "csch", "database", "date", "datedif", "dates", "day", "days", "degrees", "delimiters", "distributions", "edate", "engineering", "eomonth", "error-type", "errors", "exact", "exp", "fill", "filter", "find", "floor-math", "format-levels", "formula-formats", "formula-text", "fv", "general-width", "hlookup", "hour", "if", "iferror", "ifna", "ifs", "index", "indirect", "information", "int", "integers", "inverses", "isblank", "iserror", "isna", "isnumber", "istext", "large", "left", "len", "let", "linked-tables", "ln", "log", "log10", "lookup", "lower", "match", "matrices", "max", "maxifs", "median", "mid", "min", "minifs", "minute", "mod", "month", "mround", "na", "networkdays", "not", "npv", "number-formats", "numbervalue", "offset", "or", "patterns", "pi", "pmt", "power", "product", "proper", "pv", "radians", "rand", "randbetween", "rank-eq", "references", "regression", "replace", "rept", "right", "round", "rounddown", "roundup", "row", "rows", "search", "sec", "sech", "second", "sequence", "sheet-names", "sign", "significance", "sin", "sinh", "small", "sort", "sortby", "splitting", "sqrt", "stacking", "statistics", "stdev-p", "stdev-s", "structure", "substitute", "subtotal", "sum", "sumif", "sumifs", "sumproduct", "switch", "taking", "tan", "tanh", "text", "textjoin", "time", "transpose", "trim", "trimming", "trunc", "typed-constants", "unique", "upper", "value", "var-p", "var-s", "vlookup", "weekday", "workday", "wrapping", "xlookup", "xmatch", "xnpv", "xor", "year", "yearfrac",
     ];
 
     [Fact] // ADR-0047: a corpus file no theory reads would be a set of cases that silently never runs
@@ -540,4 +540,13 @@ public class ExcelCaseTests
 
     [Theory, MemberData(nameof(Ids), "trimming")] // ADR-0840
     public void Trimming(string id) => Run("trimming", id);
+
+    [Theory, MemberData(nameof(Ids), "delimiters")] // ADR-0842
+    public void Delimiters(string id) => Run("delimiters", id);
+
+    [Theory, MemberData(nameof(Ids), "splitting")] // ADR-0842
+    public void Splitting(string id) => Run("splitting", id);
+
+    [Theory, MemberData(nameof(Ids), "patterns")] // ADR-0842
+    public void Patterns(string id) => Run("patterns", id);
 }

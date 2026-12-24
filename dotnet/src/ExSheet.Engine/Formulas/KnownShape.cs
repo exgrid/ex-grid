@@ -20,7 +20,7 @@ namespace ExSheet.Engine.Formulas;
 internal static class KnownShape
 {
     /// <summary>The functions that can give an array from arguments of one Value each.</summary>
-    private static readonly HashSet<string> ArrayFromOneValue = new(StringComparer.OrdinalIgnoreCase) { "SEQUENCE", "FREQUENCY", "MUNIT", "RANDARRAY", "EXPAND", "VSTACK", "HSTACK", "CHOOSECOLS", "CHOOSEROWS" };
+    private static readonly HashSet<string> ArrayFromOneValue = new(StringComparer.OrdinalIgnoreCase) { "SEQUENCE", "FREQUENCY", "MUNIT", "RANDARRAY", "EXPAND", "VSTACK", "HSTACK", "CHOOSECOLS", "CHOOSEROWS", "TEXTSPLIT", "REGEXEXTRACT" };
 
     /// <summary>The shape, or <see langword="null"/> where the text does not settle it.</summary>
     public static (int Rows, int Columns)? Of(Node node, Func<Reference, bool> isLocal)

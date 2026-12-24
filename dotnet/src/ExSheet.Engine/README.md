@@ -300,6 +300,12 @@ them:
 | `TRIMRANGE` | `range, [trim_rows], [trim_cols]` |
 | `RANDARRAY` | `[rows], [columns], [min], [max], [integer]` |
 | `PERCENTOF` | `data_subset, data_all` |
+| `TEXTSPLIT` | `text, col_delimiter, [row_delimiter], [ignore_empty], [match_mode], [pad_with]` |
+| `TEXTBEFORE` | `text, delimiter, [instance_num], [match_mode], [match_end], [if_not_found]` |
+| `TEXTAFTER` | `text, delimiter, [instance_num], [match_mode], [match_end], [if_not_found]` |
+| `REGEXTEST` | `text, pattern, [case_sensitivity]` |
+| `REGEXEXTRACT` | `text, pattern, [return_mode], [case_sensitivity]` |
+| `REGEXREPLACE` | `text, pattern, replacement, [occurrence], [case_sensitivity]` |
 
 A Formula whose result is an array of more than one Value **spills** (ADR-0125): its cell, the
 Anchor, shows the first Value, and the cells below and to the right show the rest, holding no

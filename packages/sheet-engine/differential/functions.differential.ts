@@ -67,6 +67,12 @@ const kinds = {
     vector: (r: Draw) => r.pick(['A1:A7', 'A2:E2', 'M2:M6', 'SEQUENCE(5)', 'B3']),
     turn: (r: Draw) => String(r.int(9) - 4),
     length: (r: Draw) => r.pick(['', String(1 + r.int(5)), String(3 + r.int(4)), '3.7']),
+    /** A sentence and what cuts it. */
+    sentence: (r: Draw) => r.pick(['"a-b--c, d"', '"Aa,bB;c"', '"第12回,東京"', '"x"', '""', '"one two  three"', '"é-É"', '"a1b22c333"', 'K2', '"2026-12-24"']),
+    cut: (r: Draw) => r.pick(['"-"', '","', '" "', '"--"', '"b"', '"B"', '", "', '""', '";"', 'N2:N3', '"回"']),
+    instance: (r: Draw) => r.pick(['', '1', '-1', '2', '-2', '3', '0', '99']),
+    pattern: (r: Draw) => r.pick(['"[0-9]+"', '"(\\d)(\\d)?"', '"\\w+"', '"[a-z]"', '"(a|b)+"', '"^.*$"', '"\\bb"', '"(?<y>\\d+)-(\\d+)"', '"[^ -]+"', '"x*"', '"("', '"(.)\\1"', '"東."', '".(?=,)"', '"(?<=-)."']),
+    swap: (r: Draw) => r.pick(['""', '"x"', '"$1"', '"[$2$1]"', '"${y}"', '"$$"', '"$"']),
     table: (r: Draw) => r.pick(['A1:C12', 'A1:E3', 'C1:D12', 'E1:E12']),
 } as const;
 type Kind = keyof typeof kinds;
@@ -132,6 +138,10 @@ const calls: readonly (readonly [string, ...Kind[]])[] = [
     ...['WRAPROWS', 'WRAPCOLS'].flatMap(name => [[name, 'vector', 'turn'], [name, 'vector', 'length', 'anything']] as const),
     ['TRIMRANGE', 'block'], ['TRIMRANGE', 'block', 'small', 'small'], ['PERCENTOF', 'xs', 'x'], ['PERCENTOF', 'block', 'block'],
     ['RANDARRAY', 'length', 'length'], ['RANDARRAY', 'length', 'length', 'small', 'number', 'flag'],
+    ['TEXTSPLIT', 'sentence', 'cut'], ['TEXTSPLIT', 'sentence', 'cut', 'cut'], ['TEXTSPLIT', 'sentence', 'cut', 'cut', 'flag', 'flag', 'anything'],
+    ...['TEXTBEFORE', 'TEXTAFTER'].flatMap(name => [[name, 'sentence', 'cut'], [name, 'sentence', 'cut', 'instance', 'flag', 'flag'], [name, 'sentence', 'cut', 'instance', 'flag', 'flag', 'anything']] as const),
+    ['REGEXTEST', 'sentence', 'pattern', 'flag'], ['REGEXEXTRACT', 'sentence', 'pattern', 'small', 'flag'], ['REGEXEXTRACT', 'sentence', 'pattern'],
+    ['REGEXREPLACE', 'sentence', 'pattern', 'swap'], ['REGEXREPLACE', 'sentence', 'pattern', 'swap', 'instance', 'flag'],
     ['FORECAST', 'number', 'x', 'y'], ['FREQUENCY', 'positive', 'bins'], ['STANDARDIZE', 'number', 'number', 'number'], ['PROB', 'ties', 'ties', 'small', 'small'],
 ];
 

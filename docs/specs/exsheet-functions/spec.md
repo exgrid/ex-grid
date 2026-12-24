@@ -306,6 +306,12 @@ Dates are serial day numbers in Excel's 1900 date system, 29 February 1900 inclu
 | `ENCODEURL` | Supported | — | |
 | `ASC` | Supported | — | Under a Japanese culture |
 | `DBCS` | Supported | — | As `ASC`; a Japanese Excel names it `JIS` |
+| `TEXTSPLIT` | Supported | — | Without regard to case: ASCII, and characters without case; others are refused |
+| `TEXTBEFORE` | Supported | — | As `TEXTSPLIT` |
+| `TEXTAFTER` | Supported | — | As `TEXTSPLIT` |
+| `REGEXTEST` | Supported | — | PCRE2's patterns, read by ExSheet itself (ADR-0842); what it does not read is refused |
+| `REGEXEXTRACT` | Supported | — | As `REGEXTEST` |
+| `REGEXREPLACE` | Supported | — | As `REGEXTEST` |
 
 ### Financial
 
@@ -583,10 +589,9 @@ function Excel adds is listed here.
 - **N**: `NOMINAL`, `NPER`
 - **O**: `ODDFPRICE`, `ODDFYIELD`, `ODDLPRICE`, `ODDLYIELD`
 - **P**: `PDURATION`, `PHONETIC`, `PIVOTBY`, `PPMT`, `PRICE`, `PRICEDISC`, `PRICEMAT`, `PY`
-- **R**: `RECEIVED`, `REDUCE`, `REGEXEXTRACT`, `REGEXREPLACE`, `REGEXTEST`, `REGISTER.ID`,
-  `REPLACEB`, `RIGHTB`, `RRI`, `RTD`
+- **R**: `RECEIVED`, `REDUCE`, `REGISTER.ID`, `REPLACEB`, `RIGHTB`, `RRI`, `RTD`
 - **S**: `SCAN`, `SEARCHB`, `SHEET`, `SHEETS`, `SLN`, `STOCKHISTORY`, `SYD`
-- **T**: `TBILLEQ`, `TBILLPRICE`, `TBILLYIELD`, `TEXTAFTER`, `TEXTBEFORE`, `TEXTSPLIT`, `TRANSLATE`
+- **T**: `TBILLEQ`, `TBILLPRICE`, `TBILLYIELD`, `TRANSLATE`
 - **V**: `VDB`
 - **W**: `WEBSERVICE`
 - **Y**: `YIELD`, `YIELDDISC`, `YIELDMAT`
@@ -690,5 +695,5 @@ decided with the user). The engine's
 README lists the admitted domains; broadening one requires evidence, not a relaxed assertion.
 17. **The rest of Excel's functions, from Microsoft's documentation** (2026-12-24, asked for by the user, ADR-0840), in
     groups: the statistics (ticket 19) first, then `LOOKUP`, the information functions and the calendar ones (ticket 20), then whole numbers, matrices, engineering and text (ticket 21), then the database functions and the regressions (ticket 22), then the probability distributions (ticket 23, ADR-0841),
-then the functions that reshape arrays (ticket 24, ADR-0840). A case the documentation leaves open is refused, and its
+then the functions that reshape arrays (ticket 24, ADR-0840), then those that take texts apart (ticket 25, ADR-0842). A case the documentation leaves open is refused, and its
     `uncertain` and `documented` cases go to Excel by `oracle.ps1 -Area` before the next release candidate.
