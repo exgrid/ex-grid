@@ -248,7 +248,7 @@ export class FunctionNode extends NodeBase {
     /** The declared function, or `undefined` for a name outside the set (`#NAME?`). */
     readonly function: FunctionDefinition | undefined;
     /**
-     * For `RAND` and `RANDBETWEEN`: which of the Formula's draws this call is, counted in the Formula's text
+     * For `RAND`, `RANDBETWEEN` and `RANDARRAY`: which of the Formula's draws this call is, counted in the Formula's text
      * from 0 (ADR-0180). Two calls are two draws; one call read twice, as a `LET` binding is, is one.
      */
     readonly place: number;

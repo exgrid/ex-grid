@@ -3,15 +3,15 @@ using ExSheet.Engine.Formulas;
 namespace ExSheet.Engine;
 
 /// <summary>
-/// The draws of <c>RAND</c> and <c>RANDBETWEEN</c> on this Sheet (ADR-0180), from the Workbook's seed
+/// The draws of <c>RAND</c>, <c>RANDBETWEEN</c> and <c>RANDARRAY</c> on this Sheet (ADR-0180), from the Workbook's seed
 /// and count of changes (ADR-0331 §9) and the Sheet's own name.
 /// </summary>
 public sealed partial class Sheet
 {
-    /// <summary>The Formula cells that call <c>RAND</c> or <c>RANDBETWEEN</c>, recalculated when the seed or the count is set.</summary>
+    /// <summary>The Formula cells that call <c>RAND</c>, <c>RANDBETWEEN</c> or <c>RANDARRAY</c>, recalculated when the seed or the count is set.</summary>
     private readonly HashSet<CellAddress> _randomReaders = [];
 
-    /// <summary>The Formula cells of this Sheet that call <c>RAND</c> or <c>RANDBETWEEN</c>, recalculated when the Workbook's seed or count is set.</summary>
+    /// <summary>The Formula cells of this Sheet that call <c>RAND</c>, <c>RANDBETWEEN</c> or <c>RANDARRAY</c>, recalculated when the Workbook's seed or count is set.</summary>
     internal IEnumerable<SheetCell> RandomReaders => _randomReaders.Select(address => new SheetCell(this, address));
 
     /// <summary>The Workbook's seed (<see cref="Workbook.Seed"/>; ADR-0180, ADR-0331 §9).</summary>
@@ -45,5 +45,5 @@ public sealed partial class Sheet
     private bool WaitsForSeed(Node node) => Seed is null && CallsRandom(node);
 
     private static bool CallsRandom(Node node) =>
-        node.Calls.Any(call => call.Function is not null && call.Name is "RAND" or "RANDBETWEEN");
+        node.Calls.Any(call => call.Function is not null && call.Name is "RAND" or "RANDBETWEEN" or "RANDARRAY");
 }

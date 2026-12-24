@@ -41,7 +41,7 @@ public sealed partial class Sheet
     /// <summary>
     /// Renames the Sheet (ADR-0046). Every Reference qualified with the old name is rewritten to the
     /// new one, as Excel rewrites them, and a Formula whose qualifier now names or stops naming
-    /// this Sheet is recalculated. A rename is a change, so <c>RAND</c> and <c>RANDBETWEEN</c> draw
+    /// this Sheet is recalculated. A rename is a change, so <c>RAND</c>, <c>RANDBETWEEN</c> and <c>RANDARRAY</c> draw
     /// again, as Excel's do (ADR-0180); a rename to the name the Sheet already has changes nothing.
     /// Internal (ADR-0201): a Consumer renames through <see cref="Do"/> with <see cref="SheetEdit.Rename"/>,
     /// which is the same change and can be undone.

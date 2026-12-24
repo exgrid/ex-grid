@@ -482,7 +482,7 @@ public abstract class SheetEdit
     /// <summary>
     /// The Sheet renamed (ADR-0046): every Reference qualified with the old name is rewritten to the
     /// new one, as Excel rewrites them, and a Formula whose qualifier now names or stops naming the
-    /// Sheet is recalculated. A rename is a change, so <c>RAND</c> and <c>RANDBETWEEN</c> draw again,
+    /// Sheet is recalculated. A rename is a change, so <c>RAND</c>, <c>RANDBETWEEN</c> and <c>RANDARRAY</c> draw again,
     /// as Excel's do (ADR-0180); a rename to the name the Sheet already has changes nothing. Undoing
     /// it puts back the name and those Formulas exactly.
     /// </summary>

@@ -78,7 +78,7 @@ export class FunctionDefinition {
 export class FunctionCall {
     readonly evaluator: Evaluator;
     readonly #arguments: readonly Node[];
-    /** For `RAND` and `RANDBETWEEN`: which of the Formula's draws this call is, counted in its text (ADR-0180). */
+    /** For `RAND`, `RANDBETWEEN` and `RANDARRAY`: which of the Formula's draws this call is, counted in its text (ADR-0180). */
     readonly place: number;
     /** What a 3D Reference is to the function called, by argument. */
     readonly threeD: ((index: number, count: number) => ThreeDArgument) | undefined;

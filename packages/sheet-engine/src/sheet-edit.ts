@@ -258,7 +258,7 @@ export abstract class SheetEdit {
 
     /**
      * The Sheet renamed (ADR-0046, ADR-0331): every Reference on every Sheet qualified with the old name is rewritten to
-     * the new one, as Excel rewrites them. A rename is a change, so `RAND` and `RANDBETWEEN` draw again (ADR-0180); a
+     * the new one, as Excel rewrites them. A rename is a change, so `RAND`, `RANDBETWEEN` and `RANDARRAY` draw again (ADR-0180); a
      * rename to the name the Sheet already has changes nothing. A name another Sheet has, without regard to case, is
      * refused (`sheetNameTaken`). Throws a RangeError for a name a Sheet cannot have.
      */

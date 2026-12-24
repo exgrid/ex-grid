@@ -78,6 +78,11 @@
             differ this much by chance. Each answer is the mathematically exact one, rounded once, down to a tail as
             small as the last row's. Excel computes these by approximations of its own, so its last digits can differ.
         </DocsExample>
+        <DocsExample Title="Arrays put together" Builtin="typeof(ReshapingArrays)" Mud="typeof(ReshapingArraysMud)" Files="@(["Examples/Sheet/StackingTables.cs"])">
+            Change a figure of either table, or a Formula under a bold label. <code>VSTACK</code> puts one table under the
+            other, and the functions that follow take what it gives: <code>CHOOSECOLS</code> the columns,
+            <code>TAKE</code> the last rows. A result that needs more cells spills into them.
+        </DocsExample>
     </DocsSection>
 
     @if (FunctionCatalogue.Pending.Count > 0)

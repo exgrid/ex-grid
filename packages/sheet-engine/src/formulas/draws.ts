@@ -1,4 +1,4 @@
-// A draw of RAND or RANDBETWEEN (ADR-0180), in 64-bit unsigned arithmetic held in BigInts.
+// A draw of RAND, RANDBETWEEN or RANDARRAY (ADR-0180), in 64-bit unsigned arithmetic held in BigInts.
 import { toUpperInvariant } from '../dotnet';
 import type { CellAddress } from '../cell-address';
 
@@ -46,6 +46,11 @@ export function between(draw: bigint, bottom: number, top: number): number {
         }
     }
     return Number(BigInt(bottom) + (scaled >> 64n));
+}
+
+/** The draw `index` places after a draw, from 0: SplitMix64's own sequence from it, for an array of draws (ADR-0840). */
+export function nthOf(draw: bigint, index: number): bigint {
+    return mix((draw + BigInt(index) * golden) & mask);
 }
 
 /** SplitMix64: the increment, then its finaliser. */

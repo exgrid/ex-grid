@@ -318,7 +318,7 @@ export interface SheetOptions {
      * counts. The formatting commands do not wait for it: they act on the Selection the grid holds when they run. */
     readonly onSelectionChanged?: (selection: GridSelection) => void;
     /**
-     * A fixed Sheet Seed (ADR-0180): what `RAND()` and `RANDBETWEEN` draw from, with the Sheet, the cell, the call's
+     * A fixed Sheet Seed (ADR-0180): what `RAND()`, `RANDBETWEEN` and `RANDARRAY` draw from, with the Sheet, the cell, the call's
      * place in its Formula and the count of changes since the document was opened — for a sheet that must show the
      * same draws whenever it is opened, such as a simulation someone else reviews. The draws still change at each
      * change of the Workbook, and never on the clock. Unless given, the Sheet chooses a seed whenever it opens a

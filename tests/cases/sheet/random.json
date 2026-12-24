@@ -327,6 +327,16 @@
       ]
     },
     {
+      "name": "ADR-0840: RANDARRAY's numbers follow from its one draw, evenly spread and the same for the same seed and count",
+      "steps": [
+        {"setSeed": 42},
+        {"enter": {"A1": "=RANDARRAY(2,2)", "D1": "=RANDARRAY(2,2,1,6,TRUE)", "G1": "=RANDARRAY(1,2,-5,5)", "A5": "=LET(x,RANDARRAY(200,5),AND(MIN(x)>=0,MAX(x)<1,ROWS(UNIQUE(TOCOL(x)))=1000,ABS(SUM(x)/1000-0.5)<0.05))", "A6": "=LET(x,RANDARRAY(100,10,1,6,TRUE),COUNT(UNIQUE(TOCOL(x))))"}, "expect": {"values": {"A1": 0.8678560921110755, "B1": 0.28478219237452085, "A2": 0.792653063106849, "B2": 0.7610198124670523, "D1": 4, "E1": 1, "D2": 2, "E2": 3, "G1": 4.1156434499567425, "H1": 2.2483339553711392, "A5": true, "A6": 6}}},
+        {"enter": {"D1": "=RANDARRAY(1,1,1.5,3,TRUE)", "D9": "=RANDARRAY(1,1,-2^53,2^53,TRUE)=0", "G1": "=RANDARRAY(1,1,1,2^53+2,TRUE)"}, "expect": {"values": {"D1": {"error": "#VALUE!", "refused": true}, "D9": false, "G1": {"error": "#VALUE!", "refused": true}}}},
+        {"setSeed": {"seed": 42, "changes": 7}, "expect": {"values": {"A1": 0.8790440966802177}}},
+        {"setSeed": null, "expect": {"values": {"A1": {"error": "#GETTING_DATA"}}}}
+      ]
+    },
+    {
       "name": "ADR-0180: the count of changes is never negative",
       "steps": [
         {"setSeed": {"seed": 42, "changes": -1}, "expect": {"throws": {"refusal": "argument"}}}

@@ -49,7 +49,7 @@ internal interface ICellReader
     IReadOnlyList<ICellReader>? ResolveSpan(string first, string last);
 
     /// <summary>
-    /// The draw of the <c>RAND</c> or <c>RANDBETWEEN</c> call at <paramref name="place"/> in the
+    /// The draw of the <c>RAND</c>, <c>RANDBETWEEN</c> or <c>RANDARRAY</c> call at <paramref name="place"/> in the
     /// Formula of <paramref name="cell"/> (ADR-0180), from the Sheet Seed and the count of changes;
     /// <see langword="null"/> while the Sheet has no seed.
     /// </summary>

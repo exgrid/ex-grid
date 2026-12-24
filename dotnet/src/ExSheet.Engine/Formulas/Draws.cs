@@ -1,7 +1,7 @@
 namespace ExSheet.Engine.Formulas;
 
 /// <summary>
-/// A draw of <c>RAND</c> or <c>RANDBETWEEN</c> (ADR-0180): a function of the Workbook's seed, the name of
+/// A draw of <c>RAND</c>, <c>RANDBETWEEN</c> or <c>RANDARRAY</c> (ADR-0180): a function of the Workbook's seed, the name of
 /// the Sheet and the cell whose Formula calls the function, which call in that Formula it is, and the
 /// count of changes since the Workbook was opened — and of nothing else. No draw advances a stream
 /// another draw reads, so the order the engine computes cells in never shows in a Value (principle 6).
@@ -50,6 +50,9 @@ internal static class Draws
         }
         return bottom + (long)(ulong)(scaled >> 64);
     }
+
+    /// <summary>The draw <paramref name="index"/> places after a draw, from 0: SplitMix64's own sequence from it, for an array of draws (ADR-0840).</summary>
+    public static ulong Nth(ulong draw, int index) => Mix(draw + ((ulong)index * Golden));
 
     /// <summary>SplitMix64: the increment, then its finaliser.</summary>
     private static ulong Mix(ulong z)

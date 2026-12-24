@@ -389,8 +389,11 @@ export class SheetCopy {
     }
 }
 
+/** The functions that draw (ADR-0180). */
+const drawingFunctions = new Set(['RAND', 'RANDBETWEEN', 'RANDARRAY']);
+
 /** The functions whose answer can change while no cell their Formula names changes (ADR-0124). */
-const volatileFunctions = new Set(['NOW', 'OFFSET', 'INDIRECT', 'RAND', 'RANDBETWEEN']);
+const volatileFunctions = new Set(['NOW', 'OFFSET', 'INDIRECT', 'RAND', 'RANDBETWEEN', 'RANDARRAY']);
 
 /** The most passes one recalculation makes before it stops, for spills that keep moving each other (ADR-0125). */
 const mostPasses = 64;
@@ -600,7 +603,7 @@ export class Sheet {
     /** The Formula cells that call SUBTOTAL or AGGREGATE, which hiding a row computes again (ADR-0731). */
     readonly #subtotalReaders = new Set<number>();
 
-    /** The Formula cells that call `RAND` or `RANDBETWEEN`. */
+    /** The Formula cells that call `RAND`, `RANDBETWEEN` or `RANDARRAY`. */
     readonly #randomReaders = new Set<number>();
 
     /** For each table name, declared or not, read without regard to case, the Formula cells that name it. */
@@ -913,7 +916,7 @@ export class Sheet {
             if (call.function === undefined) continue;
             if (call.name === 'TODAY') this.#todayReaders.add(formulaCell.key);
             if (volatileFunctions.has(call.name)) this.#volatileFormulas.add(formulaCell.key);
-            if (call.name === 'RAND' || call.name === 'RANDBETWEEN') this.#randomReaders.add(formulaCell.key);
+            if (drawingFunctions.has(call.name)) this.#randomReaders.add(formulaCell.key);
             if (call.name === 'SUBTOTAL' || call.name === 'AGGREGATE') this.#subtotalReaders.add(formulaCell.key);
         }
     }
@@ -2231,7 +2234,7 @@ export class Sheet {
         return [...this.#subtotalReaders].map(key => new SheetCell(this, CellAddress.fromKey(key)));
     }
 
-    /** The Formula cells of this Sheet that call `RAND` or `RANDBETWEEN`. @internal */
+    /** The Formula cells of this Sheet that call `RAND`, `RANDBETWEEN` or `RANDARRAY`. @internal */
     get randomReaders(): SheetCell[] {
         return [...this.#randomReaders].map(key => new SheetCell(this, CellAddress.fromKey(key)));
     }
@@ -3527,7 +3530,7 @@ function callsToday(node: Node): boolean {
 }
 
 function callsRandom(node: Node): boolean {
-    return [...node.calls()].some(call => call.function !== undefined && (call.name === 'RAND' || call.name === 'RANDBETWEEN'));
+    return [...node.calls()].some(call => call.function !== undefined && drawingFunctions.has(call.name));
 }
 
 function sameStrings(a: readonly string[], b: readonly string[]): boolean {

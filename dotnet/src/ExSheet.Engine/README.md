@@ -286,6 +286,20 @@ them:
 | `HYPGEOM.DIST` | `sample_s, number_sample, population_s, number_pop, cumulative` |
 | `HYPGEOMDIST` | `sample_s, number_sample, population_s, number_pop` |
 | `ERF` | `lower_limit, [upper_limit]` |
+| `VSTACK` | `array1, [array2], ...` |
+| `HSTACK` | `array1, [array2], ...` |
+| `TAKE` | `array, rows, [columns]` |
+| `DROP` | `array, rows, [columns]` |
+| `CHOOSECOLS` | `array, col_num1, [col_num2], ...` |
+| `CHOOSEROWS` | `array, row_num1, [row_num2], ...` |
+| `EXPAND` | `array, rows, [columns], [pad_with]` |
+| `TOCOL` | `array, [ignore], [scan_by_column]` |
+| `TOROW` | `array, [ignore], [scan_by_column]` |
+| `WRAPROWS` | `vector, wrap_count, [pad_with]` |
+| `WRAPCOLS` | `vector, wrap_count, [pad_with]` |
+| `TRIMRANGE` | `range, [trim_rows], [trim_cols]` |
+| `RANDARRAY` | `[rows], [columns], [min], [max], [integer]` |
+| `PERCENTOF` | `data_subset, data_all` |
 
 A Formula whose result is an array of more than one Value **spills** (ADR-0125): its cell, the
 Anchor, shows the first Value, and the cells below and to the right show the rest, holding no
