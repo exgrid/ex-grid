@@ -39,6 +39,7 @@ public static class LatticeTables
         "regions" => Regions,
         "days" => PnlSpread.Table,
         "fails" => SettlementFails.Table,
+        "exposures" => SettlementFails.ExposureTable,
         _ => null,
     };
 
@@ -263,6 +264,20 @@ public static class LatticeTables
               "cumulative": "Cumulative share" }
           ],
           "referenceLines": [ { "name": "Vital few", "at": 0.8, "axis": "right" } ]
+        }
+        """;
+
+    /// <summary>The largest exposures by product, from a table with no row where a counterparty has no such trade, which the spec says is a zero.</summary>
+    public const string NoRowSpec = """
+        {
+          "version": 1,
+          "title": "Largest exposures by product, USD millions",
+          "axis": { "values": "labels", "down": true, "order": { "most": 8 } },
+          "series": [
+            { "id": "exposure", "name": "Exposure", "kind": "amount", "data": "exposures", "x": "counterparty", "y": "usdm",
+              "split": "product", "stack": "Exposure", "noRow": "zero", "format": "#,##0.0" }
+          ],
+          "stackLabels": { "at": ["all"] }
         }
         """;
 

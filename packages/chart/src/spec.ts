@@ -128,7 +128,7 @@ const binKeys = ['width', 'count'];
 const orderKeys = ['by', 'first', 'most'];
 const seriesKeys = [
     'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'mergeTo', 'label', 'panel', 'stack', 'share', 'total', 'sum', 'axis', 'fromZero', 'step', 'colour',
-    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels', 'cumulative',
+    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels', 'cumulative', 'noRow',
 ];
 const forecastKeys = ['column', 'values', 'meaning'];
 const pointLabelKeys = ['at', 'text'];
@@ -151,6 +151,8 @@ const kinds: ReadonlyMap<string, SeriesKind> = new Map([
     ['observation', 'observation'], ['priceRange', 'priceRange'],
 ]);
 const axisValueChoices: ReadonlyMap<string, AxisValues> = new Map([['dates', 'dates'], ['numbers', 'numbers'], ['labels', 'labels']]);
+// What a series may say having no row means (ADR-0905); a value that is missing has a row, and stays missing.
+const noRowChoices: ReadonlyMap<string, 'zero'> = new Map([['zero', 'zero']]);
 const firstChoices: ReadonlyMap<string, 'largest' | 'smallest'> = new Map([['largest', 'largest'], ['smallest', 'smallest']]);
 const roundChoices: ReadonlyMap<string, RoundShape> = new Map([['pie', 'pie'], ['donut', 'donut']]);
 const axisScaleChoices: ReadonlyMap<string, AxisScale> = new Map([['proportional', 'proportional'], ['categories', 'categories'], ['logarithmic', 'logarithmic']]);
@@ -285,6 +287,7 @@ function askedOf(root: JsonValue): { readonly values: AxisValues; readonly serie
             if (!sourcedSeriesKeys.includes(name) && seriesKeys.includes(name)) {
                 throw refuse(`${path}.${name}`, name === 'stack'
                     ? `${path}.stack adds up the values its series hold at one position, and a Chart Source keeps other rows of each in a pixel.`
+                    : name === 'noRow' ? `${path}.noRow says what a row that is not there means, and a Chart Source leaves out rows that are.`
                     : `${path}.${name} is one value a point, and a point read from a Chart Source stands for every row of its pixel; a series read from one draws its line from x and y.`);
             }
         }
@@ -365,6 +368,10 @@ interface SeriesRead {
     readonly counted: readonly (ChartValue | null)[] | undefined;
     // What the line that says how much of the whole is reached is called, where an amount asks for one (ADR-0904).
     readonly cumulative: string | undefined;
+    // What the series says having no row means (ADR-0905).
+    readonly noRow: 'zero' | undefined;
+    // The Data Handle its rows are of.
+    readonly handle: string;
 }
 
 // The order an axis of labels asks for (ADR-0904): by which series, which value first, and how many names are kept.
@@ -444,7 +451,7 @@ class Reader {
         const rule = binsOfAxis(axisElement, values, scale, seriesArray);
         const order = orderOfAxis(axisElement, values, seriesArray);
         this.#gather(seriesArray);
-        const read = this.#ordered(seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values, round, rule)), order);
+        const read = this.#ordered(this.#filled(seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values, round, rule))), order);
         const { binWidth, placed: counted } = this.#counted(this.#summed(placedSeries(read)), rule);
         // Every name's value, as a mean and a line of the shares reached are of, and then the names that are kept (ADR-0904).
         const whole = this.#reached(counted, read);
@@ -975,6 +982,45 @@ class Reader {
         return !this.#gathered || series.kind === 'observation' || series.kind === 'amount' ? { series, split } : along(series, split, positions);
     }
 
+    // Every series, and one that says having no row means zero with a 0 at each position its stack or its split stands at and it does not (ADR-0905).
+    #filled(read: readonly SeriesRead[]): readonly SeriesRead[] {
+        return read.map((own): SeriesRead => {
+            if (own.noRow === undefined) {
+                return own;
+            }
+            const { series, split } = own;
+            const beside = series.stack === undefined ? [own] : read.filter(r => r.series.stack === series.stack && r.series.panel === series.panel);
+            const all = [...new Set(beside.flatMap(r => r.positions))];
+            const positions = [...own.positions];
+            const expected = own.expected === undefined ? undefined : [...own.expected];
+            // A 0 among rows of a forecast is one of it: it is marked as the first row at its position is.
+            const markAt = new Map(own.positions.map((x, r) => [x, expected?.[r]] as const).toReversed());
+            const withZeros = (rows: readonly number[]): readonly number[] => {
+                const stood = new Set(rows.map(r => elementAt(positions, r)));
+                return [...rows, ...all.filter(x => !stood.has(x)).map(x => {
+                    expected?.push(markAt.get(x));
+                    return positions.push(x) - 1;
+                })];
+            };
+            const parts = split === undefined ? undefined : split.map(({ value, rows }) => ({ value, rows: withZeros(rows) }));
+            if (parts === undefined) {
+                withZeros(own.positions.map((_, r) => r));
+            }
+            const added = positions.slice(own.positions.length);
+            if (added.length === 0) {
+                return own;
+            }
+            this.#remarks.add(`${series.name}: ${grouped(added.length)} of ${grouped(positions.length)} values ${added.length === 1 ? 'has no row' : 'have no row'} in "${own.handle}" and ${
+                added.length === 1 ? 'is' : 'are'} read as 0, as the Chart Spec says.`);
+            const filled: ChartSeriesOptions = {
+                ...series,
+                points: [...(series.points === undefined ? [] : series.points), ...added.map(x => ({ x, y: 0 }))],
+                ...(expected === undefined ? {} : { forecasts: forecastParts(positions, positions.keys(), expected) }),
+            };
+            return { ...own, ...along(filled, parts, positions), positions, expected };
+        });
+    }
+
     // Every series with its names in the order of the value the axis asks for, and the labels in it (ADR-0904). A name `most` leaves out stands after those it keeps.
     #ordered(read: readonly SeriesRead[], order: AxisOrder | undefined): readonly SeriesRead[] {
         if (order === undefined) {
@@ -985,7 +1031,7 @@ class Reader {
         const ranked = rankOrder(values, order.first);
         const most = order.most === undefined ? ranked.length : Math.min(order.most, ranked.length);
         if (most < ranked.length) {
-            this.#remarks.add(rankingNote(values, ranked, order.first, most, by.series.name, by.series.kind === 'amount'));
+            this.#remarks.add(rankingNote(values, ranked, order.first, most, by.series.name, by.series.kind === 'amount', by.split !== undefined));
         }
         const places = values.map(() => 0);
         ranked.forEach((at, place) => {
@@ -1258,6 +1304,10 @@ class Reader {
         if (cumulative !== undefined) {
             checkCumulative(cumulative, `${path}.cumulative`, kind, kindText, share === true);
         }
+        const noRow = jsonMember(s, 'noRow') === undefined ? undefined : choice(s, 'noRow', path, noRowChoices, 'what having no row means');
+        if (noRow !== undefined) {
+            checkNoRow(`${path}.noRow`, kind, kindText, stack !== undefined || split !== undefined, interval !== undefined);
+        }
         const axis = jsonMember(s, 'axis') === undefined ? 'left' : choice(s, 'axis', path, sideChoices, 'the vertical axis it reads on');
         const fromZero = optionalBool(s, 'fromZero', path);
         const formatCode = optionalString(s, 'format', path);
@@ -1311,7 +1361,7 @@ class Reader {
             ...(expected === undefined ? {} : { forecasts: forecastParts(positions, positions.keys(), expected) }),
             ...(pointLabels === undefined ? {} : { pointLabels }),
         };
-        return { ...this.#along(series, split, positions), line, marker, colourAs, sum, positions, expected, counted, cumulative };
+        return { ...this.#along(series, split, positions), line, marker, colourAs, sum, positions, expected, counted, cumulative, noRow, handle };
     }
 
     // What each row's value is where it is a forecast (ADR-0812), and `undefined` where it was measured. A value no row
@@ -1418,6 +1468,7 @@ const countRefuses: readonly (readonly [key: string, why: string])[] = [
     ['y', 'is left out where axis.bins divides x: the amount is how many of its rows each bin holds'],
     ['label', 'names one row, and a bar over a bin stands for every row in it'],
     ['key', 'names one row, and a bar over a bin stands for every row in it'],
+    ['noRow', 'is left out where axis.bins divides x: a bin that holds no row is 0 as it is'],
     ['forecast', 'marks single rows, and a bar over a bin stands for every row in it: name the column in split, and each of its values is counted apart'],
 ];
 
@@ -1529,6 +1580,19 @@ function partsOf(parts: readonly (readonly ChartPoint[])[]): readonly ChartPoint
     const stood = parts.map(points => new Set(points.map(p => p.x)));
     const all = new Set(stood.flatMap(xs => [...xs]));
     return [...parts.flat(), ...stood.flatMap(xs => [...all].filter(x => !xs.has(x)).map(x => ({ x, y: null })))];
+}
+
+// What having no row may be said to mean something of (ADR-0905).
+function checkNoRow(path: string, kind: SeriesKind, kindText: string, apart: boolean, interval: boolean): void {
+    if (kind !== 'amount' && kind !== 'level') {
+        throw refuse(path, `${path} belongs to an amount or a level, of which there may be none: a value of kind "${kindText}" with no row is not known, and not 0.`);
+    }
+    if (!apart) {
+        throw refuse(path, `${path} is said of a part, which has no row where another has one: name the column that tells the parts apart in split, or the stack the series is part of.`);
+    }
+    if (interval) {
+        throw refuse(path, `${path} is not said beside interval: no bounds stand around a value that has no row.`);
+    }
 }
 
 // What the line of the shares reached is said of (ADR-0904).
