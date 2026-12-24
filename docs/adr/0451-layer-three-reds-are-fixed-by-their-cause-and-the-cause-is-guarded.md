@@ -375,6 +375,24 @@ unless `DetailedErrors` is on, so the browser cannot tell a stopped Board's refu
 dropping both is the first rule broken. ExGrid's and ExSheet's questions to .NET follow a user's gesture (a copy, a
 find, a filter's values, a file opened), never their attach, and ExChart asks none, so they were left as they are.
 
+## The nights of 2026-12-15 to 2026-12-23
+
+KB-28 (`popovers.spec.mjs`) failed in the widened run of every night the Hunt finished, on the React host, in both
+browsers, while the plain Hunt and every pull request stayed green. The Focus's cell was gone (`aria-activedescendant`
+null) after `Alt+↓` on `/wide`, a grid with no column menu. One cause, a defect of the product, in 0.6.0 too:
+
+1. **Where the column menu is hidden, `Alt+↓` was left to the browser, which scrolls a page of rows by it.** The grid
+   took the key only where it had a menu to open, so "does nothing on a column with no menu"
+   ([ADR-0039](./0039-a-popover-takes-the-keyboard-and-may-hold-popups-of-its-own.md)) held of the grid and not of the
+   screen: `/wide` moved 525 px at each press, ExSheet's `/sheet` 343 px, and ExPivot's `/pivot`, whose report had
+   nowhere to go, let the page move 251 px (Chrome 159, a smooth scroll of about half a second). The Focus's row went
+   out of the Window and its cell with it. The test read the Focus right after the press, before the scroll had
+   moved it out; a quarter of the CPU, with a trace recorded, read it later.
+
+   The key is now the grid's on every grid, as the key table already says it is (a Consumer cannot declare it), and
+   opens a menu only where there is one. Layer 1 holds it (`grid-column-menu.test.ts`), and KB-28 now asks whether the
+   browser was left the key, which is decided at the press and not by how far a scroll has come.
+
 ## Still open
 
 - **Cause 4**, the edit opened on a row its predecessor's write replaced, did not reproduce in 25 local runs
