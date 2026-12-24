@@ -132,13 +132,14 @@ export class SheetPlaces {
 
     /**
      * The grid rectangle that shows `range`: from its first shown row and column to its last, or `undefined` where every
-     * row or every column of it is hidden.
+     * row or every column of it is hidden. A whole row or column runs over Excel's size, and is shown as far as the Sheet
+     * Size's own edge (ADR-0460).
      */
     selection(range: CellRange): SelectionRange | undefined {
         const top = this.#rows.shownIndexOf(range.first.row);
-        const bottom = this.#rows.shownIndexOf(range.last.row + 1) - 1;
+        const bottom = Math.min(this.#rows.shownIndexOf(range.last.row + 1), this.rowCount) - 1;
         const left = this.#columns.shownIndexOf(range.first.column);
-        const right = this.#columns.shownIndexOf(range.last.column + 1) - 1;
+        const right = Math.min(this.#columns.shownIndexOf(range.last.column + 1), this.columnCount) - 1;
         if (bottom < top || right < left) return undefined;
         return { topRow: top, leftColumn: left, rowCount: bottom - top + 1, columnCount: right - left + 1 };
     }
