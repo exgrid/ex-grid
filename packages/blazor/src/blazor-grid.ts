@@ -15,6 +15,7 @@ import {
     awaitPointingScope, bridgeTemporal, crossingCalls, describeAnswer, HeldMessages, isGridRazorSlotName, keyOf, ScriptFunctionError, scriptFunctionName, ScriptModules,
     slotHostOptionsOf, takeMount, WireMetrics, type DotNetCalls, type WireHeld, type GridRazorSlotName, type LoadedScriptFunction, type WireCellMetrics, type WirePresentationDefaults, type WireScript,
 } from '@ex-grid/blazor-shared';
+import { ticksOfTemporal } from '@ex-grid/data';
 import { ConsumerClaims } from './consumer-claims';
 import { InputNumbers, LostCall } from './input-numbers';
 import { DotNetSource, type DotNetHandle, type SummarizeOf, type WireSourceTraits, type WireState } from './dotnet-source';
@@ -1059,6 +1060,9 @@ function readOf(read: unknown): object {
     if (read === undefined) return {};
     if (typeof read === 'number' || typeof read === 'bigint') return { read: { number: String(read) } };
     if (read === null || typeof read === 'boolean' || typeof read === 'string') return { read: { value: read } };
+    // A day, or a date and time, by its ticks, as a filter's operand crosses.
+    const ticks = typeof read === 'object' ? ticksOfTemporal(read) : undefined;
+    if (ticks !== undefined) return { read: { ticks: String(ticks), dateOnly: Object.prototype.toString.call(read) === '[object Temporal.PlainDate]' } };
     throw new TypeError(`Internal: an entry was read as a ${typeof read}, which nothing here carries to .NET.`);
 }
 

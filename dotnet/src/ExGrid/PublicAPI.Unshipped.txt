@@ -226,12 +226,16 @@ ExGrid.ShapedColumn.Aggregation.init -> void
 ExGrid.ShapedColumn.Computed.get -> ExGrid.Data.ComputedColumn?
 ExGrid.ShapedColumn.Computed.init -> void
 const ExGrid.Chrome.ColumnEditorLabelIds.AboveMax = "column-editor-above-max" -> string!
+const ExGrid.Chrome.ColumnEditorLabelIds.AfterMax = "column-editor-after-max" -> string!
+const ExGrid.Chrome.ColumnEditorLabelIds.BeforeMin = "column-editor-before-min" -> string!
 const ExGrid.Chrome.ColumnEditorLabelIds.BelowMin = "column-editor-below-min" -> string!
 const ExGrid.Chrome.ColumnEditorLabelIds.CountPlaceholder = "{count}" -> string!
 const ExGrid.Chrome.ColumnEditorLabelIds.MaxPlaceholder = "{max}" -> string!
 const ExGrid.Chrome.ColumnEditorLabelIds.MinPlaceholder = "{min}" -> string!
 const ExGrid.Chrome.ColumnEditorLabelIds.MoreChoices = "column-editor-more-choices" -> string!
+const ExGrid.Chrome.ColumnEditorLabelIds.NextMonth = "column-editor-next-month" -> string!
 const ExGrid.Chrome.ColumnEditorLabelIds.NotAChoice = "column-editor-not-a-choice" -> string!
+const ExGrid.Chrome.ColumnEditorLabelIds.PreviousMonth = "column-editor-previous-month" -> string!
 const ExGrid.Chrome.ColumnEditorLabelIds.ShownPlaceholder = "{shown}" -> string!
 const ExGrid.Chrome.ColumnEditorLabelIds.TextPlaceholder = "{text}" -> string!
 ExGrid.Cells.GridEditIntent<TRow>.IsRead.get -> bool
@@ -336,6 +340,7 @@ static ExGrid.ComputedColumns.With<TRow>(System.Collections.Generic.IReadOnlyLis
 static ExGrid.ColumnEditor<TRow>.Checkbox.get -> ExGrid.ColumnEditor<TRow>!
 static ExGrid.ColumnEditor<TRow>.Choice(System.Collections.Generic.IReadOnlyList<string!>! choices, bool allowOther = false) -> ExGrid.ColumnEditor<TRow>!
 static ExGrid.ColumnEditor<TRow>.Choice(System.Func<TRow, System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>!>>! choices, bool allowOther = false) -> ExGrid.ColumnEditor<TRow>!
+static ExGrid.ColumnEditor<TRow>.Date(System.DateOnly? min = null, System.DateOnly? max = null) -> ExGrid.ColumnEditor<TRow>!
 static ExGrid.ColumnEditor<TRow>.Number(decimal? min = null, decimal? max = null, decimal? step = null) -> ExGrid.ColumnEditor<TRow>!
 static ExGrid.GridViewStateJson.Read<TRow>(string! json, System.Collections.Generic.IEnumerable<ExGrid.GridColumn<TRow>!>! columns) -> ExGrid.GridViewState!
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.Rows.RowToggled<TRow!>!>

@@ -30,6 +30,7 @@ const visuallyHidden = 'the live region\'s visually-hidden clip, present to assi
 const scrollbar = 'the grid\'s own scrollbar, which the browser lays out and reports as the Scrollbar Gutter (ADR-0013/0021/0029)';
 const touchFrame = 'the editing dialog a touch opens, a frame placed in the visual viewport outside the row flow, whose box no arithmetic reads; its targets are 44px for touch and its field at least 16px so that iOS does not zoom (ADR-0700 section 9)';
 const groupPanel = 'a chip in the Group Panel, whose band has the header row\'s height and whose chips no arithmetic reads (ADR-0862)';
+const calendar = 'painted inside a day of the calendar under a date\'s editor, whose box is the row height\'s token and which no arithmetic reads (ADR-0851)';
 const referenceInset = 'a Reference outline\'s painted inset inside a box the grid places (ADR-0058)';
 
 /** The Visual Tokens whose default is a length, as `token literal`, with the reason it is appearance and not geometry. */
@@ -193,6 +194,10 @@ const bareLengths = new Map<string, string>([
     ['.ex-completion-framed .ex-completion-item | line-height | 44px', touchFrame],
     ['.ex-completion-framed .ex-completion-item | font-size | 16px', touchFrame],
     ['.ex-completion-framed .ex-completion-item | font-size | 1em', touchFrame],
+    ['.ex-completion.ex-completion-framed.ex-calendar | --ex-calendar-day | 44px', touchFrame],
+    ['.ex-calendar-name | font-size | 0.8em', calendar],
+    ['.ex-calendar-day[aria-current="date"] | outline | 1px', calendar],
+    ['.ex-calendar-day[aria-current="date"] | outline-offset | -3px', calendar],
     ['.ex-edit-dialog-actions | gap | 8px', touchFrame],
     ['.ex-edit-dialog-button | min-height | 44px', touchFrame],
     ['.ex-edit-dialog-button | min-width | 88px', touchFrame],

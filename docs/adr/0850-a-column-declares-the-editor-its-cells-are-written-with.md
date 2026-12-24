@@ -2,7 +2,7 @@
 
 *Decided on 2026-12-24, in the project thread "Strengthen ExGrid's editors and search": the user asked for item 27
 of the gap analysis (an editor that fits the column: choices, a date, a checkbox, a number). What follows
-is how ExGrid gives three of the four; the date's calendar is an ADR of its own.*
+is how ExGrid gives three of the four; the date's calendar is ADR-0851.*
 
 ## Context
 

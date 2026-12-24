@@ -77,6 +77,12 @@ public static class BuiltInCommandLabels
             ColumnEditorLabelIds.TextPlaceholder + " is below the smallest number allowed, " + ColumnEditorLabelIds.MinPlaceholder + ".",
         ColumnEditorLabelIds.AboveMax =>
             ColumnEditorLabelIds.TextPlaceholder + " is above the largest number allowed, " + ColumnEditorLabelIds.MaxPlaceholder + ".",
+        ColumnEditorLabelIds.BeforeMin =>
+            ColumnEditorLabelIds.TextPlaceholder + " is before the first day allowed, " + ColumnEditorLabelIds.MinPlaceholder + ".",
+        ColumnEditorLabelIds.AfterMax =>
+            ColumnEditorLabelIds.TextPlaceholder + " is after the last day allowed, " + ColumnEditorLabelIds.MaxPlaceholder + ".",
+        ColumnEditorLabelIds.PreviousMonth => "Previous month",
+        ColumnEditorLabelIds.NextMonth => "Next month",
         ColumnEditorLabelIds.MoreChoices =>
             ColumnEditorLabelIds.ShownPlaceholder + " of " + ColumnEditorLabelIds.CountPlaceholder + " choices. Type to narrow the list.",
         GridLabelIds.CellEditor => GridLabelIds.ColumnPlaceholder + ", row " + GridLabelIds.RowPlaceholder,

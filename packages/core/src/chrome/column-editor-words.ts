@@ -9,6 +9,14 @@ export const columnEditorLabelIds = Object.freeze({
     belowMin: 'column-editor-below-min',
     /** A number above the largest allowed: `{text}` typed, `{max}` the bound. */
     aboveMax: 'column-editor-above-max',
+    /** A date before the first day allowed: `{text}` typed, `{min}` the bound. */
+    beforeMin: 'column-editor-before-min',
+    /** A date after the last day allowed: `{text}` typed, `{max}` the bound. */
+    afterMax: 'column-editor-after-max',
+    /** The calendar's button to the month before the one shown. */
+    previousMonth: 'column-editor-previous-month',
+    /** The calendar's button to the month after the one shown. */
+    nextMonth: 'column-editor-next-month',
     /** The line under a list of choices that shows only the first of them: `{shown}` of `{count}`. */
     moreChoices: 'column-editor-more-choices',
 } as const);
@@ -18,5 +26,9 @@ export const columnEditorWords: ReadonlyMap<string, string> = new Map([
     [columnEditorLabelIds.notAChoice, '“{text}” is not one of the choices.'],
     [columnEditorLabelIds.belowMin, '{text} is below the smallest number allowed, {min}.'],
     [columnEditorLabelIds.aboveMax, '{text} is above the largest number allowed, {max}.'],
+    [columnEditorLabelIds.beforeMin, '{text} is before the first day allowed, {min}.'],
+    [columnEditorLabelIds.afterMax, '{text} is after the last day allowed, {max}.'],
+    [columnEditorLabelIds.previousMonth, 'Previous month'],
+    [columnEditorLabelIds.nextMonth, 'Next month'],
     [columnEditorLabelIds.moreChoices, '{shown} of {count} choices. Type to narrow the list.'],
 ]);

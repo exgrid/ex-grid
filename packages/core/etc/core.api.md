@@ -269,13 +269,17 @@ export interface ChoiceEditor<Row> {
 }
 
 // @public
-export type ColumnEditor<Row> = ChoiceEditor<Row> | NumberEditor | CheckboxEditor;
+export type ColumnEditor<Row> = ChoiceEditor<Row> | NumberEditor | DateEditor | CheckboxEditor;
 
 // @public
 export const columnEditorLabelIds: Readonly<{
     readonly notAChoice: 'column-editor-not-a-choice';
     readonly belowMin: 'column-editor-below-min';
     readonly aboveMax: 'column-editor-above-max';
+    readonly beforeMin: 'column-editor-before-min';
+    readonly afterMax: 'column-editor-after-max';
+    readonly previousMonth: 'column-editor-previous-month';
+    readonly nextMonth: 'column-editor-next-month';
     readonly moreChoices: 'column-editor-more-choices';
 }>;
 
@@ -443,6 +447,13 @@ export interface CopyValues {
 
 // @public
 export function createGrid<Row>(element: HTMLElement, options: GridOptions<Row>): GridHandle<Row>;
+
+// @public
+export interface DateEditor {
+    readonly kind: 'date';
+    readonly max?: string;
+    readonly min?: string;
+}
 
 // @public
 export type DateType = 'dateTime' | 'dateOnly' | 'dateTimeOffset';

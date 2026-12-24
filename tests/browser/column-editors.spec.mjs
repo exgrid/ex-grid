@@ -22,6 +22,7 @@ const SIDE = 1;
 const VENUE = 2;
 const QUANTITY = 3;
 const LIVE = 4;
+const SETTLES = 5;
 
 /** A choice pressed, a row's own choices typed into, a number refused and then written, all with real input. */
 async function writeThroughTheEditors(page) {
@@ -80,6 +81,38 @@ async function tickTheBoxes(page) {
     await expect(box(2)).toHaveAttribute('aria-checked', 'false');
     await expect(grid(page).locator('input.ex-editor')).toHaveCount(0);
 }
+
+/** A day pressed in the calendar, and one chosen by key, from the day the cell holds. */
+async function chooseDays(page) {
+    const calendar = grid(page).locator('.ex-calendar');
+    await clickCell(page, 0, SETTLES);
+    await page.keyboard.press('F2');
+    await expect(calendar.locator('[aria-selected=true]')).toHaveAttribute('data-ex-day', '2026-12-24');
+    const [under, box] = [await cell(page, 0, SETTLES).boundingBox(), await calendar.boundingBox()];
+    expect(Math.abs(box.y - (under.y + under.height)), 'the calendar stands under its cell').toBeLessThan(3);
+    // Every week is within the box's own height, which the grid's is enough for here: none is scrolled out of sight.
+    expect(await calendar.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0);
+    await calendar.locator('[data-ex-turn="1"]').click();
+    await calendar.locator('[data-ex-day="2027-01-15"]').click();
+    await expect(edited(page)).toHaveText('Edited: 1 Settles day 2027-01-15');
+    await expect(cell(page, 0, SETTLES)).toHaveText('2027-01-15');
+    await expect(calendar).toHaveCount(0);
+
+    await page.keyboard.press('F2');
+    await page.keyboard.press('Alt+ArrowDown');
+    for (const key of ['ArrowRight', 'ArrowDown', 'PageUp', 'Enter']) await page.keyboard.press(key);
+    await expect(edited(page)).toHaveText('Edited: 1 Settles day 2026-12-23');
+}
+
+test('ED-71, ED-73: a day is pressed in the calendar under the cell, and chosen by key, and arrives as a day (ADR-0851) @behaviour', async ({ page }) => {
+    await open(page);
+    await chooseDays(page);
+});
+
+test('ED-71, ED-75: a day chosen in the browser arrives in .NET as the DateOnly it is (ADR-0851) @blazor', async ({ page }) => {
+    await open(page);
+    await chooseDays(page);
+});
 
 test('ED-60, ED-64, ED-65, ED-67, ED-69: a list, a row\'s own list, a number and a checkbox are written with real input, and hand over values (ADR-0850) @behaviour', async ({ page }) => {
     await open(page);

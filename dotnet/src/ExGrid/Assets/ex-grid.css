@@ -1825,6 +1825,22 @@
    scrolled past a few of them, so the dialog's buttons stay in reach over a software keyboard. */
 .ex-completion.ex-completion-framed { position: static; flex: 0 1 auto; min-height: 44px; max-height: 176px; }
 .ex-completion-framed .ex-completion-item { line-height: 44px; font-size: max(16px, 1em); flex: none; }
+/* The calendar under a date's editor (ADR-0851), in the list's box. A day is a row's height either way, a finger's in the
+   editing dialog, so the box adds no length of its own. The day chosen wears a mark's colours; today a rule about it. */
+.ex-calendar { --ex-calendar-day: var(--ex-row-height); user-select: none; cursor: default; }
+.ex-completion.ex-completion-framed.ex-calendar { --ex-calendar-day: 44px; max-height: none; align-self: center; }
+.ex-calendar-head { display: flex; align-items: center; flex: none; }
+.ex-calendar-title { flex: 1; text-align: center; font-weight: 600; }
+.ex-calendar-turn { width: var(--ex-calendar-day); height: var(--ex-calendar-day); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.ex-calendar-week { display: grid; grid-template-columns: repeat(7, var(--ex-calendar-day)); justify-content: center; }
+.ex-calendar-name, .ex-calendar-day { height: var(--ex-calendar-day); line-height: var(--ex-calendar-day); text-align: center; white-space: nowrap; }
+.ex-calendar-name { font-size: 0.8em; overflow: hidden; }
+.ex-calendar-day { cursor: pointer; }
+.ex-calendar-other, .ex-calendar-day[aria-disabled="true"] { opacity: 0.45; }
+.ex-calendar-day[aria-disabled="true"] { cursor: default; text-decoration: line-through; }
+.ex-calendar-day[aria-current="date"] { outline: 1px solid currentColor; outline-offset: -3px; }
+.ex-calendar-day[data-ex-day]:not([aria-disabled="true"]):hover, .ex-calendar-turn:hover { background: var(--ex-selection-fill, rgba(60, 120, 216, 0.18)); }
+.ex-calendar-day[aria-selected="true"] { opacity: 1; background: var(--ex-mark-checked-background, Highlight); color: var(--ex-mark-checked-color, HighlightText); }
 .ex-completion-list { display: flex; flex-direction: column; }
 .ex-completion-item {
     padding: 0 var(--ex-cell-padding-x, 8px);

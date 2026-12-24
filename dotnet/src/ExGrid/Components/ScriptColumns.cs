@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using ExGrid.Columns;
 
@@ -128,6 +129,10 @@ internal static class ScriptColumns
             json.WriteNumber("max", max);
         if (editor.Step is { } step)
             json.WriteNumber("step", step);
+        if (editor.FirstDay is { } first)
+            json.WriteString("min", first.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        if (editor.LastDay is { } last)
+            json.WriteString("max", last.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         json.WriteEndObject();
     }
 

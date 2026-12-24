@@ -110,6 +110,13 @@ internal static class ScriptJson
             value = held;
             return true;
         }
+        // A date crosses by its ticks, as a filter's operand does (ADR-0207), so no text of one is read here (ADR-0560).
+        if (Present(read, "ticks", out var ticks))
+        {
+            var at = new DateTime(long.Parse(ticks.GetString()!, NumberStyles.None, CultureInfo.InvariantCulture));
+            value = read.GetProperty("dateOnly").GetBoolean() ? DateOnly.FromDateTime(at) : at;
+            return true;
+        }
         var other = read.GetProperty("value");
         value = other.ValueKind switch
         {

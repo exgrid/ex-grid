@@ -28,7 +28,7 @@ export type {
 } from './dom/pointed-at';
 export type { BorderStyle, CellAppearance, CellBorder, CellTextMeasure, EdgeBorderOf } from './cells/cell-appearance';
 export type { CellBar, CellBarAxis, CellIcon, CellIconPath, CellMark } from './cells/cell-drawing';
-export type { CheckboxEditor, ChoiceEditor, ColumnEditor, NumberEditor } from './dom/column-editor';
+export type { CheckboxEditor, ChoiceEditor, ColumnEditor, DateEditor, NumberEditor } from './dom/column-editor';
 export { columnEditorLabelIds } from './chrome/column-editor-words';
 export type { ActionRefusalReason, FindRefusalReason, GridRefusal, PlacementRefusalReason } from './dom/grid-refusal';
 export type { GridColumnWidthChange } from './dom/column-gestures';

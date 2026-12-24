@@ -3,7 +3,8 @@
 // paints and decides is the core's, tested there; here, that .NET's values arrive as the values it held, that a
 // row sent again unchanged is the same row (ADR-0003), that a row the browser let go is let go in .NET only once
 // .NET has not sent it again, and that what the grid tells its source and its Consumer reaches .NET in order.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { Temporal } from 'temporal-polyfill';
 import { GridPointedAt } from '@ex-grid/core';
 import { attach, latestOnly, loadScripts, type BlazorGrid, type WireAttach, type WireOptions } from '../src/blazor-grid';
 import { ScriptFunctionError, type LoadedScriptFunction, type WireScript } from '../src/script-functions';
@@ -925,6 +926,23 @@ describe('answers .NET gives later (ADR-0380 section 5)', () => {
         await turns();
         expect(dotnet.heard('edit')).toMatchObject([{ column: 'Notional', value: '1,300.25', read: { number: '1300.25' } }]);
     });
+
+    it.each([['dateOnly', '2026-01-01', { ticks: '639028224000000000', dateOnly: true }], ['dateTime', '2026-01-01', { ticks: '639028224000000000', dateOnly: false }]] as const)(
+        'ED-75: a %s read crosses by its ticks, never as its text', async (dateType, typed, read) => {
+            vi.stubGlobal('Temporal', Temporal);
+            onTestFinished(() => { vi.unstubAllGlobals(); });
+            const dotnet = new FakeDotNet();
+            const { root } = mount({
+                options: options({ columns: [book, { ...notional, type: 'date', dateType, format: null, editable: true, editor: { kind: 'date' } }], rowHeight: 24, hears: ['edit'] }),
+                state: state(1, [{ i: 1, c: ['Rates', null] }]),
+            }, dotnet);
+            await turns();
+            press(root, 130, 5);
+            type(typed);
+            key('Enter');
+            await turns();
+            expect(dotnet.heard('edit')).toMatchObject([{ column: 'Notional', value: typed, read }]);
+        });
 
     it('ED-35: an edit .NET refuses holds the editor with the Consumer\'s sentence, and one it takes ends the edit', async () => {
         const dotnet = new FakeDotNet();

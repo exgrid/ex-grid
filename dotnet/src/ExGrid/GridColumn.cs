@@ -294,7 +294,7 @@ public sealed record GridColumn<TRow>
     }
 
     /// <summary>
-    /// How this column's cells are written (ADR-0850): a list of choices, a number, or a checkbox; any text unless set. Set
+    /// How this column's cells are written (ADR-0850): a list of choices, a number, a date, or a checkbox; any text unless set. Set
     /// on a column declared <see cref="Editable"/>. A commit is then read and judged by it in the browser before
     /// <see cref="Validate"/> or <see cref="ValidateAsync"/> is asked, and the Edit Intent carries the value it reads as
     /// (<see cref="Cells.GridEditIntent{TRow}.Read"/>).
@@ -310,6 +310,8 @@ public sealed record GridColumn<TRow>
                 throw new ArgumentException($"Column '{Name}' is not Editable: no cell of it takes a write, so it has no editor to declare (ADR-0850).", nameof(Editor));
             if (value is not null && !value.Writes(Type))
                 throw new ArgumentException($"Column '{Name}' is a {Type} column, which a {value.Kind} editor does not write (ADR-0850).", nameof(Editor));
+            if (value is { Kind: ColumnEditorKind.Date } && DateType == DateType.DateTimeOffset)
+                throw new ArgumentException($"Column '{Name}' holds instants, whose day depends on the zone it is read in: a Date editor writes days, or dates and times (ADR-0851).", nameof(Editor));
             field = value;
         }
     }

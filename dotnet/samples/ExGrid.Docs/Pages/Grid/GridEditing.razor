@@ -103,6 +103,34 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Dates">
+        <p>
+            <strong><code>ColumnEditor&lt;TRow&gt;.Date(min, max)</code></strong>
+            (<code>{ kind: 'date', min, max }</code> in ExGrid for React, the two days written <code>yyyy-MM-dd</code>) puts
+            a calendar under a date as its edit opens. A press on a day writes it. Typing goes on working, in ISO's
+            form or in the order the grid's culture writes a date, and the calendar follows what is typed.
+        </p>
+        <p>
+            From the keyboard, <kbd>Alt</kbd>+<kbd>↓</kbd> starts choosing: the arrows move by a day and a
+            week, <kbd>Home</kbd> and <kbd>End</kbd> to the ends of the week, <kbd>Page Up</kbd> and <kbd>Page Down</kbd> by a
+            month and with <kbd>Shift</kbd> by a year. The editor shows the day as you go,
+            and <kbd>Enter</kbd> or <kbd>Tab</kbd> writes it. <kbd>Escape</kbd> puts back what was typed and closes the calendar, and a
+            second one leaves the edit. An empty cell starts from today, by the browser's clock.
+        </p>
+        <p>
+            The week starts on the day the culture starts it on, and the names are the culture's. Days
+            outside <code>min</code> and <code>max</code> are struck out, and one typed is refused with the reason. For a
+            date and time, the time is kept as another day is chosen. <code>Read</code> is then
+            a <code>DateOnly</code> or a <code>DateTime</code>, by the column's <code>DateType</code>; in React
+            a <code>Temporal.PlainDate</code> or a <code>Temporal.PlainDateTime</code>. A column of instants
+            (<code>DateTimeOffset</code>) takes no date editor, because its day depends on the zone it is read in.
+        </p>
+        <DocsExample Title="Trade and settlement dates" Builtin="typeof(DateEditors)" Mud="typeof(DateEditorsMud)">
+            Double-click a trade's date and press another day. Settlements take only the days from 15 December to 15
+            January. Choose another day for a booking and its time stays.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Validation">
         <p>
             A column's <code>validate</code> delegate judges each commit and answers an <code>EditVerdict</code>:

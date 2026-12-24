@@ -31,6 +31,18 @@ public static class ColumnEditorLabelIds
     /// <summary>The refusal of a number above the largest allowed.</summary>
     public const string AboveMax = "column-editor-above-max";
 
+    /// <summary>The refusal of a date before the first day allowed, which <see cref="MinPlaceholder"/> holds.</summary>
+    public const string BeforeMin = "column-editor-before-min";
+
+    /// <summary>The refusal of a date after the last day allowed, which <see cref="MaxPlaceholder"/> holds.</summary>
+    public const string AfterMax = "column-editor-after-max";
+
+    /// <summary>The calendar's button to the month before the one shown.</summary>
+    public const string PreviousMonth = "column-editor-previous-month";
+
+    /// <summary>The calendar's button to the month after the one shown.</summary>
+    public const string NextMonth = "column-editor-next-month";
+
     /// <summary>The line under a list of choices too long to show whole.</summary>
     public const string MoreChoices = "column-editor-more-choices";
 }
