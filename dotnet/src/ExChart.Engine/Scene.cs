@@ -642,7 +642,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             {
                 // Zero at the same height on both sides (ADR-0251): each axis is stretched until its
                 // share below zero is the larger of the two.
-                var share = Math.Max(Below(a.Lo, a.Hi), Below(b.Lo, b.Hi));
+                var (under, over) = (Math.Max(Below(a.Lo, a.Hi), Below(b.Lo, b.Hi)), Math.Min(Below(a.Lo, a.Hi), Below(b.Lo, b.Hi)));
+                // One wholly below zero would leave no height to the other's values above it: zero stands in the middle then.
+                var share = under >= 1 && over < 1 ? 0.5 : under;
                 l = Stretch(a, share);
                 r = Stretch(b, share);
             }

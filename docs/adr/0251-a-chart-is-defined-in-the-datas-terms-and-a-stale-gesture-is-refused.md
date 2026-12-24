@@ -48,6 +48,10 @@ says under it that the axes put zero at different heights. A series with negativ
 positive ones (a Diff) goes to a panel of its own by default, because aligning zeros for it costs the
 other axis half the panel.
 
+*(2026-12-24: where one axis' values all lie below zero and the other has any above it, zero stands in the middle of the panel.
+The rule as built gave the first the whole height, so the values above zero of the other lay outside the plot and were not
+drawn, and nothing said so.)*
+
 ## The selection bridge
 
 `ExChart` turns a grid selection into a Chart Definition through the context menu's Consumer

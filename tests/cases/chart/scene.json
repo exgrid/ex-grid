@@ -399,6 +399,182 @@
       ]
     },
     {
+      "name": "ADR-0251: values above zero on one axis and below it on the other are both on the chart, zero between them",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Assets",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                5
+              ],
+              [
+                1,
+                8
+              ],
+              [
+                2,
+                10
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "Funding cost",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                -0.5
+              ],
+              [
+                1,
+                -0.8
+              ],
+              [
+                2,
+                -1
+              ]
+            ],
+            "axis": "right"
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.min",
+          "is": -10
+        },
+        {
+          "at": "panels.0.left.max",
+          "is": 10
+        },
+        {
+          "at": "panels.0.right.min",
+          "is": -1
+        },
+        {
+          "at": "panels.0.right.max",
+          "is": 1
+        },
+        {
+          "at": "panels.0.series.0.lines.0",
+          "count": true,
+          "is": 3
+        },
+        {
+          "at": "panels.0.series.1.lines.0",
+          "count": true,
+          "is": 3
+        },
+        {
+          "yOf": [
+            0,
+            "right",
+            0
+          ],
+          "near": 1e-06,
+          "sameAs": "panels.0.zeroY"
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0251: a series that goes below zero beside one that never rises above it is drawn whole",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Assets",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                -2
+              ],
+              [
+                1,
+                4
+              ],
+              [
+                2,
+                10
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "Funding cost",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                -0.5
+              ],
+              [
+                1,
+                -0.8
+              ],
+              [
+                2,
+                -1
+              ]
+            ],
+            "axis": "right"
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.lines.0",
+          "count": true,
+          "is": 3
+        },
+        {
+          "at": "panels.0.series.1.lines.0",
+          "count": true,
+          "is": 3
+        },
+        {
+          "yOf": [
+            0,
+            "right",
+            0
+          ],
+          "near": 1e-06,
+          "sameAs": "panels.0.zeroY"
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
       "name": "ADR-0251: declared independent, the scales differ and the chart says so",
       "definition": {
         "axis": {

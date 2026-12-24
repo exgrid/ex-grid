@@ -929,7 +929,9 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
         } else {
             // Zero at the same height on both sides (ADR-0251): each axis is stretched until its share
             // below zero is the larger of the two.
-            const share = Math.max(below(l.lo, l.hi), below(r.lo, r.hi));
+            const shares = [below(l.lo, l.hi), below(r.lo, r.hi)];
+            // One wholly below zero would leave no height to the other's values above it: zero stands in the middle then.
+            const share = greatest(shares) >= 1 && least(shares) < 1 ? 0.5 : greatest(shares);
             l = stretch(l, share);
             r = stretch(r, share);
         }

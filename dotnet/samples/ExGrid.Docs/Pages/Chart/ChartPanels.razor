@@ -9,7 +9,8 @@
             A series' <code>Panel</code> names the panel it stands in; panels stand one above the other and
             share the horizontal axis, its range and the tooltip's position. A series with
             <code>Axis = AxisSide.Right</code> is read on the panel's right-hand axis, whose zero stands at the
-            same height as the left one's; a panel named in <code>IndependentScales</code> keeps each axis'
+            same height as the left one's, in the middle of the panel where one axis' values lie above zero and all of the
+            other's below it; a panel named in <code>IndependentScales</code> keeps each axis'
             own scale, and a note under the chart says the axes put zero at different heights.
         </p>
         <DocsExample Builtin="typeof(Panels)" Mud="typeof(PanelsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
