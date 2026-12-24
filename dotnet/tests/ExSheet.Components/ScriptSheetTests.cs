@@ -356,6 +356,7 @@ public class ScriptSheetTests : BunitContext
             changes = browser.Changes,
             today = new { year = 2026, month = 10, day = 28 },
             now = new { year = 2026, month = 10, day = 28, hour = 9, minute = 30, second = 15, millisecond = 250 },
+            customResults = (string?)null,
         });
         var answers = _sheet.Setup<JsonElement>("save", _ => true);
         var cut = Sheet();
@@ -434,7 +435,7 @@ public class ScriptSheetTests : BunitContext
         var writeJson = JsonSerializer.Serialize(new object[]
         {
             id,
-            new { document = large.ToDocument().ToJson(), tables = Array.Empty<object>(), seed = (string?)null, changes = 0, today = (object?)null, now = (object?)null },
+            new { document = large.ToDocument().ToJson(), tables = Array.Empty<object>(), seed = (string?)null, changes = 0, today = (object?)null, now = (object?)null, customResults = (string?)null },
         });
         _sheet.Setup<IJSStreamReference>("take", invocation => Equals(invocation.Arguments[0], 4)).SetResult(FakeJSStream.Gzipped(writeJson));
         Assert.Equal("""{"done":true}""", await cut.InvokeAsync(() => Bridge().Value.Held("Write", Held(4, writeJson))));
@@ -1020,5 +1021,70 @@ public class ScriptSheetTests : BunitContext
         Assert.Empty(_module.Invocations["attach"]);
         // The engine, which compiles the reader in and references no package, knows the same culture and refuses it too.
         Assert.Equal(refused.Message, Assert.Throws<NotSupportedException>(() => new Workbook(culture)).Message);
+    }
+
+    private static readonly SheetFunction Twice = new(
+        "DESK.TWICE", "Returns twice a number.", [new("number", CustomArgumentKind.Number), new("mode", CustomArgumentKind.Text) { Optional = true, Values = [new("\"x\"", "x - Exact")] }],
+        global::ExGrid.Data.ScriptFunction.Of("./js/desk.js", "twice"));
+
+    [Fact] // ADR-0843: the Custom Functions cross once, to the attach that loads their modules first, and stay as they were
+    public async Task ADR0843_the_functions_cross_to_the_attach_that_loads_their_modules()
+    {
+        var sheet = _module.SetupModule("attachWithFunctions", _ => true);
+        sheet.SetupVoid("update", _ => true).SetVoidResult();
+        sheet.Setup<JsonElement>("recalculateFunctions", _ => true).SetResult(Parsed("""{"done":null}"""));
+        var cut = Sheet(ps => ps.Add(p => p.Functions, [Twice]));
+
+        Assert.Empty(_module.Invocations["attach"]);
+        var attached = Parsed(Assert.Single(_module.Invocations["attachWithFunctions"]).Arguments[2]);
+        Assert.Equal(
+            """[{"name":"DESK.TWICE","description":"Returns twice a number.","arguments":[{"name":"number","takes":"number","optional":false,"takesErrors":false,"values":[]},{"name":"mode","takes":"text","optional":true,"takesErrors":false,"values":[{"value":"\"x\"","text":"x - Exact"}]}],"repeats":false,"volatile":false,"script":{"module":"./js/desk.js","export":"twice"}}]""",
+            JsonSerializer.Serialize(attached.GetProperty("functions"), new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+
+        // The same functions in a new list are the same ones.
+        cut.Render(ps => ps.Add(p => p.Functions, [Twice with { }]));
+        await cut.InvokeAsync(() => cut.Instance.RecalculateFunctionsAsync("desk.twice"));
+        Assert.Equal(new[] { "desk.twice" }, Assert.IsAssignableFrom<IEnumerable<string>>(Assert.Single(sheet.Invocations["recalculateFunctions"]).Arguments[0]));
+
+        Assert.Contains("set as it is made", Assert.Throws<InvalidOperationException>(() => cut.Render(ps => ps.Add(p => p.Functions, []))).Message, StringComparison.Ordinal);
+    }
+
+    [Fact] // ADR-0843: a function no Formula could call is refused in .NET, by name
+    public void ADR0843_a_name_excel_has_is_refused_in_net()
+        => Assert.Contains("'SUM' cannot be declared", Assert.Throws<ArgumentException>(() => Sheet(ps => ps.Add(p => p.Functions, [Twice with { Name = "SUM" }]))).Message, StringComparison.Ordinal);
+
+    [Fact] // ADR-0843: what a function threw reaches the handler, and is asked for only where there is one
+    public async Task ADR0843_a_failure_is_heard()
+    {
+        SheetFunctionFailure? heard = null;
+        var cut = Sheet(ps => ps.Add(p => p.OnFunctionFailed, (SheetFunctionFailure failure) => heard = failure));
+        Assert.Contains("functionFailed", Attach().GetProperty("options").GetProperty("hears").EnumerateArray().Select(kind => kind.GetString()));
+        await cut.InvokeAsync(() => Bridge().Value.Heard("functionFailed", Parsed("""{"name":"DESK.TWICE","sheet":"Sheet1","cell":"B3","message":"no curve"}""")));
+        Assert.Equal(new SheetFunctionFailure("DESK.TWICE", "Sheet1", CellAddress.Parse("B3"), "no curve"), heard);
+    }
+
+    [Fact] // ADR-0843: a save's Workbook shows what the browser's functions answered, and what reads them
+    public async Task ADR0843_a_save_carries_the_answers_of_the_browsers_functions()
+    {
+        var typed = WorkbookOf("=DESK.TWICE(21)");
+        typed.Do("Sheet1", SheetEdit.Enter(CellAddress.Parse("A2"), "=A1+1"));
+        var answers = _sheet.Setup<JsonElement>("save", _ => true);
+        var cut = Sheet();
+        Workbook? written = null;
+        var saving = cut.InvokeAsync(() => cut.Instance.SaveAsync(workbook =>
+        {
+            written = workbook;
+            return Task.CompletedTask;
+        }));
+        cut.WaitForAssertion(() => Assert.Single(_sheet.Invocations["save"]));
+        var id = Assert.IsType<int>(_sheet.Invocations["save"][^1].Arguments[0]);
+        await Bridge().Value.Write(id, Parsed(JsonSerializer.Serialize(new
+        {
+            document = typed.ToDocument().ToJson(), tables = Array.Empty<object>(), seed = (string?)null, changes = 0, today = (object?)null, now = (object?)null,
+            customResults = """[{"sheet":"Sheet1","cell":"A1","rows":[[RESULT]]}]""".Replace("RESULT", SheetWire.WriteRows([[Value.FromNumber(42)]]).Trim('[', ']'), StringComparison.Ordinal),
+        })));
+        answers.SetResult(Parsed("""{"done":null}"""));
+        await saving;
+        Assert.Equal(43, written?.Sheets[0].GetValue(CellAddress.Parse("A2"))?.Number);
     }
 }

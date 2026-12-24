@@ -695,5 +695,6 @@ decided with the user). The engine's
 README lists the admitted domains; broadening one requires evidence, not a relaxed assertion.
 17. **The rest of Excel's functions, from Microsoft's documentation** (2026-12-24, asked for by the user, ADR-0840), in
     groups: the statistics (ticket 19) first, then `LOOKUP`, the information functions and the calendar ones (ticket 20), then whole numbers, matrices, engineering and text (ticket 21), then the database functions and the regressions (ticket 22), then the probability distributions (ticket 23, ADR-0841),
-then the functions that reshape arrays (ticket 24, ADR-0840), then those that take texts apart (ticket 25, ADR-0842). A case the documentation leaves open is refused, and its
+then the functions that reshape arrays (ticket 24, ADR-0840), then those that take texts apart (ticket 25, ADR-0842). Beside Excel's,
+the functions an application declares (ticket 26, ADR-0843). A case the documentation leaves open is refused, and its
     `uncertain` and `documented` cases go to Excel by `oracle.ps1 -Area` before the next release candidate.

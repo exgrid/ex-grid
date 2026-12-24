@@ -43,6 +43,61 @@ ExSheet.Engine.AutoFilterValueList
 ExSheet.Engine.AutoFilterValueList.AutoFilterValueList(System.Collections.Generic.IEnumerable<string!>! values, bool blanks) -> void
 ExSheet.Engine.AutoFilterValueList.Blanks.get -> bool
 ExSheet.Engine.AutoFilterValueList.Values.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExSheet.Engine.CustomArgument
+ExSheet.Engine.CustomArgument.<Clone>$() -> ExSheet.Engine.CustomArgument!
+ExSheet.Engine.CustomArgument.CustomArgument(string! Name, ExSheet.Engine.CustomArgumentKind Takes) -> void
+ExSheet.Engine.CustomArgument.Deconstruct(out string! Name, out ExSheet.Engine.CustomArgumentKind Takes) -> void
+ExSheet.Engine.CustomArgument.Equals(ExSheet.Engine.CustomArgument? other) -> bool
+ExSheet.Engine.CustomArgument.Name.get -> string!
+ExSheet.Engine.CustomArgument.Name.init -> void
+ExSheet.Engine.CustomArgument.Optional.get -> bool
+ExSheet.Engine.CustomArgument.Optional.init -> void
+ExSheet.Engine.CustomArgument.Takes.get -> ExSheet.Engine.CustomArgumentKind
+ExSheet.Engine.CustomArgument.Takes.init -> void
+ExSheet.Engine.CustomArgument.TakesErrors.get -> bool
+ExSheet.Engine.CustomArgument.TakesErrors.init -> void
+ExSheet.Engine.CustomArgument.Values.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.ArgumentValue!>!
+ExSheet.Engine.CustomArgument.Values.init -> void
+ExSheet.Engine.CustomArgumentKind
+ExSheet.Engine.CustomArgumentKind.Boolean = 2 -> ExSheet.Engine.CustomArgumentKind
+ExSheet.Engine.CustomArgumentKind.Number = 0 -> ExSheet.Engine.CustomArgumentKind
+ExSheet.Engine.CustomArgumentKind.Range = 4 -> ExSheet.Engine.CustomArgumentKind
+ExSheet.Engine.CustomArgumentKind.Text = 1 -> ExSheet.Engine.CustomArgumentKind
+ExSheet.Engine.CustomArgumentKind.Value = 3 -> ExSheet.Engine.CustomArgumentKind
+ExSheet.Engine.CustomFunction
+ExSheet.Engine.CustomFunction.Arguments.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.CustomArgument!>!
+ExSheet.Engine.CustomFunction.Calculate.get -> System.Func<ExSheet.Engine.CustomFunctionCall!, ExSheet.Engine.CustomFunctionResult>!
+ExSheet.Engine.CustomFunction.CustomFunction(string! name, string! description, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.CustomArgument!>! arguments, System.Func<ExSheet.Engine.CustomFunctionCall!, ExSheet.Engine.CustomFunctionResult>! calculate) -> void
+ExSheet.Engine.CustomFunction.Description.get -> string!
+ExSheet.Engine.CustomFunction.Name.get -> string!
+ExSheet.Engine.CustomFunction.Repeats.get -> bool
+ExSheet.Engine.CustomFunction.Repeats.init -> void
+ExSheet.Engine.CustomFunction.Volatile.get -> bool
+ExSheet.Engine.CustomFunction.Volatile.init -> void
+ExSheet.Engine.CustomFunctionCall
+ExSheet.Engine.CustomFunctionCall.Boolean(int index) -> bool
+ExSheet.Engine.CustomFunctionCall.Count.get -> int
+ExSheet.Engine.CustomFunctionCall.Has(int index) -> bool
+ExSheet.Engine.CustomFunctionCall.Number(int index) -> double
+ExSheet.Engine.CustomFunctionCall.Numbers(int index) -> System.Collections.Generic.IReadOnlyList<double>!
+ExSheet.Engine.CustomFunctionCall.Range(int index) -> ExSheet.Engine.Value?[,]!
+ExSheet.Engine.CustomFunctionCall.Text(int index) -> string!
+ExSheet.Engine.CustomFunctionCall.Value(int index) -> ExSheet.Engine.Value?
+ExSheet.Engine.CustomFunctionFailure
+ExSheet.Engine.CustomFunctionFailure.<Clone>$() -> ExSheet.Engine.CustomFunctionFailure!
+ExSheet.Engine.CustomFunctionFailure.Cell.get -> ExSheet.Engine.CellAddress
+ExSheet.Engine.CustomFunctionFailure.Cell.init -> void
+ExSheet.Engine.CustomFunctionFailure.CustomFunctionFailure(string! Name, string! Sheet, ExSheet.Engine.CellAddress Cell, System.Exception! Error) -> void
+ExSheet.Engine.CustomFunctionFailure.Deconstruct(out string! Name, out string! Sheet, out ExSheet.Engine.CellAddress Cell, out System.Exception! Error) -> void
+ExSheet.Engine.CustomFunctionFailure.Equals(ExSheet.Engine.CustomFunctionFailure? other) -> bool
+ExSheet.Engine.CustomFunctionFailure.Error.get -> System.Exception!
+ExSheet.Engine.CustomFunctionFailure.Error.init -> void
+ExSheet.Engine.CustomFunctionFailure.Name.get -> string!
+ExSheet.Engine.CustomFunctionFailure.Name.init -> void
+ExSheet.Engine.CustomFunctionFailure.Sheet.get -> string!
+ExSheet.Engine.CustomFunctionFailure.Sheet.init -> void
+ExSheet.Engine.CustomFunctionResult
+ExSheet.Engine.CustomFunctionResult.CustomFunctionResult() -> void
 ExSheet.Engine.HiddenPositions
 ExSheet.Engine.HiddenPositions.Count.get -> long
 ExSheet.Engine.HiddenPositions.Equals(ExSheet.Engine.HiddenPositions? other) -> bool
@@ -69,6 +124,7 @@ ExSheet.Engine.Sheet.FrozenColumns.get -> int
 ExSheet.Engine.Sheet.FrozenRows.get -> int
 ExSheet.Engine.Sheet.HiddenColumns.get -> ExSheet.Engine.HiddenPositions!
 ExSheet.Engine.Sheet.HiddenRows.get -> ExSheet.Engine.HiddenPositions!
+ExSheet.Engine.Sheet.HintAt(string! text, int caret) -> ExSheet.Engine.ArgumentHint?
 ExSheet.Engine.Sheet.IsHidden.get -> bool
 ExSheet.Engine.Sheet.TabColour.get -> string?
 ExSheet.Engine.SheetAutoFilter
@@ -114,15 +170,20 @@ ExSheet.Engine.SortOptions.Header.get -> bool
 ExSheet.Engine.SortOptions.Header.init -> void
 ExSheet.Engine.SortOptions.SortOptions() -> void
 ExSheet.Engine.Workbook.AutoFilterValues(string! sheet, int column) -> ExSheet.Engine.AutoFilterChoices!
+ExSheet.Engine.Workbook.CustomFunctions.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DeclaredFunction!>!
 ExSheet.Engine.Workbook.FilterColumn(string! sheet, int column, ExSheet.Engine.AutoFilterCriterion? criterion) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.FreezePanes(string! sheet, int rows, int columns) -> bool
 ExSheet.Engine.Workbook.HideColumns(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.HideRows(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.HideSheet(string! sheet) -> bool
 ExSheet.Engine.Workbook.ReapplyAutoFilter(string! sheet) -> ExSheet.Engine.WorkbookChange!
+ExSheet.Engine.Workbook.RecalculateFunctions(params System.Collections.Generic.IReadOnlyList<string!>! names) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.SetAutoFilter(string! sheet, ExSheet.Engine.CellRange? range) -> ExSheet.Engine.WorkbookChange!
+ExSheet.Engine.Workbook.SetCustomFunctions(System.Collections.Generic.IReadOnlyList<ExSheet.Engine.CustomFunction!>! functions) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.SetTabColour(string! sheet, string? colour) -> bool
 ExSheet.Engine.Workbook.ShowSheet(string! sheet) -> bool
+ExSheet.Engine.Workbook.TakeCustomFunctionResults(System.Collections.Generic.IReadOnlyList<(string! Sheet, ExSheet.Engine.CellAddress Cell, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExSheet.Engine.Value?>!>! Rows)>! results) -> ExSheet.Engine.WorkbookChange!
+ExSheet.Engine.Workbook.TakeFunctionFailures() -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.CustomFunctionFailure!>!
 ExSheet.Engine.Workbook.UnhideColumns(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.UnhideRows(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
 override ExSheet.Engine.AutoFilterChoices.Equals(object? obj) -> bool
@@ -133,6 +194,12 @@ override ExSheet.Engine.AutoFilterCondition.GetHashCode() -> int
 override ExSheet.Engine.AutoFilterCondition.ToString() -> string!
 override ExSheet.Engine.AutoFilterCriterion.Equals(object? obj) -> bool
 override ExSheet.Engine.AutoFilterCriterion.GetHashCode() -> int
+override ExSheet.Engine.CustomArgument.Equals(object? obj) -> bool
+override ExSheet.Engine.CustomArgument.GetHashCode() -> int
+override ExSheet.Engine.CustomArgument.ToString() -> string!
+override ExSheet.Engine.CustomFunctionFailure.Equals(object? obj) -> bool
+override ExSheet.Engine.CustomFunctionFailure.GetHashCode() -> int
+override ExSheet.Engine.CustomFunctionFailure.ToString() -> string!
 override ExSheet.Engine.HiddenPositions.Equals(object? obj) -> bool
 override ExSheet.Engine.HiddenPositions.GetHashCode() -> int
 override ExSheet.Engine.HiddenRun.GetHashCode() -> int
@@ -148,6 +215,19 @@ static ExSheet.Engine.AutoFilterChoices.operator !=(ExSheet.Engine.AutoFilterCho
 static ExSheet.Engine.AutoFilterChoices.operator ==(ExSheet.Engine.AutoFilterChoices? left, ExSheet.Engine.AutoFilterChoices? right) -> bool
 static ExSheet.Engine.AutoFilterCondition.operator !=(ExSheet.Engine.AutoFilterCondition? left, ExSheet.Engine.AutoFilterCondition? right) -> bool
 static ExSheet.Engine.AutoFilterCondition.operator ==(ExSheet.Engine.AutoFilterCondition? left, ExSheet.Engine.AutoFilterCondition? right) -> bool
+static ExSheet.Engine.CustomArgument.operator !=(ExSheet.Engine.CustomArgument? left, ExSheet.Engine.CustomArgument? right) -> bool
+static ExSheet.Engine.CustomArgument.operator ==(ExSheet.Engine.CustomArgument? left, ExSheet.Engine.CustomArgument? right) -> bool
+static ExSheet.Engine.CustomFunction.ProblemOf(System.Collections.Generic.IEnumerable<(string! Name, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.CustomArgument!>! Arguments, bool Repeats)>! functions) -> string?
+static ExSheet.Engine.CustomFunctionFailure.operator !=(ExSheet.Engine.CustomFunctionFailure? left, ExSheet.Engine.CustomFunctionFailure? right) -> bool
+static ExSheet.Engine.CustomFunctionFailure.operator ==(ExSheet.Engine.CustomFunctionFailure? left, ExSheet.Engine.CustomFunctionFailure? right) -> bool
+static ExSheet.Engine.CustomFunctionResult.implicit operator ExSheet.Engine.CustomFunctionResult(bool value) -> ExSheet.Engine.CustomFunctionResult
+static ExSheet.Engine.CustomFunctionResult.implicit operator ExSheet.Engine.CustomFunctionResult(double number) -> ExSheet.Engine.CustomFunctionResult
+static ExSheet.Engine.CustomFunctionResult.implicit operator ExSheet.Engine.CustomFunctionResult(ExSheet.Engine.ErrorValue error) -> ExSheet.Engine.CustomFunctionResult
+static ExSheet.Engine.CustomFunctionResult.implicit operator ExSheet.Engine.CustomFunctionResult(ExSheet.Engine.Value value) -> ExSheet.Engine.CustomFunctionResult
+static ExSheet.Engine.CustomFunctionResult.implicit operator ExSheet.Engine.CustomFunctionResult(ExSheet.Engine.Value[,]! rows) -> ExSheet.Engine.CustomFunctionResult
+static ExSheet.Engine.CustomFunctionResult.implicit operator ExSheet.Engine.CustomFunctionResult(string! text) -> ExSheet.Engine.CustomFunctionResult
+static ExSheet.Engine.FormulaEntry.Complete(string! text, int caret, System.Collections.Generic.IEnumerable<string!>! linkedTables, System.Func<string!, System.Collections.Generic.IReadOnlyList<string!>?>! columnsOf, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DeclaredFunction!>! customFunctions) -> ExSheet.Engine.FormulaCompletion?
+static ExSheet.Engine.FormulaEntry.HintAt(string! text, int caret, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DeclaredFunction!>! customFunctions) -> ExSheet.Engine.ArgumentHint?
 static ExSheet.Engine.HiddenPositions.None.get -> ExSheet.Engine.HiddenPositions!
 static ExSheet.Engine.HiddenPositions.Of(System.Collections.Generic.IEnumerable<ExSheet.Engine.HiddenRun>! runs) -> ExSheet.Engine.HiddenPositions!
 static ExSheet.Engine.HiddenRun.operator !=(ExSheet.Engine.HiddenRun left, ExSheet.Engine.HiddenRun right) -> bool
@@ -156,6 +236,7 @@ static ExSheet.Engine.SheetAutoFilter.Of(ExSheet.Engine.CellRange range, System.
 static ExSheet.Engine.SheetAutoFilter.OperandNumber(string! operand, System.Globalization.CultureInfo! culture) -> double?
 static ExSheet.Engine.SheetAutoFilter.OperandText(double number, System.Globalization.CultureInfo! culture) -> string!
 static ExSheet.Engine.SheetEdit.Sort(ExSheet.Engine.CellRange range, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.SortLevel!>! levels, ExSheet.Engine.SortOptions? options = null) -> ExSheet.Engine.SheetEdit!
+static ExSheet.Engine.SheetWire.ReadCustomFunctionResults(string! json) -> System.Collections.Generic.IReadOnlyList<(string! Sheet, ExSheet.Engine.CellAddress Cell, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExSheet.Engine.Value?>!>! Rows)>!
 static ExSheet.Engine.SortLevel.operator !=(ExSheet.Engine.SortLevel? left, ExSheet.Engine.SortLevel? right) -> bool
 static ExSheet.Engine.SortLevel.operator ==(ExSheet.Engine.SortLevel? left, ExSheet.Engine.SortLevel? right) -> bool
 static ExSheet.Engine.SortOptions.operator !=(ExSheet.Engine.SortOptions? left, ExSheet.Engine.SortOptions? right) -> bool

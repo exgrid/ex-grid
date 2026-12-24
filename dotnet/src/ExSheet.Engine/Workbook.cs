@@ -615,6 +615,7 @@ public sealed partial class Workbook
     /// </summary>
     internal WorkbookChange Collecting(Func<(Sheet Sheet, SheetChange Change)> operation)
     {
+        if (_runningCustom) throw new InvalidOperationException("A Custom Function changes the Workbook while a Formula calls it, which its answer may not depend on (ADR-0843).");
         var outer = _collected;
         var outerReshaped = _reshaped;
         var collected = _collected = [];

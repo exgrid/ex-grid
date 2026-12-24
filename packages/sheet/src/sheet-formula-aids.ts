@@ -3,7 +3,7 @@
 
 import { EditorCompletion, EditorHint, type GridEditorReference, type GridEditorRewrite, type ReferenceKeyColour } from '@ex-grid/core';
 import {
-    type CellRange, cycleReference, formulaHintAt, formulaPointAt, LinkedTableColumn, moveReference, referenceText, type ArgumentHint, type Sheet,
+    type CellRange, cycleReference, formulaPointAt, LinkedTableColumn, moveReference, referenceText, type ArgumentHint, type Sheet,
 } from '@ex-grid/sheet-engine';
 import { defined } from './must';
 import { SheetPlaces } from './sheet-places';
@@ -16,14 +16,14 @@ export function sheetPointAt(text: string, caret: number): boolean {
 
 /**
  * Completion and the argument hint (ADR-0051, ADR-0058), as the C# Sheet's `SheetFormulaAids.Complete`: the declared
- * functions and `sheet`'s Linked Tables whose names begin with the name at the caret, a table's columns after `Table[`,
+ * functions, the Workbook's Custom Functions and `sheet`'s Linked Tables whose names begin with the name at the caret, a table's columns after `Table[`,
  * an argument's values where it takes one of a fixed list, and the hint for the function whose argument list holds the
  * caret. Nothing for text that is not a Formula.
  */
 export function sheetCompletion(sheet: Sheet, text: string, caret: number): EditorCompletion | undefined {
     if (!text.startsWith('=') || caret < 0 || caret > text.length) return undefined;
     const completion = sheet.complete(text, caret);
-    const hint = hintOf(formulaHintAt(text, caret));
+    const hint = hintOf(sheet.hint(text, caret));
     if (completion === undefined && hint === undefined) return undefined;
     const candidates = completion === undefined ? [] : completion.candidates.map(candidate => ({
         label: candidate.name, start: completion.start, length: completion.length, insert: candidate.insertText,

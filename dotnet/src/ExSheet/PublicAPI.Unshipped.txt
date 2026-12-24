@@ -10,13 +10,18 @@ ExSheet.Components.ExSheet.ClearAutoFilterAsync(string? sheet = null) -> System.
 ExSheet.Components.ExSheet.FilterColumnAsync(int column, ExSheet.Engine.AutoFilterCriterion? criterion, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
 ExSheet.Components.ExSheet.FreezePanesAsync(int rows, int columns, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
 *REMOVED*ExSheet.Components.ExSheet.PinnedColumnCount.get -> int
+ExSheet.Components.ExSheet.Functions.get -> System.Collections.Generic.IReadOnlyList<ExSheet.SheetFunction!>!
+ExSheet.Components.ExSheet.Functions.set -> void
 ExSheet.Components.ExSheet.HideColumnsAsync(int start, int count, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
 ExSheet.Components.ExSheet.HideRowsAsync(int start, int count, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
 ExSheet.Components.ExSheet.HideSheetAsync(string! sheet) -> System.Threading.Tasks.Task<bool>!
+ExSheet.Components.ExSheet.OnFunctionFailed.get -> Microsoft.AspNetCore.Components.EventCallback<ExSheet.SheetFunctionFailure!>
+ExSheet.Components.ExSheet.OnFunctionFailed.set -> void
 ExSheet.Components.ExSheet.PinnedColumnCount.get -> int?
 ExSheet.Components.ExSheet.PinnedRowCount.get -> int?
 ExSheet.Components.ExSheet.PinnedRowCount.set -> void
 ExSheet.Components.ExSheet.ReapplyAutoFilterAsync(string? sheet = null) -> System.Threading.Tasks.Task<bool>!
+ExSheet.Components.ExSheet.RecalculateFunctionsAsync(params System.Collections.Generic.IReadOnlyList<string!>! names) -> System.Threading.Tasks.Task!
 ExSheet.Components.ExSheet.SetAutoFilterAsync(ExSheet.Engine.CellRange? range, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
 ExSheet.Components.ExSheet.SetTabColourAsync(string? colour, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
 ExSheet.Components.ExSheet.UnhideColumnsAsync(int start, int count, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
@@ -26,5 +31,45 @@ ExSheet.FilterItem
 ExSheet.FilterItem.FilterItem() -> void
 ExSheet.FreezePanesItem
 ExSheet.FreezePanesItem.FreezePanesItem() -> void
+ExSheet.SheetFunction
+ExSheet.SheetFunction.<Clone>$() -> ExSheet.SheetFunction!
+ExSheet.SheetFunction.Arguments.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.CustomArgument!>!
+ExSheet.SheetFunction.Arguments.init -> void
+ExSheet.SheetFunction.Deconstruct(out string! Name, out string! Description, out System.Collections.Generic.IReadOnlyList<ExSheet.Engine.CustomArgument!>! Arguments, out ExGrid.Data.ScriptFunction! Script) -> void
+ExSheet.SheetFunction.Description.get -> string!
+ExSheet.SheetFunction.Description.init -> void
+ExSheet.SheetFunction.Equals(ExSheet.SheetFunction? other) -> bool
+ExSheet.SheetFunction.Name.get -> string!
+ExSheet.SheetFunction.Name.init -> void
+ExSheet.SheetFunction.Repeats.get -> bool
+ExSheet.SheetFunction.Repeats.init -> void
+ExSheet.SheetFunction.Script.get -> ExGrid.Data.ScriptFunction!
+ExSheet.SheetFunction.Script.init -> void
+ExSheet.SheetFunction.SheetFunction(string! Name, string! Description, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.CustomArgument!>! Arguments, ExGrid.Data.ScriptFunction! Script) -> void
+ExSheet.SheetFunction.Volatile.get -> bool
+ExSheet.SheetFunction.Volatile.init -> void
+ExSheet.SheetFunctionFailure
+ExSheet.SheetFunctionFailure.<Clone>$() -> ExSheet.SheetFunctionFailure!
+ExSheet.SheetFunctionFailure.Cell.get -> ExSheet.Engine.CellAddress
+ExSheet.SheetFunctionFailure.Cell.init -> void
+ExSheet.SheetFunctionFailure.Deconstruct(out string! Name, out string! Sheet, out ExSheet.Engine.CellAddress Cell, out string! Message) -> void
+ExSheet.SheetFunctionFailure.Equals(ExSheet.SheetFunctionFailure? other) -> bool
+ExSheet.SheetFunctionFailure.Message.get -> string!
+ExSheet.SheetFunctionFailure.Message.init -> void
+ExSheet.SheetFunctionFailure.Name.get -> string!
+ExSheet.SheetFunctionFailure.Name.init -> void
+ExSheet.SheetFunctionFailure.Sheet.get -> string!
+ExSheet.SheetFunctionFailure.Sheet.init -> void
+ExSheet.SheetFunctionFailure.SheetFunctionFailure(string! Name, string! Sheet, ExSheet.Engine.CellAddress Cell, string! Message) -> void
 ExSheet.SortItem
 ExSheet.SortItem.SortItem() -> void
+override ExSheet.SheetFunction.Equals(object? obj) -> bool
+override ExSheet.SheetFunction.GetHashCode() -> int
+override ExSheet.SheetFunction.ToString() -> string!
+override ExSheet.SheetFunctionFailure.Equals(object? obj) -> bool
+override ExSheet.SheetFunctionFailure.GetHashCode() -> int
+override ExSheet.SheetFunctionFailure.ToString() -> string!
+static ExSheet.SheetFunction.operator !=(ExSheet.SheetFunction? left, ExSheet.SheetFunction? right) -> bool
+static ExSheet.SheetFunction.operator ==(ExSheet.SheetFunction? left, ExSheet.SheetFunction? right) -> bool
+static ExSheet.SheetFunctionFailure.operator !=(ExSheet.SheetFunctionFailure? left, ExSheet.SheetFunctionFailure? right) -> bool
+static ExSheet.SheetFunctionFailure.operator ==(ExSheet.SheetFunctionFailure? left, ExSheet.SheetFunctionFailure? right) -> bool

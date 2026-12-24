@@ -32,7 +32,7 @@ const arrayFromOneValue = new Set([
 const pairedOperators = new Set(['+', '-', '*', '/', '^', '&', '=', '<>', '<', '>', '<=', '>=']);
 
 /** The shape, or `undefined` where the text does not settle it. */
-export function knownShape(node: Node, isLocal: (reference: Reference) => boolean): Shape | undefined {
+export function knownShape(node: Node, isLocal: (reference: Reference) => boolean, isCustom: (name: string) => boolean): Shape | undefined {
     switch (node.kind) {
         case 'number':
         case 'text':
@@ -47,18 +47,18 @@ export function knownShape(node: Node, isLocal: (reference: Reference) => boolea
             return area.rows * area.columns <= ValueArray.mostCells ? { rows: area.rows, columns: area.columns } : undefined;
         }
         case 'parentheses':
-            return knownShape(node.inner, isLocal);
+            return knownShape(node.inner, isLocal, isCustom);
         case 'unary':
         case 'percent':
-            return knownShape(node.operand, isLocal);
+            return knownShape(node.operand, isLocal, isCustom);
         case 'binary': {
             // Along the chain of left operands in a loop, left to right: a long chain does not deepen the stack.
             const spine = node.spine;
-            let shape: Shape | undefined = knownShape(node.leftmost, isLocal);
+            let shape: Shape | undefined = knownShape(node.leftmost, isLocal, isCustom);
             if (shape === undefined) return undefined;
             for (const binary of spine) {
                 if (!pairedOperators.has(binary.operator)) return undefined;
-                const right = knownShape(binary.right, isLocal);
+                const right = knownShape(binary.right, isLocal, isCustom);
                 if (right === undefined) return undefined;
                 const rows: number = shape.rows === 1 ? right.rows : right.rows === 1 ? shape.rows : Math.max(shape.rows, right.rows);
                 const columns: number = shape.columns === 1 ? right.columns : right.columns === 1 ? shape.columns : Math.max(shape.columns, right.columns);
@@ -69,14 +69,14 @@ export function knownShape(node: Node, isLocal: (reference: Reference) => boolea
         }
         case 'function': {
             const definition = node.function;
-            if (definition === undefined) return one; // #NAME?, one Value
+            if (definition === undefined) return isCustom(node.name) ? undefined : one; // a Custom Function's answer is the application's to shape; #NAME? is one Value
             const first = node.arguments[0];
             if (equalsIgnoreCase(node.name, 'TRANSPOSE') && node.arguments.length === 1 && first !== undefined) {
-                const inner = knownShape(first, isLocal);
+                const inner = knownShape(first, isLocal, isCustom);
                 return inner === undefined ? undefined : { rows: inner.columns, columns: inner.rows };
             }
             if (definition.returnsReference || arrayFromOneValue.has(definition.name)) return undefined;
-            return node.arguments.every(a => isOne(knownShape(a, isLocal))) ? one : undefined;
+            return node.arguments.every(a => isOne(knownShape(a, isLocal, isCustom))) ? one : undefined;
         }
         case 'name':
         case 'let':

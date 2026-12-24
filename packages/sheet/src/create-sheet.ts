@@ -17,9 +17,9 @@ import {
     type GridCellButton, type GridCellButtonPress,
 } from '@ex-grid/core';
 import {
-    BorderChange, BorderLine, CellAddress, CellFill, CellFormatChange, CellRange, Culture, Entry, NumberFormat, FormulaSyntaxError, RepeatedKeyError, SheetEdit, SheetRefusedError, SheetSize, Value, Workbook,
+    BorderChange, BorderLine, CellAddress, checkCustomFunctions, CellFill, CellFormatChange, CellRange, Culture, Entry, NumberFormat, FormulaSyntaxError, RepeatedKeyError, SheetEdit, SheetRefusedError, SheetSize, Value, Workbook,
     Sheet, SheetRefusal, WorkbookDocument, referenceText, type LinkedTable, type CellColour, type SheetDay, type CellFormat, type FillDirection, type HorizontalAlignment, type SheetChange, type SheetDocument, type SheetRefusalReason, type WorkbookChange, type WorkbookStep,
-    type SortLevel, type SortOptions, type AutoFilterCriterion, type SheetAutoFilter,
+    type SortLevel, type SortOptions, type AutoFilterCriterion, type SheetAutoFilter, type CustomFunction, type CustomFunctionFailure,
 } from '@ex-grid/sheet-engine';
 import { elementAt, unreachable } from './must';
 import { browserTimeZone, checkTimeZone, dayOf, momentIn, sameDay, untilTheDayIsReadAgainMs, untilTheMinuteTurnsMs } from './sheet-moment';
@@ -257,6 +257,22 @@ export interface SheetOptions {
     readonly viewportWidth?: ViewportSize;
     /** The grid's height: pixels, or `stretch` to fill the element's box. */
     readonly viewportHeight?: ViewportSize;
+    /**
+     * The functions the application has for the Sheet's Formulas (CONTEXT.md, Custom Function; ADR-0843), beside Excel's:
+     * `=DESK.PV(B2, C2)`. Completion lists them and the argument hint names their arguments. The whole list each time: the
+     * Formulas that call one added, changed or gone are recalculated, and one no longer declared is `#NAME?`. A function
+     * is the same one while it is the same object, so declare them once, outside a render. They are code, never part of the
+     * document, and stay declared through a document or a file opened. One that cannot be declared, for its name or its
+     * arguments, is refused before anything changes.
+     */
+    readonly functions?: readonly CustomFunction[];
+    /**
+     * Hears what one of `functions` threw as a Formula called it, or that it answered what is no Value (ADR-0843): the
+     * Formula's cell shows `#VALUE!`, which no `IFERROR` catches. Heard after the change that called it, the first failure
+     * of each function alone. Without it, the page is told as of any
+     * error nothing caught (`reportError`), which the console shows.
+     */
+    readonly onFunctionFailed?: (failure: CustomFunctionFailure) => void;
     /** Hears the Workbook as it stands after each operation: an edit, an undo, a redo, a width. */
     readonly onWorkbookChanged?: (document: WorkbookDocument) => void;
     /**
@@ -605,6 +621,14 @@ export interface SheetHandle {
      */
     pushLinkedTable(name: string, rows: Iterable<readonly (Value | undefined)[]>): void;
     /**
+     * Recalculates the Formulas that call the functions named among `functions`, and what reads them (ADR-0843): asked once
+     * the data a function answered `#GETTING_DATA` for has come, or what it reads has changed. It is no step on the undo
+     * stack, and `onWorkbookChanged` hears nothing.
+     *
+     * @throws RangeError A name is not declared; nothing changed.
+     */
+    recalculateFunctions(...names: readonly string[]): void;
+    /**
      * Replaces the Workbook with the Workbook Document `read` answers, taken at this call's place in the Input Order
      * (ADR-0330 §10), as `ExSheet.OpenAsync` does: the inputs made before it are taken against the Workbook they were
      * made on, and those made after it wait until the document arrives and are then taken against the new one, or
@@ -750,6 +774,7 @@ export function createSheet(element: HTMLElement, options: SheetOptions = {}): S
         redo: () => view.redo(),
         declareLinkedTable: (name: string, columns: readonly string[], key?: string | readonly string[]) => { view.declareLinkedTable(name, columns, key); },
         pushLinkedTable: (name: string, rows: Iterable<readonly (Value | undefined)[]>) => { view.pushLinkedTable(name, rows); },
+        recalculateFunctions: (...names: readonly string[]) => { view.recalculateFunctions(names); },
         open: (read: (signal: AbortSignal) => PromiseLike<WorkbookDocument>) => view.open(read),
         save: (write: (workbook: Workbook) => void | PromiseLike<void>) => view.save(write),
         focus: () => { view.focus(); },
@@ -758,6 +783,11 @@ export function createSheet(element: HTMLElement, options: SheetOptions = {}): S
         tell: (sentence: string) => { view.tellFromAdapter(sentence); },
         destroy: () => { view.destroy(); },
     });
+}
+
+/** The functions the options declare: none where they name none, which takes away those declared before. */
+function functionsOf(options: SheetOptions): readonly CustomFunction[] {
+    return options.functions === undefined ? [] : options.functions;
 }
 
 class SheetView {
@@ -873,6 +903,8 @@ class SheetView {
     // The day read again at midnight in the zone, and NOW moved on as the minute turns (ADR-0121, ADR-0124).
     #dayTimer: ReturnType<typeof setTimeout> | undefined;
     #minuteTimer: ReturnType<typeof setTimeout> | undefined;
+    // Whether what the Custom Functions threw is about to be told (ADR-0843).
+    #tellingFailures = false;
     // The browser's zone, read once, as the C# Sheet is told it once at attach (ADR-0122).
     readonly #browserZone = browserTimeZone();
 
@@ -960,6 +992,7 @@ class SheetView {
         this.#paintFrame();
         this.#armTheDay();
         this.#armTheMinute();
+        this.#tellFunctionFailures();
     }
 
     get workbook(): Workbook { return this.#workbook; }
@@ -1040,6 +1073,8 @@ class SheetView {
         // A new seed, or none, which goes back to the one chosen at opening, draws again at the same count of changes:
         // no change of the Sheet's, so neither the document nor the notice hears it.
         if (next.seed !== seedBefore) this.#changed([this.#workbook.setSeed(next.seed ?? this.#chosenSeed)], false, false);
+        // The same functions again change nothing: each is the one it was while it is the same object (ADR-0843).
+        if (next.functions !== previous.functions) this.#changed([this.#workbook.setCustomFunctions(functionsOf(next))], false, false);
         // A new fixed day or zone sets the day at once, and NOW reads the new zone.
         if (!sameDay(next.today, previous.today) || next.timeZone !== previous.timeZone) {
             this.#changed([this.#workbook.setToday(this.#resolveDay(next)), this.#workbook.recalculateVolatile()], false, false);
@@ -1707,6 +1742,11 @@ class SheetView {
         this.#changed([change], false, false);
     }
 
+    recalculateFunctions(names: readonly string[]): void {
+        this.#alive();
+        this.#changed([this.#workbook.recalculateFunctions(names)], false, false);
+    }
+
     // A step taken under an open editor would change the cells, or the Sheet, it commits to: refused, as the C#
     // Sheet's is (ADR-0048).
     #refuseWhileEditing(): void {
@@ -1816,6 +1856,7 @@ class SheetView {
         this.#showSheet(opened.shown);
         this.#armTheDay();
         this.#armTheMinute();
+        this.#tellFunctionFailures();
     }
 
     // Async, so a Sheet destroyed is a rejection, as every refusal of a save is.
@@ -4210,6 +4251,7 @@ class SheetView {
      * the C# Sheet's does, since it changes Values and no format Format Cells read.
      */
     #changed(changes: readonly WorkbookChange[], raiseDocument = true, byUser = true): void {
+        this.#tellFunctionFailures();
         this.#dropWorkbookFindAll();
         // Format Cells read the cells it was opened over: an operation under it, an undo or a Toolbar press, ends it,
         // so its OK never sets a draft read from formats or places that no longer stand (the spine's sixth rule).
@@ -4227,6 +4269,23 @@ class SheetView {
         if (changes.some(change => change.changesSheets)) this.#paintFrame();
         else this.#paintToolbar();
         if (raiseDocument) this.#raiseDocument();
+    }
+
+    // What the Custom Functions threw as the change recalculated, told once whatever is under way has ended, so a handler
+    // that acts on the Sheet, or a Framework Adapter still making it, finds it whole (ADR-0843).
+    #tellFunctionFailures(): void {
+        const workbook = this.#workbook;
+        if (this.#tellingFailures || workbook.customFunctions.length === 0) return;
+        this.#tellingFailures = true;
+        queueMicrotask(() => {
+            this.#tellingFailures = false;
+            if (this.#destroyed) return;
+            for (const failure of this.#workbook.takeFunctionFailures()) {
+                const { onFunctionFailed } = this.#options;
+                if (onFunctionFailed === undefined) reportError(new Error(`ExSheet: ${failure.name} failed in ${failure.sheet}!${failure.cell.toString()}: ${messageOf(failure.error)}`, { cause: failure.error }));
+                else onFunctionFailed(failure);
+            }
+        });
     }
 
     #sheetChanged(changes: readonly SheetChange[], byUser = true): void {
@@ -4311,6 +4370,7 @@ class SheetView {
         const size = sheetSizeOf(options);
         const workbook = document === undefined ? new Workbook(Culture.of(options.locale ?? navigator.language), undefined, size) : Workbook.open(document, size);
         workbook.setSeed(options.seed ?? chosenSeed, 0);
+        if (options.functions !== undefined) workbook.setCustomFunctions(options.functions);
         // The day and the clock, before any row is read: every Sheet reads them, one added later too. NOW reads the zone
         // the options name when the engine asks, once per recalculation.
         workbook.nowSource = () => {
@@ -4423,6 +4483,9 @@ class SheetView {
         if (figures !== undefined && (!Array.isArray(figures) || figures.some((figure: unknown) => !summaryFigureOrder.some(known => known === figure)))) {
             throw new TypeError(`summaryFigures is a list of the figures ${summaryFigureOrder.join(', ')} (ADR-0130).`);
         }
+        if (options.functions !== undefined) checkCustomFunctions(options.functions);
+        const onFunctionFailed: unknown = options.onFunctionFailed;
+        if (onFunctionFailed !== undefined && typeof onFunctionFailed !== 'function') throw new TypeError('onFunctionFailed is a function of the failure (ADR-0843).');
         const onFontProblem: unknown = options.onFontProblem;
         if (onFontProblem !== undefined && typeof onFontProblem !== 'function') throw new TypeError('onFontProblem is a function of the font problem (ADR-0630).');
         const defaults: unknown = options.presentationDefaults;

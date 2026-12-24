@@ -15,6 +15,7 @@ import { SheetBlock, type EntryOfCell, type FillDirection, type TypedCell } from
 import type { RepeatedKeyError, SheetChange } from './sheet-change';
 import { SheetEdit } from './sheet-edit';
 import { parseWrittenError, Value } from './value';
+import type { Workbook } from './workbook';
 
 type JsonObject = JsonElement & { kind: 'object' };
 
@@ -48,6 +49,16 @@ export function readLinkedRows(json: string): (Value | undefined)[][] {
  */
 export function writeLinkedRows(rows: Iterable<readonly (Value | undefined)[]>): string {
     return JSON.stringify([...rows].map(row => row.map(value => value === undefined ? null : rowValueJson(value))));
+}
+
+/**
+ * What each Formula that calls a Custom Function shows (ADR-0843), as JSON: its Sheet, its cell and its Values, rows of them,
+ * more than one where it spills. The application's code runs in this engine alone, so a copy of the Workbook in the
+ * other is told its answers (.NET's `Workbook.TakeCustomFunctionResults`). A cell in a cycle is left out: the copy finds it.
+ */
+export function writeCustomFunctionResults(workbook: Workbook): string {
+    return JSON.stringify(workbook.sheets.flatMap(sheet => sheet.customResults()
+        .map(({ cell, rows }) => ({ sheet: sheet.name, cell: cell.toString(), rows: rows.map(row => row.map(rowValueJson)) }))));
 }
 
 /** A Cell Format as JSON: its Number Format's code, its alignment, its whole Font, its Fill, its four Borders and whether it is Locked. */

@@ -128,7 +128,7 @@ export class OpenReport {
 }
 
 // @public
-export function openXlsxWorkbook(file: Uint8Array | ArrayBuffer | Blob, culture: Culture | string, options?: XlsxReadOptions): Promise<XlsxOpenResult>;
+export function openXlsxWorkbook(file: Uint8Array | ArrayBuffer | Blob, culture: Culture | string, options?: XlsxOpenOptions): Promise<XlsxOpenResult>;
 
 // @public
 export function saveXlsxWorkbook(workbook: Workbook, options?: XlsxSaveOptions): Promise<Blob>;
@@ -150,6 +150,11 @@ export class XlsxOpenError extends Error {
     readonly held: string | undefined;
     readonly reason: XlsxOpenRefusal;
     readonly sheet: string | undefined;
+}
+
+// @public
+export interface XlsxOpenOptions extends XlsxReadOptions {
+    readonly customFunctions?: readonly string[];
 }
 
 // @public

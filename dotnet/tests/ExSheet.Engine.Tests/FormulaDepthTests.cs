@@ -74,7 +74,7 @@ public class FormulaDepthTests
         Assert.Equal(Operators, tables.Parsed!.StructuredReferences.Count());
 
         // A refused Formula's spill shape is read along the chain (KnownShape).
-        Assert.Equal((3, 1), KnownShape.Of(Parser.Parse(Chain("A1:A3", "+", "1", Operators)), _ => true));
+        Assert.Equal((3, 1), KnownShape.Of(Parser.Parse(Chain("A1:A3", "+", "1", Operators)), _ => true, _ => false));
     });
 
     [Fact] // ADR-0047 and the spine: a Formula computed where the stack runs short all the same is refused (#VALUE!), not the process ended

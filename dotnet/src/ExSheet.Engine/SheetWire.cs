@@ -87,6 +87,21 @@ public static class SheetWire
     }
 
     /// <summary>
+    /// What each Formula that calls a Custom Function shows, read from the JSON the Script Core's
+    /// <c>writeCustomFunctionResults</c> writes (ADR-0843), as <see cref="Workbook.TakeCustomFunctionResults"/> takes it.
+    /// </summary>
+    /// <exception cref="FormatException">The JSON is not results so written.</exception>
+    public static IReadOnlyList<(string Sheet, CellAddress Cell, IReadOnlyList<IReadOnlyList<Value?>> Rows)> ReadCustomFunctionResults(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        using var document = Parse(json);
+        return [.. Array(document.RootElement).Select(result => (
+            String(Member(result, "sheet")),
+            CellAddress.TryParse(String(Member(result, "cell")), out var cell) ? cell : throw new FormatException($"{result.GetRawText()} names no cell."),
+            (IReadOnlyList<IReadOnlyList<Value?>>)[.. Array(Member(result, "rows")).Select(row => (IReadOnlyList<Value?>)[.. Array(row).Select(ValueOf)])]))];
+    }
+
+    /// <summary>
     /// A Cell Format read from the JSON the Script Core writes for one: its <c>numberFormat</c> code, its
     /// <c>alignment</c>, its whole <c>font</c>, its <c>fill</c> and its four <c>borders</c>, each written.
     /// </summary>

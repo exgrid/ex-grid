@@ -23,7 +23,7 @@ internal static class KnownShape
     private static readonly HashSet<string> ArrayFromOneValue = new(StringComparer.OrdinalIgnoreCase) { "SEQUENCE", "FREQUENCY", "MUNIT", "RANDARRAY", "EXPAND", "VSTACK", "HSTACK", "CHOOSECOLS", "CHOOSEROWS", "TEXTSPLIT", "REGEXEXTRACT" };
 
     /// <summary>The shape, or <see langword="null"/> where the text does not settle it.</summary>
-    public static (int Rows, int Columns)? Of(Node node, Func<Reference, bool> isLocal)
+    public static (int Rows, int Columns)? Of(Node node, Func<Reference, bool> isLocal, Func<string, bool> isCustom)
     {
         (int, int)? one = (1, 1);
         switch (node)
@@ -35,32 +35,32 @@ internal static class KnownShape
                 var area = reference.Area;
                 return (long)area.Rows * area.Columns <= ValueArray.MostCells ? (area.Rows, area.Columns) : null;
             case ParenthesesNode p:
-                return Of(p.Inner, isLocal);
+                return Of(p.Inner, isLocal, isCustom);
             case UnaryNode u:
-                return Of(u.Operand, isLocal);
+                return Of(u.Operand, isLocal, isCustom);
             case PercentNode p:
-                return Of(p.Operand, isLocal);
+                return Of(p.Operand, isLocal, isCustom);
             case BinaryNode b:
                 // Along the chain of left operands in a loop, left to right: a long chain does not deepen the stack.
                 var spine = b.Spine;
-                if (Of(spine[0].Left, isLocal) is not { } shape) return null;
+                if (Of(spine[0].Left, isLocal, isCustom) is not { } shape) return null;
                 foreach (var binary in spine)
                 {
                     if (binary.Operator is not ("+" or "-" or "*" or "/" or "^" or "&" or "=" or "<>" or "<" or ">" or "<=" or ">=")) return null;
-                    if (Of(binary.Right, isLocal) is not { } right) return null;
+                    if (Of(binary.Right, isLocal, isCustom) is not { } right) return null;
                     var rows = shape.Rows == 1 ? right.Rows : right.Rows == 1 ? shape.Rows : Math.Max(shape.Rows, right.Rows);
                     var columns = shape.Columns == 1 ? right.Columns : right.Columns == 1 ? shape.Columns : Math.Max(shape.Columns, right.Columns);
                     if ((long)rows * columns > ValueArray.MostCells) return null;
                     shape = (rows, columns);
                 }
                 return shape;
-            case FunctionNode { Function: null }:
-                return one; // #NAME?, one Value
+            case FunctionNode { Function: null } unknown:
+                return isCustom(unknown.Name) ? null : one; // a Custom Function's answer is the application's to shape; #NAME? is one Value
             case FunctionNode f when f.Name.Equals("TRANSPOSE", StringComparison.OrdinalIgnoreCase) && f.Arguments.Count == 1:
-                return Of(f.Arguments[0], isLocal) is { } inner ? (inner.Columns, inner.Rows) : null;
+                return Of(f.Arguments[0], isLocal, isCustom) is { } inner ? (inner.Columns, inner.Rows) : null;
             case FunctionNode f:
                 if (f.Function.ReturnsReference || ArrayFromOneValue.Contains(f.Name)) return null;
-                return f.Arguments.All(a => Of(a, isLocal) == one) ? one : null;
+                return f.Arguments.All(a => Of(a, isLocal, isCustom) == one) ? one : null;
             default:
                 return null;
         }

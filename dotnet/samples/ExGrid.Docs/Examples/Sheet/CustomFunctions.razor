@@ -1,0 +1,28 @@
+@using ExGrid.Data
+@using global::ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+
+<ExSheet @bind-Document="_document" Functions="Desk" ViewportHeight="440" ViewportWidth="ViewportSize.Stretch" />
+
+@code {
+    private const string Module = "./js/desk-functions.js";
+
+    // Declared once: the Sheet keeps the functions it was made with.
+    private static readonly SheetFunction[] Desk =
+    [
+        new("DESK.FEE", "Returns the fee on a trade, by the desk that made it.",
+        [
+            new("amount", CustomArgumentKind.Number),
+            new("desk", CustomArgumentKind.Text)
+            {
+                Values = [new("\"standard\"", "\"standard\" - 5 basis points"), new("\"client\"", "\"client\" - 2 basis points, 25 at least"), new("\"house\"", "\"house\" - no fee")],
+            },
+        ], ScriptFunction.Of(Module, "fee")),
+        new("DESK.ISIN", "Returns whether a text is an ISIN with the right check digit.", [new("text", CustomArgumentKind.Text)], ScriptFunction.Of(Module, "isIsin")),
+        new("DESK.REPAY", "Returns the equal repayments of a loan and what is left after each.",
+            [new("loan", CustomArgumentKind.Number), new("payments", CustomArgumentKind.Number)], ScriptFunction.Of(Module, "repay")),
+    ];
+
+    private SheetDocument _document = DeskSums.Document();
+}

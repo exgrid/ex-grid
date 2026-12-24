@@ -30,6 +30,15 @@ import { equalsIgnoreCase, foldCase, startsWithIgnoreCase } from './text-casing'
 // Open Report. Cell Formats cross at the levels the file records them — cell, row and column — with the column widths, in
 // Excel's own unit (ADR-0071); a colour that names the theme is the RGB the file's theme gives it (ADR-0330 §8).
 
+/** What a read of an `.xlsx` workbook may be told: the file layer's limits, progress, pacing and cancellation, and the
+ * application's own functions. */
+export interface XlsxOpenOptions extends XlsxReadOptions {
+    /** The names of the Custom Functions the application declares to the Sheet it opens the document in (ADR-0843), without
+     * regard to case: a Formula that calls one is not listed in the Open Report as calling a function ExSheet does not
+     * support. The document records no function, so opening it elsewhere still needs them declared there. */
+    readonly customFunctions?: readonly string[];
+}
+
 /**
  * Reads the workbook in `file` into a Workbook Document under `culture`, with its Open Report, or refuses it by name
  * (`XlsxOpenError`). The read goes a batch of cells at a time, reporting progress and yielding between slices as `options`
@@ -40,11 +49,12 @@ import { equalsIgnoreCase, foldCase, startsWithIgnoreCase } from './text-casing'
  *   read and Values are shown from here on. No Value read from the file depends on it, and nothing in the file is taken for
  *   it. A locale the engine holds no data for throws a `RangeError` before the file is read.
  * @param options - The file layer's limits, progress, pacing and cancellation (ADR-0330 §9); its defaults when left out. An
- *   aborted `signal` is looked at between slices, and a cancelled read opens nothing.
+ *   aborted `signal` is looked at between slices, and a cancelled read opens nothing. With them, the names of the
+ *   application's own functions (ADR-0843).
  * @returns The Workbook Document and its Open Report.
  * @throws XlsxOpenError - The workbook is refused, and nothing opens.
  */
-export async function openXlsxWorkbook(file: Uint8Array | ArrayBuffer | Blob, culture: Culture | string, options?: XlsxReadOptions): Promise<XlsxOpenResult> {
+export async function openXlsxWorkbook(file: Uint8Array | ArrayBuffer | Blob, culture: Culture | string, options?: XlsxOpenOptions): Promise<XlsxOpenResult> {
     // Refused before the file is read: a document under a culture the engine cannot name could not be opened.
     const workbookCulture = typeof culture === 'string' ? Culture.of(culture) : culture;
     let reader: XlsxReader;
@@ -55,7 +65,7 @@ export async function openXlsxWorkbook(file: Uint8Array | ArrayBuffer | Blob, cu
         throw e;
     }
     try {
-        return await new Mapping(reader, workbookCulture, options?.signal).read();
+        return await new Mapping(reader, workbookCulture, options?.signal, options?.customFunctions).read();
     } catch (e) {
         if (e instanceof XlsxError) throw XlsxOpenError.fromFile(e);
         throw e;
@@ -102,12 +112,14 @@ class Mapping {
     readonly #notCarried: NotCarried[] = [];
     readonly #unsupported: UnsupportedFunctionCell[] = [];
     readonly #definedNames: ReadonlySet<string>;
+    readonly #customFunctions: ReadonlySet<string>;
     readonly #hasExcelTables: boolean;
     readonly #dateStyles = new Map<number, boolean>();
     readonly #styles: StyleReading;
     #namesTheme = false;
 
-    constructor(reader: XlsxReader, culture: Culture, signal: AbortSignal | undefined) {
+    constructor(reader: XlsxReader, culture: Culture, signal: AbortSignal | undefined, customFunctions: readonly string[] | undefined) {
+        this.#customFunctions = new Set(customFunctions?.map(foldCase));
         this.#reader = reader;
         this.#culture = culture;
         this.#signal = signal;
@@ -433,7 +445,8 @@ class Mapping {
         return { entry, unsupported: functions };
     }
 
-    #report(sheet: string, cell: string, functions: readonly string[]): void {
+    #report(sheet: string, cell: string, named: readonly string[]): void {
+        const functions = named.filter(name => !this.#customFunctions.has(foldCase(name)));
         if (functions.length > 0) this.#unsupported.push({ sheet, cell, functions });
     }
 

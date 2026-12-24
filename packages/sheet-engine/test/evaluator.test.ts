@@ -25,6 +25,10 @@ const noCells: CellReader = {
     spill: () => Operand.ofError('#REF!'),
     formulaAt: () => undefined,
     ownFormulaAt: () => undefined,
+    customFunction: () => undefined,
+    runCustom: () => { throw new Error('No Custom Function is declared.'); },
+    customFailed: () => undefined,
+    waits: () => undefined,
 };
 
 function evaluate(formula: string): string {
