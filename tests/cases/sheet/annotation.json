@@ -1,5 +1,5 @@
 {
-  "about": "A Sheet's Annotations (ADR-0776, SH-170 to SH-172): its Notes and Comment Threads put on cells and taken away, what an insertion, a sort, a paste and a fill do to them, and what the Sheet Document of version 18 records.",
+  "about": "A Sheet's Annotations (ADR-0776, SH-170 and SH-176): its Notes and Comment Threads put on cells and taken away, what an insertion, a sort, a paste and a fill do to them, and what the Sheet Document of version 18 records.",
   "kind": "sheet",
   "culture": "en-US",
   "cases": [
@@ -28,7 +28,7 @@
       ]
     },
     {
-      "name": "ADR-0776 (SH-171): rows and columns inserted and deleted move an Annotation with its cell, one on a cell deleted goes with it, and undo gives it back",
+      "name": "ADR-0776 (SH-176): rows and columns inserted and deleted move an Annotation with its cell, one on a cell deleted goes with it, and undo gives it back",
       "steps": [
         {"do": {"setAnnotations": [{"at": "A1", "note": {"text": "stays"}}, {"at": "B4", "note": {"text": "moves"}}, {"at": "C2", "note": {"text": "goes"}}]}},
         {"do": {"insertRows": [1, 2]}, "expect": {"annotations": [{"at": "A1", "note": {"text": "stays"}}, {"at": "C4", "note": {"text": "goes"}}, {"at": "B6", "note": {"text": "moves"}}]}},
@@ -40,7 +40,7 @@
       ]
     },
     {
-      "name": "ADR-0776 (SH-171): an insertion that would push an Annotation off the Sheet is refused, as one that would push an Entry off is",
+      "name": "ADR-0776 (SH-176): an insertion that would push an Annotation off the Sheet is refused, as one that would push an Entry off is",
       "steps": [
         {"do": {"annotate": {"at": "A1048576", "note": {"text": "last"}}}},
         {"do": {"insertRows": [3, 1]}, "expect": {"throws": {"refusal": "refused", "reason": "entriesWouldLeaveSheet"}}},
@@ -48,7 +48,7 @@
       ]
     },
     {
-      "name": "ADR-0776 (SH-171): a sort moves an Annotation with its row, one on a blank cell of the row too, and leaves one beside the range; undo puts them back",
+      "name": "ADR-0776 (SH-176): a sort moves an Annotation with its row, one on a blank cell of the row too, and leaves one beside the range; undo puts them back",
       "steps": [
         {"do": {"enter": {"A1": "Name", "B1": "Units", "A2": "pears", "B2": "3", "A3": "apples", "B3": "1", "A4": "plums", "B4": "2"}}},
         {"do": {"setAnnotations": [{"at": "A1", "note": {"text": "head"}}, {"at": "B2", "note": {"text": "three"}}, {"at": "C3", "note": {"text": "one"}}, {"at": "E3", "note": {"text": "beside"}}]}},
@@ -58,7 +58,7 @@
       ]
     },
     {
-      "name": "ADR-0776 (SH-171): a paste gives the cells written the Annotations of the cells they come from, a repeat included, and one from a cell with none leaves theirs; a fill, Delete and an entry leave them all",
+      "name": "ADR-0776 (SH-176): a paste gives the cells written the Annotations of the cells they come from, a repeat included, and one from a cell with none leaves theirs; a fill, Delete and an entry leave them all",
       "steps": [
         {"do": {"enter": {"A1": "1", "A2": "2"}}},
         {"do": {"setAnnotations": [{"at": "A1", "thread": {"comments": [{"author": {"name": "Kim", "userId": "S::kim@example.com::11111111-2222-3333-4444-555555555555", "providerId": "AD"}, "posted": "2026-12-24T10:30:00Z", "text": "Is this net?", "id": "{6F1D3B0E-0A6C-4C0B-9D59-1F2D3C4B5A69}"}, {"author": {"name": "Lee"}, "posted": "2026-12-24T10:31:05.25Z", "text": "Gross.\nNet is in F."}]}}, {"at": "D5", "note": {"text": "kept"}}, {"at": "D4", "note": {"text": "replaced"}}]}},
@@ -72,7 +72,7 @@
       ]
     },
     {
-      "name": "ADR-0776 (SH-171): a Protected Sheet refuses to put an Annotation on a cell, to change one and to take one away, an unlocked cell's too",
+      "name": "ADR-0776 (SH-176): a Protected Sheet refuses to put an Annotation on a cell, to change one and to take one away, an unlocked cell's too",
       "steps": [
         {"do": {"annotate": {"at": "B2", "note": {"text": "held"}}}},
         {"do": {"setCellFormat": {"ranges": ["A1:B2"], "change": {"locked": false}}}},
@@ -83,14 +83,14 @@
       ]
     },
     {
-      "name": "ADR-0776 (SH-172): the Sheet Document records each Annotation by its cell, with only what it has, and gives it back as it was",
+      "name": "ADR-0776 (SH-170): the Sheet Document records each Annotation by its cell, with only what it has, and gives it back as it was",
       "steps": [
         {"do": {"setAnnotations": [{"at": "B2", "note": {"author": "Kim", "text": "one\ntwo"}}, {"at": "A1", "thread": {"resolved": true, "comments": [{"author": {"name": "Kim", "userId": "S::kim@example.com::11111111-2222-3333-4444-555555555555", "providerId": "AD"}, "posted": "2026-12-24T10:30:00Z", "text": "Is this net?", "id": "{6F1D3B0E-0A6C-4C0B-9D59-1F2D3C4B5A69}"}, {"author": {"name": "Lee"}, "posted": "2026-12-24T10:31:05.25Z", "text": "Gross.\nNet is in F."}]}}, {"at": "C1", "note": {"text": "済"}}]}, "expect": {"documentJson": "{\"version\":18,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"annotations\":[{\"at\":\"A1\",\"thread\":{\"resolved\":true,\"comments\":[{\"author\":{\"name\":\"Kim\",\"userId\":\"S::kim@example.com::11111111-2222-3333-4444-555555555555\",\"providerId\":\"AD\"},\"posted\":\"2026-12-24T10:30:00Z\",\"text\":\"Is this net?\",\"id\":\"{6F1D3B0E-0A6C-4C0B-9D59-1F2D3C4B5A69}\"},{\"author\":{\"name\":\"Lee\"},\"posted\":\"2026-12-24T10:31:05.25Z\",\"text\":\"Gross.\\nNet is in F.\"}]}},{\"at\":\"C1\",\"note\":{\"text\":\"\\u6E08\"}},{\"at\":\"B2\",\"note\":{\"author\":\"Kim\",\"text\":\"one\\ntwo\"}}],\"cells\":[]}"}},
         {"reopen": "json", "expect": {"annotations": [{"at": "A1", "thread": {"resolved": true, "comments": [{"author": {"name": "Kim", "userId": "S::kim@example.com::11111111-2222-3333-4444-555555555555", "providerId": "AD"}, "posted": "2026-12-24T10:30:00Z", "text": "Is this net?", "id": "{6F1D3B0E-0A6C-4C0B-9D59-1F2D3C4B5A69}"}, {"author": {"name": "Lee"}, "posted": "2026-12-24T10:31:05.25Z", "text": "Gross.\nNet is in F."}]}}, {"at": "C1", "note": {"text": "済"}}, {"at": "B2", "note": {"author": "Kim", "text": "one\ntwo"}}]}}
       ]
     },
     {
-      "name": "ADR-0776 (SH-172): a document that says something no Annotation is, or two of one cell, is refused, and so is one of an earlier version that names them",
+      "name": "ADR-0776 (SH-170): a document that says something no Annotation is, or two of one cell, is refused, and so is one of an earlier version that names them",
       "steps": [
         {"reopen": {"sheetJson": "{\"version\":18,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"annotations\":{},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
         {"reopen": {"sheetJson": "{\"version\":18,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"annotations\":[{\"at\":\"A1\"}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},

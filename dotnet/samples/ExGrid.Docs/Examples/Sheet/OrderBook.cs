@@ -89,6 +89,33 @@ public static class OrderBook
             null => "Units: anything.",
         };
 
+    /// <summary>The same orders as they come back from a review: a Note on one figure, a question with its answer on another, and one that is resolved.</summary>
+    public static SheetDocument ReviewedDocument()
+    {
+        var workbook = Build();
+        var sheet = workbook.Sheets[0].Name;
+        var (mai, ken) = (new CommentAuthor("Mai Ito"), new CommentAuthor("Ken Sato"));
+        static DateTimeOffset At(int day, int hour, int minute) => new(2026, 12, day, hour, minute, 0, TimeSpan.Zero);
+        workbook.Do(sheet, SheetEdit.SetAnnotations([
+            // A Note begins with its author's name on a line of its own, as Excel's does; the name it is signed with stands beside the text.
+            new AnnotatedCell(CellAddress.Parse("D5"), new CellNote("Mai Ito:\nCounted twice.", "Mai Ito")),
+            // The first Comment asks, and the others answer it.
+            new AnnotatedCell(CellAddress.Parse("E4"), new CommentThread([
+                new CellComment(ken, At(21, 9, 5), "Is this before the discount?"),
+                new CellComment(mai, At(21, 9, 40), "Yes. The invoice says 4.50."),
+            ])),
+            new AnnotatedCell(CellAddress.Parse("C3"), new CommentThread([new CellComment(mai, At(18, 15, 20), "Capital A?")], isResolved: true)),
+        ]));
+        return workbook.ToDocument(sheet);
+    }
+
+    /// <summary>What is said on the Sheet, as the line above it counts it from the document.</summary>
+    public static string ReviewSaid(SheetDocument document)
+    {
+        var threads = document.Annotations.Select(cell => cell.Annotation).OfType<CommentThread>().ToList();
+        return $"Notes: {document.Annotations.Count - threads.Count}. Open threads: {threads.Count(thread => !thread.IsResolved)}. Resolved: {threads.Count(thread => thread.IsResolved)}.";
+    }
+
     /// <summary>The Amounts, F2:F11.</summary>
     public static CellRange AmountCells { get; } = CellRange.Parse("F2:F11");
 

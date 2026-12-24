@@ -701,7 +701,7 @@ takes the API's own default when it is left out. An enumeration is written as it
 (`sharedString`, `tooManyCells`), and a colour's ARGB as eight hex digits (`FFC00000`).
 
 **`xlsxRead`.** A case gives a `file`; any of `options` (`maxUncompressedBytes`, `maxCells`); `holds`, the aspects of the read
-its answer writes (`workbook`, `sharedStrings`, `styles`, `theme`, `sheets`, `batches`; `sheets` when it names none); and
+its answer writes (`workbook`, `sharedStrings`, `styles`, `theme`, `sheets`, `batches`, `comments`; `sheets` when it names none); and
 `saying`, the words a refusal's message starts with where the rest is the platform's own (an XML or zlib error), written as
 the answer's message. The file is one of:
 
@@ -722,7 +722,8 @@ Its `expect` is `{"refused": {reason, part, sheet, cell, message}}`, each missin
 `indexedColors`), where a key at its default is left out and a colour is `{kind, value, tint, resolved}`, `resolved` being what
 the workbook's theme and palette paint it; `theme`, the scheme's twelve colours; `sheets`, each `null` for a sheet that holds no
 cells or its `columns`, `rows` (each `[row, style]`), `cells`, `otherElements`, `customRowHeights`, `hiddenRows` and
-`frozenPanes`; and `batches`, each sheet's `[cells, rows]` per batch. A cell is `{at, type, value}` with `text`, `formula`
+`frozenPanes`; `batches`, each sheet's `[cells, rows]` per batch; and `comments`, what each sheet says about its cells (ADR-0776):
+`notes`, `threads` and `notRead`, each cell by its `at`. A cell is `{at, type, value}` with `text`, `formula`
 (`{text}` with any of `kind`, `ref`, `si`, `dynamic`), `style` and `rich` where they are not their default; an element is
 `{name}` with `attributes`, `children`, `text` and `cut` where it has them.
 
@@ -730,7 +731,7 @@ cells or its `columns`, `rows` (each `[row, style]`), `cells`, `otherElements`, 
 list left out taken from the default styles, `activeSheet`, `date1904`, `fullCalculationOnLoad`, `definedNames`,
 `maxUncompressedBytes`); and may ask for `"parts": true`, the parts written, and `read`, the aspects of reading them back. A
 step is `{"addSheet": name}` with any of `columns`, `visibility` and `frozen` (`[rows, columns]`, the panes its view freezes), `{"write": cell}`, `{"writeAll": [cells]}`, `{"writeRow":
-[row, style]}`, `{"addTable": table}`, `{"flush": true}` or `{"complete": true}`; each writes to the sheet added last, and a
+[row, style]}`, `{"addTable": table}`, `{"note": note}` or `{"commentThread": thread}` (as `comments` answers one, on the cell `at`, or at `[row, column]` for a place no sheet has), `{"flush": true}` or `{"complete": true}`; each writes to the sheet added last, and a
 cell is written as an answer's is. Its `expect` is `create` (`null`, or how creating the writer threw, when nothing else
 follows), `outcomes`, one per step, `null` or how it threw, as `{kind, message}` with `kind` one of the refusals above or
 `{"kind": "refused", reason, part, sheet, message}`, and, where asked, `parts`, each `[name, text]` in the zip's order with its
@@ -1077,7 +1078,7 @@ cells whose Values are one another's, a refusal alike only to a refusal, where t
 and not what they answer; of
 the Sheet, `document`, `documentJson` (its Sheet Document's JSON text, which both engines write alike), `conditionalFormats`
 (its rules in their order, as its document records them), `judgedBy` (the Formula each of them is judged by at the corner of its
-ranges, `null` for one that reads them all), `dataValidations` (its Data Validations, as its document records them), `validatedBy`
+ranges, `null` for one that reads them all), `annotations` (its Annotations, as its document records them, `[]` for none; ADR-0776), `dataValidations` (its Data Validations, as its document records them), `validatedBy`
 (the Formula each of those is judged by at the corner of its ranges, `null` for a list and for any value; ADR-0773), `columnWidths`, `entryAddresses`, `valueAddresses` and `recalculationPasses` (how many passes its last recalculation made, ADR-0124); of the step, `change`,
 `changes` (what a step, an undo or a redo changed on each Sheet it reached, by the Sheet's name), `refusal`
 (a `check`'s), `isUndone`, `ranges`, `stepSheet` (the Sheet a step was done on or made), `changesSheets`, `sheetsReached` (the Sheets a step, an undo, a

@@ -100,8 +100,12 @@ stand-in Excel writes for versions that know no threads: the author `tc=` and th
 a stand-in out where its thread was read.
 
 A Note's box is written 144 pixels wide and tall enough for its text, hidden until the pointer rests, in Excel's own colours. A Comment without an
-id that is a GUID, or with one the file holds already, is given one made from its place in the file, so that the same document is always the
-same file. An author without an account is written as Excel writes one that is not signed in: the name as the user id, and the provider `None`.
+id that is a GUID, or with one the file holds already, as a copied Sheet's Comments have, is given one made from its place in the file, so that the
+same document is always the same file. An author without an account is written as Excel writes one that is not signed in: the name as the user id, and the
+provider `None`, and read back as a name alone. A Comment nobody signed is written as by "Author", since the file has no place for one without a name. The
+stand-in beside a long thread ends where a cell's 32,767 characters do: it is Excel's repetition of the texts, which the thread's own part holds whole.
+
+Of two on one cell, which Excel never writes, a thread is kept before a Note, and then the first.
 
 **None of it refuses a file**, for ADR-0770 section 6's reason: it changes no Value. What is not carried is said in the Open Report as `notesAndComments`,
 its `detail` naming what:
@@ -110,7 +114,9 @@ its `detail` naming what:
   Format's are not (ADR-0071), nor is the size of its box;
 - `shown`: a Note kept open over the Sheet, which opens as the others do, shown when rested on;
 - `mention`: a Comment that names somebody by an `@`; the name stays in its text, and who it was is not carried;
-- `unread`: one that is on no cell, or answers a Comment that is not there, or whose part cannot be read; it is left out.
+- `author`: a Comment by somebody the file does not name, who opens as "Author";
+- `unread`: one that is on no cell or is a second on its cell, answers a Comment that is not there, has no moment there is, is longer than a cell's text
+  may be, or whose part cannot be read; it is left out. Where the threads' part cannot be read, the stand-ins open as the Notes they are to an older Excel.
 
 ## Questions to Excel (ADR-0208)
 

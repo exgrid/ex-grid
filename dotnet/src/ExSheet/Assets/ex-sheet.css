@@ -537,8 +537,13 @@
 .ex-sheet-validation-clear { margin-right: auto; }
 
 /* The panels of a Note and of a Comment Thread (ADR-0776 section 4), narrower than a dialog, as they stand beside one cell. A long
-   thread scrolls in its own list, so the reply stays in view beneath it. */
+   thread scrolls in its own list, which gives first where the popover is low, and the field after it, so what is typed stays in
+   view above the buttons. */
 .ex-sheet-annotation { width: 25em; }
+.ex-popover-body:has(> .ex-sheet-annotation) { display: flex; flex-direction: column; min-height: 0; }
+.ex-popover-body > .ex-sheet-annotation { min-height: 0; }
+.ex-sheet-annotation > :not(.ex-sheet-comments, textarea) { flex-shrink: 0; }
+.ex-sheet-annotation > textarea { min-height: 2.2em; }
 .ex-sheet-annotation .ex-popover-actions { flex-wrap: wrap; }
 .ex-sheet-annotation .ex-sheet-rule-button { white-space: nowrap; }
 .ex-sheet-annotation [hidden] { display: none; }
@@ -547,7 +552,9 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+    flex-shrink: 1000;
     max-height: 16em;
+    min-height: 1.5em;
     margin: 0;
     padding: 2px;
     overflow: auto;

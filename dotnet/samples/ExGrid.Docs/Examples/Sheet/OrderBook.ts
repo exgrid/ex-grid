@@ -79,6 +79,41 @@ export function unitsSaid(document: WorkbookDocument): string {
     return units.inputMessage.text === '' ? 'Units: a rule with no Input Message.' : `Units: ${units.inputMessage.text}`;
 }
 
+/** The same orders as they come back from a review: a Note on one figure, a question with its answer on another, and one that is resolved. */
+export function reviewedOrderBook(): WorkbookDocument {
+    const workbook = orderWorkbook();
+    const [mai, ken] = [{ name: 'Mai Ito' }, { name: 'Ken Sato' }];
+    workbook.do('Sheet1', SheetEdit.setAnnotations([
+        // A Note begins with its author's name on a line of its own, as Excel's does; the name it is signed with stands beside the text.
+        { address: CellAddress.parse('D5'), annotation: { kind: 'note', author: 'Mai Ito', text: 'Mai Ito:\nCounted twice.' } },
+        // The first Comment asks, and the others answer it. A moment is in UTC.
+        {
+            address: CellAddress.parse('E4'),
+            annotation: {
+                kind: 'thread', resolved: false,
+                comments: [
+                    { author: ken, posted: '2026-12-21T09:05:00Z', text: 'Is this before the discount?' },
+                    { author: mai, posted: '2026-12-21T09:40:00Z', text: 'Yes. The invoice says 4.50.' },
+                ],
+            },
+        },
+        {
+            address: CellAddress.parse('C3'),
+            annotation: { kind: 'thread', resolved: true, comments: [{ author: mai, posted: '2026-12-18T15:20:00Z', text: 'Capital A?' }] },
+        },
+    ]));
+    return workbook.toDocument();
+}
+
+/** What is said on the Sheet, as the line above it counts it from the document. */
+export function reviewSaid(document: WorkbookDocument): string {
+    const [first] = document.sheets;
+    if (first === undefined) throw new Error('A Workbook holds a Sheet.');
+    const said = first.annotations.map(({ annotation }) => (annotation.kind === 'note' ? 'note' : annotation.resolved ? 'resolved' : 'open'));
+    const count = (kind: string): string => String(said.filter(each => each === kind).length);
+    return `Notes: ${count('note')}. Open threads: ${count('open')}. Resolved: ${count('resolved')}.`;
+}
+
 function orderWorkbook(): Workbook {
     const sheet = 'Sheet1';
     const workbook = new Workbook(Culture.of('en-US'), [sheet]);

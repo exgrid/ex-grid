@@ -190,6 +190,7 @@ export class SheetThreadPanel {
                 this.#refusal.textContent = '';
                 this.show(this.#thread);
                 atEnd(this.#changing.field);
+                this.#changing.field.scrollIntoView({ block: 'nearest' });
             });
             // Several of them stand in one thread, so each says which Comment it is of.
             edit.setAttribute('aria-label', `${word}, ${moment}`);

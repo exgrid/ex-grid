@@ -715,6 +715,64 @@ await sheet.DoAsync("Totals", SheetEdit.MoveSheet(0));</code></pre>
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Notes and comments">
+        <p>
+            A cell can carry what somebody says about it, as in Excel: a <b>Note</b>, one text signed with a name, or a
+            <b>Comment Thread</b>, a question others answer and somebody resolves. A cell has one of the two at most. A
+            triangle in its corner tells which, red for a Note, purple for a thread and grey for one resolved, and a screen
+            reader is told it after the Value. No Formula reads them. The document raised records them, and an
+            <code>.xlsx</code> carries them both ways.
+        </p>
+        <ul>
+            <li>
+                <b>Read one</b> by moving the selection to its cell or resting the pointer on it: the text shows below the
+                cell, a thread's Comments in turn with who wrote each and when, in the reader's own time zone. A long one is cut
+                there, and ends with the key that opens the whole.
+            </li>
+            <li>
+                <b><kbd>Shift</kbd>+<kbd>F2</kbd> opens the cell's Note</b>, or a new one that begins with the author's name.
+                <b><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F2</kbd> opens its thread</b>, ready for a reply, or a new one. The
+                panel stands beside the cell, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> writes and <kbd>Escape</kbd> gives up. The
+                Context Menu offers the same, and so does the toolbar's <code>CommentsItem</code> (<code>'comments'</code> on a
+                React toolbar), which the default row does not hold: its list adds Delete, for every one selected, and
+                Previous and Next, which go through the Sheet.
+            </li>
+            <li>
+                <b>A thread</b> is answered, resolved and reopened in its panel, and takes no reply while it is resolved. A
+                Comment written under the reader's own name can be edited. Each change is one step on the undo stack, where
+                Excel's cannot be undone.
+            </li>
+            <li>
+                <b>You say who is writing</b> with <code>CommentAuthor</code> (<code>commentAuthor</code> in React): a name
+                and, where you have one, the account behind it. Without it what is written is signed Author. A name is not a
+                lock: whoever can change the document can change any Comment, so keep on your server what you must be
+                sure of.
+            </li>
+            <li>
+                <b>They go where the cell's content goes</b>: with inserted and deleted rows and columns, with a sort and with a
+                copy inside the Sheet. Delete, a new entry and a fill leave them where they are, and a paste of a cell with none
+                takes none away. A Protected Sheet shows them and refuses a change.
+            </li>
+            <li>
+                <b>Your code sets them</b> with <code>SheetEdit.Annotate</code> for a cell, <code>SheetEdit.SetAnnotations</code>
+                for the whole list and <code>SheetEdit.ClearAnnotations</code>, and reads them from the document's
+                <code>Annotations</code>. When another person's reply reaches the Sheet that way while the user types theirs,
+                the panel keeps what was typed, shows the thread as it now is, and posts when the user presses Post again.
+            </li>
+            <li>
+                <b>Not here</b>: a pane that lists every comment, a Note kept open over the Sheet, a look inside a Note's text and
+                naming somebody with an <code>@@</code>.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(Comments)" Mud="typeof(CommentsMud)" CodeOpen="true"
+                     Files="@(["Examples/Sheet/OrderBook.cs"])">
+            The week's orders back from a review. Select E4 to read the question and its answer, then press
+            <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F2</kbd>, type a reply and press <kbd>Ctrl</kbd>+<kbd>Enter</kbd>; Resolve
+            Thread turns its corner grey. On D5 press <kbd>Shift</kbd>+<kbd>F2</kbd> to change the Note. The button above
+            writes one on D9 from code, and Next in the Comments list goes to each in turn.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Find and Replace">
         <p>
             <kbd>Ctrl</kbd> + <kbd>F</kbd> on a Sheet opens its find panel, and <kbd>Ctrl</kbd> + <kbd>H</kbd> opens it with
@@ -795,6 +853,10 @@ await sheet.DoAsync("Totals", SheetEdit.MoveSheet(0));</code></pre>
         <ApiTable Type="typeof(global::ExSheet.SheetFindLabelIds)" />
         <ApiTable Type="typeof(global::ExSheet.Engine.DataValidation)" />
         <ApiTable Type="typeof(global::ExSheet.Engine.ValidationAlert)" />
+        <ApiTable Type="typeof(global::ExSheet.Engine.CellNote)" />
+        <ApiTable Type="typeof(global::ExSheet.Engine.CommentThread)" />
+        <ApiTable Type="typeof(global::ExSheet.Engine.CellComment)" />
+        <ApiTable Type="typeof(global::ExSheet.Engine.CommentAuthor)" />
         <ApiTable Type="typeof(global::ExSheet.Engine.WorkbookDocument)" />
         <ApiTable Type="typeof(global::ExSheet.Engine.WorkbookChange)" />
         <ApiTable Type="typeof(global::ExSheet.SheetsChange)" />

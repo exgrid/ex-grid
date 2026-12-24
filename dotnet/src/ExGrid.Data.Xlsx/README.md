@@ -55,9 +55,11 @@ while (await sheet.ReadAsync())
 the defined names), the shared strings, the styles and the theme. `OpenSheet` then reads one
 worksheet's cells: its column widths come first, `ConditionalFormats` holds its conditional
 formatting and `DataValidations` its data validation once every cell is read, and `OtherElements` lists what else it holds
-(merged cells, hyperlinks, notes, print settings, extensions and the rest), none of which
+(merged cells, hyperlinks, print settings, extensions and the rest), none of which
 is read: each comes as an `XlsxElement` with its attributes, its text and its first children, enough
 for the program reading the file to judge whether it holds anything that matters to it.
+`ReadComments` reads what a worksheet says about its cells: its notes, and its threads of comments with who
+wrote each and when. `AddNote` and `AddCommentThread` write them, in the parts Excel has for them.
 
 A stream that cannot seek — a browser's `IBrowserFile` stream, a request body — is copied into
 memory first, as far as the size limit allows. An Excel 97–2003 or encrypted file is told apart
