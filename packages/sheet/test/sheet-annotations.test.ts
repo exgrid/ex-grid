@@ -254,6 +254,8 @@ describe('a Comment Thread in its panel', () => {
         openThread();
         expect([buttonsOf(element), [...element.querySelectorAll<HTMLElement>('.ex-popover textarea')].map(each => each.hidden), element.querySelectorAll('.ex-sheet-comment button').length])
             .toEqual([['Delete Thread', 'Reopen', 'Close'], [true], 0]);
+        // Enter straight after the key that opened it reopens the thread, and deletes nothing.
+        expect(document.activeElement?.textContent).toBe('Reopen');
         press(element, 'Reopen');
         expect([resolved(), document.activeElement]).toEqual([false, field(element)]);
         press(element, 'Delete Thread');

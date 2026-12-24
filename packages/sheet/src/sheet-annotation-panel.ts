@@ -156,12 +156,12 @@ export class SheetThreadPanel {
         this.#actions.replaceChildren(...whole, last);
     }
 
-    /** Puts the keyboard where the next thing is typed, or on the first button where nothing is, the last Comment in view. */
+    /** Puts the keyboard where the next thing is typed, or on Reopen or Close where nothing is, never on Delete Thread; the last Comment in view. */
     takeKeyboard(): void {
         this.#list.scrollTop = this.#list.scrollHeight;
         if (this.#changing !== undefined) atEnd(this.#changing.field);
         else if (this.#replies) atEnd(this.#reply);
-        else this.#actions.querySelector('button')?.focus({ preventScroll: true });
+        else this.#actions.lastElementChild?.querySelector('button')?.focus({ preventScroll: true });
     }
 
     #mayChange(comment: CellComment): boolean {
