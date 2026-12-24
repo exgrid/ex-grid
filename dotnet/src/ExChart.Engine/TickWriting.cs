@@ -67,11 +67,15 @@ internal static class TickWriting
 
     /// <summary>
     /// The code that writes one side's axis of one panel: the one its series share, hidden ones included. A series that
-    /// declares none has no say; two that declare different codes leave the axis to plain numbers.
+    /// declares none has no say; two that declare different codes leave the axis to plain numbers. An axis of shares is in percent,
+    /// whatever its values are written with (ADR-0901).
     /// </summary>
     public static string? SharedCode(IEnumerable<ChartSeries> series, string panel, AxisSide side)
     {
-        var codes = series.Where(s => s.Panel == panel && s.Axis == side).Select(s => s.FormatCode).OfType<string>().Distinct(StringComparer.Ordinal).Take(2).ToList();
+        var read = series.Where(s => s.Panel == panel && s.Axis == side).ToList();
+        if (read.Exists(s => s.Share))
+            return "0%";
+        var codes = read.Select(s => s.FormatCode).OfType<string>().Distinct(StringComparer.Ordinal).Take(2).ToList();
         return codes is [var one] ? one : null;
     }
 

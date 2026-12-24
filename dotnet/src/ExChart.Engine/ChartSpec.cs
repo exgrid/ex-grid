@@ -97,7 +97,7 @@ public static class ChartSpec
     internal static readonly string[] TriangleKeys = ["data", "a", "b", "c"];
     internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format", "groups"];
     internal static readonly string[] SeriesKeys =
-        ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "mergeTo", "label", "panel", "stack", "total", "sum", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
+        ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "mergeTo", "label", "panel", "stack", "share", "total", "sum", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
          "split", "line", "marker", "colourAs", "forecast", "pointLabels"];
     internal static readonly string[] ForecastKeys = ["column", "values", "meaning"];
     internal static readonly string[] PointLabelKeys = ["at", "text"];
@@ -367,6 +367,7 @@ public static class ChartSpec
                 "label": { "type": "string", "description": "A column naming each point, for its tooltip." },
                 "panel": { "type": "string", "description": "The panel it is drawn in; series naming the same panel share it." },
                 "stack": { "type": "string", "description": "The stack of an amount or a level, for quantities that add up: a panel's series naming the same one stand on top of one another, amounts as bars and levels as areas, and their total is said under this name." },
+                "share": { "type": "boolean", "description": "Whether a series of a stack is drawn as its share of the stack's total, on an axis from 0% to 100%: give it to every series of the stack. Leave it out where the total matters as well." },
                 "total": { "type": "string", "description": "A change's column of true and false, true where the row is a total the running value stands at, such as an opening or a closing value: y holds that total, and its bar is drawn from zero." },
                 "sum": { "type": "string", "description": "On a labels axis, the name of a bar the chart adds after a change's last row for what its rows come to: name one instead of adding the rows up yourself." },
                 "axis": { "enum": ["left", "right"], "description": "The vertical axis it reads on." },
@@ -1588,10 +1589,14 @@ public static class ChartSpec
             if (stack is not null && kind is not (SeriesKind.Amount or SeriesKind.Level))
                 throw Refuse($"{path}.stack", kind == SeriesKind.Change ? $"{path}.stack belongs to an amount or a level: a change stands on the ones before it, not on another series."
                     : $"{path}.stack belongs to an amount or a level: a {kindText} added to another is no quantity.");
+            var share = Bool(s, "share", path) == true;
+            if (share && stack is null)
+                throw Refuse($"{path}.share", $"{path}.share draws a series as its share of what its stack comes to, and it names no stack.");
             result = result with
             {
                 Panel = panel,
                 Stack = stack,
+                Share = share,
                 Axis = s.TryGetProperty("axis", out _)
                     ? Choice(s, "axis", path, new Dictionary<string, AxisSide> { ["left"] = AxisSide.Left, ["right"] = AxisSide.Right }, "the vertical axis it reads on")
                     : AxisSide.Left,

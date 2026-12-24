@@ -556,7 +556,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             return Fitted(fitted).Series(e.GetProperty("id").GetString()!, e.GetProperty("name").GetString()!);
         }
         Allow(e, "a series", "id", "name", "kind", "step", "axis", "panel", "keys", "fromZero", "interpolated", "segments", "forecasts", "pointLabels", "points", "colourBy", "sizeBy",
-            "details", "edges", "bars", "mergeTo", "interval", "xInterval", "thinned", "sampler", "format", "formatCode", "stack");
+            "details", "edges", "bars", "mergeTo", "interval", "xInterval", "thinned", "sampler", "format", "formatCode", "stack", "share");
         var id = e.GetProperty("id").GetString()!;
         // A series that leaves out its kind declares none, which the definition refuses (ADR-0253).
         var s = new ChartSeries { Id = id, Name = e.GetProperty("name").GetString()!, Kind = e.TryGetProperty("kind", out var kind) ? Enum<SeriesKind>(kind) : SeriesKind.Undeclared };
@@ -564,6 +564,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         if (e.TryGetProperty("axis", out var axis)) s = s with { Axis = Enum<AxisSide>(axis) };
         if (e.TryGetProperty("panel", out var panel)) s = s with { Panel = panel.GetString()! };
         if (e.TryGetProperty("stack", out var stack)) s = s with { Stack = stack.GetString()! };
+        if (e.TryGetProperty("share", out var share)) s = s with { Share = share.GetBoolean() };
         if (e.TryGetProperty("keys", out var keys))
         {
             Allow(keys, "keys", "colour", "lineStyle", "marker");

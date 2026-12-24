@@ -79,7 +79,9 @@ stand side by side.
   `FormatCode` named instead: the total is a value the function was never handed, as a candle's change is (ADR-0420).
 - **A total of what is shown.** With a series hidden, the tooltip says `2 of 3 series` beside the total.
 
-A share stack (100%), whose negative values have no meaning, is not offered.
+A share stack (100%), whose negative values have no meaning, is not offered. *(2026-12-24,
+[ADR-0901](0901-a-stack-may-be-read-in-shares-of-its-whole-and-hiding-a-series-changes-no-share.md): it is, and draws no shares where values of both
+signs stand.)*
 
 ### Names under bars are all shown
 
@@ -123,7 +125,7 @@ line's four points, and a bar's row must be whole.
 
 ## Later
 
-Shares (100%), a bar coloured by its sign, a click on a bar going to its row, error bars on
+A bar coloured by its sign, a click on a bar going to its row, error bars on
 bars, and an Amount through a Chart Source. The waterfall is
 [ADR-0751](0751-a-change-is-a-step-of-a-walk-from-one-total-to-the-next.md); ExPivot's pivot chart is
 [ADR-0752](0752-a-pivot-chart-is-the-chart-of-a-pivot-report-made-from-the-report-itself.md).

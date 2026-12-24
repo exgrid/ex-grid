@@ -87,10 +87,15 @@ export function writeComputed(value: number, span: number): string {
 
 /**
  * The code that writes one side's axis of one panel: the one its series share, hidden ones included. A series that
- * declares none has no say; two that declare different codes leave the axis to plain numbers.
+ * declares none has no say; two that declare different codes leave the axis to plain numbers. An axis of shares is in percent,
+ * whatever its values are written with (ADR-0901).
  */
 export function sharedCode(series: readonly ChartSeries[], panel: string, side: AxisSide): string | undefined {
-    const codes = new Set(series.filter(s => s.panel === panel && s.axis === side).flatMap(s => (s.formatCode === undefined ? [] : [s.formatCode])));
+    const read = series.filter(s => s.panel === panel && s.axis === side);
+    if (read.some(s => s.share)) {
+        return '0%';
+    }
+    const codes = new Set(read.flatMap(s => (s.formatCode === undefined ? [] : [s.formatCode])));
     return codes.size === 1 ? [...codes][0] : undefined;
 }
 

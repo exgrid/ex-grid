@@ -358,6 +358,7 @@ export interface ChartSeries {
     readonly reachesZero: boolean;
     readonly sampler?: SeriesSampler;
     readonly segments: readonly Segment[];
+    readonly share: boolean;
     readonly sizeBy?: PointSize;
     readonly stack?: string;
     readonly step: StepSide;
@@ -388,6 +389,7 @@ export interface ChartSeriesOptions {
     readonly points?: readonly ChartPoint[];
     readonly sampler?: SeriesSampler;
     readonly segments?: readonly Segment[];
+    readonly share?: boolean;
     readonly sizeBy?: PointSize;
     readonly stack?: string;
     readonly step?: StepSide;

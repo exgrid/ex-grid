@@ -72,7 +72,7 @@ public static class ChartReadings
         var visible = p.Series.Select(piece => byId[piece.Id]).ToList();
         var lines = p.Series.Select(piece => byId[piece.Id].Kind == SeriesKind.PriceRange
             ? Candle(byId[piece.Id], piece, p, scene, axis, position)
-            : Line(byId[piece.Id], piece, p, axis, position, visible)).ToList();
+            : Line(byId[piece.Id], piece, p, axis, position, visible, definition.Series)).ToList();
         var totals = p.VolumeOf is null
             ? TotalsAt(definition, p, visible, position).Concat(visible.SelectMany(s => StandsAt(s, axis, position))).ToEquatableList()
             : EquatableList<ReadingTotal>.Empty;
@@ -165,17 +165,28 @@ public static class ChartReadings
     // Stack's series that is, and a Stack that lacks a value has none (ADR-0750).
     private static IEnumerable<ReadingTotal> TotalsAt(ChartDefinition definition, PanelScene panel, IEnumerable<ChartSeries> visible, double x)
     {
-        var whole = Bars.StacksOf(definition.Series.Where(s => s.Panel == panel.Name));
-        foreach (var stack in Bars.StacksOf(visible).Where(stack => stack.Members.Count > 1))
+        foreach (var stack in Bars.StacksOf(visible, definition.Series).Where(stack => stack.Members.Count > 1))
         {
             if (Bars.At(stack, x) is not { } at) continue;
-            var all = whole.Single(w => w.Name == stack.Name).Members.Count;
+            var all = definition.Series.Count(s => s.Panel == panel.Name && s.Stack == stack.Name);
             var shown = stack.Members.Count < all ? $"{stack.Members.Count} of {all} series" : null;
             var lacks = at.Missing.Count == 0 ? null : $"no value for {string.Join(", ", at.Missing)}";
+            // What the shown ones are of the whole, which is all of it where every one is shown.
+            var part = shown is not null && at.Total is { } sum && stack.Shares?.WholeAt(x) is { } whole ? Shares.Write(sum.ToDouble() / whole) : null;
             yield return new ReadingTotal($"{stack.Name} total", at.Total is { } total ? stack.Members[0].Write(total) : null,
-                Join(Join(lacks, shown), at.Total is null ? null : Forecasts.SumMeaning(stack.Members, x)));
+                Join(Join(Join(stack.Shares is { } shares ? WithoutWhole(shares, x) : lacks, part), shown), at.Total is null ? null : Forecasts.SumMeaning(stack.Members, x)));
         }
     }
+
+    // Why a Stack of shares has none at `x`, or null where it has (ADR-0901).
+    private static string? WithoutWhole(Shares shares, double x) => Bars.At(shares.Of, x) is not { } at ? null : Shares.LackAt(at) switch
+    {
+        null => null,
+        Shares.Lack.Missing => $"no shares: no value for {string.Join(", ", at.Missing)}",
+        Shares.Lack.Mixed => "no shares: values of both signs",
+        Shares.Lack.Zero => "no shares: the total is zero",
+        var lack => throw new InvalidOperationException($"No reason for {lack}."),
+    };
 
     // Where a Change's walk stands after the change at `x` (ADR-0751); at a total its own line says it.
     private static IEnumerable<ReadingTotal> StandsAt(ChartSeries s, ChartAxis axis, double x)
@@ -243,14 +254,16 @@ public static class ChartReadings
             new[] { new ReadingLine(s.Id, s.Name, look, $"edge from {Key(e.From)} to {Key(e.To)}", null, (m.Edge.Y1 + m.Edge.Y2) / 2) { Kind = s.Kind } }.ToEquatableList(), 0);
     }
 
-    private static ReadingLine Line(ChartSeries s, SeriesPiece piece, PanelScene panel, ChartAxis axis, double x, IReadOnlyList<ChartSeries> visible)
+    private static ReadingLine Line(ChartSeries s, SeriesPiece piece, PanelScene panel, ChartAxis axis, double x, IReadOnlyList<ChartSeries> visible, IReadOnlyList<ChartSeries> all)
     {
         var vertical = s.Axis == AxisSide.Right ? panel.Right : panel.Left;
         double? Y(double height) => vertical is { } v ? v.YOf(height, panel.Plot) : null;
         ReadingLine Make(string? value, string? note, double? y) => new(s.Id, s.Name, piece.Look, value, note, y) { Kind = s.Kind, Stacked = piece.Stacked };
         // A Level of a Stack is read at its own value, and stands at its area's outer edge (ADR-0900).
-        var stack = piece.Stacked ? Bars.StackOf(visible, s) : null;
-        double? Stands(double own) => (stack is null ? own : StackedAreas.EndAt(stack, s, x)) is { } end ? Y(end) : null;
+        var stack = Bars.StackOf(visible, s, all);
+        double? Stands(double own) => (stack is { OfLevels: true } ? StackedAreas.EndAt(stack, s, x) : own) is { } end ? Y(end) : null;
+        // Its share beside it, in a Stack of shares that has any at `x` (ADR-0901).
+        string? ShareOf(ChartValue own) => stack?.Shares?.WholeAt(x) is { } whole ? Shares.Write(own.ToDouble() / whole) : null;
 
         // A thinned pixel names its range, never one point as if it were the only one (ADR-0254).
         var thinned = piece.Thinned.FirstOrDefault(t => t.From <= x && x <= t.To);
@@ -279,7 +292,7 @@ public static class ChartReadings
         {
             if (!points.Any(q => q.X == x)) return Make(null, "no amount here", null);
             if (points.First(q => q.X == x).Y is not { } amount) return Make(null, "missing", null);
-            return Make(s.Write(amount), Forecasts.At(s, x)?.Meaning, piece.Bars.Where(b => b.From <= x && x <= b.To).Select(b => (double?)b.EndY).FirstOrDefault());
+            return Make(s.Write(amount), Join(ShareOf(amount), Forecasts.At(s, x)?.Meaning), piece.Bars.Where(b => b.From <= x && x <= b.To).Select(b => (double?)b.EndY).FirstOrDefault());
         }
         if (s.Kind == SeriesKind.Change)
         {
@@ -291,7 +304,7 @@ public static class ChartReadings
         {
             var i = points.ToList().FindIndex(q => q.X == x);
             if (i < 0) return Make(null, "no point here", null);
-            return points[i].Y is { } value ? Make(s.Write(value), Join(Join(Method(s, x), Forecasts.At(s, x)?.Meaning), Bounds(s, x)), Stands(value.ToDouble())) : Make(null, "missing", null);
+            return points[i].Y is { } value ? Make(s.Write(value), Join(Join(Join(ShareOf(value), Method(s, x)), Forecasts.At(s, x)?.Meaning), Bounds(s, x)), Stands(value.ToDouble())) : Make(null, "missing", null);
         }
 
         // A step names its interval (ADR-0253): the point whose value holds at x, and the interval it holds over.

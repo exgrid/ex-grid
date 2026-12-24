@@ -110,7 +110,7 @@ function checkedValue(value: unknown, what: () => string): ChartValue | null {
 /** One series with its defaults applied, its values checked. */
 export function chartSeries(options: ChartSeriesOptions): ChartSeries {
     const {
-        step = 'preceding', axis = 'left', panel = '', interpolated = false, segments = [], forecasts = [], details = [], edges = [], thinned = [],
+        step = 'preceding', axis = 'left', panel = '', share = false, interpolated = false, segments = [], forecasts = [], details = [], edges = [], thinned = [],
     } = options;
     const where = `'${options.name}'`;
     const bars = options.bars === undefined ? [] : options.bars.map(b => Object.freeze({
@@ -153,6 +153,7 @@ export function chartSeries(options: ChartSeriesOptions): ChartSeries {
         ...(options.stack === undefined ? {} : { stack: options.stack }),
         ...(keys === undefined ? {} : { keys: effectiveKeys }),
         ...(options.fromZero === undefined ? {} : { fromZero: options.fromZero }),
+        share,
         interpolated,
         // What the definition checked is copied and frozen, so a Consumer's later change to what it handed
         // in cannot reach past the checks (CONVENTIONS.md, "Immutable base plus a thin diff").

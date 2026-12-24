@@ -43,11 +43,13 @@ internal static class StackedAreas
     /// <summary>Whether a series is a Level drawn as an area of its Stack.</summary>
     public static bool Is(ChartSeries s) => s is { Kind: SeriesKind.Level, Stack: not null };
 
-    /// <summary>How <paramref name="stack"/>, whose series are Levels, stands: a position at which one of them has no value is a gap in all of them.</summary>
+    /// <summary>How <paramref name="stack"/>, whose series are Levels, stands: a position at which one of them has no value is a gap in all of them, and so
+    /// is one with no shares in a Stack drawn in them (ADR-0901).</summary>
     public static StandingStack Of(Stack stack)
     {
         var members = stack.Members;
-        var positions = members.SelectMany(s => s.Points.Select(p => p.X)).Distinct().Order().ToArray();
+        var shares = stack.Shares;
+        var positions = (shares?.Of.Members ?? members).SelectMany(s => s.Points.Select(p => p.X)).Distinct().Order().ToArray();
         var held = members.Select(s =>
         {
             var own = new Held?[positions.Length];
@@ -56,17 +58,20 @@ internal static class StackedAreas
                     own[LowerBound(positions, s.Points[i].X)] = new Held(i, y, y.ToDouble());
             return own;
         }).ToList();
-        double ValueAt(int member, int k) => held[member][k] is { } v ? v.Height : throw new InvalidOperationException($"The stack '{stack.Name}' stands where '{members[member].Id}' has no value.");
+        // Null where there are no shares.
+        var wholes = positions.Select(x => shares is null ? 1d : shares.Wholes.TryGetValue(x, out var whole) ? whole : (double?)null).ToArray();
+        // What shares are of stands on one side of zero at a position, whichever that is, and they stand up from zero.
+        double ValueAt(int member, int k) => held[member][k] is { } v ? shares is null ? v.Height : Math.Abs(v.Height) : throw new InvalidOperationException($"The stack '{stack.Name}' stands where '{members[member].Id}' has no value.");
 
         var points = members.Select(_ => new List<StandingPoint>()).ToList();
         var areas = members.Select(_ => new List<IReadOnlyList<AreaKnot>>()).ToList();
         int? start = null;
         for (var k = 0; k <= positions.Length; k++)
         {
-            if (k == positions.Length || held.Any(own => own[k] is null))
+            if (k == positions.Length || wholes[k] is not { } of || held.Any(own => own[k] is null))
             {
                 if (start is { } first && k - 1 > first)
-                    AddAreas(first, k - 1, areas, ValueAt);
+                    AddAreas(first, k - 1, areas, ValueAt, at => shares is null ? 1 : Math.Abs(wholes[(int)at]!.Value));
                 start = null;
                 continue;
             }
@@ -78,14 +83,15 @@ internal static class StackedAreas
                 var from = height < 0 ? down : up;
                 var end = from + height;
                 (up, down) = height < 0 ? (up, end) : (end, down);
-                points[member].Add(new StandingPoint(positions[k], from, end, point, value));
+                points[member].Add(new StandingPoint(positions[k], from / of + 0d, end / of + 0d, point, value));
             }
         }
         return new StandingStack(positions, members.Select((s, member) => (s.Id, Stands: new StandingLevel(points[member], areas[member]))).ToDictionary(s => s.Id, s => s.Stands));
     }
 
-    // The areas of the positions from `first` to `last`, at each of which every series has a value.
-    private static void AddAreas(int first, int last, List<List<IReadOnlyList<AreaKnot>>> areas, Func<int, int, double> valueAt)
+    // The areas of the positions from `first` to `last`, at each of which every series has a value, in parts of what `wholeAt` answers at a knot. The
+    // edges of a Stack of shares bend at its positions only, no value of it passing zero.
+    private static void AddAreas(int first, int last, List<List<IReadOnlyList<AreaKnot>>> areas, Func<int, int, double> valueAt, Func<double, double> wholeAt)
     {
         var knots = KnotsOf(first, last, areas.Count, valueAt);
         var up = new double[knots.Count];
@@ -103,7 +109,8 @@ internal static class StackedAreas
                 for (var n = from; n <= to; n++)
                 {
                     var under = (negative ? down : up)[n];
-                    area.Add(new AreaKnot(knots[n].At, under, under + (negative ? Math.Min(heights[n], 0) : Math.Max(heights[n], 0))));
+                    var whole = wholeAt(knots[n].At);
+                    area.Add(new AreaKnot(knots[n].At, under / whole, (under + (negative ? Math.Min(heights[n], 0) : Math.Max(heights[n], 0))) / whole));
                 }
                 areas[member].Add(area);
                 from = to;
@@ -156,11 +163,13 @@ internal static class StackedAreas
         return found < 0 ? ~found : found;
     }
 
-    /// <summary>The height a Level of a Stack stands at at <paramref name="x"/>, or null where one of the Stack's series has no value there.</summary>
+    /// <summary>The height a Level of a Stack stands at at <paramref name="x"/>, or null where the Stack is not drawn there.</summary>
     public static double? EndAt(Stack stack, ChartSeries level, double x)
     {
         var (up, down) = (0d, 0d);
         double? own = null;
+        if ((stack.Shares is { } shares ? shares.WholeAt(x) : 1) is not { } whole)
+            return null;
         foreach (var s in stack.Members)
         {
             if (s.Points.FirstOrDefault(p => p.X == x) is not { Y: { } y })
@@ -169,7 +178,7 @@ internal static class StackedAreas
             var end = (v < 0 ? down : up) + v;
             (up, down) = v < 0 ? (up, end) : (end, down);
             if (s.Id == level.Id)
-                own = end;
+                own = end / whole + 0d;
         }
         return own;
     }

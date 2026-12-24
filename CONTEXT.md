@@ -75,9 +75,11 @@ _Avoid_: bar series, column (a grid's), histogram (it counts, over intervals)
 **Stack**:
 Amounts, or Levels, of one panel that name the same stack and are drawn on top of one another at each position, the
 Amounts as bars and the Levels as areas, positive values up from zero and negative ones down from it. To name one is
-to say that the values add up. Its **total** is exact, and a Stack that lacks a value has none; one of Levels is not drawn there
+to say that the values add up. Its **total** is exact, and a Stack that lacks a value has none; one of Levels is not drawn there.
+One may be drawn in **shares**, each value as the part it is of what the whole Stack comes to, its hidden series included
 ([ADR-0750](./docs/adr/0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md),
-[ADR-0900](./docs/adr/0900-levels-that-add-up-stand-on-one-another-as-areas-and-no-area-is-drawn-where-one-has-no-value.md)).
+[ADR-0900](./docs/adr/0900-levels-that-add-up-stand-on-one-another-as-areas-and-no-area-is-drawn-where-one-has-no-value.md),
+[ADR-0901](./docs/adr/0901-a-stack-may-be-read-in-shares-of-its-whole-and-hiding-a-series-changes-no-share.md)).
 _Avoid_: stacked chart (a panel holds several stacks), group (the bars side by side at a position), area series (an area says
 how a Level is drawn, not what it is)
 

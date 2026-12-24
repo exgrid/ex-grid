@@ -1,0 +1,1280 @@
+{
+  "about": "A Stack read in shares of its whole (ADR-0901): what a share is of with series hidden, where there is none and why, its axis, what is labelled, read and said, and what is refused.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0901: a Stack of Amounts drawn as shares ends at the whole of each position",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 30], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 10], [1, 60]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars",
+          "near": 1e-06,
+          "is": [
+            {
+              "x": 266.7,
+              "halfWidth": 28,
+              "baseY": 371,
+              "endY": 112.25,
+              "point": 0,
+              "rows": 1,
+              "from": 0,
+              "to": 0,
+              "role": "amount",
+              "forecast": false
+            },
+            {
+              "x": 616.9,
+              "halfWidth": 28,
+              "baseY": 371,
+              "endY": 284.75,
+              "point": 1,
+              "rows": 1,
+              "from": 1,
+              "to": 1,
+              "role": "amount",
+              "forecast": false
+            }
+          ]
+        },
+        {
+          "at": "panels.0.series.1.bars",
+          "near": 1e-06,
+          "is": [
+            {
+              "x": 266.7,
+              "halfWidth": 28,
+              "baseY": 112.25,
+              "endY": 26,
+              "point": 0,
+              "rows": 1,
+              "from": 0,
+              "to": 0,
+              "role": "amount",
+              "forecast": false
+            },
+            {
+              "x": 616.9,
+              "halfWidth": 28,
+              "baseY": 284.75,
+              "endY": 26,
+              "point": 1,
+              "rows": 1,
+              "from": 1,
+              "to": 1,
+              "role": "amount",
+              "forecast": false
+            }
+          ]
+        },
+        {"yOf": [0, "left", 0.75], "near": 1e-06, "sameAs": "panels.0.series.0.bars.0.endY"},
+        {"yOf": [0, "left", 1], "near": 1e-06, "sameAs": "panels.0.series.1.bars.0.endY"},
+        {"yOf": [0, "left", 0.25], "near": 1e-06, "sameAs": "panels.0.series.0.bars.1.endY"},
+        {"yOf": [0, "left", 1], "near": 1e-06, "sameAs": "panels.0.series.1.bars.1.endY"},
+        {"at": "panels.0.left.min", "is": 0},
+        {"at": "panels.0.left.max", "is": 1},
+        {
+          "at": "panels.0.left.ticks",
+          "near": 1e-06,
+          "is": [[0, 371, "0%"], [0.2, 302, "20%"], [0.4, 233, "40%"], [0.6, 164, "60%"], [0.8, 95, "80%"], [1, 26, "100%"]]
+        },
+        {"at": "notes", "is": ["Desk: drawn as shares of its total."]}
+      ]
+    },
+    {
+      "name": "ADR-0901: a Stack of Levels drawn as shares ends at the whole of each position",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Desk", "share": true, "points": [[0, 30], [1, 20], [2, 50]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Desk", "share": true, "points": [[0, 10], [1, 60], [2, 50]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"yOf": [0, "left", 0.75], "near": 1e-06, "sameAs": "panels.0.series.0.lines.0.0.y"},
+        {"yOf": [0, "left", 0.25], "near": 1e-06, "sameAs": "panels.0.series.0.lines.0.1.y"},
+        {"yOf": [0, "left", 1], "near": 1e-06, "sameAs": "panels.0.series.1.lines.0.0.y"},
+        {"yOf": [0, "left", 1], "near": 1e-06, "sameAs": "panels.0.series.1.lines.0.1.y"},
+        {"yOf": [0, "left", 1], "near": 1e-06, "sameAs": "panels.0.series.1.lines.0.2.y"},
+        {"at": "panels.0.series.1.areas.0.inner", "sameAs": "panels.0.series.0.areas.0.outer"},
+        {"at": "notes", "is": ["Desk: drawn as shares of its total."]}
+      ]
+    },
+    {
+      "name": "ADR-0901: hiding a series changes no share of the others, bars",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 50], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 30], [1, 30]]},
+          {"id": "c", "name": "FX", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 20], [1, 50]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"hidden": ["a"]}},
+      "expect": [
+        {"at": "panels.0.series", "map": "id", "is": ["b", "c"]},
+        {"yOf": [0, "left", 0.3], "near": 1e-06, "sameAs": "panels.0.series.0.bars.0.endY"},
+        {"yOf": [0, "left", 0.5], "near": 1e-06, "sameAs": "panels.0.series.1.bars.0.endY"},
+        {"yOf": [0, "left", 0.3], "near": 1e-06, "sameAs": "panels.0.series.0.bars.1.endY"},
+        {"yOf": [0, "left", 0.8], "near": 1e-06, "sameAs": "panels.0.series.1.bars.1.endY"},
+        {"at": "panels.0.left.max", "is": 1},
+        {"at": "notes", "is": ["Desk: drawn as shares of its total, hidden series included."]}
+      ]
+    },
+    {
+      "name": "ADR-0901: hiding a series changes no share of the others, areas",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Desk", "share": true, "points": [[0, 50], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Desk", "share": true, "points": [[0, 30], [1, 30]]},
+          {"id": "c", "name": "FX", "kind": "level", "stack": "Desk", "share": true, "points": [[0, 20], [1, 50]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"hidden": ["a"]}},
+      "expect": [
+        {"yOf": [0, "left", 0.3], "near": 1e-06, "sameAs": "panels.0.series.0.lines.0.0.y"},
+        {"yOf": [0, "left", 0.5], "near": 1e-06, "sameAs": "panels.0.series.1.lines.0.0.y"},
+        {"yOf": [0, "left", 0.8], "near": 1e-06, "sameAs": "panels.0.series.1.lines.0.1.y"},
+        {"at": "panels.0.left.max", "is": 1},
+        {"at": "notes", "is": ["Desk: drawn as shares of its total, hidden series included."]}
+      ]
+    },
+    {
+      "name": "ADR-0901: a series alone in its Stack is the whole of it",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 30], [1, 20]]}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"yOf": [0, "left", 1], "near": 1e-06, "sameAs": "panels.0.series.0.bars.0.endY"},
+        {"yOf": [0, "left", 1], "near": 1e-06, "sameAs": "panels.0.series.0.bars.1.endY"},
+        {"at": "notes", "is": ["Desk: drawn as shares of its total."]}
+      ]
+    },
+    {
+      "name": "ADR-0901: a position without a whole draws no bar, and the notes count each reason",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "amount",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 30], [1, 20], [2, 0], [3, 5], [4, 8]]
+          },
+          {
+            "id": "b",
+            "name": "Credit",
+            "kind": "amount",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 10], [1, null], [2, 0], [3, -5], [4, 2]]
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.series.0.bars", "count": true, "is": 2},
+        {"at": "panels.0.series.1.bars", "count": true, "is": 2},
+        {"yOf": [0, "left", 0.8], "near": 1e-06, "sameAs": "panels.0.series.0.bars.1.endY"},
+        {
+          "at": "notes",
+          "is": [
+            "Desk: drawn as shares of its total.",
+            "Desk: no shares at 1 position, where a series has no value.",
+            "Desk: no shares at 1 position, where values of both signs stand in it.",
+            "Desk: no shares at 1 position, where its total is zero."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0901: a position without a whole is a gap in the areas, and the notes count each reason",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "level",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 30], [1, 20], [2, 30], [3, 20], [4, 0], [5, 5], [6, 8], [7, 1]]
+          },
+          {
+            "id": "b",
+            "name": "Credit",
+            "kind": "level",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 10], [1, 20], [2, null], [3, 20], [4, 0], [5, -5], [6, 2], [7, 1]]
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.series.0.areas", "map": "outer.length", "is": [2, 2]},
+        {"at": "panels.0.series.1.lines", "map": "length", "is": [2, 2]},
+        {"at": "panels.0.series.1.markers", "count": true, "is": 1},
+        {
+          "at": "notes",
+          "is": [
+            "Desk: drawn as shares of its total.",
+            "Desk: no shares at 1 position, where a series has no value.",
+            "Desk: no shares at 1 position, where values of both signs stand in it.",
+            "Desk: no shares at 1 position, where its total is zero."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0901: a hidden series with no value leaves no whole to have a share of",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "amount",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 30], [1, 20], [2, 0], [3, 5], [4, 8]]
+          },
+          {
+            "id": "b",
+            "name": "Credit",
+            "kind": "amount",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 10], [1, null], [2, 0], [3, -5], [4, 2]]
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"hidden": ["b"]}},
+      "expect": [
+        {"at": "panels.0.series.0.bars", "count": true, "is": 2},
+        {"at": "notes.0", "is": "Desk: drawn as shares of its total, hidden series included."}
+      ]
+    },
+    {
+      "name": "ADR-0901: a series with no point where another has one leaves no whole there",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 30], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 10]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.series.0.bars", "count": true, "is": 1},
+        {"at": "notes", "is": ["Desk: drawn as shares of its total.", "Desk: no shares at 1 position, where a series has no value."]}
+      ]
+    },
+    {
+      "name": "ADR-0901: values below zero have shares as any others do, and stand up",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rent", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, -30], [1, -20]]},
+          {"id": "b", "name": "Staff", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, -70], [1, -60]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"yOf": [0, "left", 0.3], "near": 1e-06, "sameAs": "panels.0.series.0.bars.0.endY"},
+        {"yOf": [0, "left", 1], "near": 1e-06, "sameAs": "panels.0.series.1.bars.0.endY"},
+        {"at": "panels.0.left.min", "is": 0},
+        {"at": "notes", "is": ["Desk: drawn as shares of its total."]}
+      ]
+    },
+    {
+      "name": "ADR-0901: Levels below zero have shares as any others do, and stand up",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rent", "kind": "level", "stack": "Desk", "share": true, "points": [[0, -30], [1, -20]]},
+          {"id": "b", "name": "Staff", "kind": "level", "stack": "Desk", "share": true, "points": [[0, -70], [1, -60]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"yOf": [0, "left", 0.3], "near": 1e-06, "sameAs": "panels.0.series.0.lines.0.0.y"},
+        {"yOf": [0, "left", 1], "near": 1e-06, "sameAs": "panels.0.series.1.lines.0.1.y"},
+        {"at": "panels.0.left.min", "is": 0}
+      ]
+    },
+    {
+      "name": "ADR-0901: a series of nothing is a share of nothing, where the others come to something",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 0], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 10], [1, 60]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"yOf": [0, "left", 1], "near": 1e-06, "sameAs": "panels.0.series.1.bars.0.endY"},
+        {"at": "notes", "is": ["Desk: drawn as shares of its total."]}
+      ]
+    },
+    {
+      "name": "ADR-0901: two Stacks of shares stand on one axis, each of its own whole",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 30], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 10], [1, 60]]},
+          {"id": "c", "name": "Last rates", "kind": "amount", "stack": "Last", "share": true, "points": [[0, 5], [1, 5]]},
+          {"id": "d", "name": "Last credit", "kind": "amount", "stack": "Last", "share": true, "points": [[0, 5], [1, 15]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"yOf": [0, "left", 0.5], "near": 1e-06, "sameAs": "panels.0.series.2.bars.0.endY"},
+        {"yOf": [0, "left", 1], "near": 1e-06, "sameAs": "panels.0.series.3.bars.1.endY"},
+        {"at": "notes", "is": ["Desk: drawn as shares of its total.", "Last: drawn as shares of its total."]}
+      ]
+    },
+    {
+      "name": "ADR-0901: the total beside the shares reads on the other axis",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 30], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 10], [1, 60]]},
+          {"id": "t", "name": "Total", "kind": "level", "axis": "right", "points": [[0, 40], [1, 80]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "panels.0.left.max", "is": 1}, {"at": "panels.0.right.max", "atLeast": 80}, {"at": "panels.0.left.formatCode", "is": "0%"}]
+    },
+    {
+      "name": "ADR-0901: an axis that was narrowed is narrowed in shares, and has no tick over the whole",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 30], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 10], [1, 60]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"yFrom": 0.5, "yTo": 1.2}},
+      "expect": [
+        {"at": "panels.0.left.min", "is": 0.5},
+        {"at": "panels.0.left.max", "is": 1.2},
+        {
+          "at": "panels.0.left.ticks",
+          "near": 1e-06,
+          "is": [[0.6, 321.714285714, "60%"], [0.8, 223.142857143, "80%"], [1, 124.571428571, "100%"]]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0901: shares that lie run from 0% to 100% across",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2"], "down": true},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 30], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 10], [1, 60]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "down", "is": true},
+        {"at": "panels.0.left.max", "is": 1},
+        {
+          "at": "panels.0.series.1.bars",
+          "near": 1e-06,
+          "is": [
+            {
+              "x": 112.25,
+              "halfWidth": 28,
+              "baseY": 575.1,
+              "endY": 750.2,
+              "point": 0,
+              "rows": 1,
+              "from": 0,
+              "to": 0,
+              "role": "amount",
+              "forecast": false
+            },
+            {
+              "x": 284.75,
+              "halfWidth": 28,
+              "baseY": 224.9,
+              "endY": 750.2,
+              "point": 1,
+              "rows": 1,
+              "from": 1,
+              "to": 1,
+              "role": "amount",
+              "forecast": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0901: a forecast of a share is drawn as one",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "level",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 30], [1, 20], [2, 50]],
+            "forecasts": [{"from": 2, "meaning": "Budget"}]
+          },
+          {
+            "id": "b",
+            "name": "Credit",
+            "kind": "level",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 10], [1, 60], [2, 50]],
+            "forecasts": [{"from": 2, "meaning": "Budget"}]
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.series.0.areas", "map": "forecast", "is": [false, true]},
+        {"at": "notes", "near": 1e-06, "is": ["Desk: drawn as shares of its total.", "Budget from 2, drawn paler with a dashed edge."]}
+      ]
+    },
+    {
+      "name": "ADR-0901: past the pixels the shares still end at the whole",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "level",
+            "stack": "Desk",
+            "share": true,
+            "points": [{"generate": {"count": 5000, "x": {"from": 0, "step": 1}, "y": {"mod": 7}}}]
+          },
+          {
+            "id": "b",
+            "name": "Credit",
+            "kind": "level",
+            "stack": "Desk",
+            "share": true,
+            "points": [{"generate": {"count": 5000, "x": {"from": 0, "step": 1}, "y": {"line": [5, 0]}}}]
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.series.1.areas.0.inner", "sameAs": "panels.0.series.0.areas.0.outer"},
+        {"at": "panels.0.series.1.areas.0.outer", "count": true, "atMost": 2900},
+        {"yOf": [0, "left", 1], "near": 1e-06, "sameAs": "panels.0.series.1.areas.0.outer.100.y"},
+        {"at": "notes", "is": ["Desk: drawn as shares of its total."]}
+      ]
+    },
+    {
+      "name": "ADR-0901: a label writes the share, which is the height seen",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "amount",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 30], [1, 20]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "b",
+            "name": "Credit",
+            "kind": "amount",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 10], [1, 60]],
+            "pointLabels": {"at": ["all"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "panels.0.labels", "map": "text", "is": ["75%", "25%", "25%", "75%"]}]
+    },
+    {
+      "name": "ADR-0901: a label of an area writes the share",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "level",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 30], [1, 20], [2, 50]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Desk", "share": true, "points": [[0, 10], [1, 60], [2, 50]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "panels.0.labels", "map": "text", "is": ["75%", "25%", "50%"]}]
+    },
+    {
+      "name": "ADR-0901: the highest is the highest share, and not the highest value",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "amount",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 30], [1, 40]],
+            "pointLabels": {"at": ["highest"]}
+          },
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 10], [1, 160]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "panels.0.labels", "map": "text", "is": ["75%"]}]
+    },
+    {
+      "name": "ADR-0901: a share that would round to nothing or to the whole is said as neither",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "amount",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 1], [1, 1], [2, 9999], [3, 1]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "b",
+            "name": "Credit",
+            "kind": "amount",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 9999], [1, 2], [2, 1], [3, 999]],
+            "pointLabels": {"at": ["all"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.labels",
+          "near": 1e-06,
+          "is": [
+            {
+              "seriesId": "a",
+              "stack": null,
+              "point": 1,
+              "text": "33.3%",
+              "x": 354.25,
+              "y": 313.5,
+              "anchor": "middle",
+              "leader": null,
+              "tag": {"x": 330.916666667, "y": 307.9, "width": 46.666666667, "height": 11.2}
+            },
+            {
+              "seriesId": "a",
+              "stack": null,
+              "point": 2,
+              "text": ">99.9%",
+              "x": 529.35,
+              "y": 198.51725,
+              "anchor": "middle",
+              "leader": null,
+              "tag": {"x": 501.816666667, "y": 192.91725, "width": 55.066666667, "height": 11.2}
+            },
+            {
+              "seriesId": "b",
+              "stack": null,
+              "point": 0,
+              "text": ">99.9%",
+              "x": 179.15,
+              "y": 198.48275,
+              "anchor": "middle",
+              "leader": null,
+              "tag": {"x": 151.616666667, "y": 192.88275, "width": 55.066666667, "height": 11.2}
+            },
+            {
+              "seriesId": "b",
+              "stack": null,
+              "point": 1,
+              "text": "66.7%",
+              "x": 354.25,
+              "y": 141,
+              "anchor": "middle",
+              "leader": null,
+              "tag": {"x": 330.916666667, "y": 135.4, "width": 46.666666667, "height": 11.2}
+            },
+            {
+              "seriesId": "b",
+              "stack": null,
+              "point": 3,
+              "text": "99.9%",
+              "x": 704.45,
+              "y": 198.3275,
+              "anchor": "middle",
+              "leader": null,
+              "tag": {"x": 681.116666667, "y": 192.7275, "width": 46.666666667, "height": 11.2}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0901: the total over a Stack of shares is its value, over the whole, and the axis has no tick up there",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 30], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 10], [1, 60]]}
+        ],
+        "stackLabels": {"at": ["all"]}
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["40", "80"]},
+        {
+          "at": "panels.0.labels",
+          "near": 1e-06,
+          "is": [
+            {
+              "seriesId": null,
+              "stack": "Desk",
+              "point": -1,
+              "text": "40",
+              "x": 266.7,
+              "y": 35.6,
+              "anchor": "middle",
+              "leader": null,
+              "tag": null
+            },
+            {
+              "seriesId": null,
+              "stack": "Desk",
+              "point": -1,
+              "text": "80",
+              "x": 616.9,
+              "y": 35.6,
+              "anchor": "middle",
+              "leader": null,
+              "tag": null
+            }
+          ]
+        },
+        {"at": "panels.0.left.max", "atLeast": 1.01, "atMost": 1.2},
+        {
+          "at": "panels.0.left.ticks",
+          "near": 1e-06,
+          "is": [[0, 371, "0%"], [0.2, 305.6, "20%"], [0.4, 240.2, "40%"], [0.6, 174.8, "60%"], [0.8, 109.4, "80%"], [1, 44, "100%"]]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0901: no total is written where there are no shares, and one below zero stands over the whole",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rent", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, -30], [1, -20], [2, 5]]},
+          {"id": "b", "name": "Staff", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, -70], [1, null], [2, -5]]}
+        ],
+        "stackLabels": {"at": ["all"]}
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "panels.0.labels", "map": "text", "is": ["-100"]}, {"at": "panels.0.labels.0.y", "near": 1e-06, "is": 35.6}]
+    },
+    {
+      "name": "ADR-0901: a Stack of areas writes its total over the whole",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Desk", "share": true, "points": [[0, 30], [1, 20], [2, 50]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Desk", "share": true, "points": [[0, 10], [1, 60], [2, 50]]}
+        ],
+        "stackLabels": {"at": ["all"]}
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "panels.0.labels", "map": "text", "is": ["40", "80", "100"]}, {"at": "panels.0.left.max", "atLeast": 1.01}]
+    },
+    {
+      "name": "ADR-0901: a Reference Line on the shares stands at a share and is written as one",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 30], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 10], [1, 60]]}
+        ],
+        "referenceLines": [{"name": "Cap", "at": 0.25, "axis": "left"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "left",
+              "says": "Cap: 25%",
+              "tone": null,
+              "band": null,
+              "lines": [{"x1": 91.6, "y1": 284.75, "x2": 792, "y2": 284.75}],
+              "label": {"text": "Cap: 25%", "x": 788.5, "y": 274.6, "anchor": "end"}
+            }
+          ]
+        },
+        {"at": "notes", "is": ["Desk: drawn as shares of its total."]}
+      ]
+    },
+    {
+      "name": "ADR-0901: a logarithmic axis of values stays proportional over shares",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 30], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 10], [1, 60]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"yScale": "logarithmic"}},
+      "expect": [
+        {"at": "panels.0.left.max", "is": 1},
+        {
+          "at": "notes",
+          "is": ["The vertical axis stays proportional: 'Rates' is an Amount, which is drawn from zero.", "Desk: drawn as shares of its total."]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0901: the tooltip says each value with its share, and the total in the values' units",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 30], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 10], [1, 60]]}
+        ]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": 0, "panel": 0, "pointerY": 100}},
+      "expect": [
+        {"at": "lines", "map": "name", "is": ["Credit", "Rates"]},
+        {"at": "lines", "map": "value", "is": ["10", "30"]},
+        {"at": "lines", "map": "note", "is": ["25%", "75%"]},
+        {"at": "totals", "is": [{"name": "Desk total", "value": "40", "note": null}]}
+      ]
+    },
+    {
+      "name": "ADR-0901: the tooltip of areas says each value with its share, where its edge stands",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Desk", "share": true, "points": [[0, 30], [1, 20], [2, 50]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Desk", "share": true, "points": [[0, 10], [1, 60], [2, 50]]}
+        ]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": 1, "panel": 0, "pointerY": 100}},
+      "expect": [
+        {"at": "lines", "map": "note", "is": ["75%", "25%"]},
+        {
+          "at": "lines",
+          "near": 1e-06,
+          "is": [
+            {
+              "id": "b",
+              "name": "Credit",
+              "look": {"colour": 1, "lineStyle": 0, "marker": 0, "shape": "circle"},
+              "kind": "level",
+              "stacked": true,
+              "value": "60",
+              "note": "75%",
+              "y": 26
+            },
+            {
+              "id": "a",
+              "name": "Rates",
+              "look": {"colour": 0, "lineStyle": 0, "marker": 0, "shape": "circle"},
+              "kind": "level",
+              "stacked": true,
+              "value": "20",
+              "note": "25%",
+              "y": 284.75
+            }
+          ]
+        },
+        {"at": "totals", "is": [{"name": "Desk total", "value": "80", "note": null}]}
+      ]
+    },
+    {
+      "name": "ADR-0901: with a series hidden the total says what the shown ones are of the whole",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 50], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 30], [1, 30]]},
+          {"id": "c", "name": "FX", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 20], [1, 50]]}
+        ]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {"hidden": ["a"]}, "at": {"position": 0, "panel": 0, "pointerY": 100}},
+      "expect": [
+        {"at": "lines", "map": "note", "is": ["20%", "30%"]},
+        {"at": "totals", "near": 1e-06, "is": [{"name": "Desk total", "value": "50", "note": "50%, 2 of 3 series"}]}
+      ]
+    },
+    {
+      "name": "ADR-0901: the tooltip says why there are no shares, a value lacking",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "amount",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 30], [1, 20], [2, 0], [3, 5], [4, 8]]
+          },
+          {
+            "id": "b",
+            "name": "Credit",
+            "kind": "amount",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 10], [1, null], [2, 0], [3, -5], [4, 2]]
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": 1, "panel": 0, "pointerY": 100}},
+      "expect": [
+        {"at": "lines", "map": "value", "is": ["20", null]},
+        {
+          "at": "lines",
+          "near": 1e-06,
+          "is": [
+            {
+              "id": "a",
+              "name": "Rates",
+              "look": {"colour": 0, "lineStyle": 0, "marker": 0, "shape": "circle"},
+              "kind": "amount",
+              "stacked": false,
+              "value": "20",
+              "note": null,
+              "y": null
+            },
+            {
+              "id": "b",
+              "name": "Credit",
+              "look": {"colour": 1, "lineStyle": 0, "marker": 0, "shape": "circle"},
+              "kind": "amount",
+              "stacked": false,
+              "value": null,
+              "note": "missing",
+              "y": null
+            }
+          ]
+        },
+        {"at": "totals", "is": [{"name": "Desk total", "value": null, "note": "no shares: no value for Credit"}]}
+      ]
+    },
+    {
+      "name": "ADR-0901: the tooltip says why there are no shares, the total zero",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "amount",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 30], [1, 20], [2, 0], [3, 5], [4, 8]]
+          },
+          {
+            "id": "b",
+            "name": "Credit",
+            "kind": "amount",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 10], [1, null], [2, 0], [3, -5], [4, 2]]
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": 2, "panel": 0, "pointerY": 100}},
+      "expect": [
+        {
+          "at": "lines",
+          "near": 1e-06,
+          "is": [
+            {
+              "id": "a",
+              "name": "Rates",
+              "look": {"colour": 0, "lineStyle": 0, "marker": 0, "shape": "circle"},
+              "kind": "amount",
+              "stacked": false,
+              "value": "0",
+              "note": null,
+              "y": null
+            },
+            {
+              "id": "b",
+              "name": "Credit",
+              "look": {"colour": 1, "lineStyle": 0, "marker": 0, "shape": "circle"},
+              "kind": "amount",
+              "stacked": false,
+              "value": "0",
+              "note": null,
+              "y": null
+            }
+          ]
+        },
+        {"at": "totals", "near": 1e-06, "is": [{"name": "Desk total", "value": "0", "note": "no shares: the total is zero"}]}
+      ]
+    },
+    {
+      "name": "ADR-0901: the tooltip says why there are no shares, values of both signs",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "amount",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 30], [1, 20], [2, 0], [3, 5], [4, 8]]
+          },
+          {
+            "id": "b",
+            "name": "Credit",
+            "kind": "amount",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 10], [1, null], [2, 0], [3, -5], [4, 2]]
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": 3, "panel": 0, "pointerY": 100}},
+      "expect": [
+        {
+          "at": "lines",
+          "near": 1e-06,
+          "is": [
+            {
+              "id": "a",
+              "name": "Rates",
+              "look": {"colour": 0, "lineStyle": 0, "marker": 0, "shape": "circle"},
+              "kind": "amount",
+              "stacked": false,
+              "value": "5",
+              "note": null,
+              "y": null
+            },
+            {
+              "id": "b",
+              "name": "Credit",
+              "look": {"colour": 1, "lineStyle": 0, "marker": 0, "shape": "circle"},
+              "kind": "amount",
+              "stacked": false,
+              "value": "-5",
+              "note": null,
+              "y": null
+            }
+          ]
+        },
+        {"at": "totals", "near": 1e-06, "is": [{"name": "Desk total", "value": "0", "note": "no shares: values of both signs"}]}
+      ]
+    },
+    {
+      "name": "ADR-0901: the tooltip says why there are no shares, the value a hidden series lacks",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 30], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 10], [1, null]]},
+          {"id": "c", "name": "FX", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 10], [1, 5]]}
+        ]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {"hidden": ["b"]}, "at": {"position": 1, "panel": 0, "pointerY": 100}},
+      "expect": [
+        {
+          "at": "lines",
+          "near": 1e-06,
+          "is": [
+            {
+              "id": "a",
+              "name": "Rates",
+              "look": {"colour": 0, "lineStyle": 0, "marker": 0, "shape": "circle"},
+              "kind": "amount",
+              "stacked": false,
+              "value": "20",
+              "note": null,
+              "y": null
+            },
+            {
+              "id": "c",
+              "name": "FX",
+              "look": {"colour": 2, "lineStyle": 0, "marker": 0, "shape": "circle"},
+              "kind": "amount",
+              "stacked": false,
+              "value": "5",
+              "note": null,
+              "y": null
+            }
+          ]
+        },
+        {
+          "at": "totals",
+          "near": 1e-06,
+          "is": [{"name": "Desk total", "value": "25", "note": "no shares: no value for Credit, 2 of 3 series"}]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0901: a forecast share is said to be one",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "amount",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 30], [1, 20]],
+            "forecasts": [{"from": 1, "meaning": "Budget"}]
+          },
+          {
+            "id": "b",
+            "name": "Credit",
+            "kind": "amount",
+            "stack": "Desk",
+            "share": true,
+            "points": [[0, 10], [1, 60]],
+            "forecasts": [{"from": 1, "meaning": "Budget"}]
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": 1, "panel": 0, "pointerY": 100}},
+      "expect": [
+        {
+          "at": "lines",
+          "near": 1e-06,
+          "is": [
+            {
+              "id": "b",
+              "name": "Credit",
+              "look": {"colour": 1, "lineStyle": 0, "marker": 0, "shape": "circle"},
+              "kind": "amount",
+              "stacked": false,
+              "value": "60",
+              "note": "75%, Budget",
+              "y": 26
+            },
+            {
+              "id": "a",
+              "name": "Rates",
+              "look": {"colour": 0, "lineStyle": 0, "marker": 0, "shape": "circle"},
+              "kind": "amount",
+              "stacked": false,
+              "value": "20",
+              "note": "25%, Budget",
+              "y": 284.75
+            }
+          ]
+        },
+        {"at": "totals", "near": 1e-06, "is": [{"name": "Desk total", "value": "80", "note": "Budget"}]}
+      ]
+    },
+    {
+      "name": "ADR-0901: the summary says the shares, highest and lowest, and the highest total",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 30], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 10], [1, 60]]}
+        ]
+      },
+      "summary": {"metrics": {"width": 800, "height": 400}, "view": {}},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Months, 0 to 1. Left axis, 0% to 100%. Rates (share of Desk): maximum 75% at 0, minimum 25% at 1. Credit (share of Desk): maximum 75% at 1, minimum 25% at 0. Desk total: maximum 80 at 1."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0901: the summary of areas says the shares, and a share that never changes once",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Desk", "share": true, "points": [[0, 30], [1, 60]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Desk", "share": true, "points": [[0, 10], [1, 20]]}
+        ],
+        "stackLabels": {"at": ["all"]}
+      },
+      "summary": {"metrics": {"width": 800, "height": 400}, "view": {}},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Months, 0 to 1. Left axis, 0% to 100%. Rates (share of Desk): maximum 75% at 0. Credit (share of Desk): maximum 25% at 0. Desk total: maximum 80 at 1."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0901: the summary says where no share is to be had",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 30], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, null], [1, -10]]}
+        ]
+      },
+      "summary": {"metrics": {"width": 800, "height": 400}, "view": {}},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Months, 0 to 1. Left axis, 0% to 100%. Rates (share of Desk): none in range. Credit (share of Desk): none in range. Desk total: maximum 10 at 1, none at 0."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0901: the summary says the shares of the whole with a series hidden",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 50], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 30], [1, 30]]},
+          {"id": "c", "name": "FX", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 20], [1, 50]]}
+        ]
+      },
+      "summary": {"metrics": {"width": 800, "height": 400}, "view": {"hidden": ["a"]}},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Months, 0 to 1. Left axis, 0% to 100%. Credit (share of Desk): maximum 30% at 0. FX (share of Desk): maximum 50% at 1, minimum 20% at 0. Desk total of 2 of 3 series: maximum 80 at 1."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0901: a share with no Stack is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "a", "name": "Rates", "kind": "amount", "share": true, "points": [[0, 1], [1, 2]]}]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Rates' is drawn as a share, but names no stack: a share is of what its stack comes to."]
+    },
+    {
+      "name": "ADR-0901: a Stack with one share and one value is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 1], [1, 2]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "points": [[0, 1], [1, 2]]}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["The stack 'Desk' draws 'Rates' as a share and 'Credit' as its value: one stack is read in one of the two."]
+    },
+    {
+      "name": "ADR-0901: a Stack of Levels with one share and one value is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Desk", "points": [[0, 1], [1, 2]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Desk", "share": true, "points": [[0, 1], [1, 2]]}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["The stack 'Desk' draws 'Credit' as a share and 'Rates' as its value: one stack is read in one of the two."]
+    },
+    {
+      "name": "ADR-0901: a series beside the shares on their axis is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 1], [1, 2]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 1], [1, 2]]},
+          {"id": "t", "name": "Total", "kind": "level", "points": [[0, 2], [1, 4]]}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Total' is on the left axis, which 'Rates' reads in shares of 'Desk': put it on the other axis, or in a panel of its own."]
+    },
+    {
+      "name": "ADR-0901: a Stack of values on the axis of the shares is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 1], [1, 2]]},
+          {"id": "b", "name": "Fees", "kind": "amount", "stack": "Other", "points": [[0, 1], [1, 2]]}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Fees' is on the left axis, which 'Rates' reads in shares of 'Desk': put it on the other axis, or in a panel of its own."]
+    },
+    {
+      "name": "ADR-0901: a series beside the shares on the right axis is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 1], [1, 2]], "axis": "right"},
+          {"id": "t", "name": "Total", "kind": "level", "axis": "right", "points": [[0, 2], [1, 4]]}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Total' is on the right axis, which 'Rates' reads in shares of 'Desk': put it on the other axis, or in a panel of its own."]
+    },
+    {
+      "name": "ADR-0901: a Reference Line over the whole is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 1], [1, 2]]}],
+        "referenceLines": [{"name": "Cap", "at": 25, "axis": "left"}]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Cap' stands at 25 on the axis of the shares of 'Desk', which run from 0 to 1: 0.25 is 25%."]
+    },
+    {
+      "name": "ADR-0901: a band under nothing on the shares is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 1], [1, 2]]}],
+        "referenceLines": [{"name": "Range", "from": -0.5, "to": 0.5, "axis": "left"}]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Range' stands at -0.5 on the axis of the shares of 'Desk', which run from 0 to 1: 0.25 is 25%."]
+    },
+    {
+      "name": "ADR-0901: a band over the whole on the shares is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 1], [1, 2]]}],
+        "referenceLines": [{"name": "Range", "from": 0.5, "to": 1.5, "axis": "left"}]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Range' stands at 1.5 on the axis of the shares of 'Desk', which run from 0 to 1: 0.25 is 25%."]
+    }
+  ]
+}

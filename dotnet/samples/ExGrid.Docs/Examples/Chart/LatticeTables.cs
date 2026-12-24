@@ -199,6 +199,20 @@ public static class LatticeTables
         }
         """;
 
+    /// <summary>How the mix moved, whatever the size: the same deposits, each segment's share of the month's total.</summary>
+    public const string SharesSpec = """
+        {
+          "version": 1,
+          "title": "Deposits by segment, share of the total",
+          "axis": { "values": "dates", "title": "Month end", "format": "mmm yyyy" },
+          "series": [
+            { "id": "deposits", "name": "Deposits", "kind": "level", "data": "deposits", "x": "month", "y": "balance",
+              "split": "segment", "stack": "Deposits", "share": true,
+              "pointLabels": { "at": ["last"], "text": ["series", "value"] } }
+          ]
+        }
+        """;
+
     /// <summary>A line a desk, each named and valued at its end, so the chart is read without its legend.</summary>
     public const string LabelsSpec = """
         {

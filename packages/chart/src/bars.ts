@@ -6,6 +6,7 @@
 import { GridSummaryCells } from '@ex-grid/core';
 import type { ChartAxis, ChartSeries, ChartValue, SeriesKind } from './model';
 import { elementAt } from './must';
+import { Shares } from './shares';
 import { standingLevels } from './stacked-areas';
 import { ChartRefusedError, toNumber, writePosition } from './values';
 
@@ -38,6 +39,8 @@ export interface Stack {
     readonly kind: 'amount' | 'level';
     /** Its series. */
     readonly members: readonly ChartSeries[];
+    /** What its shares are of, where it is drawn in them (ADR-0901); absent where it is drawn in its values. */
+    readonly shares?: Shares;
 }
 
 /** What a Stack holds at one position (ADR-0750). */
@@ -57,8 +60,14 @@ interface Reached {
     down: number;
 }
 
-/** The Stacks among `members`, the series of one panel, in the order each is first named. */
-export function stacksOf(members: readonly ChartSeries[]): readonly Stack[] {
+/** The Stacks among `members`, the series of one panel, in the order each is first named. `all` is every series the definition has, which a share is of. */
+export const stacksOf = (members: readonly ChartSeries[], all: readonly ChartSeries[]): readonly Stack[] => stacksIn(members).map(stack => {
+    const { share, panel } = elementAt(stack.members, 0);
+    return share ? Object.freeze({ ...stack, shares: new Shares({ ...stack, members: all.filter(s => s.panel === panel && s.stack === stack.name) }) }) : stack;
+});
+
+// The Stacks among `members`, in their values.
+function stacksIn(members: readonly ChartSeries[]): readonly Stack[] {
     const stacks = new Map<string, { readonly kind: Stack['kind']; readonly held: ChartSeries[] }>();
     for (const s of members) {
         if ((s.kind !== 'amount' && s.kind !== 'level') || s.stack === undefined) {
@@ -75,24 +84,25 @@ export function stacksOf(members: readonly ChartSeries[]): readonly Stack[] {
 }
 
 /** The Stack `s` stands in among `visible`, or `undefined` where it stands in none. */
-export const stackOf = (visible: readonly ChartSeries[], s: ChartSeries): Stack | undefined =>
-    (s.stack === undefined ? undefined : stacksOf(visible.filter(o => o.panel === s.panel)).find(stack => stack.name === s.stack));
+export const stackOf = (visible: readonly ChartSeries[], s: ChartSeries, all: readonly ChartSeries[]): Stack | undefined =>
+    (s.stack === undefined ? undefined : stacksOf(visible.filter(o => o.panel === s.panel && o.stack === s.stack), all)[0]);
 
 /** Each Amount's bars by its identity, in its points' order: positive values up from zero and negative ones down
- * from it, each on what the earlier series of its Stack reached there. A missing value is no bar. */
-export function barsOf(members: readonly ChartSeries[]): ReadonlyMap<string, readonly DrawnBar[]> {
-    const stacks = new Map<string, Map<number, Reached>>();
+ * from it, each on what the earlier series of its Stack, one of `stacks`, reached there. A missing value is no bar. */
+export function barsOf(members: readonly ChartSeries[], stacks: readonly Stack[]): ReadonlyMap<string, readonly DrawnBar[]> {
+    const reachedIn = new Map<string, Map<number, Reached>>();
     const bars = new Map<string, readonly DrawnBar[]>();
     for (const s of members) {
         if (s.kind !== 'amount') {
             continue;
         }
-        let reached = s.stack === undefined ? new Map<number, Reached>() : stacks.get(s.stack);
+        const wholes = s.stack === undefined ? undefined : stacks.find(k => k.name === s.stack)?.shares?.wholes;
+        let reached = s.stack === undefined ? new Map<number, Reached>() : reachedIn.get(s.stack);
         if (reached === undefined) {
             reached = new Map();
         }
         if (s.stack !== undefined) {
-            stacks.set(s.stack, reached);
+            reachedIn.set(s.stack, reached);
         }
         const own: DrawnBar[] = [];
         for (const [point, p] of s.points.entries()) {
@@ -105,14 +115,18 @@ export function barsOf(members: readonly ChartSeries[]): ReadonlyMap<string, rea
                 reached.set(p.x, at);
             }
             const v = toNumber(p.y);
-            const base = v < 0 ? at.down : at.up;
-            const end = base + v;
+            const under = v < 0 ? at.down : at.up;
+            const over = under + v;
             if (v < 0) {
-                at.down = end;
+                at.down = over;
             } else {
-                at.up = end;
+                at.up = over;
             }
-            own.push(Object.freeze({ x: p.x, base, end, point, role: 'amount' }));
+            const whole = wholes === undefined ? 1 : wholes.get(p.x);
+            // A Stack of shares has none where its whole is not known (ADR-0901). Never "-0".
+            if (whole !== undefined) {
+                own.push(Object.freeze({ x: p.x, base: under / whole + 0, end: over / whole + 0, point, role: 'amount' }));
+            }
         }
         bars.set(s.id, Object.freeze(own));
     }
@@ -237,6 +251,9 @@ export function amountRefusal(s: ChartSeries, axis: ChartAxis): string | undefin
     if (s.stack !== undefined && s.stack.trim() === '') {
         return `'${s.name}' is in a stack with no name; the stack's name is what its total is called.`;
     }
+    if (s.share && s.stack === undefined) {
+        return `'${s.name}' is drawn as a share, but names no stack: a share is of what its stack comes to.`;
+    }
     if (s.kind !== 'amount') {
         return s.stack === undefined || s.kind === 'level' ? undefined
             : `'${s.name}' is in the stack '${s.stack}', but is not an Amount or a Level: a rate or a price added to another is no quantity.`;
@@ -266,7 +283,8 @@ export function amountRefusal(s: ChartSeries, axis: ChartAxis): string | undefin
 /** Refuses a Stack whose series cannot be added up (ADR-0750). */
 export function checkStacks(series: readonly ChartSeries[]): void {
     for (const panel of new Set(series.map(s => s.panel))) {
-        for (const stack of stacksOf(series.filter(s => s.panel === panel))) {
+        const members = series.filter(s => s.panel === panel);
+        for (const stack of stacksIn(members)) {
             const first = elementAt(stack.members, 0);
             for (const s of stack.members) {
                 if (s.kind !== first.kind) {
@@ -276,13 +294,25 @@ export function checkStacks(series: readonly ChartSeries[]): void {
                 if (s.axis !== first.axis) {
                     throw new ChartRefusedError(`The stack '${stack.name}' has '${first.name}' on the ${first.axis} axis and '${s.name}' on the ${s.axis}: one stack is read on one axis.`);
                 }
+                if (s.share !== first.share) {
+                    const [share, value] = s.share ? [s, first] : [first, s];
+                    throw new ChartRefusedError(`The stack '${stack.name}' draws '${share.name}' as a share and '${value.name}' as its value: one stack is read in one of the two.`);
+                }
                 if (s.formatCode !== first.formatCode) {
                     throw new ChartRefusedError(`The stack '${stack.name}' writes '${first.name}' with ${codeName(first)} and '${s.name}' with ${codeName(s)}: series in different units do not add up.`);
                 }
             }
-            const ends = stack.kind === 'amount' ? [...barsOf(stack.members).values()].flat() : [...standingLevels(stack).series.values()].flatMap(s => s.points);
+            const ends = stack.kind === 'amount' ? [...barsOf(stack.members, [stack]).values()].flat() : [...standingLevels(stack).series.values()].flatMap(s => s.points);
             if (ends.some(b => !Number.isFinite(b.end))) {
                 throw new ChartRefusedError(`The stack '${stack.name}' adds up to more than a number holds.`);
+            }
+        }
+        for (const side of ['left', 'right'] as const) {
+            const read = members.filter(s => s.axis === side);
+            const share = read.find(s => s.share);
+            const other = read.find(s => !s.share);
+            if (share !== undefined && other !== undefined) {
+                throw new ChartRefusedError(`'${other.name}' is on the ${side} axis, which '${share.name}' reads in shares of '${String(share.stack)}': put it on the other axis, or in a panel of its own.`);
             }
         }
     }

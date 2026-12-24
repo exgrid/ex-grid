@@ -23,6 +23,9 @@ public static class StackedBalances
         StackLabels = new([LabelAt.Last]) { Text = [LabelText.Series, LabelText.Value] },
     };
 
+    /// <summary>The same deposits, each segment as its share of the month's total: the highest edge is always 100%.</summary>
+    public static readonly ChartDefinition MixBySegment = new(BySegment.Axis, [.. BySegment.Series.Select(s => s with { Share = true })]);
+
     /// <summary>Net positions, long and short: each side of zero holds its own, and the line across them is the book's.</summary>
     public static readonly ChartDefinition Net = new(ChartAxis.Dates("Month end") with { FormatCode = "mmm yyyy" },
     [

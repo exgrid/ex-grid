@@ -30,7 +30,8 @@
             Amounts that name the same <code>Stack</code> stand on top of one another, the positive ones up from zero and
             the negative ones down from it, and the tooltip and the chart's summary give the stack's exact total. Where a stack holds both
             signs its height is not its total, so a line across it marks the total, as Credit's below. Levels
-            stack as <a href="exchart/series#stacked-areas">areas</a>, never with bars. A rate added to another is no quantity,
+            stack as <a href="exchart/series#stacked-areas">areas</a>, never with bars, and either may be read in
+            <a href="exchart/series#shares-of-a-stack">shares of the stack</a>. A rate added to another is no quantity,
             and is refused by name, as are a stack across the
             two vertical axes and one whose series are written by different format codes. In Blazor, write a stacked
             series with a <code>FormatCode</code>, not a <code>Format</code>: the total is a value your function was
@@ -81,6 +82,35 @@
             edge in the forecast's pattern, and an axis asked to be logarithmic stays proportional and says why.
         </p>
         <DocsExample Builtin="typeof(StackedAreas)" Mud="typeof(StackedAreasMud)" Files="@(["Examples/Chart/StackedBalances.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Shares of a stack">
+        <p>
+            Whether the book leans more on one region than it did a year ago is a question about the mix, and a stack that grew hides the
+            answer. Set <code>Share = true</code> on every series of a <code>Stack</code> (ADR-0901) and each is drawn as its share of what the
+            stack comes to at that position, bars and areas alike, on an axis that always runs from 0% to 100%.
+        </p>
+        <p>
+            <strong>A share is of the whole stack, the hidden series included.</strong> Take one out by its legend entry and no other share
+            changes: what is left ends below 100%, and the note under the chart says that hidden series are included.
+        </p>
+        <p>
+            The size is what such a chart leaves out, so it is said beside it. The tooltip gives each series' own value with its share, and the
+            stack's total. <code>PointLabels</code> writes the shares, which are the heights you see, and <code>StackLabels</code> the total's
+            value over each bar. A share has one decimal at most, and one that would round to nothing or to the whole is written
+            <code>&lt;0.1%</code> or <code>&gt;99.9%</code>. View as table and the CSV hold the values as they were handed in.
+        </p>
+        <p>
+            <strong>Where there is no whole there are no shares.</strong> A series with no value leaves the total unknown, 45 and &minus;12 are
+            not parts of 33, and nothing is a share of zero. The stack is not drawn at such a position, and a note counts them and says why,
+            as for the second and the last quarter of the third chart. Costs handed in as negative numbers have shares as any others do.
+        </p>
+        <p>
+            The axis is the shares' alone: a series read in its own values stands on the other axis, or in a panel of its own, and is refused by
+            name on this one. A <a href="exchart/series#limits--targets-and-averages">limit</a> on it is a share as well, so 0.4 is 40%, and
+            40 is refused.
+        </p>
+        <DocsExample Builtin="typeof(StackShares)" Mud="typeof(StackSharesMud)" Files="@(["Examples/Chart/RegionalMix.cs", "Examples/Chart/StackedBalances.cs"])" />
     </DocsSection>
 
     <DocsSection Title="Horizontal bars">

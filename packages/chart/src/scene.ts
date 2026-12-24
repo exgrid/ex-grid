@@ -28,6 +28,7 @@ import { candlePeriods, candlesOf, countCandles, makes, periodName, rowsApart, t
 import {
     endsOf, placeReferences, referenceNotes, sayPosition, sayReference, unlabelled, writeReference, type PlacedReferenceLine, type ReferencePiece, type ReferenceStroke,
 } from './reference-lines';
+import { withoutShares, type Shares } from './shares';
 import { drawSeries, marker, seriesDrawing, type Bounds, type DrawnMarker, type DrawnPoint, type DrawnWhisker, type SeriesDrawing } from './series-drawing';
 import { isStackedLevel, standingAt, standingLevels, type StandingLevel, type StandingStack } from './stacked-areas';
 import { alone, thin, thinnedLine, thinnedThrough } from './thinning';
@@ -501,6 +502,8 @@ interface AxisRange {
     readonly hi: number;
     readonly step: number;
     readonly zero: boolean;
+    /** Whether it is of shares (ADR-0901), which has no tick under 0% or over 100%. */
+    readonly shares: boolean;
 }
 
 /**
@@ -718,7 +721,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     });
     const panelOf = (s: ChartSeries): number => specs.findIndex(spec => spec.volumeOf === null && spec.name === s.panel);
     const { stems, afloat } = askedStems(events.marks, definition,
-        at => sessionAt(standsAt(axis, at)), (s, at) => (isStackedLevel(s) ? standingAt(defined(stackOf(visible, s), `the stack of '${s.id}'`), s.id, at)?.end : heightAt(s, axis, s.kind === 'priceRange' ? mergedOf(s).candles : [], at)));
+        at => sessionAt(standsAt(axis, at)), (s, at) => (isStackedLevel(s) ? standingAt(defined(stackOf(visible, s, definition.series), `the stack of '${s.id}'`), s.id, at)?.end : heightAt(s, axis, s.kind === 'priceRange' ? mergedOf(s).candles : [], at)));
     let eventStrip: EventStrip | null = null;
     const labelled = new Set<ReferenceLine>();
     const atRight = rightRoom(visible, beside);
@@ -788,10 +791,10 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             continue;
         }
         const members = visible.filter(s => s.panel === name);
-        const stacks = stacksOf(members);
+        const stacks = stacksOf(members, definition.series);
         const standing = new Map(stacks.filter(stack => stack.kind === 'level').map(stack => [stack.name, standingLevels(stack)] as const));
         const standingOf = (s: ChartSeries): StandingLevel | undefined => (isStackedLevel(s) && s.stack !== undefined ? standing.get(s.stack)?.series.get(s.id) : undefined);
-        const bars = barsOf(members);
+        const bars = barsOf(members, stacks);
         const drawings = new Map(members.map(s => [s.id, s.kind === 'priceRange'
             ? seriesDrawing([], [], { candles: mergedOf(s).candles })
             : s.kind === 'amount' ? seriesDrawing([], [], { bars: defined(bars.get(s.id), `the bars of '${s.id}'`) })
@@ -803,7 +806,8 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         const inside = axis.down || members.some(s => s.axis === 'right') || (categories && !axis.packed);
         const partOfStack = (s: ChartSeries): boolean => stacks.some(stack => stack.members.length > 1 && stack.members.includes(s));
         const labelsOf = (s: ChartSeries, shown: (height: number) => boolean): LabelledPoint[] => labelledPoints(s, definition.axis,
-            { candles: s.kind === 'priceRange' ? mergedOf(s).candles : [], bars: drawingOf(s).bars, stacked: partOfStack(s), standing: standingOf(s), inside }, from, to, shown);
+            { candles: s.kind === 'priceRange' ? mergedOf(s).candles : [], bars: drawingOf(s).bars, stacked: partOfStack(s), standing: standingOf(s), inside,
+                wholes: stacks.find(stack => stack.name === s.stack)?.shares?.wholes }, from, to, shown);
         const totalLabelsOf = (stack: Stack, shown: (height: number) => boolean): LabelledPoint[] => (definition.stackLabels === undefined ? []
             : labelledTotals(stack, definition.stackLabels, definition.axis, s => { const stands = standingOf(s); return stands === undefined ? drawingOf(s).bars : stands.points; }, inside, from, to, shown));
         // What a label takes past its point along the values' axis: its line, or where the bars lie its width.
@@ -829,9 +833,9 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         const laid = barLayouts.get(name);
         const totals: PlacedTotal[] = [];
         if (laid !== undefined) {
-            notes.push(...[...stackNotes(members, laid, from, to), ...members.filter(s => s.kind === 'change').flatMap(s => changeNotes(s, axis, axisFor(s, left, right), from, to))]
+            notes.push(...[...stackNotes(members, stacks, laid, from, to), ...members.filter(s => s.kind === 'change').flatMap(s => changeNotes(s, axis, axisFor(s, left, right), from, to))]
                 .map(note => `${where}${note}`));
-            totals.push(...totalsOf(members, laid, left, right, map, plot, from, to));
+            totals.push(...totalsOf(stacks, laid, left, right, map, plot, from, to));
         }
         const totalLines: (readonly DrawnPoint[])[] = [];
         for (const stack of stacks.filter(k => k.kind === 'level')) {
@@ -1594,12 +1598,16 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
             lo = yFrom ?? lo;
             hi = yTo ?? hi;
         }
+        const shares = ss.some(s => s.share);
         if (logarithmic) {
             const [dlo, dhi] = narrowed && lo > 0 && hi > lo ? [lo, hi] : decades(lo, hi);
-            return { lo: dlo, hi: dhi, step: 0, zero: false };
+            return { lo: dlo, hi: dhi, step: 0, zero: false, shares };
         }
         if (narrowed && hi > lo) {
-            return { lo, hi, step: nice(lo, hi, count).step, zero: lo <= 0 && hi >= 0 };
+            return { lo, hi, step: nice(lo, hi, count).step, zero: lo <= 0 && hi >= 0, shares };
+        }
+        if (shares) {
+            return { lo: 0, hi: roomOverWhole(headroom(side), lies ? plot.width : plot.height), step: nice(0, 1, count).step, zero: true, shares };
         }
         if (ss.some(s => s.reachesZero)) {
             lo = Math.min(lo, 0);
@@ -1611,7 +1619,7 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
         const ends = ss.flatMap(s => drawingOf(s).bars.filter(b => b.role === 'total' && inRange(b.x)).map(b => b.end));
         const min = n.min > 0 && ends.some(end => end - n.min < n.step / 2) ? Math.max(0, n.min - n.step) : n.min;
         const max = n.max < 0 && ends.some(end => n.max - end < n.step / 2) ? Math.min(0, n.max + n.step) : n.max;
-        return { lo: min, hi: max, step: n.step, zero: min <= 0 && max >= 0 };
+        return { lo: min, hi: max, step: n.step, zero: min <= 0 && max >= 0, shares };
     };
     let l = range('left');
     let r = range('right');
@@ -1672,6 +1680,15 @@ function niceWithLabels(lo: number, hi: number, count: number, labels: readonly 
     }
     return n;
 }
+
+// Where an axis of shares ends (ADR-0901): at the whole, or as far over it as the labels that stand there need, where they leave a plot to see.
+function roomOverWhole(labels: readonly LabelHeadroom[], height: number): number {
+    const above = labels.filter(l => l.side === 'above' && height > 4 * l.room);
+    return greatest([1, ...above.map(l => (l.height * height) / (height - l.room - clearOfFrame))]);
+}
+
+// What such a label keeps between itself and the plot's frame, in pixels.
+const clearOfFrame = 4;
 
 // How far what is drawn at a series' point reaches from it, which its label stands clear of.
 const labelReach = (s: ChartSeries, lineHeight: number): number =>
@@ -1902,13 +1919,13 @@ const below = (lo: number, hi: number): number => (hi === lo ? 0 : -lo / (hi - l
 
 function stretch(a: AxisRange, share: number): AxisRange {
     if (share >= 1) {
-        return { lo: Math.min(a.lo, -a.step), hi: 0, step: a.step, zero: true };
+        return { ...a, lo: Math.min(a.lo, -a.step), hi: 0, zero: true };
     }
     if (below(a.lo, a.hi) < share) {
-        return { lo: -share * a.hi / (1 - share), hi: a.hi, step: a.step, zero: true };
+        return { ...a, lo: -share * a.hi / (1 - share), zero: true };
     }
     if (below(a.lo, a.hi) > share) {
-        return { lo: a.lo, hi: -a.lo * (1 - share) / share, step: a.step, zero: true };
+        return { ...a, hi: -a.lo * (1 - share) / share, zero: true };
     }
     return a;
 }
@@ -1921,6 +1938,9 @@ function linearAxis(side: AxisSide, a: AxisRange, plot: Box, lies: boolean, form
     for (let t = first; t <= a.hi + a.step * 1e-9; t += a.step) {
         // Never "-0".
         const value = roundToDigits(t, 12) + 0;
+        if (a.shares && (value < 0 || value > 1)) {
+            continue;
+        }
         ticks.push(Object.freeze([value, yOf(bare, value, plot), writeTick(value, digits, formatCode)] as const));
     }
     return Object.freeze({ ...bare, ticks: Object.freeze(ticks) });
@@ -2179,7 +2199,7 @@ function heightsWithin(line: readonly DrawnPoint[], a: number, b: number): { rea
 // The lines along the total of a Stack of Levels, where values of both signs stand in it from `from` to `to`: none of its edges is the total there.
 function totalLinesOf(stack: Stack, standing: StandingStack, axis: VerticalAxis, map: Map1, plot: Box, from: number, to: number, dpr: number): (readonly DrawnPoint[])[] {
     const at = new Map(stackedAt(stack).filter(a => a.x >= from && a.x <= to).map(a => [a.x, a] as const));
-    if (![...at.values()].some(a => a.mixed && a.total !== null)) {
+    if (stack.shares !== undefined || ![...at.values()].some(a => a.mixed && a.total !== null)) {
         return [];
     }
     const lines: DrawnPoint[][] = [[]];
@@ -2198,6 +2218,9 @@ function totalLinesOf(stack: Stack, standing: StandingStack, axis: VerticalAxis,
 
 // What a Stack of Levels must say of itself (ADR-0900): where it is not drawn, and what the line across it is.
 function areaNotes(stack: Stack, from: number, to: number): string[] {
+    if (stack.shares !== undefined) {
+        return shareNotes(stack, stack.shares, from, to);
+    }
     const at = stackedAt(stack).filter(a => a.x >= from && a.x <= to);
     const lacking = at.filter(a => a.total === null).length;
     return [
@@ -2377,16 +2400,17 @@ function visibleEnd(baseY: number, endY: number, negative: boolean, plot: Box, l
 
 // What a panel's bars must say of themselves (ADR-0750): bars that do not fit, a Stack that lacks a value, and
 // what the line across a Stack of both signs is.
-const stacksOfBars = (members: readonly ChartSeries[]): readonly Stack[] => stacksOf(members).filter(stack => stack.kind === 'amount' && stack.members.length > 1);
-
-function stackNotes(members: readonly ChartSeries[], laid: BarLayout, from: number, to: number): string[] {
+function stackNotes(members: readonly ChartSeries[], stacks: readonly Stack[], laid: BarLayout, from: number, to: number): string[] {
     const inRange = (x: number): boolean => x >= from && x <= to;
     if (!laid.fits && !laid.alone) {
         const positions = new Set(members.filter(isBars).flatMap(s => s.points.map(p => p.x)).filter(inRange));
         return positions.size === 0 ? [] : [`The bars at ${grouped(positions.size)} positions do not fit; narrow the range or ${laid.down ? 'make the chart taller' : 'widen the chart'}.`];
     }
-    return stacksOfBars(members).flatMap(stack => {
-        const at = stackedAt(stack).filter(a => inRange(a.x));
+    return stacks.filter(stack => stack.kind === 'amount').flatMap(stack => {
+        if (stack.shares !== undefined) {
+            return shareNotes(stack, stack.shares, from, to);
+        }
+        const at = stack.members.length < 2 ? [] : stackedAt(stack).filter(a => inRange(a.x));
         const lacking = at.filter(a => a.total === null).length;
         return [
             ...(lacking === 0 ? [] : [`${stack.name}: ${lacking === 1 ? '1 stack lacks a value, so it has no total.' : `${grouped(lacking)} stacks lack a value, so they have no total.`}`]),
@@ -2395,12 +2419,25 @@ function stackNotes(members: readonly ChartSeries[], laid: BarLayout, from: numb
     });
 }
 
-function totalsOf(members: readonly ChartSeries[], laid: BarLayout, left: VerticalAxis | null, right: VerticalAxis | null, map: Map1, plot: Box,
+// What the heights of a Stack of shares are, and where it has none and why (ADR-0901).
+function shareNotes(stack: Stack, { of }: Shares, from: number, to: number): string[] {
+    const without = stackedAt(of).filter(a => a.x >= from && a.x <= to).map(withoutShares);
+    const why = [['missing', 'where a series has no value'], ['mixed', 'where values of both signs stand in it'], ['zero', 'where its total is zero']] as const;
+    return [
+        `${stack.name}: drawn as shares of its total${stack.members.length < of.members.length ? ', hidden series included' : ''}.`,
+        ...why.flatMap(([reason, where]) => {
+            const count = without.filter(w => w === reason).length;
+            return count === 0 ? [] : [`${stack.name}: no shares at ${count === 1 ? '1 position' : `${grouped(count)} positions`}, ${where}.`];
+        }),
+    ];
+}
+
+function totalsOf(stacks: readonly Stack[], laid: BarLayout, left: VerticalAxis | null, right: VerticalAxis | null, map: Map1, plot: Box,
     from: number, to: number): PlacedTotal[] {
     if (!laid.fits) {
         return [];
     }
-    return stacksOfBars(members).flatMap(stack => {
+    return stacks.filter(stack => stack.kind === 'amount' && stack.members.length > 1 && stack.shares === undefined).flatMap(stack => {
         const first = elementAt(stack.members, 0);
         const axis = axisFor(first, left, right);
         return stackedAt(stack).flatMap(a => {
@@ -2496,7 +2533,7 @@ function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: re
     const max = candles.length === 0 ? 1 : candles.reduce((most, c) => (c.volume === null ? most : Math.max(most, c.volume)), 0);
     const n = nice(0, max === 0 ? 1 : max);
     // Its series' code is its prices', not its volume's (ADR-0810).
-    const axis = linearAxis('left', { lo: n.min, hi: n.max, step: n.step, zero: true }, plot, false, undefined);
+    const axis = linearAxis('left', { lo: n.min, hi: n.max, step: n.step, zero: true, shares: false }, plot, false, undefined);
     const volumes = candles.flatMap(c => {
         if (c.volume === null) {
             return [];

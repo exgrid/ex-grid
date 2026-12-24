@@ -6,7 +6,7 @@ import type { ChartAxis, ChartSeries, ReferenceAxis, ReferenceLine, ReferenceTon
 import { elementAt } from './must';
 import { labelHeight, overlaps, type DrawnColumns, type Rect } from './point-labels';
 import { digitsOfTick, writeTick, writeWithin } from './tick-writing';
-import { ChartRefusedError, toNumber, writePlace } from './values';
+import { ChartRefusedError, invariantText, toNumber, writePlace } from './values';
 
 /** A Reference Line's ends as numbers, both the same for a line at one value; an end it has not is `undefined`. */
 interface Ends {
@@ -47,6 +47,11 @@ export function referenceRefusal(line: ReferenceLine, series: readonly ChartSeri
         const named = others.filter(p => p !== '').map(p => `'${p}'`).join(' or ');
         const instead = others.length === 0 ? '' : !others.includes('') ? `: name its panel, ${named}` : `: leave its panel out${named === '' ? '' : `, or name ${named}`}`;
         return `'${line.name}' stands on the ${String(axis)} axis${panel === undefined || panel === '' ? '' : ` of the panel '${panel}'`}, which no series reads on${instead}.`;
+    }
+    const share = own.find(s => s.share);
+    const beyond = share === undefined ? undefined : [at, from, to].find(v => v !== undefined && !(toNumber(v) >= 0 && toNumber(v) <= 1));
+    if (share !== undefined && beyond !== undefined) {
+        return `'${line.name}' stands at ${invariantText(beyond)} on the axis of the shares of '${String(share.stack)}', which run from 0 to 1: 0.25 is 25%.`;
     }
     const amount = own.find(s => s.kind === 'amountPerPeriod');
     return amount === undefined ? undefined

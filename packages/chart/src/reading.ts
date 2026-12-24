@@ -14,6 +14,7 @@ import { pointName } from './point-labels';
 import { candlesOf, hasOpen, percentChange, periodStart, wholeBar } from './price-ranges';
 import { yOf, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
 import { segmentAt } from './series-drawing';
+import { withoutShares, writeShare, type Shares } from './shares';
 import { isStackedLevel, standingAt } from './stacked-areas';
 import { writeComputed } from './tick-writing';
 import { invariantText, toNumber, writeObject, writePosition, writeValue, yearsBetween } from './values';
@@ -96,7 +97,7 @@ export function readingAt(definition: ChartDefinition, scene: ChartScene, metric
     const visible = p.series.map(piece => defined(byId.get(piece.id), `the series '${piece.id}'`));
     const lines = p.series.map(piece => {
         const s = defined(byId.get(piece.id), `the series '${piece.id}'`);
-        return s.kind === 'priceRange' ? candle(s, piece, p, scene, axis, position) : line(s, piece, p, axis, position, visible);
+        return s.kind === 'priceRange' ? candle(s, piece, p, scene, axis, position) : line(s, piece, p, axis, position, visible, definition.series);
     });
     const totals = p.volumeOf === null ? [...totalsAt(definition, p, visible, position), ...visible.flatMap(s => standsAt(s, axis, position))] : [];
 
@@ -243,21 +244,41 @@ function readingLine(s: ChartSeries, name: string, look: SeriesLook, value: stri
 // What each Stack of two visible series or more adds up to at `x`. A total of what is shown says how many of the
 // Stack's series that is, and a Stack that lacks a value has none (ADR-0750).
 function totalsAt(definition: ChartDefinition, panel: PanelScene, visible: readonly ChartSeries[], x: number): ReadingTotal[] {
-    const whole = stacksOf(definition.series.filter(s => s.panel === panel.name));
-    return stacksOf(visible).filter(stack => stack.members.length > 1).flatMap(stack => {
+    return stacksOf(visible, definition.series).filter(stack => stack.members.length > 1).flatMap(stack => {
         const at = stackAt(stack, x);
         if (at === undefined) {
             return [];
         }
-        const all = defined(whole.find(w => w.name === stack.name), `the stack '${stack.name}'`).members.length;
+        const all = definition.series.filter(s => s.panel === panel.name && s.stack === stack.name).length;
         const shown = stack.members.length < all ? `${String(stack.members.length)} of ${String(all)} series` : null;
         const lacks = at.missing.length === 0 ? null : `no value for ${at.missing.join(', ')}`;
+        // What the shown ones are of the whole, which is all of it where every one is shown.
+        const whole = shown === null || at.total === null ? undefined : stack.shares?.wholeAt(x);
+        const part = whole === undefined || at.total === null ? null : writeShare(toNumber(at.total) / whole);
         return [Object.freeze({
             name: `${stack.name} total`,
             value: at.total === null ? null : writeValue(elementAt(stack.members, 0), at.total),
-            note: join(join(lacks, shown), at.total === null ? null : sumMeaning(stack.members, x)),
+            note: join(join(join(stack.shares === undefined ? lacks : withoutWhole(stack.shares, x), part), shown), at.total === null ? null : sumMeaning(stack.members, x)),
         })];
     });
+}
+
+// Why a Stack of shares has none at `x`, or `null` where it has (ADR-0901).
+function withoutWhole({ of }: Shares, x: number): string | null {
+    const at = stackAt(of, x);
+    const why = at === undefined ? undefined : withoutShares(at);
+    switch (why) {
+        case undefined:
+            return null;
+        case 'missing':
+            return `no shares: no value for ${defined(at, 'what the stack holds').missing.join(', ')}`;
+        case 'mixed':
+            return 'no shares: values of both signs';
+        case 'zero':
+            return 'no shares: the total is zero';
+        default:
+            return unreachable(why);
+    }
 }
 
 // Where a Change's walk stands after the change at `x` (ADR-0751); at a total its own line says it.
@@ -322,16 +343,22 @@ function said(v: ChartValue | null): string {
     return v === null ? 'has no value' : invariantText(v);
 }
 
-function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: ChartAxis, x: number, visible: readonly ChartSeries[]): ReadingLine {
+function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: ChartAxis, x: number, visible: readonly ChartSeries[],
+    all: readonly ChartSeries[]): ReadingLine {
     const vertical = s.axis === 'right' ? panel.right : panel.left;
     const y = (height: number): number | null => (vertical === null ? null : yOf(vertical, height, panel.plot));
     const make = (value: string | null, note: string | null, at: number | null): ReadingLine => readingLine(s, s.name, piece.look, value, note, at);
 
     // A Level of a Stack is read at its own value, and stands at its area's outer edge (ADR-0900).
-    const stack = isStackedLevel(s) ? stackOf(visible, s) : undefined;
+    const stack = stackOf(visible, s, all);
     const stands = (own: number): number | null => {
-        const end = stack === undefined ? own : standingAt(stack, s.id, x)?.end;
+        const end = stack?.kind === 'level' ? standingAt(stack, s.id, x)?.end : own;
         return end === undefined ? null : y(end);
+    };
+    // Its share beside it, in a Stack of shares that has any at `x` (ADR-0901).
+    const shareOf = (own: number): string | null => {
+        const whole = stack?.shares?.wholeAt(x);
+        return whole === undefined ? null : writeShare(own / whole);
     };
 
     // A thinned pixel names its range, never one point as if it were the only one (ADR-0254).
@@ -363,7 +390,7 @@ function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: Chart
             return make(null, 'no amount here', null);
         }
         const bar = piece.bars.find(b => b.from <= x && x <= b.to);
-        return own.y === null ? make(null, 'missing', null) : make(writeValue(s, own.y), forecast(s, x), bar === undefined ? null : bar.endY);
+        return own.y === null ? make(null, 'missing', null) : make(writeValue(s, own.y), join(shareOf(toNumber(own.y)), forecast(s, x)), bar === undefined ? null : bar.endY);
     }
     if (s.kind === 'change') {
         const step = stepAt(s, x);
@@ -378,7 +405,7 @@ function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: Chart
         if (point === undefined) {
             return make(null, 'no point here', null);
         }
-        return point.y === null ? make(null, 'missing', null) : make(writeValue(s, point.y), join(join(method(s, x), forecast(s, x)), bounds(s, x)), stands(toNumber(point.y)));
+        return point.y === null ? make(null, 'missing', null) : make(writeValue(s, point.y), join(join(join(shareOf(toNumber(point.y)), method(s, x)), forecast(s, x)), bounds(s, x)), stands(toNumber(point.y)));
     }
 
     // A step names its interval (ADR-0253): the point whose value holds at x, and the interval it holds over.

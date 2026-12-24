@@ -1,7 +1,7 @@
 // The chart said in words, for a screen reader (ADR-0275): generated from the definition, so a chart nobody
 // described still says what it is. The port of the C# engine's `ChartSummary`, held to it by the shared
 // cases under tests/cases/chart/.
-import { stackedAt, stacksOf } from './bars';
+import { stackedAt, stackOf, stacksOf } from './bars';
 import { axisTitle } from './csv';
 import type { ChartDefinition } from './definition';
 import { summaryOfEvents } from './event-marks';
@@ -11,6 +11,7 @@ import { defined, elementAt } from './must';
 import { firstBy, greatest, least } from './numbers';
 import { valueRange } from './point-scales';
 import type { ChartScene } from './scene';
+import { writeShare } from './shares';
 import { isStackedLevel } from './stacked-areas';
 import { writeWithin } from './tick-writing';
 import { toNumber, writePosition, writeValue } from './values';
@@ -39,7 +40,10 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
         const named = scene.panels.length > 1 && panel.name.length > 0 ? `${panel.name}: ` : '';
         for (const v of [panel.left, panel.right]) {
             if (v !== null) {
-                parts.push(`${named}${v.side === 'left' ? 'Left' : 'Right'} axis, ${range(v.min, v.max, v.formatCode)}.`);
+                // An axis of shares is of a whole, whatever room it has past it (ADR-0901).
+                const ofShares = panel.volumeOf === null && definition.series.some(s => s.panel === panel.name && s.axis === v.side && s.share);
+                const [from, to] = ofShares ? [Math.max(v.min, 0), Math.min(v.max, 1)] : [v.min, v.max];
+                parts.push(`${named}${v.side === 'left' ? 'Left' : 'Right'} axis, ${range(from, to, v.formatCode)}.`);
             }
         }
         for (const line of panel.referenceLines.filter(l => l.axis !== 'positions')) {
@@ -47,7 +51,7 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
         }
         for (const piece of panel.series) {
             const s = defined(byId.get(piece.id), `the series '${piece.id}'`);
-            parts.push(panel.volumeOf === null ? series(s, axis, scene) : volume(s, axis, scene));
+            parts.push(panel.volumeOf === null ? series(s, axis, scene, definition) : volume(s, axis, scene));
         }
         if (panel.volumeOf === null) {
             parts.push(...totals(definition.series.filter(s => s.panel === panel.name), new Set(panel.series.map(p => p.id)), axis, scene));
@@ -59,7 +63,7 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
     return parts.join(' ');
 }
 
-function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
+function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene, definition: ChartDefinition): string {
     if (s.kind === 'observation') {
         const seen = valued(s.points.filter(p => p.x >= scene.xFrom && p.x <= scene.xTo));
         if (seen.length === 0) {
@@ -89,6 +93,9 @@ function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
     if (seen.length === 0) {
         return `${s.name}: no value in range.`;
     }
+    if (s.share) {
+        return shares(s, seen, axis, definition);
+    }
     const max = firstBy(seen, p => toNumber(p.y), (a, b) => a > b);
     const at = (p: Valued): string => `${writeValue(s, p.y)} at ${writePosition(axis, p.x)}${expected(forecastAt(s, p.x))}`;
     if (s.kind === 'amount' || isStackedLevel(s)) {
@@ -98,6 +105,23 @@ function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
         return `${nameOf(s)}: maximum ${at(max)}${lowest}.`;
     }
     return `${nameOf(s)}: maximum ${at(max)}.`;
+}
+
+// A series drawn as its share of a Stack (ADR-0901): the highest it is, and the lowest where it is not the same throughout.
+function shares(s: ChartSeries, seen: readonly Valued[], axis: ChartAxis, definition: ChartDefinition): string {
+    const wholes = stackOf([s], s, definition.series)?.shares?.wholes;
+    const held = seen.flatMap(p => {
+        const whole = wholes?.get(p.x);
+        return whole === undefined ? [] : [{ x: p.x, share: toNumber(p.y) / whole + 0 }];
+    });
+    const said = `${s.name} (share of ${String(s.stack)})`;
+    if (held.length === 0) {
+        return `${said}: none in range.`;
+    }
+    const at = ({ x, share }: { readonly x: number; readonly share: number }): string => `${writeShare(share)} at ${writePosition(axis, x)}${expected(forecastAt(s, x))}`;
+    const max = firstBy(held, p => p.share, (a, b) => a > b);
+    const min = firstBy(held, p => p.share, (a, b) => a < b);
+    return `${said}: maximum ${at(max)}${min.share < max.share ? `, minimum ${at(min)}` : ''}.`;
 }
 
 // A series by its name, and the Stack it stands in.
@@ -136,8 +160,8 @@ function walk(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
 // What each Stack of two visible series or more adds up to: its highest total, its lowest where that is below zero, and
 // where a missing value leaves it with none (ADR-0750).
 function totals(members: readonly ChartSeries[], visible: ReadonlySet<string>, axis: ChartAxis, scene: ChartScene): string[] {
-    return stacksOf(members).flatMap(whole => {
-        const [stack] = stacksOf(whole.members.filter(s => visible.has(s.id)));
+    return stacksOf(members, members).flatMap(whole => {
+        const [stack] = stacksOf(whole.members.filter(s => visible.has(s.id)), members);
         if (stack === undefined || stack.members.length < 2) {
             return [];
         }
@@ -180,7 +204,7 @@ export function chartFigures(definition: ChartDefinition, scene: ChartScene): re
             if (panel.volumeOf !== null) {
                 return volume(s, axis, scene);
             }
-            return s.kind === 'observation' || s.kind === 'change' ? series(s, axis, scene) : figures(s, axis, scene);
+            return s.kind === 'observation' || s.kind === 'change' ? series(s, axis, scene, definition) : figures(s, axis, scene);
         });
         return panel.volumeOf !== null ? said
             : [...said, ...totals(definition.series.filter(s => s.panel === panel.name), new Set(panel.series.map(p => p.id)), axis, scene)];

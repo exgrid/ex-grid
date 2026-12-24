@@ -70,7 +70,7 @@ public sealed record SeriesDrawing(IReadOnlyList<IReadOnlyList<DrawnPoint>> Line
             SeriesKind.AmountPerPeriod => Steps(series, axis, perYear: true),
             SeriesKind.Observation => Observations(series),
             // Of a series asked about alone, as `drawSeries` is of one.
-            SeriesKind.Amount => new SeriesDrawing([], []) { Bars = Engine.Bars.Of([series])[series.Id] },
+            SeriesKind.Amount => new SeriesDrawing([], []) { Bars = Engine.Bars.Of([series], [])[series.Id] },
             SeriesKind.Change => new SeriesDrawing([], []) { Bars = Walks.Bars(series) },
             _ => throw new ChartRefusedException($"'{series.Name}' declares no Series Kind."),
         };
