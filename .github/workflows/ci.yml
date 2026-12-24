@@ -1240,9 +1240,10 @@ jobs:
             | "\($job): \(.value.result)"' <<<"${RESULTS}")
           if [ -n "${failed}" ]; then
             while IFS= read -r job; do echo "::error::${job}"; done <<<"${failed}"
-            # GitHub's macOS machines are short of what is asked of them since November 2026 (ADR-0920 section 3).
-            if grep -q ': cancelled$' <<<"${failed}"; then
-              echo "::notice::A cancelled job with no step run never got a machine from GitHub. Re-running the failed jobs runs it and this verdict alone."
+            # GitHub's macOS machines are short of what is asked of them since November 2026 (ADR-0920 section 3). The
+            # job is `abandoned` here and "cancelled" on its page and in the API (run 51658107360).
+            if grep -q ': abandoned$' <<<"${failed}"; then
+              echo "::notice::An abandoned job never got a machine from GitHub. Re-running the failed jobs runs it and this verdict alone."
             fi
             exit 1
           fi
