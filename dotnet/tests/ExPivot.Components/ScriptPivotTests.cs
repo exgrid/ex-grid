@@ -58,7 +58,7 @@ public class ScriptPivotTests : BunitContext
         return document.RootElement.Clone();
     }
 
-    private static async Task<JsonElement> GrandTotalDetails(PivotSource source, int generation)
+    private static async Task<JsonElement> GrandTotalDetails(PivotSource source, int generation, params IReadOnlyList<PivotFieldItem>[] hiddenPaths)
     {
         var version = (await source.AggregateAsync(new PivotQuery(), Xunit.TestContext.Current.CancellationToken)).SourceVersion;
         var payload = JsonSerializer.Serialize(new
@@ -68,7 +68,7 @@ public class ScriptPivotTests : BunitContext
             rowItems = Array.Empty<object>(),
             columnItems = Array.Empty<object>(),
             valueField = "Sum of Amount",
-            query = PivotJson.Write(new PivotDetailsQuery(version, start: 0, count: 100)),
+            query = PivotJson.Write(new PivotDetailsQuery(version, start: 0, count: 100) { HiddenPaths = hiddenPaths }),
         });
         return Parsed(payload);
     }
@@ -200,6 +200,22 @@ public class ScriptPivotTests : BunitContext
         Assert.Equal("Details: Grand Total", taken!.Title);
         var page = await taken.DetailsAsync(0, 100, Xunit.TestContext.Current.CancellationToken);
         Assert.Equal(SalesData.Records.Length, page.Total);
+    }
+
+    [Fact] // ADR-0641: the records a handler pages leave out what a Value Filter on an inner field hides, as the report does
+    public async Task ADR0641_the_records_leave_out_the_item_paths_a_value_filter_hides()
+    {
+        var source = SalesData.Bundled();
+        PivotDetails? taken = null;
+        var cut = Pivot(source, ps => ps.Add(p => p.OnShowDetails, (PivotDetails details) => taken = details));
+
+        // Top 1 of Product under each Region by Amount leaves these out, as the question the browser makes names them.
+        IReadOnlyList<PivotFieldItem> Path(string region, string product) => [new("Region", PivotItemKey.Text(region)), new("Product", PivotItemKey.Text(product))];
+        var payload = await GrandTotalDetails(source, generation: 1, Path("East", "Pears"), Path("West", "Plums"));
+        Assert.True(await cut.InvokeAsync(() => Bridge().Value.Heard("showDetails", payload)));
+
+        var page = await taken!.DetailsAsync(0, 100, Xunit.TestContext.Current.CancellationToken);
+        Assert.Equal(SalesData.Records.Where(sale => sale is not ({ Region: "East", Product: "Pears" } or { Region: "West", Product: "Plums" })), page.Records.Select(record => record.Record));
     }
 
     [Fact] // ADR-0059, spine rule 6: records whose handler was let go before they arrived are answered as not taken, and the browser opens them
