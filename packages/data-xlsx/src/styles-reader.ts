@@ -1,6 +1,7 @@
 // The styles part read as far as ADR-0330 §4 carries it, and nothing past it, as ExGrid.Data.Xlsx's StylesReader
 // reads it. The part is small and is read whole.
 
+import { differentialFormatsOf, type DifferentialFormatRead } from './conditional-format-read';
 import { parseHex32 } from './invariant';
 import { Package } from './package';
 import {
@@ -12,20 +13,31 @@ import { decodeXString } from './x-string';
 import { XlsxError } from './xlsx-error';
 import { XmlError, type XmlReader } from './xml-reader';
 import { bool, double, int } from './values';
+import { readWhole } from './whole-element';
 
-export async function readStyles(pkg: Package, part: string): Promise<XlsxStyles> {
+/** The styles part as read: the styles, and the differential formats a worksheet's conditional formats paint with. */
+export interface StylesRead {
+    readonly styles: XlsxStyles;
+    readonly differential: readonly DifferentialFormatRead[];
+}
+
+/** The styles of a workbook that has no styles part. */
+export const noStyles: StylesRead = Object.freeze({ styles: defaultStyles, differential: Object.freeze([]) });
+
+export async function readStyles(pkg: Package, part: string): Promise<StylesRead> {
     const opened = await pkg.readXml(part);
-    if (opened === undefined) return defaultStyles;
+    if (opened === undefined) return noStyles;
     const numberFormats = new Map<number, string>();
     const fonts: XlsxFont[] = [];
     const fills: XlsxFill[] = [];
     const borders: XlsxBorder[] = [];
     const cellFormats: XlsxCellFormat[] = [];
+    let differential: readonly DifferentialFormatRead[] = [];
     let indexed: number[] | null = null;
     const xml = opened.xml;
     try {
         xml.moveToContent();
-        if (xml.isEmptyElement()) return defaultStyles;
+        if (xml.isEmptyElement()) return noStyles;
         const depth = xml.depth();
         xml.read();
         while (!xml.eof() && !(xml.nodeType() === 'endElement' && xml.depth() === depth)) {
@@ -52,6 +64,9 @@ export async function readStyles(pkg: Package, part: string): Promise<XlsxStyles
                     break;
                 case 'cellXfs':
                     children(xml, 'xf', () => cellFormats.push(readCellFormat(xml, part)));
+                    break;
+                case 'dxfs':
+                    differential = differentialFormatsOf(readWhole(xml));
                     break;
                 case 'colors':
                     indexed = readIndexedColors(xml, part);
@@ -84,7 +99,7 @@ export async function readStyles(pkg: Package, part: string): Promise<XlsxStyles
                 `The cell format ${String(i)} names the Number Format ${String(f.numberFormatId)}, which the styles do not hold.`, { part });
         }
     });
-    return Object.freeze({
+    const styles = Object.freeze({
         numberFormats,
         fonts: Object.freeze(fonts),
         fills: Object.freeze(fills),
@@ -92,6 +107,7 @@ export async function readStyles(pkg: Package, part: string): Promise<XlsxStyles
         cellFormats: Object.freeze(cellFormats),
         indexedColors: indexed === null ? null : Object.freeze(indexed),
     });
+    return { styles, differential };
 }
 
 /**

@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace ExSheet.Engine;
 
 /// <summary>
-/// A Sheet's Conditional Formats as JSON (ADR-0770): what a Sheet Document records from version 15, and what an edit and a
+/// A Sheet's Conditional Formats as JSON (ADR-0770): what a Sheet Document records from version 16, and what an edit and a
 /// copied block carry to the browser, one form for all three. A rule is <c>"ranges"</c>, <c>"when"</c> (its condition, by its
 /// <c>"kind"</c>), <c>"look"</c> (each part it sets, and none of it where it sets none) and <c>"stop"</c> where it stops.
 /// </summary>

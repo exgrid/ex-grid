@@ -6,14 +6,8 @@ import { maxColumns, maxRows, parseCell } from './cell-reference';
 import { parseDigits } from './invariant';
 import type { XlsxAutoFilter, XlsxAutoFilterRead, XlsxCustomFilter, XlsxFilterColumn, XlsxFilterOperator } from './model';
 import { bool } from './values';
+import type { WholeElement } from './whole-element';
 import { decodeXString } from './x-string';
-
-/** An element read whole: its name, its attributes by local name, its child elements. */
-export interface WholeElement {
-    readonly name: string;
-    readonly attributes: ReadonlyMap<string, string>;
-    readonly children: readonly WholeElement[];
-}
 
 const operators: readonly XlsxFilterOperator[] = ['equal', 'notEqual', 'greaterThan', 'greaterThanOrEqual', 'lessThan', 'lessThanOrEqual'];
 

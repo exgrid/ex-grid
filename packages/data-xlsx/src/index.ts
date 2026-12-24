@@ -7,6 +7,10 @@ export { defaultMaxCells, defaultMaxUncompressedBytes, type XlsxProgress, type X
 export { XlsxSharedStrings } from './shared-strings';
 export { XlsxError, type XlsxPlace, type XlsxRefusal } from './xlsx-error';
 export { createXlsxWriter, type XlsxDefinedNameInput, type XlsxSheetWriter, type XlsxWriteOptions, type XlsxWriter } from './writer';
+export {
+    type XlsxColorScalePoint, type XlsxColorScalePointType, type XlsxConditionalFormat, type XlsxConditionalFormatsRead, type XlsxConditionalFormatType,
+    type XlsxConditionalOperator, type XlsxDifferentialFont, type XlsxDifferentialFormat, type XlsxTimePeriod,
+} from './conditional-format';
 export { columnName, formatCell, maxColumns, maxRows, parseCell, type XlsxPlaceOfCell } from './cell-reference';
 export {
     autoFilterReference, elementMaxChildren, elementMaxDepth, elementMaxText, isValidTableName, referenceOf, tableReference,

@@ -59,12 +59,12 @@ export interface SheetDocumentLayout {
  * it is hidden (ADR-0735), its Conditional Formats (ADR-0770), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
  *
  * The document is a format with a version. A reader meeting a version it does not know refuses the document rather
- * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 15
- * and reads versions 1 to 15, each as the C# engine's remarks on SheetDocument describe.
+ * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 16
+ * and reads versions 1 to 16, each as the C# engine's remarks on SheetDocument describe.
  */
 export class SheetDocument {
     /** The version this engine writes. */
-    static readonly currentVersion = 15;
+    static readonly currentVersion = 16;
 
     /** The oldest version this engine reads. */
     static readonly oldestReadableVersion = 1;
@@ -231,7 +231,7 @@ export class SheetDocument {
         // Written only where the tab has a colour, and where the Sheet is hidden (version 14; ADR-0735).
         if (this.tabColour !== undefined) json.string('tabColour', this.tabColour);
         if (this.isHidden) json.boolean('sheetHidden', true);
-        // Written only where the Sheet has a rule (version 15; ADR-0770).
+        // Written only where the Sheet has a rule (version 16; ADR-0770).
         if (this.conditionalFormats.length > 0) writeConditionalFormats(json, 'conditionalFormats', this.conditionalFormats);
         writeAxis(json, 'columns', this.columns, run => `${CellAddress.columnName(run.first)}:${CellAddress.columnName(run.last)}`);
         writeAxis(json, 'rows', this.rows, run => `${String(run.first + 1)}:${String(run.last + 1)}`);

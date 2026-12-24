@@ -4,6 +4,8 @@
 // at `complete`. Each part is deflated as it is written, so the package waits in memory compressed.
 
 import { columnName, formatCell, maxColumns, maxRows } from './cell-reference';
+import type { XlsxConditionalFormat, XlsxDifferentialFormat } from './conditional-format';
+import { checkedConditionalFormat, writeConditionalFormats, writeDifferentialFormat, writeExtensionConditionalFormats, type PlacedConditionalFormat } from './conditional-format-write';
 import { equalsIgnoreCase, grouped, roundTrip } from './invariant';
 import {
     autoFilterReference, isValidTableName, tableReference,
@@ -103,6 +105,10 @@ interface WorkbookSide {
     addTable(sheet: number, table: XlsxTable): string;
     /** Records the AutoFilter of the sheet `sheet`, whose `_xlnm._FilterDatabase` the workbook part names. */
     addAutoFilter(sheet: number, filter: XlsxAutoFilter): void;
+    /** The index `format` has among the styles' differential formats, added where it is new. */
+    differential(format: XlsxDifferentialFormat): number;
+    /** The id a differential format's Number Format is written under: the styles' own, or one after theirs. */
+    readonly numberFormatId: (code: string) => number;
     /** Counts and deflates a piece of a part's text, or refuses it past the limit. */
     put(entry: ZipEntryWriter, text: string, part: string, sheet: string | undefined): void;
     checkUsable(): void;
@@ -164,6 +170,14 @@ export interface XlsxSheetWriter {
      * AutoFilter over an Excel Table of the sheet (which has its own) is refused.
      */
     autoFilter(filter: XlsxAutoFilter): void;
+    /**
+     * Adds a conditional format to the sheet, at any time before it ends (ECMA-376 Part 1, §18.3.1.18): the rules are
+     * written after the cells in the order they are added, each judged by its own `priority`, and one that is an
+     * extension (`isExtension`, as a rule whose Formula reads another sheet is) into the worksheet's extension list. What
+     * a rule paints with is written among the styles' differential formats. Ranges outside the sheet, a rule without what
+     * its type needs, or text the file cannot carry is refused.
+     */
+    addConditionalFormat(format: XlsxConditionalFormat): void;
     /** Begins `row` with the cell format of its own that its empty cells take (`customFormat`), after every row written
      * before it; the row's cells, if any, are then written as any others. A row written before, or one that already holds
      * a cell, is refused. */
@@ -191,6 +205,9 @@ class WorkbookWriter implements XlsxWriter {
     readonly #shared: string[] = [];
     readonly #tables: { readonly sheet: number; readonly table: XlsxTable }[] = [];
     readonly #autoFilters = new Map<number, XlsxAutoFilter>();
+    readonly #differential: XlsxDifferentialFormat[] = [];
+    readonly #differentialAt = new Map<string, number>();
+    readonly #numberFormatIds = new Map<string, number>();
     readonly #closing: Promise<void>[] = [];
     readonly #side: WorkbookSide;
     #current: SheetWriter | undefined;
@@ -212,6 +229,13 @@ class WorkbookWriter implements XlsxWriter {
         }
         validateStyles(this.#styles);
         validateNames(this.#definedNames);
+        let nextNumberFormat = firstCustomNumberFormat;
+        for (const [id, code] of this.#styles.numberFormats) {
+            nextNumberFormat = Math.max(nextNumberFormat, id + 1);
+            // Of two ids the styles give one code, the lower: the C# writer's.
+            const held = this.#numberFormatIds.get(code);
+            this.#numberFormatIds.set(code, held === undefined ? id : Math.min(held, id));
+        }
         this.#side = {
             styles: this.#styles,
             share: text => {
@@ -233,6 +257,27 @@ class WorkbookWriter implements XlsxWriter {
                     throw new TypeError(`The sheet ${String(sheet)} is given its own ${filterDatabase}; the writer names the range of its AutoFilter itself.`);
                 }
                 this.#autoFilters.set(sheet, filter);
+            },
+            differential: format => {
+                // Two formats written as the same text are one.
+                const w = new XmlTextWriter();
+                writeDifferentialFormat(w, 'dxf', format, code => this.#side.numberFormatId(code));
+                const text = w.take();
+                let at = this.#differentialAt.get(text);
+                if (at === undefined) {
+                    at = this.#differential.length;
+                    this.#differential.push(format);
+                    this.#differentialAt.set(text, at);
+                }
+                return at;
+            },
+            numberFormatId: code => {
+                let id = this.#numberFormatIds.get(code);
+                if (id === undefined) {
+                    id = nextNumberFormat++;
+                    this.#numberFormatIds.set(code, id);
+                }
+                return id;
             },
             put: (entry, text, part, sheet) => this.#put(entry, text, part, sheet),
             checkUsable: () => {
@@ -314,7 +359,7 @@ class WorkbookWriter implements XlsxWriter {
         this.#current = undefined;
         const dynamic = this.#dynamic;
         if (this.#shared.length > 0) this.#part('xl/sharedStrings.xml', w => this.#writeSharedStrings(w));
-        this.#part('xl/styles.xml', w => writeStyles(w, this.#styles));
+        this.#part('xl/styles.xml', w => writeStyles(w, this.#styles, this.#differential, this.#side.numberFormatId));
         if (dynamic) this.#part('xl/metadata.xml', writeMetadata);
         this.#tables.forEach(({ table }, i) => {
             const id = i + 1;
@@ -750,6 +795,7 @@ class SheetWriter implements XlsxSheetWriter {
     readonly #tables: { readonly table: XlsxTable; readonly id: string; written: number }[] = [];
     #protected = false;
     #autoFilter: XlsxAutoFilter | undefined;
+    readonly #conditional: PlacedConditionalFormat[] = [];
     #rowOpen = false;
     #ended = false;
     #row = -1;
@@ -849,6 +895,21 @@ class SheetWriter implements XlsxSheetWriter {
         checkAutoFilter(copy);
         this.#owner.addAutoFilter(this.#index, copy);
         this.#autoFilter = copy;
+    }
+
+    /**
+     * Adds a conditional format to the sheet, at any time before it ends (ECMA-376 Part 1, §18.3.1.18): the rules are
+     * written after the cells in the order they are added, each judged by its own `priority`, and one that is an
+     * extension (`isExtension`, as a rule whose Formula reads another sheet is) into the worksheet's extension list. What
+     * a rule paints with is written among the styles' differential formats. Ranges outside the sheet, a rule without what
+     * its type needs, or text the file cannot carry is refused.
+     */
+    addConditionalFormat(format: XlsxConditionalFormat): void {
+        this.#checkOpen();
+        const copy = checkedConditionalFormat(format, this.name);
+        // An extension's rule holds its differential format itself.
+        const differential = copy.format === undefined || copy.isExtension === true ? null : this.#owner.differential(copy.format);
+        this.#conditional.push({ format: copy, differential });
     }
 
     #checkOpen(): void {
@@ -1107,6 +1168,7 @@ class SheetWriter implements XlsxSheetWriter {
             xml.end();
         }
         if (filter !== undefined) writeAutoFilter(xml, filter);
+        writeConditionalFormats(xml, this.#conditional);
         if (this.#tables.length > 0) {
             xml.start('tableParts');
             xml.attribute('count', String(this.#tables.length));
@@ -1117,6 +1179,7 @@ class SheetWriter implements XlsxSheetWriter {
             }
             xml.end();
         }
+        writeExtensionConditionalFormats(xml, this.#index, this.#conditional, this.#owner.numberFormatId);
         xml.end();
         this.#owner.put(this.#entry, xml.take(), this.#part, this.name);
         this.#closed(this.#entry.close());

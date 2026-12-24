@@ -101,14 +101,14 @@
       "name": "ADR-0731 (SH-88): a Sheet Document of version 12 records the hidden runs after the panes, only where one is hidden, and opens with them",
       "steps": [
         {"do": {"enter": {"A1": "1"}}},
-        {"hideRows": "5:6", "expect": {"documentJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{\"rows\":[\"5:6\"]},\"cells\":[{\"at\":\"A1\",\"number\":1}]}"}},
+        {"hideRows": "5:6", "expect": {"documentJson": "{\"version\":16,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{\"rows\":[\"5:6\"]},\"cells\":[{\"at\":\"A1\",\"number\":1}]}"}},
         {"freeze": [1, 0]},
-        {"hideColumns": "C:C", "expect": {"documentJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":1,\"columns\":0},\"hidden\":{\"rows\":[\"5:6\"],\"columns\":[\"C:C\"]},\"cells\":[{\"at\":\"A1\",\"number\":1}]}"}},
+        {"hideColumns": "C:C", "expect": {"documentJson": "{\"version\":16,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":1,\"columns\":0},\"hidden\":{\"rows\":[\"5:6\"],\"columns\":[\"C:C\"]},\"cells\":[{\"at\":\"A1\",\"number\":1}]}"}},
         {"reopen": "json", "expect": {"hidden": {"rows": ["5:6"], "columns": ["C:C"]}}},
         {"reopen": {"sheet": "Sheet1"}, "expect": {"hidden": {"rows": ["5:6"], "columns": ["C:C"]}}},
         {"reopen": "document", "expect": {"hidden": {"rows": ["5:6"], "columns": ["C:C"]}}},
         {"unhideRows": "1:1048576"},
-        {"unhideColumns": "A:XFD", "expect": {"documentJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":1,\"columns\":0},\"cells\":[{\"at\":\"A1\",\"number\":1}]}"}}
+        {"unhideColumns": "A:XFD", "expect": {"documentJson": "{\"version\":16,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":1,\"columns\":0},\"cells\":[{\"at\":\"A1\",\"number\":1}]}"}}
       ]
     },
     {
@@ -122,7 +122,7 @@
         {"reopen": {"sheetJson": "{\"version\":12,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{\"rows\":[\"5:6\",\"6:7\"]},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "'6:7' does not come after the hidden rows before it."}}},
         {"reopen": {"sheetJson": "{\"version\":12,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{\"rows\":[\"1:1048576\"]},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "Every one of the Sheet's rows is hidden; a Sheet shows at least one."}}},
         {"reopen": {"sheetJson": "{\"version\":12,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{\"widths\":[]},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "'widths' is not part of a Sheet's hidden rows and columns."}}},
-        {"reopen": {"sheetJson": "{\"version\":12,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{\"columns\":[\"B:C\"]},\"cells\":[]}"}, "expect": {"hidden": {"rows": [], "columns": ["B:C"]}, "documentJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{\"columns\":[\"B:C\"]},\"cells\":[]}"}}
+        {"reopen": {"sheetJson": "{\"version\":12,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{\"columns\":[\"B:C\"]},\"cells\":[]}"}, "expect": {"hidden": {"rows": [], "columns": ["B:C"]}, "documentJson": "{\"version\":16,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{\"columns\":[\"B:C\"]},\"cells\":[]}"}}
       ]
     },
     {

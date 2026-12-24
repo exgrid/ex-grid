@@ -38,7 +38,7 @@ public sealed class XlsxReader : IDisposable
         WorkbookPartName = workbookPart;
         string? Target(string type) => rels.Values.FirstOrDefault(r => r.Type == type).Target;
         sharedStringsPart = Target(Names.SharedStringsType);
-        Styles = Target(Names.StylesType) is { } styles ? StylesReader.Read(package, styles) : XlsxStyles.Default;
+        (Styles, DifferentialFormats) = Target(Names.StylesType) is { } styles ? StylesReader.Read(package, styles) : (XlsxStyles.Default, []);
         var themePart = Target(Names.ThemeType);
         Theme = themePart is null ? XlsxTheme.Office : ReadTheme(package, themePart);
         HasTheme = themePart is not null;
@@ -128,6 +128,9 @@ public sealed class XlsxReader : IDisposable
 
     /// <summary>The styles, as far as ADR-0330 §4 carries them; <see cref="XlsxStyles.Default"/> when the package has no styles part.</summary>
     public XlsxStyles Styles { get; }
+
+    /// <summary>The styles' differential formats, in their order, which a worksheet's conditional formats name by index.</summary>
+    internal IReadOnlyList<DifferentialFormatRead> DifferentialFormats { get; }
 
     /// <summary>The theme's colours; <see cref="XlsxTheme.Office"/> when the package has no theme part (<see cref="HasTheme"/>).</summary>
     public XlsxTheme Theme { get; }

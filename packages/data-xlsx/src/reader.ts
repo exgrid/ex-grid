@@ -16,8 +16,7 @@ import { XlsxSharedStrings } from './shared-strings';
 import { SheetReader, type SheetOwner, type XlsxSheetReader } from './sheet-reader';
 import { low, runSteps, type StepEnd } from './steps';
 import type { XlsxStyles } from './styles';
-import { defaultStyles } from './styles';
-import { readStyles } from './styles-reader';
+import { noStyles, readStyles, type StylesRead } from './styles-reader';
 import { XlsxTheme } from './theme';
 import { foldCase } from './text-casing';
 import { decodeXString } from './x-string';
@@ -136,7 +135,7 @@ class WorkbookReader implements XlsxReader {
         this.activeSheet = read.active;
         this.date1904 = read.date1904;
         this.definedNames = read.names;
-        this.styles = read.styles;
+        this.styles = read.styles.styles;
         this.theme = read.theme;
         this.hasTheme = read.hasTheme;
         this.#dynamicArrayMetadata = read.dynamicArrayMetadata;
@@ -146,6 +145,7 @@ class WorkbookReader implements XlsxReader {
         });
         this.#owner = {
             styles: this.styles,
+            differentialFormats: read.styles.differential,
             sharedStrings: () => this.#sharedStrings,
             isDynamicArray: cm => this.#dynamicArrayMetadata.has(cm),
             countCell: (sheet, row, column) => {
@@ -320,7 +320,7 @@ interface WorkbookRead {
     readonly active: number;
     readonly date1904: boolean;
     readonly names: readonly XlsxDefinedName[];
-    readonly styles: XlsxStyles;
+    readonly styles: StylesRead;
     readonly theme: XlsxTheme;
     readonly hasTheme: boolean;
     readonly dynamicArrayMetadata: ReadonlySet<number>;
@@ -340,7 +340,7 @@ async function readWorkbookParts(pkg: Package): Promise<WorkbookRead> {
     const metadataPart = target(sheetMetadataType);
     return {
         part, sheets, active, date1904, names,
-        styles: stylesPart === undefined ? defaultStyles : await readStyles(pkg, stylesPart),
+        styles: stylesPart === undefined ? noStyles : await readStyles(pkg, stylesPart),
         theme: themePart === undefined ? XlsxTheme.office : await readTheme(pkg, themePart),
         hasTheme: themePart !== undefined,
         dynamicArrayMetadata: metadataPart === undefined ? new Set() : await readDynamicArrayMetadata(pkg, metadataPart),

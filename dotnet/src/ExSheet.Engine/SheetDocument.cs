@@ -16,7 +16,7 @@ namespace ExSheet.Engine;
 /// <remarks>
 /// The document is a format with a version. A reader meeting a version it does not know refuses
 /// the document rather than guess at it (ADR-0048); so does a reader meeting anything it does not
-/// understand. This engine writes version 15 and reads versions 1 to 15: version 1 recorded no
+/// understand. This engine writes version 16 and reads versions 1 to 16: version 1 recorded no
 /// name and no Linked Table, and a Sheet opened from one is named <see cref="Sheet.DefaultName"/>
 /// and declares none; versions 1 and 2 recorded formats on cells only, where General meant the
 /// cell set nothing; versions 1 to 3 recorded no column width, and every column of a Sheet
@@ -39,7 +39,7 @@ namespace ExSheet.Engine;
 public sealed class SheetDocument
 {
     /// <summary>The version this engine writes.</summary>
-    public const int CurrentVersion = 15;
+    public const int CurrentVersion = 16;
 
     /// <summary>The oldest version this engine reads.</summary>
     public const int OldestReadableVersion = 1;
@@ -335,7 +335,7 @@ public sealed class SheetDocument
         // Written only where the tab has a colour, and where the Sheet is hidden (version 14; ADR-0735).
         if (TabColour is { } colour) json.WriteString("tabColour", colour);
         if (IsHidden) json.WriteBoolean("sheetHidden", true);
-        // Written only where the Sheet has a rule (version 15; ADR-0770).
+        // Written only where the Sheet has a rule (version 16; ADR-0770).
         if (ConditionalFormats.Count > 0) ConditionalFormatJson.Write(json, "conditionalFormats", ConditionalFormats);
         WriteAxis(json, "columns", Columns, run => CellAddress.ColumnName(run.First) + ":" + CellAddress.ColumnName(run.Last));
         WriteAxis(json, "rows", Rows, run => (run.First + 1).ToString(CultureInfo.InvariantCulture) + ":" + (run.Last + 1).ToString(CultureInfo.InvariantCulture));

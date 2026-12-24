@@ -1,7 +1,7 @@
 #nullable enable
 *REMOVED*const ExSheet.Engine.SheetDocument.CurrentVersion = 10 -> int
 abstract ExSheet.Engine.FormatCondition.<Clone>$() -> ExSheet.Engine.FormatCondition!
-const ExSheet.Engine.SheetDocument.CurrentVersion = 15 -> int
+const ExSheet.Engine.SheetDocument.CurrentVersion = 16 -> int
 ExSheet.Engine.AutoFilterChoices
 ExSheet.Engine.AutoFilterChoices.<Clone>$() -> ExSheet.Engine.AutoFilterChoices!
 ExSheet.Engine.AutoFilterChoices.AutoFilterChoices(System.Collections.Generic.IReadOnlyList<string!>! Values, bool Blanks) -> void

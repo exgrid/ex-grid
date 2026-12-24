@@ -24,6 +24,7 @@ public sealed class XlsxSheetReader : IDisposable
     private readonly List<XlsxRow> rows = [];
     private readonly List<XlsxElement> other = [];
     private readonly List<XlsxRowRun> hiddenRuns = [];
+    private readonly ConditionalFormatRead conditional;
     private bool zeroHeight;
     private State state;
     private int row = -1;
@@ -37,6 +38,7 @@ public sealed class XlsxSheetReader : IDisposable
         this.owner = owner;
         this.index = index;
         this.stream = stream;
+        conditional = new ConditionalFormatRead(owner.DifferentialFormats);
         Sheet = sheet;
         part = sheet.Part!;
         xml = XmlReader.Create(stream, Package.Settings);
@@ -60,10 +62,10 @@ public sealed class XlsxSheetReader : IDisposable
     /// <summary>
     /// Every element of the worksheet the reader does not read, beside its cells and columns, in the file's order, complete
     /// once <see cref="ReadAsync"/> has returned false: <c>dimension</c>, <c>sheetViews</c> (of which only
-    /// <see cref="FrozenPanes"/> is read), <c>sheetFormatPr</c>, <c>mergeCells</c>, <c>conditionalFormatting</c>,
-    /// <c>dataValidations</c>, <c>hyperlinks</c>, <c>drawing</c>, <c>legacyDrawing</c> (notes), <c>tableParts</c>,
-    /// <c>sheetProtection</c>, <c>pageMargins</c>, <c>pageSetup</c>, <c>extLst</c> and the rest, each with its attributes,
-    /// its text and its children as far as <see cref="XlsxElement"/> keeps them. None of it is judged here: whether an
+    /// <see cref="FrozenPanes"/> is read), <c>sheetFormatPr</c>, <c>mergeCells</c>, <c>dataValidations</c>, <c>hyperlinks</c>,
+    /// <c>drawing</c>, <c>legacyDrawing</c> (notes), <c>tableParts</c>, <c>sheetProtection</c>, <c>pageMargins</c>,
+    /// <c>pageSetup</c>, <c>extLst</c> (of which only <see cref="ConditionalFormats"/> are read) and the rest, each with its
+    /// attributes, its text and its children as far as <see cref="XlsxElement"/> keeps them. None of it is judged here: whether an
     /// element holds anything that matters is for the reader of the file to say.
     /// </summary>
     public IReadOnlyList<XlsxElement> OtherElements => other;
@@ -89,6 +91,12 @@ public sealed class XlsxSheetReader : IDisposable
     /// false. Its <c>&lt;autoFilter&gt;</c> is not among <see cref="OtherElements"/>.
     /// </summary>
     public XlsxAutoFilterRead? AutoFilter { get; private set; }
+
+    /// <summary>
+    /// The worksheet's conditional formats, its own and its extension list's, complete once <see cref="ReadAsync"/> has returned
+    /// false. Its <c>&lt;conditionalFormatting&gt;</c> elements are not among <see cref="OtherElements"/>.
+    /// </summary>
+    public XlsxConditionalFormatsRead ConditionalFormats => conditional.Read;
 
     /// <summary>
     /// Reads the next batch of cells into <see cref="Cells"/>; false when the worksheet has no more. Refuses the file by name
@@ -237,37 +245,6 @@ public sealed class XlsxSheetReader : IDisposable
                 xml.Read();
         }
         xml.Read();
-    }
-
-    /// <summary>The element at the reader with every element below it, their text left out; the reader is left past its end.</summary>
-    private WholeElement ReadWhole()
-    {
-        var name = xml.LocalName;
-        var attributes = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (xml.MoveToFirstAttribute())
-        {
-            do
-            {
-                if (xml.NamespaceURI != "http://www.w3.org/2000/xmlns/") attributes.TryAdd(xml.LocalName, xml.Value);
-            }
-            while (xml.MoveToNextAttribute());
-            xml.MoveToElement();
-        }
-        var children = new List<WholeElement>();
-        if (xml.IsEmptyElement)
-        {
-            xml.Read();
-            return new WholeElement(name, attributes, children);
-        }
-        var end = xml.Depth;
-        xml.Read();
-        while (!xml.EOF && !(xml.NodeType == XmlNodeType.EndElement && xml.Depth == end))
-        {
-            if (xml.NodeType == XmlNodeType.Element) children.Add(ReadWhole());
-            else xml.Read();
-        }
-        xml.Read();
-        return new WholeElement(name, attributes, children);
     }
 
     /// <summary>
@@ -590,9 +567,23 @@ public sealed class XlsxSheetReader : IDisposable
             {
                 // The AutoFilter is read whole: a value list may list more values than an XlsxElement keeps.
                 if (xml.LocalName == "autoFilter" && AutoFilter is null)
-                    AutoFilter = AutoFilterRead.Of(ReadWhole());
+                {
+                    AutoFilter = AutoFilterRead.Of(WholeElement.Read(xml));
+                }
+                else if (xml.LocalName == "conditionalFormatting")
+                {
+                    conditional.Formatting(WholeElement.Read(xml));
+                }
+                else if (xml.LocalName == "extLst")
+                {
+                    var extensions = WholeElement.Read(xml);
+                    conditional.Extensions(extensions);
+                    other.Add(extensions.Kept(0));
+                }
                 else
+                {
                     other.Add(ReadElement(0));
+                }
             }
             else
             {

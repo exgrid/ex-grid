@@ -11,7 +11,9 @@ import {
     type XlsxCell, type XlsxCellType, type XlsxColumn, type XlsxElement, type XlsxFormula, type XlsxFormulaKind, type XlsxRow,
     type XlsxAutoFilterRead, type XlsxRowRun, type XlsxSheetInfo,
 } from './model';
-import { autoFilterRead, type WholeElement } from './auto-filter-read';
+import { autoFilterRead } from './auto-filter-read';
+import type { XlsxConditionalFormatsRead } from './conditional-format';
+import { ConditionalFormatsReading, type DifferentialFormatRead } from './conditional-format-read';
 import { strictPrefix } from './names';
 import { Package, type PartXml } from './package';
 import { readText } from './string-item';
@@ -19,6 +21,7 @@ import type { XlsxSharedStrings } from './shared-strings';
 import { low, runSteps, type StepEnd } from './steps';
 import type { XlsxStyles } from './styles';
 import { bool, double, int } from './values';
+import { readWhole, type WholeElement } from './whole-element';
 import { decodeXString } from './x-string';
 import { XlsxError } from './xlsx-error';
 import { XmlError } from './xml-reader';
@@ -29,6 +32,7 @@ export const batchSize = 4096;
 /** What a worksheet's reader asks of the workbook's. */
 export interface SheetOwner {
     readonly styles: XlsxStyles;
+    readonly differentialFormats: readonly DifferentialFormatRead[];
     sharedStrings(): XlsxSharedStrings;
     isDynamicArray(cellMetadata: number): boolean;
     countCell(sheet: XlsxSheetInfo, row: number, column: number): void;
@@ -60,9 +64,9 @@ export interface XlsxSheetReader {
     /**
      * Every element of the worksheet the reader does not read, beside its cells and columns, in the file's order, complete
      * once `read` has returned false: `dimension`, `sheetViews` (of which only `frozenPanes` is read), `sheetFormatPr`,
-     * `mergeCells`, `conditionalFormatting`, `dataValidations`, `hyperlinks`, `drawing`, `legacyDrawing` (notes),
-     * `tableParts`, `sheetProtection`, `pageMargins`, `pageSetup`, `extLst` and the rest, each as far as `XlsxElement`
-     * keeps it. None of it is judged here: whether an element holds anything that matters is for the reader of the file to
+     * `mergeCells`, `dataValidations`, `hyperlinks`, `drawing`, `legacyDrawing` (notes), `tableParts`, `sheetProtection`,
+     * `pageMargins`, `pageSetup`, `extLst` (of which only `conditionalFormats` are read) and the rest, each as far as
+     * `XlsxElement` keeps it. None of it is judged here: whether an element holds anything that matters is for the reader of the file to
      * say.
      */
     readonly otherElements: readonly XlsxElement[];
@@ -78,6 +82,9 @@ export interface XlsxSheetReader {
     /** The worksheet's AutoFilter, read whole, or null where it has none; complete once `read` has returned false. Its
      * `<autoFilter>` is not among `otherElements`. */
     readonly autoFilter: XlsxAutoFilterRead | null;
+    /** The worksheet's conditional formats, its own and its extension list's, complete once `read` has returned false. Its
+     * `<conditionalFormatting>` elements are not among `otherElements`. */
+    readonly conditionalFormats: XlsxConditionalFormatsRead;
     /** Reads the next batch of cells into `cells`; false when the worksheet has no more. Refuses the file by name
      * (`XlsxError`) on a cell it cannot read, or past the read's cells. */
     read(): Promise<boolean>;
@@ -104,6 +111,7 @@ export class SheetReader implements XlsxSheetReader {
     #hiddenRows = false;
     #frozenPanes = false;
     #autoFilter: XlsxAutoFilterRead | null = null;
+    readonly #conditional: ConditionalFormatsReading;
     #closed = false;
 
     /** The sheet as the workbook lists it. */
@@ -115,6 +123,7 @@ export class SheetReader implements XlsxSheetReader {
         this.sheet = sheet;
         this.#part = part;
         this.#opened = opened;
+        this.#conditional = new ConditionalFormatsReading(owner.differentialFormats);
     }
 
     /** The cells of the batch the last `read` read, in the file's order. */
@@ -136,9 +145,9 @@ export class SheetReader implements XlsxSheetReader {
     /**
      * Every element of the worksheet the reader does not read, beside its cells and columns, in the file's order, complete
      * once `read` has returned false: `dimension`, `sheetViews` (of which only `frozenPanes` is read), `sheetFormatPr`,
-     * `mergeCells`, `conditionalFormatting`, `dataValidations`, `hyperlinks`, `drawing`, `legacyDrawing` (notes),
-     * `tableParts`, `sheetProtection`, `pageMargins`, `pageSetup`, `extLst` and the rest, each as far as `XlsxElement`
-     * keeps it. None of it is judged here: whether an element holds anything that matters is for the reader of the file to
+     * `mergeCells`, `dataValidations`, `hyperlinks`, `drawing`, `legacyDrawing` (notes), `tableParts`, `sheetProtection`,
+     * `pageMargins`, `pageSetup`, `extLst` (of which only `conditionalFormats` are read) and the rest, each as far as
+     * `XlsxElement` keeps it. None of it is judged here: whether an element holds anything that matters is for the reader of the file to
      * say.
      */
     get otherElements(): readonly XlsxElement[] {
@@ -165,6 +174,12 @@ export class SheetReader implements XlsxSheetReader {
      * `<autoFilter>` is not among `otherElements`. */
     get autoFilter(): XlsxAutoFilterRead | null {
         return this.#autoFilter;
+    }
+
+    /** The worksheet's conditional formats, its own and its extension list's, complete once `read` has returned false. Its
+     * `<conditionalFormatting>` elements are not among `otherElements`. */
+    get conditionalFormats(): XlsxConditionalFormatsRead {
+        return this.#conditional.read;
     }
 
     /** Whether the sheet's view freezes panes; known once the first `read` has returned. */
@@ -230,6 +245,7 @@ export class SheetReader implements XlsxSheetReader {
         const lastHidden = this.#hiddenRuns.at(-1);
         const flags = [this.#customRowHeights, this.#hiddenRows, this.#frozenPanes, this.#zeroHeight] as const;
         const autoFilter = this.#autoFilter;
+        const conditional = this.#conditional.mark;
         const cells = this.#owner.cells();
         return () => {
             this.#state = state;
@@ -243,6 +259,7 @@ export class SheetReader implements XlsxSheetReader {
             if (lastHidden !== undefined) this.#hiddenRuns[hidden - 1] = lastHidden;
             [this.#customRowHeights, this.#hiddenRows, this.#frozenPanes, this.#zeroHeight] = flags;
             this.#autoFilter = autoFilter;
+            this.#conditional.rewind(conditional);
             this.#owner.rewindCells(cells);
         };
     }
@@ -372,31 +389,6 @@ export class SheetReader implements XlsxSheetReader {
             else xml.read();
         }
         xml.read();
-    }
-
-    /** The element at the reader with every element below it, their text left out; the reader is left past its end. */
-    #readWhole(): WholeElement {
-        const xml = this.#opened.xml;
-        const name = xml.localName();
-        const attributes = new Map<string, string>();
-        for (const attribute of xml.attributes()) {
-            if (attribute.namespaceUri !== 'http://www.w3.org/2000/xmlns/' && !attributes.has(attribute.localName)) {
-                attributes.set(attribute.localName, attribute.value);
-            }
-        }
-        const children: WholeElement[] = [];
-        if (xml.isEmptyElement()) {
-            xml.read();
-            return { name, attributes, children };
-        }
-        const end = xml.depth();
-        xml.read();
-        while (!xml.eof() && !(xml.nodeType() === 'endElement' && xml.depth() === end)) {
-            if (xml.nodeType() === 'element') children.push(this.#readWhole());
-            else xml.read();
-        }
-        xml.read();
-        return { name, attributes, children };
     }
 
     /** The element at the reader, kept as `XlsxElement` keeps it, `depth` levels below the worksheet's element; the reader
@@ -672,8 +664,13 @@ export class SheetReader implements XlsxSheetReader {
             if (xml.nodeType() === 'element') {
                 if (low(xml)) return 'more';
                 // The AutoFilter is read whole: a value list may list more values than an XlsxElement keeps.
-                if (xml.localName() === 'autoFilter' && this.#autoFilter === null) this.#autoFilter = autoFilterRead(this.#readWhole());
-                else this.#other.push(this.#readElement(0));
+                if (xml.localName() === 'autoFilter' && this.#autoFilter === null) this.#autoFilter = autoFilterRead(readWhole(xml));
+                else if (xml.localName() === 'conditionalFormatting') this.#conditional.formatting(readWhole(xml));
+                else if (xml.localName() === 'extLst') {
+                    const extensions = readWhole(xml);
+                    this.#conditional.extensions(extensions);
+                    this.#other.push(keptOf(extensions, 0));
+                } else this.#other.push(this.#readElement(0));
             } else {
                 xml.read();
             }
@@ -681,6 +678,15 @@ export class SheetReader implements XlsxSheetReader {
         this.#state = 'finished';
         return 'done';
     }
+}
+
+/** An element read whole, kept as `XlsxElement` keeps it, `depth` levels below the worksheet's element. */
+function keptOf(element: WholeElement, depth: number): XlsxElement {
+    const kept = depth < elementMaxDepth ? element.children.slice(0, elementMaxChildren) : [];
+    return Object.freeze({
+        name: element.name, attributes: element.attributes, children: Object.freeze(kept.map(held => keptOf(held, depth + 1))),
+        text: element.text === '' ? null : element.text.slice(0, elementMaxText), childrenCut: kept.length < element.children.length,
+    });
 }
 
 function cellTypeOf(type: string | undefined, at: () => { part: string; sheet: string; cell?: string }): XlsxCellType {

@@ -63,6 +63,10 @@ public sealed class XlsxWriter : IAsyncDisposable
     private readonly List<string> shared = [];
     private readonly List<(int Sheet, XlsxTable Table)> tables = [];
     private readonly SortedDictionary<int, XlsxAutoFilter> autoFilters = [];
+    private readonly List<XlsxDifferentialFormat> differential = [];
+    private readonly Dictionary<string, int> differentialAt = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> numberFormatIds = new(StringComparer.Ordinal);
+    private int nextNumberFormat = StylesReader.FirstCustomNumberFormat;
 
     /// <summary>The defined name Excel gives an AutoFilter's range, local to its sheet and hidden.</summary>
     internal const string FilterDatabase = "_xlnm._FilterDatabase";
@@ -80,6 +84,12 @@ public sealed class XlsxWriter : IAsyncDisposable
             throw new ArgumentOutOfRangeException(nameof(options), options.MaxUncompressedBytes, $"MaxUncompressedBytes is 1 to {XlsxReadOptions.DefaultMaxUncompressedBytes:N0}.");
         Validate(styles);
         Validate(options.DefinedNames);
+        foreach (var (id, code) in styles.NumberFormats.OrderBy(p => p.Key))
+        {
+            nextNumberFormat = Math.Max(nextNumberFormat, id + 1);
+            // Of two ids the styles give one code, the lower.
+            numberFormatIds.TryAdd(code, id);
+        }
         zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true);
     }
 
@@ -217,7 +227,7 @@ public sealed class XlsxWriter : IAsyncDisposable
         var dynamic = HasDynamicArrays;
         if (shared.Count > 0)
             Part("xl/sharedStrings.xml", WriteSharedStrings);
-        Part("xl/styles.xml", w => StylesWriter.Write(w, styles));
+        Part("xl/styles.xml", w => StylesWriter.Write(w, styles, differential, NumberFormatId));
         if (dynamic)
             Part("xl/metadata.xml", WriteMetadata);
         for (var i = 0; i < tables.Count; i++)
@@ -305,6 +315,37 @@ public sealed class XlsxWriter : IAsyncDisposable
                 $"The sheet {sheet} is given its own {FilterDatabase}; the writer names the range of its AutoFilter itself."), nameof(filter));
         }
         autoFilters[sheet] = filter;
+    }
+
+    /// <summary>The index <paramref name="format"/> has among the styles' differential formats, added where it is new.</summary>
+    internal int Differential(XlsxDifferentialFormat format)
+    {
+        // Two formats written as the same text are one.
+        var text = new StringBuilder();
+        using (var w = XmlWriter.Create(text, new XmlWriterSettings { ConformanceLevel = ConformanceLevel.Fragment }))
+        {
+            w.WriteStartElement("dxf", Names.Main);
+            ConditionalFormatWrite.WriteDifferentialParts(w, format, NumberFormatId);
+            w.WriteEndElement();
+        }
+        if (!differentialAt.TryGetValue(text.ToString(), out var at))
+        {
+            at = differential.Count;
+            differential.Add(format);
+            differentialAt.Add(text.ToString(), at);
+        }
+        return at;
+    }
+
+    /// <summary>The id a differential format's Number Format is written under: the styles' own, or one after theirs.</summary>
+    internal int NumberFormatId(string code)
+    {
+        if (!numberFormatIds.TryGetValue(code, out var id))
+        {
+            id = nextNumberFormat++;
+            numberFormatIds.Add(code, id);
+        }
+        return id;
     }
 
     private static string Absolute(int row, int column) =>
@@ -693,6 +734,7 @@ public sealed class XlsxSheetWriter
     private readonly List<(XlsxTable Table, string RelationshipId, int[] Header)> tables = [];
     private bool isProtected;
     private XlsxAutoFilter? autoFilter;
+    private readonly List<(XlsxConditionalFormat Format, int? Differential)> conditional = [];
     private bool rowOpen;
     private bool ended;
     private int row = -1;
@@ -855,6 +897,25 @@ public sealed class XlsxSheetWriter
         CheckAutoFilter(copy);
         owner.AddAutoFilter(index, copy);
         autoFilter = copy;
+    }
+
+    /// <summary>
+    /// Adds a conditional format to the sheet, at any time before it ends (ECMA-376 Part 1, §18.3.1.18): the rules are written
+    /// after the cells in the order they are added, each judged by its own <see cref="XlsxConditionalFormat.Priority"/>, and one
+    /// that is an extension (<see cref="XlsxConditionalFormat.IsExtension"/>, as a rule whose Formula reads another sheet is) into
+    /// the worksheet's extension list. What a rule paints with is written among the styles' differential formats.
+    /// </summary>
+    /// <param name="format">The rule.</param>
+    /// <exception cref="InvalidOperationException">The sheet is ended.</exception>
+    /// <exception cref="ArgumentException">Ranges outside the sheet, a rule without what its type needs, or text the file cannot
+    /// carry.</exception>
+    public void AddConditionalFormat(XlsxConditionalFormat format)
+    {
+        if (ended)
+            throw new InvalidOperationException($"The sheet '{Name}' is ended: another sheet was begun, or the workbook completed.");
+        var copy = ConditionalFormatWrite.Checked(format, Name);
+        // An extension's rule holds its differential format itself.
+        conditional.Add((copy, copy.Format is null || copy.IsExtension ? null : owner.Differential(copy.Format)));
     }
 
     private static void CheckAutoFilter(XlsxAutoFilter filter)
@@ -1233,6 +1294,7 @@ public sealed class XlsxSheetWriter
         }
         if (autoFilter is not null)
             WriteAutoFilter(xml, autoFilter);
+        ConditionalFormatWrite.Write(xml, conditional);
         if (tables.Count > 0)
         {
             xml.WriteStartElement("tableParts");
@@ -1245,6 +1307,7 @@ public sealed class XlsxSheetWriter
             }
             xml.WriteEndElement();
         }
+        ConditionalFormatWrite.WriteExtension(xml, index, conditional, owner.NumberFormatId);
         xml.WriteEndElement();
         xml.WriteEndDocument();
         xml.Dispose();

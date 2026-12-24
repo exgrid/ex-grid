@@ -7,7 +7,9 @@ namespace ExGrid.Data.Xlsx;
 /// (Normal) every styles part carries.</summary>
 internal static class StylesWriter
 {
-    public static void Write(XmlWriter w, XlsxStyles styles)
+    /// <summary>The styles part: the styles a caller gave, and the differential formats the workbook's conditional formats paint
+    /// with, each Number Format of theirs under the id <paramref name="numberFormatId"/> gives it.</summary>
+    public static void Write(XmlWriter w, XlsxStyles styles, IReadOnlyList<XlsxDifferentialFormat> differential, Func<string, int> numberFormatId)
     {
         w.WriteStartElement("styleSheet", Names.Main);
         if (styles.NumberFormats.Count > 0)
@@ -66,6 +68,19 @@ internal static class StylesWriter
         w.WriteAttributeString("builtinId", "0");
         w.WriteEndElement();
         w.WriteEndElement();
+
+        if (differential.Count > 0)
+        {
+            w.WriteStartElement("dxfs");
+            Count(w, differential.Count);
+            foreach (var format in differential)
+            {
+                w.WriteStartElement("dxf");
+                ConditionalFormatWrite.WriteDifferentialParts(w, format, numberFormatId);
+                w.WriteEndElement();
+            }
+            w.WriteEndElement();
+        }
 
         if (styles.IndexedColors is { Count: > 0 } indexed)
         {
@@ -165,7 +180,8 @@ internal static class StylesWriter
         w.WriteEndElement();
     }
 
-    private static void WriteEdge(XmlWriter w, string name, XlsxBorderEdge edge)
+    /// <summary>Writes a border's edge as an element named <paramref name="name"/>.</summary>
+    internal static void WriteEdge(XmlWriter w, string name, XlsxBorderEdge edge)
     {
         w.WriteStartElement(name);
         if (edge.Style != XlsxBorderStyle.None)
@@ -229,6 +245,13 @@ internal static class StylesWriter
     internal static void WriteColor(XmlWriter w, string name, XlsxColor color)
     {
         w.WriteStartElement(name);
+        WriteColorAttributes(w, color);
+        w.WriteEndElement();
+    }
+
+    /// <summary>What a colour's element says of <paramref name="color"/>: <c>auto</c>, <c>rgb</c>, <c>theme</c> or <c>indexed</c>, and its <c>tint</c>.</summary>
+    internal static void WriteColorAttributes(XmlWriter w, XlsxColor color)
+    {
         switch (color.Kind)
         {
             case XlsxColorKind.Automatic:
@@ -246,6 +269,5 @@ internal static class StylesWriter
         }
         if (color.Tint != 0)
             w.WriteAttributeString("tint", color.Tint.ToString("R", CultureInfo.InvariantCulture));
-        w.WriteEndElement();
     }
 }

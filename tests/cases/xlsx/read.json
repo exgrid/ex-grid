@@ -455,29 +455,6 @@
                 }
               },
               {
-                "name": "conditionalFormatting",
-                "attributes": {
-                  "sqref": "B2:B3"
-                },
-                "children": [
-                  {
-                    "name": "cfRule",
-                    "attributes": {
-                      "type": "cellIs",
-                      "dxfId": "0",
-                      "priority": "1",
-                      "operator": "greaterThan"
-                    },
-                    "children": [
-                      {
-                        "name": "formula",
-                        "text": "50"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
                 "name": "pageMargins",
                 "attributes": {
                   "left": "0.7",
@@ -491,7 +468,36 @@
             ],
             "customRowHeights": false,
             "hiddenRows": false,
-            "frozenPanes": false
+            "frozenPanes": false,
+            "conditionalFormats": {
+              "formats": [
+                {
+                  "reference": "B2:B3",
+                  "type": "cellIs",
+                  "priority": 1,
+                  "operator": "greaterThan",
+                  "formulas": [
+                    "50"
+                  ],
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                }
+              ],
+              "notRead": []
+            }
           }
         ]
       }
@@ -1445,6 +1451,712 @@
                 "customFilters",
                 "colorFilter"
               ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0770 §6: every type of conditional format the file layer reads, with its ranges, priority, operands and differential format, is read in the file's order, and is no other element",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<conditionalFormatting sqref=\"B2:C9 E2\"><cfRule type=\"cellIs\" dxfId=\"0\" priority=\"12\" operator=\"greaterThan\"><formula>5</formula></cfRule><cfRule type=\"cellIs\" dxfId=\"1\" priority=\"11\" stopIfTrue=\"1\" operator=\"between\"><formula>$A$1</formula><formula>\"a_x000D_\"&amp;1</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"expression\" priority=\"10\"><formula>MOD(ROW(),2)=0</formula></cfRule><cfRule type=\"containsText\" dxfId=\"2\" priority=\"9\" operator=\"containsText\" text=\"a &amp; b\"><formula>NOT(ISERROR(SEARCH(\"a &amp; b\",A1)))</formula></cfRule><cfRule type=\"notContainsText\" dxfId=\"5\" priority=\"8\" operator=\"notContains\" text=\"x\"><formula>ISERROR(SEARCH(\"x\",A1))</formula></cfRule><cfRule type=\"beginsWith\" dxfId=\"0\" priority=\"7\" operator=\"beginsWith\" text=\"N\"><formula>LEFT(A1,LEN(\"N\"))=\"N\"</formula></cfRule><cfRule type=\"endsWith\" dxfId=\"0\" priority=\"6\" operator=\"endsWith\"><formula>RIGHT(A1,1)=\"h\"</formula></cfRule><cfRule type=\"timePeriod\" dxfId=\"0\" priority=\"5\" timePeriod=\"last7Days\"><formula>AND(TODAY()-FLOOR(A1,1)&lt;=6,FLOOR(A1,1)&lt;=TODAY())</formula></cfRule><cfRule type=\"containsBlanks\" dxfId=\"0\" priority=\"4\"><formula>LEN(TRIM(A1))=0</formula></cfRule><cfRule type=\"notContainsBlanks\" dxfId=\"0\" priority=\"3\"><formula>LEN(TRIM(A1))&gt;0</formula></cfRule><cfRule type=\"containsErrors\" dxfId=\"0\" priority=\"2\"><formula>ISERROR(A1)</formula></cfRule><cfRule type=\"notContainsErrors\" dxfId=\"0\" priority=\"1\"><formula>NOT(ISERROR(A1))</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"D1:D9\"><cfRule type=\"top10\" dxfId=\"0\" priority=\"13\" rank=\"10\"/><cfRule type=\"top10\" dxfId=\"0\" priority=\"14\" percent=\"1\" bottom=\"1\" rank=\"25\"/><cfRule type=\"aboveAverage\" dxfId=\"0\" priority=\"15\"/><cfRule type=\"aboveAverage\" dxfId=\"0\" priority=\"16\" aboveAverage=\"0\" equalAverage=\"1\"/><cfRule type=\"aboveAverage\" dxfId=\"0\" priority=\"17\" stdDev=\"2\"/><cfRule type=\"duplicateValues\" dxfId=\"0\" priority=\"18\"/><cfRule type=\"uniqueValues\" dxfId=\"0\" priority=\"19\"/></conditionalFormatting><conditionalFormatting sqref=\"F1:F9\"><cfRule type=\"colorScale\" priority=\"20\"><colorScale><cfvo type=\"min\"/><cfvo type=\"percentile\" val=\"50\"/><cfvo type=\"max\"/><color rgb=\"FFF8696B\"/><color rgb=\"FFFFEB84\"/><color theme=\"9\" tint=\"0.5\"/></colorScale></cfRule><cfRule type=\"colorScale\" priority=\"21\"><colorScale><cfvo type=\"num\" val=\"$A$1\"/><cfvo type=\"formula\" val=\"MAX($F$1:$F$9)\"/><color rgb=\"FFFFFFFF\"/><color indexed=\"5\"/></colorScale></cfRule></conditionalFormatting><pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/>",
+          "styles": "<styleSheet xmlns=\"{Main}\"><fonts count=\"1\"><font/></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills><borders count=\"1\"><border/></borders><cellXfs count=\"1\"><xf/></cellXfs><dxfs count=\"6\"><dxf><font><color rgb=\"FF9C0006\"/></font><fill><patternFill><bgColor rgb=\"FFFFC7CE\"/></patternFill></fill></dxf><dxf><font><b/><i val=\"0\"/><u/><strike val=\"1\"/><color theme=\"4\" tint=\"-0.25\"/></font><numFmt numFmtId=\"170\" formatCode=\"0.0&quot; kg&quot;\"/><border diagonalUp=\"1\"><left style=\"thin\"><color auto=\"1\"/></left><right/><top style=\"dashed\"><color indexed=\"10\"/></top><vertical/><horizontal/></border></dxf><dxf><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF00FF00\"/><bgColor rgb=\"FFFFEB9C\"/></patternFill></fill></dxf><dxf><fill><gradientFill degree=\"90\"><stop position=\"0\"><color rgb=\"FFFFFFFF\"/></stop></gradientFill></fill></dxf><dxf><font><color rgb=\"red\"/><b val=\"0\"/></font></dxf><dxf/></dxfs></styleSheet>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "pageMargins",
+                "attributes": {
+                  "left": "0.7",
+                  "right": "0.7",
+                  "top": "0.75",
+                  "bottom": "0.75",
+                  "header": "0.3",
+                  "footer": "0.3"
+                }
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "conditionalFormats": {
+              "formats": [
+                {
+                  "reference": "B2:C9 E2",
+                  "type": "cellIs",
+                  "priority": 12,
+                  "operator": "greaterThan",
+                  "formulas": [
+                    "5"
+                  ],
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "B2:C9 E2",
+                  "type": "cellIs",
+                  "priority": 11,
+                  "stopIfTrue": true,
+                  "operator": "between",
+                  "formulas": [
+                    "$A$1",
+                    "\"a\r\"&1"
+                  ],
+                  "format": {
+                    "numberFormat": "0.0\" kg\"",
+                    "font": {
+                      "bold": true,
+                      "italic": false,
+                      "underline": "single",
+                      "strike": true,
+                      "color": {
+                        "kind": "theme",
+                        "value": 4,
+                        "tint": -0.25
+                      }
+                    },
+                    "border": {
+                      "left": {
+                        "style": "thin",
+                        "color": {
+                          "kind": "automatic"
+                        }
+                      },
+                      "right": {
+                        "style": "none"
+                      },
+                      "top": {
+                        "style": "dashed",
+                        "color": {
+                          "kind": "indexed",
+                          "value": 10
+                        }
+                      },
+                      "bottom": {
+                        "style": "none"
+                      },
+                      "diagonal": {
+                        "style": "none"
+                      },
+                      "diagonalUp": true
+                    }
+                  }
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "expression",
+                  "priority": 10,
+                  "formulas": [
+                    "MOD(ROW(),2)=0"
+                  ]
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "containsText",
+                  "priority": 9,
+                  "text": "a & b",
+                  "formulas": [
+                    "NOT(ISERROR(SEARCH(\"a & b\",A1)))"
+                  ],
+                  "format": {
+                    "fill": {
+                      "pattern": "solid",
+                      "foreground": {
+                        "kind": "rgb",
+                        "value": "FF00FF00"
+                      },
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFEB9C"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "notContainsText",
+                  "priority": 8,
+                  "text": "x",
+                  "formulas": [
+                    "ISERROR(SEARCH(\"x\",A1))"
+                  ],
+                  "format": {}
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "beginsWith",
+                  "priority": 7,
+                  "text": "N",
+                  "formulas": [
+                    "LEFT(A1,LEN(\"N\"))=\"N\""
+                  ],
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "endsWith",
+                  "priority": 6,
+                  "formulas": [
+                    "RIGHT(A1,1)=\"h\""
+                  ],
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "timePeriod",
+                  "priority": 5,
+                  "timePeriod": "last7Days",
+                  "formulas": [
+                    "AND(TODAY()-FLOOR(A1,1)<=6,FLOOR(A1,1)<=TODAY())"
+                  ],
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "containsBlanks",
+                  "priority": 4,
+                  "formulas": [
+                    "LEN(TRIM(A1))=0"
+                  ],
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "notContainsBlanks",
+                  "priority": 3,
+                  "formulas": [
+                    "LEN(TRIM(A1))>0"
+                  ],
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "containsErrors",
+                  "priority": 2,
+                  "formulas": [
+                    "ISERROR(A1)"
+                  ],
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "notContainsErrors",
+                  "priority": 1,
+                  "formulas": [
+                    "NOT(ISERROR(A1))"
+                  ],
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "D1:D9",
+                  "type": "top10",
+                  "priority": 13,
+                  "rank": 10,
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "D1:D9",
+                  "type": "top10",
+                  "priority": 14,
+                  "rank": 25,
+                  "percent": true,
+                  "bottom": true,
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "D1:D9",
+                  "type": "aboveAverage",
+                  "priority": 15,
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "D1:D9",
+                  "type": "aboveAverage",
+                  "priority": 16,
+                  "aboveAverage": false,
+                  "equalAverage": true,
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "D1:D9",
+                  "type": "aboveAverage",
+                  "priority": 17,
+                  "stdDev": 2,
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "D1:D9",
+                  "type": "duplicateValues",
+                  "priority": 18,
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "D1:D9",
+                  "type": "uniqueValues",
+                  "priority": 19,
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "F1:F9",
+                  "type": "colorScale",
+                  "priority": 20,
+                  "colorScale": [
+                    {
+                      "type": "min",
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FFF8696B"
+                      }
+                    },
+                    {
+                      "type": "percentile",
+                      "value": "50",
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FFFFEB84"
+                      }
+                    },
+                    {
+                      "type": "max",
+                      "color": {
+                        "kind": "theme",
+                        "value": 9,
+                        "tint": 0.5
+                      }
+                    }
+                  ]
+                },
+                {
+                  "reference": "F1:F9",
+                  "type": "colorScale",
+                  "priority": 21,
+                  "colorScale": [
+                    {
+                      "type": "num",
+                      "value": "$A$1",
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FFFFFFFF"
+                      }
+                    },
+                    {
+                      "type": "formula",
+                      "value": "MAX($F$1:$F$9)",
+                      "color": {
+                        "kind": "indexed",
+                        "value": 5
+                      }
+                    }
+                  ]
+                }
+              ],
+              "notRead": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0770 §6: a rule the model has no place for is named once and left out, one whose differential format cannot be read whole is kept and named, and no conditional format refuses the file",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"dataBar\" priority=\"1\"><dataBar><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar></cfRule><cfRule type=\"dataBar\" priority=\"2\"/><cfRule type=\"iconSet\" priority=\"3\"><iconSet><cfvo type=\"percent\" val=\"0\"/><cfvo type=\"percent\" val=\"33\"/><cfvo type=\"percent\" val=\"67\"/></iconSet></cfRule><cfRule type=\"duplicateValues\" dxfId=\"9\" priority=\"4\"/><cfRule type=\"uniqueValues\" dxfId=\"4\" priority=\"5\"/><cfRule type=\"uniqueValues\" dxfId=\"3\" priority=\"6\"/></conditionalFormatting><conditionalFormatting sqref=\"B1\"><cfRule type=\"cellIs\" priority=\"7\" operator=\"between\"><formula>1</formula></cfRule><cfRule type=\"later\" priority=\"8\"/><cfRule type=\"duplicateValues\"/><cfRule type=\"duplicateValues\" priority=\"0\"/><cfRule type=\"top10\" priority=\"9\"/><cfRule type=\"colorScale\" priority=\"10\"><colorScale><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FFFFFFFF\"/></colorScale></cfRule></conditionalFormatting><conditionalFormatting><cfRule type=\"duplicateValues\" priority=\"11\"/></conditionalFormatting><conditionalFormatting sqref=\"A1:XFE1\"><cfRule type=\"duplicateValues\" priority=\"12\"/></conditionalFormatting><conditionalFormatting sqref=\"\"><cfRule type=\"duplicateValues\" priority=\"13\"/></conditionalFormatting>",
+          "styles": "<styleSheet xmlns=\"{Main}\"><fonts count=\"1\"><font/></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills><borders count=\"1\"><border/></borders><cellXfs count=\"1\"><xf/></cellXfs><dxfs count=\"6\"><dxf><font><color rgb=\"FF9C0006\"/></font><fill><patternFill><bgColor rgb=\"FFFFC7CE\"/></patternFill></fill></dxf><dxf><font><b/><i val=\"0\"/><u/><strike val=\"1\"/><color theme=\"4\" tint=\"-0.25\"/></font><numFmt numFmtId=\"170\" formatCode=\"0.0&quot; kg&quot;\"/><border diagonalUp=\"1\"><left style=\"thin\"><color auto=\"1\"/></left><right/><top style=\"dashed\"><color indexed=\"10\"/></top><vertical/><horizontal/></border></dxf><dxf><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF00FF00\"/><bgColor rgb=\"FFFFEB9C\"/></patternFill></fill></dxf><dxf><fill><gradientFill degree=\"90\"><stop position=\"0\"><color rgb=\"FFFFFFFF\"/></stop></gradientFill></fill></dxf><dxf><font><color rgb=\"red\"/><b val=\"0\"/></font></dxf><dxf/></dxfs></styleSheet>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "conditionalFormats": {
+              "formats": [
+                {
+                  "reference": "A1:A9",
+                  "type": "duplicateValues",
+                  "priority": 4
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "uniqueValues",
+                  "priority": 5,
+                  "format": {
+                    "font": {
+                      "bold": false
+                    }
+                  }
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "uniqueValues",
+                  "priority": 6,
+                  "format": {
+                    "fill": {
+                      "pattern": null,
+                      "gradient": true
+                    }
+                  }
+                }
+              ],
+              "notRead": [
+                "dataBar",
+                "iconSet",
+                "dxf",
+                "cfRule"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0770 §6: the rules of the worksheet's extension list are read after its own, each with the Formulas, ranges and differential format it holds itself, and the rest of a data bar whose rule is the worksheet's is no rule",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"duplicateValues\" priority=\"3\"/></conditionalFormatting><extLst><ext xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\" uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"cellIs\" priority=\"2\" operator=\"lessThan\" id=\"{0D5E2B10-1111-4000-8000-000000000001}\"><xm:f>Limits!$A$1</xm:f><x14:dxf><font><b/><color rgb=\"FF006100\"/></font><fill><patternFill><bgColor rgb=\"FFC6EFCE\"/></patternFill></fill></x14:dxf></x14:cfRule><xm:sqref>B1:B9 D1</xm:sqref></x14:conditionalFormatting><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"colorScale\" priority=\"1\" id=\"{0D5E2B10-1111-4000-8000-000000000002}\"><x14:colorScale><x14:cfvo type=\"min\"/><x14:cfvo type=\"num\"><xm:f>Limits!$A$2</xm:f></x14:cfvo><x14:color rgb=\"FFFFFFFF\"/><x14:color rgb=\"FF63BE7B\"/></x14:colorScale></x14:cfRule><xm:sqref>C1:C9</xm:sqref></x14:conditionalFormatting><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" id=\"{0D5E2B10-1111-4000-8000-000000000003}\"><x14:dataBar minLength=\"0\" maxLength=\"100\"><x14:cfvo type=\"autoMin\"/><x14:cfvo type=\"autoMax\"/></x14:dataBar></x14:cfRule><xm:sqref>A1:A9</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "extLst",
+                "children": [
+                  {
+                    "name": "ext",
+                    "attributes": {
+                      "uri": "{78C0D931-6437-407d-A8EE-F0AAD7539E65}"
+                    },
+                    "children": [
+                      {
+                        "name": "conditionalFormattings",
+                        "children": [
+                          {
+                            "name": "conditionalFormatting",
+                            "cut": true
+                          },
+                          {
+                            "name": "conditionalFormatting",
+                            "cut": true
+                          },
+                          {
+                            "name": "conditionalFormatting",
+                            "cut": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "conditionalFormats": {
+              "formats": [
+                {
+                  "reference": "A1:A9",
+                  "type": "duplicateValues",
+                  "priority": 3
+                },
+                {
+                  "reference": "B1:B9 D1",
+                  "type": "cellIs",
+                  "priority": 2,
+                  "operator": "lessThan",
+                  "isExtension": true,
+                  "formulas": [
+                    "Limits!$A$1"
+                  ],
+                  "format": {
+                    "font": {
+                      "bold": true,
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF006100"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFC6EFCE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "C1:C9",
+                  "type": "colorScale",
+                  "priority": 1,
+                  "isExtension": true,
+                  "colorScale": [
+                    {
+                      "type": "min",
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FFFFFFFF"
+                      }
+                    },
+                    {
+                      "type": "num",
+                      "value": "Limits!$A$2",
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF63BE7B"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "notRead": []
             }
           }
         ]

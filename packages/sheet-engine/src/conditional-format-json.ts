@@ -1,5 +1,5 @@
 // A Sheet's Conditional Formats as JSON (C#'s ConditionalFormatJson.cs; ADR-0770): what a Sheet Document records from
-// version 15, and what an edit and a copied block carry between .NET and the browser, one form for all three.
+// version 16, and what an edit and a copied block carry between .NET and the browser, one form for all three.
 import { CellFill } from './cell-format';
 import { colourText, readColour, readSide, writeSide } from './cell-format-json';
 import { CellRange } from './cell-range';
