@@ -207,7 +207,8 @@ public sealed class GridRuleset<TRow> where TRow : class
                 // the editor's grammar reads the same grammar here (ADR-0034: one
                 // implementation, by edit, paste or program code).
                 var verdict = rule(row, column.Info.TextOf(row));
-                if (verdict.Kind is EditVerdictKind.Accept)
+                // A rule that would drop an entry says nothing of the value a row holds already (ADR-0774).
+                if (verdict.Kind is EditVerdictKind.Accept or EditVerdictKind.Discard)
                     continue;
                 (found ??= [])[column.Name] = verdict.Message!;
             }

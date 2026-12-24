@@ -90,6 +90,14 @@ public class ScriptGridAnswerTests : BunitContext
         Assert.Equal("""{"kind":"flag","message":"Not a book we trade."}""", flagged);
     }
 
+    [Fact] // ADR-0774: a verdict that ends the edit crosses back with nothing to say
+    public async Task ADR0774_a_discard_is_answered_as_its_kind_alone()
+    {
+        var cut = Grid(Columns(new("Book", ColumnType.Text, r => r.Book, editable: true, validate: (_, _) => EditVerdict.Discard)));
+
+        Assert.Equal("""{"kind":"discard"}""", await cut.InvokeAsync(() => Bridge().Validate(1, 1, IdOf(0), "Book", "Delta")));
+    }
+
     [Fact] // ED-35 / ED-34: a verdict answered later sees the user's cancel on its token, and its answer is not read
     public async Task ED35_ADR0380_a_later_verdict_is_called_off_by_the_users_cancel()
     {

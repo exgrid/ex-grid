@@ -587,6 +587,24 @@ describe('a message\'s look follows what it is (ADR-0034, issue #579)', () => {
     });
 });
 
+describe('a message and a popover', () => {
+    it('ADR-0774: the message gives way while a popover stands, and is back once it closes', async () => {
+        const { root, view, told } = mount({ columns, source: keyed().source, rowHeight: 24, viewportHeight: 480, ...asking() });
+        await painted();
+        click(root, 10, 5);
+        await painted();
+        told.clock.advance(300);
+        await painted();
+        expect(shown(root)).toBe('out of range');
+        view.openPopover(() => document.createElement('div'), 'List');
+        await painted();
+        expect(shown(root)).toBeUndefined();
+        view.closePopover();
+        await painted();
+        expect(shown(root)).toBe('out of range');
+    });
+});
+
 const rules = (): GridRuleset<Trade> => new GridRuleset<Trade>()
     .column('Notional', (_row, text) => (Number(text) < 0 ? { kind: 'flag', message: 'negative' } : { kind: 'accept' }))
     .row(row => (row.book === 'Book-1' ? [{ column: 'Book', message: 'book closed' }] : []));

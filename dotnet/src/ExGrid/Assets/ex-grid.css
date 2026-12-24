@@ -427,6 +427,9 @@
     cursor: pointer;
     pointer-events: auto;
 }
+/* One that stands beside the Focus (ADR-0774) is a piece of the selection layers: its place arrives inline, and it
+   takes its press for itself out of a layer that takes none. */
+.ex-cell-button.ex-cell-button-at-focus { right: auto; transform: none; }
 .ex-cell-button::after {
     content: "";
     position: absolute;
@@ -1451,10 +1454,11 @@
 }
 /* An error's message: what an editor is held with, a Reject or a refusal, and what a
    cell in the Error state says (ADR-0034's note of 2026-12-08). The core says which
-   with this class; the error token colours it, as it colours the cell. */
+   with this class; the error token colours it, as it colours the cell. Its ground is a frame's and
+   dark where the page is, so with no token the red is lighter there: #b3261e on it is 3 to 1. */
 .ex-message.ex-message-error {
-    color: var(--ex-state-error-color, #b3261e);
-    outline: 1px solid var(--ex-state-error-color, #b3261e);
+    color: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white)));
+    outline: 1px solid currentColor;
 }
 /* The notices a page holding another version's files calls for (ADR-0123): the script refused,
    shown in place of the rows, and a stylesheet that is not the one a product's root was built

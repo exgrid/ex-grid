@@ -93,6 +93,7 @@ ExGrid.Cells.CellIconPath.Stroke.get -> ExGrid.Cells.RgbColour?
 ExGrid.Cells.CellIconPath.Stroke.init -> void
 ExGrid.Cells.CellIconPath.StrokeWidth.get -> double
 ExGrid.Cells.CellIconPath.StrokeWidth.init -> void
+ExGrid.Cells.EditVerdictKind.Discard = 3 -> ExGrid.Cells.EditVerdictKind
 ExGrid.ShapedColumn.Tone.get -> ExGrid.ShapedTone?
 ExGrid.ShapedColumn.Tone.init -> void
 ExGrid.ShapedTone
@@ -119,6 +120,7 @@ static ExGrid.Cells.CellIcon.operator !=(ExGrid.Cells.CellIcon? left, ExGrid.Cel
 static ExGrid.Cells.CellIcon.operator ==(ExGrid.Cells.CellIcon? left, ExGrid.Cells.CellIcon? right) -> bool
 static ExGrid.Cells.CellIconPath.operator !=(ExGrid.Cells.CellIconPath? left, ExGrid.Cells.CellIconPath? right) -> bool
 static ExGrid.Cells.CellIconPath.operator ==(ExGrid.Cells.CellIconPath? left, ExGrid.Cells.CellIconPath? right) -> bool
+static ExGrid.Cells.EditVerdict.Discard.get -> ExGrid.Cells.EditVerdict
 static ExGrid.GridViewStateJson.Read<TRow>(string! json, System.Collections.Generic.IEnumerable<ExGrid.GridColumn<TRow>!>! columns) -> ExGrid.GridViewState!
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.Rows.RowToggled<TRow!>!>
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.set -> void

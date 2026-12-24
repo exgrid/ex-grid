@@ -396,6 +396,23 @@ export function selectionActions(
     });
 }
 
+/**
+ * The place of a Cell Button that stands beside the Focus (ADR-0774): a square of `sizePx`, down the middle of the cell's
+ * row, its left at the cell's right edge, over the next cell's left end, as Excel's drop-down stands. `rightPx` is where
+ * the readable area ends in the layer's coordinates: past it, or past the last column, the button is held inside, over
+ * its own cell. In the layer of the cell's column; `undefined` for the other layer and while the cell's row is not painted.
+ */
+export function buttonBesideCell(
+    cell: CellPosition, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, sizePx: number, pinnedLayer: boolean, rightPx: number,
+): string | undefined {
+    if (sideOf(cellRange(cell), columns, pinnedLayer) === undefined) return undefined;
+    if (cell.row < painted.start || cell.row >= painted.start + painted.count) return undefined;
+    const besidePx = columns.offsetPxOf(cell.column + 1);
+    const endPx = cell.column === columns.count - 1 ? besidePx : rightPx;
+    const leftPx = Math.max(Math.min(besidePx, endPx - sizePx), columns.offsetPxOf(cell.column));
+    return `left: ${String(leftPx)}px; top: ${String(((cell.row - painted.start) * rowHeightPx) + ((rowHeightPx - sizePx) / 2))}px`;
+}
+
 /** The Selection Handle's centre, `[left, top]`, in the coordinates its layer paints in, as `handleCentrePx`'s. */
 export function selectionHandleCentrePx(
     range: SelectionRange, corner: SelectionHandleCorner, columns: ColumnGeometry, rowHeightPx: number, firstPaintedRow: number,

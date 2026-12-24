@@ -197,7 +197,8 @@ export class GridRuleset<Row extends object> {
                 const rule = this.#columnRules.get(column.name);
                 if (rule === undefined) continue;
                 const verdict = checkedVerdict(rule(row, entryFor(column, column.value(row))), column.name);
-                if (verdict.kind !== 'accept') found.set(column.name, verdict.message);
+                // A rule that would drop an entry says nothing of the value a row holds already (ADR-0774).
+                if (verdict.kind === 'flag' || verdict.kind === 'reject') found.set(column.name, verdict.message);
             }
             for (const rule of this.#rowRules) {
                 for (const violation of rule(row)) found.set(violation.column, violation.message);

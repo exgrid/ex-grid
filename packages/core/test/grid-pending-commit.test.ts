@@ -376,6 +376,43 @@ describe('a fill whose verdict answers later', () => {
     });
 });
 
+const discard = (): EditVerdict => ({ kind: 'discard' });
+
+describe('a verdict that discards the edit', () => {
+    it('ADR-0774: ends the edit as Escape does: no Edit Intent, nothing said, and the Focus on the cell, given at once or later', async () => {
+        for (const when of ['at once', 'later']) {
+            const asked: Asked<EditVerdict>[] = [];
+            const discarded: unknown[] = [];
+            const now = laterColumns([]).map(column => (column.validate === undefined ? column : { ...column, validate: discard }));
+            const { root, heard } = grid({ onEditDiscarded: event => { discarded.push(event); }, ...(when === 'later' ? {} : { columns: now }) }, asked);
+            await painted();
+            press(root, notional, rowY(0));
+            keys('150');
+            key('Enter');
+            await answerAll(asked, discard);
+            expect([when, editor(root), heard.edits, heard.refusals, discarded]).toEqual([when, undefined, [], [], []]);
+            expect([focusOf(heard), q(root, '.ex-announce').textContent]).toEqual([{ row: 0, column: 1 }, '']);
+            // The keyboard is the grid's again: the next key moves the Focus.
+            key('Enter');
+            await settled();
+            expect(focusOf(heard)).toEqual({ row: 1, column: 1 });
+            unmountAll();
+        }
+    });
+
+    it('ADR-0774: under Ctrl+Enter it fills nothing and closes the editor', async () => {
+        const asked: Asked<EditVerdict>[] = [];
+        const fills: GridPasteIntent[] = [];
+        const { root } = grid({ onPaste: intent => { fills.push(intent); } }, asked);
+        await painted();
+        press(root, notional, rowY(0));
+        keys('150');
+        key('Enter', { ctrlKey: true });
+        await answerAll(asked, discard);
+        expect([fills, editor(root)]).toEqual([[], undefined]);
+    });
+});
+
 describe('an onEdit answered later', () => {
     it('ED-32 / ADR-0380: refuse called before its promise settles holds the editor, as an immediate refusal does', async () => {
         const answers: (() => void)[] = [];
