@@ -431,6 +431,13 @@ function totalsMarkup(totals: readonly PlacedTotal[], lines: PanelScene['totalLi
     return path('ex-chart-total ex-chart-total-halo', d) + path('ex-chart-total', d);
 }
 
+// The lines across a series' bars at what each is read against (ADR-0909).
+function targetsMarkup(piece: SeriesPiece, down: boolean): string {
+    const at = down ? lying : across;
+    const d = piece.targets.map(t => `M${at(t.x - t.halfWidth, t.y)}L${at(t.x + t.halfWidth, t.y)}`).join('');
+    return element('g', [['class', 'ex-chart-targets'], ['data-series', piece.id]], path('ex-chart-target ex-chart-target-halo', d) + path('ex-chart-target', d));
+}
+
 // What a Change's hollow, half filled and solid bars mean (ADR-0751): a box as it is filled in the plot, and its word. It
 // explains the drawing alone, and hides nothing, so it is no button and no part of the accessible content, where each row
 // of the table says its part.
@@ -744,6 +751,8 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
         const drawn = (piece: SeriesPiece): DrawingPart =>
             ({ key: `${panel.volumeOf === null ? 'series:' : 'volume:'}${piece.id}`, markup: seriesMarkup(piece, panel.plot, lineHeight, scene.down) });
         parts.push(...bars.map(drawn));
+        // Over the bars of every series, so that none beside it covers one (ADR-0909).
+        parts.push(...bars.filter(p => p.targets.length > 0).map(p => ({ key: `targets:${p.id}`, markup: targetsMarkup(p, scene.down) })));
         const totals = panel.totals.length + panel.totalLines.length === 0 ? []
             : [{ key: `totals:${panel.name}`, markup: totalsMarkup(panel.totals, panel.totalLines, scene.down) }];
         if (panel.totalLines.length === 0) {

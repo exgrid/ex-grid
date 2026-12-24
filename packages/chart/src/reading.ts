@@ -19,6 +19,7 @@ import { pointedSlices } from './round';
 import { segmentAt } from './series-drawing';
 import { withoutShares, writeShare, type Shares } from './shares';
 import { differenceOf, heldEnds, spansOf } from './spans';
+import { againstTarget } from './targets';
 import { isStackedLevel, standingAt } from './stacked-areas';
 import { writeComputed, writeWithin } from './tick-writing';
 import { invariantText, toNumber, writeObject, writePosition, writeSpan, writeValue, yearsBetween } from './values';
@@ -445,7 +446,9 @@ function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: Chart
             return make(null, 'no amount here', null);
         }
         const bar = piece.bars.find(b => b.from <= x && x <= b.to);
-        return own.y === null ? make(null, 'missing', null) : make(writeValue(s, own.y), join(shareOf(toNumber(own.y)), forecast(s, x)), bar === undefined ? null : bar.endY);
+        const against = againstTarget(s, x, own.y);
+        return own.y === null ? make(null, join('missing', against), null)
+            : make(writeValue(s, own.y), join(join(shareOf(toNumber(own.y)), against), forecast(s, x)), bar === undefined ? null : bar.endY);
     }
     if (s.kind === 'change') {
         const step = stepAt(s, x);

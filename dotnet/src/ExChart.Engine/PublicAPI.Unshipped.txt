@@ -83,6 +83,8 @@ ExChart.Engine.ChartSeries.Spans.get -> System.Collections.Generic.IReadOnlyList
 ExChart.Engine.ChartSeries.Spans.init -> void
 ExChart.Engine.ChartSeries.Stack.get -> string?
 ExChart.Engine.ChartSeries.Stack.init -> void
+ExChart.Engine.ChartSeries.Target.get -> ExChart.Engine.SeriesTarget?
+ExChart.Engine.ChartSeries.Target.init -> void
 ExChart.Engine.ChartSpan
 ExChart.Engine.ChartSpan.<Clone>$() -> ExChart.Engine.ChartSpan!
 ExChart.Engine.ChartSpan.ChartSpan(double X, ExChart.Engine.ChartValue? From, ExChart.Engine.ChartValue? To) -> void
@@ -459,6 +461,19 @@ ExChart.Engine.PlacedSpan.ToY.get -> double?
 ExChart.Engine.PlacedSpan.ToY.init -> void
 ExChart.Engine.PlacedSpan.X.get -> double
 ExChart.Engine.PlacedSpan.X.init -> void
+ExChart.Engine.PlacedTarget
+ExChart.Engine.PlacedTarget.<Clone>$() -> ExChart.Engine.PlacedTarget!
+ExChart.Engine.PlacedTarget.Deconstruct(out double X, out double HalfWidth, out double Y, out double Position) -> void
+ExChart.Engine.PlacedTarget.Equals(ExChart.Engine.PlacedTarget? other) -> bool
+ExChart.Engine.PlacedTarget.HalfWidth.get -> double
+ExChart.Engine.PlacedTarget.HalfWidth.init -> void
+ExChart.Engine.PlacedTarget.PlacedTarget(double X, double HalfWidth, double Y, double Position) -> void
+ExChart.Engine.PlacedTarget.Position.get -> double
+ExChart.Engine.PlacedTarget.Position.init -> void
+ExChart.Engine.PlacedTarget.X.get -> double
+ExChart.Engine.PlacedTarget.X.init -> void
+ExChart.Engine.PlacedTarget.Y.get -> double
+ExChart.Engine.PlacedTarget.Y.init -> void
 ExChart.Engine.PlacedTotal
 ExChart.Engine.PlacedTotal.Deconstruct(out string! Stack, out double Position, out double X, out double HalfWidth, out double Y) -> void
 ExChart.Engine.PlacedTotal.Equals(ExChart.Engine.PlacedTotal other) -> bool
@@ -533,6 +548,17 @@ ExChart.Engine.SeriesPiece.Spans.get -> ExChart.Engine.EquatableList<ExChart.Eng
 ExChart.Engine.SeriesPiece.Spans.init -> void
 ExChart.Engine.SeriesPiece.Stacked.get -> bool
 ExChart.Engine.SeriesPiece.Stacked.init -> void
+ExChart.Engine.SeriesPiece.Targets.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedTarget!>!
+ExChart.Engine.SeriesPiece.Targets.init -> void
+ExChart.Engine.SeriesTarget
+ExChart.Engine.SeriesTarget.<Clone>$() -> ExChart.Engine.SeriesTarget!
+ExChart.Engine.SeriesTarget.Deconstruct(out string! Name, out System.Collections.Generic.IReadOnlyList<ExChart.Engine.TargetValue!>! Values) -> void
+ExChart.Engine.SeriesTarget.Equals(ExChart.Engine.SeriesTarget? other) -> bool
+ExChart.Engine.SeriesTarget.Name.get -> string!
+ExChart.Engine.SeriesTarget.Name.init -> void
+ExChart.Engine.SeriesTarget.SeriesTarget(string! Name, System.Collections.Generic.IReadOnlyList<ExChart.Engine.TargetValue!>! Values) -> void
+ExChart.Engine.SeriesTarget.Values.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.TargetValue!>!
+ExChart.Engine.SeriesTarget.Values.init -> void
 ExChart.Engine.SpanEnds
 ExChart.Engine.SpanEnds.<Clone>$() -> ExChart.Engine.SpanEnds!
 ExChart.Engine.SpanEnds.Deconstruct(out string! From, out string! To) -> void
@@ -542,6 +568,15 @@ ExChart.Engine.SpanEnds.From.init -> void
 ExChart.Engine.SpanEnds.SpanEnds(string! From, string! To) -> void
 ExChart.Engine.SpanEnds.To.get -> string!
 ExChart.Engine.SpanEnds.To.init -> void
+ExChart.Engine.TargetValue
+ExChart.Engine.TargetValue.<Clone>$() -> ExChart.Engine.TargetValue!
+ExChart.Engine.TargetValue.Deconstruct(out double X, out ExChart.Engine.ChartValue? Value) -> void
+ExChart.Engine.TargetValue.Equals(ExChart.Engine.TargetValue? other) -> bool
+ExChart.Engine.TargetValue.TargetValue(double X, ExChart.Engine.ChartValue? Value) -> void
+ExChart.Engine.TargetValue.Value.get -> ExChart.Engine.ChartValue?
+ExChart.Engine.TargetValue.Value.init -> void
+ExChart.Engine.TargetValue.X.get -> double
+ExChart.Engine.TargetValue.X.init -> void
 ExChart.Engine.VerticalAxis.Lies.get -> bool
 ExChart.Engine.VerticalAxis.Lies.init -> void
 ExChart.Engine.WalkPart
@@ -606,6 +641,9 @@ override ExChart.Engine.PlacedSlice.GetHashCode() -> int
 override ExChart.Engine.PlacedSpan.Equals(object? obj) -> bool
 override ExChart.Engine.PlacedSpan.GetHashCode() -> int
 override ExChart.Engine.PlacedSpan.ToString() -> string!
+override ExChart.Engine.PlacedTarget.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedTarget.GetHashCode() -> int
+override ExChart.Engine.PlacedTarget.ToString() -> string!
 override ExChart.Engine.PlacedTotal.GetHashCode() -> int
 override ExChart.Engine.ReadingCell.Equals(object? obj) -> bool
 override ExChart.Engine.ReadingCell.GetHashCode() -> int
@@ -613,9 +651,15 @@ override ExChart.Engine.ReadingCell.ToString() -> string!
 override ExChart.Engine.ReadingTotal.Equals(object? obj) -> bool
 override ExChart.Engine.ReadingTotal.GetHashCode() -> int
 override ExChart.Engine.ReadingTotal.ToString() -> string!
+override ExChart.Engine.SeriesTarget.Equals(object? obj) -> bool
+override ExChart.Engine.SeriesTarget.GetHashCode() -> int
+override ExChart.Engine.SeriesTarget.ToString() -> string!
 override ExChart.Engine.SpanEnds.Equals(object? obj) -> bool
 override ExChart.Engine.SpanEnds.GetHashCode() -> int
 override ExChart.Engine.SpanEnds.ToString() -> string!
+override ExChart.Engine.TargetValue.Equals(object? obj) -> bool
+override ExChart.Engine.TargetValue.GetHashCode() -> int
+override ExChart.Engine.TargetValue.ToString() -> string!
 static ExChart.Engine.Bins.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.ChartValue?>! values, double? width = null, int? count = null) -> ExChart.Engine.Bins!
 static ExChart.Engine.ChangeKeyEntry.operator !=(ExChart.Engine.ChangeKeyEntry? left, ExChart.Engine.ChangeKeyEntry? right) -> bool
 static ExChart.Engine.ChangeKeyEntry.operator ==(ExChart.Engine.ChangeKeyEntry? left, ExChart.Engine.ChangeKeyEntry? right) -> bool
@@ -672,6 +716,8 @@ static ExChart.Engine.PlacedSlice.operator !=(ExChart.Engine.PlacedSlice left, E
 static ExChart.Engine.PlacedSlice.operator ==(ExChart.Engine.PlacedSlice left, ExChart.Engine.PlacedSlice right) -> bool
 static ExChart.Engine.PlacedSpan.operator !=(ExChart.Engine.PlacedSpan? left, ExChart.Engine.PlacedSpan? right) -> bool
 static ExChart.Engine.PlacedSpan.operator ==(ExChart.Engine.PlacedSpan? left, ExChart.Engine.PlacedSpan? right) -> bool
+static ExChart.Engine.PlacedTarget.operator !=(ExChart.Engine.PlacedTarget? left, ExChart.Engine.PlacedTarget? right) -> bool
+static ExChart.Engine.PlacedTarget.operator ==(ExChart.Engine.PlacedTarget? left, ExChart.Engine.PlacedTarget? right) -> bool
 static ExChart.Engine.PlacedTotal.operator !=(ExChart.Engine.PlacedTotal left, ExChart.Engine.PlacedTotal right) -> bool
 static ExChart.Engine.PlacedTotal.operator ==(ExChart.Engine.PlacedTotal left, ExChart.Engine.PlacedTotal right) -> bool
 static ExChart.Engine.Ranking.Of(System.Collections.Generic.IEnumerable<string!>! names, System.Collections.Generic.IEnumerable<ExChart.Engine.ChartValue?>! values, int? most = null, bool smallestFirst = false) -> ExChart.Engine.Ranking!
@@ -679,8 +725,12 @@ static ExChart.Engine.ReadingCell.operator !=(ExChart.Engine.ReadingCell? left, 
 static ExChart.Engine.ReadingCell.operator ==(ExChart.Engine.ReadingCell? left, ExChart.Engine.ReadingCell? right) -> bool
 static ExChart.Engine.ReadingTotal.operator !=(ExChart.Engine.ReadingTotal? left, ExChart.Engine.ReadingTotal? right) -> bool
 static ExChart.Engine.ReadingTotal.operator ==(ExChart.Engine.ReadingTotal? left, ExChart.Engine.ReadingTotal? right) -> bool
+static ExChart.Engine.SeriesTarget.operator !=(ExChart.Engine.SeriesTarget? left, ExChart.Engine.SeriesTarget? right) -> bool
+static ExChart.Engine.SeriesTarget.operator ==(ExChart.Engine.SeriesTarget? left, ExChart.Engine.SeriesTarget? right) -> bool
 static ExChart.Engine.SpanEnds.operator !=(ExChart.Engine.SpanEnds? left, ExChart.Engine.SpanEnds? right) -> bool
 static ExChart.Engine.SpanEnds.operator ==(ExChart.Engine.SpanEnds? left, ExChart.Engine.SpanEnds? right) -> bool
+static ExChart.Engine.TargetValue.operator !=(ExChart.Engine.TargetValue? left, ExChart.Engine.TargetValue? right) -> bool
+static ExChart.Engine.TargetValue.operator ==(ExChart.Engine.TargetValue? left, ExChart.Engine.TargetValue? right) -> bool
 ~override ExChart.Engine.DrawnBar.Equals(object obj) -> bool
 ~override ExChart.Engine.DrawnBar.ToString() -> string
 ~override ExChart.Engine.HeatCell.Equals(object obj) -> bool

@@ -232,6 +232,12 @@ of the positions, is no series, and is said in the Notes where the chart does no
 ([ADR-0814](./docs/adr/0814-a-chart-draws-the-lines-its-values-are-read-against-and-says-each-ones-name-and-value.md)).
 _Avoid_: plot line, plot band, cross line, strip line, threshold; Reference alone, which is a formula's
 
+**Target** (of a chart's bars):
+What each bar of an Amount is read against at its own position, such as each desk's limit or each month's budget, with a required name that says
+which. It is drawn as a line across the bar, is no series, and is never a judgement: the chart says above and below, not good and bad
+([ADR-0909](./docs/adr/0909-an-amount-may-be-read-against-a-target-of-its-own-at-each-position.md)). One value for every bar is a **Reference Line**.
+_Avoid_: goal, comparative measure, bullet in the API (that is the drawing's)
+
 **Event Mark**:
 Something that happened at a position of a chart, a date, a number or a category: a required short name (`Rate cut`)
 and a text that says more, read under the pointer. Its name stands in a strip above the plots, its line runs down

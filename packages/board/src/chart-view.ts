@@ -9,7 +9,7 @@ import { ChartSpecRefusedError, readChartSpec, type ChartData } from '@ex-grid/c
 export const surfaceRefusal =
     "A Board's chart view draws series; a Chart Spec of a 3D surface is drawn on its own, by ExSurface, and is not yet a view of a Board.";
 
-/** Reads a chart view's spec standing at `path`, and returns the inputs its series, its lines and its events read, in the order first named. */
+/** Reads a chart view's spec standing at `path`, and returns the inputs its series, their targets, its lines and its events read, in the order first named. */
 export function readChartView(spec: JsonValue, path: string, shape: (name: string) => DataShape | undefined): readonly string[] {
     if (!isJsonObject(spec)) throw new BoardRefusedError(path, 'A chart is a Chart Spec, an object.');
     // A Board draws a chart of series; a spec of a 3D surface is drawn by ExSurface on its own.
@@ -23,6 +23,8 @@ export function readChartView(spec: JsonValue, path: string, shape: (name: strin
             checkData(one, at, shape, data);
             const edges = jsonMember(one, 'edges');
             if (isJsonObject(edges)) checkData(edges, `${at}.edges`, shape, data);
+            const target = jsonMember(one, 'target');
+            if (isJsonObject(target) && jsonMember(target, 'data') !== undefined) checkData(target, `${at}.target`, shape, data);
         });
     }
     const lines = jsonMember(spec, 'referenceLines');

@@ -9,7 +9,7 @@ import { eventRefusal } from './event-marks';
 import { forecastRefusal } from './forecast';
 import { roundTrip } from './invariant-text';
 import type {
-    AppearanceKeys, AxisClock, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartSpan, ChartValue, Distribution, EventMark, HeatMap, PointLabels, ReferenceLine, RoundShape, SeriesInterval,
+    AppearanceKeys, AxisClock, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartSpan, ChartValue, Distribution, EventMark, HeatMap, PointLabels, ReferenceLine, RoundShape, SeriesInterval, SeriesTarget,
 } from './model';
 import { elementAt, unreachable } from './must';
 import { pointLabelsRefusal, stackLabelsRefusal } from './point-labels';
@@ -20,6 +20,7 @@ import { heatRefusal } from './heat-map';
 import { roundRefusal } from './round';
 import { partsWritten, writesDate } from './ticks';
 import { spanRefusal } from './spans';
+import { targetRefusal } from './targets';
 import { stackedLevelRefusal } from './stacked-areas';
 import { ChartRefusedError, isDatePosition, readCode, toNumber, writeCodePosition, writePosition, writeValue } from './values';
 import { changeRefusal } from './walks';
@@ -181,6 +182,7 @@ export function chartSeries(options: ChartSeriesOptions): ChartSeries {
         ...(distribution === undefined ? {} : { distribution }),
         ...(spans === undefined ? {} : { spans }),
         ...(options.ends === undefined ? {} : { ends: Object.freeze({ ...options.ends }) }),
+        ...(options.target === undefined ? {} : { target: checkedTarget(options.target, where) }),
         ...(options.interval === undefined ? {} : { interval: checkedInterval(options.interval, where) }),
         ...(options.xInterval === undefined ? {} : { xInterval: checkedInterval(options.xInterval, where) }),
         thinned: Object.freeze(thinned.map(t => Object.freeze({ ...t }))),
@@ -258,6 +260,10 @@ function checkedSpans(spans: readonly ChartSpan[], where: string): readonly Char
     return Object.freeze(spans.map(({ x, from, to }) => Object.freeze({
         x, from: checkedValue(from, () => `${where}'s span at ${roundTrip(x)}`), to: checkedValue(to, () => `${where}'s span at ${roundTrip(x)}`),
     })));
+}
+
+function checkedTarget({ name, values }: SeriesTarget, where: string): SeriesTarget {
+    return Object.freeze({ name, values: Object.freeze(values.map(({ x, value }) => Object.freeze({ x, value: checkedValue(value, () => `${where}'s ${name} at ${roundTrip(x)}`) }))) });
 }
 
 function checkedDistribution(distribution: Distribution, where: string): Distribution {
@@ -594,7 +600,7 @@ function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
         if (across !== undefined) {
             throw new ChartRefusedError(`'${s.name}' ${across}: a down axis takes Amounts, Changes, Distributions, Spans and Levels.`);
         }
-        const unfit = amountRefusal(s, axis) ?? changeRefusal(s, axis) ?? stackedLevelRefusal(s) ?? distributionRefusal(s, axis) ?? spanRefusal(s, axis);
+        const unfit = amountRefusal(s, axis) ?? changeRefusal(s, axis) ?? stackedLevelRefusal(s) ?? distributionRefusal(s, axis) ?? spanRefusal(s, axis) ?? targetRefusal(s, axis);
         if (unfit !== undefined) {
             throw new ChartRefusedError(unfit);
         }

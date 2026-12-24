@@ -428,6 +428,19 @@ public class ScriptChartTests : BunitContext
         Assert.Equal("""{"centre":null,"title":null}""", Sent(new HeatMap()).GetRawText());
     }
 
+    [Fact] // ADR-0909: what a bar is read against crosses by position, and with it how a .NET format writes it and how far the bar is from it
+    public void What_a_bar_is_read_against_reaches_the_browser_half()
+    {
+        JsonElement Sent(ChartSeries s) => Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["Rates", "FX"]), [s])).Json).GetProperty("series")[0];
+        var bar = ChartSeries.Of("e", "Exposure", SeriesKind.Amount, [new ChartPoint(0, 5.4m), new ChartPoint(1, 2m)]);
+        var read = Sent(bar with { Target = new SeriesTarget("Limit", [new TargetValue(1, null), new TargetValue(0, 5m)]), Format = v => $"{v} m" });
+        Assert.Equal("""{"name":"Limit","values":[[1,null],[0,5]]}""", read.GetProperty("target").GetRawText());
+        string?[] texts = [.. read.GetProperty("texts").EnumerateArray().Select(t => t[1].GetString())];
+        Assert.Contains("5 m", texts);
+        Assert.Contains("0.4 m", texts);
+        Assert.Equal(JsonValueKind.Null, Sent(bar).GetProperty("target").ValueKind);
+    }
+
     [Fact] // ADR-0908: Spans cross as their two values and their ends' names, and with them how a .NET format writes each and how far it is between them
     public void Spans_reach_the_browser_half_as_their_two_values()
     {

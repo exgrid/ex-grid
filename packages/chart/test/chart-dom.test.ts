@@ -171,12 +171,24 @@ function between(count: number, ends?: { readonly from: string; readonly to: str
     });
 }
 
+// Bars a step apart on an axis of numbers, each read against a limit of 5 but the last one (ADR-0909).
+function limited(count: number): ChartDefinition {
+    return new ChartDefinition({
+        axis: { values: 'numbers' },
+        series: [{
+            id: 'e', name: 'Exposure', kind: 'amount', points: Array.from({ length: count }, (_, x) => ({ x, y: x + 1 })),
+            target: { name: 'Limit', values: Array.from({ length: count - 1 }, (_, x) => ({ x, value: 5 })) },
+        }],
+    });
+}
+
 // The paths within the first element a selector names whose class `of` matches, by their class and how many strokes each has.
 const pathsOf = (of: string) => (root: HTMLElement, within: string): (readonly [name: string | null, strokes: number | undefined])[] =>
     [...root.querySelectorAll(`${within} path`)].filter(e => e.matches(of))
         .map(e => [e.getAttribute('class'), e.getAttribute('d')?.match(/M/g)?.length] as const);
 const boxPaths = pathsOf('[class^="ex-chart-whiskers"], [class^="ex-chart-box"]');
 const spanPaths = pathsOf('[class^="ex-chart-span"]');
+const targetPaths = pathsOf('[class^="ex-chart-target"]');
 
 // The paths of a heat map's cells in their svg, by their class.
 const cellPaths = (root: HTMLElement): (readonly [name: string | null, boxes: number | undefined])[] =>
@@ -886,6 +898,26 @@ describe('createChart', () => {
         expect(clicks).toEqual(['swaps 0', 'futures 0']);
         expect(ranges).toEqual([]);
         expect(root.querySelector('.ex-chart-band')).toBeNull();
+    });
+
+    it('ADR-0909, CH-58: what bars are read against is one line over all of them and its halo, however many there are, above every bar', () => {
+        const { root } = mount({ definition: limited(4) });
+        expect(targetPaths(root, '.ex-chart-svg')).toEqual([['ex-chart-target ex-chart-target-halo', 3], ['ex-chart-target', 3]]);
+        const [bars, lines] = [q(root, '.ex-chart-svg .ex-chart-bars'), q(root, '.ex-chart-svg .ex-chart-targets')];
+        expect(bars.compareDocumentPosition(lines) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(q(root, '.ex-chart-notes').textContent).toBe('Exposure: the line across a bar is its Limit; 1 bar has none.');
+        expect(targetPaths(mount({ definition: limited(60) }).root, '.ex-chart-svg')).toHaveLength(2);
+        const none = mount({ definition: limited(400) }).root;
+        expect(targetPaths(none, '.ex-chart-svg')).toEqual([]);
+        expect(q(none, '.ex-chart-notes').textContent).toBe('Exposure: the bars are too narrow to draw Limit across; narrow the range or widen the chart.');
+    });
+
+    it('ADR-0909, CH-58: the tooltip says how much of its limit a bar is, and that it has none', () => {
+        const { root } = mount({ definition: limited(4) });
+        pointer('pointermove', at(root, 0.1));
+        expect(q(root, '.ex-chart-tooltip').textContent).toBe('0Exposure120% of Limit 5');
+        pointer('pointermove', at(root, 0.9));
+        expect(q(root, '.ex-chart-tooltip').textContent).toBe('3Exposure4no Limit');
     });
 
     it('ADR-0908, CH-57: Spans are two paths, or three where their ends have names, however many there are, and so are their swatches', () => {

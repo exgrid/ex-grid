@@ -101,7 +101,9 @@ public static class ChartSpec
     internal static readonly string[] OrderKeys = ["by", "first", "most"];
     internal static readonly string[] SeriesKeys =
         ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "mergeTo", "label", "panel", "stack", "share", "total", "sum", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
-         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "noRow", "whiskers", "from", "to", "ends"];
+         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "noRow", "whiskers", "from", "to", "ends", "target"];
+    internal static readonly string[] TargetKeys = ["name", "column", "data", "x", "values"];
+    internal static readonly string[] TargetValueKeys = ["at", "value"];
     internal static readonly string[] EndKeys = ["column", "values"];
     internal static readonly string[] ForecastKeys = ["column", "values", "meaning"];
     internal static readonly string[] PointLabelKeys = ["at", "text"];
@@ -351,7 +353,7 @@ public static class ChartSpec
                 "title": { "type": "string" },
                 "scale": { "enum": ["proportional", "categories", "logarithmic"], "description": "How positions are placed; by default labels are categories and the rest proportional." },
                 "packed": { "type": "boolean", "description": "A dates axis with a priceRange: one slot a session, the days nobody traded skipped." },
-                "down": { "type": "boolean", "description": "Runs the positions down the left side, each name whole beside its row, so that amounts and changes lie as horizontal bars: for long names, or for more than about ten. Takes amount, change and level series only." },
+                "down": { "type": "boolean", "description": "Runs the positions down the left side, each name whole beside its row, so that amounts and changes lie as horizontal bars: for long names, or for more than about ten. Takes amount, change, level, distribution and span series." },
                 "format": { "type": "string", "description": "An Excel format code the positions are written by: a date code across dates, such as mmm yyyy or hh:mm, or a number code across numbers." },
                 "groups": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Columns that say which groups the labels stand in, outermost first, such as [\"Region\"] with x \"Country\": each group's positions stand together, its name said once under them; a change's rows keep their own order. Not x itself. Every series' table holds them, and a position is then named whole as \"Europe / Italy\"." },
                 "bins": { "type": "object", "additionalProperties": false, "maxProperties": 1, "description": "Divides an axis of numbers into bins of one width, for how values spread, a histogram: an amount then names x and no y, and is how many of its rows each bin holds. {} takes the width the values ask for, which the answer says.", "properties": { "width": { "type": "number", "exclusiveMinimum": 0 }, "count": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "About how many bins; their width is round." } } },
@@ -395,6 +397,23 @@ public static class ChartSpec
                     { "type": "object", "additionalProperties": false, "required": ["column", "values"], "properties": { "column": { "type": "string" }, "values": { "type": "array", "items": { "type": ["string", "boolean"] }, "minItems": 2, "maxItems": 2 } } }
                   ],
                   "description": "What a span's two values are, for one quantity at two moments, or planned and actual: [\"2025\", \"2026\"] names from and to, which may then go either way. Where one column, y, holds both, a row each: {\"column\": \"year\", \"values\": [\"2025\", \"2026\"]} instead of from and to. Left out, a span is a range from the lower value to the higher."
+                },
+                "target": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["name"],
+                  "description": "What each bar of an amount is read against at its own position, such as each desk's limit or budget: a line across the bar, and the answer says where it is passed. Read from column, or written in values where the user said the numbers and no table holds them. One value for every bar is a line of referenceLines instead.",
+                  "properties": {
+                    "name": { "type": "string", "description": "What it is, such as Limit or Budget." },
+                    "column": { "type": "string", "description": "The column it is read from, of the series' own rows or of the table in data." },
+                    "data": { "type": "string", "description": "The Data Handle of another table that holds it, a row a position, such as a table of limits by desk." },
+                    "x": { "type": "string", "description": "That table's column of the positions; left out, it is named as the series' x." },
+                    "values": {
+                      "type": "array",
+                      "items": { "type": "object", "additionalProperties": false, "required": ["at", "value"], "properties": { "at": { "type": ["string", "number"], "description": "The position: a name on the axis, a date or a number." }, "value": { "type": "number" } } },
+                      "description": "Its value at each position the user gave one for, which the chart says was written and not read."
+                    }
+                  }
                 },
                 "axis": { "enum": ["left", "right"], "description": "The vertical axis it reads on." },
                 "fromZero": { "type": "boolean", "description": "Whether its axis reaches zero; false for a rate or a volatility." },
@@ -607,9 +626,13 @@ public static class ChartSpec
     // series is a count of its rows in bins (ADR-0903), which has no points until every series is read. Spread is what they hold where they are the
     // values of its boxes. Cumulative is what the line that says how much
     // of the whole is reached is called, where an amount asks for one (ADR-0904), and NoRowIsZero whether the series says that having no row in Handle's table means zero
-    // (ADR-0905).
+    // (ADR-0905). Against is what it is read against where that is not in its own rows (ADR-0909), found a place once every series' rows are read.
     private sealed record SeriesRead(ChartSeries Series, List<SplitValue>? Split, string? Line, string? Marker, string? ColourAs, string? Sum,
-        double[] Positions, string?[]? Expected, ChartValue?[]? Counted, Spread? Spread, string? Cumulative, bool NoRowIsZero, string Handle);
+        double[] Positions, string?[]? Expected, ChartValue?[]? Counted, Spread? Spread, string? Cumulative, bool NoRowIsZero, TargetElsewhere? Against, string Handle);
+
+    // The values of a target that a series' own rows do not hold (ADR-0909), each with the place it was read at, a category's name or a position; and whether the
+    // spec writes them.
+    private sealed record TargetElsewhere(string Name, List<(object Place, string Said, ChartValue Value)> Values, bool Written);
 
     // What each row holds, and what the whiskers reach, where the rows at a position are the values of one box (ADR-0907).
     private sealed record Spread(ChartValue?[] Values, Func<IEnumerable<DistributionGroup>, Distribution> Boxes);
@@ -685,7 +708,7 @@ public static class ChartSpec
             var read = new List<SeriesRead>();
             foreach (var s in seriesArray.EnumerateArray())
                 read.Add(Series(s, $"series[{read.Count}]", values, round is not null, rule is not null));
-            read = Ordered(Filled(read), order);
+            read = Ordered(Targeted(Filled(read)), order);
             var (binWidth, counted) = Counted(Summed(Placed(read)), rule);
             // Every name's value, as a mean and a line of the shares reached are of, and then the names that are kept (ADR-0904).
             var whole = WithReached(counted, read);
@@ -740,6 +763,7 @@ public static class ChartSpec
             ("label", "names one row, and a bar over a bin stands for every row in it"),
             ("key", "names one row, and a bar over a bin stands for every row in it"),
             ("noRow", "is left out where axis.bins divides x: a bin that holds no row is 0 as it is"),
+            ("target", "is one value a position, and a bar over a bin is how many rows it holds"),
             ("forecast", "marks single rows, and a bar over a bin stands for every row in it: name the column in split, and each of its values is counted apart"),
         ];
 
@@ -816,6 +840,7 @@ public static class ChartSpec
             ("stack", "colours do not add up to one"),
             ("cumulative", "its line would need a height"),
             ("interval", "a colour shows one value and no bounds around it"),
+            ("target", "a colour has no height to read one against"),
             ("forecast", "a colour does not tell an expected value from an actual one"),
             ("fromZero", "its colours run over the values, and part at \"centre\" where that is given"),
             ("line", "a cell has no line"),
@@ -1070,12 +1095,16 @@ public static class ChartSpec
 
         // A place the spec writes: a category's name, a day or a moment of one, or a number; null where no point stands at the category. `or` is what
         // else may be said there.
-        private double? WrittenPosition(JsonElement e, string path, string name, AxisValues across, string or = "")
+        private double? WrittenPosition(JsonElement e, string path, string name, AxisValues across, string or = "") =>
+            across == AxisValues.Labels && e.ValueKind == JsonValueKind.String ? Category(e.GetString()!, name) : WrittenPlace(e, path, across, or);
+
+        // A place the spec writes that is no category's name: a day or a moment of one, or a number.
+        private static double WrittenPlace(JsonElement e, string path, AxisValues across, string or = "")
         {
             switch (across)
             {
                 case AxisValues.Labels:
-                    return e.ValueKind == JsonValueKind.String ? Category(e.GetString()!, name) : throw Refuse(path, $"{path} is a category's name{or}.");
+                    throw Refuse(path, $"{path} is a category's name{or}.");
                 case AxisValues.Dates:
                     var text = e.ValueKind == JsonValueKind.String ? e.GetString()! : null;
                     return Moments.Read(text) ?? throw Refuse(path, text is not null && Moments.NamesAZone(text)
@@ -1168,7 +1197,7 @@ public static class ChartSpec
             var splitIn = new Dictionary<(bool Bars, string Panel), int>();
             for (var i = 0; i < read.Count; i++)
             {
-                var (series, split, line, marker, colourAs, sum, positions, expected, counted, spread, _, _, _) = read[i];
+                var (series, split, line, marker, colourAs, sum, positions, expected, counted, spread, _, _, _, _) = read[i];
                 if (split is null or { Count: 0 })
                     series = Boxed(series, spread, positions, Enumerable.Range(0, positions.Length));
                 var path = $"series[{i}]";
@@ -1231,6 +1260,7 @@ public static class ChartSpec
             {
                 Interval = Bounds(s.Interval),
                 XInterval = Bounds(s.XInterval),
+                Target = s.Target is { } target ? target with { Values = Pick(target.Values) } : null,
                 Details = s.Details.Select(d => d with { Values = Pick(d.Values) }).ToArray(),
             };
         }
@@ -1740,10 +1770,47 @@ public static class ChartSpec
             var filled = series with
             {
                 Points = [.. series.Points, .. added.Select(x => new ChartPoint(x, 0))],
+                Target = series.Target is { } target ? target with { Values = [.. target.Values, .. added.Select(x => new TargetValue(x, null))] } : null,
                 Forecasts = marks is null ? [] : ForecastParts(along, Enumerable.Range(0, along.Length), marks),
             };
             var (sorted, rowsOfParts) = Sorted(filled, parts, along);
             return own with { Series = sorted, Split = rowsOfParts, Positions = along, Expected = marks };
+        });
+
+        // Every series with what it is read against at each of its points, where another table or the spec says it (ADR-0909). A value for a position the series
+        // has no point at is a remark and no refusal: a limit may stand where there is no exposure.
+        private List<SeriesRead> Targeted(List<SeriesRead> read) => read.ConvertAll(own =>
+        {
+            if (own.Against is not { } against) return own;
+            var xs = own.Series.Points.Select(p => p.X).ToHashSet();
+            var byPosition = new Dictionary<double, ChartValue>();
+            var (written, nowhere, several) = (new List<string>(), new List<string>(), new List<string>());
+            foreach (var (place, said, value) in against.Values)
+            {
+                var found = place is string label ? _labels.Named(label).Select(at => (double)at).ToList() : [(double)place];
+                if (found.Count > 1)
+                    several.Add(said);
+                else if (found.Count == 0 || !xs.Contains(found[0]))
+                    nowhere.Add(said);
+                else
+                {
+                    byPosition[found[0]] = value;
+                    written.Add($"{Ranking.Figure(value)} at {said}");
+                }
+            }
+            foreach (var (those, why) in new[] { (nowhere, $"{own.Series.Name} has no bar there"), (several, "more than one position has that name") })
+                if (those.Count > 0)
+                    Remark($"{against.Name} is not shown at {Distributions.Listed(those)}: {why}.");
+            if (against.Written && written.Count > 0)
+                Remark($"{against.Name}: {string.Join(", ", written)} {(written.Count == 1 ? "is" : "are")} written in the Chart Spec, not read from the data.");
+            // One a point, in the points' order, so that it goes with its row wherever that goes.
+            return own with
+            {
+                Series = own.Series with
+                {
+                    Target = new SeriesTarget(against.Name, own.Series.Points.Select(p => new TargetValue(p.X, byPosition.TryGetValue(p.X, out var value) ? value : null)).ToArray()),
+                },
+            };
         });
 
         // Every series with its names in the order of the value the axis asks for, and the labels in it (ADR-0904). A name `most` leaves out stands
@@ -1766,6 +1833,8 @@ public static class ChartSpec
                 var positions = own.Positions.Select(x => places[(int)x]).ToArray();
                 var series = own.Series.Spans is { } spans ? own.Series with { Spans = spans.Select(b => b with { X = places[(int)b.X] }).ToArray() }
                     : own.Series with { Points = own.Series.Points.Select(p => p with { X = places[(int)p.X] }).ToArray() };
+                if (series.Target is { } target)
+                    series = series with { Target = target with { Values = target.Values.Select(t => t with { X = places[(int)t.X] }).ToArray() } };
                 if (own.Expected is { } expected)
                     series = series with { Forecasts = ForecastParts(positions, Enumerable.Range(0, positions.Length), expected) };
                 var (sorted, split) = Sorted(series, own.Split, positions);
@@ -2072,6 +2141,12 @@ public static class ChartSpec
             var share = Bool(s, "share", path) == true;
             if (share && stack is null)
                 throw Refuse($"{path}.share", $"{path}.share draws a series as its share of what its stack comes to, and it names no stack.");
+            TargetElsewhere? against = null;
+            if (s.TryGetProperty("target", out var targetElement))
+            {
+                (var target, against) = Target(targetElement, $"{path}.target", kind, kindText, stack, values, handle, table, x, positions);
+                result = result with { Target = target };
+            }
             var cumulative = String(s, "cumulative", path);
             if (cumulative is not null)
                 CheckCumulative(cumulative, $"{path}.cumulative", kind, kindText, share);
@@ -2132,7 +2207,89 @@ public static class ChartSpec
             if (expected is not null)
                 result = result with { Forecasts = ForecastParts(positions, Enumerable.Range(0, positions.Length), expected) };
             var (own, ofSplit) = Along(result, split, positions);
-            return new SeriesRead(own, ofSplit, line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, noRow, handle);
+            return new SeriesRead(own, ofSplit, line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, noRow, against, handle);
+        }
+
+        // What each bar is read against (ADR-0909): a column of the series' own rows, one a row; or another table's or the spec's values, whose places are found later.
+        private (SeriesTarget? Own, TargetElsewhere? Elsewhere) Target(JsonElement t, string path, SeriesKind kind, string kindText, string? stack, AxisValues values, string handle, IChartData table,
+            string? x, double[] positions)
+        {
+            if (kind != SeriesKind.Amount)
+                throw Refuse(path, $"{path} belongs to an amount, whose bars are read against it; a series of kind \"{kindText}\" is read against a line of referenceLines.");
+            if (stack is not null)
+                throw Refuse(path, $"{path} is what one bar is read against, and a bar of a stack ends where the others put it: leave stack out.");
+            if (t.ValueKind != JsonValueKind.Object)
+                throw Refuse(path, $"{path} is a JSON object: its name, such as \"Limit\", and where its values are.");
+            foreach (var one in new[] { "at", "value" })
+                if (t.TryGetProperty(one, out _))
+                    throw Refuse($"{path}.{one}", $"{path}.{one}: one value for every bar is a line of referenceLines; a target has a value at each position.");
+            Known(t, path, TargetKeys);
+            var name = String(t, "name", path) ?? throw Missing(path, "name", "what its values are, such as Limit or Budget");
+            if (t.TryGetProperty("values", out var written))
+            {
+                foreach (var beside in new[] { "column", "data", "x" })
+                    if (t.TryGetProperty(beside, out _))
+                        throw Refuse($"{path}.{beside}", $"{path}.{beside} is not said beside values: a target is read from a column, or written.");
+                return (null, WrittenTarget(written, $"{path}.values", name, values));
+            }
+            if (!t.TryGetProperty("data", out _))
+            {
+                if (t.TryGetProperty("x", out _))
+                    throw Refuse($"{path}.x", $"{path}.x is a column of the table in data, and none is named: a column of the series' own rows stands where they do.");
+                var ofRows = Values(table, TargetColumn(t, path, handle, table), $"{path}.column", handle);
+                return (new SeriesTarget(name, positions.Select((at, r) => new TargetValue(at, ofRows[r])).ToArray()), null);
+            }
+            var other = String(t, "data", path) ?? throw Missing(path, "data", "the Data Handle of the table its values are read from");
+            var limits = tables(other) ?? throw Refuse($"{path}.data", $"{path}.data \"{other}\" is not known: name a Data Handle a capability returned.");
+            var column = TargetColumn(t, path, other, limits);
+            var place = Column(t, "x", path, other, limits, required: false) ?? x;
+            if (place is null || !limits.Columns.Contains(place))
+                throw Refuse($"{path}.x", $"{path}.x is missing: \"{other}\" has no column {(place is null ? "the series names" : $"\"{place}\"")}, so it names the one that says where each value stands, one of {string.Join(", ", limits.Columns)}.");
+            // Where the table says the groups too, its rows name their positions whole (ADR-0755).
+            var grouped = _groupColumns.All(limits.Columns.Contains);
+            var held = new Dictionary<object, (object Place, string Said, ChartValue Value)>();
+            var read = Values(limits, column, $"{path}.column", other);
+            for (var r = 0; r < read.Length; r++)
+            {
+                var at = limits.Value(place, r);
+                object stands = values == AxisValues.Labels && at is string category ? string.Join(" / ", grouped ? GroupNames(limits, r, other).Append(category) : [category])
+                    : Position(at, values, $"{path}.x", other, r);
+                if (read[r] is not { } value) continue;
+                var said = stands as string ?? WhereText(at);
+                if (held.TryGetValue(stands, out var before) && before.Value.ToDouble() != value.ToDouble())
+                    throw Refuse($"{path}.column", $"{path}.column: \"{column}\" of \"{other}\" holds {Ranking.Figure(before.Value)} and {Ranking.Figure(value)} at {said}, and a bar is read against one value.");
+                held[stands] = (stands, said, value);
+            }
+            return (null, new TargetElsewhere(name, [.. held.Values], Written: false));
+        }
+
+        // The column a target is read from (ADR-0909), of the series' own rows or of the table its `data` names.
+        private static string TargetColumn(JsonElement t, string path, string handle, IChartData table) => Column(t, "column", path, handle, table, required: false)
+            ?? throw Missing(path, "column", "the column its values are read from, of the series' own rows or of the table in data; where the user said them, values holds them");
+
+        // The values of a target the spec writes, each at a position it names (ADR-0909).
+        private static TargetElsewhere WrittenTarget(JsonElement list, string path, string name, AxisValues values)
+        {
+            if (list.ValueKind != JsonValueKind.Array || list.GetArrayLength() == 0)
+                throw Refuse(path, $"{path} is a list of values, each with the position it stands at: [{{\"at\": \"Rates\", \"value\": 5}}].");
+            var held = new List<(object Place, string Said, ChartValue Value)>();
+            var said = new HashSet<object>();
+            foreach (var v in list.EnumerateArray())
+            {
+                var at = $"{path}[{held.Count}]";
+                if (v.ValueKind != JsonValueKind.Object)
+                    throw Refuse(at, $"{at} is a JSON object: {{\"at\": \"Rates\", \"value\": 5}}.");
+                Known(v, at, TargetValueKeys);
+                v.TryGetProperty("at", out var e);
+                var text = e.ValueKind == JsonValueKind.String ? e.GetString() : null;
+                object place = values == AxisValues.Labels && text is not null ? text : WrittenPlace(e, $"{at}.at", values);
+                if (!said.Add(place))
+                    throw Refuse($"{at}.at", $"{at}.at is a position said before, and a bar is read against one value.");
+                if (!v.TryGetProperty("value", out var number) || number.ValueKind != JsonValueKind.Number || !number.TryGetDouble(out var n) || !double.IsFinite(n))
+                    throw Refuse($"{at}.value", $"{at}.value is the number the bar is read against.");
+                held.Add((place, text ?? ((double)place).ToString("R", CultureInfo.InvariantCulture), ChartValue.Of(n)));
+            }
+            return new TargetElsewhere(name, held, Written: true);
         }
 
         // What a series whose rows are the values of its boxes does not say beside its x and y (ADR-0907).
@@ -2368,8 +2525,8 @@ public static class ChartSpec
                 {
                     var at = path.Length == 0 ? p.Name : $"{path}.{p.Name}";
                     // A Reference Line's and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), the bins their width
-                    // (ADR-0903) and an order how many names it keeps (ADR-0904), so there the sentence would send an AI the wrong way.
-                    var numbers = !path.StartsWith("referenceLines[", StringComparison.Ordinal) && !path.StartsWith("eventMarks[", StringComparison.Ordinal) && path is not ("axis.bins" or "axis.order") && p.Value.ValueKind is JsonValueKind.Number or JsonValueKind.Array
+                    // (ADR-0903), a target its values (ADR-0909) and an order how many names it keeps (ADR-0904), so there the sentence would send an AI the wrong way.
+                    var numbers = !path.StartsWith("referenceLines[", StringComparison.Ordinal) && !path.StartsWith("eventMarks[", StringComparison.Ordinal) && path is not ("axis.bins" or "axis.order") && !path.Contains(".target", StringComparison.Ordinal) && p.Value.ValueKind is JsonValueKind.Number or JsonValueKind.Array
                         ? " a spec holds no values of the data, only the columns they are read from;" : "";
                     throw Refuse(at, $"{at} is not part of a Chart Spec:{numbers} {(path.Length == 0 ? "a spec" : path)} takes {string.Join(", ", keys)}.");
                 }

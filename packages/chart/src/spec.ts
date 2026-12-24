@@ -15,12 +15,12 @@ import type { ChartData } from './chart-data';
 import type { ChartSource, ChartSourceAnswer } from './chart-source';
 import { clockOf, dateOf, finerThanMillisecond, isoDate, momentText, positionOfTicks, readMoment } from './day-numbers';
 import { ChartDefinition, checkAxisCode, checkSeriesCode, checkedEventMark, checkedReferenceLine, clockOfSeries, meanLine, medianLine } from './definition';
-import { distributionOf, type DistributionRule } from './distributions';
+import { distributionOf, listed, type DistributionRule } from './distributions';
 import { grouped, roundTrip } from './invariant-text';
 import type {
     AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartSpan, ChartValue, EventMark, ForecastPart, HeatMap, IntervalBound,
     IntervalStyle, LabelAt, LabelText, PointColour, PointDetail, PointLabels, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, SeriesInterval, SeriesKind,
-    SpanEnds, StepSide,
+    SeriesTarget, SpanEnds, StepSide,
 } from './model';
 import { LabelPositions, gathered } from './label-positions';
 import { elementAt, itemAt } from './must';
@@ -131,8 +131,10 @@ const orderKeys = ['by', 'first', 'most'];
 const seriesKeys = [
     'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'mergeTo', 'label', 'panel', 'stack', 'share', 'total', 'sum', 'axis', 'fromZero', 'step', 'colour',
     'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels', 'cumulative', 'noRow', 'whiskers',
-    'from', 'to', 'ends',
+    'from', 'to', 'ends', 'target',
 ];
+const targetKeys = ['name', 'column', 'data', 'x', 'values'];
+const targetValueKeys = ['at', 'value'];
 const endKeys = ['column', 'values'];
 const forecastKeys = ['column', 'values', 'meaning'];
 const pointLabelKeys = ['at', 'text'];
@@ -381,8 +383,19 @@ interface SeriesRead {
     readonly cumulative: string | undefined;
     // What the series says having no row means (ADR-0905).
     readonly noRow: 'zero' | undefined;
+    // What it is read against where that is not in its own rows (ADR-0909): the values of another table or of the spec, by position, found a place once every series' rows are read.
+    readonly against: TargetElsewhere | undefined;
     // The Data Handle its rows are of.
     readonly handle: string;
+}
+
+// The values of a target that a series' own rows do not hold (ADR-0909).
+interface TargetElsewhere {
+    readonly name: string;
+    // Each with the place it was read at, a category's name or a position.
+    readonly values: readonly { readonly place: string | number; readonly said: string; readonly value: ChartValue }[];
+    // The table they are of, or `undefined` where the spec writes them.
+    readonly rows: string | undefined;
 }
 
 // The order an axis of labels asks for (ADR-0904): by which series, which value first, and how many names are kept.
@@ -464,7 +477,7 @@ class Reader {
         const rule = binsOfAxis(axisElement, values, scale, seriesArray);
         const order = orderOfAxis(axisElement, values, seriesArray);
         this.#gather(seriesArray);
-        const read = this.#ordered(this.#filled(seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values, round, rule))), order);
+        const read = this.#ordered(this.#targeted(this.#filled(seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values, round, rule)))), order);
         const { binWidth, placed: counted } = this.#counted(this.#summed(placedSeries(read)), rule);
         // Every name's value, as a mean and a line of the shares reached are of, and then the names that are kept (ADR-0904).
         const whole = this.#reached(counted, read);
@@ -714,25 +727,7 @@ class Reader {
     // A place the spec writes: a category's name, a day or a moment of one, or a number; `undefined` where no point stands at the category. `or` is
     // what else may be said there.
     #writtenPosition(e: JsonValue | undefined, path: string, name: string, across: AxisValues, or = ''): number | undefined {
-        if (across === 'labels') {
-            if (typeof e === 'string') {
-                return this.#category(e, name);
-            }
-            throw refuse(path, `${path} is a category's name${or}.`);
-        }
-        if (across === 'dates') {
-            const moment = typeof e === 'string' ? readMoment(e) : undefined;
-            if (moment === undefined) {
-                throw refuse(path, typeof e === 'string' && /T.*(?:Z|[+-]\d{2}:?\d{2})$/u.test(e)
-                    ? `${path} "${e}" names a zone, and a chart's positions have none: write the time as the data's own clock says it, such as "2026-07-01 09:30".`
-                    : `${path} is a date, such as "2026-07-01" or "2026-07-01 09:30"${or}.`);
-            }
-            return moment.position;
-        }
-        if (!(e instanceof JsonNumber) || !Number.isFinite(e.double)) {
-            throw refuse(path, `${path} is a number${or}.`);
-        }
-        return e.double;
+        return across === 'labels' && typeof e === 'string' ? this.#category(e, name) : writtenPlace(e, path, across, or);
     }
 
     // Where a category named alone or whole, `Europe / Other`, stands. One name of several positions says none of them.
@@ -1031,9 +1026,50 @@ class Reader {
             const filled: ChartSeriesOptions = {
                 ...series,
                 points: [...(series.points === undefined ? [] : series.points), ...added.map(x => ({ x, y: 0 }))],
+                ...(series.target === undefined ? {} : { target: { ...series.target, values: [...series.target.values, ...added.map(x => ({ x, value: null }))] } }),
                 ...(expected === undefined ? {} : { forecasts: forecastParts(positions, positions.keys(), expected) }),
             };
             return { ...own, ...along(filled, parts, positions), positions, expected };
+        });
+    }
+
+    // Every series with what it is read against at each of its points, where another table or the spec says it (ADR-0909). A value for a position the series has
+    // no point at is a remark and no refusal: a limit may stand where there is no exposure.
+    #targeted(read: readonly SeriesRead[]): readonly SeriesRead[] {
+        return read.map((own): SeriesRead => {
+            const { against, series } = own;
+            if (against === undefined) {
+                return own;
+            }
+            const { name, values, rows } = against;
+            const points = series.points === undefined ? [] : series.points;
+            const xs = new Set(points.map(p => p.x));
+            const byPosition = new Map<number, ChartValue>();
+            const written: string[] = [];
+            const [nowhere, several] = [[] as string[], [] as string[]];
+            for (const { place, said, value } of values) {
+                const found = typeof place === 'number' ? [place] : this.#labels.named(place);
+                const [at] = found;
+                if (found.length > 1) {
+                    several.push(said);
+                } else if (at === undefined || !xs.has(at)) {
+                    nowhere.push(said);
+                } else {
+                    byPosition.set(at, value);
+                    written.push(`${figure(value)} at ${said}`);
+                }
+            }
+            for (const [those, why] of [[nowhere, `${series.name} has no bar there`], [several, 'more than one position has that name']] as const) {
+                if (those.length > 0) {
+                    this.#remarks.add(`${name} is not shown at ${listed(those)}: ${why}.`);
+                }
+            }
+            if (rows === undefined && written.length > 0) {
+                this.#remarks.add(`${name}: ${written.join(', ')} ${written.length === 1 ? 'is' : 'are'} written in the Chart Spec, not read from the data.`);
+            }
+            // One a point, in the points' order, so that it goes with its row wherever that goes.
+            const target = { name, values: points.map(({ x }) => { const value = byPosition.get(x); return { x, value: value === undefined ? null : value }; }) };
+            return { ...own, series: { ...series, target } };
         });
     }
 
@@ -1057,11 +1093,12 @@ class Reader {
         this.#labels = this.#labels.arranged(ranked);
         return read.map((own): SeriesRead => {
             const positions = own.positions.map(placeOf);
-            const { points, spans } = own.series;
+            const { points, spans, target } = own.series;
             const series: ChartSeriesOptions = {
                 ...own.series,
                 ...(spans === undefined ? {} : { spans: spans.map(b => ({ ...b, x: placeOf(b.x) })) }),
                 ...(points === undefined ? {} : { points: points.map(p => ({ ...p, x: placeOf(p.x) })) }),
+                ...(target === undefined ? {} : { target: { ...target, values: target.values.map(t => ({ ...t, x: placeOf(t.x) })) } }),
                 ...(own.expected === undefined ? {} : { forecasts: forecastParts(positions, positions.keys(), own.expected) }),
             };
             return { ...own, ...along(series, own.split, positions), positions };
@@ -1360,6 +1397,8 @@ class Reader {
         if (share === true && stack === undefined) {
             throw refuse(`${path}.share`, `${path}.share draws a series as its share of what its stack comes to, and it names no stack.`);
         }
+        const targetElement = jsonMember(s, 'target');
+        const targeted = targetElement === undefined ? undefined : this.#target(targetElement, `${path}.target`, kind, kindText, stack, values, handle, table, x, positions);
         const cumulative = optionalString(s, 'cumulative', path);
         if (cumulative !== undefined) {
             checkCumulative(cumulative, `${path}.cumulative`, kind, kindText, share === true);
@@ -1419,6 +1458,7 @@ class Reader {
             ...(bars === undefined ? {} : { bars }),
             ...(spans === undefined ? {} : { spans }),
             ...(twoEnds?.ends === undefined ? {} : { ends: twoEnds.ends }),
+            ...(targeted?.target === undefined ? {} : { target: targeted.target }),
             ...(edges === undefined ? {} : { edges }),
             ...(interval === undefined ? {} : { interval }),
             ...(xInterval === undefined ? {} : { xInterval }),
@@ -1437,7 +1477,69 @@ class Reader {
             ...(expected === undefined ? {} : { forecasts: forecastParts(positions, positions.keys(), expected) }),
             ...(pointLabels === undefined ? {} : { pointLabels }),
         };
-        return { ...this.#along(series, split, positions), line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, noRow, handle };
+        return { ...this.#along(series, split, positions), line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, noRow, against: targeted?.against, handle };
+    }
+
+    // What each bar is read against (ADR-0909): a column of the series' own rows, one a row; or another table's or the spec's values, whose places are found later.
+    #target(t: JsonValue, path: string, kind: SeriesKind, kindText: string, stack: string | undefined, values: AxisValues, handle: string, table: ChartData, x: string | undefined,
+        positions: readonly number[]): { readonly target?: SeriesTarget; readonly against?: TargetElsewhere } {
+        if (kind !== 'amount') {
+            throw refuse(path, `${path} belongs to an amount, whose bars are read against it; a series of kind "${kindText}" is read against a line of referenceLines.`);
+        }
+        if (stack !== undefined) {
+            throw refuse(path, `${path} is what one bar is read against, and a bar of a stack ends where the others put it: leave stack out.`);
+        }
+        if (!isJsonObject(t)) {
+            throw refuse(path, `${path} is a JSON object: its name, such as "Limit", and where its values are.`);
+        }
+        for (const one of ['at', 'value']) {
+            if (jsonMember(t, one) !== undefined) {
+                throw refuse(`${path}.${one}`, `${path}.${one}: one value for every bar is a line of referenceLines; a target has a value at each position.`);
+            }
+        }
+        known(t, path, targetKeys);
+        const name = requiredString(t, 'name', path, 'what its values are, such as Limit or Budget');
+        const written = jsonMember(t, 'values');
+        if (written !== undefined) {
+            for (const other of ['column', 'data', 'x']) {
+                if (jsonMember(t, other) !== undefined) {
+                    throw refuse(`${path}.${other}`, `${path}.${other} is not said beside values: a target is read from a column, or written.`);
+                }
+            }
+            return { against: writtenTarget(written, `${path}.values`, name, values) };
+        }
+        if (jsonMember(t, 'data') === undefined) {
+            if (jsonMember(t, 'x') !== undefined) {
+                throw refuse(`${path}.x`, `${path}.x is a column of the table in data, and none is named: a column of the series' own rows stands where they do.`);
+            }
+            const column = targetColumn(t, path, handle, table);
+            const held = columnValues(table, column, `${path}.column`, handle);
+            return { target: { name, values: positions.map((at, r) => ({ x: at, value: elementAt(held, r) })) } };
+        }
+        const other = requiredString(t, 'data', path, 'the Data Handle of the table its values are read from');
+        const limits = this.#table(other, `${path}.data`);
+        const column = targetColumn(t, path, other, limits);
+        const place = optionalColumn(t, 'x', path, other, limits) ?? x;
+        if (place === undefined || !limits.columns.includes(place)) {
+            throw refuse(`${path}.x`, `${path}.x is missing: "${other}" has no column ${place === undefined ? 'the series names' : `"${place}"`}, so it names the one that says where each value stands, one of ${limits.columns.join(', ')}.`);
+        }
+        // Where the table says the groups too, its rows name their positions whole (ADR-0755).
+        const groups = this.#groupColumns.every(c => limits.columns.includes(c)) ? this.#groupColumns : [];
+        const held = new Map<string | number, { readonly place: string | number; readonly said: string; readonly value: ChartValue }>();
+        for (const [r, value] of columnValues(limits, column, `${path}.column`, other).entries()) {
+            const at = cell(limits, place, r, other);
+            const stands = values === 'labels' && typeof at === 'string' ? [...groupNames(limits, groups, r, other), at].join(' / ') : this.#position(at, values, `${path}.x`, other, r);
+            if (value === null) {
+                continue;
+            }
+            const said = typeof stands === 'string' ? stands : whereText(at);
+            const before = held.get(stands);
+            if (before !== undefined && toNumber(before.value) !== toNumber(value)) {
+                throw refuse(`${path}.column`, `${path}.column: "${column}" of "${other}" holds ${figure(before.value)} and ${figure(value)} at ${said}, and a bar is read against one value.`);
+            }
+            held.set(stands, { place: stands, said, value });
+        }
+        return { against: { name, values: [...held.values()], rows: other } };
     }
 
     // What each row's value is where it is a forecast (ADR-0812), and `undefined` where it was measured. A value no row
@@ -1630,6 +1732,7 @@ const countRefuses: readonly (readonly [key: string, why: string])[] = [
     ['label', 'names one row, and a bar over a bin stands for every row in it'],
     ['key', 'names one row, and a bar over a bin stands for every row in it'],
     ['noRow', 'is left out where axis.bins divides x: a bin that holds no row is 0 as it is'],
+    ['target', 'is one value a position, and a bar over a bin is how many rows it holds'],
     ['forecast', 'marks single rows, and a bar over a bin stands for every row in it: name the column in split, and each of its values is counted apart'],
 ];
 
@@ -1837,6 +1940,64 @@ function checkNoRow(path: string, kind: SeriesKind, kindText: string, apart: boo
     }
 }
 
+// The column a target is read from (ADR-0909), of the series' own rows or of the table its `data` names.
+function targetColumn(t: JsonObject, path: string, handle: string, table: ChartData): string {
+    const column = optionalColumn(t, 'column', path, handle, table);
+    if (column === undefined) {
+        throw missing(path, 'column', 'the column its values are read from, of the series\' own rows or of the table in data; where the user said them, values holds them');
+    }
+    return column;
+}
+
+// The values of a target the spec writes, each at a position it names (ADR-0909).
+function writtenTarget(list: JsonValue, path: string, name: string, values: AxisValues): TargetElsewhere {
+    if (!isJsonArray(list) || list.length === 0) {
+        throw refuse(path, `${path} is a list of values, each with the position it stands at: [{"at": "Rates", "value": 5}].`);
+    }
+    const said = new Set<string | number>();
+    return {
+        name, rows: undefined,
+        values: list.map((v, i) => {
+            const at = `${path}[${String(i)}]`;
+            if (!isJsonObject(v)) {
+                throw refuse(at, `${at} is a JSON object: {"at": "Rates", "value": 5}.`);
+            }
+            known(v, at, targetValueKeys);
+            const e = jsonMember(v, 'at');
+            const place = values === 'labels' && typeof e === 'string' ? e : writtenPlace(e, `${at}.at`, values);
+            if (said.has(place)) {
+                throw refuse(`${at}.at`, `${at}.at is a position said before, and a bar is read against one value.`);
+            }
+            said.add(place);
+            const value = jsonMember(v, 'value');
+            if (!(value instanceof JsonNumber) || !Number.isFinite(value.double)) {
+                throw refuse(`${at}.value`, `${at}.value is the number the bar is read against.`);
+            }
+            return { place, said: typeof e === 'string' ? e : roundTrip(Number(place)), value: value.double };
+        }),
+    };
+}
+
+// A place the spec writes: a day or a moment of one, or a number. `or` is what else may be said there.
+function writtenPlace(e: JsonValue | undefined, path: string, values: AxisValues, or = ''): number {
+    if (values === 'labels') {
+        throw refuse(path, `${path} is a category's name${or}.`);
+    }
+    if (values === 'dates') {
+        const moment = typeof e === 'string' ? readMoment(e) : undefined;
+        if (moment === undefined) {
+            throw refuse(path, typeof e === 'string' && /T.*(?:Z|[+-]\d{2}:?\d{2})$/u.test(e)
+                ? `${path} "${e}" names a zone, and a chart's positions have none: write the time as the data's own clock says it, such as "2026-07-01 09:30".`
+                : `${path} is a date, such as "2026-07-01" or "2026-07-01 09:30"${or}.`);
+        }
+        return moment.position;
+    }
+    if (!(e instanceof JsonNumber) || !Number.isFinite(e.double)) {
+        throw refuse(path, `${path} is a number${or}.`);
+    }
+    return e.double;
+}
+
 // What the line of the shares reached is said of (ADR-0904).
 function checkCumulative(name: string, path: string, kind: SeriesKind, kindText: string, share: boolean): void {
     if (kind !== 'amount') {
@@ -1898,6 +2059,7 @@ const heatRefuses: readonly (readonly [key: string, why: string])[] = [
     ['stack', 'colours do not add up to one'],
     ['cumulative', 'its line would need a height'],
     ['interval', 'a colour shows one value and no bounds around it'],
+    ['target', 'a colour has no height to read one against'],
     ['forecast', 'a colour does not tell an expected value from an actual one'],
     ['fromZero', 'its colours run over the values, and part at "centre" where that is given'],
     ['line', 'a cell has no line'],
@@ -2209,6 +2371,7 @@ function rowsOf(s: ChartSeriesOptions, rows: readonly number[]): ChartSeriesOpti
         ...(s.points === undefined ? {} : { points: pick(s.points) }),
         ...(s.bars === undefined ? {} : { bars: pick(s.bars) }),
         ...(s.spans === undefined ? {} : { spans: pick(s.spans) }),
+        ...(s.target === undefined ? {} : { target: { ...s.target, values: pick(s.target.values) } }),
         ...(s.interval === undefined ? {} : { interval: bounds(s.interval) }),
         ...(s.xInterval === undefined ? {} : { xInterval: bounds(s.xInterval) }),
         ...(s.details === undefined ? {} : { details: s.details.map(d => ({ ...d, values: pick(d.values) })) }),
@@ -2606,9 +2769,9 @@ function known(o: JsonObject, path: string, keys: readonly string[]): void {
         if (!keys.includes(name)) {
             const at = path === '' ? name : `${path}.${name}`;
             const value = jsonMember(o, name);
-            // A Reference Line's and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), the bins their width (ADR-0903) and an order how
+            // A Reference Line's and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), the bins their width (ADR-0903), a target its values (ADR-0909) and an order how
             // many names it keeps (ADR-0904), so there the sentence would send an AI the wrong way.
-            const numbers = !path.startsWith('referenceLines[') && !path.startsWith('eventMarks[') && path !== 'axis.bins' && path !== 'axis.order' && (value instanceof JsonNumber || isJsonArray(value)) ? ' a spec holds no values of the data, only the columns they are read from;' : '';
+            const numbers = !path.startsWith('referenceLines[') && !path.startsWith('eventMarks[') && path !== 'axis.bins' && path !== 'axis.order' && !path.includes('.target') && (value instanceof JsonNumber || isJsonArray(value)) ? ' a spec holds no values of the data, only the columns they are read from;' : '';
             throw refuse(at, `${at} is not part of a Chart Spec:${numbers} ${path === '' ? 'a spec' : path} takes ${keys.join(', ')}.`);
         }
     }

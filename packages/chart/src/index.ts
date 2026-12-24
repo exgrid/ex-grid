@@ -16,7 +16,7 @@
 export type {
     AppearanceKeys, AxisClock, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxis, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeries,
     ChartSeriesOptions, ChartSpan, ChartValue, Distribution, DistributionBox, EventMark, ForecastPart, HeatMap, IntervalBound, IntervalStyle, LabelAt, LabelText, MarkerShape, NamedPosition, PixelSummary,
-    PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, SpanEnds, StepSide, WalkPart,
+    PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, SeriesTarget, SpanEnds, StepSide, TargetValue, WalkPart,
 } from './model';
 export type { BarRole } from './bars';
 export { ChartDefinition, meanLine, medianLine } from './definition';
@@ -35,7 +35,7 @@ export type { ColourKey, KeyTick, SizeEntry, SizeKey } from './point-scales';
 export { buildScene, legendMembers, positionAt, valueAt, yOf } from './scene';
 export type {
     ChangeKeyEntry, ChangeWords, ChartEdgeMark, ChartMark, ChartScene, HorizontalTick, LegendAlign, LegendEntry, LegendPlacement, LegendPosition, PanelScene,
-    PlacedBar, PlacedBox, PlacedCandle, PlacedJoin, PlacedSpan, PlacedTotal, PlacedVolume, PointerPosition, SceneOptions, SeriesPiece, VerticalAxis, VerticalTick,
+    PlacedBar, PlacedBox, PlacedCandle, PlacedJoin, PlacedSpan, PlacedTarget, PlacedTotal, PlacedVolume, PointerPosition, SceneOptions, SeriesPiece, VerticalAxis, VerticalTick,
 } from './scene';
 export type { PlacedGroup } from './axis-groups';
 export { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice } from './reading';

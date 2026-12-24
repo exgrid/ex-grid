@@ -139,6 +139,9 @@ function notACell(s: ChartSeries): string | undefined {
     if (s.interval !== undefined) {
         return 'has an interval, which a colour cannot show.';
     }
+    if (s.target !== undefined) {
+        return `is read against a target, ${s.target.name}, and a colour has no height to read one against.`;
+    }
     if (s.forecasts.length > 0) {
         return 'has a Forecast Part, which a heat map does not tell apart from a value.';
     }

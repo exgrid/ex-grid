@@ -220,6 +220,22 @@ export interface SpanEnds {
     readonly to: string;
 }
 
+/** What an Amount is read against at one position (ADR-0909). */
+export interface TargetValue {
+    /** The position, one the series has a point at. */
+    readonly x: number;
+    /** The target there, or `null` where there is none. */
+    readonly value: ChartValue | null;
+}
+
+/** What the bars of an Amount are read against (ADR-0909), such as each desk's limit: a line across each bar. */
+export interface SeriesTarget {
+    /** What its values are, such as `Limit` or `Budget`, which the Notes and the tooltip say. */
+    readonly name: string;
+    /** Its value at each position, one a position, in any order. */
+    readonly values: readonly TargetValue[];
+}
+
 /** What a Distribution is drawn from (ADR-0907): its boxes, and what they say. `distributionOf` makes it of the values. */
 export interface Distribution {
     /** What the whiskers reach — "the lowest and the highest value", "percentiles 5 and 95"; required, and said in the Notes. */
@@ -462,6 +478,8 @@ export interface ChartSeriesOptions {
     readonly spans?: readonly ChartSpan[];
     /** What the two ends of its Spans are; without them a Span runs from its lower value to its higher (ADR-0908). */
     readonly ends?: SpanEnds;
+    /** What each bar of an Amount is read against (ADR-0909). */
+    readonly target?: SeriesTarget;
     /** The vertical Interval (ADR-0303, ADR-0304). */
     readonly interval?: SeriesInterval;
     /** An Observation's horizontal Interval (ADR-0304). */
@@ -529,6 +547,8 @@ export interface ChartSeries {
     readonly spans?: readonly ChartSpan[];
     /** What the two ends of its Spans are, if they have names (ADR-0908). */
     readonly ends?: SpanEnds;
+    /** What each of its bars is read against, if anything (ADR-0909). */
+    readonly target?: SeriesTarget;
     /** Its vertical Interval, if any. */
     readonly interval?: SeriesInterval;
     /** Its horizontal Interval, if any. */

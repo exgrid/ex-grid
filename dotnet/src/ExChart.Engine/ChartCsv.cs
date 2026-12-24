@@ -16,7 +16,7 @@ public static partial class ChartCsv
 
     /// <summary>
     /// A row per point: Series, the axis' title, Value, Kind (quoted, interpolated, extrapolated, forecast; a
-    /// Price Range's columns are "price range", an Interval's bounds "interval"; a Change's are change, total and
+    /// Price Range's columns are "price range", an Interval's bounds "interval", what an Amount is read against "target"; a Change's are change, total and
     /// sum) and Method (the Segment's, or what a forecast is). Its empty Value is only ever a missing one, but in the rows after the points: one
     /// per Event Mark in the range (ADR-0815), its name as the Series, of the Kind "event", which has no value.
     /// </summary>
@@ -51,7 +51,7 @@ public static partial class ChartCsv
             if (Extra(s, points) is { Count: > 0 } extra)
             {
                 // A Price Range's every row, and an Interval's bounds named by their meaning (ADR-0300, ADR-0303).
-                var kind = s.Kind == SeriesKind.PriceRange ? "price range" : s.Kind == SeriesKind.Distribution ? "distribution" : s.Kind == SeriesKind.Span ? "span" : "interval";
+                var kind = s.Kind == SeriesKind.PriceRange ? "price range" : s.Kind == SeriesKind.Distribution ? "distribution" : s.Kind == SeriesKind.Span ? "span" : s.Target is not null ? "target" : "interval";
                 if (s.Kind is not (SeriesKind.PriceRange or SeriesKind.Distribution or SeriesKind.Span))
                     foreach (var p in points)
                     {
@@ -288,6 +288,11 @@ public static partial class ChartCsv
             var spans = held.Where(b => xs.Contains(b.X)).ToDictionary(b => b.X);
             var ends = s.Ends ?? new SpanEnds("from", "to");
             return Of([(ends.From, x => V(spans[x].From)), (ends.To, x => V(spans[x].To))]);
+        }
+        if (s.Target is { } target)
+        {
+            var against = target.Values.ToDictionary(t => t.X, t => t.Value);
+            return Of([(target.Name, x => V(against.GetValueOrDefault(x)))]);
         }
         if (s.Distribution is { } distribution)
         {

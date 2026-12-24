@@ -197,6 +197,9 @@
 /* A stack's total where its bars do not end at it: the text's colour, in a halo of the background's. */
 .ex-chart-total { fill: none; stroke: var(--_ex-chart-text); stroke-width: 2; }
 .ex-chart-total-halo { stroke: var(--_ex-chart-background); stroke-width: 5; }
+/* What an Amount's bar is read against (ADR-0909), across it and past its sides. */
+.ex-chart-target { fill: none; stroke: var(--_ex-chart-text); stroke-width: 3; }
+.ex-chart-target-halo { stroke: var(--_ex-chart-background); stroke-width: 6; }
 
 /* Candles and volume (ADR-0300): rising hollow, falling filled, unchanged one line. */
 .ex-chart-rising { fill: var(--_ex-chart-background); stroke: var(--_ex-chart-rise); stroke-width: 1; }

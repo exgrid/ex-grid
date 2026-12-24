@@ -365,8 +365,10 @@ public static class ChartReadings
         if (s.Kind == SeriesKind.Amount)
         {
             if (!points.Any(q => q.X == x)) return Make(null, "no amount here", null);
-            if (points.First(q => q.X == x).Y is not { } amount) return Make(null, "missing", null);
-            return Make(s.Write(amount), Join(ShareOf(amount), Forecasts.At(s, x)?.Meaning), piece.Bars.Where(b => b.From <= x && x <= b.To).Select(b => (double?)b.EndY).FirstOrDefault());
+            var own = points.First(q => q.X == x).Y;
+            var against = Targets.Against(s, x, own);
+            if (own is not { } amount) return Make(null, Join("missing", against), null);
+            return Make(s.Write(amount), Join(Join(ShareOf(amount), against), Forecasts.At(s, x)?.Meaning), piece.Bars.Where(b => b.From <= x && x <= b.To).Select(b => (double?)b.EndY).FirstOrDefault());
         }
         if (s.Kind == SeriesKind.Change)
         {

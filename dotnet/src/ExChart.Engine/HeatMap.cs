@@ -114,6 +114,8 @@ internal static class HeatMaps
             return "is interpolated or has segments: a cell of a heat map holds a value and not a curve between two.";
         if (s.Interval is not null)
             return "has an interval, which a colour cannot show.";
+        if (s.Target is { } target)
+            return $"is read against a target, {target.Name}, and a colour has no height to read one against.";
         if (s.Forecasts.Count > 0)
             return "has a Forecast Part, which a heat map does not tell apart from a value.";
         return s.Thinned.Count == 0 ? null : "was thinned by its Chart Source, which left out rows a heat map draws a cell for.";

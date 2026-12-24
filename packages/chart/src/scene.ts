@@ -39,6 +39,7 @@ import { drawSeries, marker, seriesDrawing, type Bounds, type DrawnMarker, type 
 import { heldEnds, reachOfSpan, spanNotes, spansOf, type DrawnSpan } from './spans';
 import { isStackedLevel, standingAt, standingLevels, type StandingLevel, type StandingStack } from './stacked-areas';
 import { alone, thin, thinnedLine, thinnedThrough } from './thinning';
+import { measureShare, targetNotes } from './targets';
 import { digitsOfStep, digitsOfTick, sharedCode, writeTick, writeWithin } from './tick-writing';
 import { cut, decades, fitLabels, horizontalTicks, logSteps, nameTicks, nice, tenor, type AxisStyle, type AxisTicks, type Sessions } from './ticks';
 import { axisWrites, standsAt, toNumber, writePoint, writePosition, writeValue } from './values';
@@ -246,6 +247,18 @@ export interface PlacedSpan {
     readonly paired: boolean;
 }
 
+/** The line across an Amount's bar at its target, in pixels (ADR-0909). */
+export interface PlacedTarget {
+    /** Its centre across, its bar's. */
+    readonly x: number;
+    /** Half its length, more than half its bar's width. */
+    readonly halfWidth: number;
+    /** The target's height. */
+    readonly y: number;
+    /** The position it stands at. */
+    readonly position: number;
+}
+
 /** The line that joins the end of a Change's bar to the start of the next, in pixels (ADR-0751). */
 export interface PlacedJoin {
     /** Where it leaves the one, across. */
@@ -350,6 +363,8 @@ export interface SeriesPiece {
     readonly edges: readonly DrawnEdge[];
     /** An Amount's bars in pixels, drawn under every line and mark of the panel (ADR-0750). */
     readonly bars: readonly PlacedBar[];
+    /** The lines across them at what they are read against (ADR-0909). */
+    readonly targets: readonly PlacedTarget[];
     /** A Distribution's boxes in pixels, drawn where bars are (ADR-0907). */
     readonly boxes: readonly PlacedBox[];
     /** A Span series' Spans in pixels, drawn where bars are (ADR-0908). */
@@ -893,7 +908,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         const laid = barLayouts.get(name);
         const totals: PlacedTotal[] = [];
         if (laid !== undefined) {
-            notes.push(...[...stackNotes(members, stacks, laid, from, to), ...boxNotes(members, laid, from, to), ...members.filter(s => s.kind === 'change').flatMap(s => changeNotes(s, axis, axisFor(s, left, right), from, to))]
+            notes.push(...[...stackNotes(members, stacks, laid, from, to), ...targetNotes(members, from, to, placeFits(laid), laid.down), ...boxNotes(members, laid, from, to), ...members.filter(s => s.kind === 'change').flatMap(s => changeNotes(s, axis, axisFor(s, left, right), from, to))]
                 .map(note => `${where}${note}`));
             totals.push(...totalsOf(stacks, laid, left, right, map, plot, from, to));
         }
@@ -906,7 +921,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         const pieces = members.map(s => (s.kind === 'distribution' && laid !== undefined ? boxPiece(s, lookOf(s), drawingOf(s), axisFor(s, left, right), map, plot, from, to, laid)
             : s.kind === 'span' && laid !== undefined ? spanPiece(s, lookOf(s), drawingOf(s), axisFor(s, left, right), map, plot, from, to, laid)
             : isBars(s) && laid !== undefined ? barPiece(s, lookOf(s), drawingOf(s), axisFor(s, left, right), map, plot, from, to, laid,
-            s.kind === 'amount' && laid.width < narrowestOutlined ? 0 : forecastStyleOf(s))
+            s.kind === 'amount' && widthOfBars(s, laid) < narrowestOutlined ? 0 : forecastStyleOf(s))
             : isStackedLevel(s) && s.stack !== undefined ? areaPiece(s, lookOf(s), marked(s, visible), defined(standing.get(s.stack), `the stack '${s.stack}'`),
                 axisFor(s, left, right), map, plot, from, to, m.devicePixelRatio, devicePixels, forecastStyleOf(s))
             : piece(s, lookOf(s), marked(s, visible), drawingOf(s),
@@ -1015,9 +1030,9 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
                 covered.box(x, edge - 1, x + width, edge + 1);
             }
         }
-        // Where a Stack's total stands among its parts, the line across it with its halo.
+        // Where a Stack's total stands among its parts, and a bar's target, the line across it with its halo.
         const across = boxOn(covered, axis.down);
-        for (const t of totals) {
+        for (const t of [...totals, ...drawn.flatMap(p => p.targets)]) {
             across(t.x - t.halfWidth, t.y - 2.5, t.x + t.halfWidth, t.y + 2.5);
         }
         // A point whose series draws no marker is kept clear as one that has it.
@@ -1917,6 +1932,8 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
                 // A walk that may leave zero is not held to it by its totals (ADR-0751).
                 ...d.boxes.filter(b => inRange(b.x)).flatMap(reachOf),
                 ...d.spans.filter(b => inRange(b.x)).flatMap(heldEnds),
+                // And so is what a bar is read against (ADR-0909).
+                ...(s.target === undefined ? [] : s.target.values.flatMap(t => (t.value === null || !inRange(t.x) ? [] : [toNumber(t.value)]))),
                 ...d.bars.filter(b => inRange(b.x)).flatMap(b => (b.role === 'total' && !s.reachesZero ? [b.end] : [b.base, b.end])),
                 ...[...d.whiskers, ...d.bands.flat()].filter(w => inRange(w.x)).flatMap(w => [w.lower, w.upper]),
             ];
@@ -2313,6 +2330,7 @@ interface PieceParts {
     readonly colourDiverging?: boolean;
     readonly edges?: readonly DrawnEdge[];
     readonly bars?: readonly PlacedBar[];
+    readonly targets?: readonly PlacedTarget[];
     readonly boxes?: readonly PlacedBox[];
     readonly spans?: readonly PlacedSpan[];
     readonly joins?: readonly PlacedJoin[];
@@ -2322,14 +2340,14 @@ interface PieceParts {
 function pieceOf(s: ChartSeries, look: SeriesLook, name: string, interpolated: boolean, parts: PieceParts): SeriesPiece {
     const {
         lines = [], forecastLines = [], forecastLineStyle: forecastStyle = 0, markers = [], extrapolated = [], thinned = [], candles = [], period = 'row', volumes = [], whiskers = [], bands = [],
-        intervalMeaning = null, colourDiverging = false, edges = [], bars = [], boxes = [], spans = [], joins = [], areas = [],
+        intervalMeaning = null, colourDiverging = false, edges = [], bars = [], targets = [], boxes = [], spans = [], joins = [], areas = [],
     } = parts;
     return Object.freeze({
         id: s.id, name, keys: s.effectiveKeys, look, kind: s.kind, interpolated,
         lines: Object.freeze(lines), forecastLines: Object.freeze(forecastLines), forecastLineStyle: forecastStyle,
         markers: Object.freeze(markers), extrapolated: Object.freeze(extrapolated), thinned: Object.freeze(thinned),
         candles: Object.freeze(candles), period, volumes: Object.freeze(volumes), whiskers: Object.freeze(whiskers), bands: Object.freeze(bands),
-        intervalMeaning, colourDiverging, edges: Object.freeze(edges), bars: Object.freeze(bars), boxes: Object.freeze(boxes), spans: Object.freeze(spans), joins: Object.freeze(joins),
+        intervalMeaning, colourDiverging, edges: Object.freeze(edges), bars: Object.freeze(bars), targets: Object.freeze(targets), boxes: Object.freeze(boxes), spans: Object.freeze(spans), joins: Object.freeze(joins),
         stacked: isStackedLevel(s), areas: Object.freeze(areas),
     });
 }
@@ -2649,12 +2667,18 @@ function barPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis
     const bars = drawing.bars.filter(b => b.x >= from && b.x <= to && Number.isFinite(map(b.x)));
     if (laid.fits) {
         const offset = laid.offset(s.id);
+        const width = widthOfBars(s, laid);
+        const against = s.target === undefined || width === laid.width ? [] : s.target.values;
         return pieceOf(s, look, s.name, false, {
             forecastLineStyle: forecastStyle,
+            targets: against.flatMap(({ x, value }) => {
+                const at = value === null || x < from || x > to || !Number.isFinite(map(x)) ? undefined : toNumber(value);
+                return at === undefined || !onAxis(axis, at) ? [] : [Object.freeze({ x: map(x) + offset, halfWidth: boxHalfWidth(laid), y: y(at), position: x })];
+            }),
             bars: bars.filter(shown).map(b => {
                 const baseY = y(b.base);
                 return Object.freeze({
-                    x: map(b.x) + offset, halfWidth: laid.width / 2, baseY,
+                    x: map(b.x) + offset, halfWidth: width / 2, baseY,
                     endY: s.stack === undefined ? seen(baseY, y(b.end), b.end < b.base) : y(b.end), point: b.point, rows: 1, from: b.x, to: b.x,
                     role: b.role, forecast: forecastAt(s, b.x) !== undefined,
                 });
@@ -2710,7 +2734,7 @@ const widestApart = 4;
 
 // A Distribution's boxes in their places (ADR-0907); none where they would be too narrow to read, since no two can be made one.
 function boxPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis: VerticalAxis, map: Map1, plot: Box, from: number, to: number, laid: BarLayout): SeriesPiece {
-    if (!boxesFit(laid)) {
+    if (!placeFits(laid)) {
         return pieceOf(s, look, s.name, false, {});
     }
     const y = (v: number): number => yOf(axis, Math.min(Math.max(v, axis.min), axis.max), plot);
@@ -2741,7 +2765,7 @@ function boxPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis
 
 // A Span series' Spans in their places (ADR-0908); none where they would be too narrow to read, as boxes are.
 function spanPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis: VerticalAxis, map: Map1, plot: Box, from: number, to: number, laid: BarLayout): SeriesPiece {
-    if (!boxesFit(laid)) {
+    if (!placeFits(laid)) {
         return pieceOf(s, look, s.name, false, {});
     }
     const y = (v: number): number => yOf(axis, Math.min(Math.max(v, axis.min), axis.max), plot);
@@ -2763,7 +2787,14 @@ function spanPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axi
 function barAt(of: SeriesPiece | undefined, at: number, lineHeight: number): Pick<PlacedBar, 'x' | 'halfWidth' | 'baseY' | 'endY'> | undefined {
     const own = of === undefined ? undefined : standingIn(of).find(b => b.position === at);
     if (of === undefined || own === undefined) {
-        return of?.bars.find(b => b.from <= at && at <= b.to);
+        const bar = of?.bars.find(b => b.from <= at && at <= b.to);
+        const line = of?.targets.find(t => t.position === at);
+        if (bar === undefined || line === undefined) {
+            return bar;
+        }
+        // With the line it is read against (ADR-0909), which its frame would else run along or cut.
+        const heights = [bar.baseY, bar.endY, line.y];
+        return { x: bar.x, halfWidth: line.halfWidth, baseY: greatest(heights), endY: least(heights) };
     }
     const r = of.kind === 'distribution' ? beyondRadius(lineHeight) : of.spans.some(b => b.paired) ? endRadius(lineHeight) : 0;
     return { x: own.x, halfWidth: own.halfWidth, baseY: own.foot + r, endY: own.top - r };
@@ -2799,13 +2830,17 @@ export function standingIn({ boxes, spans }: SeriesPiece): readonly StandingPiec
     ];
 }
 
-const boxesFit = (laid: BarLayout): boolean => laid.fits && laid.width >= narrowestBox;
+// Whether what is drawn in a bar's place beside the bar itself can be told from it: a box, a Span, a target's line.
+const placeFits = (laid: BarLayout): boolean => laid.fits && laid.width >= narrowestBox;
+
+// How wide the bars of a series are: all of their places, but for those a target's line runs across (ADR-0909).
+const widthOfBars = (s: ChartSeries, laid: BarLayout): number => (s.target === undefined || !placeFits(laid) ? laid.width : laid.width * measureShare);
 
 const boxHalfWidth = (laid: BarLayout): number => (laid.width - Math.min(widestApart, laid.width / 5)) / 2;
 
 // What a panel's Distributions and Spans say of themselves, or where those are too narrow to be drawn that they are (ADR-0907, ADR-0908).
 function boxNotes(members: readonly ChartSeries[], laid: BarLayout, from: number, to: number): string[] {
-    if (boxesFit(laid)) {
+    if (placeFits(laid)) {
         return [...distributionNotes(members, from, to), ...spanNotes(members, from, to)];
     }
     const held = (of: (s: ChartSeries) => readonly { readonly x: number }[]): number => members.reduce((sum, s) => sum + of(s).filter(b => b.x >= from && b.x <= to).length, 0);

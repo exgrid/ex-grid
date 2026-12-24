@@ -370,6 +370,22 @@
       }
     },
     {
+      "name": "ADR-0909: a bar's target read from an input the Board does not declare is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"exposure\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"usd\", \"type\": \"decimal\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"use\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"e\", \"name\": \"Exposure\", \"kind\": \"amount\", \"data\": \"exposure\", \"x\": \"desk\", \"y\": \"usd\", \"target\": {\"name\": \"Limit\", \"data\": \"caps\", \"column\": \"limit\"}}]}}], \"layout\": [{\"views\": [\"use\"]}]}",
+      "refused": {
+        "path": "views[0].chart.series[0].target.data",
+        "message": "The chart reads input 'caps', which the Board does not declare."
+      }
+    },
+    {
+      "name": "ADR-0909: a bar's target read from a column the input does not declare is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"exposure\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"usd\", \"type\": \"decimal\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"use\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"e\", \"name\": \"Exposure\", \"kind\": \"amount\", \"data\": \"exposure\", \"x\": \"desk\", \"y\": \"usd\", \"target\": {\"name\": \"Limit\", \"data\": \"limits\", \"column\": \"cap\"}}]}}], \"layout\": [{\"views\": [\"use\"]}]}",
+      "refused": {
+        "path": "views[0].chart.series[0].target.column",
+        "message": "series[0].target.column: \"limits\" has no column \"cap\"; its columns are desk, limit."
+      }
+    },
+    {
       "name": "ADR-0814: where a chart's line stands is read before any row is",
       "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}], \"referenceLines\": [{\"name\": \"Limit\", \"axis\": \"right\", \"at\": {\"data\": \"limits\", \"column\": \"limit\", \"where\": {\"column\": \"desk\", \"equals\": \"Rates\"}}}]}}], \"layout\": [{\"views\": [\"curve\"]}]}",
       "refused": {
