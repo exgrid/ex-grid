@@ -47,7 +47,7 @@ internal static class ConditionalFormatFile
         {
             CellRange[] ranges = [.. rule.Reference.Split(' ').Select(RangeOf)];
             if (Condition(rule, ranges) is not { } condition) return null;
-            return condition is ColourScaleCondition ? new ConditionalFormat(ranges, condition)
+            return condition is ColourScaleCondition or DataBarCondition or IconSetCondition ? new ConditionalFormat(ranges, condition)
                 : new ConditionalFormat(ranges, condition, Look(rule.Format), rule.StopIfTrue);
         }
 
@@ -70,6 +70,10 @@ internal static class ConditionalFormatFile
                 case XlsxConditionalFormatType.ColorScale:
                     var points = rule.ColorScale.Select(Point).ToList();
                     return points.Contains(null) ? null : new ColourScaleCondition([.. points.OfType<ColourScalePoint>()]);
+                case XlsxConditionalFormatType.DataBar:
+                    return rule.DataBar is { } bar ? DataBar(bar) : Without<FormatCondition>("dataBar");
+                case XlsxConditionalFormatType.IconSet:
+                    return rule.IconSet is { } set ? IconSet(set) : Without<FormatCondition>("iconSet");
                 case XlsxConditionalFormatType.ContainsText: return Text(ConditionTextOperator.Contains, rule, ranges);
                 case XlsxConditionalFormatType.NotContainsText: return Text(ConditionTextOperator.NotContains, rule, ranges);
                 case XlsxConditionalFormatType.BeginsWith: return Text(ConditionTextOperator.BeginsWith, rule, ranges);
@@ -102,19 +106,74 @@ internal static class ConditionalFormatFile
         private ColourScalePoint? Point(XlsxColorScalePoint point)
         {
             if (Colour(point.Color) is not { } colour) return Without<ColourScalePoint>("rule");
-            double? number = double.TryParse(point.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) ? value : null;
-            switch (point.Type)
+            return point.Type switch
             {
-                case XlsxColorScalePointType.Min: return ColourScalePoint.Min(colour);
-                case XlsxColorScalePointType.Max: return ColourScalePoint.Max(colour);
-                case XlsxColorScalePointType.Percent when number is >= 0 and <= 100: return ColourScalePoint.Percent(value, colour);
-                case XlsxColorScalePointType.Percentile when number is >= 0 and <= 100: return ColourScalePoint.Percentile(value, colour);
-                case XlsxColorScalePointType.Percent or XlsxColorScalePointType.Percentile: return Without<ColourScalePoint>("rule");
-                default:
-                    // A number Excel was given as a Reference is written as one of type num.
-                    if (number is not null) return ColourScalePoint.Number(value, colour);
-                    return Formula(point.Value!) is { } formula ? ColourScalePoint.AtFormula(formula, colour) : Without<ColourScalePoint>("formula");
+                XlsxColorScalePointType.Min => ColourScalePoint.Min(colour),
+                XlsxColorScalePointType.Max => ColourScalePoint.Max(colour),
+                XlsxColorScalePointType.Percent => Place(XlsxConditionalValueType.Percent, point.Value, "rule") is { } percent ? ColourScalePoint.Percent(percent.Value, colour) : null,
+                XlsxColorScalePointType.Percentile => Place(XlsxConditionalValueType.Percentile, point.Value, "rule") is { } percentile
+                    ? ColourScalePoint.Percentile(percentile.Value, colour) : null,
+                _ => Place(XlsxConditionalValueType.Num, point.Value, "rule") is not { } place ? null
+                    : place.Formula is { } formula ? ColourScalePoint.AtFormula(formula, colour) : ColourScalePoint.Number(place.Value, colour),
+            };
+        }
+
+        /// <summary>A place among the numbers a file writes with a number or a Formula, or null, said, for one that is neither.</summary>
+        private ScalePlace? Place(XlsxConditionalValueType type, string? written, string detail)
+        {
+            if (written is null) return Without<ScalePlace>(detail);
+            double? number = double.TryParse(written, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) ? value : null;
+            if (type is XlsxConditionalValueType.Percent or XlsxConditionalValueType.Percentile)
+            {
+                return number is not (>= 0 and <= 100) ? Without<ScalePlace>(detail)
+                    : type == XlsxConditionalValueType.Percent ? ScalePlace.Percent(value) : ScalePlace.Percentile(value);
             }
+            // A number Excel was given as a Reference is written as one of type num.
+            if (number is not null) return ScalePlace.Number(value);
+            return Formula(written) is { } formula ? ScalePlace.AtFormula(formula) : Without<ScalePlace>("formula");
+        }
+
+        private DataBarCondition? DataBar(XlsxDataBar bar)
+        {
+            ScalePlace? End(XlsxConditionalValue end) => end.Type switch
+            {
+                XlsxConditionalValueType.AutoMin or XlsxConditionalValueType.AutoMax => ScalePlace.Auto,
+                XlsxConditionalValueType.Min => ScalePlace.Min,
+                XlsxConditionalValueType.Max => ScalePlace.Max,
+                _ => Place(end.Type, end.Value, "dataBar"),
+            };
+            var (colour, border, negative, negativeBorder, axis) =
+                (Colour(bar.Color), Colour(bar.BorderColor), Colour(bar.NegativeColor), Colour(bar.NegativeBorderColor), Colour(bar.AxisColor));
+            // A colour the file names and that is none would show another bar than Excel's.
+            if (colour is not { } own || (bar.BorderColor is not null && border is null) || (bar.NegativeColor is not null && negative is null)
+                || (bar.NegativeBorderColor is not null && negativeBorder is null) || (bar.AxisColor is not null && axis is null))
+            {
+                return Without<DataBarCondition>("dataBar");
+            }
+            if (End(bar.Min) is not { } min || End(bar.Max) is not { } max) return null;
+            var read = new DataBarCondition(own)
+            {
+                Min = min, Max = max, Gradient = bar.Gradient, BorderColour = border, NegativeColour = negative, NegativeBorderColour = negativeBorder,
+                Axis = Enum.Parse<DataBarAxis>(bar.AxisPosition.ToString()), Direction = Enum.Parse<DataBarDirection>(bar.Direction.ToString()),
+                ShowsValue = bar.ShowValue, MinLength = bar.MinLength, MaxLength = bar.MaxLength,
+            };
+            return axis is { } named ? read with { AxisColour = named } : read;
+        }
+
+        private IconSetCondition? IconSet(XlsxIconSet set)
+        {
+            var steps = new List<IconStep>();
+            // Where the first icon begins Excel writes, and does not read.
+            foreach (var value in set.Values.Skip(1))
+            {
+                if (Place(value.Type, value.Value, "iconSet") is not { } place) return null;
+                steps.Add(new IconStep(place, value.GreaterOrEqual));
+            }
+            return new IconSetCondition(IconSetFromFile(set.Set))
+            {
+                Steps = steps, Reversed = set.Reverse, ShowsValue = set.ShowValue,
+                Icons = set.Icons is { } icons ? [.. icons.Select(icon => icon is { } known ? new SetIcon(IconSetFromFile(known.Set), known.Index) : (SetIcon?)null)] : null,
+            };
         }
 
         /// <summary>A Formula as the engine writes it, or null for one ExSheet cannot read, or that names what it does not have.</summary>
@@ -255,6 +314,10 @@ internal static class ConditionalFormatFile
                 return file with { Type = XlsxConditionalFormatType.Expression, Formulas = [stored(formula.Formula)] };
             case ColourScaleCondition scale:
                 return file with { Type = XlsxConditionalFormatType.ColorScale, ColorScale = [.. scale.Points.Select(point => PointToFile(point, stored))] };
+            case DataBarCondition bar:
+                return file with { Type = XlsxConditionalFormatType.DataBar, DataBar = DataBarToFile(bar, stored) };
+            case IconSetCondition icons:
+                return file with { Type = XlsxConditionalFormatType.IconSet, IconSet = IconSetToFile(icons, stored) };
             default:
                 throw new InvalidOperationException($"Internal: {rule.Condition} is no condition a file is written with.");
         }
@@ -262,17 +325,43 @@ internal static class ConditionalFormatFile
 
     private static XlsxColorScalePoint PointToFile(ColourScalePoint point, Func<string, string> stored)
     {
-        var (type, value) = point.At switch
-        {
-            ColourScalePosition.Min => (XlsxColorScalePointType.Min, null),
-            ColourScalePosition.Max => (XlsxColorScalePointType.Max, null),
-            ColourScalePosition.Number => (XlsxColorScalePointType.Num, point.Value.ToString("R", CultureInfo.InvariantCulture)),
-            ColourScalePosition.Percent => (XlsxColorScalePointType.Percent, point.Value.ToString("R", CultureInfo.InvariantCulture)),
-            ColourScalePosition.Percentile => (XlsxColorScalePointType.Percentile, point.Value.ToString("R", CultureInfo.InvariantCulture)),
-            _ => (XlsxColorScalePointType.Formula, stored(point.Formula!)),
-        };
-        return new XlsxColorScalePoint(type, ColourToFile(point.Colour), value);
+        var place = PlaceToFile(point.At, point.Value, point.Formula, stored);
+        return new XlsxColorScalePoint(Enum.Parse<XlsxColorScalePointType>(place.Type.ToString()), ColourToFile(point.Colour), place.Value);
     }
+
+    private static XlsxConditionalValue PlaceToFile(ScalePosition at, double value, string? formula, Func<string, string> stored) => at switch
+    {
+        ScalePosition.Min => new(XlsxConditionalValueType.Min),
+        ScalePosition.Max => new(XlsxConditionalValueType.Max),
+        ScalePosition.Number => new(XlsxConditionalValueType.Num, value.ToString("R", CultureInfo.InvariantCulture)),
+        ScalePosition.Percent => new(XlsxConditionalValueType.Percent, value.ToString("R", CultureInfo.InvariantCulture)),
+        ScalePosition.Percentile => new(XlsxConditionalValueType.Percentile, value.ToString("R", CultureInfo.InvariantCulture)),
+        ScalePosition.Formula => new(XlsxConditionalValueType.Formula, stored(formula!)),
+        _ => throw new InvalidOperationException("Internal: only a Data Bar's end is automatic."),
+    };
+
+    private static XlsxConditionalValue PlaceToFile(ScalePlace place, Func<string, string> stored) => PlaceToFile(place.At, place.Value, place.Formula, stored);
+
+    private static XlsxDataBar DataBarToFile(DataBarCondition bar, Func<string, string> stored) => new(
+        bar.Min.At == ScalePosition.Auto ? new XlsxConditionalValue(XlsxConditionalValueType.AutoMin) : PlaceToFile(bar.Min, stored),
+        bar.Max.At == ScalePosition.Auto ? new XlsxConditionalValue(XlsxConditionalValueType.AutoMax) : PlaceToFile(bar.Max, stored),
+        ColourToFile(bar.Colour))
+    {
+        MinLength = bar.MinLength, MaxLength = bar.MaxLength, ShowValue = bar.ShowsValue, Gradient = bar.Gradient,
+        BorderColor = bar.BorderColour is { } border ? ColourToFile(border) : null,
+        NegativeColor = bar.NegativeColour is { } negative ? ColourToFile(negative) : null,
+        NegativeBorderColor = bar.NegativeBorderColour is { } outline ? ColourToFile(outline) : null,
+        AxisPosition = Enum.Parse<XlsxDataBarAxisPosition>(bar.Axis.ToString()), AxisColor = ColourToFile(bar.AxisColour),
+        Direction = Enum.Parse<XlsxDataBarDirection>(bar.Direction.ToString()),
+    };
+
+    // Excel writes the first icon as beginning at 0 percent.
+    private static XlsxIconSet IconSetToFile(IconSetCondition icons, Func<string, string> stored) => new(IconSetToFile(icons.Set),
+        [new XlsxConditionalValue(XlsxConditionalValueType.Percent, "0"), .. icons.Steps.Select(step => PlaceToFile(step.Place, stored) with { GreaterOrEqual = step.OrEqual })])
+    {
+        Reverse = icons.Reversed, ShowValue = icons.ShowsValue,
+        Icons = icons.Icons is { } own ? [.. own.Select(icon => icon is { } known ? new XlsxIcon(IconSetToFile(known.Set), known.Index) : (XlsxIcon?)null)] : null,
+    };
 
     private static XlsxColor ColourToFile(CellColour colour) => XlsxColor.FromArgb(0xFF000000 | (uint)colour.Rgb);
 
@@ -298,6 +387,10 @@ internal static class ConditionalFormatFile
     private static ConditionOperator Operator(XlsxConditionalOperator file) => Enum.Parse<ConditionOperator>(file.ToString());
 
     private static XlsxConditionalOperator OperatorToFile(ConditionOperator engine) => Enum.Parse<XlsxConditionalOperator>(engine.ToString());
+
+    private static IconSetName IconSetFromFile(XlsxIconSetType file) => Enum.Parse<IconSetName>(file.ToString());
+
+    private static XlsxIconSetType IconSetToFile(IconSetName engine) => Enum.Parse<XlsxIconSetType>(engine.ToString());
 
     private static ConditionPeriod Period(XlsxTimePeriod file) => Enum.Parse<ConditionPeriod>(file.ToString());
 

@@ -35,3 +35,6 @@ export const dynamicArrayExtension = '{bdbb8cdc-fa1e-496e-a857-3c3f30c029c3}';
 
 /** The worksheet extension that holds the conditional formats Excel 2007 does not read. */
 export const conditionalFormatsExtension = '{78C0D931-6437-407d-A8EE-F0AAD7539E65}';
+
+/** The extension of a rule of the worksheet's own that names its part of the worksheet's extension list. */
+export const conditionalFormatIdExtension = '{B025F937-C7B1-47D3-B67F-A62EFF666E3E}';

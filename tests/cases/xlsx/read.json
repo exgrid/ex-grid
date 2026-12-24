@@ -1984,7 +1984,7 @@
       "file": {
         "book": {
           "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
-          "tail": "<conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"dataBar\" priority=\"1\"><dataBar><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar></cfRule><cfRule type=\"dataBar\" priority=\"2\"/><cfRule type=\"iconSet\" priority=\"3\"><iconSet><cfvo type=\"percent\" val=\"0\"/><cfvo type=\"percent\" val=\"33\"/><cfvo type=\"percent\" val=\"67\"/></iconSet></cfRule><cfRule type=\"duplicateValues\" dxfId=\"9\" priority=\"4\"/><cfRule type=\"uniqueValues\" dxfId=\"4\" priority=\"5\"/><cfRule type=\"uniqueValues\" dxfId=\"3\" priority=\"6\"/></conditionalFormatting><conditionalFormatting sqref=\"B1\"><cfRule type=\"cellIs\" priority=\"7\" operator=\"between\"><formula>1</formula></cfRule><cfRule type=\"later\" priority=\"8\"/><cfRule type=\"duplicateValues\"/><cfRule type=\"duplicateValues\" priority=\"0\"/><cfRule type=\"top10\" priority=\"9\"/><cfRule type=\"colorScale\" priority=\"10\"><colorScale><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FFFFFFFF\"/></colorScale></cfRule></conditionalFormatting><conditionalFormatting><cfRule type=\"duplicateValues\" priority=\"11\"/></conditionalFormatting><conditionalFormatting sqref=\"A1:XFE1\"><cfRule type=\"duplicateValues\" priority=\"12\"/></conditionalFormatting><conditionalFormatting sqref=\"\"><cfRule type=\"duplicateValues\" priority=\"13\"/></conditionalFormatting>",
+          "tail": "<conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"dataBar\" priority=\"1\"><dataBar><cfvo type=\"max\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar></cfRule><cfRule type=\"dataBar\" priority=\"2\"/><cfRule type=\"iconSet\" priority=\"3\"><iconSet iconSet=\"4Arrows\"><cfvo type=\"percent\" val=\"0\"/><cfvo type=\"percent\" val=\"33\"/><cfvo type=\"percent\" val=\"67\"/></iconSet></cfRule><cfRule type=\"duplicateValues\" dxfId=\"9\" priority=\"4\"/><cfRule type=\"uniqueValues\" dxfId=\"4\" priority=\"5\"/><cfRule type=\"uniqueValues\" dxfId=\"3\" priority=\"6\"/></conditionalFormatting><conditionalFormatting sqref=\"B1\"><cfRule type=\"cellIs\" priority=\"7\" operator=\"between\"><formula>1</formula></cfRule><cfRule type=\"later\" priority=\"8\"/><cfRule type=\"duplicateValues\"/><cfRule type=\"duplicateValues\" priority=\"0\"/><cfRule type=\"top10\" priority=\"9\"/><cfRule type=\"colorScale\" priority=\"10\"><colorScale><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FFFFFFFF\"/></colorScale></cfRule></conditionalFormatting><conditionalFormatting><cfRule type=\"duplicateValues\" priority=\"11\"/></conditionalFormatting><conditionalFormatting sqref=\"A1:XFE1\"><cfRule type=\"duplicateValues\" priority=\"12\"/></conditionalFormatting><conditionalFormatting sqref=\"\"><cfRule type=\"duplicateValues\" priority=\"13\"/></conditionalFormatting>",
           "styles": "<styleSheet xmlns=\"{Main}\"><fonts count=\"1\"><font/></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills><borders count=\"1\"><border/></borders><cellXfs count=\"1\"><xf/></cellXfs><dxfs count=\"6\"><dxf><font><color rgb=\"FF9C0006\"/></font><fill><patternFill><bgColor rgb=\"FFFFC7CE\"/></patternFill></fill></dxf><dxf><font><b/><i val=\"0\"/><u/><strike val=\"1\"/><color theme=\"4\" tint=\"-0.25\"/></font><numFmt numFmtId=\"170\" formatCode=\"0.0&quot; kg&quot;\"/><border diagonalUp=\"1\"><left style=\"thin\"><color auto=\"1\"/></left><right/><top style=\"dashed\"><color indexed=\"10\"/></top><vertical/><horizontal/></border></dxf><dxf><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF00FF00\"/><bgColor rgb=\"FFFFEB9C\"/></patternFill></fill></dxf><dxf><fill><gradientFill degree=\"90\"><stop position=\"0\"><color rgb=\"FFFFFFFF\"/></stop></gradientFill></fill></dxf><dxf><font><color rgb=\"red\"/><b val=\"0\"/></font></dxf><dxf/></dxfs></styleSheet>"
         }
       },
@@ -2157,6 +2157,569 @@
                 }
               ],
               "notRead": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0772 §6: a data bar Excel 2010 wrote is the worksheet's own rule joined by its identifier to what the extension list adds: the ends, the lengths, the outline, the negative colours, the axis and the direction, and the colour stays the worksheet's",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"dataBar\" priority=\"2\"><dataBar><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar><extLst><ext uri=\"{B025F937-C7B1-47D3-B67F-A62EFF666E3E}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:id>{A6E1B0F2-0001-4B6C-9D1E-000000000001}</x14:id></ext></extLst></cfRule></conditionalFormatting><conditionalFormatting sqref=\"B1:B9\"><cfRule type=\"dataBar\" priority=\"1\"><dataBar minLength=\"5\" maxLength=\"50\" showValue=\"0\"><cfvo type=\"num\" val=\"0\"/><cfvo type=\"formula\" val=\"$D$1\"/><color theme=\"4\"/></dataBar><extLst><ext uri=\"{B025F937-C7B1-47D3-B67F-A62EFF666E3E}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:id>{A6E1B0F2-0001-4B6C-9D1E-000000000002}</x14:id></ext></extLst></cfRule></conditionalFormatting><extLst><ext uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" id=\"{A6E1B0F2-0001-4B6C-9D1E-000000000001}\"><x14:dataBar minLength=\"0\" maxLength=\"100\" border=\"1\" negativeBarBorderColorSameAsPositive=\"0\"><x14:cfvo type=\"autoMin\"/><x14:cfvo type=\"autoMax\"/><x14:borderColor rgb=\"FF638EC6\"/><x14:negativeFillColor rgb=\"FFFF0000\"/><x14:negativeBorderColor rgb=\"FFFF0000\"/><x14:axisColor rgb=\"FF000000\"/></x14:dataBar></x14:cfRule><xm:sqref>A1:A9</xm:sqref></x14:conditionalFormatting><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" id=\"{A6E1B0F2-0001-4B6C-9D1E-000000000002}\"><x14:dataBar minLength=\"5\" maxLength=\"50\" showValue=\"0\" gradient=\"0\" direction=\"rightToLeft\" negativeBarColorSameAsPositive=\"1\" axisPosition=\"none\"><x14:cfvo type=\"num\"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type=\"formula\"><xm:f>$D$1</xm:f></x14:cfvo></x14:dataBar></x14:cfRule><xm:sqref>B1:B9</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "extLst",
+                "children": [
+                  {
+                    "name": "ext",
+                    "attributes": {
+                      "uri": "{78C0D931-6437-407d-A8EE-F0AAD7539E65}"
+                    },
+                    "children": [
+                      {
+                        "name": "conditionalFormattings",
+                        "children": [
+                          {
+                            "name": "conditionalFormatting",
+                            "cut": true
+                          },
+                          {
+                            "name": "conditionalFormatting",
+                            "cut": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "conditionalFormats": {
+              "formats": [
+                {
+                  "reference": "A1:A9",
+                  "type": "dataBar",
+                  "priority": 2,
+                  "dataBar": {
+                    "min": {
+                      "type": "autoMin"
+                    },
+                    "max": {
+                      "type": "autoMax"
+                    },
+                    "color": {
+                      "kind": "rgb",
+                      "value": "FF638EC6"
+                    },
+                    "borderColor": {
+                      "kind": "rgb",
+                      "value": "FF638EC6"
+                    },
+                    "negativeColor": {
+                      "kind": "rgb",
+                      "value": "FFFF0000"
+                    },
+                    "negativeBorderColor": {
+                      "kind": "rgb",
+                      "value": "FFFF0000"
+                    },
+                    "axisColor": {
+                      "kind": "rgb",
+                      "value": "FF000000"
+                    }
+                  }
+                },
+                {
+                  "reference": "B1:B9",
+                  "type": "dataBar",
+                  "priority": 1,
+                  "dataBar": {
+                    "min": {
+                      "type": "num",
+                      "value": "0"
+                    },
+                    "max": {
+                      "type": "formula",
+                      "value": "$D$1"
+                    },
+                    "color": {
+                      "kind": "theme",
+                      "value": 4
+                    },
+                    "minLength": 5,
+                    "maxLength": 50,
+                    "showValue": false,
+                    "gradient": false,
+                    "axisPosition": "none",
+                    "direction": "rightToLeft"
+                  }
+                }
+              ],
+              "notRead": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0772 §6: a data bar Excel 2007 wrote alone is read as what it shows: no axis, no outline, a gradient, and lengths of 10 and 90 percent unless it gives others",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"dataBar\" priority=\"1\"><dataBar><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar></cfRule></conditionalFormatting><conditionalFormatting sqref=\"B1:B9\"><cfRule type=\"dataBar\" priority=\"2\"><dataBar minLength=\"0\" maxLength=\"100\" showValue=\"0\"><cfvo type=\"percent\" val=\"10\"/><cfvo type=\"percentile\" val=\"90\"/><color rgb=\"FF63C384\"/></dataBar></cfRule></conditionalFormatting>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "conditionalFormats": {
+              "formats": [
+                {
+                  "reference": "A1:A9",
+                  "type": "dataBar",
+                  "priority": 1,
+                  "dataBar": {
+                    "min": {
+                      "type": "min"
+                    },
+                    "max": {
+                      "type": "max"
+                    },
+                    "color": {
+                      "kind": "rgb",
+                      "value": "FF638EC6"
+                    },
+                    "minLength": 10,
+                    "maxLength": 90,
+                    "axisPosition": "none"
+                  }
+                },
+                {
+                  "reference": "B1:B9",
+                  "type": "dataBar",
+                  "priority": 2,
+                  "dataBar": {
+                    "min": {
+                      "type": "percent",
+                      "value": "10"
+                    },
+                    "max": {
+                      "type": "percentile",
+                      "value": "90"
+                    },
+                    "color": {
+                      "kind": "rgb",
+                      "value": "FF63C384"
+                    },
+                    "showValue": false,
+                    "axisPosition": "none"
+                  }
+                }
+              ],
+              "notRead": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0772 §6: a data bar whose rule is the extension list's holds its own colour; the attributes it leaves out are the schema's defaults, and an outline it does not draw is none",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<extLst><ext uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" priority=\"1\" id=\"{A6E1B0F2-0001-4B6C-9D1E-000000000001}\"><x14:dataBar><x14:cfvo type=\"min\"/><x14:cfvo type=\"num\"><xm:f>Limits!$A$1</xm:f></x14:cfvo><x14:fillColor rgb=\"FFFF555A\"/><x14:borderColor rgb=\"FF000000\"/><x14:axisColor rgb=\"FF808080\"/></x14:dataBar></x14:cfRule><xm:sqref>A1:A9 C1</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "extLst",
+                "children": [
+                  {
+                    "name": "ext",
+                    "attributes": {
+                      "uri": "{78C0D931-6437-407d-A8EE-F0AAD7539E65}"
+                    },
+                    "children": [
+                      {
+                        "name": "conditionalFormattings",
+                        "children": [
+                          {
+                            "name": "conditionalFormatting",
+                            "cut": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "conditionalFormats": {
+              "formats": [
+                {
+                  "reference": "A1:A9 C1",
+                  "type": "dataBar",
+                  "priority": 1,
+                  "isExtension": true,
+                  "dataBar": {
+                    "min": {
+                      "type": "min"
+                    },
+                    "max": {
+                      "type": "num",
+                      "value": "Limits!$A$1"
+                    },
+                    "color": {
+                      "kind": "rgb",
+                      "value": "FFFF555A"
+                    },
+                    "minLength": 10,
+                    "maxLength": 90,
+                    "axisColor": {
+                      "kind": "rgb",
+                      "value": "FF808080"
+                    }
+                  }
+                }
+              ],
+              "notRead": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0772 §6: a data bar whose part of the extension list, or whose colour, cannot be read is named once and left out, and a part that joins no rule is none",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"dataBar\" priority=\"1\"><dataBar><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar><extLst><ext uri=\"{B025F937-C7B1-47D3-B67F-A62EFF666E3E}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:id>{A6E1B0F2-0001-4B6C-9D1E-000000000001}</x14:id></ext></extLst></cfRule><cfRule type=\"dataBar\" priority=\"2\"><dataBar><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar><extLst><ext uri=\"{B025F937-C7B1-47D3-B67F-A62EFF666E3E}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:id>{A6E1B0F2-0001-4B6C-9D1E-000000000002}</x14:id></ext></extLst></cfRule><cfRule type=\"dataBar\" priority=\"3\"><dataBar><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"blue\"/></dataBar></cfRule><cfRule type=\"dataBar\" priority=\"4\"><dataBar minLength=\"60\" maxLength=\"50\"><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar></cfRule><cfRule type=\"duplicateValues\" priority=\"5\"/></conditionalFormatting><extLst><ext uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" id=\"{A6E1B0F2-0001-4B6C-9D1E-000000000001}\"><x14:dataBar axisPosition=\"left\"><x14:cfvo type=\"autoMin\"/><x14:cfvo type=\"autoMax\"/></x14:dataBar></x14:cfRule><x14:cfRule type=\"dataBar\" id=\"{A6E1B0F2-0001-4B6C-9D1E-000000000002}\"><x14:dataBar><x14:cfvo type=\"autoMin\"/><x14:cfvo type=\"autoMax\"/><x14:negativeFillColor rgb=\"red\"/></x14:dataBar></x14:cfRule><x14:cfRule type=\"dataBar\" id=\"{A6E1B0F2-0001-4B6C-9D1E-000000000003}\"><x14:dataBar><x14:cfvo type=\"autoMin\"/></x14:dataBar></x14:cfRule><xm:sqref>A1:A9</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "extLst",
+                "children": [
+                  {
+                    "name": "ext",
+                    "attributes": {
+                      "uri": "{78C0D931-6437-407d-A8EE-F0AAD7539E65}"
+                    },
+                    "children": [
+                      {
+                        "name": "conditionalFormattings",
+                        "children": [
+                          {
+                            "name": "conditionalFormatting",
+                            "cut": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "conditionalFormats": {
+              "formats": [
+                {
+                  "reference": "A1:A9",
+                  "type": "duplicateValues",
+                  "priority": 5
+                }
+              ],
+              "notRead": [
+                "dataBar"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0772 §6: an icon set is read with its steps, its order and whether its value is shown; one that names no set is of the first traffic lights, and one of Excel 2010's, or with icons of its own, is the extension list's",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"iconSet\" priority=\"1\"><iconSet><cfvo type=\"percent\" val=\"0\"/><cfvo type=\"percent\" val=\"33\"/><cfvo type=\"percent\" val=\"67\"/></iconSet></cfRule><cfRule type=\"iconSet\" priority=\"2\"><iconSet iconSet=\"4Rating\" showValue=\"0\" reverse=\"1\"><cfvo type=\"percent\" val=\"0\"/><cfvo type=\"num\" val=\"5\" gte=\"0\"/><cfvo type=\"percentile\" val=\"50\"/><cfvo type=\"formula\" val=\"$D$1\"/></iconSet></cfRule></conditionalFormatting><extLst><ext uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"iconSet\" priority=\"3\" id=\"{A6E1B0F2-0001-4B6C-9D1E-000000000001}\"><x14:iconSet iconSet=\"3Stars\"><x14:cfvo type=\"percent\"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type=\"percent\"><xm:f>33</xm:f></x14:cfvo><x14:cfvo type=\"percent\"><xm:f>67</xm:f></x14:cfvo></x14:iconSet></x14:cfRule><xm:sqref>B1:B9</xm:sqref></x14:conditionalFormatting><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"iconSet\" priority=\"4\" id=\"{A6E1B0F2-0001-4B6C-9D1E-000000000002}\"><x14:iconSet iconSet=\"3Arrows\" showValue=\"0\" reverse=\"1\" custom=\"1\"><x14:cfvo type=\"percent\"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type=\"num\"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type=\"num\" gte=\"0\"><xm:f>0</xm:f></x14:cfvo><x14:cfIcon iconSet=\"3Flags\" iconId=\"0\"/><x14:cfIcon iconSet=\"NoIcons\" iconId=\"0\"/><x14:cfIcon iconSet=\"5Boxes\" iconId=\"4\"/></x14:iconSet></x14:cfRule><xm:sqref>C1:C9</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "extLst",
+                "children": [
+                  {
+                    "name": "ext",
+                    "attributes": {
+                      "uri": "{78C0D931-6437-407d-A8EE-F0AAD7539E65}"
+                    },
+                    "children": [
+                      {
+                        "name": "conditionalFormattings",
+                        "children": [
+                          {
+                            "name": "conditionalFormatting",
+                            "cut": true
+                          },
+                          {
+                            "name": "conditionalFormatting",
+                            "cut": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "conditionalFormats": {
+              "formats": [
+                {
+                  "reference": "A1:A9",
+                  "type": "iconSet",
+                  "priority": 1,
+                  "iconSet": {
+                    "set": "3TrafficLights1",
+                    "values": [
+                      {
+                        "type": "percent",
+                        "value": "0"
+                      },
+                      {
+                        "type": "percent",
+                        "value": "33"
+                      },
+                      {
+                        "type": "percent",
+                        "value": "67"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "iconSet",
+                  "priority": 2,
+                  "iconSet": {
+                    "set": "4Rating",
+                    "values": [
+                      {
+                        "type": "percent",
+                        "value": "0"
+                      },
+                      {
+                        "type": "num",
+                        "value": "5",
+                        "greaterOrEqual": false
+                      },
+                      {
+                        "type": "percentile",
+                        "value": "50"
+                      },
+                      {
+                        "type": "formula",
+                        "value": "$D$1"
+                      }
+                    ],
+                    "reverse": true,
+                    "showValue": false
+                  }
+                },
+                {
+                  "reference": "B1:B9",
+                  "type": "iconSet",
+                  "priority": 3,
+                  "isExtension": true,
+                  "iconSet": {
+                    "set": "3Stars",
+                    "values": [
+                      {
+                        "type": "percent",
+                        "value": "0"
+                      },
+                      {
+                        "type": "percent",
+                        "value": "33"
+                      },
+                      {
+                        "type": "percent",
+                        "value": "67"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "reference": "C1:C9",
+                  "type": "iconSet",
+                  "priority": 4,
+                  "isExtension": true,
+                  "iconSet": {
+                    "set": "3Arrows",
+                    "values": [
+                      {
+                        "type": "percent",
+                        "value": "0"
+                      },
+                      {
+                        "type": "num",
+                        "value": "0"
+                      },
+                      {
+                        "type": "num",
+                        "value": "0",
+                        "greaterOrEqual": false
+                      }
+                    ],
+                    "showValue": false,
+                    "icons": [
+                      {
+                        "set": "3Flags",
+                        "index": 0
+                      },
+                      null,
+                      {
+                        "set": "5Boxes",
+                        "index": 4
+                      }
+                    ]
+                  }
+                }
+              ],
+              "notRead": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0772 §6: an icon set the documents do not list, one with a step that stands nowhere, or with an icon its set does not have is named once and left out",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"iconSet\" priority=\"1\"><iconSet iconSet=\"3Hearts\"><cfvo type=\"percent\" val=\"0\"/><cfvo type=\"percent\" val=\"33\"/><cfvo type=\"percent\" val=\"67\"/></iconSet></cfRule><cfRule type=\"iconSet\" priority=\"2\"><iconSet iconSet=\"3Arrows\"><cfvo type=\"percent\" val=\"0\"/><cfvo type=\"min\"/><cfvo type=\"percent\" val=\"67\"/></iconSet></cfRule><cfRule type=\"iconSet\" priority=\"3\"><iconSet iconSet=\"3Arrows\"><cfvo type=\"percent\" val=\"0\"/><cfvo type=\"percent\"/><cfvo type=\"percent\" val=\"67\"/></iconSet></cfRule><cfRule type=\"iconSet\" priority=\"4\"></cfRule></conditionalFormatting><extLst><ext uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"iconSet\" priority=\"5\" id=\"{A6E1B0F2-0001-4B6C-9D1E-000000000001}\"><x14:iconSet iconSet=\"3Arrows\" custom=\"1\"><x14:cfvo type=\"percent\"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type=\"percent\"><xm:f>33</xm:f></x14:cfvo><x14:cfvo type=\"percent\"><xm:f>67</xm:f></x14:cfvo><x14:cfIcon iconSet=\"3Flags\" iconId=\"3\"/><x14:cfIcon iconSet=\"3Flags\" iconId=\"1\"/><x14:cfIcon iconSet=\"3Flags\" iconId=\"2\"/></x14:iconSet></x14:cfRule><xm:sqref>A1:A9</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "extLst",
+                "children": [
+                  {
+                    "name": "ext",
+                    "attributes": {
+                      "uri": "{78C0D931-6437-407d-A8EE-F0AAD7539E65}"
+                    },
+                    "children": [
+                      {
+                        "name": "conditionalFormattings",
+                        "children": [
+                          {
+                            "name": "conditionalFormatting",
+                            "cut": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "conditionalFormats": {
+              "formats": [],
+              "notRead": [
+                "iconSet"
+              ]
             }
           }
         ]

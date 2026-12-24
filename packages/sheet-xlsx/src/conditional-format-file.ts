@@ -4,12 +4,13 @@
 
 import {
     automaticColor, noBorderEdge, rgbColor,
-    type XlsxBorder, type XlsxBorderEdge, type XlsxColor, type XlsxColorScalePoint, type XlsxConditionalFormat, type XlsxConditionalFormatsRead,
-    type XlsxConditionalFormatType, type XlsxDifferentialFont, type XlsxDifferentialFormat,
+    type XlsxBorder, type XlsxBorderEdge, type XlsxColor, type XlsxColorScalePoint, type XlsxColorScalePointType, type XlsxConditionalFormat, type XlsxConditionalFormatsRead,
+    type XlsxConditionalFormatType, type XlsxConditionalValue, type XlsxDataBar, type XlsxDifferentialFont, type XlsxDifferentialFormat, type XlsxIconSet,
 } from '@ex-grid/data-xlsx';
 import {
-    BorderLine, CellAddress, CellColour, CellFill, CellRange, ConditionalFormat, ConditionalLook, Culture, Entry, FormulaSyntaxError, NumberFormat,
-    type ColourScalePoint, type ConditionTextOperator, type FormatCondition,
+    BorderLine, CellAddress, CellColour, CellFill, CellRange, ConditionalFormat, ConditionalLook, Culture, DataBar, Entry, FormulaSyntaxError, IconSet,
+    NumberFormat,
+    type ColourScalePoint, type ConditionTextOperator, type DataBarEnd, type FormatCondition, type IconStep, type ScalePlace,
 } from '@ex-grid/sheet-engine';
 import { parseDouble, roundTrip } from './invariant';
 import { defined, unreachable } from './must';
@@ -18,8 +19,8 @@ import { readStoredFormula } from './stored-formula';
 import { fileLineStyle, lineStyle } from './style-reading';
 
 /**
- * What of a worksheet's conditional formatting ExSheet does not carry (`NotCarried.detail`): a data bar (`dataBar`), an icon
- * set (`iconSet`), a rule about standard deviations (`stdDev`), one whose Formula ExSheet cannot read (`formula`), any other
+ * What of a worksheet's conditional formatting ExSheet does not carry (`NotCarried.detail`): a data bar (`dataBar`) or an icon
+ * set (`iconSet`) with an end, a step, a colour or a length that is none, a rule about standard deviations (`stdDev`), one whose Formula ExSheet cannot read (`formula`), any other
  * rule it has no place for (`rule`), and a part of a look (`look`), whose rule is carried without it.
  */
 export type ConditionalFormatNotCarried = 'dataBar' | 'iconSet' | 'stdDev' | 'formula' | 'rule' | 'look';
@@ -83,7 +84,7 @@ class Reading {
         const ranges = rule.reference.split(' ').map(rangeOf);
         const condition = this.#condition(rule, ranges);
         if (condition === undefined) return undefined;
-        if (condition.kind === 'colourScale') return ConditionalFormat.of(ranges, condition);
+        if (condition.kind === 'colourScale' || condition.kind === 'dataBar' || condition.kind === 'iconSet') return ConditionalFormat.of(ranges, condition);
         return ConditionalFormat.of(ranges, condition, { look: this.#look(rule.format), stopIfTrue: rule.stopIfTrue === true });
     }
 
@@ -118,6 +119,14 @@ class Reading {
                 const points = (rule.colorScale === undefined ? [] : rule.colorScale).map(point => this.#point(point));
                 const known = points.filter(point => point !== undefined);
                 return known.length < 2 || known.length !== points.length ? undefined : { kind: 'colourScale', points: known };
+            }
+            case 'dataBar': {
+                const bar = rule.dataBar === undefined ? this.note('dataBar') : this.#dataBar(rule.dataBar);
+                return bar === undefined ? undefined : { kind: 'dataBar', bar };
+            }
+            case 'iconSet': {
+                const icons = rule.iconSet === undefined ? this.note('iconSet') : this.#iconSet(rule.iconSet);
+                return icons === undefined ? undefined : { kind: 'iconSet', icons };
             }
             case 'containsText':
             case 'notContainsText':
@@ -154,26 +163,55 @@ class Reading {
     #point(point: XlsxColorScalePoint): ColourScalePoint | undefined {
         const colour = this.#colour(point.color);
         if (colour === undefined) return this.note('rule');
-        const value = point.value === undefined ? '' : point.value;
-        switch (point.type) {
-            case 'min':
-            case 'max':
-                return { at: point.type, colour };
-            case 'percent':
-            case 'percentile': {
-                const number = parseDouble(value);
-                return number !== undefined && number >= 0 && number <= 100 ? { at: point.type, value: number, colour } : this.note('rule');
-            }
-            case 'num':
-            case 'formula': {
-                // A number Excel was given as a Reference is written as one of type num.
-                const number = parseDouble(value);
-                if (number !== undefined && Number.isFinite(number)) return { at: 'number', value: number, colour };
-                const formula = this.#formula(value);
-                return formula === undefined ? this.note('formula') : { at: 'formula', formula, colour };
-            }
-            default: return unreachable(point.type);
+        if (point.type === 'min' || point.type === 'max') return { at: point.type, colour };
+        const place = this.#place(point.type, point.value, 'rule');
+        return place === undefined ? undefined : { ...place, colour };
+    }
+
+    /** A place among the numbers a file writes with a number or a Formula, or `undefined`, said, for one that is neither. */
+    #place(
+        type: 'num' | 'percent' | 'percentile' | 'formula', written: string | undefined, detail: ConditionalFormatNotCarried,
+    ): Exclude<ScalePlace, { readonly at: 'min' | 'max' }> | undefined {
+        if (written === undefined) return this.note(detail);
+        const number = parseDouble(written);
+        if (type === 'percent' || type === 'percentile') {
+            return number !== undefined && number >= 0 && number <= 100 ? { at: type, value: number } : this.note(detail);
         }
+        // A number Excel was given as a Reference is written as one of type num.
+        if (number !== undefined && Number.isFinite(number)) return { at: 'number', value: number };
+        const formula = this.#formula(written);
+        return formula === undefined ? this.note('formula') : { at: 'formula', formula };
+    }
+
+    #dataBar(bar: XlsxDataBar): DataBar | undefined {
+        const end = ({ type, value }: XlsxConditionalValue): DataBarEnd | undefined => {
+            if (type === 'autoMin' || type === 'autoMax') return { at: 'auto' };
+            return type === 'min' || type === 'max' ? { at: type } : this.#place(type, value, 'dataBar');
+        };
+        const colours = [bar.color, bar.borderColor, bar.negativeColor, bar.negativeBorderColor, bar.axisColor]
+            .map(color => ({ color, colour: color === undefined ? undefined : this.#colour(color) }));
+        // A colour the file names and that is none would show another bar than Excel's.
+        if (colours.some(({ color, colour }) => color !== undefined && colour === undefined)) return this.note('dataBar');
+        const [colour, borderColour, negativeColour, negativeBorderColour, axisColour] = colours.map(each => each.colour);
+        const min = end(bar.min);
+        const max = end(bar.max);
+        if (min === undefined || max === undefined) return undefined;
+        return new DataBar({
+            min, max, colour: defined(colour, 'the colour of a data bar'), gradient: bar.gradient, borderColour, negativeColour, negativeBorderColour,
+            axis: bar.axisPosition, axisColour, direction: bar.direction, showsValue: bar.showValue, minLength: bar.minLength, maxLength: bar.maxLength,
+        });
+    }
+
+    #iconSet({ set, values, reverse, showValue, icons }: XlsxIconSet): IconSet | undefined {
+        const steps: IconStep[] = [];
+        // Where the first icon begins Excel writes, and does not read.
+        for (const { type, value, greaterOrEqual } of values.slice(1)) {
+            if (type !== 'num' && type !== 'percent' && type !== 'percentile' && type !== 'formula') return this.note('iconSet');
+            const place = this.#place(type, value, 'iconSet');
+            if (place === undefined) return undefined;
+            steps.push({ ...place, orEqual: greaterOrEqual !== false });
+        }
+        return new IconSet({ set, steps, reversed: reverse, showsValue: showValue, icons: icons?.map(icon => (icon === null ? undefined : icon)) });
     }
 
     /** A Formula as the engine writes it, or `undefined` for one ExSheet cannot read, or that names what it does not have. */
@@ -316,23 +354,50 @@ function conditionToFile(rule: ConditionalFormat, stored: (formula: string) => s
         case 'average': return { type: 'aboveAverage', ...(condition.below ? { aboveAverage: false } : {}), ...(condition.orEqual ? { equalAverage: true } : {}) };
         case 'formula': return { type: 'expression', formulas: [stored(condition.formula)] };
         case 'colourScale': return { type: 'colorScale', colorScale: condition.points.map(point => pointToFile(point, stored)) };
+        case 'dataBar': return { type: 'dataBar', dataBar: dataBarToFile(condition.bar, stored) };
+        case 'iconSet': return { type: 'iconSet', iconSet: iconSetToFile(condition.icons, stored) };
         default: return unreachable(condition);
     }
 }
 
 function pointToFile(point: ColourScalePoint, stored: (formula: string) => string): XlsxColorScalePoint {
-    const color = colourToFile(point.colour);
-    switch (point.at) {
+    return { ...placeToFile(point, stored), color: colourToFile(point.colour) };
+}
+
+function placeToFile(place: ScalePlace, stored: (formula: string) => string): { readonly type: XlsxColorScalePointType; readonly value?: string } {
+    switch (place.at) {
         case 'min':
         case 'max':
-            return { type: point.at, color };
-        case 'number': return { type: 'num', value: roundTrip(point.value), color };
+            return { type: place.at };
+        case 'number': return { type: 'num', value: roundTrip(place.value) };
         case 'percent':
         case 'percentile':
-            return { type: point.at, value: roundTrip(point.value), color };
-        case 'formula': return { type: 'formula', value: stored(point.formula), color };
-        default: return unreachable(point);
+            return { type: place.at, value: roundTrip(place.value) };
+        case 'formula': return { type: 'formula', value: stored(place.formula) };
+        default: return unreachable(place);
     }
+}
+
+function dataBarToFile(bar: DataBar, stored: (formula: string) => string): XlsxDataBar {
+    return {
+        min: bar.min.at === 'auto' ? { type: 'autoMin' } : placeToFile(bar.min, stored),
+        max: bar.max.at === 'auto' ? { type: 'autoMax' } : placeToFile(bar.max, stored),
+        color: colourToFile(bar.colour), minLength: bar.minLength, maxLength: bar.maxLength, showValue: bar.showsValue, gradient: bar.gradient,
+        ...(bar.borderColour === undefined ? {} : { borderColor: colourToFile(bar.borderColour) }),
+        ...(bar.negativeColour === undefined ? {} : { negativeColor: colourToFile(bar.negativeColour) }),
+        ...(bar.negativeBorderColour === undefined ? {} : { negativeBorderColor: colourToFile(bar.negativeBorderColour) }),
+        axisPosition: bar.axis, axisColor: colourToFile(bar.axisColour), direction: bar.direction,
+    };
+}
+
+function iconSetToFile(icons: IconSet, stored: (formula: string) => string): XlsxIconSet {
+    return {
+        set: icons.set,
+        // Excel writes the first icon as beginning at 0 percent.
+        values: [{ type: 'percent', value: '0' }, ...icons.steps.map(step => ({ ...placeToFile(step, stored), ...(step.orEqual === false ? { greaterOrEqual: false } : {}) }))],
+        reverse: icons.reversed, showValue: icons.showsValue,
+        ...(icons.icons === undefined ? {} : { icons: icons.icons.map(icon => (icon === undefined ? null : icon)) }),
+    };
 }
 
 function colourToFile(colour: CellColour): XlsxColor {

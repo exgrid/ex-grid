@@ -5934,6 +5934,884 @@
           }
         ]
       }
+    },
+    {
+      "name": "ADR-0772 §6: a data bar is written twice, as Excel does, what 2007 reads in the worksheet and the rest in the extension list by its identifier; an icon set of Excel 2010's, or with icons of its own, stands in the extension list; and all are read back",
+      "steps": [
+        {
+          "addSheet": "Sales"
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1:A9",
+            "type": "dataBar",
+            "priority": 1,
+            "dataBar": {
+              "min": {
+                "type": "autoMin"
+              },
+              "max": {
+                "type": "autoMax"
+              },
+              "color": {
+                "kind": "rgb",
+                "value": "FF638EC6"
+              },
+              "borderColor": {
+                "kind": "rgb",
+                "value": "FF638EC6"
+              },
+              "negativeColor": {
+                "kind": "rgb",
+                "value": "FFFF0000"
+              },
+              "negativeBorderColor": {
+                "kind": "rgb",
+                "value": "FFFF0000"
+              },
+              "axisColor": {
+                "kind": "rgb",
+                "value": "FF000000"
+              }
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1:A9",
+            "type": "iconSet",
+            "priority": 2,
+            "iconSet": {
+              "set": "3TrafficLights1",
+              "values": [
+                {
+                  "type": "percent",
+                  "value": "0"
+                },
+                {
+                  "type": "percent",
+                  "value": "33"
+                },
+                {
+                  "type": "percent",
+                  "value": "67"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "B1:B9",
+            "type": "iconSet",
+            "priority": 3,
+            "iconSet": {
+              "set": "4Rating",
+              "values": [
+                {
+                  "type": "percent",
+                  "value": "0"
+                },
+                {
+                  "type": "num",
+                  "value": "5",
+                  "greaterOrEqual": false
+                },
+                {
+                  "type": "percentile",
+                  "value": "50"
+                },
+                {
+                  "type": "formula",
+                  "value": "$D$1"
+                }
+              ],
+              "reverse": true,
+              "showValue": false
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "B1:B9",
+            "type": "dataBar",
+            "priority": 4,
+            "dataBar": {
+              "min": {
+                "type": "num",
+                "value": "0"
+              },
+              "max": {
+                "type": "formula",
+                "value": "$D$1&\"<\""
+              },
+              "color": {
+                "kind": "rgb",
+                "value": "FF63C384"
+              },
+              "minLength": 5,
+              "maxLength": 50,
+              "showValue": false,
+              "gradient": false,
+              "axisPosition": "none",
+              "direction": "rightToLeft"
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "C1:C9",
+            "type": "dataBar",
+            "priority": 5,
+            "isExtension": true,
+            "dataBar": {
+              "min": {
+                "type": "min"
+              },
+              "max": {
+                "type": "num",
+                "value": "Limits!$A$1"
+              },
+              "color": {
+                "kind": "rgb",
+                "value": "FFFF555A"
+              },
+              "minLength": 10,
+              "maxLength": 90,
+              "axisPosition": "middle"
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "D1:D9",
+            "type": "iconSet",
+            "priority": 6,
+            "iconSet": {
+              "set": "3Stars",
+              "values": [
+                {
+                  "type": "percent",
+                  "value": "0"
+                },
+                {
+                  "type": "percent",
+                  "value": "33"
+                },
+                {
+                  "type": "percent",
+                  "value": "67"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "D1:D9",
+            "type": "iconSet",
+            "priority": 7,
+            "iconSet": {
+              "set": "3Arrows",
+              "values": [
+                {
+                  "type": "percent",
+                  "value": "0"
+                },
+                {
+                  "type": "percent",
+                  "value": "33"
+                },
+                {
+                  "type": "percent",
+                  "value": "67"
+                }
+              ],
+              "showValue": false,
+              "icons": [
+                {
+                  "set": "3Flags",
+                  "index": 0
+                },
+                null,
+                {
+                  "set": "5Boxes",
+                  "index": 4
+                }
+              ]
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "E1:E9",
+            "type": "dataBar",
+            "priority": 8,
+            "dataBar": {
+              "min": {
+                "type": "min"
+              },
+              "max": {
+                "type": "max"
+              },
+              "color": {
+                "kind": "rgb",
+                "value": "FF638EC6"
+              },
+              "minLength": 10,
+              "maxLength": 90,
+              "axisPosition": "none"
+            }
+          }
+        },
+        {
+          "complete": true
+        }
+      ],
+      "parts": true,
+      "read": [
+        "sheets"
+      ],
+      "expect": {
+        "create": null,
+        "outcomes": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData /><conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"dataBar\" priority=\"1\"><dataBar><cfvo type=\"min\" /><cfvo type=\"max\" /><color rgb=\"FF638EC6\" /></dataBar><extLst><ext uri=\"{B025F937-C7B1-47D3-B67F-A62EFF666E3E}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:id>{00000000-0000-4000-8000-000100000001}</x14:id></ext></extLst></cfRule></conditionalFormatting><conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"iconSet\" priority=\"2\"><iconSet><cfvo type=\"percent\" val=\"0\" /><cfvo type=\"percent\" val=\"33\" /><cfvo type=\"percent\" val=\"67\" /></iconSet></cfRule></conditionalFormatting><conditionalFormatting sqref=\"B1:B9\"><cfRule type=\"iconSet\" priority=\"3\"><iconSet iconSet=\"4Rating\" showValue=\"0\" reverse=\"1\"><cfvo type=\"percent\" val=\"0\" /><cfvo type=\"num\" val=\"5\" gte=\"0\" /><cfvo type=\"percentile\" val=\"50\" /><cfvo type=\"formula\" val=\"$D$1\" /></iconSet></cfRule></conditionalFormatting><conditionalFormatting sqref=\"B1:B9\"><cfRule type=\"dataBar\" priority=\"4\"><dataBar minLength=\"5\" maxLength=\"50\" showValue=\"0\"><cfvo type=\"num\" val=\"0\" /><cfvo type=\"formula\" val=\"$D$1&amp;&quot;&lt;&quot;\" /><color rgb=\"FF63C384\" /></dataBar><extLst><ext uri=\"{B025F937-C7B1-47D3-B67F-A62EFF666E3E}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:id>{00000000-0000-4000-8000-000100000002}</x14:id></ext></extLst></cfRule></conditionalFormatting><conditionalFormatting sqref=\"E1:E9\"><cfRule type=\"dataBar\" priority=\"8\"><dataBar><cfvo type=\"min\" /><cfvo type=\"max\" /><color rgb=\"FF638EC6\" /></dataBar><extLst><ext uri=\"{B025F937-C7B1-47D3-B67F-A62EFF666E3E}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:id>{00000000-0000-4000-8000-000100000006}</x14:id></ext></extLst></cfRule></conditionalFormatting><extLst><ext uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" id=\"{00000000-0000-4000-8000-000100000001}\"><x14:dataBar minLength=\"0\" maxLength=\"100\" border=\"1\" negativeBarBorderColorSameAsPositive=\"0\"><x14:cfvo type=\"autoMin\" /><x14:cfvo type=\"autoMax\" /><x14:borderColor rgb=\"FF638EC6\" /><x14:negativeFillColor rgb=\"FFFF0000\" /><x14:negativeBorderColor rgb=\"FFFF0000\" /><x14:axisColor rgb=\"FF000000\" /></x14:dataBar></x14:cfRule><xm:sqref>A1:A9</xm:sqref></x14:conditionalFormatting><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" id=\"{00000000-0000-4000-8000-000100000002}\"><x14:dataBar minLength=\"5\" maxLength=\"50\" showValue=\"0\" gradient=\"0\" direction=\"rightToLeft\" negativeBarColorSameAsPositive=\"1\" axisPosition=\"none\"><x14:cfvo type=\"num\"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type=\"formula\"><xm:f>$D$1&amp;\"&lt;\"</xm:f></x14:cfvo></x14:dataBar></x14:cfRule><xm:sqref>B1:B9</xm:sqref></x14:conditionalFormatting><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" priority=\"5\" id=\"{00000000-0000-4000-8000-000100000003}\"><x14:dataBar minLength=\"10\" maxLength=\"90\" negativeBarColorSameAsPositive=\"1\" axisPosition=\"middle\"><x14:cfvo type=\"min\" /><x14:cfvo type=\"num\"><xm:f>Limits!$A$1</xm:f></x14:cfvo><x14:fillColor rgb=\"FFFF555A\" /><x14:axisColor rgb=\"FF000000\" /></x14:dataBar></x14:cfRule><xm:sqref>C1:C9</xm:sqref></x14:conditionalFormatting><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"iconSet\" priority=\"6\" id=\"{00000000-0000-4000-8000-000100000004}\"><x14:iconSet iconSet=\"3Stars\"><x14:cfvo type=\"percent\"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type=\"percent\"><xm:f>33</xm:f></x14:cfvo><x14:cfvo type=\"percent\"><xm:f>67</xm:f></x14:cfvo></x14:iconSet></x14:cfRule><xm:sqref>D1:D9</xm:sqref></x14:conditionalFormatting><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"iconSet\" priority=\"7\" id=\"{00000000-0000-4000-8000-000100000005}\"><x14:iconSet iconSet=\"3Arrows\" showValue=\"0\" custom=\"1\"><x14:cfvo type=\"percent\"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type=\"percent\"><xm:f>33</xm:f></x14:cfvo><x14:cfvo type=\"percent\"><xm:f>67</xm:f></x14:cfvo><x14:cfIcon iconSet=\"3Flags\" iconId=\"0\" /><x14:cfIcon iconSet=\"NoIcons\" iconId=\"0\" /><x14:cfIcon iconSet=\"5Boxes\" iconId=\"4\" /></x14:iconSet></x14:cfRule><xm:sqref>D1:D9</xm:sqref></x14:conditionalFormatting><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" id=\"{00000000-0000-4000-8000-000100000006}\"><x14:dataBar minLength=\"10\" maxLength=\"90\" negativeBarColorSameAsPositive=\"1\" axisPosition=\"none\"><x14:cfvo type=\"min\" /><x14:cfvo type=\"max\" /></x14:dataBar></x14:cfRule><xm:sqref>E1:E9</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst></worksheet>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"1\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><bookViews><workbookView /></bookViews><sheets><sheet name=\"Sales\" sheetId=\"1\" r:id=\"rId1\" /></sheets><calcPr calcId=\"191029\" /></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\" /><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\" /></Relationships>"
+          ],
+          [
+            "_rels/.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\" /></Relationships>"
+          ],
+          [
+            "[Content_Types].xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\" /><Default Extension=\"xml\" ContentType=\"application/xml\" /><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\" /><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\" /></Types>"
+          ]
+        ],
+        "read": {
+          "sheets": [
+            {
+              "columns": [],
+              "rows": [],
+              "cells": [],
+              "otherElements": [
+                {
+                  "name": "sheetViews",
+                  "children": [
+                    {
+                      "name": "sheetView",
+                      "attributes": {
+                        "tabSelected": "1",
+                        "workbookViewId": "0"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "sheetFormatPr",
+                  "attributes": {
+                    "defaultRowHeight": "15"
+                  }
+                },
+                {
+                  "name": "extLst",
+                  "children": [
+                    {
+                      "name": "ext",
+                      "attributes": {
+                        "uri": "{78C0D931-6437-407d-A8EE-F0AAD7539E65}"
+                      },
+                      "children": [
+                        {
+                          "name": "conditionalFormattings",
+                          "children": [
+                            {
+                              "name": "conditionalFormatting",
+                              "cut": true
+                            },
+                            {
+                              "name": "conditionalFormatting",
+                              "cut": true
+                            },
+                            {
+                              "name": "conditionalFormatting",
+                              "cut": true
+                            },
+                            {
+                              "name": "conditionalFormatting",
+                              "cut": true
+                            },
+                            {
+                              "name": "conditionalFormatting",
+                              "cut": true
+                            },
+                            {
+                              "name": "conditionalFormatting",
+                              "cut": true
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "customRowHeights": false,
+              "hiddenRows": false,
+              "frozenPanes": false,
+              "conditionalFormats": {
+                "formats": [
+                  {
+                    "reference": "A1:A9",
+                    "type": "dataBar",
+                    "priority": 1,
+                    "dataBar": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF638EC6"
+                      },
+                      "min": {
+                        "type": "autoMin"
+                      },
+                      "max": {
+                        "type": "autoMax"
+                      },
+                      "borderColor": {
+                        "kind": "rgb",
+                        "value": "FF638EC6"
+                      },
+                      "negativeColor": {
+                        "kind": "rgb",
+                        "value": "FFFF0000"
+                      },
+                      "negativeBorderColor": {
+                        "kind": "rgb",
+                        "value": "FFFF0000"
+                      },
+                      "axisColor": {
+                        "kind": "rgb",
+                        "value": "FF000000"
+                      }
+                    }
+                  },
+                  {
+                    "reference": "A1:A9",
+                    "type": "iconSet",
+                    "priority": 2,
+                    "iconSet": {
+                      "set": "3TrafficLights1",
+                      "values": [
+                        {
+                          "type": "percent",
+                          "value": "0"
+                        },
+                        {
+                          "type": "percent",
+                          "value": "33"
+                        },
+                        {
+                          "type": "percent",
+                          "value": "67"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "reference": "B1:B9",
+                    "type": "iconSet",
+                    "priority": 3,
+                    "iconSet": {
+                      "set": "4Rating",
+                      "values": [
+                        {
+                          "type": "percent",
+                          "value": "0"
+                        },
+                        {
+                          "type": "num",
+                          "value": "5",
+                          "greaterOrEqual": false
+                        },
+                        {
+                          "type": "percentile",
+                          "value": "50"
+                        },
+                        {
+                          "type": "formula",
+                          "value": "$D$1"
+                        }
+                      ],
+                      "reverse": true,
+                      "showValue": false
+                    }
+                  },
+                  {
+                    "reference": "B1:B9",
+                    "type": "dataBar",
+                    "priority": 4,
+                    "dataBar": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF63C384"
+                      },
+                      "min": {
+                        "type": "num",
+                        "value": "0"
+                      },
+                      "max": {
+                        "type": "formula",
+                        "value": "$D$1&\"<\""
+                      },
+                      "minLength": 5,
+                      "maxLength": 50,
+                      "showValue": false,
+                      "gradient": false,
+                      "axisPosition": "none",
+                      "direction": "rightToLeft"
+                    }
+                  },
+                  {
+                    "reference": "E1:E9",
+                    "type": "dataBar",
+                    "priority": 8,
+                    "dataBar": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF638EC6"
+                      },
+                      "min": {
+                        "type": "min"
+                      },
+                      "max": {
+                        "type": "max"
+                      },
+                      "minLength": 10,
+                      "maxLength": 90,
+                      "axisPosition": "none"
+                    }
+                  },
+                  {
+                    "reference": "C1:C9",
+                    "type": "dataBar",
+                    "priority": 5,
+                    "isExtension": true,
+                    "dataBar": {
+                      "min": {
+                        "type": "min"
+                      },
+                      "max": {
+                        "type": "num",
+                        "value": "Limits!$A$1"
+                      },
+                      "minLength": 10,
+                      "maxLength": 90,
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FFFF555A"
+                      },
+                      "axisPosition": "middle",
+                      "axisColor": {
+                        "kind": "rgb",
+                        "value": "FF000000"
+                      }
+                    }
+                  },
+                  {
+                    "reference": "D1:D9",
+                    "type": "iconSet",
+                    "priority": 6,
+                    "isExtension": true,
+                    "iconSet": {
+                      "set": "3Stars",
+                      "values": [
+                        {
+                          "type": "percent",
+                          "value": "0"
+                        },
+                        {
+                          "type": "percent",
+                          "value": "33"
+                        },
+                        {
+                          "type": "percent",
+                          "value": "67"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "reference": "D1:D9",
+                    "type": "iconSet",
+                    "priority": 7,
+                    "isExtension": true,
+                    "iconSet": {
+                      "set": "3Arrows",
+                      "values": [
+                        {
+                          "type": "percent",
+                          "value": "0"
+                        },
+                        {
+                          "type": "percent",
+                          "value": "33"
+                        },
+                        {
+                          "type": "percent",
+                          "value": "67"
+                        }
+                      ],
+                      "showValue": false,
+                      "icons": [
+                        {
+                          "set": "3Flags",
+                          "index": 0
+                        },
+                        null,
+                        {
+                          "set": "5Boxes",
+                          "index": 4
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "notRead": []
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ADR-0772 §6: a data bar or an icon set without what it needs, or with text XML cannot carry, is refused, and the sheet is written on",
+      "steps": [
+        {
+          "addSheet": "Sales"
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "priority": 1,
+            "type": "dataBar"
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "priority": 1,
+            "type": "iconSet"
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "priority": 1,
+            "type": "dataBar",
+            "dataBar": {
+              "min": {
+                "type": "max"
+              },
+              "max": {
+                "type": "max"
+              },
+              "color": {
+                "kind": "rgb",
+                "value": "FF638EC6"
+              }
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "priority": 1,
+            "type": "dataBar",
+            "dataBar": {
+              "min": {
+                "type": "min"
+              },
+              "max": {
+                "type": "autoMin"
+              },
+              "color": {
+                "kind": "rgb",
+                "value": "FF638EC6"
+              }
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "priority": 1,
+            "type": "dataBar",
+            "dataBar": {
+              "min": {
+                "type": "num"
+              },
+              "max": {
+                "type": "max"
+              },
+              "color": {
+                "kind": "rgb",
+                "value": "FF638EC6"
+              }
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "priority": 1,
+            "type": "dataBar",
+            "dataBar": {
+              "min": {
+                "type": "min"
+              },
+              "max": {
+                "type": "max"
+              },
+              "color": {
+                "kind": "rgb",
+                "value": "FF638EC6"
+              },
+              "minLength": 60,
+              "maxLength": 50
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "priority": 1,
+            "type": "dataBar",
+            "dataBar": {
+              "min": {
+                "type": "min"
+              },
+              "max": {
+                "type": "max"
+              },
+              "color": {
+                "kind": "rgb",
+                "value": "FF638EC6"
+              },
+              "maxLength": 101
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "priority": 1,
+            "type": "iconSet",
+            "iconSet": {
+              "set": "4Arrows",
+              "values": [
+                {
+                  "type": "percent",
+                  "value": "0"
+                },
+                {
+                  "type": "percent",
+                  "value": "33"
+                },
+                {
+                  "type": "percent",
+                  "value": "67"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "priority": 1,
+            "type": "iconSet",
+            "iconSet": {
+              "set": "3Arrows",
+              "values": [
+                {
+                  "type": "percent",
+                  "value": "0"
+                },
+                {
+                  "type": "min"
+                },
+                {
+                  "type": "percent",
+                  "value": "67"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "priority": 1,
+            "type": "iconSet",
+            "iconSet": {
+              "set": "3Arrows",
+              "values": [
+                {
+                  "type": "percent",
+                  "value": "0"
+                },
+                {
+                  "type": "percent",
+                  "value": "33"
+                },
+                {
+                  "type": "percent",
+                  "value": "67"
+                }
+              ],
+              "icons": [
+                null,
+                null
+              ]
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "priority": 1,
+            "type": "iconSet",
+            "iconSet": {
+              "set": "3Arrows",
+              "values": [
+                {
+                  "type": "percent",
+                  "value": "0"
+                },
+                {
+                  "type": "percent",
+                  "value": "33"
+                },
+                {
+                  "type": "percent",
+                  "value": "67"
+                }
+              ],
+              "icons": [
+                null,
+                null,
+                {
+                  "set": "3Arrows",
+                  "index": 3
+                }
+              ]
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "priority": 1,
+            "type": "dataBar",
+            "dataBar": {
+              "min": {
+                "type": "min"
+              },
+              "max": {
+                "type": "formula",
+                "value": {
+                  "utf16": "\"\\uD800\"=A1"
+                }
+              },
+              "color": {
+                "kind": "rgb",
+                "value": "FF638EC6"
+              }
+            }
+          }
+        },
+        {
+          "complete": true
+        }
+      ],
+      "expect": {
+        "create": null,
+        "outcomes": [
+          null,
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 has no data bar."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 has no icon set."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 has a data bar with an end that stands nowhere."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 has a data bar with an end that stands nowhere."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 has a data bar with an end that stands nowhere."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 has a data bar whose lengths are not percents from 0 to 100, the shortest first."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 has a data bar whose lengths are not percents from 0 to 100, the shortest first."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 has 3 steps where its icon set takes 4."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 has an icon that begins nowhere."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 has icons no file knows."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 has icons no file knows."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 holds a character XML cannot carry: half of a surrogate pair."
+          },
+          null
+        ]
+      }
     }
   ]
 }

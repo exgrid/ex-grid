@@ -1,6 +1,6 @@
 {
   "kind": "sheetXlsx",
-  "note": "A Sheet's Conditional Formats across a file: saved as Excel writes them and opened again, and what of a file's is not carried (ADR-0770 section 6).",
+  "note": "A Sheet's Conditional Formats across a file: saved as Excel writes them and opened again, and what of a file's is not carried (ADR-0770 section 6, ADR-0772 section 6).",
   "culture": "en-US",
   "cases": [
     {
@@ -1751,7 +1751,7 @@
                 "replace": [
                   [
                     "</sheetData>",
-                    "</sheetData><conditionalFormatting sqref=\"C2:C9\"><cfRule type=\"dataBar\" priority=\"1\"><dataBar><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar></cfRule><cfRule type=\"iconSet\" priority=\"2\"><iconSet><cfvo type=\"percent\" val=\"0\"/><cfvo type=\"percent\" val=\"33\"/><cfvo type=\"percent\" val=\"67\"/></iconSet></cfRule><cfRule type=\"aboveAverage\" dxfId=\"0\" priority=\"3\" stdDev=\"1\"></cfRule><cfRule type=\"aboveAverage\" dxfId=\"0\" priority=\"4\" stdDev=\"2\" aboveAverage=\"0\"></cfRule><cfRule type=\"expression\" dxfId=\"0\" priority=\"5\"><formula>C2&gt;Limit</formula></cfRule><cfRule type=\"expression\" dxfId=\"0\" priority=\"6\"><formula>C2&gt;[1]Sheet1!$A$1</formula></cfRule><cfRule type=\"cellIs\" dxfId=\"0\" priority=\"7\" operator=\"equal\"><formula>CUBEVALUE(1)</formula></cfRule><cfRule type=\"expression\" dxfId=\"0\" priority=\"8\"><formula>C2&gt;</formula></cfRule><cfRule type=\"top10\" dxfId=\"0\" priority=\"9\" rank=\"2000\"></cfRule><cfRule type=\"top10\" dxfId=\"0\" priority=\"10\" rank=\"101\" percent=\"1\"></cfRule><cfRule type=\"colorScale\" priority=\"11\"><colorScale><cfvo type=\"percent\" val=\"$F$1\"/><cfvo type=\"max\"/><color rgb=\"FFFFFFFF\"/><color rgb=\"FF000000\"/></colorScale></cfRule><cfRule type=\"colorScale\" priority=\"12\"><colorScale><cfvo type=\"min\"/><cfvo type=\"max\"/><color auto=\"1\"/><color rgb=\"FF000000\"/></colorScale></cfRule><cfRule type=\"sparkle\" priority=\"13\"/><cfRule type=\"cellIs\" dxfId=\"0\" priority=\"14\" operator=\"equal\"><formula>30</formula></cfRule></conditionalFormatting>"
+                    "</sheetData><conditionalFormatting sqref=\"C2:C9\"><cfRule type=\"dataBar\" priority=\"1\"><dataBar><cfvo type=\"max\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar></cfRule><cfRule type=\"iconSet\" priority=\"2\"><iconSet iconSet=\"4Arrows\"><cfvo type=\"percent\" val=\"0\"/><cfvo type=\"percent\" val=\"33\"/><cfvo type=\"percent\" val=\"67\"/></iconSet></cfRule><cfRule type=\"aboveAverage\" dxfId=\"0\" priority=\"3\" stdDev=\"1\"></cfRule><cfRule type=\"aboveAverage\" dxfId=\"0\" priority=\"4\" stdDev=\"2\" aboveAverage=\"0\"></cfRule><cfRule type=\"expression\" dxfId=\"0\" priority=\"5\"><formula>C2&gt;Limit</formula></cfRule><cfRule type=\"expression\" dxfId=\"0\" priority=\"6\"><formula>C2&gt;[1]Sheet1!$A$1</formula></cfRule><cfRule type=\"cellIs\" dxfId=\"0\" priority=\"7\" operator=\"equal\"><formula>CUBEVALUE(1)</formula></cfRule><cfRule type=\"expression\" dxfId=\"0\" priority=\"8\"><formula>C2&gt;</formula></cfRule><cfRule type=\"top10\" dxfId=\"0\" priority=\"9\" rank=\"2000\"></cfRule><cfRule type=\"top10\" dxfId=\"0\" priority=\"10\" rank=\"101\" percent=\"1\"></cfRule><cfRule type=\"colorScale\" priority=\"11\"><colorScale><cfvo type=\"percent\" val=\"$F$1\"/><cfvo type=\"max\"/><color rgb=\"FFFFFFFF\"/><color rgb=\"FF000000\"/></colorScale></cfRule><cfRule type=\"colorScale\" priority=\"12\"><colorScale><cfvo type=\"min\"/><cfvo type=\"max\"/><color auto=\"1\"/><color rgb=\"FF000000\"/></colorScale></cfRule><cfRule type=\"sparkle\" priority=\"13\"/><cfRule type=\"cellIs\" dxfId=\"0\" priority=\"14\" operator=\"equal\"><formula>30</formula></cfRule></conditionalFormatting>"
                   ]
                 ]
               },
@@ -1814,13 +1814,13 @@
                   "kind": "conditionalFormatting",
                   "sheet": "Trades",
                   "detail": "dataBar",
-                  "description": "'Trades' has data bars, which are not carried."
+                  "description": "'Trades' has data bars ExSheet has no place for, which are not carried."
                 },
                 {
                   "kind": "conditionalFormatting",
                   "sheet": "Trades",
                   "detail": "iconSet",
-                  "description": "'Trades' has icon sets, which are not carried."
+                  "description": "'Trades' has icon sets ExSheet has no place for, which are not carried."
                 },
                 {
                   "kind": "conditionalFormatting",
@@ -2250,6 +2250,672 @@
               "cell": "B2",
               "held": "=NOT(ISERROR(SEARCH(\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",B2)))",
               "message": "Sheet 'Trades', cell B2 (=NOT(ISERROR(SEARCH(\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",B2)))): The Formula holds a text constant longer than the 255 characters Excel takes in one."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0772 §6 (SH-126): every part of a Data Bar and of an Icon Set is saved as Excel writes it, in the worksheet's own list where Excel 2007 has a place for the rule and in its extension list for the rest, and opens again as it was",
+      "sheets": [
+        "Trades",
+        "Limits"
+      ],
+      "steps": [
+        {
+          "do": {
+            "enter": {
+              "C2": "10",
+              "C3": "-20",
+              "C4": "30",
+              "D2": "5",
+              "F1": "20"
+            }
+          }
+        },
+        {
+          "do": {
+            "setConditionalFormats": [
+              {
+                "ranges": [
+                  "C2:C9"
+                ],
+                "when": {
+                  "kind": "dataBar",
+                  "min": {
+                    "at": "auto"
+                  },
+                  "max": {
+                    "at": "auto"
+                  },
+                  "color": "#638EC6",
+                  "gradient": true,
+                  "borderColor": "#638EC6",
+                  "negativeColor": "#FF0000",
+                  "negativeBorderColor": "#FF0000",
+                  "axis": "automatic",
+                  "axisColor": "#000000",
+                  "direction": "context",
+                  "showsValue": true,
+                  "minLength": 0,
+                  "maxLength": 100
+                }
+              },
+              {
+                "ranges": [
+                  "C2:C9",
+                  "E2"
+                ],
+                "when": {
+                  "kind": "dataBar",
+                  "min": {
+                    "at": "number",
+                    "value": 0
+                  },
+                  "max": {
+                    "at": "formula",
+                    "formula": "=$F$1*2"
+                  },
+                  "color": "#63C384",
+                  "gradient": false,
+                  "axis": "none",
+                  "axisColor": "#000000",
+                  "direction": "rightToLeft",
+                  "showsValue": false,
+                  "minLength": 5,
+                  "maxLength": 90
+                },
+                "stop": false
+              },
+              {
+                "ranges": [
+                  "D2:D9"
+                ],
+                "when": {
+                  "kind": "dataBar",
+                  "min": {
+                    "at": "percent",
+                    "value": 10
+                  },
+                  "max": {
+                    "at": "formula",
+                    "formula": "=Limits!$A$1"
+                  },
+                  "color": "#FF555A",
+                  "gradient": true,
+                  "axis": "middle",
+                  "axisColor": "#123456",
+                  "direction": "leftToRight",
+                  "showsValue": true,
+                  "minLength": 0,
+                  "maxLength": 100
+                }
+              },
+              {
+                "ranges": [
+                  "C2:C9"
+                ],
+                "when": {
+                  "kind": "iconSet",
+                  "set": "3TrafficLights1",
+                  "steps": [
+                    {
+                      "at": "percent",
+                      "value": 33,
+                      "orEqual": true
+                    },
+                    {
+                      "at": "percent",
+                      "value": 67,
+                      "orEqual": true
+                    }
+                  ],
+                  "reversed": false,
+                  "showsValue": true
+                }
+              },
+              {
+                "ranges": [
+                  "C2:C9"
+                ],
+                "when": {
+                  "kind": "iconSet",
+                  "set": "4Rating",
+                  "steps": [
+                    {
+                      "at": "number",
+                      "value": 5,
+                      "orEqual": false
+                    },
+                    {
+                      "at": "percentile",
+                      "value": 50,
+                      "orEqual": true
+                    },
+                    {
+                      "at": "formula",
+                      "formula": "=$F$1",
+                      "orEqual": true
+                    }
+                  ],
+                  "reversed": true,
+                  "showsValue": false
+                }
+              },
+              {
+                "ranges": [
+                  "D2:D9"
+                ],
+                "when": {
+                  "kind": "iconSet",
+                  "set": "3Stars",
+                  "steps": [
+                    {
+                      "at": "percent",
+                      "value": 33,
+                      "orEqual": true
+                    },
+                    {
+                      "at": "percent",
+                      "value": 67,
+                      "orEqual": true
+                    }
+                  ],
+                  "reversed": false,
+                  "showsValue": true
+                }
+              },
+              {
+                "ranges": [
+                  "D2:D9"
+                ],
+                "when": {
+                  "kind": "iconSet",
+                  "set": "3Arrows",
+                  "steps": [
+                    {
+                      "at": "percent",
+                      "value": 33,
+                      "orEqual": true
+                    },
+                    {
+                      "at": "percent",
+                      "value": 67,
+                      "orEqual": true
+                    }
+                  ],
+                  "reversed": false,
+                  "showsValue": true,
+                  "icons": [
+                    {
+                      "set": "3Flags",
+                      "index": 0
+                    },
+                    {},
+                    {
+                      "set": "5Boxes",
+                      "index": 4
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/worksheets/sheet2.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"F1\"><v>20</v></c></row><row r=\"2\"><c r=\"C2\"><v>10</v></c><c r=\"D2\"><v>5</v></c></row><row r=\"3\"><c r=\"C3\"><v>-20</v></c></row><row r=\"4\"><c r=\"C4\"><v>30</v></c></row></sheetData><conditionalFormatting sqref=\"C2:C9\"><cfRule type=\"dataBar\" priority=\"1\"><dataBar><cfvo type=\"min\" /><cfvo type=\"max\" /><color rgb=\"FF638EC6\" /></dataBar><extLst><ext uri=\"{B025F937-C7B1-47D3-B67F-A62EFF666E3E}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:id>{00000000-0000-4000-8000-000100000001}</x14:id></ext></extLst></cfRule></conditionalFormatting><conditionalFormatting sqref=\"C2:C9 E2\"><cfRule type=\"dataBar\" priority=\"2\"><dataBar minLength=\"5\" showValue=\"0\"><cfvo type=\"num\" val=\"0\" /><cfvo type=\"formula\" val=\"$F$1*2\" /><color rgb=\"FF63C384\" /></dataBar><extLst><ext uri=\"{B025F937-C7B1-47D3-B67F-A62EFF666E3E}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:id>{00000000-0000-4000-8000-000100000002}</x14:id></ext></extLst></cfRule></conditionalFormatting><conditionalFormatting sqref=\"C2:C9\"><cfRule type=\"iconSet\" priority=\"4\"><iconSet><cfvo type=\"percent\" val=\"0\" /><cfvo type=\"percent\" val=\"33\" /><cfvo type=\"percent\" val=\"67\" /></iconSet></cfRule></conditionalFormatting><conditionalFormatting sqref=\"C2:C9\"><cfRule type=\"iconSet\" priority=\"5\"><iconSet iconSet=\"4Rating\" showValue=\"0\" reverse=\"1\"><cfvo type=\"percent\" val=\"0\" /><cfvo type=\"num\" val=\"5\" gte=\"0\" /><cfvo type=\"percentile\" val=\"50\" /><cfvo type=\"formula\" val=\"$F$1\" /></iconSet></cfRule></conditionalFormatting><extLst><ext uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" id=\"{00000000-0000-4000-8000-000100000001}\"><x14:dataBar minLength=\"0\" maxLength=\"100\" border=\"1\" negativeBarBorderColorSameAsPositive=\"0\"><x14:cfvo type=\"autoMin\" /><x14:cfvo type=\"autoMax\" /><x14:borderColor rgb=\"FF638EC6\" /><x14:negativeFillColor rgb=\"FFFF0000\" /><x14:negativeBorderColor rgb=\"FFFF0000\" /><x14:axisColor rgb=\"FF000000\" /></x14:dataBar></x14:cfRule><xm:sqref>C2:C9</xm:sqref></x14:conditionalFormatting><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" id=\"{00000000-0000-4000-8000-000100000002}\"><x14:dataBar minLength=\"5\" maxLength=\"90\" showValue=\"0\" gradient=\"0\" direction=\"rightToLeft\" negativeBarColorSameAsPositive=\"1\" axisPosition=\"none\"><x14:cfvo type=\"num\"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type=\"formula\"><xm:f>$F$1*2</xm:f></x14:cfvo></x14:dataBar></x14:cfRule><xm:sqref>C2:C9 E2</xm:sqref></x14:conditionalFormatting><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" priority=\"3\" id=\"{00000000-0000-4000-8000-000100000003}\"><x14:dataBar minLength=\"0\" maxLength=\"100\" direction=\"leftToRight\" negativeBarColorSameAsPositive=\"1\" axisPosition=\"middle\"><x14:cfvo type=\"percent\"><xm:f>10</xm:f></x14:cfvo><x14:cfvo type=\"formula\"><xm:f>Limits!$A$1</xm:f></x14:cfvo><x14:fillColor rgb=\"FFFF555A\" /><x14:axisColor rgb=\"FF123456\" /></x14:dataBar></x14:cfRule><xm:sqref>D2:D9</xm:sqref></x14:conditionalFormatting><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"iconSet\" priority=\"6\" id=\"{00000000-0000-4000-8000-000100000004}\"><x14:iconSet iconSet=\"3Stars\"><x14:cfvo type=\"percent\"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type=\"percent\"><xm:f>33</xm:f></x14:cfvo><x14:cfvo type=\"percent\"><xm:f>67</xm:f></x14:cfvo></x14:iconSet></x14:cfRule><xm:sqref>D2:D9</xm:sqref></x14:conditionalFormatting><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"iconSet\" priority=\"7\" id=\"{00000000-0000-4000-8000-000100000005}\"><x14:iconSet iconSet=\"3Arrows\" custom=\"1\"><x14:cfvo type=\"percent\"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type=\"percent\"><xm:f>33</xm:f></x14:cfvo><x14:cfvo type=\"percent\"><xm:f>67</xm:f></x14:cfvo><x14:cfIcon iconSet=\"3Flags\" iconId=\"0\" /><x14:cfIcon iconSet=\"NoIcons\" iconId=\"0\" /><x14:cfIcon iconSet=\"5Boxes\" iconId=\"4\" /></x14:iconSet></x14:cfRule><xm:sqref>D2:D9</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst></worksheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "conditionalFormats": [
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "dataBar",
+                        "min": {
+                          "at": "auto"
+                        },
+                        "max": {
+                          "at": "auto"
+                        },
+                        "color": "#638EC6",
+                        "gradient": true,
+                        "borderColor": "#638EC6",
+                        "negativeColor": "#FF0000",
+                        "negativeBorderColor": "#FF0000",
+                        "axis": "automatic",
+                        "axisColor": "#000000",
+                        "direction": "context",
+                        "showsValue": true,
+                        "minLength": 0,
+                        "maxLength": 100
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9",
+                        "E2"
+                      ],
+                      "when": {
+                        "kind": "dataBar",
+                        "min": {
+                          "at": "number",
+                          "value": 0
+                        },
+                        "max": {
+                          "at": "formula",
+                          "formula": "=$F$1*2"
+                        },
+                        "color": "#63C384",
+                        "gradient": false,
+                        "axis": "none",
+                        "axisColor": "#000000",
+                        "direction": "rightToLeft",
+                        "showsValue": false,
+                        "minLength": 5,
+                        "maxLength": 90
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "D2:D9"
+                      ],
+                      "when": {
+                        "kind": "dataBar",
+                        "min": {
+                          "at": "percent",
+                          "value": 10
+                        },
+                        "max": {
+                          "at": "formula",
+                          "formula": "=Limits!$A$1"
+                        },
+                        "color": "#FF555A",
+                        "gradient": true,
+                        "axis": "middle",
+                        "axisColor": "#123456",
+                        "direction": "leftToRight",
+                        "showsValue": true,
+                        "minLength": 0,
+                        "maxLength": 100
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "iconSet",
+                        "set": "3TrafficLights1",
+                        "steps": [
+                          {
+                            "at": "percent",
+                            "value": 33,
+                            "orEqual": true
+                          },
+                          {
+                            "at": "percent",
+                            "value": 67,
+                            "orEqual": true
+                          }
+                        ],
+                        "reversed": false,
+                        "showsValue": true
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "iconSet",
+                        "set": "4Rating",
+                        "steps": [
+                          {
+                            "at": "number",
+                            "value": 5,
+                            "orEqual": false
+                          },
+                          {
+                            "at": "percentile",
+                            "value": 50,
+                            "orEqual": true
+                          },
+                          {
+                            "at": "formula",
+                            "formula": "=$F$1",
+                            "orEqual": true
+                          }
+                        ],
+                        "reversed": true,
+                        "showsValue": false
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "D2:D9"
+                      ],
+                      "when": {
+                        "kind": "iconSet",
+                        "set": "3Stars",
+                        "steps": [
+                          {
+                            "at": "percent",
+                            "value": 33,
+                            "orEqual": true
+                          },
+                          {
+                            "at": "percent",
+                            "value": 67,
+                            "orEqual": true
+                          }
+                        ],
+                        "reversed": false,
+                        "showsValue": true
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "D2:D9"
+                      ],
+                      "when": {
+                        "kind": "iconSet",
+                        "set": "3Arrows",
+                        "steps": [
+                          {
+                            "at": "percent",
+                            "value": 33,
+                            "orEqual": true
+                          },
+                          {
+                            "at": "percent",
+                            "value": 67,
+                            "orEqual": true
+                          }
+                        ],
+                        "reversed": false,
+                        "showsValue": true,
+                        "icons": [
+                          {
+                            "set": "3Flags",
+                            "index": 0
+                          },
+                          {},
+                          {
+                            "set": "5Boxes",
+                            "index": 4
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "F1",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 10
+                    },
+                    {
+                      "at": "D2",
+                      "number": 5
+                    },
+                    {
+                      "at": "C3",
+                      "number": -20
+                    },
+                    {
+                      "at": "C4",
+                      "number": 30
+                    }
+                  ]
+                },
+                {
+                  "name": "Limits",
+                  "cells": []
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0772 §6 (SH-126): a Data Bar Excel 2007 saved opens as it shows there, with no axis and lengths of 10 and 90 percent, and an Icon Set with the steps its file gives",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "30"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "</sheetData>",
+                    "</sheetData><conditionalFormatting sqref=\"C2:C9\"><cfRule type=\"dataBar\" priority=\"2\"><dataBar><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar></cfRule><cfRule type=\"iconSet\" priority=\"1\"><iconSet iconSet=\"5Quarters\" showValue=\"0\"><cfvo type=\"percent\" val=\"0\"/><cfvo type=\"percent\" val=\"20\"/><cfvo type=\"num\" val=\"12.5\" gte=\"0\"/><cfvo type=\"percentile\" val=\"60\"/><cfvo type=\"formula\" val=\"$C$3\"/></iconSet></cfRule></conditionalFormatting>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "conditionalFormats": [
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "iconSet",
+                        "set": "5Quarters",
+                        "steps": [
+                          {
+                            "at": "percent",
+                            "value": 20,
+                            "orEqual": true
+                          },
+                          {
+                            "at": "number",
+                            "value": 12.5,
+                            "orEqual": false
+                          },
+                          {
+                            "at": "percentile",
+                            "value": 60,
+                            "orEqual": true
+                          },
+                          {
+                            "at": "formula",
+                            "formula": "=$C$3",
+                            "orEqual": true
+                          }
+                        ],
+                        "reversed": false,
+                        "showsValue": false
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "dataBar",
+                        "min": {
+                          "at": "min"
+                        },
+                        "max": {
+                          "at": "max"
+                        },
+                        "color": "#638EC6",
+                        "gradient": true,
+                        "axis": "none",
+                        "axisColor": "#000000",
+                        "direction": "context",
+                        "showsValue": true,
+                        "minLength": 10,
+                        "maxLength": 90
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "C2",
+                      "number": 10
+                    },
+                    {
+                      "at": "C3",
+                      "number": 30
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0772 §6 (SH-126): a Data Bar whose end is a percent over 100, a Formula ExSheet does not read or a colour that is none, and an Icon Set with such a step, are left out and said once of the Sheet by what they are",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "30"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "</sheetData>",
+                    "</sheetData><conditionalFormatting sqref=\"C2:C9\"><cfRule type=\"dataBar\" priority=\"1\"><dataBar><cfvo type=\"percent\" val=\"110\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar></cfRule><cfRule type=\"dataBar\" priority=\"2\"><dataBar><cfvo type=\"min\"/><cfvo type=\"formula\" val=\"[1]Sheet1!$A$1\"/><color rgb=\"FF638EC6\"/></dataBar></cfRule><cfRule type=\"dataBar\" priority=\"3\"><dataBar><cfvo type=\"min\"/><cfvo type=\"max\"/><color auto=\"1\"/></dataBar></cfRule><cfRule type=\"iconSet\" priority=\"4\"><iconSet><cfvo type=\"percent\" val=\"0\"/><cfvo type=\"percent\" val=\"-1\"/><cfvo type=\"percent\" val=\"67\"/></iconSet></cfRule><cfRule type=\"iconSet\" priority=\"5\"><iconSet><cfvo type=\"percent\" val=\"0\"/><cfvo type=\"formula\" val=\"$C$3&gt;\"/><cfvo type=\"percent\" val=\"67\"/></iconSet></cfRule></conditionalFormatting>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "C2",
+                      "number": 10
+                    },
+                    {
+                      "at": "C3",
+                      "number": 30
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "conditionalFormatting",
+                  "sheet": "Trades",
+                  "detail": "dataBar",
+                  "description": "'Trades' has data bars ExSheet has no place for, which are not carried."
+                },
+                {
+                  "kind": "conditionalFormatting",
+                  "sheet": "Trades",
+                  "detail": "formula",
+                  "description": "Conditional formatting of 'Trades' judges by a Formula ExSheet does not read, or that names what it does not have, which is not carried."
+                },
+                {
+                  "kind": "conditionalFormatting",
+                  "sheet": "Trades",
+                  "detail": "iconSet",
+                  "description": "'Trades' has icon sets ExSheet has no place for, which are not carried."
+                }
+              ],
+              "unsupportedFunctions": []
             }
           }
         }

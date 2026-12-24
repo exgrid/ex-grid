@@ -614,8 +614,8 @@ public static class XlsxWorkbookReader
         /// <summary>What of a worksheet's conditional formatting is not carried (ADR-0770 section 6); its other rules are.</summary>
         private static string DescribeConditional(string sheet, string? detail) => detail switch
         {
-            "dataBar" => $"'{sheet}' has data bars, which are not carried.",
-            "iconSet" => $"'{sheet}' has icon sets, which are not carried.",
+            "dataBar" => $"'{sheet}' has data bars ExSheet has no place for, which are not carried.",
+            "iconSet" => $"'{sheet}' has icon sets ExSheet has no place for, which are not carried.",
             "stdDev" => $"Conditional formatting of '{sheet}' marks cells by standard deviations from the average, which is not carried.",
             "formula" => $"Conditional formatting of '{sheet}' judges by a Formula ExSheet does not read, or that names what it does not have, which is not carried.",
             "look" => $"Conditional formatting of '{sheet}' shows a part of its format ExSheet has no place for (a pattern or gradient fill, a diagonal border, a double underline, an automatic colour or the like); its rules are carried without it.",
