@@ -4,7 +4,7 @@
   "culture": "en-US",
   "cases": [
     {
-      "name": "ADR-0770 §6 (SH-114): every rule ExSheet has is saved as Excel writes it, in the Rules Manager's order, and opens again as it was",
+      "name": "ADR-0770 §6 (SH-118): every rule ExSheet has is saved as Excel writes it, in the Rules Manager's order, and opens again as it was",
       "sheets": [
         "Trades"
       ],
@@ -932,7 +932,7 @@
       ]
     },
     {
-      "name": "ADR-0770 §6 (SH-114): a rule whose Formula names a Sheet is written in the worksheet's extension list, where Excel writes it, and keeps its place among the others",
+      "name": "ADR-0770 §6 (SH-118): a rule whose Formula names a Sheet is written in the worksheet's extension list, where Excel writes it, and keeps its place among the others",
       "sheets": [
         "Trades",
         "Limits of day"
@@ -1127,7 +1127,7 @@
       ]
     },
     {
-      "name": "ADR-0770 §6 (SH-114): a look's built-in date is spelled in the Workbook's culture, and its built-in currency as that culture's",
+      "name": "ADR-0770 §6 (SH-118): a look's built-in date is spelled in the Workbook's culture, and its built-in currency as that culture's",
       "culture": "de-DE",
       "steps": [
         {
@@ -1262,7 +1262,7 @@
       ]
     },
     {
-      "name": "ADR-0770 §6 (SH-114): the rules of a file Excel saved open as ExSheet's, the lowest priority first, their colours as the file's theme gives them",
+      "name": "ADR-0770 §6 (SH-118): the rules of a file Excel saved open as ExSheet's, the lowest priority first, their colours as the file's theme gives them",
       "steps": [
         {
           "open": {
@@ -1555,7 +1555,7 @@
       ]
     },
     {
-      "name": "ADR-0770 §6 (SH-114): a rule about text whose Formula is not the one its text writes is a rule of its Formula, as Excel judges it",
+      "name": "ADR-0770 §6 (SH-118): a rule about text whose Formula is not the one its text writes is a rule of its Formula, as Excel judges it",
       "steps": [
         {
           "open": {
@@ -1719,7 +1719,7 @@
       ]
     },
     {
-      "name": "ADR-0770 §6 (SH-115): a rule ExSheet has no place for is left out and said once of its Sheet by what it is, the others are carried, and the file is never refused",
+      "name": "ADR-0770 §6 (SH-119): a rule ExSheet has no place for is left out and said once of its Sheet by what it is, the others are carried, and the file is never refused",
       "steps": [
         {
           "open": {
@@ -1848,7 +1848,7 @@
       ]
     },
     {
-      "name": "ADR-0770 §6 (SH-115): a part of a look ExSheet has no place for is left out and said once, and its rule is carried without it",
+      "name": "ADR-0770 §6 (SH-119): a part of a look ExSheet has no place for is left out and said once, and its rule is carried without it",
       "steps": [
         {
           "open": {
@@ -2057,7 +2057,7 @@
       ]
     },
     {
-      "name": "ADR-0770 §6 (SH-114): the rules of a worksheet's extension list open among its own by their priority",
+      "name": "ADR-0770 §6 (SH-118): the rules of a worksheet's extension list open among its own by their priority",
       "steps": [
         {
           "open": {
@@ -2178,7 +2178,7 @@
       ]
     },
     {
-      "name": "ADR-0770 §6 (SH-114): a rule whose Formula a file cannot carry refuses the save as a cell's does, named by the rule's corner",
+      "name": "ADR-0770 §6 (SH-118): a rule whose Formula a file cannot carry refuses the save as a cell's does, named by the rule's corner",
       "sheets": [
         "Trades"
       ],

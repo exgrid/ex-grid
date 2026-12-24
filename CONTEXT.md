@@ -739,7 +739,7 @@ value-derived half of "why a cell looks different": decided by looking at the va
 by the Consumer on the Column, where a Cell State cannot be derived from the value and is asked
 for from outside. A tone names a meaning, never a colour; the grid paints none of its own
 ([ADR-0006](./docs/adr/0006-grid-owns-a-generic-cell-state-vocabulary.md)).
-_Avoid_: colour, conditional formatting, style
+_Avoid_: colour, conditional formatting (that is a Sheet's **Conditional Format**, below), style
 
 **Cell Metadata**:
 Information a cell carries that is not the value itself. It affects display and decoration but is
@@ -1399,7 +1399,7 @@ _Avoid_: file, workbook, Snapshot (that is the Consumer's tabular data), save da
 
 **Open Report**:
 What reading an `.xlsx` file returns beside the Workbook Document: what the file held that ExSheet did
-not carry (merged cells, conditional formatting, a theme link, …), and the cells whose functions
+not carry (merged cells, data validation, a theme link, …), and the cells whose functions
 ExSheet does not support, each with its Sheet and place. The application tells the user
 ([ADR-0330](./docs/adr/0330-exsheet-opens-and-saves-xlsx-with-a-reader-and-writer-of-its-own.md)).
 _Avoid_: warnings, import log, lossy report
@@ -1643,6 +1643,20 @@ as recorded. Not ExGrid's Column `Format`, which turns a value into the text sho
 ([ADR-0071](./docs/adr/0071-a-sheets-cell-format-is-document-data-painted-on-white-paper.md)).
 _Avoid_: style (Excel's named Cell Styles, and the CSS attribute), formatting (the act of setting
 one), format on its own
+
+**Conditional Format**:
+One rule of a Sheet: the ranges it applies to, a condition the engine judges for each of their cells, the
+**Conditional Look** it shows where the condition holds, and Excel's Stop If True. The Sheet holds them in their
+order, the first deciding first; they are document data, recorded in the Sheet Document and carried by `.xlsx`. A
+colour scale is one, whose Fill lies between the colours of its points
+([ADR-0770](./docs/adr/0770-a-sheets-conditional-formats-are-document-data-judged-by-the-engine-and-painted-over-its-cell-formats.md)).
+_Avoid_: rule on its own outside the Rules Manager's words, Tone (a Column's, declared by a Consumer), highlight
+
+**Conditional Look**:
+The parts of a Cell Format a **Conditional Format** sets on a cell its condition holds for, each other part left the
+cell's own. It is painted over the Cell Format and never recorded in it, so what Format Cells and a copy read does
+not change ([ADR-0770](./docs/adr/0770-a-sheets-conditional-formats-are-document-data-judged-by-the-engine-and-painted-over-its-cell-formats.md)).
+_Avoid_: style, differential format (the file's name for it), Cell Format (that is what is recorded)
 
 **Locked**:
 The part of a Sheet's Cell Format that says a cell takes no change while its Sheet is a Protected

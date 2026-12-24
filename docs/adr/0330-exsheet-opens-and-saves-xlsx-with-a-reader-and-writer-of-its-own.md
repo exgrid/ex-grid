@@ -253,3 +253,12 @@ parameter written `[y]` is stored `_xlop.y`, its uses `_xlpm.y`, and a function 
 one of an unknown function; it is now saved as `_xlpm.f(2)`. Refused still is a call of a `LET` name inside that name's own
 value, whose stored form has not been seen. `_xlop.` and `_xleta.` are taken from two published accounts of files Excel
 wrote (XlsxWriter's documentation and Collabora's), not from a file of our own yet.
+
+## Conditional formatting is carried *(2026-12-24)*
+
+[ADR-0770](./0770-a-sheets-conditional-formats-are-document-data-judged-by-the-engine-and-painted-over-its-cell-formats.md) section 6: a
+worksheet's `<conditionalFormatting>`, and the conditional formats of its extension list, open as the Sheet's Conditional
+Formats and are written as Excel writes them, with their differential formats. Before, every worksheet with one opened
+without it and with one `conditionalFormatting` line in the Open Report. Now that line is said only for what is still not
+carried, its detail naming which: `dataBar`, `iconSet`, `stdDev`, `formula`, `rule` or `look`. A rule never refuses the
+file, whatever its Formula holds: section 4 refuses what would change a Value, and a rule changes none.

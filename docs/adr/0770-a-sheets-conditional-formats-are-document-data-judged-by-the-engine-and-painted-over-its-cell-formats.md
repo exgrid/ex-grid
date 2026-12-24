@@ -46,22 +46,28 @@ The conditions:
 | `formula` | a Formula answers TRUE, or a number other than 0 |
 | `colourScale` | the cell is a number: its Fill is a colour between two or three points |
 
-An operand, a colour scale's point and a `formula` are held as Formulas in invariant syntax (`=5`, `="late"`,
-`=$B$1`), as an Entry holds one, so a constant and a Reference are one thing to the engine and to the file.
+An operand and a `formula` are held as Formulas in invariant syntax (`=5`, `="late"`, `=$B$1`), as an Entry holds
+one, so a constant and a Reference are one thing to the engine and to the file. A colour scale's point holds a number
+where it stands at a number, a percent or a percentile, and a Formula only where it stands at a Formula, as Excel's
+dialog asks for it.
 
 ### 2. The engine judges every rule, by the Formula Excel writes for it
 
 Both engines answer for a cell the look its rules give it, held together by shared cases. A condition on the cell
 alone is judged as **the Formula Excel itself writes in the file for that rule**, evaluated for the cell:
-`cell` is `A1>5`, `text` is `NOT(ISERROR(SEARCH("late",A1)))`, `date` is `FLOOR(A1,1)=TODAY()-1` and its like,
-`blank` is `LEN(TRIM(A1))=0`. The engine then has one definition of what "greater than" means, the one its
+`cell` is `A1>5`, `text` is `NOT(ISERROR(SEARCH("late",A1)))`, `date` is `INT(A1)=TODAY()-1` and its like,
+`blank` is `LEN(TRIM(A1))=0`. For a date Excel writes `FLOOR(A1,1)`, which the engine does not have (ADR-0047); `INT`
+answers the same of a date, and the file is given Excel's own (section 6). The engine then has one definition of what "greater than" means, the one its
 Formulas have: a blank cell reads as 0, so *less than 5* colours it, as it does in Excel, and text sorts above
 every number.
 
 - Relative References in a rule are written for the top-left corner of its ranges taken together, and follow each
   cell from there, wrapping at the Sheet's edge as Excel's do in a rule.
 - A condition whose Formula is an Error Value, text, or waits for data does not hold, and neither does one the
-  engine refuses to compute. Excel says of an error that the format "is not applied to those cells".
+  engine refuses to compute. Excel's support pages say of a rule's Formula that returns an error that the format "is
+  not applied to those cells".
+- `error` and `notError` ask what the cell shows: every Error Value is one, `#CIRC!` and the one of a Formula the engine
+  refuses included. A cell that shows `#GETTING_DATA` is neither, because what it will show is not known yet.
 - A rule's Formula may read other cells and other Sheets. It may not read a Linked Table by name, as Excel refuses
   structured references in a rule; a cell that reads the table can be read instead.
 - `between` holds between its two operands whichever is the larger.
@@ -81,8 +87,10 @@ Stop If True ends the list for the cells it holds on. A colour scale sets the Fi
 ### 3. What a cell shows is its Cell Format under its look; what it records does not change
 
 The look is painted over the Cell Format and never written into it: `getCellFormat`, Format Cells, the toolbar's
-state and a copy's formats are the recorded ones, as Excel's Home tab shows them. A Number Format in a look is the
-one the cell's text is written under. A side a look sets wins over either cell's recorded line on that edge.
+state, the Cell Editor and a copy's formats are the recorded ones, as Excel's Home tab shows them; what a cell is painted
+with is asked for by its own name, `getShownFormat` (`GetShownFormat`). A Number Format in a look is the one the cell's
+text is written under, and a colour that format's own section names (`[Red]`) is the text's before the look's Font
+colour, as it is before a Cell Format's (ADR-0071). A side a look sets wins over either cell's recorded line on that edge.
 
 Rules are judged when a cell is asked for, and kept until the next recalculation, so a rule over whole columns costs
 the cells on screen. The numbers a rule reads from its ranges are gathered once per recalculation. A change to one
@@ -104,8 +112,8 @@ the component reads the rows on screen again and the grid paints only those whos
   come from. A rule judged on each cell alone is extended over the new cells, where Excel writes a second rule that
   says the same: the cells show the same either way, and the list does not fill with fragments. A rule that reads
   its whole range (duplicates, top, average, a colour scale) becomes a rule of its own over the cells pasted, as
-  Excel's does, so a pasted column is compared within itself; a fill extends it, since the filled cells continue the
-  column.
+  Excel's does, so a pasted column is compared within itself; the cells of the paste that the rule covered already
+  stay in it. A fill extends such a rule, since the filled cells continue the column.
 - Delete, an entry, a paste from another program and a sort leave the rules where they are: a rule belongs to
   places, not to the Values that pass through them.
 
@@ -113,28 +121,46 @@ the component reads the rows on screen again and the grid paints only those whos
 
 The Sheet Toolbar gains `conditionalFormat` (C#'s `ConditionalFormatItem`), which a Consumer places as it places
 Sort and Filter; it is not in the default row. Its list is Excel's menu made flat: Highlight Cells Rules, Top/Bottom
-Rules, Color Scales, New Rule, Clear Rules from Selected Cells, Clear Rules from Entire Sheet and Manage Rules.
+Rules, Color Scales, New Rule, Clear Rules from Selected Cells, Clear Rules from Entire Sheet and Manage Rules. The
+first three open lists of their own: a rule of the first two is then written in the dialog, and a colour scale chosen
+is set at once over the Selection.
 
-A rule is written in one dialog: the ranges, the kind of condition, its operator and operands, and the look, from
-Excel's six presets (Light Red Fill with Dark Red Text and the rest) or chosen part by part, with a preview. Operands
-are typed as into a cell, under the Sheet's culture; `=` begins a Formula. The Rules Manager lists the Sheet's rules
-in their order, with each rule's look and ranges, and adds, edits, deletes and reorders them; its OK is one step.
-Both are drawn by the Script Core inside the grid's popover, as the Sort dialog is (ADR-0732), under every Chrome.
+A rule is written in one dialog: the ranges ("Applies to"), the kind of condition, its operator and operands, the look,
+from Excel's six presets (Light Red Fill with Dark Red Text and the rest) or chosen part by part, with a preview, and
+Stop If True. Operands are typed as into a cell, under the Sheet's culture; `=` begins a Formula, and one typed without it
+where a Formula is asked for is given it. The Rules Manager lists every rule of the Sheet, where Excel first lists those
+of the Selection, in their order, with each rule's look and ranges, and adds, edits, deletes and reorders them; its OK is
+one step. Both are drawn by the Script Core inside the grid's popover, as the Sort dialog is (ADR-0732), under every Chrome.
 
 A rule may hold a part the dialog has no control for, a Number Format or Borders set by a file or by code. Editing
 the rule keeps it.
 
 ### 6. `.xlsx`
 
-The file layer reads and writes `<conditionalFormatting>` with its `<cfRule>`s and the workbook's differential
-formats (`<dxfs>`), and ExSheet's mapping carries each kind above in the form Excel writes it. What is left behind is
-said in the Open Report as `conditionalFormatting`, its `detail` naming what: a rule type ExSheet does not have
-(`dataBar`, `iconSet`), an average rule by standard deviations (`stdDev`), the rules Excel keeps in the file's
-extension list (`extension`: data bars' newer settings, and rules that read another sheet), a rule whose Formula
-ExSheet cannot read (`formula`), and a part of a look it has no place for (`look`).
+The file layer reads and writes `<conditionalFormatting>` with its `<cfRule>`s, those of the worksheet's extension list
+included, and the workbook's differential formats (`<dxfs>`); ExSheet's mapping carries each kind above in the form Excel
+writes it, the priorities 1 to n in the Sheet's order. A rule that reads another Sheet is written in the extension list,
+where Excel writes it. A date is written with Excel's `FLOOR`. A colour is the RGB the file's theme gives it, as ADR-0330
+section 8 says of every colour.
 
-A `text` rule whose operand is a Reference opens as a `formula` rule with the Formula the file holds, which judges the
-same cells. A rule that reads another Sheet is written in the file's extension list, where Excel writes it.
+**Excel judges a rule about text by the Formula beside it, not by its `text`.** So such a rule opens as a `text` rule only
+where that Formula is the one its text writes, compared as Formulas and not as characters; any other, as one whose text is
+a Reference, opens as a `formula` rule with the Formula the file holds, which judges the same cells.
+
+**No conditional format refuses a file.** A rule changes how a cell looks and no Value, so one ExSheet has no place for, or
+cannot read, is left out and said in the Open Report as `conditionalFormatting`, its `detail` naming what:
+
+| `detail` | Left behind |
+|---|---|
+| `dataBar`, `iconSet` | a rule of that kind |
+| `stdDev` | an average rule by standard deviations |
+| `formula` | a rule whose Formula ExSheet cannot read, or that reads another workbook, an Excel Table, a defined name or a function ExSheet does not have |
+| `rule` | any other rule it has no place for: an unknown type, a rank or a percent out of Excel's limits, a colour scale with a point of no colour |
+| `look` | a part of a look: a pattern or gradient fill, a diagonal border, a double or accounting underline (a single one is carried), an Automatic Font colour, a Number Format the engine cannot read. The rule is carried without it |
+
+A cell's Formula ExSheet cannot read refuses the file (ADR-0330 section 4) because the cell's Value would be another.
+Saving is the other way round: a rule whose Formula a file cannot carry refuses the save, by name and with the rule's
+corner, as a cell's does, because a file that quietly lost a rule would look finished.
 
 ## Questions to Excel (ADR-0208)
 
@@ -143,6 +169,7 @@ same cells. A rule that reads another Sheet is written in the file's extension l
 - What *top 10 percent* of fewer than ten numbers holds on, and whether a tie takes both.
 - Whether Duplicate Values compares text that reads as a number as the number, reads `*` as a wildcard, and marks two
   equal Error Values.
+- Whether a colour a look's Number Format names (`[Red]`) or the look's Font colour is the text's.
 - A colour scale over numbers all equal, and one whose middle point lies outside the other two.
 - Whether an average rule by standard deviations uses the population's or the sample's.
 - The rules left after a paste and after a fill, and the place of a pasted rule in the list.
