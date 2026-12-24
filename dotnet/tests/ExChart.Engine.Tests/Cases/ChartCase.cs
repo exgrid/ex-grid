@@ -19,7 +19,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 {
     private static readonly string[] Operations =
         ["scene", "drawing", "thin", "through", "tenor", "nice", "steps", "decades", "logSteps", "fit", "horizontal", "candles", "legendMembers", "format", "appearance", "mesh", "slice", "slicePath",
-         "reading", "summary", "figures", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin"];
+         "reading", "summary", "figures", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin", "bins"];
 
     // What a scene is laid out with, which the tooltip and the summary read their scene by.
     private static readonly string[] SceneKeys = ["metrics", "view", "style", "independentScales", "legend"];
@@ -189,6 +189,14 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                 // A fit a Consumer calls (ADR-0291): the curve, or its values at the positions `at` names.
                 var curve = Fitted(args, "at");
                 return args.TryGetProperty("at", out var at) ? at.EnumerateArray().Select(x => curve.ValueAt(Position(x))).ToList() : curve;
+            }
+            case "bins":
+            {
+                // The bins a Consumer asks for (ADR-0903), and what each holds of their own values, or of those `counted` names.
+                Allow(args, "bins", "values", "width", "count", "counted");
+                IEnumerable<ChartValue?> Values(string key) => args.GetProperty(key).EnumerateArray().Select(Value);
+                var made = Bins.Of(Values("values"), args.TryGetProperty("width", out var width) ? Number(width) : null, args.TryGetProperty("count", out var count) ? count.GetInt32() : null);
+                return new { Bins = made, Counts = made.Count(Values(args.TryGetProperty("counted", out _) ? "counted" : "values")) };
             }
             case "interpolate":
             {
@@ -533,7 +541,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 
     private static ChartAxis Axis(JsonElement e)
     {
-        Allow(e, "an axis", "values", "title", "scale", "labels", "groups", "named", "daysPerYear", "packed", "down", "formatCode");
+        Allow(e, "an axis", "values", "title", "scale", "labels", "groups", "named", "daysPerYear", "packed", "down", "binWidth", "formatCode");
         var axis = new ChartAxis { Values = Enum<AxisValues>(e.GetProperty("values")) };
         if (e.TryGetProperty("title", out var title)) axis = axis with { Title = title.GetString()! };
         if (e.TryGetProperty("scale", out var scale)) axis = axis with { Scale = Enum<AxisScale>(scale) };
@@ -543,6 +551,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         if (e.TryGetProperty("daysPerYear", out var days)) axis = axis with { DaysPerYear = Number(days) };
         if (e.TryGetProperty("packed", out var packed)) axis = axis with { Packed = packed.GetBoolean() };
         if (e.TryGetProperty("down", out var down)) axis = axis with { Down = down.GetBoolean() };
+        if (e.TryGetProperty("binWidth", out var bin)) axis = axis with { BinWidth = Number(bin) };
         if (e.TryGetProperty("formatCode", out var code)) axis = axis with { FormatCode = code.GetString()! };
         return axis;
     }

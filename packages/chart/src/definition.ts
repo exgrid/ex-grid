@@ -1,6 +1,7 @@
 // What a chart is of, in the data's own terms (ADR-0251). A definition that cannot be drawn honestly is
 // refused when it is made, with the sentence that says why (spine rule 1).
 import { amountRefusal, checkStacks, isBars } from './bars';
+import { binRefusal } from './bins';
 import { clockOf, dateOf, dayOfWeek, finerClock, momentOf } from './day-numbers';
 import { edgeRefusal } from './edges';
 import { eventRefusal } from './event-marks';
@@ -33,6 +34,7 @@ export function chartAxis(options: ChartAxisOptions): ChartAxis {
         groups: Object.freeze(groups.map(names => Object.freeze([...names]))),
         named: Object.freeze(named.map(n => Object.freeze([n[0], n[1]] as const))),
         daysPerYear, packed, down,
+        ...(options.binWidth === undefined ? {} : { binWidth: options.binWidth }),
         ...(options.format === undefined ? {} : { format: options.format }),
         ...(options.formatCode === undefined ? {} : { formatCode: options.formatCode }),
         effectiveScale,
@@ -488,6 +490,10 @@ function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
     }
     checkAxisCode(axis, clockOfSeries(series));
     checkGroups(axis);
+    const binned = binRefusal(axis, series);
+    if (binned !== undefined) {
+        throw new ChartRefusedError(binned);
+    }
     for (const s of series) {
         if (ids.has(s.id)) {
             throw new ChartRefusedError(`Two series are named '${s.id}'; each series needs an identity of its own.`);

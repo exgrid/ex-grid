@@ -165,7 +165,7 @@
                           "type": "object",
                           "additionalProperties": false,
                           "required": ["version", "axis", "series"],
-                          "description": "A Chart Spec of an axis across and series on it; where it says Data Handle, name a Board input. Each series says its kind, which decides how its rows are read: level, a quantity at an instant, a point a row joined by a line, never for categories with no order, such as desks; amount, a quantity that belongs whole to one position, such as a desk's P&L or a cash flow on its date, a bar a row from zero, which is how categories are compared; change, what a position adds to the ones before it, such as what each risk factor added to a book's value between two days, a bar a row from where the last one ended to where it takes the running value, a waterfall; observation, one thing measured on two quantities, a marker a row, never joined; priceRange, one period's open, high, low and close a row; rateOverInterval, a rate constant over an interval, and amountPerPeriod, a total over an interval drawn as a step of its amount per year, whose rows bound their intervals: with step preceding (the default) a row's y holds from the previous row's x to its own, so the first row only opens the first interval and its y is null; with step following, from its own x to the next row's, so the last row's y is null. An amount has one row a position: rows of a longer table are added up before they are handed in, or drawn as a pivot. A panel's amounts stand side by side, and those naming one stack on top of one another. Levels naming one stack are drawn as areas on top of one another, for what a total is made of over time, such as balances by desk: never rates or prices, which do not add up; one level alone in a stack is a filled area. Where one series of such a stack has no value the stack is not drawn, and the chart says at how many positions, so give every series a row at every position. A change's totals are the rows its total column marks, or the one bar it names in sum; where the rows between two totals come to another figure than the second, the chart says both.",
+                          "description": "A Chart Spec of an axis across and series on it; where it says Data Handle, name a Board input. Each series says its kind, which decides how its rows are read: level, a quantity at an instant, a point a row joined by a line, never for categories with no order, such as desks; amount, a quantity that belongs whole to one position, such as a desk's P&L or a cash flow on its date, a bar a row from zero, which is how categories are compared, or, on an axis with bins, how many of its rows each bin holds, a histogram; change, what a position adds to the ones before it, such as what each risk factor added to a book's value between two days, a bar a row from where the last one ended to where it takes the running value, a waterfall; observation, one thing measured on two quantities, a marker a row, never joined; priceRange, one period's open, high, low and close a row; rateOverInterval, a rate constant over an interval, and amountPerPeriod, a total over an interval drawn as a step of its amount per year, whose rows bound their intervals: with step preceding (the default) a row's y holds from the previous row's x to its own, so the first row only opens the first interval and its y is null; with step following, from its own x to the next row's, so the last row's y is null. An amount has one row a position: rows of a longer table are added up before they are handed in, or drawn as a pivot. A panel's amounts stand side by side, and those naming one stack on top of one another. Levels naming one stack are drawn as areas on top of one another, for what a total is made of over time, such as balances by desk: never rates or prices, which do not add up; one level alone in a stack is a filled area. Where one series of such a stack has no value the stack is not drawn, and the chart says at how many positions, so give every series a row at every position. A change's totals are the rows its total column marks, or the one bar it names in sum; where the rows between two totals come to another figure than the second, the chart says both.",
                           "properties": {
                             "version": { "const": 1, "description": "The version of the Chart Spec." },
                             "title": { "type": "string", "description": "The chart's title." },
@@ -486,6 +486,16 @@
                 "minItems": 1,
                 "items": { "type": "string" },
                 "description": "Columns that say which groups the labels stand in, outermost first, such as [\"Region\"] with x \"Country\": each group's positions stand together, its name said once under them; a change's rows keep their own order. Not x itself. Every series' table holds them, and a position is then named whole as \"Europe / Italy\"."
+              },
+              "bins": {
+                "type": "object",
+                "additionalProperties": false,
+                "maxProperties": 1,
+                "description": "Divides an axis of numbers into bins of one width, for how values spread, a histogram: an amount then names x and no y, and is how many of its rows each bin holds. {} takes the width the values ask for, which the answer says.",
+                "properties": {
+                  "width": { "type": "number", "exclusiveMinimum": 0 },
+                  "count": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "About how many bins; their width is round." }
+                }
               }
             }
           },
@@ -499,7 +509,7 @@
               "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange"] },
               "data": { "type": "string", "description": "The Data Handle of the table its values are read from." },
               "x": { "type": "string", "description": "The column of its positions across; left out only beside round, for one circle." },
-              "y": { "type": "string", "description": "The column of its values; every kind but priceRange." },
+              "y": { "type": "string", "description": "The column of its values; every kind but priceRange, and left out for an amount on an axis with bins." },
               "open": { "type": "string", "description": "A priceRange's open column, optional." },
               "high": { "type": "string", "description": "A priceRange's high column." },
               "low": { "type": "string", "description": "A priceRange's low column." },

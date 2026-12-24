@@ -2,6 +2,7 @@
 // before Thinning (ADR-0254), each value with the digits it was handed in with. Invariant, unformatted, a
 // byte-order mark first so Excel reads it as UTF-8; a missing value is an empty field, never a zero. The
 // port of the C# engine's `ChartCsv`, held to it by the shared cases under tests/cases/chart/.
+import { edgesOf } from './bin-edges';
 import { clockOf, finerClock, momentText, wholeDay } from './day-numbers';
 import type { ChartDefinition } from './definition';
 import { writeEvent } from './event-marks';
@@ -88,7 +89,7 @@ export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics,
     }
     for (const mark of shownEvents(definition, metrics, view)) {
         const { text: says = '' } = mark;
-        csv += row([mark.name, ...(named ? [''] : []), position(axis, mark.at), '', 'event', says]);
+        csv += row([mark.name, ...(named ? [''] : []), place(axis, mark.at), '', 'event', says]);
     }
     return csv;
 }
@@ -144,12 +145,13 @@ export function chartTable(definition: ChartDefinition, metrics: ChartMetrics, v
         }
         columns.push(...extra(s, points));
     }
+    const held = new Set(columns.flatMap(([, values]) => [...values.keys()]));
     if (events.length > 0) {
         const happened = new Map<number, string>();
         for (const mark of events) {
             // One with a time on a chart of days has its day's row, and says its time (ADR-0816).
             const at = standsAt(axis, mark.at);
-            const says = at === mark.at ? writeEvent(mark) : `${position(axis, mark.at)} ${writeEvent(mark)}`;
+            const says = at === mark.at ? writeEvent(mark) : `${place(axis, mark.at)} ${writeEvent(mark)}`;
             const before = happened.get(at);
             happened.set(at, before === undefined ? says : `${before}; ${says}`);
         }
@@ -158,7 +160,7 @@ export function chartTable(definition: ChartDefinition, metrics: ChartMetrics, v
     const xs = [...new Set(columns.flatMap(([, values]) => [...values.keys()]))].toSorted((a, b) => a - b);
     // A position a column has no value at is an empty cell (ticket 07), which only the long form tells from a missing value.
     // oxlint-disable-next-line ex-grid/no-stand-in-default -- ticket 07: the wide form leaves a position a series has no point at empty
-    const rows = xs.map(x => [position(axis, x), ...columns.map(([, values]) => values.get(x) ?? '')]);
+    const rows = xs.map(x => [held.has(x) ? position(axis, x) : place(axis, x), ...columns.map(([, values]) => values.get(x) ?? '')]);
     return frozenTable([axisTitle(axis), ...columns.map(([header]) => header)], rows);
 }
 
@@ -255,7 +257,7 @@ function observations(d: ChartDefinition, all: readonly Shown[], events: readonl
     }
     // What happened comes last, each named where a point is (ADR-0815).
     for (const mark of events) {
-        const r = ['Events', writeEvent(mark), position(d.axis, mark.at)];
+        const r = ['Events', writeEvent(mark), place(d.axis, mark.at)];
         while (r.length < header.length) {
             r.push('');
         }
@@ -355,8 +357,11 @@ function nameOf(p: ChartPoint): string {
     return p.name === undefined ? '' : p.name;
 }
 
-// A position as the files write it: a date as yyyy-MM-dd, with its time where it has one (ADR-0816), a category by its label, a number with every digit.
-function position(axis: ChartAxis, x: number): string {
+// A series' position as the files write it: one in bins by its bin's edges, as the chart says it (ADR-0903).
+const position = (axis: ChartAxis, x: number): string => (axis.binWidth === undefined ? place(axis, x) : edgesOf(x, axis.binWidth).map(roundTrip).join(' – '));
+
+// A place on the axis as the files write it: a date as yyyy-MM-dd, with its time where it has one (ADR-0816), a category by its label, a number with every digit.
+function place(axis: ChartAxis, x: number): string {
     switch (axis.values) {
         case 'dates':
             return momentText(x, finerClock(axis.clock, clockOf(x)));

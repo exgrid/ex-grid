@@ -224,6 +224,10 @@ internal static class ChartWire
         w.WriteNumber("daysPerYear", axis.DaysPerYear);
         w.WriteBoolean("packed", axis.Packed);
         w.WriteBoolean("down", axis.Down);
+        if (axis.BinWidth is { } bin)
+            w.WriteNumber("binWidth", bin);
+        else
+            w.WriteNull("binWidth");
         WriteOptional(w, "formatCode", axis.FormatCode);
         WriteScript(w, "formatScript", axis.FormatScript);
         w.WriteEndObject();

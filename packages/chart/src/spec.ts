@@ -9,6 +9,7 @@ import {
     type JsonObject, type JsonValue, type SnapshotDecimal,
 } from '@ex-grid/data';
 import { linePatterns, markerShapes } from './appearance';
+import { binsOf, mostBins, type BinRule } from './bins';
 import type { ChartData } from './chart-data';
 import type { ChartSource, ChartSourceAnswer } from './chart-source';
 import { clockOf, dateOf, finerThanMillisecond, isoDate, momentText, positionOfTicks, readMoment } from './day-numbers';
@@ -120,7 +121,8 @@ const surfaceKeys = [
     'xFormat', 'yFormat', 'zFormat',
 ];
 const triangleKeys = ['data', 'a', 'b', 'c'];
-const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format', 'groups'];
+const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format', 'groups', 'bins'];
+const binKeys = ['width', 'count'];
 const seriesKeys = [
     'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'mergeTo', 'label', 'panel', 'stack', 'share', 'total', 'sum', 'axis', 'fromZero', 'step', 'colour',
     'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels',
@@ -355,6 +357,8 @@ interface SeriesRead {
     readonly positions: readonly number[];
     // What each row's value is where it is a forecast (ADR-0812); absent where the spec marks none.
     readonly expected: readonly (string | undefined)[] | undefined;
+    // What each row holds, where the series is a count of its rows in bins (ADR-0903), which has no points until every series is read.
+    readonly counted: readonly (ChartValue | null)[] | undefined;
 }
 
 // A series of the chart, and the path of the spec's series it was read from.
@@ -363,6 +367,8 @@ interface PlacedSeries {
     readonly path: string;
     /** The bar a walk asks to have added up after its last row (ADR-0751). */
     readonly sum: string | undefined;
+    /** What the rows hold that it counts in bins (ADR-0903). */
+    readonly counted: readonly (ChartValue | null)[] | undefined;
 }
 
 class Reader {
@@ -422,9 +428,10 @@ class Reader {
             checkRound(round, root, axisElement, values, seriesArray);
         }
         this.#groupColumns = groupColumnsOf(axisElement, values);
+        const rule = binsOfAxis(axisElement, values, scale, seriesArray);
         this.#gather(seriesArray);
-        const read = seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values, round));
-        const placed = this.#summed(placedSeries(read));
+        const read = seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values, round, rule));
+        const { binWidth, placed } = this.#counted(this.#summed(placedSeries(read)), rule);
         const notes = notesOf(root);
         const axisTitle = optionalString(axisElement, 'title', 'axis');
         const packed = optionalBool(axisElement, 'packed', 'axis');
@@ -438,6 +445,7 @@ class Reader {
             ...(this.#groupColumns.length === 0 ? {} : { groups: this.#labels.groups }),
             packed: packed === undefined ? false : packed,
             down: down === undefined ? false : down,
+            ...(binWidth === undefined ? {} : { binWidth }),
             ...(formatCode === undefined ? {} : { formatCode }),
         };
         // A format code is refused at its own path (ADR-0810).
@@ -968,7 +976,17 @@ class Reader {
         }
     }
 
-    #series(s: JsonValue, path: string, values: AxisValues, round: RoundShape | undefined): SeriesRead {
+    // The series that count their rows, each counted in one set of bins made of what they all hold, whose note says the width and the rule (ADR-0903).
+    #counted(placed: readonly PlacedSeries[], rule: BinRule | undefined): { readonly binWidth?: number; readonly placed: readonly PlacedSeries[] } {
+        if (rule === undefined) {
+            return { placed };
+        }
+        const bins = defined('axis.bins', () => binsOf(placed.flatMap(p => (p.counted === undefined ? [] : p.counted)), rule));
+        this.#remarks.add(bins.note);
+        return { binWidth: bins.width, placed: placed.map(p => (p.counted === undefined ? p : { ...p, series: { ...p.series, points: bins.count(p.counted) } })) };
+    }
+
+    #series(s: JsonValue, path: string, values: AxisValues, round: RoundShape | undefined, rule: BinRule | undefined): SeriesRead {
         if (!isJsonObject(s)) {
             throw refuse(path, `${path} is a JSON object.`);
         }
@@ -991,7 +1009,17 @@ class Reader {
         }
         const rows = table.rowCount;
         const positions: number[] = [];
-        for (let r = 0; r < rows; r++) {
+        // An amount on an axis of bins is how many of its rows each bin holds, and has a place once every series' rows are read (ADR-0903).
+        const counted = rule !== undefined && kind === 'amount' && x !== undefined ? columnValues(table, x, `${path}.x`, handle) : undefined;
+        if (counted !== undefined) {
+            for (const [other, why] of countRefuses) {
+                if (jsonMember(s, other) !== undefined) {
+                    throw refuse(`${path}.${other}`, `${path}.${other} ${why}.`);
+                }
+            }
+        }
+        const placed = counted === undefined ? rows : 0;
+        for (let r = 0; r < placed; r++) {
             if (x === undefined) {
                 positions.push(this.#labels.at([requiredString(s, 'stack', path, 'the whole its shares are of')]));
                 continue;
@@ -1041,20 +1069,19 @@ class Reader {
                     throw refuse(`${path}.${c}`, `${path}.${c} belongs to a priceRange; a ${kindText} reads one value a row, from y.`);
                 }
             }
-            const y = requiredColumn(s, 'y', path, handle, table);
+            const y = counted === undefined ? requiredColumn(s, 'y', path, handle, table) : undefined;
             const { total, sum: added } = walkOf(s, path, kindText, values, handle, table);
             sum = added;
-            const read: ChartPoint[] = [];
-            for (let r = 0; r < rows; r++) {
+            const read: ChartPoint[] = y === undefined ? [] : positions.map((at, r) => {
                 const value = valueOf(cell(table, y, r, handle), `${path}.y`, handle, r);
-                read.push({
-                    x: elementAt(positions, r), y: value,
+                return {
+                    x: at, y: value,
                     ...(label === undefined ? {} : { name: cellText(cell(table, label, r, handle)) }),
                     ...(key === undefined ? {} : { row: keyOf(cell(table, key, r, handle), `${path}.key`, handle, r) }),
-                    ...(total === undefined || !flagOf(cell(table, total, r, handle), `${path}.total`, handle, r) ? {} : { part: 'total' }),
-                });
-            }
-            points = read;
+                    ...(total === undefined || !flagOf(cell(table, total, r, handle), `${path}.total`, handle, r) ? {} : { part: 'total' as const }),
+                };
+            });
+            points = counted === undefined ? read : undefined;
         }
         let edges: readonly ChartEdge[] | undefined;
         const edgesElement = jsonMember(s, 'edges');
@@ -1156,7 +1183,7 @@ class Reader {
         const expected = forecastElement === undefined ? undefined : this.#expected(forecastElement, `${path}.forecast`, kind, kindText, handle, table);
         const labelsElement = jsonMember(s, 'pointLabels');
         const pointLabels = labelsElement === undefined ? undefined : pointLabelsOf(labelsElement, `${path}.pointLabels`, kind, kindText);
-        if (kind !== 'observation') {
+        if (kind !== 'observation' && counted === undefined) {
             this.#onePosition(positions, split, splitColumn, values, kindText, path, handle, answer === undefined, x !== undefined);
         }
         const series: ChartSeriesOptions = {
@@ -1181,7 +1208,7 @@ class Reader {
             ...(expected === undefined ? {} : { forecasts: forecastParts(positions, positions.keys(), expected) }),
             ...(pointLabels === undefined ? {} : { pointLabels }),
         };
-        return { ...this.#along(series, split, positions), line, marker, colourAs, sum, positions, expected };
+        return { ...this.#along(series, split, positions), line, marker, colourAs, sum, positions, expected, counted };
     }
 
     // What each row's value is where it is a forecast (ADR-0812), and `undefined` where it was measured. A value no row
@@ -1281,6 +1308,45 @@ class Reader {
         const expected = values === 'dates' ? 'a date' : values === 'numbers' ? 'a number' : 'a label';
         throw refuse(path, `${path}: row ${String(row + 1)} of "${handle}" holds "${cellText(value)}", but the axis is ${values} and needs ${expected}.`);
     }
+}
+
+// What an amount that is a count does not say beside its x (ADR-0903).
+const countRefuses: readonly (readonly [key: string, why: string])[] = [
+    ['y', 'is left out where axis.bins divides x: the amount is how many of its rows each bin holds'],
+    ['label', 'names one row, and a bar over a bin stands for every row in it'],
+    ['key', 'names one row, and a bar over a bin stands for every row in it'],
+    ['forecast', 'marks single rows, and a bar over a bin stands for every row in it: name the column in split, and each of its values is counted apart'],
+];
+
+// The bins an axis of numbers is divided into, as the spec asks for them (ADR-0903).
+function binsOfAxis(axis: JsonObject, values: AxisValues, scale: AxisScale | undefined, series: readonly JsonValue[]): BinRule | undefined {
+    if (jsonMember(axis, 'bins') === undefined) {
+        return undefined;
+    }
+    const at = 'axis.bins';
+    const e = objectMember(axis, 'bins', 'axis');
+    known(e, at, binKeys);
+    if (values !== 'numbers') {
+        throw refuse(at, `${at} divides an axis of numbers, and axis.values is "${values}".`);
+    }
+    if (scale !== undefined && scale !== 'proportional') {
+        throw refuse('axis.scale', `axis.scale "${scale}" is not said beside bins: each is one width of the axis' own units.`);
+    }
+    const [width, count] = [jsonMember(e, 'width'), jsonMember(e, 'count')];
+    if (width !== undefined && count !== undefined) {
+        throw refuse(`${at}.count`, `${at}.count is not said beside width, which says how many bins there are.`);
+    }
+    if (width !== undefined && !(width instanceof JsonNumber && Number.isFinite(width.double) && width.double > 0)) {
+        throw refuse(`${at}.width`, `${at}.width is a number above zero: how wide each bin is, in the units of x.`);
+    }
+    const bins = count instanceof JsonNumber ? count.int32 : undefined;
+    if (count !== undefined && (bins === undefined || bins < 1 || bins > mostBins)) {
+        throw refuse(`${at}.count`, `${at}.count is a whole number from 1 to ${grouped(mostBins)}: about how many bins there are to be.`);
+    }
+    if (!series.some(s => isJsonObject(s) && jsonMember(s, 'kind') === 'amount')) {
+        throw refuse(at, `${at} counts the rows of an amount in each bin, and the chart has none: a histogram is a series of kind amount that names data and x, and no y.`);
+    }
+    return width instanceof JsonNumber ? { width: width.double } : bins === undefined ? {} : { count: bins };
 }
 
 // What a chart drawn round cannot be read with, refused by the path that says it (ADR-0902), before its rows are read.
@@ -1508,12 +1574,12 @@ function forecastParts(positions: readonly number[], rows: Iterable<number>, exp
 // The chart's series: each the spec names, a split one as a series a value, with its look (ADR-0811).
 function placedSeries(read: readonly SeriesRead[]): readonly PlacedSeries[] {
     const splitIn = new Map<string, number>();
-    return read.flatMap(({ series, split, line, marker, colourAs, sum, positions, expected }, i): readonly PlacedSeries[] => {
+    return read.flatMap(({ series, split, line, marker, colourAs, sum, positions, expected, counted }, i): readonly PlacedSeries[] => {
         const path = `series[${String(i)}]`;
         if (split === undefined) {
             const colour = colourAs === undefined ? series.id : colourOfSeries(read, colourAs, path);
             const keys = { colour, ...(line === undefined ? {} : { lineStyle: line }), ...(marker === undefined ? {} : { marker }) };
-            return [{ path, sum, series: colourAs === undefined && line === undefined && marker === undefined ? series : { ...series, keys } }];
+            return [{ path, sum, counted, series: colourAs === undefined && line === undefined && marker === undefined ? series : { ...series, keys } }];
         }
         if (colourAs !== undefined) {
             throw refuse(`${path}.colourAs`, `${path}.colourAs is not said beside split: each value of the split has a colour of its own.`);
@@ -1527,7 +1593,7 @@ function placedSeries(read: readonly SeriesRead[]): readonly PlacedSeries[] {
         const lineStyle = !drawnAsBars && line === undefined && nth > 0 ? elementAt(linePatterns, nth % linePatterns.length) : line;
         // No rows, as where a Board checks a spec against what its inputs declare: the series stands, with no points.
         if (split.length === 0) {
-            return [{ path, sum, series }];
+            return [{ path, sum, counted, series }];
         }
         return split.map(({ value, rows }) => {
             const shape = marker === undefined && series.kind === 'observation' ? value : marker;
@@ -1537,6 +1603,7 @@ function placedSeries(read: readonly SeriesRead[]): readonly PlacedSeries[] {
             return {
                 path,
                 sum,
+                counted: counted === undefined ? undefined : rows.map(r => itemAt(counted, r)),
                 series: {
                     ...rowsOf(series, rows),
                     ...(expected === undefined ? {} : { forecasts: forecastParts(positions, rows, expected) }),
@@ -1970,9 +2037,9 @@ function known(o: JsonObject, path: string, keys: readonly string[]): void {
         if (!keys.includes(name)) {
             const at = path === '' ? name : `${path}.${name}`;
             const value = jsonMember(o, name);
-            // A Reference Line's and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), so there the sentence would
-            // send an AI the wrong way.
-            const numbers = !path.startsWith('referenceLines[') && !path.startsWith('eventMarks[') && (value instanceof JsonNumber || isJsonArray(value)) ? ' a spec holds no values of the data, only the columns they are read from;' : '';
+            // A Reference Line's and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), and the bins their width (ADR-0903), so
+            // there the sentence would send an AI the wrong way.
+            const numbers = !path.startsWith('referenceLines[') && !path.startsWith('eventMarks[') && path !== 'axis.bins' && (value instanceof JsonNumber || isJsonArray(value)) ? ' a spec holds no values of the data, only the columns they are read from;' : '';
             throw refuse(at, `${at} is not part of a Chart Spec:${numbers} ${path === '' ? 'a spec' : path} takes ${keys.join(', ')}.`);
         }
     }

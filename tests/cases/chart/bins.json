@@ -1,0 +1,801 @@
+{
+  "about": "An axis of numbers divided into bins (ADR-0903): the bins a Consumer asks for, their width by a rule, a number or as given, what each holds and what is refused; and a chart of them, whose bars cover their bins and whose positions are said by their edges.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0903: bins of a width given are multiples of it, and the values are counted into them",
+      "bins": {"values": [12, 3, 27, 5, 18], "width": 10},
+      "expect": [
+        {"at": "bins.width", "is": 10},
+        {"at": "bins.from", "is": 0},
+        {"at": "bins.to", "is": 30},
+        {"at": "bins.length", "is": 3},
+        {"at": "bins.method", "is": ""},
+        {"at": "counts", "map": "y", "is": [2, 2, 1]},
+        {"at": "counts", "map": "x", "is": [5, 15, 25]},
+        {"at": "bins.note", "is": "5 values in 3 bins of 10, each from its lower edge up to its upper one."}
+      ]
+    },
+    {
+      "name": "ADR-0903: bins hold their lower edge and not their upper one, so zero starts a bin",
+      "bins": {"values": [-10, -0.5, 0, 5, 10], "width": 10},
+      "expect": [{"at": "counts", "map": "y", "is": [2, 2, 1]}, {"at": "counts", "map": "x", "is": [-5, 5, 15]}]
+    },
+    {
+      "name": "ADR-0903: bins take a value a hair from an edge as on it",
+      "bins": {"values": [0.1, 0.2, 0.3, 0.30000000000000004, 0.7], "width": 0.1},
+      "expect": [
+        {"at": "counts", "map": "y", "is": [1, 1, 2, 0, 0, 0, 1]},
+        {"at": "counts", "map": "x", "is": [0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75], "near": 1e-06},
+        {"at": "bins.from", "is": 0.1},
+        {"at": "bins.to", "is": 0.8}
+      ]
+    },
+    {
+      "name": "ADR-0903: bins take a value nearer an edge than the doubles far from zero can tell as on it, and no other",
+      "bins": {"values": [1000000000000.0, 1000000000000.6, 1000000000001.4], "width": 1},
+      "expect": [{"at": "counts", "map": "y", "is": [2, 1]}]
+    },
+    {
+      "name": "ADR-0903: bins of a width with no round edges are still multiples of it",
+      "bins": {"values": [1, 2, 3], "width": 0.7},
+      "expect": [{"at": "counts", "map": "x", "is": [1.05, 1.75, 2.45, 3.15], "near": 1e-06}, {"at": "counts", "map": "y", "is": [1, 1, 0, 1]}]
+    },
+    {
+      "name": "ADR-0903: bins that hold nothing are there as zeros",
+      "bins": {"values": [1, 45], "width": 10},
+      "expect": [{"at": "counts", "map": "y", "is": [1, 0, 0, 0, 1]}]
+    },
+    {
+      "name": "ADR-0903: bins leave a missing value out and say how many",
+      "bins": {"values": [1, null, 12, null], "width": 10},
+      "expect": [
+        {"at": "counts", "map": "y", "is": [1, 1]},
+        {"at": "bins.note", "is": "2 values in 2 bins of 10, each from its lower edge up to its upper one. 2 more have no value."}
+      ]
+    },
+    {
+      "name": "ADR-0903: bins say one missing value as one",
+      "bins": {"values": [1, null], "width": 10},
+      "expect": [{"at": "bins.note", "is": "1 value in 1 bin of 10, each from its lower edge up to its upper one. 1 more has no value."}]
+    },
+    {
+      "name": "ADR-0903: bins for about a number of them have the round width next above",
+      "bins": {"values": [0, 97], "count": 10},
+      "expect": [{"at": "bins.width", "is": 10}, {"at": "bins.length", "is": 10}]
+    },
+    {
+      "name": "ADR-0903: bins for about a number of them have a width of 2.5 where the values are no whole numbers",
+      "bins": {"values": [0.5, 20.5], "count": 9},
+      "expect": [{"at": "bins.width", "is": 2.5}]
+    },
+    {
+      "name": "ADR-0903: bins of whole numbers have whole widths",
+      "bins": {"values": [0, 20], "count": 9},
+      "expect": [{"at": "bins.width", "is": 5}]
+    },
+    {
+      "name": "ADR-0903: bins of whole numbers are never narrower than one",
+      "bins": {"values": [0, 1, 2, 3], "count": 100},
+      "expect": [{"at": "bins.width", "is": 1}, {"at": "counts", "map": "y", "is": [1, 1, 1, 1]}]
+    },
+    {
+      "name": "ADR-0903: bins with no rule follow Freedman and Diaconis where that is narrower",
+      "bins": {"values": [-31, -18, -12, -9, -7, -4, -3, -1, 0, 0, 1, 2, 2, 3, 4, 5, 6, 8, 9, 11, 14, 17, 23, 38]},
+      "expect": [
+        {"at": "bins.width", "near": 1e-06, "is": 10},
+        {"at": "bins.method", "is": "Freedman–Diaconis"},
+        {
+          "at": "bins.note",
+          "is": "24 values in 8 bins of 10, each from its lower edge up to its upper one (Freedman–Diaconis, rounded up)."
+        },
+        {"at": "counts", "map": "y", "is": [1, 0, 2, 5, 11, 3, 1, 1], "near": 1e-06}
+      ]
+    },
+    {
+      "name": "ADR-0903: bins with no rule follow Sturges where that is narrower",
+      "bins": {"values": [1.5, 2.5, 9.5, 11.5, 18.5, 19.5, 20.5, 21]},
+      "expect": [
+        {"at": "bins.width", "near": 1e-06, "is": 5},
+        {"at": "bins.method", "is": "Sturges"},
+        {"at": "bins.note", "is": "8 values in 5 bins of 5, each from its lower edge up to its upper one (Sturges, rounded up)."}
+      ]
+    },
+    {
+      "name": "ADR-0903: bins with no rule follow Sturges where half the values are one",
+      "bins": {"values": [5, 5, 5, 5, 5, 5, 5, 9]},
+      "expect": [{"at": "bins.method", "is": "Sturges"}, {"at": "bins.width", "near": 1e-06, "is": 1}]
+    },
+    {
+      "name": "ADR-0903: bins with no rule are at most 200, however far one value lies",
+      "bins": {"values": [-31, -18, -12, -9, -7, -4, -3, -1, 0, 0, 1, 2, 2, 3, 4, 5, 6, 8, 9, 11, 14, 17, 23, 38, 1000000.0]},
+      "expect": [{"at": "bins.width", "near": 1e-06, "is": 10000}, {"at": "bins.length", "near": 1e-06, "is": 102}]
+    },
+    {
+      "name": "ADR-0903: bins of values that are all one are one bin",
+      "bins": {"values": [42, 42, 42]},
+      "expect": [
+        {"at": "bins.width", "is": 1},
+        {"at": "bins.from", "is": 42},
+        {"at": "counts", "map": "y", "is": [3]},
+        {"at": "bins.note", "is": "3 values in 1 bin of 1, each from its lower edge up to its upper one."}
+      ]
+    },
+    {
+      "name": "ADR-0903: bins of small numbers have round widths and edges",
+      "bins": {"values": [0.00012, 0.00031, 0.00044, 0.00058, 0.00073]},
+      "expect": [
+        {"at": "bins.width", "near": 1e-06, "is": 0.0002},
+        {"at": "counts", "map": "x", "is": [0.0001, 0.0003, 0.0005, 0.0007], "near": 1e-06},
+        {"at": "bins.note", "is": "5 values in 4 bins of 0.0002, each from its lower edge up to its upper one (Sturges, rounded up)."}
+      ]
+    },
+    {
+      "name": "ADR-0903: bins of large numbers write them in groups",
+      "bins": {"values": [-120000, 250000, 1310000], "width": 250000},
+      "expect": [
+        {"at": "bins.note", "is": "3 values in 7 bins of 250,000, each from its lower edge up to its upper one."},
+        {"at": "bins.from", "is": -250000}
+      ]
+    },
+    {
+      "name": "ADR-0903: bins of no values are none",
+      "bins": {"values": []},
+      "expect": [
+        {"at": "bins.width", "is": 1},
+        {"at": "bins.length", "is": 0},
+        {"at": "counts", "empty": true},
+        {"at": "bins.note", "is": "There are no values to divide into bins."}
+      ]
+    },
+    {
+      "name": "ADR-0903: bins of values that are all missing are none, as wide as they were asked for",
+      "bins": {"values": [null, null], "width": 5},
+      "expect": [
+        {"at": "bins.width", "is": 5},
+        {"at": "bins.length", "is": 0},
+        {"at": "bins.note", "is": "There are no values to divide into bins. 2 have no value."}
+      ]
+    },
+    {
+      "name": "ADR-0903: bins count a part of the values in the bins of them all",
+      "bins": {"values": [3, 12, 27, 48], "width": 10, "counted": [27, 3]},
+      "expect": [{"at": "counts", "map": "y", "is": [1, 0, 1, 0, 0]}]
+    },
+    {
+      "name": "ADR-0903: a bar covers its bin from edge to edge, a pixel of the page between two",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, 0], [25.0, 5], [35.0, 3]]}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "xFrom", "near": 1e-06, "is": 0},
+        {"at": "xTo", "near": 1e-06, "is": 40},
+        {"at": "panels.0.series.0.bars", "map": "halfWidth", "is": [62, 62, 62, 62], "near": 1e-06},
+        {"at": "panels.0.series.0.bars", "map": "x", "is": [154.1, 279.1, 404.1, 529.1], "near": 1e-06},
+        {"at": "xTicks", "near": 1e-06, "is": [[0, 91.6, "0"], [10, 216.6, "10"], [20, 341.6, "20"], [30, 466.6, "30"], [40, 591.6, "40"]]},
+        {"at": "positions", "map": "0", "is": [5, 15, 25, 35]},
+        {"at": "notes", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0903: a bin that holds nothing shows no bar",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, 0], [25.0, 5], [35.0, 3]]}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.bars.1.endY", "sameAs": "panels.0.series.0.bars.1.baseY"},
+        {"at": "panels.0.series.0.bars.0.endY", "below": {"at": "panels.0.series.0.bars.0.baseY"}}
+      ]
+    },
+    {
+      "name": "ADR-0903: a bin that holds little shows two pixels",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 1], [15.0, 0], [25.0, 100000]]}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars.0",
+          "near": 1e-06,
+          "is": {
+            "x": 174.933333333,
+            "halfWidth": 82.833333333,
+            "baseY": 271,
+            "endY": 269,
+            "point": 0,
+            "rows": 1,
+            "from": 5,
+            "to": 5,
+            "role": "amount",
+            "forecast": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0903: a missing value shows no bar, and the notes count the bins",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, null], [25.0, 5], [35.0, null]]}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "panels.0.series.0.bars", "count": true, "is": 2}, {"at": "notes", "is": ["Days: 2 bins have no value."]}]
+    },
+    {
+      "name": "ADR-0903: one bin with no value is said as one",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, null], [25.0, 5]]}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "notes", "is": ["Days: 1 bin has no value."]}]
+    },
+    {
+      "name": "ADR-0903: two Amounts share the bin, half a bar's room between two bins",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "points": [[5.0, 2], [15.0, 0], [25.0, 5], [35.0, 3]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "points": [[5.0, 1], [15.0, 4], [25.0, 0], [35.0, 2]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.bars", "map": "x", "is": [129.1, 254.1, 379.1, 504.1], "near": 1e-06},
+        {"at": "panels.0.series.1.bars", "map": "x", "is": [179.1, 304.1, 429.1, 554.1], "near": 1e-06},
+        {"at": "panels.0.series.0.bars", "map": "halfWidth", "is": [25, 25, 25, 25], "near": 1e-06}
+      ]
+    },
+    {
+      "name": "ADR-0903: a Stack stands in bins as one bar",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "points": [[5.0, 2], [15.0, 0], [25.0, 5], [35.0, 3]], "stack": "Days"},
+          {"id": "b", "name": "Credit", "kind": "amount", "points": [[5.0, 1], [15.0, 4], [25.0, 0], [35.0, 2]], "stack": "Days"}
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.1.bars", "map": "halfWidth", "is": [62, 62, 62, 62], "near": 1e-06},
+        {"at": "panels.0.series.1.bars.0.baseY", "sameAs": "panels.0.series.0.bars.0.endY"}
+      ]
+    },
+    {
+      "name": "ADR-0903: a Stack of shares stands in bins",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "points": [[5.0, 2], [15.0, 1], [25.0, 5]], "stack": "Days", "share": true},
+          {"id": "b", "name": "Credit", "kind": "amount", "points": [[5.0, 2], [15.0, 3], [25.0, 0]], "stack": "Days", "share": true}
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "panels.0.left.max", "is": 1}, {"at": "notes", "is": ["Days: drawn as shares of its total."]}]
+    },
+    {
+      "name": "ADR-0903: bins that run down rise, as numbers do",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10, "down": true},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, 0], [25.0, 5], [35.0, 3]]}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.bars", "map": "x", "is": [240.375, 179.125, 117.875, 56.625], "near": 1e-06},
+        {"at": "panels.0.series.0.bars", "map": "halfWidth", "is": [30.125, 30.125, 30.125, 30.125], "near": 1e-06},
+        {"at": "xTicks", "near": 1e-06, "is": [[0, 271, "0"], [10, 209.75, "10"], [20, 148.5, "20"], [30, 87.25, "30"], [40, 26, "40"]]}
+      ]
+    },
+    {
+      "name": "ADR-0903: bins narrower than four pixels stand without a pixel between them",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [
+          {
+            "id": "d",
+            "name": "Days",
+            "kind": "amount",
+            "points": [{"generate": {"count": 300, "x": {"from": 5, "step": 10}, "y": {"mod": 7}}}]
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.bars", "count": true, "is": 300},
+        {
+          "at": "panels.0.series.0.bars.1",
+          "near": 1e-06,
+          "is": {
+            "x": 94.058,
+            "halfWidth": 0.819333333,
+            "baseY": 271,
+            "endY": 230.166666667,
+            "point": 1,
+            "rows": 1,
+            "from": 15,
+            "to": 15,
+            "role": "amount",
+            "forecast": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0903: bins narrower than a pixel are the columns they would paint together",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [
+          {
+            "id": "d",
+            "name": "Days",
+            "kind": "amount",
+            "points": [{"generate": {"count": 3000, "x": {"from": 5, "step": 10}, "y": {"mod": 7}}}]
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars.0",
+          "near": 1e-06,
+          "is": {
+            "x": 92.1,
+            "halfWidth": 0.5,
+            "baseY": 271,
+            "endY": 66.833333333,
+            "point": -1,
+            "rows": 6,
+            "from": 5,
+            "to": 55,
+            "role": "amount",
+            "forecast": false
+          }
+        },
+        {"at": "panels.0.series.0.thinned.0", "near": 1e-06, "is": {"from": 5, "to": 55, "min": 0, "max": 5, "count": 6}}
+      ]
+    },
+    {
+      "name": "ADR-0903: a curve over the bars reaches no further than the bins, and is read at their middles",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [
+          {"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, 0], [25.0, 5], [35.0, 3]]},
+          {"id": "c", "name": "Curve", "kind": "level", "sampler": {"from": -15, "to": 55, "value": {"line": [0, 0.1]}}}
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "xFrom", "is": 0}, {"at": "xTo", "is": 40}, {"at": "positions", "map": "0", "is": [5, 15, 25, 35]}]
+    },
+    {
+      "name": "ADR-0903: with the bars hidden a curve is still read at the bins' middles",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [
+          {"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, 0], [25.0, 5], [35.0, 3]]},
+          {"id": "c", "name": "Curve", "kind": "level", "sampler": {"from": -15, "to": 55, "value": {"line": [0, 0.1]}}}
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"hidden": ["d"]}},
+      "expect": [{"at": "xFrom", "is": -15}, {"at": "xTo", "is": 55}, {"at": "positions", "map": "0", "is": [5, 15, 25, 35]}]
+    },
+    {
+      "name": "ADR-0903: a Level's points stand in the bins' middles",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [
+          {"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, 0], [25.0, 5], [35.0, 3]]},
+          {"id": "e", "name": "Expected", "kind": "level", "points": [[5.0, 1], [15.0, 2], [25.0, 3], [35.0, 2]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.1.lines.0", "map": "x", "is": [154.1, 279.1, 404.1, 529.1], "near": 1e-06},
+        {"at": "panels.0.series.0.bars", "map": "x", "is": [154.1, 279.1, 404.1, 529.1], "near": 1e-06}
+      ]
+    },
+    {
+      "name": "ADR-0903: a narrowed range shows the bins whose middles are in it, whole",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, 0], [25.0, 5], [35.0, 3]]}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"from": 4, "to": 27}},
+      "expect": [{"at": "xFrom", "is": 0}, {"at": "xTo", "is": 30}, {"at": "panels.0.series.0.bars", "count": true, "is": 3}]
+    },
+    {
+      "name": "ADR-0903: a range no bin's middle is in shows none, and says the range as it is",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, 0], [25.0, 5], [35.0, 3]]}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"from": 6, "to": 9}},
+      "expect": [{"at": "positions", "empty": true}, {"at": "notes", "near": 1e-06, "is": ["No series has a point between 6 and 9."]}]
+    },
+    {
+      "name": "ADR-0903: a logarithm the viewer asks for is not drawn, and a note says why",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, 0], [25.0, 5], [35.0, 3]]}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"scale": "logarithmic"}},
+      "expect": [
+        {"at": "xFrom", "is": 0},
+        {"at": "xTo", "is": 40},
+        {"at": "notes", "is": ["The axis across stays proportional: it is divided into bins, each one width of its own units."]}
+      ]
+    },
+    {
+      "name": "ADR-0903: drawn as categories each bin is named by its edges",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, 0], [25.0, 5], [35.0, 3]]}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"scale": "categories"}},
+      "expect": [
+        {
+          "at": "xTicks",
+          "near": 1e-06,
+          "is": [[5, 154.15, "0 – 10"], [15, 279.25, "10 – 20"], [25, 404.35, "20 – 30"], [35, 529.45, "30 – 40"]]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0903: an event stands at its place and not in a bin",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, 0], [25.0, 5], [35.0, 3]]}],
+        "eventMarks": [{"name": "Break-even", "at": 20, "text": "Nothing earned"}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {
+          "at": "eventStrip.marks",
+          "near": 1e-06,
+          "is": [
+            {
+              "x": 341.6,
+              "y": 34.75,
+              "events": [{"event": 0, "x": 341.6}],
+              "tone": null,
+              "label": {"text": "Break-even", "x": 347.9, "y": 34.75, "anchor": "start"},
+              "pole": null
+            }
+          ]
+        },
+        {"at": "panels.0.eventStems", "near": 1e-06, "is": [{"x": 341.6, "y1": 34.75, "y2": 271, "tone": null}]},
+        {"at": "panels.0.series.0.bars.1.x", "near": 1e-06, "is": 279.1}
+      ]
+    },
+    {
+      "name": "ADR-0903: a Reference Line stands at its place and not in a bin",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, 0], [25.0, 5], [35.0, 3]]}],
+        "referenceLines": [{"name": "VaR", "at": 12, "axis": "positions"}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.referenceLines.0.says", "is": "VaR: 12"},
+        {"at": "panels.0.referenceLines.0.lines", "near": 1e-06, "is": [{"x1": 241.6, "y1": 26, "x2": 241.6, "y2": 271}]}
+      ]
+    },
+    {
+      "name": "ADR-0903: a label past a bar says the count, and one of an empty bin says zero",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, 0], [25.0, 5]], "pointLabels": {"at": ["all"]}}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "panels.0.labels", "map": "text", "is": ["2", "0", "5"]}]
+    },
+    {
+      "name": "ADR-0903: a label names its bin where its text asks for the name",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [
+          {
+            "id": "d",
+            "name": "Days",
+            "kind": "amount",
+            "points": [[5.0, 2], [15.0, 0], [25.0, 5]],
+            "pointLabels": {"at": ["highest"], "text": ["name", "value"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "panels.0.labels", "map": "text", "is": ["20 – 30: 5"], "near": 1e-06}]
+    },
+    {
+      "name": "ADR-0903: a forecast's bar in bins is drawn as one",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [
+          {
+            "id": "d",
+            "name": "Days",
+            "kind": "amount",
+            "points": [[5.0, 2], [15.0, 1], [25.0, 5]],
+            "forecasts": [{"from": 25, "meaning": "Budget"}]
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.bars", "map": "forecast", "is": [false, false, true]},
+        {"at": "notes", "near": 1e-06, "is": ["Budget from 20 – 30, drawn paler with a dashed outline."]}
+      ]
+    },
+    {
+      "name": "ADR-0903: a chart of bins with no points is laid out",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": []}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "positions", "empty": true}]
+    },
+    {
+      "name": "ADR-0903: a width of a tenth has edges with no digits past it",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 0.1},
+        "series": [{"id": "d", "name": "Loans", "kind": "amount", "points": [[0.15, 1], [0.25, 2], [0.35, 1]]}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "xFrom", "is": 0.1}, {"at": "xTo", "is": 0.4}]
+    },
+    {
+      "name": "ADR-0903: the tooltip says a bin by its edges",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10, "formatCode": "#,##0.0"},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, 0], [25.0, 5], [35.0, 3]]}]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 15, "panel": 0, "pointerY": 100}},
+      "expect": [{"at": "position", "is": "10.0 – 20.0"}, {"at": "lines.0.value", "is": "0"}]
+    },
+    {
+      "name": "ADR-0903: the tooltip of a bin that says a name says it",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10, "named": [[5, "Small"]]},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, 0]]}]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 5, "panel": 0, "pointerY": 100}},
+      "expect": [{"at": "position", "is": "Small"}]
+    },
+    {
+      "name": "ADR-0903: the tooltip over several bins of one pixel says from the first one's lower edge to the last one's upper",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [
+          {
+            "id": "d",
+            "name": "Days",
+            "kind": "amount",
+            "points": [{"generate": {"count": 3000, "x": {"from": 5, "step": 10}, "y": {"mod": 7}}}]
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 5, "panel": 0, "pointerY": 100}},
+      "expect": [
+        {
+          "at": "lines.0",
+          "near": 1e-06,
+          "is": {
+            "id": "d",
+            "name": "Days",
+            "look": {"colour": 0, "lineStyle": 0, "marker": 0, "shape": "circle"},
+            "kind": "amount",
+            "stacked": false,
+            "value": "0 – 5",
+            "note": "6 points, 0 – 60",
+            "y": 168.916666667
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0903: the summary says the range, the bins' width and the highest bin",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, 0], [25.0, 5], [35.0, 3]]}]
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {}, "title": "Daily P&L"},
+      "expect": [{"at": "$", "is": "Daily P&L. P&L, 0 to 40 in bins of 10. Left axis, 0 to 5. Days: maximum 5 at 20 – 30."}]
+    },
+    {
+      "name": "ADR-0903: the summary of a narrowed range says the bins in it",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, 0], [25.0, 5], [35.0, 3]]}]
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {"from": 4, "to": 27}},
+      "expect": [{"at": "$", "is": "P&L, 0 to 30 in bins of 10. Left axis, 0 to 5. Days: maximum 5 at 20 – 30."}]
+    },
+    {
+      "name": "ADR-0903: the summary of a chart of bins with no points says its range",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": []}]
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [{"at": "$", "is": "P&L, 0 to 1 in bins of 10. Left axis, 0 to 1. Days: no value in range."}]
+    },
+    {
+      "name": "ADR-0903: the long file writes a bin by its edges, and an event at its place",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, 0], [25.0, 5], [35.0, 3]]}],
+        "eventMarks": [{"name": "Break-even", "at": 20}]
+      },
+      "csv": {"form": "long", "metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [
+        {
+          "at": "$",
+          "is": "﻿Series,P&L,Value,Kind,Method\r\nDays,0 – 10,2,quoted,\r\nDays,10 – 20,0,quoted,\r\nDays,20 – 30,5,quoted,\r\nDays,30 – 40,3,quoted,\r\nBreak-even,20,,event,\r\n"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0903: the wide file writes a bin by its edges, and an event at its place",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 2], [15.0, 0], [25.0, 5], [35.0, 3]]}],
+        "eventMarks": [{"name": "Break-even", "at": 20}, {"name": "First", "at": 5}]
+      },
+      "csv": {"form": "wide", "metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [{"at": "$", "is": "﻿P&L,Days,Events\r\n0 – 10,2,First\r\n10 – 20,0,\r\n20,,Break-even\r\n20 – 30,5,\r\n30 – 40,3,\r\n"}]
+    },
+    {
+      "name": "ADR-0903: a file that guards against formulas guards a bin below zero",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[-5.0, 2], [5.0, 1]]}]
+      },
+      "csv": {"form": "wide", "metrics": {"width": 600, "height": 300}, "view": {}, "sanitizeFormulas": true},
+      "expect": [{"at": "$", "is": "﻿P&L,Days\r\n'-10 – 0,2\r\n0 – 10,1\r\n"}]
+    },
+    {
+      "name": "ADR-0903: asked for, a value no bin holds is refused",
+      "bins": {"values": [3, 12], "width": 10, "counted": [27]},
+      "throws": "chartRefused"
+    },
+    {"name": "ADR-0903: asked for, a width of nothing is refused", "bins": {"values": [3, 12], "width": 0}, "throws": "argument"},
+    {"name": "ADR-0903: asked for, a width below zero is refused", "bins": {"values": [3, 12], "width": -5}, "throws": "argument"},
+    {
+      "name": "ADR-0903: asked for, a width and a number of bins together are refused",
+      "bins": {"values": [3, 12], "width": 5, "count": 4},
+      "throws": "argument"
+    },
+    {"name": "ADR-0903: asked for, no bins at all are refused", "bins": {"values": [3, 12], "count": 0}, "throws": "argument"},
+    {
+      "name": "ADR-0903: asked for, more than a thousand asked for are refused",
+      "bins": {"values": [3, 12], "count": 1001},
+      "throws": "argument"
+    },
+    {
+      "name": "ADR-0903: asked for, a width that makes more than a thousand is refused",
+      "bins": {"values": [0, 2000], "width": 1},
+      "throws": "chartRefused"
+    },
+    {
+      "name": "ADR-0903: asked for, a value is in no bin where there are none",
+      "bins": {"values": [], "counted": [3]},
+      "throws": "chartRefused"
+    },
+    {
+      "name": "ADR-0903: bins on dates are refused",
+      "definition": {"axis": {"values": "dates", "binWidth": 7}, "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[738000, 1]]}]},
+      "throws": "chartRefused",
+      "saying": ["The axis places dates, which are not divided into bins: only an axis of numbers has a bin width."]
+    },
+    {
+      "name": "ADR-0903: bins on names are refused",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1"], "binWidth": 1},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[0, 1]]}]
+      },
+      "throws": "chartRefused",
+      "saying": ["The axis places labels, which are not divided into bins: only an axis of numbers has a bin width."]
+    },
+    {
+      "name": "ADR-0903: a width of nothing is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 0},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 1]]}]
+      },
+      "throws": "chartRefused",
+      "saying": ["The axis' bins are 0 wide, which is no width."]
+    },
+    {
+      "name": "ADR-0903: a width below zero is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": -5},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 1]]}]
+      },
+      "throws": "chartRefused",
+      "saying": ["The axis' bins are -5 wide, which is no width."]
+    },
+    {
+      "name": "ADR-0903: a logarithmic axis is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10, "scale": "logarithmic"},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 1]]}]
+      },
+      "throws": "chartRefused",
+      "saying": ["An axis divided into bins is proportional: a bin is one width of the axis' own units."]
+    },
+    {
+      "name": "ADR-0903: an axis of categories is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10, "scale": "categories", "named": [[5, "a"]]},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 1]]}]
+      },
+      "throws": "chartRefused",
+      "saying": ["An axis divided into bins is proportional: a bin is one width of the axis' own units."]
+    },
+    {
+      "name": "ADR-0903: bins that lie over one another are refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "points": [[5, 1], [12, 2]]}]
+      },
+      "throws": "chartRefused",
+      "saying": ["The bins about 5 and 12 lie over one another: each is 10 wide, and a point stands in the middle of its bin."]
+    },
+    {
+      "name": "ADR-0903: a Level's point beside a bin's middle is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [
+          {"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 1], [15.0, 2]]},
+          {"id": "e", "name": "Expected", "kind": "level", "points": [[8, 1]]}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["The bins about 5 and 8 lie over one another: each is 10 wide, and a point stands in the middle of its bin."]
+    },
+    {
+      "name": "ADR-0903: an Observation is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [
+          {"id": "d", "name": "Days", "kind": "amount", "points": [[5.0, 1]]},
+          {"id": "e", "name": "Trades", "kind": "observation", "points": [[5, 1]]}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Trades' is an Observation, which does not stand in bins: an axis with a bin width takes Amounts, and Levels over them."]
+    },
+    {
+      "name": "ADR-0903: a Change is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "e", "name": "Walk", "kind": "change", "points": [[5.0, 1], [15.0, 2]]}]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Walk' is a Change, which does not stand in bins: an axis with a bin width takes Amounts, and Levels over them."]
+    },
+    {
+      "name": "ADR-0903: a Rate over an interval is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "e", "name": "Forwards", "kind": "rateOverInterval", "step": "following", "points": [[5.0, 1], [15.0, 2]]}]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Forwards' is a Rate over an interval, which does not stand in bins: an axis with a bin width takes Amounts, and Levels over them."]
+    },
+    {
+      "name": "ADR-0903: an Amount per period is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "P&L", "binWidth": 10},
+        "series": [{"id": "e", "name": "Accrual", "kind": "amountPerPeriod", "step": "following", "points": [[5.0, 1], [15.0, null]]}]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Accrual' is an Amount per period, which does not stand in bins: an axis with a bin width takes Amounts, and Levels over them."]
+    }
+  ]
+}

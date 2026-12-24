@@ -53,6 +53,13 @@ public sealed record ChartAxis
     public bool Down { get; init; }
 
     /// <summary>
+    /// How wide the bins are that an axis of numbers is divided into, in its own units (ADR-0903); null, the default, for none. A position is then the
+    /// middle of its bin, whose bar covers it from edge to edge, and is said as the bin, <c>0 – 5,000</c>. It takes Amounts, and Levels over them.
+    /// <see cref="Bins"/> counts values into them.
+    /// </summary>
+    public double? BinWidth { get; init; }
+
+    /// <summary>
     /// Writes a position, as the column the positions came from writes it (ADR-0250). Null writes a
     /// date as <c>yyyy-MM-dd</c>, a label as itself, a named position by its name and a number
     /// invariantly.
@@ -116,9 +123,17 @@ public sealed record ChartAxis
 
     /// <summary>
     /// Writes <paramref name="position"/>, said alone, through <see cref="Format"/> or <see cref="FormatCode"/>, or in full where
-    /// the code writes two of the chart's positions alike (ADR-0816).
+    /// the code writes two of the chart's positions alike (ADR-0816); one on an axis divided into bins as its bin, <c>0 – 5,000</c> (ADR-0903).
     /// </summary>
-    public string Write(double position) => Format is { } f ? f(position) : ReadCode is { } code && !SaysInFull ? ChartCodes.WritePosition(code, Values, position) : Values switch
+    public string Write(double position) => BinWidth is { } width && Named.All(n => n.Position != position)
+        ? $"{WritePoint(Bins.Edges(position, width).From)} – {WritePoint(Bins.Edges(position, width).To)}" : WritePoint(position);
+
+    // The stretch from one position to another: `a – b`, or in bins from the first one's lower edge to the last one's upper (ADR-0903).
+    internal string WriteSpan(double from, double to) => BinWidth is { } width
+        ? $"{WritePoint(Bins.Edges(from, width).From)} – {WritePoint(Bins.Edges(to, width).To)}" : $"{Write(from)} – {Write(to)}";
+
+    // A place on the axis said alone, as Write says a position: on one divided into bins the place itself, and not the bin it is the middle of (ADR-0903).
+    internal string WritePoint(double position) => Format is { } f ? f(position) : ReadCode is { } code && !SaysInFull ? ChartCodes.WritePosition(code, Values, position) : Values switch
     {
         AxisValues.Dates => Moments.Text(position, Clock),
         AxisValues.Labels => position >= 0 && position < Labels.Count && position == Math.Floor(position) ? LabelName((int)position) : position.ToString("R", CultureInfo.InvariantCulture),
@@ -126,13 +141,13 @@ public sealed record ChartAxis
     };
 
     // A position as a tick is written: through FormatCode where the axis has one, whatever the code leaves out (ADR-0420).
-    internal string WriteTick(double position) => Format is null && ReadCode is { } code ? ChartCodes.WritePosition(code, Values, position) : Write(position);
+    internal string WriteTick(double position) => Format is null && ReadCode is { } code ? ChartCodes.WritePosition(code, Values, position) : WritePoint(position);
 
     // A position the data need not hold, an Event Mark's or a Reference Line's: as the axis writes it, but a date in full where the axis writes
     // the day beside it, or the minute beside a time, the same, as `mmm yyyy` and `d mmm` do. A time the chart's days do not have is said (ADR-0816).
     internal string WritePlace(double at)
     {
-        if (Values != AxisValues.Dates) return Write(at);
+        if (Values != AxisValues.Dates) return WritePoint(at);
         var clock = Moments.Finer(Clock, Moments.ClockOf(at));
         var inFull = Moments.Text(at, clock);
         if (!Writes) return inFull;

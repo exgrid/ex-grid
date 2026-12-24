@@ -21,7 +21,7 @@ public static class ChartSummary
         var axis = definition.Axis;
         var parts = new List<string>();
         if (!string.IsNullOrWhiteSpace(title)) parts.Add(title.Trim().TrimEnd('.') + ".");
-        parts.Add(scene.Round is { } shape && definition.Series.Count > 0 ? Circles(axis, scene, Round.Name(shape)) : $"{ChartCsv.Title(axis)}, {axis.Write(scene.XFrom)} to {axis.Write(scene.XTo)}.");
+        parts.Add(scene.Round is { } shape && definition.Series.Count > 0 ? Circles(axis, scene, Round.Name(shape)) : $"{ChartCsv.Title(axis)}, {Across(axis, scene)}.");
         // What stands on the axis of the positions, once however many panels it runs through (ADR-0814).
         parts.AddRange(scene.Panels.SelectMany(p => p.ReferenceLines).Where(l => l.Axis == ReferenceAxis.Positions).Select(l => $"{l.Says}.").Distinct());
         if (EventMarks.Summary(definition, scene.EventStrip) is { } events) parts.Add(events);
@@ -45,6 +45,15 @@ public static class ChartSummary
         }
         if (!string.IsNullOrWhiteSpace(description)) parts.Add(description.Trim());
         return string.Join(" ", parts);
+    }
+
+    // The range the chart shows, and the bins an axis divided into them has there (ADR-0903).
+    private static string Across(ChartAxis axis, ChartScene scene)
+    {
+        if (axis.BinWidth is not { } width) return $"{axis.Write(scene.XFrom)} to {axis.Write(scene.XTo)}";
+        var (from, to) = scene.Positions.Count == 0 ? (scene.XFrom, scene.XTo)
+            : (Bins.Edges(scene.Positions.Min(p => p.Position), width).From, Bins.Edges(scene.Positions.Max(p => p.Position), width).To);
+        return $"{axis.WritePoint(from)} to {axis.WritePoint(to)} in bins of {axis.WritePoint(width)}";
     }
 
     // What a round chart shows (ADR-0902): one circle, or how many and of what.

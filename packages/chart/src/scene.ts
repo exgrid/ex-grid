@@ -4,6 +4,7 @@
 import { appearanceOf } from './appearance';
 import { groupsOf, levelsOf, placeDays, placeGroups, shareRoom, type PlacedGroup } from './axis-groups';
 import { momentText } from './day-numbers';
+import { edgesOf } from './bin-edges';
 import { barsOf, isBars, narrowestGap, placesOf, stackedAt, stackOf, stacksOf, type BarRole, type DrawnBar, type Stack } from './bars';
 import type { ChartDefinition } from './definition';
 import { packedSessions } from './definition';
@@ -35,7 +36,7 @@ import { isStackedLevel, standingAt, standingLevels, type StandingLevel, type St
 import { alone, thin, thinnedLine, thinnedThrough } from './thinning';
 import { digitsOfStep, digitsOfTick, sharedCode, writeTick, writeWithin } from './tick-writing';
 import { cut, decades, fitLabels, horizontalTicks, logSteps, nameTicks, nice, tenor, type AxisStyle, type AxisTicks, type Sessions } from './ticks';
-import { axisWrites, standsAt, toNumber, writePosition, writeValue } from './values';
+import { axisWrites, standsAt, toNumber, writePoint, writePosition, writeValue } from './values';
 import { walkBars, walkNotes, walkOf } from './walks';
 
 /** Where a panel's legend sits (ADR-0271). */
@@ -447,6 +448,9 @@ const volumeShare = 0.35;
 // Past what fraction of the axis a lone Amount's bar takes its room, as the gap to neighbours it does not have.
 const loneShare = 0.1;
 
+// The least a bin is wide, in pixels, for a pixel between its bar and the next (ADR-0903).
+const leastParted = 4;
+
 // A bar's widest, in lines of text (ADR-0750).
 const widestBar = 4;
 
@@ -562,7 +566,8 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         const meaning = defined(bounded.xInterval, 'the horizontal interval').meaning;
         notes.push(`The axis ${way} stays proportional: '${bounded.name}' has a bound of ${writeWithin(low[1], Math.abs(low[1]))} in its ${meaning} at ${writePosition(axis, low[0])}, which a logarithmic axis cannot place.`);
     } else if (view.scale === 'logarithmic' && !logX) {
-        notes.push(notLogarithmic(visible.find(s => reachesZeroAcross(s) || lowBound(s.xInterval) !== undefined), way, axis.values !== 'numbers'));
+        notes.push(axis.binWidth === undefined ? notLogarithmic(visible.find(s => reachesZeroAcross(s) || lowBound(s.xInterval) !== undefined), way, axis.values !== 'numbers')
+            : `The axis ${way} stays proportional: it is divided into bins, each one width of its own units.`);
     }
     let logY = view.yScale === 'logarithmic';
     if (logY) {
@@ -608,14 +613,14 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     const rises = axis.down && axis.values === 'numbers';
 
     // The map of the positions' axis: proportional, or categories evenly spaced, centred in their slots.
-    const room = barRoom(visible, categories ? slots.size : undefined, logX, from, to, plotWidth, lh, m.devicePixelRatio);
+    const room = barRoom(visible, categories ? slots.size : undefined, logX, axis.binWidth, from, to, plotWidth, lh, m.devicePixelRatio);
     const inset = Math.max(room === undefined ? 0 : room.inset, categories ? 0 : candleInset(visible, from, to, plotWidth));
     const forward = positionMap(axis, slots, from, to, plotLeft, plotWidth, inset);
     const map: Map1 = rises ? x => 2 * plotLeft + plotWidth - forward(x) : forward;
 
-    const positions = positionsOf(visible, from, to, plotWidth, map, categories ? [...slots.keys()] : undefined);
+    const positions = positionsOf(visible, from, to, plotWidth, map, categories ? [...slots.keys()] : undefined, axis.binWidth === undefined ? undefined : definition.series);
     if (visible.length > 0 && positions.length === 0) {
-        notes.push(`No series has a point between ${writePosition(axis, from)} and ${writePosition(axis, to)}.`);
+        notes.push(`No series has a point between ${writePoint(axis, from)} and ${writePoint(axis, to)}.`);
     }
 
     // On packed sessions a date tick (a month's start) stands at the first session on or after it (ADR-0301).
@@ -646,7 +651,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     const beyond: number[] = [];
     // One about a bar stands over the bar itself, which in a group is beside its position.
     const barLayouts = new Map(room === undefined ? [] : [...new Set(visible.filter(isBars).map(s => s.panel))].map(panel =>
-        [panel, barLayout(visible.filter(s => s.panel === panel), room, plotLeft, m.devicePixelRatio, axis.down)] as const));
+        [panel, barLayout(visible.filter(s => s.panel === panel), room, plotLeft, m.devicePixelRatio, axis)] as const));
     const overBar = (mark: EventMark, at: number): number => {
         const of = visible.find(s => s.id === mark.series);
         const laid = of === undefined || !isBars(of) ? undefined : barLayouts.get(of.panel);
@@ -1298,7 +1303,7 @@ function axisOf(d: ChartDefinition, view: ChartView): ChartAxis {
     if (scale === 'categories' && d.series.some(s => s.sampler !== undefined || s.kind === 'observation')) {
         return axis;
     }
-    if (scale === 'logarithmic' && (axis.values !== 'numbers'
+    if (scale === 'logarithmic' && (axis.values !== 'numbers' || axis.binWidth !== undefined
         || d.series.some(s => reachesZeroAcross(s) || lowBound(s.xInterval) !== undefined))) {
         return axis;
     }
@@ -1312,12 +1317,14 @@ function axisOf(d: ChartDefinition, view: ChartView): ChartAxis {
 
 // The positions the pointer can be over: each point a visible series has in range, every slot of a
 // category axis, and for a sampled series one position per CSS pixel, which is as finely as the pointer
-// can tell them apart.
-function positionsOf(visible: readonly ChartSeries[], from: number, to: number, plotWidth: number, map: Map1, categories: readonly number[] | undefined): PointerPosition[] {
-    const xs = categories === undefined
-        ? new Set(visible.flatMap(s => s.points.map(p => p.x)).filter(x => x >= from && x <= to))
-        : new Set(categories);
-    if (categories === undefined) {
+// can tell them apart. On an axis divided into bins they are the
+// bins, those of the series the viewer hid where none is left, and a curve over them is read at each one's middle (ADR-0903).
+function positionsOf(visible: readonly ChartSeries[], from: number, to: number, plotWidth: number, map: Map1, categories: readonly number[] | undefined,
+    binned: readonly ChartSeries[] | undefined): PointerPosition[] {
+    const held = (series: readonly ChartSeries[]): Set<number> => new Set(series.flatMap(s => s.points.map(p => p.x)).filter(x => x >= from && x <= to));
+    const seen = held(visible);
+    const xs = categories !== undefined ? new Set(categories) : seen.size === 0 && binned !== undefined ? held(binned) : seen;
+    if (categories === undefined && binned === undefined) {
         for (const s of visible) {
             const f = s.sampler;
             if (f === undefined) {
@@ -1479,7 +1486,14 @@ function domain(axis: ChartAxis, visible: readonly ChartSeries[], view: ChartVie
         const n = nice(lo, hi, 6);
         [lo, hi] = log ? decades(lo, hi) : [n.min, n.max];
     }
-    return [view.from ?? lo, view.to ?? hi];
+    const [from, to] = [view.from ?? lo, view.to ?? hi];
+    const { binWidth: width } = axis;
+    if (width === undefined) {
+        return [from, to];
+    }
+    // Every bin whose middle is in the range, whole, whatever a curve over the bars reaches to (ADR-0903).
+    const middles = visible.flatMap(s => s.points.map(p => p.x)).filter(x => x >= from && x <= to);
+    return middles.length === 0 ? [from, to] : [edgesOf(least(middles), width)[0], edgesOf(greatest(middles), width)[1]];
 }
 
 // The key each series' legend entry hides it by, by its identity (ADR-0257): the quotes and the
@@ -2336,7 +2350,7 @@ interface BarRoom {
     readonly inset: number;
 }
 
-function barRoom(visible: readonly ChartSeries[], categories: number | undefined, logarithmic: boolean, from: number, to: number, plotWidth: number,
+function barRoom(visible: readonly ChartSeries[], categories: number | undefined, logarithmic: boolean, binWidth: number | undefined, from: number, to: number, plotWidth: number,
     lineHeight: number, dpr: number): BarRoom | undefined {
     const amounts = visible.filter(isBars);
     if (amounts.length === 0) {
@@ -2349,6 +2363,11 @@ function barRoom(visible: readonly ChartSeries[], categories: number | undefined
     }
     if (to === from) {
         return of(plotWidth, 0);
+    }
+    if (binWidth !== undefined) {
+        // A bar is as wide as its bin, a pixel of the page between it and the next; several share the bin, half a bar's room beside them (ADR-0903).
+        const slot = plotWidth * binWidth / (to - from);
+        return { width: groups > 1 ? slot / (groups + 0.5) : slot >= leastParted ? slot - 1 : slot, fits: slot * dpr >= (groups > 1 ? groups + 1 : 1), inset: 0 };
     }
     const share = (x: number): number => (logarithmic ? Math.log(x / from) / Math.log(to / from) : (x - from) / (to - from));
     const gap = narrowestGap(amounts.flatMap(s => s.points.flatMap(p => (p.x >= from && p.x <= to ? [share(p.x)] : []))));
@@ -2373,6 +2392,8 @@ function candleInset(visible: readonly ChartSeries[], from: number, to: number, 
 interface BarLayout {
     // Whether the bars lie (ADR-0753).
     readonly down: boolean;
+    // Whether they stand in bins, where one that holds nothing shows no bar (ADR-0903).
+    readonly binned: boolean;
     readonly width: number;
     readonly fits: boolean;
     readonly plotLeft: number;
@@ -2382,10 +2403,10 @@ interface BarLayout {
     readonly offset: (id: string) => number;
 }
 
-function barLayout(members: readonly ChartSeries[], room: BarRoom, plotLeft: number, dpr: number, down: boolean): BarLayout {
+function barLayout(members: readonly ChartSeries[], room: BarRoom, plotLeft: number, dpr: number, { down, binWidth }: ChartAxis): BarLayout {
     const { places, count } = placesOf(members);
     return {
-        down, width: room.width, fits: room.fits, plotLeft, dpr,
+        down, binned: binWidth !== undefined, width: room.width, fits: room.fits, plotLeft, dpr,
         alone: places.size === 1 && !members.some(s => s.kind === 'change'),
         offset: id => (defined(places.get(id), `the place of '${id}'`) - (count - 1) / 2) * room.width,
     };
@@ -2395,6 +2416,7 @@ function barPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis
     laid: BarLayout, forecastStyle: number): SeriesPiece {
     // A bar is cut at the axis' edge where the range was narrowed (ADR-0290), and left out where it stands past it.
     const y = (v: number): number => yOf(axis, Math.min(Math.max(v, axis.min), axis.max), plot);
+    const seen = (baseY: number, endY: number, negative: boolean): number => (laid.binned && endY === baseY ? endY : visibleEnd(baseY, endY, negative, plot, axis.lies));
     const shown = (b: DrawnBar): boolean => Math.max(b.base, b.end) >= axis.min && Math.min(b.base, b.end) <= axis.max;
     const bars = drawing.bars.filter(b => b.x >= from && b.x <= to && Number.isFinite(map(b.x)));
     if (laid.fits) {
@@ -2405,7 +2427,7 @@ function barPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis
                 const baseY = y(b.base);
                 return Object.freeze({
                     x: map(b.x) + offset, halfWidth: laid.width / 2, baseY,
-                    endY: s.stack === undefined ? visibleEnd(baseY, y(b.end), b.end < b.base, plot, axis.lies) : y(b.end), point: b.point, rows: 1, from: b.x, to: b.x,
+                    endY: s.stack === undefined ? seen(baseY, y(b.end), b.end < b.base) : y(b.end), point: b.point, rows: 1, from: b.x, to: b.x,
                     role: b.role, forecast: forecastAt(s, b.x) !== undefined,
                 });
             }),
@@ -2439,7 +2461,7 @@ function barPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis
             const up = hi > 0 || lo === 0;
             const baseY = y(up ? lo : hi);
             placed.push(Object.freeze({
-                x: laid.plotLeft + (column + 0.5) / laid.dpr, halfWidth: 0.5 / laid.dpr, baseY, endY: visibleEnd(baseY, y(up ? hi : lo), !up, plot, axis.lies),
+                x: laid.plotLeft + (column + 0.5) / laid.dpr, halfWidth: 0.5 / laid.dpr, baseY, endY: seen(baseY, y(up ? hi : lo), !up),
                 point: held.length === 1 ? first.point : -1, rows: held.length, from: first.x, to: last.x, role: 'amount',
                 // A column that holds a forecast is drawn as one: a value expected is never drawn as one measured (ADR-0812).
                 forecast: held.some(b => forecastAt(s, b.x) !== undefined),
@@ -2502,7 +2524,12 @@ function stackNotes(members: readonly ChartSeries[], stacks: readonly Stack[], l
         const positions = new Set(members.filter(isBars).flatMap(s => s.points.map(p => p.x)).filter(inRange));
         return positions.size === 0 ? [] : [`The bars at ${grouped(positions.size)} positions do not fit; narrow the range or ${laid.down ? 'make the chart taller' : 'widen the chart'}.`];
     }
-    return stacks.filter(stack => stack.kind === 'amount').flatMap(stack => {
+    // Elsewhere a zero shows a bar and a missing value none; in bins neither does, so the missing ones are said (ADR-0903).
+    const missing = !laid.binned ? [] : members.filter(s => isBars(s) && s.stack === undefined).flatMap(s => {
+        const count = s.points.filter(p => p.y === null && inRange(p.x)).length;
+        return count === 0 ? [] : [`${s.name}: ${count === 1 ? '1 bin has no value.' : `${grouped(count)} bins have no value.`}`];
+    });
+    return [...missing, ...stacks.filter(stack => stack.kind === 'amount').flatMap(stack => {
         if (stack.shares !== undefined) {
             return shareNotes(stack, stack.shares, from, to);
         }
@@ -2512,7 +2539,7 @@ function stackNotes(members: readonly ChartSeries[], stacks: readonly Stack[], l
             ...(lacking === 0 ? [] : [`${stack.name}: ${lacking === 1 ? '1 stack lacks a value, so it has no total.' : `${grouped(lacking)} stacks lack a value, so they have no total.`}`]),
             ...(at.some(a => a.mixed && a.total !== null) ? [`${stack.name}: the line across a stack marks its total, where values of both signs stand in it.`] : []),
         ];
-    });
+    })];
 }
 
 // What the heights of a Stack of shares are, and where it has none and why (ADR-0901).

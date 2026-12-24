@@ -247,6 +247,11 @@ export interface ChartAxisOptions {
      * beside its bar (ADR-0753); across its foot by default. It takes Amounts and Levels.
      */
     readonly down?: boolean;
+    /**
+     * How wide the bins are that an axis of numbers is divided into, in its own units (ADR-0903); none by default. A position is then the middle of its
+     * bin, whose bar covers it from edge to edge, and is said as the bin, `0 – 5,000`. It takes Amounts, and Levels over them.
+     */
+    readonly binWidth?: number;
     /** Writes a position, as the column the positions came from writes it (ADR-0250). */
     readonly format?: (position: number) => string;
     /**
@@ -277,6 +282,8 @@ export interface ChartAxis {
     readonly packed: boolean;
     /** Whether the positions run down the chart's left side (ADR-0753). */
     readonly down: boolean;
+    /** How wide the bins are that it is divided into, if it is (ADR-0903). */
+    readonly binWidth?: number;
     /** The Consumer's writer of a position, if any. */
     readonly format?: (position: number) => string;
     /** The format code that writes its positions, if any (ADR-0420). */

@@ -59,6 +59,8 @@ export type { ChartSource, ChartSourceAnswer, ChartSourceQuery } from './chart-s
 export { answerChartSpec } from './spec-answer';
 export type { ChartSpecAnswer } from './spec-answer';
 export type { SurfaceColourBar, SurfaceFace, SurfaceMesh, SurfaceMeshNode, SurfaceMeshPoint, SurfaceTick } from './surface-mesh';
+export { Bins, binsOf } from './bins';
+export type { BinRule } from './bins';
 export { FittedCurve, fitLeastSquares, fitPolynomial, fitTheilSen, theilSenLimit } from './fitting';
 export type { FitSpace, FittedCurveOptions } from './fitting';
 export {
