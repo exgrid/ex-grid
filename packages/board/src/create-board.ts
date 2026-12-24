@@ -11,6 +11,7 @@ import type { WorkbookDocument } from '@ex-grid/sheet-engine';
 import type { BoardDiff } from './board-diff';
 import type { BoardOutput } from './board-output';
 import type { BoardSource } from './board-source';
+import { boardGap, shareOf } from './board-sight';
 import type { BoardCell, BoardReading, BoardRow } from './board-spec';
 import { bindBoard, bindBoardThrough, type BoundBoard, type BoundChartView, type BoundFigureView, type BoundGridView, type BoundPivotView } from './bound-board';
 import type { BoundSheetView } from './bound-sheet';
@@ -23,8 +24,6 @@ import { elementAt, messageOf, unreachable } from './must';
 import { shapedRowKind, type ShapedRow } from './shaped-grid';
 import { count } from './words';
 
-/** The gap between views and between rows, in CSS pixels. */
-export const boardGap = 12;
 /** The height a view's title takes, in CSS pixels, written on the title itself so the view under it is drawn at
  * exactly what is left. */
 export const boardTitleHeight = 28;
@@ -711,7 +710,7 @@ export class BoardDrawing {
     // A view's share of its row at the Board's width, in pixels.
     #share(row: BoardRow, cell: BoardCell, shares: number): number {
         const { width = 1200 } = this.#options;
-        return Math.max(120, Math.floor((width - boardGap * (row.cells.length - 1)) * cell.width / shares));
+        return shareOf(width, cell.width, shares, row.cells.length);
     }
 
     #chart(bound: BoundBoard, view: BoundChartView, row: BoardRow, cell: BoardCell, shares: number, host: HTMLElement): Mounted {

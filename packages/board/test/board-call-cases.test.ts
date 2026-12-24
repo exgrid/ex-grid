@@ -17,6 +17,8 @@ interface CallCase {
     readonly drawn?: string;
     /** The Board Diff the user made on `drawn`. */
     readonly diff?: string;
+    /** The width the host draws the Board at (ADR-0892). */
+    readonly width?: number;
     readonly accepted: boolean;
     readonly text: string;
     /** The cells the call changes, as the host is told (ADR-0890). */
@@ -67,7 +69,10 @@ for (const file of files) {
             it(entry.name, () => {
                 // These cases' host knows no Data Handle: every input is bound by value, or refused.
                 const drawn = entry.drawn === undefined ? undefined : answerBoardSpec(entry.drawn, () => undefined).board;
-                const options = drawn === undefined || entry.diff === undefined ? {} : { drawn, diff: BoardDiff.read(entry.diff) };
+                const options = {
+                    ...(drawn === undefined || entry.diff === undefined ? {} : { drawn, diff: BoardDiff.read(entry.diff) }),
+                    ...(entry.width === undefined ? {} : { width: entry.width }),
+                };
                 const answer = answerBoardSpec(entry.call, () => undefined, options);
                 expect({ accepted: answer.accepted, text: answer.text }).toEqual({ accepted: entry.accepted, text: entry.text });
                 if (entry.revisions !== undefined) expect(answer.revisions).toEqual(entry.revisions);

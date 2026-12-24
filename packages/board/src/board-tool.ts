@@ -21,6 +21,7 @@ import { members } from './json-members';
 import {
     figureName, keptText, measureName, trendAxis, whereText, type DifferenceTone, type FigureMeasure, type FigurePart,
 } from './figure-spec';
+import { saySight } from './board-sight';
 import { specColumn, type GridViewSpecReading } from './grid-view-spec';
 import { plainHeader } from './entered-text';
 import { defined, elementAt, unreachable } from './must';
@@ -73,6 +74,9 @@ export interface AnswerBoardOptions extends Pick<BindBoardOptions, 'locale' | 'd
     /** Whether the answer ends with the key figures of what was drawn ({@link sayFigures}), so that the AI can say them
      * (ADR-0761); true by default. A host that has promised that no figure of its data reaches the model says false. */
     readonly figures?: boolean;
+    /** The width the Board is drawn at, in CSS pixels, as `ExBoard`'s own `width` (ADR-0892). With it the answer says which columns of a
+     * sheet lie past its right edge and how many of a chart's names are written; left out, it says nothing of them. */
+    readonly width?: number;
 }
 
 /** The id of the one view of a Board {@link boardOfChart} makes. */
@@ -142,7 +146,7 @@ export function answerBoardSpec(
 ): BoardSpecAnswer {
     try {
         const { board, data, byValue, reset } = readCall(json, tables);
-        const { locale, diff, drawn, figures = true } = options;
+        const { locale, diff, drawn, figures = true, width } = options;
         // The views the call resets lose the user's changes before anything is laid (ADR-0722); a view with none to
         // lose is not said.
         const resetting = diff === undefined ? [] : reset.views.filter(id => diff.has(id) || diff.inputs.has(id));
@@ -171,7 +175,7 @@ export function answerBoardSpec(
             const cells = revisions.filter(cell => cell.view === view.view.id);
             return view.kind !== 'sheet' || cells.length === 0 ? [] : [` ${sayRevisions(view.view.id, cells, view.document.sheets.length > 1)}`];
         }).join('');
-        return { accepted: true, text: `${sayCall(sayBoard(bound), data, byValue)}${reverted}${revised}${figures ? `\n${sayFigures(bound)}` : ''}`, board, bound, revisions };
+        return { accepted: true, text: `${sayCall(sayBoard(bound), data, byValue)}${reverted}${revised}${saySight(bound, width)}${figures ? `\n${sayFigures(bound)}` : ''}`, board, bound, revisions };
     } catch (error) { // oxlint-disable-line ex-grid/no-catch -- ADR-0340: a refused Board is the tool's answer, said to the AI; anything else is rethrown
         if (!(error instanceof BoardRefusedError)) throw error;
         return { accepted: false, text: error.path === '' ? error.message : `${error.path}: ${error.message}`, board: undefined, bound: undefined, revisions: undefined };
@@ -646,7 +650,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
         + 'without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the '
         + 'Board said in words, to check against what was meant, and with the figures its views show: a figure, a pivot\'s report, a grid\'s sums and its groups\', what a sheet\'s formulas come to and a '
         + 'chart\'s first, last, least and greatest values. Answer the user from those figures, and never state one you worked out yourself; a large pivot or grouped grid is told by its first ten items, '
-        + 'so sort it by its value to be told the greatest. Where it finds cells of a sheet worth checking, correct what is a mistake of yours before you answer. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, '
+        + 'so sort it by its value to be told the greatest. Where it finds cells of a sheet worth checking, correct what is a mistake of yours before you answer. You cannot see the screen: where it says that something is cut or out of sight, make the column, the row or the view larger and send the Board again before you answer. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, '
         + 'and the answer says what was kept and dropped; name views or a sheet\'s cells in \'reset\' to drop the user\'s changes on them.',
     inputSchema: String.raw`{
   "type": "object",

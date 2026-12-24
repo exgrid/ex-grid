@@ -46,4 +46,5 @@ export { answerReadSheet, readSheetTool } from './sheet-reading';
 export type { BoardColumnKinds, BoardDiffParts, BoardDiffReading, BoardEnteredRow } from './board-diff';
 export { BoardChartChange, BoardDiff, BoardEnteredChange, BoardGridChange, BoardGridGroups, BoardPivotChange, BoardSheetChange } from './board-diff';
 export type { BoardChrome, BoardHandle, BoardMounts, BoardOptions } from './create-board';
-export { boardGap, boardTitleHeight, createBoard, createBoardWith, familyMounts } from './create-board';
+export { boardGap } from './board-sight';
+export { boardTitleHeight, createBoard, createBoardWith, familyMounts } from './create-board';

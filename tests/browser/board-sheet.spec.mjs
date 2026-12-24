@@ -107,6 +107,32 @@ test('ADR-0800: a link narrows the rows a sheet\'s Formulas read, and what was t
     await expect(cell(page, 7, 2)).toHaveText('10.0%');
 });
 
+test('ADR-0892: what the answer tells is cut or out of sight is what the screen cuts or leaves out @behaviour', async ({ page }) => {
+    await page.goto('/board-sheet?narrow=1');
+    const hashes = sheet(page).locator('.ex-hashes');
+    await expect(hashes.first()).toBeVisible();
+    const seen = await sheet(page).evaluate(view => {
+        const box = view.querySelector('.ex-scroller').getBoundingClientRect();
+        const edge = { right: box.right - 12, bottom: box.bottom - 12 };
+        const cells = [...view.querySelectorAll('.ex-viewport .ex-row')].map(row => ({ row: Number(row.getAttribute('aria-rowindex')) - 1, bottom: row.getBoundingClientRect().bottom }));
+        const heads = [...view.querySelectorAll('.ex-header-cell')].map(head => ({ name: head.textContent.trim(), right: head.getBoundingClientRect().right }));
+        return {
+            lastRow: Math.max(...cells.filter(({ bottom }) => bottom <= edge.bottom + 0.5).map(({ row }) => row)),
+            whole: heads.filter(({ name, right }) => /^[A-E]$/.test(name) && right <= edge.right + 0.5).map(({ name }) => name),
+            hashes: [...view.querySelectorAll('.ex-hashes')].map(run => run.closest('[aria-colindex]').getAttribute('aria-colindex')),
+        };
+    });
+    const answer = await page.locator('#answer').textContent();
+    const first = 'ABCDE'[seen.whole.length];
+    expect(seen.whole.length).toBeLessThan(5);
+    expect(answer).toContain(`${first === 'E' ? 'Column E lies' : `Columns ${first} to E lie`} past its right edge`);
+    expect(seen.lastRow).toBeLessThan(8);
+    expect(answer).toContain(seen.lastRow === 7 ? 'Row 8 is reached only by scrolling' : `Rows ${seen.lastRow + 1} to 8 are reached only by scrolling`);
+    // B and C are the sheet's second and third columns: every column that shows #### is told, and no other.
+    expect([...new Set(seen.hashes)].sort()).toEqual(['2', '3']);
+    for (const column of ['B', 'C']) expect(answer).toContain(`Column ${column}, 6 wide, shows ####`);
+});
+
 test('ADR-0800: in an element as wide as what it holds, a sheet takes its share of the Board\'s width, not Excel\'s last column\'s @behaviour', async ({ page }) => {
     await page.goto('/board-sheet?fit=1');
     await expect(cell(page, 8, 2)).toHaveText('1,451,699');

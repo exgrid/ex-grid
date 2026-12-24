@@ -60,6 +60,7 @@ import { WorkbookDocument } from '@ex-grid/sheet-engine';
 // @public
 export interface AnswerBoardOptions extends Pick<BindBoardOptions, 'locale' | 'diff' | 'drawn'> {
     readonly figures?: boolean;
+    readonly width?: number;
 }
 
 // @public

@@ -883,7 +883,8 @@ each input read by value said by its rows, its number columns' sums and its Blan
 A case with `drawn` and `diff` answers a Board sent again
 ([ADR-0722](../../docs/adr/0722-an-ai-redraws-a-board-whole-and-keeps-what-the-user-changed-unless-it-changed-it-too.md)):
 `drawn` is the call drawn before, read as `call` is, and `diff` the Board Diff the user made on it, as the host hands both
-to the answer. `revisions`, where a case has it, is the cells the call changes, whole
+to the answer. `width`, where a case has it, is the width the host draws the Board at
+([ADR-0892](../../docs/adr/0892-the-answer-tells-the-ai-what-is-cut-or-out-of-sight.md)). `revisions`, where a case has it, is the cells the call changes, whole
 ([ADR-0890](../../docs/adr/0890-what-an-ai-changes-of-a-sheet-is-told-marked-and-kept-or-put-back.md)). `file`, where a case has it,
 is the sheet `view` made into a Workbook for a file at `now`
 ([ADR-0891](../../docs/adr/0891-a-boards-sheet-is-written-as-an-excel-file-where-nothing-draws-it.md)): `widths` is every column
