@@ -82,6 +82,8 @@ A share stack (100%), whose negative values have no meaning, is not offered.
 ### Names under bars are all shown
 
 On a labels axis with an Amount, no name is silently left out, which the other kinds' axes do where labels would touch.
+*(2026-12-24: every labels axis follows this rule now, whatever the series over it:
+[ADR-0754](0754-every-name-of-a-labels-axis-is-shown-whatever-the-series.md).)*
 Names that do not fit side by side, or would leave the chart, are written at 45°, then at 90°. A name that would
 take more than a third of the chart's height, or at 45° pass its left edge, is cut with `…`, and the tooltip has it
 whole; names stand at 90° where that keeps more of them. Where even upright names do not fit, the

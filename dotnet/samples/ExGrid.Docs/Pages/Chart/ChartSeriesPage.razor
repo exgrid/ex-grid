@@ -43,9 +43,8 @@
             position are refused, never added up.
         </p>
         <p>
-            Every name under the bars is shown. Where they do not fit side by side they are written at a slant and then
-            upright, a very long one is cut with "…" and is whole in the tooltip, and if even upright names do not fit,
-            the chart says how many are left out. Where one Amount has more bars than the plot has pixels, each pixel
+            Every name under the bars is shown, at a slant where they do not fit side by side
+            (<a href="exchart/series#axes">Axes</a>). Where one Amount has more bars than the plot has pixels, each pixel
             shows its lowest to its highest value, as for any thinned series; where several stand side by side, none is
             drawn and a note says to narrow the range.
         </p>
@@ -133,6 +132,14 @@
             make the three axes. A numbers axis may name its positions, as the tenors above
             (<code>Named</code>), and <code>AxisStyle</code> chooses where the ticks stand and how a date is
             written. The axis switch draws a tenor axis proportionally or as evenly spaced categories.
+        </p>
+        <p>
+            Every name of a Categories axis is shown, under bars and under lines alike: a desk left out cannot be read off
+            its neighbours. Where the names do not fit side by side they are written at a slant, and then upright. A very
+            long one is cut with "…" and is whole in the tooltip, and if even upright names do not fit, a note says how many
+            are left out. On a dates or a numbers axis a label that would touch the one before it is left out, and its tick
+            stays. For names that are to stand level, whatever their length, run the axis
+            <a href="exchart/series#horizontal-bars">down</a>.
         </p>
     </DocsSection>
 

@@ -508,7 +508,7 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
         const i = lowerBound(sessions, x);
         return i < sessions.length ? map(elementAt(sessions, i)) : NaN;
     };
-    const named = axis.values === 'labels' && (room !== undefined || lain !== undefined);
+    const named = axis.values === 'labels';
     const xTicks = lain !== undefined ? besideTicks(axis, style, from, to, points, slots, forward, m.textWidth, lh, lain.names)
         : named ? nameTicks([...slots.keys()].map(i => [i, elementAt(axis.labels, i)] as const), asked, map, m.textWidth, lh, { width: m.width, depth: m.height / 3 })
         : horizontalTicks(axis, style, from, to, points, tickMap, m.textWidth, lh);
@@ -550,7 +550,7 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
         notes.push('Dates are packed: the days nobody traded are left out, so the spacing is sessions, not calendar time.');
     }
     if (named && xTicks.labelled < xTicks.ticks.length) {
-        notes.push(`${grouped(xTicks.ticks.length - xTicks.labelled)} of ${grouped(xTicks.ticks.length)} names ${lain === undefined ? 'under the bars do not fit' : 'do not fit beside the plot'}; the tooltip says each.`);
+        notes.push(`${grouped(xTicks.ticks.length - xTicks.labelled)} of ${grouped(xTicks.ticks.length)} names do not fit ${lain === undefined ? 'under' : 'beside'} the plot; the tooltip says each.`);
     }
 
     const visibleIds = new Set(visible.map(s => s.id));

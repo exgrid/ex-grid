@@ -329,7 +329,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             if (i < 0) i = ~i;
             return i < sessions.Length ? map(sessions[i]) : double.NaN;
         };
-        var named = axis.Values == AxisValues.Labels && (room is not null || lain is not null);
+        var named = axis.Values == AxisValues.Labels;
         var xTicks = lain is not null ? BesideTicks(axis, style, from, to, points, slots, forward, metrics.EffectiveTextWidth, lh, lain.Names)
             : named ? TickLayout.Names(slots.Keys.Order().Select(i => (i, axis.Labels[(int)i])).ToList(), style.Angle, map, metrics.EffectiveTextWidth, lh, metrics.Width, metrics.Height / 3)
             : TickLayout.Horizontal(axis, style, from, to, points, tickMap, metrics.EffectiveTextWidth, lh);
@@ -362,7 +362,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         if (axis.Packed)
             notes.Add("Dates are packed: the days nobody traded are left out, so the spacing is sessions, not calendar time.");
         if (named && xTicks.Labelled < xTicks.Ticks.Count)
-            notes.Add($"{Grouped(xTicks.Ticks.Count - xTicks.Labelled)} of {Grouped(xTicks.Ticks.Count)} names {(lain is null ? "under the bars do not fit" : "do not fit beside the plot")}; the tooltip says each.");
+            notes.Add($"{Grouped(xTicks.Ticks.Count - xTicks.Labelled)} of {Grouped(xTicks.Ticks.Count)} names do not fit {(lain is null ? "under" : "beside")} the plot; the tooltip says each.");
 
         var panels = new List<PanelScene>();
         var marks = new List<ChartMark>();
