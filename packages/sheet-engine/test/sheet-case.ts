@@ -9,6 +9,7 @@ import { BorderLine, CellColour, CellFill, type BorderLineStyle, type CellFormat
 import { BorderChange, CellFormatChange } from '../src/cell-format-change';
 import { CellRange } from '../src/cell-range';
 import type { AutoFilterCriterion } from '../src/auto-filter';
+import type { ConditionalLook } from '../src/conditional-format';
 import { Culture } from '../src/culture';
 import { formatRoundTrip } from '../src/dotnet';
 import { Entry } from '../src/entry';
@@ -168,6 +169,19 @@ function lineOf(node: Json | undefined): BorderLine {
 
 function borders(of: CellBorders): JsonObject {
     return { top: line(of.top), bottom: line(of.bottom), left: line(of.left), right: line(of.right) };
+}
+
+function lineOrNull(given: BorderLine | undefined): Json {
+    return given === undefined ? null : line(given);
+}
+
+/** The parts a Conditional Look sets, by the names a Cell Format change has; null where it sets none (ADR-0770). */
+function lookJson(of: ConditionalLook): Json {
+    return of.isEmpty ? null : {
+        numberFormat: orNull(of.numberFormat?.code), fontColour: orNull(of.fontColour?.toString()), bold: orNull(of.bold), italic: orNull(of.italic),
+        underline: orNull(of.underline), strikethrough: orNull(of.strikethrough), fill: of.fill === undefined ? null : fill(of.fill),
+        top: lineOrNull(of.top), bottom: lineOrNull(of.bottom), left: lineOrNull(of.left), right: lineOrNull(of.right),
+    };
 }
 
 /** A Cell Format as Blazor's adapter hands one to .NET (ADR-0370 section 1), so every case holds that writer to the shape. */
@@ -967,6 +981,28 @@ export class Run {
                     const listed = this.workbook.autoFilterValues(sheet.name, CellRange.parse(`${letter}1`).first.column);
                     return [letter, { values: [...listed.values], blanks: listed.blanks }];
                 }));
+                break;
+            case 'conditionalFormats': {
+                // The Sheet's Conditional Formats, as its document records them: none is written as no list (ADR-0770).
+                const { conditionalFormats } = JSON.parse(this.workbook.toSheetDocument(sheet.name).toJson()) as JsonObject;
+                actual = conditionalFormats === undefined ? [] : conditionalFormats;
+                break;
+            }
+            case 'judgedBy':
+                // The Formula each Conditional Format is judged by at the corner of its ranges; null for one that reads them all (ADR-0770).
+                actual = sheet.conditionalFormats.map(rule => orNull(rule.judgedBy));
+                break;
+            case 'looks':
+                // What the Conditional Formats show on each cell: the parts set, or null for none (ADR-0770).
+                actual = perCell(a => lookJson(sheet.getLook(a)));
+                break;
+            case 'looked':
+                // The cells of each range a Conditional Format shows something on (ADR-0770).
+                actual = perRange(r => addresses([...r.cells()].filter(a => !sheet.getLook(a).isEmpty)));
+                break;
+            case 'shownFormats':
+                // The Cell Format each cell is painted with, its Conditional Formats' looks over it (ADR-0770).
+                actual = perCell(a => cellFormatJson(sheet.getShownFormat(a)));
                 break;
             case 'frozen':
                 // The Frozen Panes as [rows, columns] (ADR-0730).

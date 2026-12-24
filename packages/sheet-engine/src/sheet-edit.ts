@@ -3,10 +3,11 @@ import { CellAddress } from './cell-address';
 import type { HorizontalAlignment } from './cell-format';
 import { CellFormatChange } from './cell-format-change';
 import { CellRange } from './cell-range';
+import { rulesAfterFill, rulesAfterPaste, type ConditionalFormat } from './conditional-format';
 import { StructuralEdit } from './formulas/structural-edit';
 import { elementAt, defined } from './must';
 import { NumberFormat } from './number-format';
-import { Sheet, type AddressedState, type EntryOfCell, type FillDirection, type RewrittenEntry, type SheetBlock, SheetStep, type TypedCell } from './sheet';
+import { Sheet, type AddressedState, type EntryOfCell, type FillDirection, type Rewritten, type SheetBlock, SheetStep, type TypedCell } from './sheet';
 import { SheetChange, SheetColumnWidth, SheetRefusal, SheetRefusedError } from './sheet-change';
 import { SheetSize } from './sheet-size';
 import type { SortLevel, SortOptions } from './sort-order';
@@ -122,7 +123,8 @@ export abstract class SheetEdit {
 
     /**
      * A block copied inside ExSheet, pasted (ADR-0048, ADR-0071): Entries with their relative References shifted by the
-     * distance pasted (a Reference shifted off the Sheet is `#REF!`, as in Excel), Cell Formats with them.
+     * distance pasted (a Reference shifted off the Sheet is `#REF!`, as in Excel), Cell Formats with them, and the
+     * Conditional Formats of the cells copied in place of those of the cells written (ADR-0770 section 4).
      *
      * - At a cell, its top-left cell lands there. A block that would run past the Sheet's edge is refused by name (ADR-0050).
      * - Over a range, it is repeated to fill it, as Excel repeats a paste over a selection that is a whole multiple of
@@ -137,11 +139,12 @@ export abstract class SheetEdit {
             // The edge is the Sheet's own, Excel's or the Workbook's size (ADR-0460), so it is asked of the Sheet the paste is done on.
             const fits = SheetSize.excel.holds(at, block.rowCount, block.columnCount);
             return new PlacedEdit(sheet => sheet.offSheet(at, block.rowCount, block.columnCount), () => Sheet.place(block, at),
-                fits ? [new CellRange(at, new CellAddress(at.row + block.rowCount - 1, at.column + block.columnCount - 1))] : []);
+                fits ? [new CellRange(at, new CellAddress(at.row + block.rowCount - 1, at.column + block.columnCount - 1))] : [], block, [at]);
         }
         if (at instanceof CellRange) {
             checkWholeMultiple(block, at);
-            return new PlacedEdit(() => undefined, () => [...tiles(block, at)].flatMap(origin => [...Sheet.place(block, origin)]), [at]);
+            const origins = [...tiles(block, at)];
+            return new PlacedEdit(() => undefined, () => origins.flatMap(origin => [...Sheet.place(block, origin)]), [at], block, origins);
         }
         const ranges = [...at];
         if (ranges.length === 0) throw new RangeError('There is no range to paste over.');
@@ -157,7 +160,7 @@ export abstract class SheetEdit {
                 }
             }
             return [...states.values()];
-        }, ranges);
+        }, ranges, block, ranges.flatMap(target => [...tiles(block, target)]));
     }
 
     /**
@@ -324,6 +327,34 @@ export abstract class SheetEdit {
             { header: options.header === true, caseSensitive: options.caseSensitive === true });
     }
 
+    /**
+     * The Sheet's Conditional Formats become `rules`, the first first (ADR-0770): what Excel's Rules Manager does, as one
+     * step. Refused on a Protected Sheet (`sheetProtected`), and where a rule not on the Sheet already applies past the
+     * Workbook's size (`blockWouldLeaveSheet`).
+     */
+    static setConditionalFormats(rules: Iterable<ConditionalFormat>): SheetEdit {
+        const list = Object.freeze([...rules]);
+        return new ConditionalFormatsEdit(() => list, list);
+    }
+
+    /** `rule` added before every rule the Sheet has, as Excel's New Rule adds one (ADR-0770). Refused as `setConditionalFormats`. */
+    static addConditionalFormat(rule: ConditionalFormat): SheetEdit {
+        return new ConditionalFormatsEdit(rules => [rule, ...rules], [rule]);
+    }
+
+    /**
+     * The Conditional Formats taken off the cells of `ranges`, or off the whole Sheet when none are given (ADR-0770):
+     * Excel's Clear Rules. A rule goes on over the cells it keeps. Refused on a Protected Sheet (`sheetProtected`).
+     */
+    static clearConditionalFormats(ranges?: Iterable<CellRange>): SheetEdit {
+        if (ranges === undefined) return new ConditionalFormatsEdit(() => [], []);
+        const list = [...ranges];
+        if (list.length === 0) throw new RangeError('There is no range to clear.');
+        return new ConditionalFormatsEdit(rules => rules
+            .map(rule => list.reduce<ConditionalFormat | undefined>((left, range) => left?.without(range), rule))
+            .filter(rule => rule !== undefined), []);
+    }
+
     /** Whether the Sheet would refuse this operation as it stands, and why. Changes nothing. @internal */
     check(_sheet: Sheet): SheetRefusal | undefined {
         return undefined;
@@ -424,12 +455,20 @@ class PlacedEdit extends SheetEdit {
     readonly #refusal: (sheet: Sheet) => SheetRefusal | undefined;
     readonly #states: () => Iterable<AddressedState>;
     readonly #ranges: readonly CellRange[];
+    readonly #block: SheetBlock;
+    readonly #origins: readonly CellAddress[];
 
-    constructor(refusal: (sheet: Sheet) => SheetRefusal | undefined, states: () => Iterable<AddressedState>, ranges: readonly CellRange[]) {
+    /** `origins`: where the top-left cell of each copy of `block` lands. */
+    constructor(
+        refusal: (sheet: Sheet) => SheetRefusal | undefined, states: () => Iterable<AddressedState>, ranges: readonly CellRange[],
+        block: SheetBlock, origins: readonly CellAddress[],
+    ) {
         super();
         this.#refusal = refusal;
         this.#states = states;
         this.#ranges = ranges;
+        this.#block = block;
+        this.#origins = origins;
     }
 
     override check(sheet: Sheet): SheetRefusal | undefined {
@@ -446,7 +485,46 @@ class PlacedEdit extends SheetEdit {
 
     apply(sheet: Sheet): SheetStep {
         const placed = sheet.settle(this.#states());
-        return new CellsEdit(placed.map(p => p.address), s => s.restore(placed)).apply(sheet);
+        const rules = rulesAfterPaste(sheet.conditionalFormats, this.#block.conditionalFormats, this.#block.source, this.#origins, this.#ranges);
+        return withRules(new CellsEdit(placed.map(p => p.address), s => s.restore(placed)).apply(sheet), rules);
+    }
+}
+
+/** `step`, just done, with the Sheet's Conditional Formats become `rules` in it (ADR-0770 section 4). */
+function withRules(step: SheetStep, rules: readonly ConditionalFormat[]): SheetStep {
+    const before = step.sheet.conditionalFormats;
+    const change = step.sheet.putConditionalFormats(rules);
+    if (change === SheetChange.none) return step;
+    return new SheetStep(step.sheet, SheetChange.merge([step.change, change]),
+        s => SheetChange.merge([step.undo(), s.putConditionalFormats(before)]),
+        s => SheetChange.merge([step.redo(), s.putConditionalFormats(rules)]));
+}
+
+/** The Sheet's list of Conditional Formats changed: undone by the list it was, redone by the list it became (ADR-0770). */
+class ConditionalFormatsEdit extends SheetEdit {
+    readonly #next: (rules: readonly ConditionalFormat[]) => readonly ConditionalFormat[];
+    readonly #given: readonly ConditionalFormat[];
+
+    /** `given`: the rules the caller brings, judged against the Workbook's size where the Sheet has them not already. */
+    constructor(next: (rules: readonly ConditionalFormat[]) => readonly ConditionalFormat[], given: readonly ConditionalFormat[]) {
+        super();
+        this.#next = next;
+        this.#given = given;
+    }
+
+    override check(sheet: Sheet): SheetRefusal | undefined {
+        const held = sheet.conditionalFormats;
+        return sheet.pastSize(this.#given.filter(rule => !held.some(each => each.equals(rule))).flatMap(rule => rule.ranges));
+    }
+
+    override checkProtected(sheet: Sheet): SheetRefusal | undefined {
+        return sheet.protectedRefusal();
+    }
+
+    apply(sheet: Sheet): SheetStep {
+        const before = sheet.conditionalFormats;
+        const after = this.#next(before);
+        return new SheetStep(sheet, sheet.putConditionalFormats(after), s => s.putConditionalFormats(before), s => s.putConditionalFormats(after));
     }
 }
 
@@ -524,10 +602,11 @@ class FillEdit extends SheetEdit {
     apply(sheet: Sheet): SheetStep {
         const plan = sheet.planFill(this.source, this.target, this.direction, this.copyOnly);
         if (plan.refusal !== undefined) throw new SheetRefusedError(plan.refusal);
+        const rules = rulesAfterFill(sheet.conditionalFormats, this.source, Sheet.fillTargetOf(this.source, this.target, this.direction));
         // From whole columns or whole rows: the target's own formats, then its cells.
-        if (plan.levels !== undefined) return sheet.doFillWithLevels(plan);
+        if (plan.levels !== undefined) return withRules(sheet.doFillWithLevels(plan), rules);
         const settled = sheet.settle(plan.states);
-        return new CellsEdit(settled.map(s => s.address), s => s.restore(settled)).apply(sheet);
+        return withRules(new CellsEdit(settled.map(s => s.address), s => s.restore(settled)).apply(sheet), rules);
     }
 }
 
@@ -685,7 +764,7 @@ export abstract class WorkbookEdit extends SheetEdit {
             change,
             undo: () => {
                 workbook.uncountSheetMade(counted);
-                return workbook.takeOut(made, false, []);
+                return workbook.takeOut(made, false, { entries: [], rules: [] });
             },
             redo: () => {
                 workbook.countSheetMade(numbered);
@@ -737,14 +816,14 @@ class DeleteSheetEdit extends WorkbookEdit {
     applyIn(workbook: Workbook, sheet: Sheet): WorkbookEditDone {
         const index = workbook.indexOf(sheet);
         const shown = workbook.shown === sheet;
-        const rewritten: RewrittenEntry[] = [];
+        let rewritten: Rewritten = { entries: [], rules: [] };
         const change = workbook.takeOut(sheet, true, rewritten);
         return {
             sheet,
             change,
             undo: () => workbook.putBack(sheet, index, rewritten, shown),
             redo: () => {
-                rewritten.length = 0;
+                rewritten = { entries: [], rules: [] };
                 return workbook.takeOut(sheet, true, rewritten);
             },
         };
@@ -767,14 +846,14 @@ class MoveSheetEdit extends WorkbookEdit {
         const to = WorkbookEdit.checkIndex(this.index, workbook.sheets.length);
         const from = workbook.indexOf(sheet);
         if (from === to) return { sheet, change: SheetChange.none, undo: () => SheetChange.none, redo: () => SheetChange.none };
-        const rewritten: RewrittenEntry[] = [];
+        let rewritten: Rewritten = { entries: [], rules: [] };
         const change = workbook.move(sheet, to, rewritten);
         return {
             sheet,
             change,
             undo: () => workbook.moveBack(sheet, from, rewritten),
             redo: () => {
-                rewritten.length = 0;
+                rewritten = { entries: [], rules: [] };
                 return workbook.move(sheet, to, rewritten);
             },
         };

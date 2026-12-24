@@ -7,12 +7,15 @@ import { CellAddress } from './cell-address';
 import { borderLineStyles, BorderLine, CellBorders, CellColour, CellFill, CellFont, type BorderLineStyle, type CellFormat, type HorizontalAlignment } from './cell-format';
 import { BorderChange, CellFormatChange, CellState } from './cell-format-change';
 import { CellRange } from './cell-range';
+import type { ConditionalFormat } from './conditional-format';
+import { readConditionalFormat, readConditionalFormats } from './conditional-format-json';
 import { Entry } from './entry';
 import { FormatError } from './format-error';
 import { JsonSyntaxError, parseJson, type JsonElement } from './json-element';
 import { NumberFormat } from './number-format';
 import { SheetBlock, type EntryOfCell, type FillDirection, type TypedCell } from './sheet';
 import type { RepeatedKeyError, SheetChange } from './sheet-change';
+import { SheetDocumentError } from './sheet-document-parts';
 import { SheetEdit } from './sheet-edit';
 import { parseWrittenError, Value } from './value';
 import type { Workbook } from './workbook';
@@ -197,6 +200,13 @@ function editOf(element: JsonElement): SheetEdit {
             const args = object(argument, name);
             return SheetEdit.enterInto(items(member(args, 'targets'), 'targets').map(rangeOf), addressOf(member(args, 'at')), text(member(args, 'typed'), 'typed'));
         }
+        case 'setConditionalFormats':
+            return SheetEdit.setConditionalFormats(rulesOf(argument));
+        case 'addConditionalFormat':
+            return SheetEdit.addConditionalFormat(asRules(() => readConditionalFormat(argument)));
+        case 'clearConditionalFormats':
+            // null clears the whole Sheet's.
+            return SheetEdit.clearConditionalFormats(argument.kind === 'null' ? undefined : items(argument, name).map(rangeOf));
         case 'rename':
             return SheetEdit.rename(text(argument, 'rename'));
         case 'insertSheet': {
@@ -266,8 +276,8 @@ function borderChangeOf(element: JsonElement): BorderChange {
     });
 }
 
-// A block copied inside ExSheet: the range it came from, and each cell as copied, rows of columns, each part of its Cell
-// Format written only where the cell records it (ADR-0048, ADR-0071).
+// A block copied inside ExSheet: the range it came from, each cell as copied, rows of columns, each part of its Cell
+// Format written only where the cell records it (ADR-0048, ADR-0071), and the Conditional Formats of its cells (ADR-0770).
 function blockOf(element: JsonElement): SheetBlock {
     const block = object(element, 'a block');
     const source = rangeOf(member(block, 'source'));
@@ -278,7 +288,22 @@ function blockOf(element: JsonElement): SheetBlock {
         if (columns.length !== source.columnCount) throw new FormatError(`A row of a block copied from ${source.toString()} holds ${String(source.columnCount)} cell(s), not ${String(columns.length)}.`);
         return columns.map(stateOf);
     });
-    return new SheetBlock(source, cells);
+    const rules = optional(block, 'conditionalFormats');
+    return new SheetBlock(source, cells, rules === undefined ? [] : rulesOf(rules));
+}
+
+function rulesOf(element: JsonElement): ConditionalFormat[] {
+    return asRules(() => readConditionalFormats(element));
+}
+
+// The form is the document's, and what is not a rule so written is refused as this reader refuses anything else.
+function asRules<T>(read: () => T): T {
+    try {
+        return read();
+    } catch (error) {
+        if (error instanceof SheetDocumentError) throw new FormatError(error.message);
+        throw error;
+    }
 }
 
 function stateOf(element: JsonElement): CellState {

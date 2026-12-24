@@ -1,10 +1,13 @@
 // The serialisable form of a Sheet (C#'s SheetDocument.cs; CONTEXT.md, ADR-0048), read and written as the C#
 // engine reads and writes it, so a document written by either opens in the other.
 import { CellAddress } from './cell-address';
-import { BorderLine, borderLineStyles, CellBorders, CellColour, CellFill, CellFont, type BorderLineStyle, type HorizontalAlignment } from './cell-format';
+import { CellBorders, CellColour, CellFill, CellFont, type HorizontalAlignment } from './cell-format';
+import { colourText, readColour, readSide, writeSide } from './cell-format-json';
 import { CellRange } from './cell-range';
+import type { ConditionalFormat } from './conditional-format';
+import { readConditionalFormats, writeConditionalFormats } from './conditional-format-json';
 import { Culture } from './culture';
-import { equalsIgnoreCase, hex } from './dotnet';
+import { equalsIgnoreCase } from './dotnet';
 import { Entry } from './entry';
 import { elementAt } from './must';
 import { FormulaSyntaxError } from './formula-syntax-error';
@@ -44,6 +47,8 @@ export interface SheetDocumentLayout {
     readonly tabColour?: string | undefined;
     /** Whether the Sheet is hidden (ADR-0735); not, unless `true`. */
     readonly isHidden?: boolean;
+    /** The Conditional Formats, first first (ADR-0770); none unless given. */
+    readonly conditionalFormats?: readonly ConditionalFormat[];
 }
 
 /**
@@ -51,15 +56,15 @@ export interface SheetDocumentLayout {
  * on it — names, columns and keys, never rows (ADR-0049) — its Entries, the Cell Formats recorded on its columns, rows
  * and cells (ADR-0047, ADR-0071), the widths set on its columns (ADR-0046), whether it is protected (ADR-0650), its
  * Frozen Panes (ADR-0730), its hidden rows and columns (ADR-0731), its AutoFilter (ADR-0733), its tab colour and whether
- * it is hidden (ADR-0735), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
+ * it is hidden (ADR-0735), its Conditional Formats (ADR-0770), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
  *
  * The document is a format with a version. A reader meeting a version it does not know refuses the document rather
- * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 14
- * and reads versions 1 to 14, each as the C# engine's remarks on SheetDocument describe.
+ * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 15
+ * and reads versions 1 to 15, each as the C# engine's remarks on SheetDocument describe.
  */
 export class SheetDocument {
     /** The version this engine writes. */
-    static readonly currentVersion = 14;
+    static readonly currentVersion = 15;
 
     /** The oldest version this engine reads. */
     static readonly oldestReadableVersion = 1;
@@ -112,6 +117,9 @@ export class SheetDocument {
     /** Whether the Sheet is hidden (ADR-0735): `false` for a document read from versions 1 to 13. */
     readonly isHidden: boolean;
 
+    /** The Conditional Formats, first first (ADR-0770): none, and none for a document read from versions 1 to 14. */
+    readonly conditionalFormats: readonly ConditionalFormat[];
+
     /** @internal */
     constructor(
         culture: string,
@@ -137,6 +145,7 @@ export class SheetDocument {
         this.filteredRows = checkFiltered(layout.autoFilter, layout.filteredRows);
         this.tabColour = checkTabColour(layout.tabColour);
         this.isHidden = layout.isHidden === true;
+        this.conditionalFormats = layout.conditionalFormats ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- none recorded is none
     }
 
     /**
@@ -222,6 +231,8 @@ export class SheetDocument {
         // Written only where the tab has a colour, and where the Sheet is hidden (version 14; ADR-0735).
         if (this.tabColour !== undefined) json.string('tabColour', this.tabColour);
         if (this.isHidden) json.boolean('sheetHidden', true);
+        // Written only where the Sheet has a rule (version 15; ADR-0770).
+        if (this.conditionalFormats.length > 0) writeConditionalFormats(json, 'conditionalFormats', this.conditionalFormats);
         writeAxis(json, 'columns', this.columns, run => `${CellAddress.columnName(run.first)}:${CellAddress.columnName(run.last)}`);
         writeAxis(json, 'rows', this.rows, run => `${String(run.first + 1)}:${String(run.last + 1)}`);
         if (this.columnWidths.length > 0) {
@@ -322,7 +333,7 @@ export function sheetDocumentOf(sheet: Sheet, tables: readonly SheetDocumentTabl
         { ...parts, isProtected: sheet.isProtected, frozenRows: sheet.frozenRows, frozenColumns: sheet.frozenColumns,
           hiddenRows: sheet.hiddenRows, hiddenColumns: sheet.hiddenColumns,
           ...(sheet.autoFilter === undefined ? {} : { autoFilter: sheet.autoFilter, filteredRows: sheet.filteredRows }),
-          tabColour: sheet.tabColour, isHidden: sheet.isHidden });
+          tabColour: sheet.tabColour, isHidden: sheet.isHidden, conditionalFormats: sheet.conditionalFormats });
 }
 
 /** A cell as a Sheet Document records it, one object of its `"cells"`. */
@@ -394,18 +405,6 @@ function writeCellFormat(
     if (locked !== undefined) json.boolean('locked', locked);
 }
 
-function writeSide(json: JsonWriter, side: string, line: BorderLine): void {
-    if (line.isNone) return;
-    json.startObject(side);
-    json.string('style', lineStyleName(line.style));
-    if (!line.colour.isAutomatic) json.string('color', colourText(line.colour));
-    json.endObject();
-}
-
-function colourText(colour: CellColour): string {
-    return `#${hex(colour.rgb, 6)}`;
-}
-
 /** Reads a Sheet Document's object, or with `workbookCulture` one Sheet of a Workbook Document. */
 function read(root: JsonElement & { kind: 'object' }, number: number, workbookCulture: string | undefined): SheetDocument {
     let culture = workbookCulture;
@@ -422,6 +421,7 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     let autoFilter: { readonly filter: SheetAutoFilter; readonly filtered: HiddenPositions } | undefined;
     let tabColour: string | undefined;
     let isHidden = false;
+    let conditionalFormats: readonly ConditionalFormat[] = [];
     for (const [key, value] of root.properties) {
         if (key === 'version' && workbookCulture === undefined) continue;
         if (key === 'culture' && workbookCulture === undefined) {
@@ -449,6 +449,8 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
         } else if (key === 'sheetHidden' && number >= 14) {
             if (value.kind !== 'true' && value.kind !== 'false') throw new SheetDocumentError(`'${jsonText(value)}' does not say whether the Sheet is hidden.`);
             isHidden = value.kind === 'true';
+        } else if (key === 'conditionalFormats' && number >= 15) {
+            conditionalFormats = readConditionalFormats(value);
         } else if (key === 'columns' && number >= 3) {
             // The whole Sheet is recorded as whole columns (A:XFD), so a column run may span every row and every column.
             columns = readAxis(value, 'column', number, text => {
@@ -486,7 +488,7 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
         { columns, rows, columnWidths: widths, isProtected, frozenRows: frozen[0], frozenColumns: frozen[1],
           hiddenRows: hidden[0], hiddenColumns: hidden[1],
           ...(autoFilter === undefined ? {} : { autoFilter: autoFilter.filter, filteredRows: autoFilter.filtered }),
-          tabColour, isHidden });
+          tabColour, isHidden, conditionalFormats });
 }
 
 /** Whether `text` is a tab colour as a document records one: `#` and six hexadecimal digits, upper case (ADR-0735). @internal */
@@ -811,19 +813,6 @@ function readFormat(value: JsonElement): NumberFormat {
     return reading.format;
 }
 
-/**
- * A colour as version 8 records it: `"automatic"` or `"#RRGGBB"`. Any other kind — an `.xlsx` theme colour, a colour's
- * name — is refused by name, never guessed at (ADR-0048, 2026-09-30).
- */
-function readColour(value: JsonElement): CellColour {
-    if (value.kind === 'string') {
-        if (value.value === 'automatic') return CellColour.automatic;
-        const rgb = CellColour.fromHex(value.value);
-        if (rgb !== undefined) return rgb;
-    }
-    throw new SheetDocumentError(`'${jsonText(value)}' is not a colour a Sheet Document records: a colour is "automatic" or "#RRGGBB", and no other kind is read.`);
-}
-
 function readFont(value: JsonElement): CellFont {
     if (value.kind !== 'object') throw new SheetDocumentError(`'${jsonText(value)}' is not a Font.`);
     let font = CellFont.default;
@@ -875,35 +864,6 @@ function readBorders(value: JsonElement): CellBorders {
         }
     }
     return borders;
-}
-
-function readSide(side: string, value: JsonElement): BorderLine {
-    if (value.kind !== 'object') throw new SheetDocumentError(`'${jsonText(value)}' is not the line on a cell's ${side} side.`);
-    let style: BorderLineStyle | undefined;
-    let colour = CellColour.automatic;
-    for (const [key, element] of value.properties) {
-        if (key === 'style') {
-            style = element.kind === 'string' ? lineStyleOf(element.value) : undefined;
-            if (style === undefined) throw new SheetDocumentError(`'${jsonText(element)}' is not one of Excel's thirteen line styles.`);
-        } else if (key === 'color') {
-            colour = readColour(element);
-        } else {
-            throw new SheetDocumentError(`'${key}' is not part of a Border: its line style and its colour.`);
-        }
-    }
-    if (style === undefined) throw new SheetDocumentError(`The line on a cell's ${side} side says no line style.`);
-    return new BorderLine(style, colour);
-}
-
-/** The names Excel's own file gives the thirteen line styles (`ST_BorderStyle`), where they differ from the style's own. */
-const fileNames: Partial<Record<BorderLineStyle, string>> = { slantedDashDot: 'slantDashDot' };
-
-function lineStyleName(style: BorderLineStyle): string {
-    return fileNames[style] ?? style;
-}
-
-function lineStyleOf(name: string): BorderLineStyle | undefined {
-    return borderLineStyles.find(s => s !== 'none' && lineStyleName(s) === name);
 }
 
 function readAlignment(value: JsonElement, allowGeneral: boolean): HorizontalAlignment {
