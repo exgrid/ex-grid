@@ -2,7 +2,7 @@
 @using ExGrid.Docs.Examples.Chart
 
 <DocsPage Product="ExChart" Title="Tooltip and Chart Filters"
-          Lead="The tooltip shows every series of a panel at one position, read with a mouse, the arrow keys or a finger. A drag across the plot narrows the range, and one with Shift held selects points; a click on a bar can go into what is under it. The chart raises what the user changed and keeps none of it.">
+          Lead="The tooltip shows every series of a panel at one position, read with a mouse, the arrow keys or a finger. A drag across the plot narrows the range, and one with Shift held selects points; a click on a bar can go into what is under it. Charts of one page can be read and narrowed together. The chart raises what the user changed and keeps none of it.">
 
     <DocsSection Title="The tooltip">
         <p>
@@ -62,6 +62,38 @@
             same definition again with tomorrow's values keeps what the user chose.
         </p>
         <DocsExample Builtin="typeof(RangeAndEvents)" Mud="typeof(RangeAndEventsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Charts read together">
+        <p>
+            "What was the volatility on the day the P&L fell" is asked of two charts at once. Make a <code>ChartSync</code> and
+            hand the same one to each chart that belongs together, as its <code>Sync</code> (ADR-0932). What is read on one, by
+            the pointer, an arrow key or a finger, shows on the others at the same date, and a range narrowed on one narrows
+            them all. The charts may differ in width, in height and in their dates, and stand anywhere on the page.
+        </p>
+        <DocsExample Builtin="typeof(ChartsReadTogether)" Mud="typeof(ChartsReadTogetherMud)" Files="@(["Examples/Chart/DeskAndMarket.cs"])" CodeOpen="true" />
+        <p>
+            <strong>Each chart reads its own nearest position</strong>, as under its own pointer, and its tooltip names it: beside
+            a day above, the week it is nearest to. A chart that ends before the date read shows nothing there, rather than its
+            last value. On an axis of names it is the same name, wherever it stands on the other chart.
+        </p>
+        <p>
+            <strong>Each chart raises its own <code>OnRangeChanged</code></strong>, whichever of them the user dragged, so what a
+            page kept for one it keeps for each. A range your page hands to one chart is your page's, and goes to no other.
+            What is hidden in a legend, selected or opened stays each chart's own.
+        </p>
+        <p>
+            <strong>Keep the <code>ChartSync</code> in a field</strong>: one made in the markup is another at every render, and
+            joins nothing. Nothing crosses to .NET as the pointer moves. In TypeScript it is
+            <code>const sync = new ChartSync()</code> and the option <code>sync</code>, and in React the prop, held in a
+            <code>useState</code> or outside the component. On a <a href="exboard#charts-read-together">Board</a>,
+            <code>sync</code> lists the charts.
+        </p>
+        <p>
+            Series read against one axis in one frame are <a href="exchart/panels#panels">panels of one chart</a>, which share
+            the axis itself. Charts whose axes hold other values, dates on one and prices on the other, hear nothing of each
+            other. A scatter, a heat map and circles take no part in the reading; the first two share the range.
+        </p>
     </DocsSection>
 
     <DocsSection Title="Selecting points">

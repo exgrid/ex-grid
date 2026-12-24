@@ -7,6 +7,7 @@
 import { AggregateResult } from '@ex-grid/data';
 import { Aggregation } from '@ex-grid/data';
 import { AxisScale } from '@ex-grid/chart';
+import type { AxisValues } from '@ex-grid/chart';
 import { BoardInput } from '@ex-grid/data';
 import { CellAddress } from '@ex-grid/sheet-engine';
 import { CellFormatChange } from '@ex-grid/sheet-engine';
@@ -177,6 +178,7 @@ export interface BoardChartQuery {
 
 // @public
 export interface BoardChartView {
+    readonly axis: AxisValues | undefined;
     readonly data: readonly string[];
     readonly id: string;
     readonly kind: 'chart';
@@ -438,6 +440,7 @@ export interface BoardReading {
     readonly layout: readonly BoardRow[];
     readonly links: readonly BoardLink[];
     readonly outputs: readonly BoardOutputDeclaration[];
+    readonly sync: readonly (readonly string[])[];
     readonly title: string;
     readonly views: readonly BoardView[];
 }

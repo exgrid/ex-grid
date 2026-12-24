@@ -201,6 +201,22 @@ public class ScriptChartTests : BunitContext
         Assert.Empty(raised!);
     }
 
+    [Fact] // ADR-0932: charts handed one Chart Sync are told one name, which no other has, and one handed none is told none
+    public void ADR0932_charts_handed_one_sync_are_told_one_name()
+    {
+        var (sync, other) = (new ChartSync(), new ChartSync());
+        string? Told(ChartSync? handed)
+        {
+            Render<ScriptChart>(ps => ps.Add(c => c.Definition, Bonds(P(0, 3), P(5, 4))).Add(c => c.Sync, handed));
+            return Parsed(_module.Invocations["attachChart"][^1].Arguments[2]).GetProperty("options").GetProperty("sync").GetString();
+        }
+        var name = Told(sync);
+        Assert.False(string.IsNullOrEmpty(name));
+        Assert.Equal(name, Told(sync));
+        Assert.NotEqual(name, Told(other));
+        Assert.Null(Told(null));
+    }
+
     [Fact] // ADR-0935: the points the user selected are raised whole with the Row Keys the points were handed in with, and what the page holds goes back by series
     public async Task ADR0935_the_selection_is_raised_and_handed_back()
     {

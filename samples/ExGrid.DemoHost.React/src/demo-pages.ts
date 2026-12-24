@@ -155,6 +155,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'The year\'s P&L by region, whose bars open into desks and then traders by a click, a second tap or Enter, with the names gone into above the plot as the way back, on a page of its own and on a Board, whose table follows (ADR-0937).',
     },
     {
+        route: 'chart-sync', title: 'Charts read together', group: 'ExChart',
+        description: 'A P&L by day and a volatility by week of different widths, read together: what is pointed at on one stands on the other at its date, and a range dragged on one narrows both, on a page of its own and on a Board (ADR-0932).',
+    },
+    {
         route: 'chart-bridge', title: 'Charting a selection', group: 'ExChart',
         description: 'A curve history charted from the grid\'s context menu: series in columns along the dates or in rows across the tenors, Add to chart, a refusal by name, a chart that keeps its rows through a recalculation and a deleted row, and a click that moves the grid\'s Focus (ADR-0258).',
     },

@@ -3,7 +3,7 @@
 // their packages: here each is a stand-in that records what the Board hands it, and the tests judge what the Board
 // decides — what it lays out, what a selection narrows, what a press hands on, which Diff it raises, what it refuses.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { thinChartData, type ChartHandle, type ChartOptions } from '@ex-grid/chart';
+import { ChartSync, thinChartData, type ChartHandle, type ChartOptions } from '@ex-grid/chart';
 import type { GridHandle, GridOptions, GridSelection } from '@ex-grid/core';
 import { ticksFromText, type Snapshot } from '@ex-grid/data';
 import type { PivotHandle, PivotViewOptions } from '@ex-grid/pivot';
@@ -190,6 +190,9 @@ function call<A extends unknown[]>(handler: ((...args: A) => void) | undefined, 
     if (handler === undefined) throw new Error('The Board handed the view no such handler.');
     handler(...args);
 }
+
+/** A chart's view of the trades' P&L by day, by its id. */
+const pnlChart = (id: string) => ({ id, chart: { version: 1, axis: { values: 'dates' }, series: [{ id: 'pnl', name: 'P&L', kind: 'level', data: 'trades', x: 'day', y: 'pnl' }] } });
 
 describe('createBoard (ADR-0340)', () => {
     it('lays out each row\'s views at the row\'s height, a chart at its share of the Board\'s width', () => {
@@ -528,6 +531,21 @@ describe('createBoard (ADR-0340)', () => {
         expect(pivot.options.source).toBe(before);
         // A selection narrows the page while it is made, and is no change of the user's to keep.
         expect(diffs).toEqual([]);
+    });
+
+    it('hands the charts the Board lists together one Chart Sync, and the others none; each narrowed is its own change of the user\'s (ADR-0932)', () => {
+        const ids = ['a', 'b', 'c', 'd', 'alone'];
+        const { mounts, diffs } = draw({ board: readBoard(JSON.stringify({ ...boardJson(), views: ids.map(pnlChart), layout: [{ views: ids }], sync: [['a', 'c'], ['d', 'b']] })) });
+        const [a, b, c, d, alone] = mounts.charts.map(chart => chart.options.sync);
+        expect(a).toBeInstanceOf(ChartSync);
+        expect([c === a, d === b, b === a, alone]).toEqual([true, true, false, undefined]);
+        for (const chart of [mounts.charts[0], mounts.charts[2]]) {
+            if (chart === undefined) throw new Error('No chart.');
+            call(chart.options.onRangeChanged, { from: 739_908, to: 739_909 });
+        }
+        const last = diffs.at(-1);
+        if (last === undefined) throw new Error('No change raised.');
+        expect([...last.charts.keys()]).toEqual(['a', 'c']);
     });
 
     it('stands a chart in what was opened, narrows the views beside it, and raises it as a change of the user\'s (ADR-0937)', () => {

@@ -51,7 +51,7 @@ public class BoardSpecCaseTests
         }
         Assert.False(entry.ContainsKey("refused"), "Expected a refusal; the Board was read.");
         var held = Summary(board);
-        var keys = entry.ContainsKey("expect") ? null : new[] { "links", "outputs" }.Where(entry.ContainsKey).ToArray();
+        var keys = entry.ContainsKey("expect") ? null : new[] { "links", "outputs", "sync" }.Where(entry.ContainsKey).ToArray();
         Assert.True(keys is null || keys.Length > 0, "The case says neither what it expects nor what it refuses.");
         foreach (var key in keys ?? [])
             Assert.True(JsonNode.DeepEquals(entry[key], held[key]), $"{key}: expected {entry[key]!.ToJsonString()}, read {held[key]!.ToJsonString()}.");
@@ -63,7 +63,15 @@ public class BoardSpecCaseTests
     private static JsonArray Names(IEnumerable<string> names) => new([.. names.Select(n => (JsonNode)n)]);
 
     /// <summary>What a Board holds, as tests/cases/README.md writes it under boardSpec.</summary>
-    private static JsonObject Summary(BoardReading board) => new()
+    private static JsonObject Summary(BoardReading board)
+    {
+        var shown = Whole(board);
+        if (board.Sync.Count > 0)
+            shown["sync"] = new JsonArray([.. board.Sync.Select(together => (JsonNode)Names(together))]);
+        return shown;
+    }
+
+    private static JsonObject Whole(BoardReading board) => new()
     {
         ["title"] = board.Title,
         ["inputs"] = new JsonArray([.. board.Inputs.Select(i =>

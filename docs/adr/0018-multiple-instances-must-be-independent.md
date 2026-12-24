@@ -34,6 +34,10 @@ grid's own Keyboard Field, inside the root, and the field is the tab stop. The l
 root and hears the field's keys first. Which grid is active is answered by
 `root.contains(document.activeElement)`. Each grid has its own field; nothing is shared.
 
+*(2026-12-24, [ADR-0932](./0932-charts-that-share-a-chart-sync-are-read-and-narrowed-together.md).)* **Charts are joined only by hand**: a page
+that wants two of them read and narrowed together makes a Chart Sync and gives it to each. It is an object, not a name, so two
+components never join their charts by choosing the same word.
+
 Ctrl+C ([ADR-0005](./0005-copy-refuses-rather-than-truncates.md)), Ctrl+A
 ([ADR-0011](./0011-selection-is-rectangles-in-index-space-and-is-dropped-on-reorder.md)) and the
 Enter cycling ([ADR-0012](./0012-anchor-focus-and-keyboard-navigation.md)) **all ride on this**,

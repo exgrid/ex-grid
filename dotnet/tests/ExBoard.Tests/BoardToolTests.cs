@@ -54,7 +54,7 @@ public sealed class BoardToolTests
         Assert.Equal("draw_board", BoardSpec.Tool.Name);
         using var schema = JsonDocument.Parse(BoardSpec.Tool.InputSchema);
         var board = schema.RootElement.GetProperty("properties").GetProperty("board").GetProperty("properties");
-        Assert.Equal(["version", "title", "inputs", "views", "layout", "links", "outputs"], board.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["version", "title", "inputs", "views", "layout", "links", "sync", "outputs"], board.EnumerateObject().Select(p => p.Name));
         Assert.Equal(["text", "decimal", "double", "integer", "date", "boolean"],
             board.GetProperty("inputs").GetProperty("additionalProperties").GetProperty("properties").GetProperty("columns")
                 .GetProperty("items").GetProperty("properties").GetProperty("type").GetProperty("enum").EnumerateArray().Select(e => e.GetString()));

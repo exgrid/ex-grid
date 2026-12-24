@@ -812,7 +812,17 @@
     {
       "name": "ADR-0783: a pivot's link compares a field it places in a group, by the input's column",
       "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}, \"quotes\": {\"columns\": [{\"name\": \"desk\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}]}}, {\"id\": \"other\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}]}}, {\"id\": \"limits\", \"grid\": {\"data\": \"limits\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"limit\", \"format\": \"#,##0\"}]}}, {\"id\": \"quotes\", \"grid\": {\"data\": \"quotes\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 4, \"rows\": [{\"field\": \"Years (day)\"}], \"columns\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}], \"groups\": [{\"name\": \"Years (day)\", \"field\": \"day\", \"kind\": \"date\", \"unit\": \"year\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"other\", \"limits\", \"quotes\", \"byDesk\", \"curve\"]}], \"links\": [{\"from\": \"byDesk\", \"to\": [\"blotter\"], \"on\": [\"day\"]}]}",
-      "links": [{"from": "byDesk", "to": ["blotter"], "on": ["day"]}]
+      "links": [
+        {
+          "from": "byDesk",
+          "to": [
+            "blotter"
+          ],
+          "on": [
+            "day"
+          ]
+        }
+      ]
     },
     {
       "name": "ADR-0783: a link refused at 'links[0].on[0]': The link compares column 'Years (day)', which input 'trades' of view 'byDesk' does not declare.",
@@ -1141,6 +1151,120 @@
       "refused": {
         "path": "views[0].grid.columns[0].tone",
         "message": "Column 'pnl': a tone is \"sign\", a gain and a loss each toned, or \"negative\", a loss alone."
+      }
+    },
+    {
+      "name": "ADR-0932: a Board lists the charts read and narrowed together",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"pnl\", \"volatility\"]]}",
+      "sync": [
+        [
+          "pnl",
+          "volatility"
+        ]
+      ]
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync': \"pnl\"",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": \"pnl\"}",
+      "refused": {
+        "path": "sync",
+        "message": "A Board lists the charts read together in 'sync', a list of views for each that belong together."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0]': [\"pnl\", \"volatility\"]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [\"pnl\", \"volatility\"]}",
+      "refused": {
+        "path": "sync[0]",
+        "message": "Charts are read together two or more at a time: a list names at least two views."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0]': [[]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[]]}",
+      "refused": {
+        "path": "sync[0]",
+        "message": "Charts are read together two or more at a time: a list names at least two views."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0]': [[\"pnl\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"pnl\"]]}",
+      "refused": {
+        "path": "sync[0]",
+        "message": "Charts are read together two or more at a time: a list names at least two views."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0][1]': [[\"pnl\", 2]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"pnl\", 2]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "A name is text."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0][1]': [[\"pnl\", \"pnl\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"pnl\", \"pnl\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "'pnl' is named twice."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0][1]': [[\"pnl\", \"vega\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"pnl\", \"vega\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "The list names view 'vega', which the Board does not have."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0][1]': [[\"pnl\", \"blotter\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"pnl\", \"blotter\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "The list names view 'blotter', a grid; charts are read together, and no other view."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0][0]': [[\"byDesk\", \"pnl\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"byDesk\", \"pnl\"]]}",
+      "refused": {
+        "path": "sync[0][0]",
+        "message": "The list names view 'byDesk', a pivot; charts are read together, and no other view."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0][0]': [[\"deskChart\", \"byName\"]], one of them a pivot's",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}, {\"id\": \"deskChart\", \"chart\": {\"pivot\": \"byDesk\"}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}, {\"views\": [\"deskChart\"]}], \"sync\": [[\"deskChart\", \"byName\"]]}",
+      "refused": {
+        "path": "sync[0][0]",
+        "message": "The list names view 'deskChart', the chart of a pivot, which is read with no other chart."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0][1]': [[\"byName\", \"shares\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"byName\", \"shares\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "The list names view 'shares', drawn as circles, which are read along no axis."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[1][0]': [[\"pnl\", \"volatility\"], [\"pnl\", \"volatility\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"pnl\", \"volatility\"], [\"pnl\", \"volatility\"]]}",
+      "refused": {
+        "path": "sync[1][0]",
+        "message": "View 'pnl' stands in another list already; a chart is read with those of one list."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0][1]': [[\"pnl\", \"byName\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"pnl\", \"byName\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "View 'byName' is along labels and view 'pnl' along dates; charts read together have axes that hold the same."
       }
     },
     {

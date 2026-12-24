@@ -91,6 +91,7 @@ function summary(board: BoardReading): JsonObject {
         layout: board.layout.map(row => ({ cells: row.cells.map(c => [c.view, c.width]), height: row.height })),
         links: board.links.map(l => ({ from: l.from, to: [...l.to], on: [...l.on], ...(l.by === 'filters' ? { by: l.by } : {}) })),
         outputs: board.outputs.map(o => ({ name: o.name, from: o.from, on: [...o.on], confirm: o.confirm, ...(o.entered ? { entered: true } : {}) })),
+        ...(board.sync.length > 0 ? { sync: board.sync.map(together => [...together]) } : {}),
     };
 }
 
@@ -122,7 +123,7 @@ for (const { name: file, json } of files) {
                     expect(held).toEqual(expected);
                     return;
                 }
-                const keys = ['links', 'outputs'].filter(k => entry[k] !== undefined);
+                const keys = ['links', 'outputs', 'sync'].filter(k => entry[k] !== undefined);
                 expect(keys.length).toBeGreaterThan(0);
                 for (const k of keys) expect(held[k]).toEqual(entry[k]);
             });

@@ -35,6 +35,8 @@ next step.
   the linking view is dropped ([ADR-0011](0011-selection-is-rectangles-in-index-space-and-is-dropped-on-reorder.md)), its filter goes with it; a stale filter never stays
   quietly. Selection is not capped (spine rule 5): a source that cannot execute a long list of values
   refuses with the reason.
+- *(2026-12-24, [ADR-0932](0932-charts-that-share-a-chart-sync-are-read-and-narrowed-together.md).)* **`sync` lists the charts read and narrowed together**
+  (`"sync": [["pnl", "volatility"]]`). It is no link: it narrows no rows and filters no input, and it goes both ways, where links run one way.
 - **A Board's output is a value condition, raised on a confirm** (Q6). An output is declared
   (`"outputs": {"chosen": {"from": "trades", "on": ["tradeId"]}}`) and raised only by a confirm action
   the Board declares, never by a selection on the way. It carries the condition on the input and the

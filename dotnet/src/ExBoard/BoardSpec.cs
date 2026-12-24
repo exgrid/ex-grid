@@ -16,6 +16,9 @@ namespace ExBoard;
 public sealed record BoardReading(string Title, IReadOnlyList<BoardInput> Inputs, IReadOnlyList<BoardView> Views, IReadOnlyList<BoardRow> Layout,
     IReadOnlyList<BoardLink> Links, IReadOnlyList<BoardOutputDeclaration> Outputs)
 {
+    /// <summary>The charts read and narrowed together (ADR-0932), by their views' ids, a list for each that belong together.</summary>
+    public IReadOnlyList<IReadOnlyList<string>> Sync { get; init; } = [];
+
     /// <summary>The input named <paramref name="name"/>, or null.</summary>
     public BoardInput? Input(string name) => Inputs.FirstOrDefault(i => i.Name == name);
 
@@ -87,12 +90,13 @@ public sealed record BoardPivotView : BoardView
 /// ADR-0340), kept as written and read against its inputs' data when the Board is drawn.</summary>
 public sealed record BoardChartView : BoardView
 {
-    internal BoardChartView(string id, string title, string spec, IReadOnlyList<string> data, IReadOnlyList<BoardChartSeries> series)
+    internal BoardChartView(string id, string title, string spec, IReadOnlyList<string> data, IReadOnlyList<BoardChartSeries> series, AxisValues? axis)
         : base(id, title)
     {
         Spec = spec;
         Data = data;
         Series = series;
+        Axis = axis;
     }
 
     /// <summary>The Chart Spec, as JSON.</summary>
@@ -103,6 +107,9 @@ public sealed record BoardChartView : BoardView
 
     /// <summary>What each of its series reads its points from: what a link that starts at the chart is held to (ADR-0936).</summary>
     public IReadOnlyList<BoardChartSeries> Series { get; }
+
+    /// <summary>What the positions of its axis are: what charts read together share (ADR-0932). Null for one drawn as circles, which is read along no axis.</summary>
+    public AxisValues? Axis { get; }
 }
 
 /// <summary>A Figure View (ADR-0760): one Aggregation of one column, large, with what it is compared with.</summary>
@@ -172,6 +179,7 @@ public sealed record BoardCell(string View, int Width);
 ///            {"id": "curve", "chart": {…}}, {"id": "total", "figure": {…}}],
 ///  "layout": [{"views": ["total"]}, {"views": ["blotter", "byDesk"], "widths": [2, 1], "height": 360}, {"views": ["curve"]}],
 ///  "links": [{"from": "blotter", "to": ["byDesk", "curve"], "on": ["desk"]}],
+///  "sync": [["curve", "volatility"]],
 ///  "outputs": {"chosen": {"from": "blotter", "on": ["tradeId"], "confirm": "Book these trades"}}}
 /// </code>
 /// A grid is <see cref="GridViewSpec"/>'s spec, a pivot names its input and holds a
@@ -189,7 +197,8 @@ public sealed record BoardCell(string View, int Width);
 /// names one that is not there, or gives widths or heights that are no widths or heights; and a link
 /// (<see cref="BoardLink"/>) from a view that is not a grid or a pivot, on a field a pivot does not place
 /// in its rows or columns, to a view that is not there, to its own
-/// view or one that narrows it, on a column its views' inputs do not all declare of one kind; a pivot that sums a
+/// view or one that narrows it, on a column its views' inputs do not all declare of one kind; charts read together that are
+/// fewer than two, are no charts drawn along an axis, stand in two lists, or whose axes hold other values; a pivot that sums a
 /// column dividing by another (ADR-0802); and an
 /// output (<see cref="BoardOutputDeclaration"/>) from a view that is not a grid, on a column its input
 /// does not declare or computes, or with no confirm action to raise it.</para>
@@ -202,7 +211,7 @@ public static partial class BoardSpec
     /// <summary>A row's height when the layout gives none, in CSS pixels.</summary>
     public const double DefaultRowHeight = 320;
 
-    private static readonly string[] RootKeys = ["version", "title", "inputs", "views", "layout", "links", "outputs"];
+    private static readonly string[] RootKeys = ["version", "title", "inputs", "views", "layout", "links", "outputs", "sync"];
     private static readonly string[] OutputKeys = ["from", "on", "entered", "confirm"];
     private static readonly string[] LinkKeys = ["from", "to", "on", "by"];
     private static readonly string[] ViewKeys = ["id", "title", "grid", "pivot", "chart", "figure", "sheet"];
@@ -376,8 +385,55 @@ public static partial class BoardSpec
 
         var layout = ReadLayout(root, views);
         var links = ReadLinks(root, views, Shape);
-        return new BoardReading(title, inputs, views, layout, links, ReadOutputs(root, views, inputs));
+        return new BoardReading(title, inputs, views, layout, links, ReadOutputs(root, views, inputs)) { Sync = ReadSync(root, views) };
     }
+
+    // The charts read together (ADR-0932), each held to the first of its list.
+    private static List<IReadOnlyList<string>> ReadSync(JsonElement root, List<BoardView> views)
+    {
+        var sync = new List<IReadOnlyList<string>>();
+        if (!root.TryGetProperty("sync", out var list))
+            return sync;
+        if (list.ValueKind != JsonValueKind.Array)
+            throw new BoardRefusedException("sync", "A Board lists the charts read together in 'sync', a list of views for each that belong together.");
+        const string few = "Charts are read together two or more at a time: a list names at least two views.";
+        var placed = new HashSet<string>(StringComparer.Ordinal);
+        var s = 0;
+        foreach (var together in list.EnumerateArray())
+        {
+            var path = $"sync[{s++}]";
+            var ids = Names(together, path, few);
+            if (ids.Count < 2)
+                throw new BoardRefusedException(path, few);
+            BoardChartView? first = null;
+            for (var i = 0; i < ids.Count; i++)
+            {
+                var (id, at) = (ids[i], $"{path}[{i}]");
+                var view = views.FirstOrDefault(v => v.Id == id) ?? throw new BoardRefusedException(at, $"The list names view '{id}', which the Board does not have.");
+                if (view is BoardPivotChartView)
+                    throw new BoardRefusedException(at, $"The list names view '{id}', the chart of a pivot, which is read with no other chart.");
+                if (view is not BoardChartView chart)
+                    throw new BoardRefusedException(at, $"The list names view '{id}', a {KindOf(view)}; charts are read together, and no other view.");
+                if (chart.Axis is null)
+                    throw new BoardRefusedException(at, $"The list names view '{id}', drawn as circles, which are read along no axis.");
+                if (!placed.Add(id))
+                    throw new BoardRefusedException(at, $"View '{id}' stands in another list already; a chart is read with those of one list.");
+                first ??= chart;
+                if (chart.Axis != first.Axis)
+                    throw new BoardRefusedException(at, $"View '{id}' is along {Along(chart)} and view '{first.Id}' along {Along(first)}; charts read together have axes that hold the same.");
+            }
+            sync.Add(ids);
+        }
+        return sync;
+    }
+
+    private static string Along(BoardChartView chart) => chart.Axis switch
+    {
+        AxisValues.Dates => "dates",
+        AxisValues.Numbers => "numbers",
+        AxisValues.Labels => "labels",
+        _ => throw new InvalidOperationException($"Internal: chart '{chart.Id}' is along no axis."),
+    };
 
     private static List<BoardOutputDeclaration> ReadOutputs(JsonElement root, List<BoardView> views, IReadOnlyList<BoardInput> inputs)
     {
@@ -545,7 +601,14 @@ public static partial class BoardSpec
 
     private static List<string> Names(JsonElement owner, string member, string path, string missing)
     {
-        if (!owner.TryGetProperty(member, out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() == 0)
+        if (!owner.TryGetProperty(member, out var list))
+            throw new BoardRefusedException(path, missing);
+        return Names(list, path, missing);
+    }
+
+    private static List<string> Names(JsonElement list, string path, string missing)
+    {
+        if (list.ValueKind != JsonValueKind.Array || list.GetArrayLength() == 0)
             throw new BoardRefusedException(path, missing);
         var names = new List<string>();
         var i = 0;
@@ -777,7 +840,14 @@ public static partial class BoardSpec
         var reads = new List<BoardChartSeries>();
         foreach (var one in series.EnumerateArray())
             reads.Add(new BoardChartSeries(one.GetProperty("data").GetString()!, one.TryGetProperty("x", out var x) ? x.GetString() : null));
-        return new BoardChartView(id, title, raw, data, reads.AsReadOnly());
+        AxisValues? axis = spec.TryGetProperty("round", out _) ? null : spec.GetProperty("axis").GetProperty("values").GetString() switch
+        {
+            "dates" => AxisValues.Dates,
+            "numbers" => AxisValues.Numbers,
+            "labels" => AxisValues.Labels,
+            var other => throw new InvalidOperationException($"Internal: a chart read along '{other}'."),
+        };
+        return new BoardChartView(id, title, raw, data, reads.AsReadOnly(), axis);
     }
 
     // An input's declared columns as a table of no rows.

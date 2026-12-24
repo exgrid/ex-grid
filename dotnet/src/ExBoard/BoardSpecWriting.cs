@@ -67,6 +67,19 @@ public static partial class BoardSpec
                 json.WriteEndObject();
             }
             json.WriteEndArray();
+            // Written only where there is one, so that a Board without is read by an earlier version.
+            if (board.Sync.Count > 0)
+            {
+                json.WriteStartArray("sync");
+                foreach (var together in board.Sync)
+                {
+                    json.WriteStartArray();
+                    foreach (var id in together)
+                        json.WriteStringValue(id);
+                    json.WriteEndArray();
+                }
+                json.WriteEndArray();
+            }
             json.WriteStartObject("outputs");
             foreach (var output in board.Outputs)
             {

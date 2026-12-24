@@ -414,6 +414,8 @@ public static partial class BoardSpec
                 : $"A selection in {link.From}{(board[link.From] is BoundChartView { Thinned: false, Whole.OpensInto.Count: > 0 } ? ", or what is opened there," : "")} narrows";
             text.Append(CultureInfo.InvariantCulture, $" {narrows} {And(link.To)} on {And(link.On)}.");
         }
+        foreach (var together in reading.Sync)
+            text.Append(CultureInfo.InvariantCulture, $" {And(together)} are read at one position and narrowed to one range.");
         foreach (var output in reading.Outputs)
             text.Append(CultureInfo.InvariantCulture, $" \"{output.Confirm}\" hands on {And(output.On)} of {(output.Entered ? "every row filled in" : $"the rows selected in {output.From}")}, as output {output.Name}.");
         if (reading.Links.Count == 0 && reading.Outputs.Count == 0)
@@ -1059,6 +1061,15 @@ public static partial class BoardSpec
                       "on": { "type": "array", "items": { "type": "string" } },
                       "by": { "enum": ["selection", "filters"] }
                     }
+                  }
+                },
+                "sync": {
+                  "type": "array",
+                  "description": "Charts, by their views' ids, read together, a list for each that belong together: what the reader points at in one is shown in the others at the same date, number or name, and a range narrowed in one narrows the others. Say it wherever two charts lie along the same axis, such as a P&L and a volatility by day. Their axes hold the same values, and none is drawn round.",
+                  "items": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": { "type": "string" }
                   }
                 },
                 "outputs": {

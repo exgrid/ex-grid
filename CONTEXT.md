@@ -285,6 +285,13 @@ and answers with the bars that are there
 ([ADR-0937](./docs/adr/0937-a-position-opens-into-what-is-under-it-and-the-trail-above-the-plot-is-the-way-back.md)).
 _Avoid_: breadcrumb, drill-down (a pivot's Show Details)
 
+**Chart Sync**:
+What a page makes once and hands to each chart that belongs together: a position read on one is read on
+the others, and a range narrowed on one narrows them all, each found by its date, number or name. It is a
+thing handed over, never a name two charts happen to share
+([ADR-0932](./docs/adr/0932-charts-that-share-a-chart-sync-are-read-and-narrowed-together.md)).
+_Avoid_: chart group, syncId, linked charts (a Board's link narrows by values)
+
 **Chart Spec**:
 A chart said in JSON, as an AI writes it: the Data Handles and columns it reads, each series' Series
 Kind, and its Notes, against a published schema with a version. It holds no data; a Reference Line's value

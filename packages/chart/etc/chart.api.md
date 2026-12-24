@@ -301,6 +301,7 @@ export interface ChartOptions {
     readonly sanitizeFormulas?: boolean;
     readonly scale?: AxisScale;
     readonly selected?: readonly SelectedPoint[];
+    readonly sync?: ChartSync;
     readonly title?: string;
     readonly width?: number;
     readonly yScale?: AxisScale;
@@ -542,6 +543,10 @@ export const chartSpecVersion = 1;
 
 // @public
 export function chartSummary(definition: ChartDefinition, scene: ChartScene, title?: string, description?: string): string;
+
+// @public
+export class ChartSync {
+}
 
 // @public
 export interface ChartTable {

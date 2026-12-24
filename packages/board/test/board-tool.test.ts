@@ -54,7 +54,7 @@ describe('the draw_board tool (ADR-0340, in ADR-0320\'s form)', () => {
         expect(boardSpecTool.name).toBe('draw_board');
         const members = object(object(readJsonText(boardSpecTool.inputSchema), 'properties'), 'board');
         const properties = object(members, 'properties');
-        expect(jsonMemberNames(properties)).toEqual(['version', 'title', 'inputs', 'views', 'layout', 'links', 'outputs']);
+        expect(jsonMemberNames(properties)).toEqual(['version', 'title', 'inputs', 'views', 'layout', 'links', 'sync', 'outputs']);
         const type = object(object(object(object(object(object(properties, 'inputs'), 'additionalProperties'), 'properties'), 'columns'), 'items'), 'properties');
         expect(jsonMember(object(type, 'type'), 'enum')).toEqual(['text', 'decimal', 'double', 'integer', 'date', 'boolean']);
     });

@@ -466,7 +466,7 @@ function sayRead(name: string, snapshot: Snapshot): string {
 /**
  * The Board said in words, as the tool answers an accepted one: what its inputs compute and how many of their rows are
  * Blank for it (ADR-0802), then its views in the layout's order, each with what it
- * shows, then its links and its outputs. The counterpart of C#'s `BoardSpec.Say`.
+ * shows, then its links, the charts read together and its outputs. The counterpart of C#'s `BoardSpec.Say`.
  */
 export function sayBoard(bound: BoundBoard): string {
     const reading = bound.board;
@@ -482,6 +482,7 @@ export function sayBoard(bound: BoundBoard): string {
             ? ` The filters of ${link.from} narrow ${and(link.to)} on ${and(link.on)}.`
             : ` A selection in ${link.from}${opensOf(bound.view(link.from)) ? ', or what is opened there,' : ''} narrows ${and(link.to)} on ${and(link.on)}.`;
     }
+    for (const together of reading.sync) text += ` ${and(together)} are read at one position and narrowed to one range.`;
     for (const output of reading.outputs) {
         text += ` "${output.confirm}" hands on ${and(output.on)} of ${output.entered ? 'every row filled in' : `the rows selected in ${output.from}`}, as output ${output.name}.`;
     }
@@ -1013,6 +1014,15 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
               "on": { "type": "array", "items": { "type": "string" } },
               "by": { "enum": ["selection", "filters"] }
             }
+          }
+        },
+        "sync": {
+          "type": "array",
+          "description": "Charts, by their views' ids, read together, a list for each that belong together: what the reader points at in one is shown in the others at the same date, number or name, and a range narrowed in one narrows the others. Say it wherever two charts lie along the same axis, such as a P&L and a volatility by day. Their axes hold the same values, and none is drawn round.",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "items": { "type": "string" }
           }
         },
         "outputs": {

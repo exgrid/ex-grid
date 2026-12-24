@@ -303,6 +303,15 @@
                   }
                 }
               },
+              "sync": {
+                "type": "array",
+                "description": "Charts, by their views' ids, read together, a list for each that belong together: what the reader points at in one is shown in the others at the same date, number or name, and a range narrowed in one narrows the others. Say it wherever two charts lie along the same axis, such as a P&L and a volatility by day. Their axes hold the same values, and none is drawn round.",
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": { "type": "string" }
+                }
+              },
               "outputs": {
                 "type": "object",
                 "description": "What the user hands on from a grid, only when they press its confirm: its selected rows, by 'on', or every row they filled in, by 'entered'.",

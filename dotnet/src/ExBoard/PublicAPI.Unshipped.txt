@@ -172,7 +172,10 @@ ExBoard.BoardChartSeries.Deconstruct(out string! Data, out string? X) -> void
 ExBoard.BoardChartSeries.Equals(ExBoard.BoardChartSeries? other) -> bool
 ExBoard.BoardChartSeries.X.get -> string?
 ExBoard.BoardChartSeries.X.init -> void
+ExBoard.BoardChartView.Axis.get -> ExChart.Engine.AxisValues?
 ExBoard.BoardChartView.Series.get -> System.Collections.Generic.IReadOnlyList<ExBoard.BoardChartSeries!>!
+ExBoard.BoardReading.Sync.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<string!>!>!
+ExBoard.BoardReading.Sync.init -> void
 ExBoard.BoundBoard.ConditionOfPoints(ExBoard.BoardLink! link, System.Collections.Generic.IReadOnlyList<ExChart.SelectedPoint!>! points) -> ExBoard.LinkCondition?
 ExBoard.BoundBoard.OpenChart(string! id, System.Collections.Generic.IReadOnlyList<string!>! opened) -> bool
 ExBoard.BoundBoard.SelectPoints(string! from, System.Collections.Generic.IReadOnlyList<ExChart.SelectedPoint!>! points) -> bool

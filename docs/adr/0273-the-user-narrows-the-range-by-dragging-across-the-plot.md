@@ -16,11 +16,13 @@ axis' own values (dates, numbers, categories).
   moved along the plot narrows; moved up or down it scrolls the page.** The plots had taken both, so a page of charts could
   not be scrolled past on a phone. Where the positions run down (ADR-0753) the two would be one gesture, and it scrolls: there
   a finger narrows nothing, and the range is typed.
+- *(2026-12-24, [ADR-0935](./0935-the-user-selects-points-of-a-chart-by-click-and-by-a-box-and-the-page-holds-them.md))* **With Shift held, or while Select points is on, a drag
+  draws a box and selects**, where the page hears a selection. A plain drag narrows on every chart, as before.
+- *(2026-12-24, [ADR-0932](./0932-charts-that-share-a-chart-sync-are-read-and-narrowed-together.md))* **A range the user narrows, by any of these ways, narrows
+  every chart of the same Chart Sync**, and each raises its own.
 
 ## Considered
 
-- *(2026-12-24, [ADR-0935](./0935-the-user-selects-points-of-a-chart-by-click-and-by-a-box-and-the-page-holds-them.md))* **With Shift held, or while Select points is on, a drag
-  draws a box and selects**, where the page hears a selection. A plain drag narrows on every chart, as before.
 - **Typed only**: no pointer work, but nobody narrows by reading a curve and typing dates.
 - **A navigator under the chart** (Highcharts Stock): shows where the window sits, at the cost of
   drawing every series twice. Not in the first version.
