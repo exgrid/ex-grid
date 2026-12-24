@@ -443,6 +443,8 @@ RTL **content** is supported; RTL **layout** is refused. The distinction is the 
 | **VZ-34** | MUST | A reveal leaves the row clear of the group rows it stands under, or of every level where the source has not named them; PageUp and PageDown move by the rows no group row can cover (ADR-0711 section 5) | Layer 2 `grid-held-group-rows.test.ts` | as stated |
 | **VZ-35** | MUST | A press on a held row is that row's and scrolls nothing; its toggle closes the group and the page goes to the row, the Focus on it (ADR-0711 section 6) | Layer 2 `grid-held-group-rows.test.ts` + Layer 3 `row-toggle.spec.mjs` | as stated |
 | **VZ-36** | MUST | A drag begun on another row extends to the first row under the held ones, and one begun on a held row extends from it (ADR-0711 section 6) | Layer 2 `grid-held-group-rows.test.ts` | as stated |
+| **VZ-37** | MUST | A row's toggle and text start one toggle's width further in for each level `rowDepth` answers, which an Auto width and the `####` decision count and no value carries; an answer that is no depth is refused by name (ADR-0860 sections 1 and 2) | Layer 2 `grid-row-toggle.test.ts`, bUnit `ScriptGridRowToggleTests` (the wire) + Layer 3 `row-toggle.spec.mjs` for where the toggle stands on screen | as stated |
+| **VZ-38** | MUST | With `rowDepth` the Grid Element is a `treegrid` and each row carries `aria-level`; without it, a `grid` whose rows name none (ADR-0860 section 3) | Layer 2 `grid-row-toggle.test.ts` | as stated |
 
 ---
 

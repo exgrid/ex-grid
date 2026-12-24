@@ -17,7 +17,7 @@ export default function GroupedRowsMantine(): ReactElement {
                 ))}
             </Group>
             <MantineExGrid withBorder source={source} columns={columns} rowKind={kindOf} rowToggleColumn="Group" rowOpen={source.groups.isOpen}
-                onRowToggled={toggled} pinnedTrailingRowCount={1} viewportHeight={400} viewportWidth="stretch" />
+                rowDepth={source.groups.depthOf} onRowToggled={toggled} pinnedTrailingRowCount={1} viewportHeight={400} viewportWidth="stretch" />
         </>
     );
 }

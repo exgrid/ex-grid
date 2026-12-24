@@ -46,6 +46,14 @@ public sealed partial class ExGrid<TRow>
     /// goes to the cell pressed and stays on its row through the answer.</summary>
     [Parameter] public EventCallback<RowToggled<TRow>> OnRowToggled { get; set; }
 
+    /// <summary>How deep a row stands under others, 0 for the outermost (ADR-0860), given with the three above. A row's toggle
+    /// and text in <see cref="RowToggleColumn"/> start one toggle's width further in for each level, which an Auto width
+    /// counts and no copy, Find or export carries, since the value is as it was. The grid is then a tree grid to assistive
+    /// technology, and each row says its level. Asked of each row as it crosses to the browser, and its identity is the
+    /// change signal, as <see cref="RowOpen"/>'s is. A source that groups answers it as
+    /// <see cref="RowGroups{TRow}.DepthOf"/>.</summary>
+    [Parameter] public Func<TRow, int>? RowDepth { get; set; }
+
     /// <summary>A cell's Font, Fill and Borders (ADR-0050 item 15), asked of each cell of each row as it crosses to the
     /// browser, as <see cref="CellState"/> is. Its identity is the change signal.</summary>
     [Parameter] public CellAppearanceOf<TRow>? CellAppearance { get; set; }
@@ -235,6 +243,11 @@ public sealed partial class ExGrid<TRow>
             throw new InvalidOperationException("RowToggleColumn, RowOpen and OnRowToggled are given together: the column the toggle stands in, whether a row "
                 + "is open, and who hears the toggle (ADR-0710).");
         }
+        if (RowDepth is not null && RowToggleColumn is null)
+        {
+            throw new InvalidOperationException("RowDepth says how far in a row's toggle stands, so it is given with RowToggleColumn, RowOpen and OnRowToggled "
+                + "(ADR-0860).");
+        }
         if (PageSize is < 1)
             throw new ArgumentOutOfRangeException(nameof(PageSize), PageSize, "A page holds at least one row (ADR-0015).");
         if (RangeRequestMargin < 0)
@@ -272,7 +285,7 @@ public sealed partial class ExGrid<TRow>
         if (marks is not null && (marksReplaced || !ReferenceEquals(RowKind, _paint?.RowKind)))
             marks.OnRowKindChanged(RowKind);
 
-        var paint = new RowPaint<TRow>(CellState, RowKind, CellAppearance, CellChangedAt, _marks, RowOpen);
+        var paint = new RowPaint<TRow>(CellState, RowKind, CellAppearance, CellChangedAt, _marks, RowOpen, RowDepth);
         if (_paint is null || !paint.Same(_paint))
         {
             // Another judgement of what a row paints: the rows the browser shows go again, with it (ADR-0006).
@@ -305,6 +318,8 @@ public sealed partial class ExGrid<TRow>
             json.WriteBoolean("rowKinds", true);
         if (RowToggleColumn is not null)
             json.WriteString("rowToggleColumn", RowToggleColumn);
+        if (RowDepth is not null)
+            json.WriteBoolean("rowDepths", true);
         if (CellAppearance is not null)
             json.WriteBoolean("appearances", true);
         if (CellChangedAt is not null)

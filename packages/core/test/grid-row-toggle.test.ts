@@ -175,3 +175,56 @@ describe('a row\'s toggle', () => {
             .toThrow(/hold content of their own/);
     });
 });
+
+const placed = (root: HTMLElement): (string | null)[][] => [...root.querySelectorAll<HTMLElement>('.ex-row')].map(row =>
+    [row.getAttribute('aria-level'), q(row, '.ex-row-toggle-cell').style.getPropertyValue('--ex-row-depth')]);
+
+describe('how deep a row stands', () => {
+    it('ADR-0860: a grouped source answers it, each row says its level, and the grid is a tree grid', async () => {
+        const source = grouped();
+        const { root, view, options } = gridOf(source, { rowDepth: source.groups.depthOf });
+        await painted();
+        expect(placed(root)).toEqual([['1', ''], ['2', '1'], ['2', '1'], ['1', ''], ['2', '1'], ['2', '1']]);
+        expect(q(root, '.ex-table').getAttribute('role')).toBe('treegrid');
+        view.update({ ...options, rowDepth: () => undefined });
+        await painted();
+        expect(placed(root).every(([level, depth]) => level === '1' && depth === '')).toBe(true);
+    });
+
+    it('ADR-0860, ADR-0610: a grid whose rows say no depth is a grid, and its rows name no level', async () => {
+        const { root } = gridOf(grouped());
+        await painted();
+        expect([q(root, '.ex-table').getAttribute('role'), placed(root)[0]]).toEqual(['grid', [null, '']]);
+    });
+
+    it('ADR-0860: a trailing row stands under no group', () => {
+        const source = GridSource.from<Line>(lines, {
+            grouping: { by: [desk], groupRow: group => ({ id: 'g', desk: String(group.value), amount: 0 }) },
+            trailingRows: () => [{ id: 'all', desk: 'Total', amount: 36 }],
+        });
+        expect(source.snapshot().window.map(source.groups.depthOf)).toEqual([0, 1, 1, 0, 1, 1, 0]);
+    });
+
+    it('ADR-0860, ADR-0016: the indent is charged to the row it stands in: a number that has no room beside it is hashed, and an Auto width counts it', async () => {
+        const big: GridColumn<Line> = { ...amount, value: () => 123456789, width: 124 };
+        const deep = gridOf(grouped(), { columns: [desk, big], rowToggleColumn: 'Amount', rowDepth: line => (line.id === '3' ? 2 : 0) });
+        await painted();
+        expect([...deep.root.querySelectorAll('.ex-row')].map(row => row.querySelector('.ex-hashes') !== null)).toEqual([false, false, true, false, false, false]);
+        unmountAll();
+        const auto: GridColumn<Line> = { ...desk, value: line => `${line.desk} trading desk`, width: { auto: true } };
+        const widths: number[] = [];
+        for (const rowDepth of [undefined, () => 3]) {
+            const { root } = gridOf(grouped(), { columns: [auto, amount], ...(rowDepth === undefined ? {} : { rowDepth }) });
+            await painted();
+            widths.push(Number.parseFloat(q(root, '.ex-row-toggle-cell').style.width));
+            unmountAll();
+        }
+        const [flat = 0, indented = 0] = widths;
+        expect(indented - flat).toBe(60);
+    });
+
+    it('ADR-0860: is refused alone, and an answer that is no depth is refused by name', () => {
+        expect(() => mount<Line>({ source: grouped(), columns: [desk], rowDepth: () => 0 })).toThrow(/given with rowToggleColumn/);
+        expect(() => gridOf(grouped(), { rowDepth: () => -1 })).toThrow(/whole number of at least 0/);
+    });
+});

@@ -35,9 +35,9 @@ const line = (kind: RowKind, group: string, rows: readonly GroupedLine[]): Group
     pnl: rows.reduce((sum, row) => sum + row.pnl, 0),
 });
 
-// The line above a group. The grid knows no level, so the indent is part of the name.
+// The line above a group. The grid sets it in by its depth, so the name is only the name.
 const headOf = (group: GridRowGroup<GroupedLine>): GroupedLine =>
-    line('group', `${'\u2003'.repeat(group.level)}${String(group.value)} (${String(group.rows.length)})`, group.rows);
+    line('group', `${String(group.value)} (${String(group.rows.length)})`, group.rows);
 
 /** Three hundred positions, grouped and closed to begin with, and a grand total after them. */
 export const source = GridSource.from<GroupedLine>(

@@ -1147,7 +1147,13 @@ grid's: `GridSource.from` makes Row Groups, orders them and holds which are open
 Window in which some rows play the Group or the Total role (**Row Kind**), draws a row's toggle where it is
 told whether the row is open, and notifies a press. A closed Row Group's rows are not in the result
 ([ADR-0710](./docs/adr/0710-the-bundled-source-groups-its-rows-and-the-grid-still-computes-nothing.md)).
-_Avoid_: outline, tree, parent and child (the grid is told no depth), Header Group (columns), pivot group
+_Avoid_: outline, tree, parent and child (a group row is made, not one of the data), Header Group (columns), pivot group
+
+**Row Depth**:
+How many rows a row stands under, 0 for the outermost, as the Consumer or the source declares it (`rowDepth`). The grid sets the
+row's toggle and text in by it and tells assistive technology the level; it learns no parent and no children, and computes
+nothing from it ([ADR-0860](./docs/adr/0860-a-row-says-how-deep-it-stands-and-the-grid-sets-it-in.md)).
+_Avoid_: level (a group's place among the columns grouped by), indent (what is painted), hierarchy
 
 **Held Group Row**:
 The group row of an open **Row Group** kept under the header while the group's rows scroll by. It is the row itself at its

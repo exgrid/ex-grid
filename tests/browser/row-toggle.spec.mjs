@@ -41,6 +41,23 @@ test('VZ-30, VZ-31 / ADR-0710: a press closes a desk and Space opens it again, t
     expect(await focus(page)).toMatch(/r4c0$/);
 });
 
+// The arithmetic is layer 2's; that the padding a level is given moves both the button and the text is the browser's.
+test('VZ-37 / ADR-0860: a book stands in its desk by one toggle\'s width, its toggle and its text both, and its trades by two @behaviour', async ({ page }) => {
+    await toggle(page, 'London').first().click();
+    await expect(heard(page)).toHaveText('Toggled: London open');
+    await answered(page);
+    const placed = await rows(page).evaluateAll((all) => all.slice(0, 3).map((row) => {
+        const cell = row.querySelector('.ex-row-toggle-cell');
+        const from = cell.getBoundingClientRect().left;
+        const button = cell.querySelector('.ex-row-toggle');
+        const text = document.createRange();
+        text.selectNodeContents([...cell.childNodes].find((node) => node.nodeType === Node.TEXT_NODE));
+        return { toggle: button === null ? null : button.getBoundingClientRect().left - from, text: text.getBoundingClientRect().left - from, width: button?.getBoundingClientRect().width };
+    }));
+    const [desk, book, trade] = placed;
+    expect([book.toggle - desk.toggle, book.text - desk.text, trade.text - desk.text]).toEqual([desk.width, desk.width, 2 * desk.width]);
+});
+
 test('VZ-30 / ADR-0710, principle 6: two presses before the answer ask to close twice, and the rows are those of one @blazor', async ({ page }) => {
     test.skip(!SERVER, 'an answer a round trip away is the Server host\'s; elsewhere the Consumer answers within the press');
     await holdAnswers(true);

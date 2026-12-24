@@ -96,6 +96,10 @@ internal sealed class RowGroupArranger<TRow>
 
     internal bool? IsOpen(TRow row) => StandingOf(row) is { Heads: true } standing ? standing.Group.IsOpen : null;
 
+    /// <summary>How deep a row stands that this grouping shows; a trailing row, which stands under no group, is the source's
+    /// to say (ADR-0860).</summary>
+    internal int DepthOf(TRow row) => StandingOf(row)?.Group.Level ?? _by.Count;
+
     internal void SetOpen(TRow row, bool open)
     {
         var standing = StandingOf(row) ?? throw new ArgumentException(

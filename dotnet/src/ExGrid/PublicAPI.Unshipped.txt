@@ -1,4 +1,7 @@
 #nullable enable
+ExGrid.Components.ExGrid<TRow>.RowDepth.get -> System.Func<TRow!, int>?
+ExGrid.Components.ExGrid<TRow>.RowDepth.set -> void
+ExGrid.Rows.RowGroups<TRow>.DepthOf.get -> System.Func<TRow, int>!
 ExGrid.ShapedColumn.Tone.get -> ExGrid.ShapedTone?
 ExGrid.ShapedColumn.Tone.init -> void
 ExGrid.ShapedTone

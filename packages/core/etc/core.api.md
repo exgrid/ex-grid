@@ -1456,6 +1456,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly rangeRequestMargin?: number;
     readonly referencesIn?: (text: string) => readonly GridEditorReference[] | undefined;
     readonly referenceText?: (range: SelectionRange) => string;
+    readonly rowDepth?: (row: Row) => number | undefined;
     readonly rowHeadingGaps?: (row: number) => HeadingGap | undefined;
     readonly rowHeadings?: (row: number) => string;
     readonly rowHeadingWidth?: number;
@@ -2234,6 +2235,7 @@ export function replacedEntry(entry: string, pattern: GridFindPattern, replaceme
 // @public
 export interface RowGroups<Row> {
     readonly by: readonly QueryColumn<Row>[];
+    readonly depthOf: (row: Row) => number;
     readonly groupOf: (row: Row) => GridRowGroup<Row> | undefined;
     readonly isOpen: (row: Row) => boolean | undefined;
     readonly openLevels: (count: number) => void;

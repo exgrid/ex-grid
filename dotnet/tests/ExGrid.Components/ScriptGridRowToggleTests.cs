@@ -51,6 +51,29 @@ public class ScriptGridRowToggleTests : BunitContext
         Assert.False(window[1].TryGetProperty("e", out _));
     }
 
+    [Fact] // ADR-0860 / ADR-0440: how deep a row stands crosses with it where it is not 0, and a depth under 0 is refused by name
+    public void ADR0860_how_deep_a_row_stands_crosses_with_it()
+    {
+        var source = Grouped(TestRows.Window());
+        Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => Toggled(ps, source).Add(g => g.RowDepth, source.Groups!.DepthOf));
+
+        var attached = Attached();
+        Assert.True(attached.GetProperty("options").GetProperty("rowDepths").GetBoolean());
+        var window = attached.GetProperty("state").GetProperty("window");
+        Assert.False(window[0].TryGetProperty("d", out _));
+        Assert.Equal(1, window[1].GetProperty("d").GetInt32());
+
+        Assert.Contains("ADR-0860", Assert.ThrowsAny<Exception>(() => Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => Toggled(ps, source).Add(g => g.RowDepth, _ => -1)))
+            .Message, StringComparison.Ordinal);
+        Assert.Contains("ADR-0860", Assert.Throws<InvalidOperationException>(() => Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => ps
+            .Add(g => g.Source, source).Add(g => g.Columns, Columns).Add(g => g.RowDepth, _ => 0))).Message, StringComparison.Ordinal);
+    }
+
+    private static ComponentParameterCollectionBuilder<global::ExGrid.Components.ExGrid<TestRow>> Toggled(
+        ComponentParameterCollectionBuilder<global::ExGrid.Components.ExGrid<TestRow>> ps, InMemoryGridSource<TestRow> source) => ps
+        .Add(g => g.Source, source).Add(g => g.Columns, Columns)
+        .Add(g => g.RowToggleColumn, "Book").Add(g => g.RowOpen, source.Groups!.IsOpen).Add(g => g.OnRowToggled, (RowToggled<TestRow> _) => { });
+
     [Fact] // ADR-0710: the toggle reaches the Consumer with the Consumer's own row, and the source closes that group
     public async Task ADR0710_the_toggle_the_core_notifies_reaches_OnRowToggled_and_the_groups()
     {

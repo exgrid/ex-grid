@@ -299,6 +299,11 @@
             Selection is dropped, since the rows under it have moved.
         </p>
         <p>
+            A fourth, <code>RowDepth</code>, says how deep a row stands, and the grid sets its toggle and its text in by
+            one toggle's width for each level: hand it <code>Groups.DepthOf</code>. The value is as it was, so a copy and
+            a search see the name without an indent, and a screen reader is told the level.
+        </p>
+        <p>
             While an open group's rows scroll by, its row stays under the header, one row for each level, so you can see
             whose rows you are reading. It is the row itself: press its toggle there and the group closes, and the page
             goes to it. The rows held take at most half the height, and none is held under a pager. Set
@@ -322,7 +327,8 @@
         </ul>
         <p>
             In ExGrid for React it is <code>GridSource.from(rows, { grouping: { by, groupRow, subtotalRow } })</code>, and
-            <code>rowToggleColumn</code>, <code>rowOpen</code> and <code>onRowToggled</code> on the grid; the option is
+            <code>rowToggleColumn</code>, <code>rowOpen</code>, <code>rowDepth</code> and <code>onRowToggled</code> on the
+            grid, with <code>source.groups.depthOf</code> for the depth; the option is
             <code>holdGroupRows</code>, and a source of your own hands <code>groupSpans</code> in its state. To turn rows into
             columns as well, or to let the user choose the figures, use <a href="expivot">ExPivot</a>.
         </p>
