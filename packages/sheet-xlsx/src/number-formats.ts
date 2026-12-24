@@ -65,6 +65,15 @@ export function writtenCode(format: NumberFormat, culture: Culture): string {
     return builtInCurrencies.some(c => equalsIgnoreCase(c, format.code)) ? format.localCode(culture) : format.code;
 }
 
+/**
+ * The code a differential format writes for `format` (ADR-0770 section 6), which names no built-in by its id: a built-in the
+ * engine shows in the culture's own form spelled in that form, and any other as a cell format's own code (`writtenCode`).
+ */
+export function differentialCode(format: NumberFormat, culture: Culture): string {
+    const id = builtInId(format);
+    return id !== undefined && localised.has(id) ? format.localCode(culture) : writtenCode(format, culture);
+}
+
 /** What reading a cell format's Number Format gives: the format, or why it cannot cross and what the refusal names as held. */
 export type NumberFormatRead =
     | { readonly format: NumberFormat; readonly reason?: undefined; readonly held?: undefined }

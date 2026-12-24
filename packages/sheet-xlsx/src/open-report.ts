@@ -26,7 +26,10 @@ export type NotCarriedKind =
     | 'frozenPanes'
     /** Merged cells: each cell is carried on its own. */
     | 'mergedCells'
-    /** Conditional formatting. */
+    /** What of the Sheet's conditional formatting is not carried; its rules themselves are (ADR-0770). `detail` says which:
+     * `dataBar`, `iconSet`, `stdDev` (a rule about standard deviations from the average), `formula` (a rule whose Formula
+     * ExSheet cannot read, or that names what it does not have), `rule` (any other rule it has no place for), or `look` (a
+     * part of a rule's look, as a pattern fill: the rule is carried without it). */
     | 'conditionalFormatting'
     /** Data validation. */
     | 'dataValidation'

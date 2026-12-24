@@ -477,7 +477,7 @@ public class SheetXlsxCaseTests
                 }
                 var sheets = given["sheets"]?.AsArray().Select(s => (string)s!).ToList();
                 var tables = given["tables"]?.AsObject();
-                var text = WrittenFormula.Write(parsed, sheets is null ? null : n => sheets.Contains(n, StringComparer.OrdinalIgnoreCase), out var problem,
+                var text = WrittenFormula.Write(parsed, sheets is null ? null : n => sheets.Contains(n, StringComparer.OrdinalIgnoreCase), out var problem, out _,
                     tables is null ? null : t => tables.FirstOrDefault(p => string.Equals(p.Key, t, StringComparison.OrdinalIgnoreCase)).Value is JsonArray columns
                         ? [.. columns.Select(c => Text(c!))]
                         : null);

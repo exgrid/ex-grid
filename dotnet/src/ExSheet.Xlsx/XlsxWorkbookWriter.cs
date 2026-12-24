@@ -233,6 +233,11 @@ public static class XlsxWorkbookWriter
                 if (sheet.Document.IsProtected) added.Protect();
                 if (document.AutoFilter is { } autoFilter) added.AutoFilter(AutoFilterFile.ToFile(autoFilter, snapshot.Culture));
                 await WriteSheetAsync(added, sheet, snapshot, plan, recorded, spills, ColumnsOf, pacer).ConfigureAwait(false);
+                foreach (var rule in ConditionalFormatFile.ToFile(document.ConditionalFormats, snapshot.Culture, (formula, corner) =>
+                    (Stored(sheet.Name, corner, Entry.Parse(formula, CultureInfo.InvariantCulture)!, snapshot, ColumnsOf, out var namesSheet), namesSheet)))
+                {
+                    added.AddConditionalFormat(rule);
+                }
                 pacer.Sheet++;
             }
             foreach (var table in tables)
@@ -471,53 +476,64 @@ public static class XlsxWorkbookWriter
         var value = sheet.ValueAt(at);
         if (cell.Entry is { Formula: { } formula } entry)
         {
-            if (formula.Length - 1 > MaxFormulaLength)
-            {
-                throw new XlsxSaveException(XlsxSaveRefusal.Formula, string.Create(CultureInfo.InvariantCulture,
-                    $"The Formula is {formula.Length - 1:N0} characters long, and Excel holds at most {MaxFormulaLength:N0}."), sheet.Name, at.ToString());
-            }
-            if (!Carries(formula, inName: false))
-            {
-                throw new XlsxSaveException(XlsxSaveRefusal.Formula,
-                    "The Formula holds half of a surrogate pair, which a file cannot carry.", sheet.Name, at.ToString(), formula);
-            }
-            var stored = WrittenFormula.Write(entry, snapshot.SheetNames.ContainsKey, out var problem, columnsOf);
-            switch (problem)
-            {
-                case WrittenFormulaProblem.BoundCall:
-                    throw new XlsxSaveException(XlsxSaveRefusal.Formula,
-                        "The Formula calls a name a LET binds inside that name's own value, and how Excel stores such a call has not been seen.", sheet.Name, at.ToString(), formula);
-                case WrittenFormulaProblem.LongText:
-                    throw new XlsxSaveException(XlsxSaveRefusal.Formula, string.Create(CultureInfo.InvariantCulture,
-                        $"The Formula holds a text constant longer than the {WrittenFormula.MaxText} characters Excel takes in one."), sheet.Name, at.ToString(), formula);
-                case WrittenFormulaProblem.TooDeep:
-                    throw new XlsxSaveException(XlsxSaveRefusal.Formula, string.Create(CultureInfo.InvariantCulture,
-                        $"The Formula nests its calls deeper than the {WrittenFormula.MaxDepth} levels Excel takes."), sheet.Name, at.ToString(), formula);
-                case WrittenFormulaProblem.TooManyArguments:
-                    throw new XlsxSaveException(XlsxSaveRefusal.Formula, string.Create(CultureInfo.InvariantCulture,
-                        $"The Formula makes a call with more than the {WrittenFormula.MaxArguments} arguments Excel takes."), sheet.Name, at.ToString(), formula);
-                case WrittenFormulaProblem.MissingSheet:
-                    throw new XlsxSaveException(XlsxSaveRefusal.Formula,
-                        "The Formula reads a Sheet the Workbook does not have, which Excel would read as another workbook's.", sheet.Name, at.ToString(), formula);
-                case WrittenFormulaProblem.StructuredReference:
-                    throw new XlsxSaveException(XlsxSaveRefusal.Formula,
-                        "The Formula reads, by a structured reference, a Linked Table or a column the Workbook does not declare; the file would hold no Excel Table of it for Excel to read.", sheet.Name, at.ToString(), formula);
-                case WrittenFormulaProblem.ColumnName:
-                    throw new XlsxSaveException(XlsxSaveRefusal.Formula,
-                        "The Formula reads a Linked Table's column whose name begins or ends with a space, which a structured reference in Excel does not keep, or holds @ or one of , : . \" { } $ ^ & * + = - < > / or a tab or line break, whose form in a structured reference Excel has not been seen to write.", sheet.Name, at.ToString(), formula);
-                case WrittenFormulaProblem.TableName:
-                    throw new XlsxSaveException(XlsxSaveRefusal.Formula,
-                        "The Formula reads a Linked Table's name as a name of its own, which ExSheet shows as #NAME? and Excel would read as the Excel Table written.", sheet.Name, at.ToString(), formula);
-                case WrittenFormulaProblem.Unreadable:
-                    throw new XlsxSaveException(XlsxSaveRefusal.Formula,
-                        "The Formula cannot be written as Excel stores it: its names do not bind as the engine binds them.", sheet.Name, at.ToString(), formula);
-            }
+            var stored = Stored(sheet.Name, at, entry, snapshot, columnsOf, out _);
             var range = spills.TryGetValue(at, out var last) ? $"{at}:{last}" : at.ToString();
             var written = new XlsxFormula(stored, XlsxFormulaKind.Array, range, IsDynamicArray: true);
             writer.Write(value is { } v ? Valued(sheet, at, v, empty, formula) with { Formula = written } : empty with { Formula = written });
             return;
         }
         writer.Write(value is { } spilled ? Valued(sheet, at, spilled, empty, null) : empty);
+    }
+
+    /// <summary>
+    /// A Formula as the file stores it, or its refusal by name, said of the cell at <paramref name="at"/>: the cell that holds it,
+    /// or the corner a Conditional Format's is written for.
+    /// </summary>
+    private static string Stored(string sheet, CellAddress at, Entry entry, Snapshot snapshot, Func<string, IReadOnlyList<string>?> columnsOf, out bool namesSheet)
+    {
+        var formula = entry.Formula!;
+        if (formula.Length - 1 > MaxFormulaLength)
+        {
+            throw new XlsxSaveException(XlsxSaveRefusal.Formula, string.Create(CultureInfo.InvariantCulture,
+                $"The Formula is {formula.Length - 1:N0} characters long, and Excel holds at most {MaxFormulaLength:N0}."), sheet, at.ToString());
+        }
+        if (!Carries(formula, inName: false))
+        {
+            throw new XlsxSaveException(XlsxSaveRefusal.Formula,
+                "The Formula holds half of a surrogate pair, which a file cannot carry.", sheet, at.ToString(), formula);
+        }
+        var stored = WrittenFormula.Write(entry, snapshot.SheetNames.ContainsKey, out var problem, out namesSheet, columnsOf);
+        switch (problem)
+        {
+            case WrittenFormulaProblem.BoundCall:
+                throw new XlsxSaveException(XlsxSaveRefusal.Formula,
+                    "The Formula calls a name a LET binds inside that name's own value, and how Excel stores such a call has not been seen.", sheet, at.ToString(), formula);
+            case WrittenFormulaProblem.LongText:
+                throw new XlsxSaveException(XlsxSaveRefusal.Formula, string.Create(CultureInfo.InvariantCulture,
+                    $"The Formula holds a text constant longer than the {WrittenFormula.MaxText} characters Excel takes in one."), sheet, at.ToString(), formula);
+            case WrittenFormulaProblem.TooDeep:
+                throw new XlsxSaveException(XlsxSaveRefusal.Formula, string.Create(CultureInfo.InvariantCulture,
+                    $"The Formula nests its calls deeper than the {WrittenFormula.MaxDepth} levels Excel takes."), sheet, at.ToString(), formula);
+            case WrittenFormulaProblem.TooManyArguments:
+                throw new XlsxSaveException(XlsxSaveRefusal.Formula, string.Create(CultureInfo.InvariantCulture,
+                    $"The Formula makes a call with more than the {WrittenFormula.MaxArguments} arguments Excel takes."), sheet, at.ToString(), formula);
+            case WrittenFormulaProblem.MissingSheet:
+                throw new XlsxSaveException(XlsxSaveRefusal.Formula,
+                    "The Formula reads a Sheet the Workbook does not have, which Excel would read as another workbook's.", sheet, at.ToString(), formula);
+            case WrittenFormulaProblem.StructuredReference:
+                throw new XlsxSaveException(XlsxSaveRefusal.Formula,
+                    "The Formula reads, by a structured reference, a Linked Table or a column the Workbook does not declare; the file would hold no Excel Table of it for Excel to read.", sheet, at.ToString(), formula);
+            case WrittenFormulaProblem.ColumnName:
+                throw new XlsxSaveException(XlsxSaveRefusal.Formula,
+                    "The Formula reads a Linked Table's column whose name begins or ends with a space, which a structured reference in Excel does not keep, or holds @ or one of , : . \" { } $ ^ & * + = - < > / or a tab or line break, whose form in a structured reference Excel has not been seen to write.", sheet, at.ToString(), formula);
+            case WrittenFormulaProblem.TableName:
+                throw new XlsxSaveException(XlsxSaveRefusal.Formula,
+                    "The Formula reads a Linked Table's name as a name of its own, which ExSheet shows as #NAME? and Excel would read as the Excel Table written.", sheet, at.ToString(), formula);
+            case WrittenFormulaProblem.Unreadable:
+                throw new XlsxSaveException(XlsxSaveRefusal.Formula,
+                    "The Formula cannot be written as Excel stores it: its names do not bind as the engine binds them.", sheet, at.ToString(), formula);
+        }
+        return stored;
     }
 
     /// <summary>A cell holding <paramref name="value"/>: a number, a boolean or an Error Value in the cell, text in the cell as a Formula's result.</summary>

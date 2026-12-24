@@ -8,6 +8,7 @@ import {
     type XlsxElement, type XlsxRowRun, type XlsxSheetReader,
 } from '@ex-grid/data-xlsx';
 import { autoFilterFromFile, splitHidden, type FileAutoFilter } from './auto-filter-file';
+import { conditionalFormatsFromFile, type FileConditionalFormats } from './conditional-format-file';
 import { readWidth } from './column-width-unit';
 import { showsDate } from './date-formats';
 import { defaultFormat, FormatParts } from './format-parts';
@@ -277,7 +278,9 @@ class Mapping {
             columns ??= this.#readColumns(name, sheet.columns, formats);
             const hiddenLines = hiddenOf(sheet.hiddenRowRuns, sheet.columns);
             const autoFilter = autoFilterFromFile(sheet.autoFilter, this.#culture);
-            this.#sheetElements(name, sheet, hiddenLines, autoFilter, richCells, firstRich, printNames, formats);
+            const conditional = conditionalFormatsFromFile(sheet.conditionalFormats, color => this.#styles.rgb(color), entry => this.#reads(entry));
+            this.#namesTheme ||= conditional.namesTheme;
+            this.#sheetElements(name, sheet, hiddenLines, autoFilter, conditional, richCells, firstRich, printNames, formats);
             const frozen = frozenPanesOf(sheet.otherElements);
             const rows = splitHidden(hiddenLines.rows, autoFilter.filter);
             const tab = this.#tabColour(name, sheet.otherElements);
@@ -285,6 +288,7 @@ class Mapping {
                 columns: columns.runs, rows: rowRuns, columnWidths: widths(sheet.columns), isProtected: protectsSheet(sheet.otherElements),
                 frozenRows: frozen.rows, frozenColumns: frozen.columns, hiddenRows: rows.hidden, hiddenColumns: hiddenLines.columns,
                 autoFilter: autoFilter.filter, filteredRows: rows.filtered, tabColour: tab, isHidden: hidden,
+                conditionalFormats: conditional.formats,
             });
         } finally {
             await sheet.close();
@@ -445,6 +449,11 @@ class Mapping {
         return { entry, unsupported: functions };
     }
 
+    /** Whether a Formula of a Conditional Format names nothing ExSheet does not have: no defined name, no Excel Table, no function neither it nor the application declares (ADR-0843). */
+    #reads(entry: Entry): boolean {
+        return entry.unboundNames.length === 0 && entry.undeclaredFunctions.every(name => this.#customFunctions.has(foldCase(name)));
+    }
+
     #report(sheet: string, cell: string, named: readonly string[]): void {
         const functions = named.filter(name => !this.#customFunctions.has(foldCase(name)));
         if (functions.length > 0) this.#unsupported.push({ sheet, cell, functions });
@@ -514,7 +523,7 @@ class Mapping {
     }
 
     /** What else a worksheet held, as the file layer reports it, said once per Sheet and kind. */
-    #sheetElements(sheet: string, read: XlsxSheetReader, hidden: FileHidden, autoFilter: FileAutoFilter, richCells: number, firstRich: string | undefined, printNames: boolean, formats: readonly FormatNotCarried[]): void {
+    #sheetElements(sheet: string, read: XlsxSheetReader, hidden: FileHidden, autoFilter: FileAutoFilter, conditional: FileConditionalFormats, richCells: number, firstRich: string | undefined, printNames: boolean, formats: readonly FormatNotCarried[]): void {
         const kinds: { readonly kind: NotCarriedKind; readonly detail: string | undefined }[] = [];
         const add = (kind: NotCarriedKind, detail?: string): void => {
             if (!kinds.some(k => k.kind === kind && k.detail === detail)) kinds.push({ kind, detail });
@@ -531,6 +540,7 @@ class Mapping {
         }
         // The AutoFilter is carried (ADR-0733 §1); what is said is what of it is not.
         for (const { kind, detail } of autoFilter.notCarried) add(kind, detail);
+        for (const detail of conditional.notCarried) add('conditionalFormatting', detail);
         if (printNames) add('printSettings');
         if (richCells > 0) add('richText', firstRich);
         for (const { kind, detail } of formats) add(kind, detail);
@@ -639,6 +649,20 @@ function rangeOf(text: string): CellRange | undefined {
     return new CellRange(new CellAddress(first.row, first.column), new CellAddress(last.row, last.column));
 }
 
+/** What of a worksheet's conditional formatting is not carried (ADR-0770 section 6); its other rules are. */
+function describeConditional(sheet: string, detail: string | undefined): string {
+    switch (detail) {
+        case 'dataBar': return `'${sheet}' has data bars, which are not carried.`;
+        case 'iconSet': return `'${sheet}' has icon sets, which are not carried.`;
+        case 'stdDev': return `Conditional formatting of '${sheet}' marks cells by standard deviations from the average, which is not carried.`;
+        case 'formula': return `Conditional formatting of '${sheet}' judges by a Formula ExSheet does not read, or that names what it does not have, which is not carried.`;
+        case 'look': return `Conditional formatting of '${sheet}' shows a part of its format ExSheet has no place for (a pattern or gradient fill, a diagonal border, a double underline, an automatic colour or the like); its rules are carried without it.`;
+        case 'rule': return `'${sheet}' has conditional formatting of a kind ExSheet has no place for, which is not carried.`;
+        case undefined:
+        default: throw new Error('Internal: what of the conditional formatting is not carried is always named.');
+    }
+}
+
 /** What an AutoFilter's criterion that is not carried filters by, as the Open Report names it (ADR-0733 §1). */
 function criterionName(detail: string | undefined): string {
     switch (detail) {
@@ -665,7 +689,7 @@ function describe(kind: NotCarriedKind, sheet: string, detail: string | undefine
             if (detail === 'split') return `'${sheet}' has its window split into panes, which are not carried; it opens unsplit.`;
             return `The frozen panes of '${sheet}' begin below its first row or right of its first column; the rows and columns before them open frozen too.`;
         case 'mergedCells': return `'${sheet}' has merged cells; each cell is carried on its own.`;
-        case 'conditionalFormatting': return `'${sheet}' has conditional formatting, which is not carried.`;
+        case 'conditionalFormatting': return describeConditional(sheet, detail);
         case 'dataValidation': return `'${sheet}' has data validation, which is not carried.`;
         case 'notesAndComments': return `'${sheet}' has notes or comments, which are not carried.`;
         case 'hyperlinks': return `'${sheet}' has hyperlinks; their cells' text is carried, the links are not.`;

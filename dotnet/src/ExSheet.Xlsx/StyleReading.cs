@@ -54,9 +54,12 @@ internal sealed class StyleReading(XlsxStyles styles, XlsxTheme theme)
     /// not have).
     /// </summary>
     public (string Colour, bool NamesTheme)? TabColour(XlsxColor color) =>
-        theme.Resolve(color, styles.IndexedColors) is { } argb
+        Rgb(color) is { } argb
             ? ("#" + (argb & 0xFFFFFF).ToString("X6", CultureInfo.InvariantCulture), color.Kind == XlsxColorKind.Theme)
             : null;
+
+    /// <summary>The ARGB the file's theme and palette give a colour, or null for one that names none.</summary>
+    public uint? Rgb(XlsxColor color) => theme.Resolve(color, styles.IndexedColors);
 
     /// <summary>The cell format at <paramref name="index"/> of the styles' cell formats, read once.</summary>
     public ReadFormat this[int index]

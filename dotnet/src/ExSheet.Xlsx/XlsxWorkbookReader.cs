@@ -262,7 +262,9 @@ public static class XlsxWorkbookReader
             columns ??= ReadColumns(name, sheet.Columns, formats);
             var hidden = HiddenOf(sheet.HiddenRowRuns, sheet.Columns);
             var autoFilter = AutoFilterFile.FromFile(sheet.AutoFilter, culture);
-            SheetElements(name, sheet, hidden, autoFilter, richCells, firstRich, printNames, formats);
+            var conditional = ConditionalFormatFile.FromFile(sheet.ConditionalFormats, styles.Rgb, Reads);
+            namesTheme |= conditional.NamesTheme;
+            SheetElements(name, sheet, hidden, autoFilter, conditional, richCells, firstRich, printNames, formats);
             var frozen = global::ExSheet.Xlsx.SheetElements.FrozenPanesOf(sheet.OtherElements);
             var rows = AutoFilterFile.SplitHidden(hidden.Rows, autoFilter.Filter);
             return new SheetDocument(culture, name, cells)
@@ -270,6 +272,7 @@ public static class XlsxWorkbookReader
                 Columns = columns.Runs, Rows = rowRuns, ColumnWidths = Widths(sheet.Columns), IsProtected = global::ExSheet.Xlsx.SheetElements.ProtectsSheet(sheet.OtherElements),
                 FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns, HiddenRows = rows.Hidden, HiddenColumns = hidden.Columns,
                 AutoFilter = autoFilter.Filter, FilteredRows = rows.Filtered, TabColour = TabColour(name, sheet.OtherElements), IsHidden = isHidden,
+                ConditionalFormats = conditional.Formats,
             };
         }
 
@@ -480,6 +483,9 @@ public static class XlsxWorkbookReader
             return (entry, functions);
         }
 
+        /// <summary>Whether a Formula of a Conditional Format names nothing ExSheet does not have: no defined name, no Excel Table, no function neither it nor the application declares (ADR-0843).</summary>
+        private bool Reads(Entry entry) => entry.UnboundNames.Count == 0 && entry.UndeclaredFunctions.All(customFunctions.Contains);
+
         private void Report(string sheet, string at, IReadOnlyList<string> named)
         {
             IReadOnlyList<string> functions = [.. named.Where(name => !customFunctions.Contains(name))];
@@ -563,7 +569,7 @@ public static class XlsxWorkbookReader
         }
 
         /// <summary>What else a worksheet held, as the file layer reports it, said once per Sheet and kind.</summary>
-        private void SheetElements(string sheet, XlsxSheetReader read, FileHidden hidden, AutoFilterFile.FileAutoFilter autoFilter, int richCells, string? firstRich, bool printNames, List<(NotCarriedKind Kind, string Detail)> formats)
+        private void SheetElements(string sheet, XlsxSheetReader read, FileHidden hidden, AutoFilterFile.FileAutoFilter autoFilter, ConditionalFormatFile.FileConditionalFormats conditional, int richCells, string? firstRich, bool printNames, List<(NotCarriedKind Kind, string Detail)> formats)
         {
             var kinds = new List<(NotCarriedKind Kind, string? Detail)>();
             void Add(NotCarriedKind kind, string? detail = null)
@@ -582,6 +588,7 @@ public static class XlsxWorkbookReader
             }
             // The AutoFilter is carried (ADR-0733 §1); what is said is what of it is not.
             foreach (var (kind, detail) in autoFilter.NotCarried) Add(kind, detail);
+            foreach (var detail in conditional.NotCarried) Add(NotCarriedKind.ConditionalFormatting, detail);
             if (printNames) Add(NotCarriedKind.PrintSettings);
             if (richCells > 0) Add(NotCarriedKind.RichText, firstRich);
             foreach (var (kind, detail) in formats) Add(kind, detail);
@@ -604,6 +611,18 @@ public static class XlsxWorkbookReader
             _ => "conditions of a kind ExSheet does not have",
         };
 
+        /// <summary>What of a worksheet's conditional formatting is not carried (ADR-0770 section 6); its other rules are.</summary>
+        private static string DescribeConditional(string sheet, string? detail) => detail switch
+        {
+            "dataBar" => $"'{sheet}' has data bars, which are not carried.",
+            "iconSet" => $"'{sheet}' has icon sets, which are not carried.",
+            "stdDev" => $"Conditional formatting of '{sheet}' marks cells by standard deviations from the average, which is not carried.",
+            "formula" => $"Conditional formatting of '{sheet}' judges by a Formula ExSheet does not read, or that names what it does not have, which is not carried.",
+            "look" => $"Conditional formatting of '{sheet}' shows a part of its format ExSheet has no place for (a pattern or gradient fill, a diagonal border, a double underline, an automatic colour or the like); its rules are carried without it.",
+            "rule" => $"'{sheet}' has conditional formatting of a kind ExSheet has no place for, which is not carried.",
+            _ => throw new InvalidOperationException("Internal: what of the conditional formatting is not carried is always named."),
+        };
+
         private static string Describe(NotCarriedKind kind, string sheet, string? detail, int richCells) => kind switch
         {
             NotCarriedKind.RowHeights => $"Rows of '{sheet}' have heights of their own, which are not carried.",
@@ -614,7 +633,7 @@ public static class XlsxWorkbookReader
             NotCarriedKind.FrozenPanes when detail == "split" => $"'{sheet}' has its window split into panes, which are not carried; it opens unsplit.",
             NotCarriedKind.FrozenPanes => $"The frozen panes of '{sheet}' begin below its first row or right of its first column; the rows and columns before them open frozen too.",
             NotCarriedKind.MergedCells => $"'{sheet}' has merged cells; each cell is carried on its own.",
-            NotCarriedKind.ConditionalFormatting => $"'{sheet}' has conditional formatting, which is not carried.",
+            NotCarriedKind.ConditionalFormatting => DescribeConditional(sheet, detail),
             NotCarriedKind.DataValidation => $"'{sheet}' has data validation, which is not carried.",
             NotCarriedKind.NotesAndComments => $"'{sheet}' has notes or comments, which are not carried.",
             NotCarriedKind.Hyperlinks => $"'{sheet}' has hyperlinks; their cells' text is carried, the links are not.",

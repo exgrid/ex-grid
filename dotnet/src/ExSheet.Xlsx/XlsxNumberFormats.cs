@@ -72,6 +72,14 @@ internal static class XlsxNumberFormats
     public static string WrittenCode(NumberFormat format, System.Globalization.CultureInfo culture) =>
         BuiltInCurrencies.Any(c => string.Equals(c, format.Code, StringComparison.OrdinalIgnoreCase)) ? format.LocalCode(culture) : format.Code;
 
+    /// <summary>
+    /// The code a differential format writes for <paramref name="format"/> (ADR-0770 section 6), which names no built-in by its
+    /// id: a built-in the engine shows in the culture's own form spelled in that form, and any other as a cell format's own code
+    /// (<see cref="WrittenCode"/>).
+    /// </summary>
+    public static string DifferentialCode(NumberFormat format, System.Globalization.CultureInfo culture) =>
+        BuiltInId(format) is { } id && Localised.Contains(id) ? format.LocalCode(culture) : WrittenCode(format, culture);
+
     /// <summary>The fixed code of the built-in <paramref name="id"/> in the engine's invariant codes, or null for an id whose code follows the computer's locale.</summary>
     public static string? BuiltInCode(int id) => BuiltIns.GetValueOrDefault(id);
 

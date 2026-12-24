@@ -128,6 +128,16 @@ class Token {
     }
 }
 
+/** A Formula as the file stores it. */
+export interface WrittenFormula {
+    /** The text, without its `=`. */
+    readonly text: string;
+    /** Why it cannot be written, `none` when it can. */
+    readonly problem: WrittenFormulaProblem;
+    /** Whether a Reference of it names a Sheet. */
+    readonly namesSheet: boolean;
+}
+
 /**
  * The Formula's text as the file stores it, without its `=`, and the problem that refuses it, `none` when it can be written.
  * @param entry - A Formula Entry.
@@ -140,10 +150,10 @@ export function writeFormula(
     entry: Entry,
     hasSheet: ((name: string) => boolean) | undefined,
     columnsOf?: (name: string) => readonly string[] | undefined,
-): { readonly text: string; readonly problem: WrittenFormulaProblem } {
+): WrittenFormula {
     const formula = entry.formula;
     if (formula === undefined) throw new Error('Internal: only a Formula Entry is written as a Formula.');
-    const refused = (problem: WrittenFormulaProblem): { readonly text: string; readonly problem: WrittenFormulaProblem } => ({ text: formula.slice(1), problem });
+    const refused = (problem: WrittenFormulaProblem): WrittenFormula => ({ text: formula.slice(1), problem, namesSheet: false });
     const split = splitFormula(formula, columnsOf);
     if (split.problem !== 'none') return refused(split.problem);
     const tokens = split.tokens;
@@ -164,7 +174,7 @@ export function writeFormula(
         else if (token.kind === 'name' && token.called && isNewerFunction(token.text)) text += (worksheetOnly.has(foldCase(token.text)) ? '_xlfn._xlws.' : '_xlfn.') + token.text;
         else text += token.text;
     }
-    return { text, problem: 'none' };
+    return { text, problem: 'none', namesSheet: tokens.some(t => t.sheet !== undefined) };
 }
 
 function count(text: string, of: string): number {

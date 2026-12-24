@@ -52,9 +52,14 @@ export class StyleReading {
      * does not have).
      */
     tabColour(color: XlsxColor): { readonly colour: string; readonly namesTheme: boolean } | undefined {
-        const argb = this.#theme.resolve(color, this.#styles.indexedColors);
+        const argb = this.rgb(color);
         if (argb === undefined) return undefined;
         return { colour: `#${(argb & 0xFFFFFF).toString(16).toUpperCase().padStart(6, '0')}`, namesTheme: color.kind === 'theme' };
+    }
+
+    /** The ARGB the file's theme and palette give a colour, or `undefined` for one that names none. */
+    rgb(color: XlsxColor): number | undefined {
+        return this.#theme.resolve(color, this.#styles.indexedColors);
     }
 
     /** The cell format at `index` of the styles' cell formats, read once. */
