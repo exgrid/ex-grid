@@ -101,6 +101,10 @@ internal static class SheetRazorSlot
             {
                 Locked = ScriptJson.Text(labels, "locked"),
                 LockedHint = ScriptJson.Text(labels, "lockedHint"),
+                FontName = ScriptJson.Text(labels, "fontName"),
+                FontNames = ScriptJson.Text(labels, "fontNames"),
+                FontSize = ScriptJson.Text(labels, "fontSize"),
+                FontSizes = ScriptJson.Text(labels, "fontSizes"),
                 Vertical = ScriptJson.Text(labels, "vertical"),
                 Indent = ScriptJson.Text(labels, "indent"),
                 Wrap = ScriptJson.Text(labels, "wrap"),
@@ -125,7 +129,13 @@ internal static class SheetRazorSlot
                 font.GetProperty("underline").GetBoolean(),
                 font.GetProperty("strikethrough").GetBoolean(),
                 font.GetProperty("normalFont").GetBoolean(),
-                Palette(font.GetProperty("palette"), swatches)),
+                Palette(font.GetProperty("palette"), swatches))
+            {
+                Names = Texts(font, "names"),
+                NameRefusal = Nullable(font, "nameRefusal"),
+                Sizes = Texts(font, "sizes"),
+                SizeRefusal = Nullable(font, "sizeRefusal"),
+            },
             new SheetFormatCellsBorder(
                 [.. border.GetProperty("lineStyles").EnumerateArray().Select(column => (IReadOnlyList<SheetFormatCellsLineStyle>)[
                     .. column.EnumerateArray().Select(style => new SheetFormatCellsLineStyle(
@@ -153,6 +163,10 @@ internal static class SheetRazorSlot
         => [.. json.EnumerateArray().Select(choice => new SheetFormatCellsChoice(
             ScriptJson.Text(choice, "value"), ScriptJson.Text(choice, "label"), choice.GetProperty("selected").GetBoolean(),
             choice.GetProperty("enabled").GetBoolean(), Nullable(choice, "note")))];
+
+    /// <summary>A list of texts the script always sends.</summary>
+    private static IReadOnlyList<string> Texts(JsonElement json, string name)
+        => [.. json.GetProperty(name).EnumerateArray().Select(each => each.GetString() ?? throw new InvalidOperationException($"Internal: the Script Core sent no text in {name}."))];
 
     /// <summary>A palette of Format Cells: the swatches the script sends once for the three, and the one this palette has
     /// chosen, by its number.</summary>

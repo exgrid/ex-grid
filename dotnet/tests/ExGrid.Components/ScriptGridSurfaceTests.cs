@@ -71,7 +71,7 @@ public class ScriptGridSurfaceTests : BunitContext
         Grid(ps => ps
             .Add(g => g.RowKind, (TestRow row) => row.Book == "Gamma" ? RowKind.Total : RowKind.Detail)
             .Add(g => g.CellAppearance, (TestRow row, GridColumn<TestRow> column) => row.Book == "Beta" && column.Name == "Amount"
-                ? new CellAppearance { Bold = true } : CellAppearance.None)
+                ? new CellAppearance { Bold = true, Font = new GridFont(sizePx: 20) } : CellAppearance.None)
             .Add(g => g.CellChangedAt, (TestRow row, GridColumn<TestRow> column) => column.Name == "Book" && row.Book == "Alpha" ? changed : null), columns);
 
         var attached = Attached();
@@ -84,6 +84,9 @@ public class ScriptGridSurfaceTests : BunitContext
         Assert.False(window[0].TryGetProperty("a", out _));
         var amount = columns.ToList().FindIndex(column => column.Name == "Amount");
         Assert.True(window[1].GetProperty("a")[amount].GetProperty("bold").GetBoolean());
+        // Its font (ADR-0875), each part only where it names one.
+        Assert.Equal(20, window[1].GetProperty("a")[amount].GetProperty("font").GetProperty("sizePx").GetDouble());
+        Assert.False(window[1].GetProperty("a")[amount].GetProperty("font").TryGetProperty("family", out _));
         Assert.Equal(JsonValueKind.Null, window[1].GetProperty("a")[0].ValueKind);
         Assert.Equal(1_000_000, window[0].GetProperty("h")[0].GetInt64());
         Assert.Equal(JsonValueKind.Null, window[0].GetProperty("h")[1].ValueKind);

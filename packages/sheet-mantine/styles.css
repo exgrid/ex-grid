@@ -49,6 +49,18 @@
 .mantine-ex-sheet .mantine-ex-sheet-toolbar-menu .mantine-Button-label {
     font-weight: 400;
 }
+/* The Font and its size (ADR-0875) keep one width whatever the Focus cell's are, so the items after them stand still. */
+.mantine-ex-sheet [data-ex-item="fontName"] .mantine-ex-sheet-toolbar-menu {
+    width: 11em;
+    padding-inline: 8px 4px;
+}
+.mantine-ex-sheet [data-ex-item="fontSize"] .mantine-ex-sheet-toolbar-menu {
+    width: 4.75em;
+    padding-inline: 8px 4px;
+}
+.mantine-ex-sheet :is([data-ex-item="fontName"], [data-ex-item="fontSize"]) .mantine-ex-sheet-toolbar-menu .mantine-Button-inner {
+    justify-content: space-between;
+}
 .mantine-ex-sheet .mantine-ex-sheet-toolbar-content {
     display: inline-flex;
     align-items: center;
@@ -152,6 +164,38 @@
 .mantine-ex-sheet .mantine-ex-sheet-format-cells-types {
     max-height: 12em;
     overflow-y: auto;
+}
+/* The Font tab (ADR-0875): the font and its size are each a field over the list of what is offered, the font style between
+   them, as in Excel. */
+.mantine-ex-sheet .mantine-ex-sheet-format-cells-font-name {
+    flex: 1 1 14em;
+    min-width: 0;
+}
+.mantine-ex-sheet .mantine-ex-sheet-format-cells-font-size {
+    flex: 0 0 5.5em;
+    min-width: 0;
+}
+.mantine-ex-sheet .mantine-ex-sheet-format-cells-font-field {
+    width: 100%;
+}
+.mantine-ex-sheet .mantine-ex-sheet-format-cells-offered {
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 4px;
+    padding: 2px;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-default);
+    background: var(--mantine-color-default);
+    color: var(--mantine-color-text);
+    font: inherit;
+    font-size: 0.875em;
+}
+.mantine-ex-sheet .mantine-ex-sheet-format-cells-font-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+    margin-block: 12px 8px;
 }
 .mantine-ex-sheet .mantine-ex-sheet-format-cells-dropdown,
 .mantine-ex-sheet .mantine-ex-sheet-format-cells-indent,

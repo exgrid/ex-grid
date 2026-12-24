@@ -24,6 +24,8 @@ internal static class MudToolbarIcons
         ToolbarIcon.DecreaseIndent => Icons.Material.Filled.FormatIndentDecrease,
         ToolbarIcon.IncreaseIndent => Icons.Material.Filled.FormatIndentIncrease,
         ToolbarIcon.WrapText => Icons.Material.Filled.WrapText,
+        ToolbarIcon.IncreaseFontSize => Icons.Material.Filled.TextIncrease,
+        ToolbarIcon.DecreaseFontSize => Icons.Material.Filled.TextDecrease,
         ToolbarIcon.Percent => Icons.Material.Filled.Percent,
         ToolbarIcon.FormatCells => Icons.Material.Outlined.TableChart,
         _ => null,

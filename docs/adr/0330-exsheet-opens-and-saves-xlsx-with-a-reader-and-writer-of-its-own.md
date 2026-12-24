@@ -306,6 +306,11 @@ writes them. Before, every worksheet with some opened without them and with one 
 that line is said only for what is still not carried, its detail naming which: `look`, `shown`, `mention`, `author` or `unread`.
 None refuses the file, a damaged part included, for the reason a conditional format does not.
 
+## Typefaces and sizes are carried, and the workbook's own font with them *(2026-12-24)*
+
+[ADR-0875](./0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md) section 6: the file's first font opens as the Workbook's Normal Font and is written first, where every file was written in Calibri 11 before; a cell format's font that is another opens as the cell's own. `fontNamesAndSizes` in the Open Report now says only a size outside 1 to 409 points and a name
+that is blank or longer than 31 characters. Section 3's "counted in the default font's digit" is as it was: widths are counted in the Normal Font's digits on both sides, so the number is the same.
+
 ## Row heights, wrapping, vertical alignment and indent are carried *(2026-12-24)*
 
 [ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md) section 6: a height set by hand (`ht` beside `customHeight`, and a `sheetFormatPr` that says one for every row) opens as the Sheet's, in points, and a cell format's `vertical`, `wrapText` and `indent` as

@@ -24,6 +24,8 @@ ExSheet.Components.ExSheet.ClearAutoFilterAsync(string? sheet = null) -> System.
 ExSheet.Components.ExSheet.CommentAuthor.get -> ExSheet.Engine.CommentAuthor?
 ExSheet.Components.ExSheet.CommentAuthor.set -> void
 ExSheet.Components.ExSheet.FilterColumnAsync(int column, ExSheet.Engine.AutoFilterCriterion? criterion, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
+ExSheet.Components.ExSheet.FontNames.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExSheet.Components.ExSheet.FontNames.set -> void
 ExSheet.Components.ExSheet.FreezePanesAsync(int rows, int columns, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
 *REMOVED*ExSheet.Components.ExSheet.PinnedColumnCount.get -> int
 ExSheet.Components.ExSheet.Functions.get -> System.Collections.Generic.IReadOnlyList<ExSheet.SheetFunction!>!
@@ -47,10 +49,16 @@ ExSheet.ConditionalFormatItem
 ExSheet.ConditionalFormatItem.ConditionalFormatItem() -> void
 ExSheet.DataValidationItem
 ExSheet.DataValidationItem.DataValidationItem() -> void
+ExSheet.DecreaseFontSizeItem
+ExSheet.DecreaseFontSizeItem.DecreaseFontSizeItem() -> void
 ExSheet.DecreaseIndentItem
 ExSheet.DecreaseIndentItem.DecreaseIndentItem() -> void
 ExSheet.FilterItem
 ExSheet.FilterItem.FilterItem() -> void
+ExSheet.FontNameItem
+ExSheet.FontNameItem.FontNameItem() -> void
+ExSheet.FontSizeItem
+ExSheet.FontSizeItem.FontSizeItem() -> void
 ExSheet.FreezePanesItem
 ExSheet.FreezePanesItem.FreezePanesItem() -> void
 ExSheet.SheetFunction
@@ -83,8 +91,26 @@ ExSheet.SheetFunctionFailure.Name.init -> void
 ExSheet.SheetFunctionFailure.Sheet.get -> string!
 ExSheet.SheetFunctionFailure.Sheet.init -> void
 ExSheet.SheetFunctionFailure.SheetFunctionFailure(string! Name, string! Sheet, ExSheet.Engine.CellAddress Cell, string! Message) -> void
+ExSheet.IncreaseFontSizeItem
+ExSheet.IncreaseFontSizeItem.IncreaseFontSizeItem() -> void
 ExSheet.IncreaseIndentItem
 ExSheet.IncreaseIndentItem.IncreaseIndentItem() -> void
+ExSheet.SheetFormatCellsFont.NameRefusal.get -> string?
+ExSheet.SheetFormatCellsFont.NameRefusal.init -> void
+ExSheet.SheetFormatCellsFont.Names.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExSheet.SheetFormatCellsFont.Names.init -> void
+ExSheet.SheetFormatCellsFont.SizeRefusal.get -> string?
+ExSheet.SheetFormatCellsFont.SizeRefusal.init -> void
+ExSheet.SheetFormatCellsFont.Sizes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExSheet.SheetFormatCellsFont.Sizes.init -> void
+ExSheet.SheetFormatCellsLabels.FontName.get -> string!
+ExSheet.SheetFormatCellsLabels.FontName.init -> void
+ExSheet.SheetFormatCellsLabels.FontNames.get -> string!
+ExSheet.SheetFormatCellsLabels.FontNames.init -> void
+ExSheet.SheetFormatCellsLabels.FontSize.get -> string!
+ExSheet.SheetFormatCellsLabels.FontSize.init -> void
+ExSheet.SheetFormatCellsLabels.FontSizes.get -> string!
+ExSheet.SheetFormatCellsLabels.FontSizes.init -> void
 ExSheet.SheetFormatCellsLabels.Indent.get -> string!
 ExSheet.SheetFormatCellsLabels.Indent.init -> void
 ExSheet.SheetFormatCellsLabels.Vertical.get -> string!
@@ -112,7 +138,9 @@ static ExSheet.SheetFunctionFailure.operator ==(ExSheet.SheetFunctionFailure? le
 ExSheet.ToolbarIcon.AlignBottom = 16 -> ExSheet.ToolbarIcon
 ExSheet.ToolbarIcon.AlignMiddle = 15 -> ExSheet.ToolbarIcon
 ExSheet.ToolbarIcon.AlignTop = 14 -> ExSheet.ToolbarIcon
+ExSheet.ToolbarIcon.DecreaseFontSize = 21 -> ExSheet.ToolbarIcon
 ExSheet.ToolbarIcon.DecreaseIndent = 17 -> ExSheet.ToolbarIcon
+ExSheet.ToolbarIcon.IncreaseFontSize = 20 -> ExSheet.ToolbarIcon
 ExSheet.ToolbarIcon.IncreaseIndent = 18 -> ExSheet.ToolbarIcon
 ExSheet.ToolbarIcon.WrapText = 19 -> ExSheet.ToolbarIcon
 ExSheet.WrapTextItem

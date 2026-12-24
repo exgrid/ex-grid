@@ -67,12 +67,12 @@ export function labelIds(): readonly string[] {
 type PassedOption =
     | 'showFormulaBar' | 'pinnedColumnCount' | 'pinnedRowCount' | 'showRowHeadings' | 'showColumnHeadings' | 'showSheetTabs' | 'showToolbar'
     | 'showSelectionSummary' | 'summaryFigures' | 'allowCopyWithHeaders' | 'allowSheetProtection' | 'rowHeight' | 'viewportWidth' | 'viewportHeight'
-    | 'today' | 'timeZone' | 'commentAuthor' | 'sheetSize' | 'ariaLabel' | 'font';
+    | 'today' | 'timeZone' | 'commentAuthor' | 'sheetSize' | 'ariaLabel' | 'font' | 'fontNames';
 
 const passedOptions: readonly PassedOption[] = Object.freeze([
     'showFormulaBar', 'pinnedColumnCount', 'pinnedRowCount', 'showRowHeadings', 'showColumnHeadings', 'showSheetTabs', 'showToolbar',
     'showSelectionSummary', 'summaryFigures', 'allowCopyWithHeaders', 'allowSheetProtection', 'rowHeight', 'viewportWidth', 'viewportHeight',
-    'today', 'timeZone', 'commentAuthor', 'sheetSize', 'ariaLabel', 'font',
+    'today', 'timeZone', 'commentAuthor', 'sheetSize', 'ariaLabel', 'font', 'fontNames',
 ]);
 
 /** The component's parameters, as the Script Core's options are spelt. .NET sends what the Razor component defaults,
@@ -103,6 +103,8 @@ export interface WireOptions {
     readonly presentationDefaults?: WirePresentationDefaults;
     /** The component's font (ADR-0630), each part where the Consumer gave it. */
     readonly font?: GridFont;
+    /** The typefaces listed after the Workbook's Normal Font, where the Consumer names them (ADR-0875). */
+    readonly fontNames?: readonly string[];
     readonly today?: SheetDay;
     readonly timeZone?: string;
     /** Who is writing Notes and Comments (ADR-0776), where the Consumer said. */

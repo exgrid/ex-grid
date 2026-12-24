@@ -110,7 +110,8 @@ export type NotCarriedKind =
 /** Colours that name the workbook's theme: each is carried as the RGB value the file's theme gives it, and the link to the
 * theme is not, so another theme does not recolour them (ADR-0330 §8). Said once, of the whole workbook. */
 | 'themeColours'
-/** A typeface or a size other than the workbook's own font's: the cells open in the Sheet's one font (ADR-0071). */
+/** A size outside 1 to 409 points, which opens at the nearest of the two, or a typeface's name that is blank or longer than 31
+* characters, which opens in the Workbook's Normal Font. Typefaces and sizes themselves are carried (ADR-0875). */
 | 'fontNamesAndSizes'
 /** Text justified or distributed over its row's height: the cells open wrapped, at the bottom. Top, centre and bottom are
 * carried (ADR-0873). */

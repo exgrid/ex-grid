@@ -111,5 +111,6 @@ Built as written above until the next Windows run answers:
 ## Consequences
 
 - The Sheet Document is version 20 (15 to 19 are other work's, claimed in the same weeks). `"rowHeights"` holds the runs, and a cell, row or column its `"placement"`.
+- *(2026-12-24, [ADR-0875](./0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md): an automatic row is as tall as its largest text needs too, wrapped or not, held or empty.)*
 - The Definition of Done gains SH-210 to SH-218, and HG-13 names `cellLayout` as the one place vertical alignment is said.
 - `ExSheet.Engine`'s and `@ex-grid/sheet-engine`'s Cell Format gains `placement`, `XlsxWorksheet` and the file layer's writer gain `rowHeights`.

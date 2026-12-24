@@ -5,6 +5,8 @@
 
 import type { CellBar, CellIcon, CellMark } from './cell-drawing';
 
+import type { GridFont } from '../columns/measured-font';
+
 /** Excel's thirteen line styles for a Border (ADR-0071), and `none`, named as `@ex-grid/sheet-engine` names
  * them. Each is drawn at the eleventh Windows run's geometry: centred on the gridline, in device pixels. */
 export type BorderStyle = 'none' | 'hair' | 'thin' | 'medium' | 'thick' | 'double' | 'dotted' | 'dashed' | 'dashDot'
@@ -40,6 +42,11 @@ export interface CellAppearance {
     readonly underline?: boolean;
     /** A line through the text. */
     readonly strikethrough?: boolean;
+    /** The cell's own font (ADR-0875): a size in CSS pixels, a CSS `font-family` list, or both; each part the grid's unless
+     * given. Its widths, read once per document as the grid's own font's are (ADR-0630), judge the cell in place of the
+     * grid's. A row grows to hold it where the grid's cells are laid out one by one (`cellLayout`) and its source fits its
+     * rows; elsewhere a text too tall for its row is cut in it. A Stale or Error cell keeps it. */
+    readonly font?: GridFont;
     /** The one solid colour behind the text as `0xRRGGBB`; none unless given. With `lowerRightFill` it is the colour of
      * the half above and left of the diagonal, a Split Fill's upper-left half (ADR-0490). */
     readonly fill?: number;

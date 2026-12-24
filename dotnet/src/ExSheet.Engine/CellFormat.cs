@@ -28,9 +28,8 @@ public sealed record CellFormat(NumberFormat NumberFormat, HorizontalAlignment A
 }
 
 /// <summary>
-/// A cell's Font (<c>CONTEXT.md</c>; ADR-0071): the colour and emphasis of its text. Not its size
-/// or typeface: one digit width decides what fits. The default value
-/// is <see cref="Default"/>.
+/// A cell's Font (<c>CONTEXT.md</c>; ADR-0071): the colour and emphasis of its text, and its typeface and size where they
+/// are not the Workbook's Normal Font's (ADR-0875). The default value is <see cref="Default"/>.
 /// </summary>
 /// <param name="Colour">The text's colour; <see cref="CellColour.Automatic"/> is the Ink.</param>
 /// <param name="Bold">Bold.</param>
@@ -39,8 +38,39 @@ public sealed record CellFormat(NumberFormat NumberFormat, HorizontalAlignment A
 /// <param name="Strikethrough">Strikethrough.</param>
 public readonly record struct CellFont(CellColour Colour = default, bool Bold = false, bool Italic = false, bool Underline = false, bool Strikethrough = false)
 {
-    /// <summary>What a cell's text shows where no level records a Font: Automatic, with no emphasis.</summary>
+    /// <summary>What a cell's text shows where no level records a Font: Automatic, with no emphasis, in the Normal Font.</summary>
     public static CellFont Default => default;
+
+    /// <summary>The sizes Excel's Font Size box lists, in points, which Increase and Decrease Font Size step along (ADR-0875).</summary>
+    public static IReadOnlyList<double> ListedSizes => FontParts.ListedSizes;
+
+    /// <summary>
+    /// Whether <paramref name="name"/> can be a typeface's name (ADR-0875): one to 31 characters, not all of them spaces and
+    /// none a control character.
+    /// </summary>
+    public static bool IsName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return FontParts.WhyNotAName(name) is null;
+    }
+
+    /// <summary>Whether <paramref name="size"/> is a size a Font has, in points: from 1 to 409, as in Excel (ADR-0875).</summary>
+    public static bool IsSize(double size) => FontParts.IsSize(size);
+
+    /// <summary>The typeface's name, 1 to 31 characters; <see langword="null"/> for the Normal Font's (ADR-0875).</summary>
+    /// <exception cref="ArgumentException">Set to a name that is blank, is longer than 31 characters or holds a character a name cannot.</exception>
+    public string? Name { get; init => field = FontParts.CheckName(value); }
+
+    /// <summary>The size in points, from 1 to 409; <see langword="null"/> for the Normal Font's (ADR-0875).</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Set to less than 1 or more than 409 points.</exception>
+    public double? Size { get; init => field = FontParts.CheckSize(value); }
+
+    /// <summary>This Font in a Workbook whose Normal Font is <paramref name="normal"/>: it names neither that typeface nor that size (ADR-0875).</summary>
+    internal CellFont Under(NormalFont normal) => this with
+    {
+        Name = string.Equals(Name, normal.Name, StringComparison.OrdinalIgnoreCase) ? null : Name,
+        Size = Size == normal.Size ? null : Size,
+    };
 }
 
 /// <summary>

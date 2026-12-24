@@ -148,7 +148,8 @@ function colourOf(node: Json | undefined): CellColour {
 }
 
 function font(of: CellFont): JsonObject {
-    return { colour: of.colour.toString(), bold: of.bold, italic: of.italic, underline: of.underline, strikethrough: of.strikethrough };
+    return { colour: of.colour.toString(), bold: of.bold, italic: of.italic, underline: of.underline, strikethrough: of.strikethrough,
+        ...(of.name === undefined ? {} : { name: of.name }), ...(of.size === undefined ? {} : { size: of.size }) };
 }
 
 function fill(of: CellFill): Json {
@@ -242,7 +243,7 @@ function entryJson(entry: Entry | undefined): Json {
     return entry.formula === undefined ? { constant: encode(entry.constant) } : { formula: entry.formula };
 }
 
-const changeParts = new Set(['numberFormat', 'alignment', 'fontColour', 'bold', 'italic', 'underline', 'strikethrough', 'fill', 'borders', 'locked', 'verticalAlignment', 'wrap', 'indent', 'indentBy']);
+const changeParts = new Set(['numberFormat', 'alignment', 'fontColour', 'bold', 'italic', 'underline', 'strikethrough', 'fontName', 'fontSize', 'fontSizeBy', 'fill', 'borders', 'locked', 'verticalAlignment', 'wrap', 'indent', 'indentBy']);
 const edges = new Set(['top', 'bottom', 'left', 'right', 'insideHorizontal', 'insideVertical']);
 
 function flag(node: Json | undefined, what: string): boolean | undefined {
@@ -268,6 +269,9 @@ function changeOf(node: Json | undefined): CellFormatChange {
         italic: flag(parts['italic'], 'italic'),
         underline: flag(parts['underline'], 'underline'),
         strikethrough: flag(parts['strikethrough'], 'strikethrough'),
+        fontName: parts['fontName'] === undefined ? undefined : text(parts['fontName'], 'fontName'),
+        fontSize: parts['fontSize'] === undefined ? undefined : caseNumber(parts['fontSize'], 'fontSize'),
+        fontSizeBy: parts['fontSizeBy'] === undefined ? undefined : caseNumber(parts['fontSizeBy'], 'fontSizeBy'),
         fill: parts['fill'] === undefined ? undefined : fillOf(parts['fill']),
         borders: parts['borders'] === undefined ? undefined : borderChangeOf(parts['borders']),
         locked: flag(parts['locked'], 'locked'),
@@ -1005,6 +1009,18 @@ export class Run {
                 actual = Object.fromEntries(whole);
                 break;
             }
+            case 'largestFontSizes': {
+                // The largest size on each row that has one larger than the Normal Font's (ADR-0875), read whole and row by row: {"3": 20}.
+                const whole = [...sheet.largestFontSizes()].toSorted(([a], [b]) => a - b);
+                const byRow = whole.flatMap(([row]) => [...sheet.largestFontSizes(new Set([row]))]);
+                if (JSON.stringify(byRow) !== JSON.stringify(whole)) throw new CaseError(`${where}: the largest sizes read row by row are not those read whole.`);
+                actual = Object.fromEntries(whole.map(([row, size]) => [String(row + 1), size]));
+                break;
+            }
+            case 'normalFont':
+                // The Workbook's Normal Font (ADR-0875).
+                actual = { name: this.workbook.normalFont.name, size: this.workbook.normalFont.size };
+                break;
             case 'rowHeights':
                 // The heights set by hand as runs (ADR-0873): {"5:6": 30}.
                 actual = Object.fromEntries(sheet.rowHeights.runs.map(run => [`${String(run.first + 1)}:${String(run.last + 1)}`, run.height]));

@@ -42,10 +42,11 @@ internal sealed record ReadFormat(CellFormat Format, string? Refusal, string? He
 /// <summary>
 /// Reads the styles part's cell formats into the engine's Cell Formats (ADR-0330 §4, §8, ADR-0071), each once. Carried: the
 /// Number Format, horizontal alignment (General, left, centre, right, centred across the selection), the Font's colour, bold, italic, underline and
-/// strikethrough, a solid Fill, the four sides' borders in Excel's thirteen line styles, and the Text Placement: top, centre
+/// strikethrough, its typeface and size where they are not the workbook's own, which are the Workbook's Normal Font
+/// (ADR-0875), a solid Fill, the four sides' borders in Excel's thirteen line styles, and the Text Placement: top, centre
 /// or bottom, wrapping and the indent (ADR-0873). A colour is the RGB the file's theme or palette gives it; the default font's
 /// own colour, where it is black, is Automatic, the Ink, as a plain Excel workbook shows its text. Not carried, and said:
-/// another typeface or size than the workbook's own, rotation and shrinking, the other horizontal and vertical alignments (a
+/// a typeface's name or a size a Font cannot have, rotation and shrinking, the other horizontal and vertical alignments (a
 /// justified or distributed text opens wrapped, as those show it), double and accounting underlines (a single one is
 /// carried), pattern and gradient fills, and diagonal borders.
 /// </summary>
@@ -53,6 +54,14 @@ internal sealed class StyleReading(XlsxStyles styles, XlsxTheme theme)
 {
     private readonly Dictionary<int, ReadFormat> read = [];
     private readonly XlsxFont workbookFont = styles.Fonts[0];
+
+    /// <summary>
+    /// The Workbook's Normal Font: the file's first font, which is its Normal style's as Excel writes it. A part it does not
+    /// name, or names as no Font can, is Excel's own default (ADR-0875 §6).
+    /// </summary>
+    public NormalFont NormalFont { get; } = new(
+        styles.Fonts[0].Name is { } name && CellFont.IsName(name) ? name : NormalFont.Default.Name,
+        styles.Fonts[0].Size is { } size ? NearestSize(size) : NormalFont.Default.Size);
 
     /// <summary>
     /// A tab's colour as a Sheet Document records it, <c>#RRGGBB</c>, resolved with the file's theme and palette (ADR-0735 §1),
@@ -129,9 +138,13 @@ internal sealed class StyleReading(XlsxStyles styles, XlsxTheme theme)
         var placement = new TextPlacement(vertical ?? VerticalAlignment.Bottom, wrap, indent);
 
         var f = styles.Fonts[xf.FontId];
-        if (!SameFace(f, workbookFont)) Note(NotCarriedKind.FontNamesAndSizes);
+        if ((f.Name is { } named && !CellFont.IsName(named)) || (f.Size is { } sized && !CellFont.IsSize(sized))) Note(NotCarriedKind.FontNamesAndSizes);
         if (f.Underline is not (XlsxUnderline.None or XlsxUnderline.Single)) Note(NotCarriedKind.Underline);
-        var font = new CellFont(FontColour(f.Color, Colour), f.Bold, f.Italic, f.Underline != XlsxUnderline.None, f.Strike);
+        var font = new CellFont(FontColour(f.Color, Colour), f.Bold, f.Italic, f.Underline != XlsxUnderline.None, f.Strike)
+        {
+            Name = NameOf(f),
+            Size = SizeOf(f),
+        };
 
         var fill = CellFill.None;
         var x = styles.Fills[xf.FillId];
@@ -170,10 +183,15 @@ internal sealed class StyleReading(XlsxStyles styles, XlsxTheme theme)
         return colour(color);
     }
 
-    /// <summary>Whether a font has the workbook font's typeface and size; one that names none takes the workbook's.</summary>
-    private static bool SameFace(XlsxFont font, XlsxFont workbook) =>
-        (font.Name is null || string.Equals(font.Name, workbook.Name, StringComparison.OrdinalIgnoreCase))
-        && (font.Size is null || font.Size == workbook.Size);
+    /// <summary>The typeface a font names that is not the Normal Font's; null for one that names none, which takes the Normal Font's, or none a Font can have.</summary>
+    private string? NameOf(XlsxFont font) =>
+        font.Name is { } name && CellFont.IsName(name) && !string.Equals(name, NormalFont.Name, StringComparison.OrdinalIgnoreCase) ? name : null;
+
+    /// <summary>The size a font names that is not the Normal Font's; null for one that names none, which takes the Normal Font's.</summary>
+    private double? SizeOf(XlsxFont font) => font.Size is { } size && NearestSize(size) is var nearest && nearest != NormalFont.Size ? nearest : null;
+
+    /// <summary>The size a Font can have that is nearest to <paramref name="size"/> (ADR-0875 §6).</summary>
+    private static double NearestSize(double size) => CellFont.IsSize(size) ? size : size < 1 ? 1 : 409;
 
     /// <summary>The engine's line style for the file's: the same thirteen (ADR-0071).</summary>
     public static BorderLineStyle LineStyle(XlsxBorderStyle style) => style switch

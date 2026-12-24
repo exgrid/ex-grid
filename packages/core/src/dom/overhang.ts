@@ -4,13 +4,12 @@
 // that is inside it. So the cell the text is of need not be painted, a frozen column's edge cuts nothing it should not,
 // and each cell's Fill, Borders and Selection stay its own.
 
-import type { CellTextMetrics } from '../columns/cell-text-metrics';
 import type { ColumnGeometry, ColumnRange } from '../columns/column-geometry';
 import { textOf } from '../cells/display-text';
 import { itemAt } from '../must';
 import type { CellPaint, GridVerticalAlign } from './cell-paint';
+import type { CellWidths } from './cell-widths';
 import type { ResolvedColumn } from './grid-column';
-import type { LineMetrics } from './row-fitting';
 
 /** What one painted cell shows of a text that runs over cells. */
 export interface OverhangPiece {
@@ -34,10 +33,9 @@ export interface OverhangTerms<Row> {
     readonly columns: readonly ResolvedColumn<Row>[];
     readonly geometry: ColumnGeometry;
     readonly cellPaint: CellPaint<Row>;
-    /** The widths the grid's cells are judged by, known before any font is read. */
-    readonly cellMetrics: CellTextMetrics;
-    /** The widths a text's end is worked out by, with every glyph at its own width where the font was measured. */
-    readonly metrics: LineMetrics;
+    /** The widths each cell is judged by, and those a text's end is worked out by, with every glyph at its own width where
+     * the font was measured. */
+    readonly widths: CellWidths;
     /** Whether the row's cell in the column wraps (ADR-0873), or holds more than its text: a toggle, a button, an icon, a
      * Cell State. The text of such a cell stays in it. */
     readonly staysIn: (row: Row, column: ResolvedColumn<Row>) => boolean;
@@ -120,7 +118,7 @@ export function overhangsOf<Row>(row: Row, scrollable: ColumnRange | undefined, 
 function piecesOfCell<Row>(
     row: Row, { at, before, next }: { readonly at: number; readonly before: number | undefined; readonly next: number | undefined },
     { first, end }: { readonly first: number; readonly end: number },
-    places: ColumnPlaces<Row>, { columns, geometry, cellPaint, cellMetrics, metrics: measured, staysIn }: OverhangTerms<Row>, pieces: Map<number, OverhangPiece>,
+    places: ColumnPlaces<Row>, { columns, geometry, cellPaint, widths, staysIn }: OverhangTerms<Row>, pieces: Map<number, OverhangPiece>,
 ): void {
     const resolved = itemAt(columns, at);
     const { column } = resolved;
@@ -139,41 +137,44 @@ function piecesOfCell<Row>(
     if (last === at && !free) return;
     if (staysIn(row, resolved)) return;
 
-    const bold = cellPaint.cellAppearance?.(row, column).bold === true;
-    const metrics = bold ? cellMetrics.bold : cellMetrics;
-    const { cellHorizontalPaddingPx: paddingPx } = metrics;
+    const appearance = cellPaint.cellAppearance?.(row, column);
+    const own = widths.of(appearance);
+    const { cellHorizontalPaddingPx: paddingPx } = own.measure;
     const indentPx = across === undefined ? cellPaint.indentPxOf(row, column, layout) : 0;
     const leftOf = (place: number): number => geometry.offsetPxOf(place);
     const rightOf = (place: number): number => leftOf(place) + geometry.widthPxOf(place);
-    const own: Span = { fromPx: leftOf(at) + paddingPx + (align === 'left' ? indentPx : 0), toPx: rightOf(last) - paddingPx - (align === 'right' ? indentPx : 0) };
-    const roomPx = Math.max(0, own.toPx - own.fromPx);
-    const text = cellPaint.paintedText?.(row, column, roomPx, metrics) ?? textOf(column, row);
+    const cell: Span = { fromPx: leftOf(at) + paddingPx + (align === 'left' ? indentPx : 0), toPx: rightOf(last) - paddingPx - (align === 'right' ? indentPx : 0) };
+    const roomPx = Math.max(0, cell.toPx - cell.fromPx);
+    const text = cellPaint.paintedText?.(row, column, roomPx, own.measure) ?? textOf(column, row);
     // One that fills its cell from edge to edge keeps to it (ADR-0830).
     if (typeof text !== 'string') return;
     // One line, its white space as the browser collapses it.
     const line = text.replaceAll(/[\t\n\f\r ]+/gu, ' ').trim();
     if (line === '') return;
     // What the text is charged, which is never less than it takes, and what it takes on screen as near as the widths say.
-    let textPx = metrics.textWidthPx(line);
+    let textPx = own.metrics.textWidthPx(line);
     let paintedPx = textPx;
     if (type !== 'text' && textPx > roomPx) return;
     if (textPx > roomPx) {
         // The preset's widths charge a text no less than it takes, so only one they find too long is worth a font read.
-        textPx = (bold ? measured.value.bold : measured.value).textWidthPx(line);
-        paintedPx = measured.paintedWidthPx(line, bold);
+        textPx = own.lineMetrics.textWidthPx(line);
+        paintedPx = own.paintedWidthPx(line);
     }
     const runsOver = textPx > roomPx;
     if (!runsOver && last === at) return;
 
     // How far it may go: to the next cell that holds something on the sides it runs to, or the grid's edge.
-    const room: Span = !runsOver ? own : {
-        fromPx: align === 'left' ? own.fromPx : before === undefined ? leftOf(0) + paddingPx : rightOf(before) + paddingPx,
-        toPx: align === 'right' ? own.toPx : next === undefined ? rightOf(columns.length - 1) - paddingPx : leftOf(next) - paddingPx,
+    const room: Span = !runsOver ? cell : {
+        fromPx: align === 'left' ? cell.fromPx : before === undefined ? leftOf(0) + paddingPx : rightOf(before) + paddingPx,
+        toPx: align === 'right' ? cell.toPx : next === undefined ? rightOf(columns.length - 1) - paddingPx : leftOf(next) - paddingPx,
     };
-    const { box, side } = boxIn(room, align, (own.fromPx + own.toPx) / 2, paintedPx);
+    const { box, side } = boxIn(room, align, (cell.fromPx + cell.toPx) / 2, paintedPx);
     // Every cell the text may reach has a piece of it; the gridlines that go are those it does reach.
-    const reached = standsIn(box, side, textPx);
-    const painted = standsIn(box, side, paintedPx);
+    // An italic face is a little wider than the upright one its widths are read from (1.1% for Inter's), so a text in one that
+    // is found to end just short of a gridline may stand on it.
+    const takesPx = appearance?.italic === true ? paintedPx * italicWidening : paintedPx;
+    const painted = standsIn(box, side, takesPx);
+    const reached = standsIn(box, side, Math.max(textPx, takesPx));
     const covers = (place: number): boolean => (place >= at && place <= last) || (leftOf(place) < reached.toPx && rightOf(place) > reached.fromPx);
     const crosses = (edgePx: number): boolean => painted.fromPx < edgePx && painted.toPx > edgePx;
     const until = Math.min(end, next ?? columns.length);
@@ -185,6 +186,9 @@ function piecesOfCell<Row>(
         });
     }
 }
+
+// How much wider than its upright letters an italic text is taken to be painted, where a gridline is at stake.
+const italicWidening = 1.02;
 
 // What a text of `textPx` takes of its box, at the side it stands at.
 function standsIn(box: Span, side: 'left' | 'center' | 'right', textPx: number): Span {

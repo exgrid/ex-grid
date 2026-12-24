@@ -84,6 +84,8 @@ public static class SheetScriptSlotAttributes
     /// the choices' values and <c>none</c> or <c>single</c>; <c>places</c> (a number field, 0 to 30), <c>indent</c> (0 to
     /// 250), <c>code</c> and <c>colourText</c> (with the
     /// palette's <see cref="SheetFormatCellsPalette.Target"/> as its value) on a text field drawn with no value;
+    /// <c>fontName</c> and <c>fontSize</c> on a text field drawn with no value and on a native select that lists what is offered
+    /// beside it;
     /// <c>preset</c> and <c>edge</c> on a button, with the value. The script reads each as the browser fires it, never
     /// through a component's handler, and sets what each holds from the draft.</summary>
     public const string FormatSet = "data-ex-format-set";

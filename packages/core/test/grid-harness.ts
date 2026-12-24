@@ -4,7 +4,7 @@ import { defined } from '../src/must';
 import type { CopyFlavours } from '../src/clipboard/clipboard-data';
 import type { BrowserReports, FontLoadReport, ViewportReport } from '../src/dom/browser-reports';
 import type { VisualRect } from '../src/dom/menu-popover';
-import { measuredGlyphs, measuredWeights, runLength, type FontKey, type FontReading } from '../src/columns/measured-font';
+import { measuredGlyphs, runLength, weightsOf, type CellWeight, type FontKey, type FontReading, type HeardFont } from '../src/columns/measured-font';
 import type { GridColumn } from '../src/dom/grid-column';
 import { GridView, type GridOptions } from '../src/dom/grid-view';
 import { FakeClock } from './fake-clock';
@@ -194,10 +194,14 @@ export class Told implements BrowserReports {
         return key.sizePx * share * (weight >= 700 ? 1.05 : 1);
     };
 
-    readFont(_element: HTMLElement, key: FontKey): FontReading {
+    /** The weight each of {@link fontReads} was read for: undefined for a grid's own font, read at every one (ADR-0875). */
+    readonly weightReads: (CellWeight | undefined)[] = [];
+
+    readFont(_element: HTMLElement, key: FontKey, weightRead?: CellWeight): FontReading {
         this.fontReads.push(key);
+        this.weightReads.push(weightRead);
         return {
-            weights: [...measuredWeights.regular, measuredWeights.bold].map(weight => {
+            weights: weightsOf(weightRead).map(weight => {
                 const alone = measuredGlyphs.map(glyph => this.glyphWidth(glyph, key, weight));
                 return { weight, alone, run: alone.map(px => px * runLength) };
             }),
@@ -209,7 +213,7 @@ export class Told implements BrowserReports {
 
     readonly #fontLoad = new Set<(report: FontLoadReport) => void>();
 
-    observeFontLoading(_element: HTMLElement, _key: FontKey, tell: (report: FontLoadReport) => void): () => void {
+    observeFontLoading(_element: HTMLElement, _fonts: readonly HeardFont[], tell: (report: FontLoadReport) => void): () => void {
         this.#fontLoad.add(tell);
         return () => { this.#fontLoad.delete(tell); };
     }

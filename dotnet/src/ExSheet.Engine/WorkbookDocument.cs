@@ -111,6 +111,17 @@ public sealed class WorkbookDocument
     /// <summary>The Sheets, in the order their tabs stand, each under the Workbook's culture and declaring no Linked Table of its own.</summary>
     public IReadOnlyList<SheetDocument> Sheets { get; }
 
+    /// <summary>The typeface and size of text whose Font names neither (ADR-0875), whatever a Sheet Document among <see cref="Sheets"/> records: Calibri 11 where the document records none.</summary>
+    public NormalFont NormalFont
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            field = value;
+        }
+    } = NormalFont.Default;
+
     /// <summary>
     /// The Workbook's one Sheet as a Sheet Document, declaring the Workbook's Linked Tables: the Sheet Document
     /// that records what this Workbook Document records.
@@ -118,11 +129,11 @@ public sealed class WorkbookDocument
     /// <exception cref="InvalidOperationException">The Workbook holds several Sheets, which a Sheet Document cannot
     /// record (ADR-0331).</exception>
     public SheetDocument ToSheetDocument() => Sheets.Count == 1
-        ? Sheets[0].With(LinkedTables, Sheets[0].Cells, Names)
+        ? Sheets[0].With(LinkedTables, Sheets[0].Cells, NormalFont, Names)
         : throw new InvalidOperationException($"The Workbook holds {Sheets.Count} Sheets, which a Sheet Document cannot record (ADR-0331).");
 
     /// <summary>The document with <paramref name="sheets"/>, in the same order and of the same names, in place of its own.</summary>
-    internal WorkbookDocument WithSheets(IReadOnlyList<SheetDocument> sheets) => new(Culture, Shown, LinkedTables, sheets, Names);
+    internal WorkbookDocument WithSheets(IReadOnlyList<SheetDocument> sheets) => new(Culture, Shown, LinkedTables, sheets, Names) { NormalFont = NormalFont };
 
     /// <summary>Writes the document as JSON.</summary>
     public string ToJson()
@@ -134,6 +145,7 @@ public sealed class WorkbookDocument
             json.WriteNumber("workbookVersion", CurrentVersion);
             json.WriteString("culture", Culture);
             json.WriteString("shown", Shown);
+            SheetDocument.WriteNormalFont(json, NormalFont);
             SheetDocument.WriteTables(json, LinkedTables);
             SheetDocument.WriteNames(json, Names);
             json.WriteStartArray("sheets");
@@ -180,7 +192,7 @@ public sealed class WorkbookDocument
             {
                 // No Workbook version: a Sheet Document, read as one, or refused as one is.
                 var sheet = SheetDocument.FromJson(json);
-                return new WorkbookDocument(sheet.Culture, sheet.Name, sheet.LinkedTables, [WithoutTables(sheet)], sheet.Names);
+                return new WorkbookDocument(sheet.Culture, sheet.Name, sheet.LinkedTables, [WithoutTables(sheet)], sheet.Names) { NormalFont = sheet.NormalFont };
             }
             if (version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var number))
             {
@@ -195,6 +207,7 @@ public sealed class WorkbookDocument
             string? shown = null;
             List<SheetDocumentTable> tables = [];
             List<DefinedName> names = [];
+            var normalFont = NormalFont.Default;
             JsonElement? sheetsElement = null;
             foreach (var property in root.EnumerateObject())
             {
@@ -207,6 +220,9 @@ public sealed class WorkbookDocument
                         break;
                     case "shown":
                         shown = property.Value.ValueKind == JsonValueKind.String ? property.Value.GetString() : throw new SheetDocumentException("The Sheet shown is not a string.");
+                        break;
+                    case "normalFont":
+                        normalFont = SheetDocument.ReadNormalFont(property.Value);
                         break;
                     case "linkedTables":
                         tables = SheetDocument.ReadTables(property.Value, SheetDocument.CurrentVersion);
@@ -241,9 +257,9 @@ public sealed class WorkbookDocument
             if (shownSheet.IsHidden) throw new SheetDocumentException($"The Sheet shown, '{shownSheet.Name}', is hidden; a Workbook shows a Sheet that is not.");
             SheetDocument.CheckNames(names, [.. sheets.Select(s => s.Name)], tables, message => new SheetDocumentException(message));
             SheetDocument.CheckTables(sheets.Select(s => s.Tables), names, tables, message => new SheetDocumentException(message));
-            return new WorkbookDocument(culture, shownSheet.Name, tables, sheets, names);
+            return new WorkbookDocument(culture, shownSheet.Name, tables, sheets, names) { NormalFont = normalFont };
         }
     }
 
-    private static SheetDocument WithoutTables(SheetDocument sheet) => sheet.With([], sheet.Cells, []);
+    private static SheetDocument WithoutTables(SheetDocument sheet) => sheet.With([], sheet.Cells, sheet.NormalFont, []);
 }

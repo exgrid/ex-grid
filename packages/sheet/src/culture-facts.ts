@@ -13,6 +13,11 @@ export function currencySymbolOf(culture: Culture): string {
     return culture.data.currencySymbol.replaceAll('￥', '¥');
 }
 
+/** What stands before a number's decimals under the culture. */
+export function decimalSeparatorOf(culture: Culture): string {
+    return culture.data.numberDecimalSeparator;
+}
+
 /** `NumberFormatInfo.CurrencyPositivePattern`: 0 is `$n`, 1 `n$`, 2 `$ n`, 3 `n $`. */
 export function currencyPositivePatternOf(culture: Culture): number {
     return culture.data.currencyPositivePattern;

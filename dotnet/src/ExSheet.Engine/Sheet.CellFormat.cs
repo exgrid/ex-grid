@@ -285,14 +285,15 @@ public sealed partial class Sheet
         {
             if (wholeRows)
             {
-                foreach (var row in _rowFormats.Keys.ToList()) SetAxis(_rowFormats, row, UnderWholeSheet(_rowFormats[row], change));
+                foreach (var row in _rowFormats.Keys.ToList()) SetAxis(_rowFormats, row, UnderWholeSheet(_rowFormats[row], change, Workbook.NormalFont));
             }
             for (var column = range.First.Column; column <= range.Last.Column; column++)
             {
                 // Nothing lies under a column: a part at its default records nothing. The whole
                 // Sheet has no outer edge (the twelfth Windows run, case 15).
                 var level = _columnFormats.GetValueOrDefault(column);
-                var next = change.ApplyTo(level.Over(CellFormat.Default), wholeRows ? PlaceInRange.Inside : new PlaceInRange(false, false, column == range.First.Column, column == range.Last.Column));
+                var next = change.ApplyTo(level.Over(CellFormat.Default), wholeRows ? PlaceInRange.Inside : new PlaceInRange(false, false, column == range.First.Column, column == range.Last.Column),
+                    Workbook.NormalFont);
                 SetAxis(_columnFormats, column, level.With(change, next, CellFormat.Default));
             }
         }
@@ -306,7 +307,7 @@ public sealed partial class Sheet
             for (var row = range.First.Row; row <= range.Last.Row; row++)
             {
                 var level = _rowFormats.GetValueOrDefault(row);
-                var next = change.ApplyTo(level.Over(CellFormat.Default), new PlaceInRange(row == range.First.Row, row == range.Last.Row, false, false));
+                var next = change.ApplyTo(level.Over(CellFormat.Default), new PlaceInRange(row == range.First.Row, row == range.Last.Row, false, false), Workbook.NormalFont);
                 var recorded = level.With(change, next, CellFormat.Default);
                 SetAxis(_rowFormats, row, recorded with
                 {
@@ -375,10 +376,10 @@ public sealed partial class Sheet
     /// side of its cells is inside the Sheet, which has no outer edge (the twelfth Windows run, case
     /// 15).
     /// </summary>
-    private static AxisFormat UnderWholeSheet(AxisFormat level, CellFormatChange change) => new(
+    private static AxisFormat UnderWholeSheet(AxisFormat level, CellFormatChange change, NormalFont normal) => new(
         change.NumberFormat is null ? level.NumberFormat : null,
         change.Alignment is null && level.Alignment is { } alignment ? change.ApplyTo(alignment) : null,
-        change.SetsFont && level.Font is { } font ? change.ApplyTo(font) : level.Font,
+        change.SetsFont && level.Font is { } font ? change.ApplyTo(font, normal) : level.Font,
         change.Fill is null ? level.Fill : null,
         change.SetsBorders && level.Borders is { } borders ? change.Borders!.ApplyTo(borders, PlaceInRange.Inside) : level.Borders,
         change.Locked is null ? level.Locked : null,
@@ -411,7 +412,7 @@ public sealed partial class Sheet
             if (before.ContainsKey(address)) continue;
             before[address] = StateOf(address).Recorded;
             var shown = shownBefore is not null && shownBefore.TryGetValue(address, out var was) ? was : OwnFormat(address);
-            var next = change.ApplyTo(shown, range is { } r ? PlaceInRange.Of(r, address) : PlaceInRange.Alone);
+            var next = change.ApplyTo(shown, range is { } r ? PlaceInRange.Of(r, address) : PlaceInRange.Alone, Workbook.NormalFont);
             var existing = _cells.TryGetValue(address, out var cell);
             cell ??= new Cell(address);
             var changed = cell.Take(change, next, Inherited(address));

@@ -81,7 +81,7 @@
       "steps": [
         {"enter": {"A1": "note"}},
         {"do": {"setCellFormat": {"ranges": ["B:B"], "change": {"wrap": true}}}},
-        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"verticalAlignment": "top", "indent": 2}}}, "expect": {"documentJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columns\":[{\"at\":\"B:B\",\"placement\":{\"wrap\":true}}],\"cells\":[{\"at\":\"A1\",\"text\":\"note\",\"align\":\"left\",\"placement\":{\"vertical\":\"top\",\"indent\":2}}]}"}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"verticalAlignment": "top", "indent": 2}}}, "expect": {"documentJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columns\":[{\"at\":\"B:B\",\"placement\":{\"wrap\":true}}],\"cells\":[{\"at\":\"A1\",\"text\":\"note\",\"align\":\"left\",\"placement\":{\"vertical\":\"top\",\"indent\":2}}]}"}},
         {"reopen": {"sheet": "Sheet1"}, "expect": {"placements": {"A1": {"verticalAlignment": "top", "wrap": false, "indent": 2}, "B9": {"verticalAlignment": "bottom", "wrap": true, "indent": 0}}}},
         {"reopen": {"sheetJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"rows\":[{\"at\":\"2:2\",\"placement\":{}}],\"columns\":[{\"at\":\"B:B\",\"placement\":{\"wrap\":true}}],\"cells\":[]}"}, "expect": {"placements": {"B1": {"verticalAlignment": "bottom", "wrap": true, "indent": 0}, "B2": {"verticalAlignment": "bottom", "wrap": false, "indent": 0}}}},
         {"reopen": {"sheetJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"placement\":{\"vertical\":\"middle\"}}]}"}, "expect": {"throws": {"refusal": "document"}}},
@@ -103,7 +103,7 @@
       "name": "ADR-0874 §2 (SH-221): Center Across Selection is one of a cell's alignments, set and undone as the others, and the Sheet Document records it from version 20 on",
       "steps": [
         {"enter": {"A1": "Total", "A2": "12"}},
-        {"do": {"setCellFormat": {"ranges": ["A1:C1"], "change": {"alignment": "centerAcross"}}}, "expect": {"documentJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"text\":\"Total\",\"align\":\"centerAcross\"},{\"at\":\"B1\",\"align\":\"centerAcross\"},{\"at\":\"C1\",\"align\":\"centerAcross\"},{\"at\":\"A2\",\"number\":12}]}"}},
+        {"do": {"setCellFormat": {"ranges": ["A1:C1"], "change": {"alignment": "centerAcross"}}}, "expect": {"documentJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"text\":\"Total\",\"align\":\"centerAcross\"},{\"at\":\"B1\",\"align\":\"centerAcross\"},{\"at\":\"C1\",\"align\":\"centerAcross\"},{\"at\":\"A2\",\"number\":12}]}"}},
         {"reopen": {"sheet": "Sheet1"}, "expect": {"alignments": {"A1": "centerAcross", "C1": "centerAcross", "D1": "general"}}},
         {"do": {"setAlignment": {"at": "A2", "alignment": "centerAcross"}}, "expect": {"alignments": {"A2": "centerAcross"}}},
         {"undo": "last", "expect": {"alignments": {"A2": "general"}}},

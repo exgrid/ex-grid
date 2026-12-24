@@ -1714,6 +1714,23 @@ describe('the Sheet Toolbar (ADR-0100)', () => {
         expect(element.querySelector('.ex-popover .ex-format-cells')).not.toBeNull();
     });
 
+    it('SH-216, SH-225 / ADR-0100, ADR-0873, ADR-0875: the items a Consumer places for text wear Excel\'s KeyTips, and 6 indents', async () => {
+        const { element, sheet } = sheetOf({ showToolbar: true, document: documentOf({ A1: 'x' }), toolbar: [{
+            label: 'Text', keyTip: 'T', items: [
+                'fontName', 'fontSize', 'increaseFontSize', 'decreaseFontSize',
+                'alignTop', 'alignMiddle', 'alignBottom', 'decreaseIndent', 'increaseIndent', 'wrapText',
+            ],
+        }] });
+        await vi.waitFor(() => { expect(textAt(element, 0, 0)).toBe('x'); });
+        press(element, 0, 0);
+        key('F10');
+        key('t');
+        expect([...element.querySelectorAll('.ex-sheet-keytip')].map(badge => badge.textContent))
+            .toEqual(['FF', 'FS', 'FG', 'FK', 'AT', 'AM', 'AB', '5', '6', 'W']);
+        key('6');
+        expect(sheet.workbook.shown.getCellFormat(CellAddress.parse('A1')).placement.indent).toBe(1);
+    });
+
     it('ADR-0100: the Consumer\'s rows stand in its order, each a row of the band, and its own button is pressed from its KeyTip', async () => {
         const pressed: string[] = [];
         const { element } = sheetOf({

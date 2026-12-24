@@ -188,7 +188,7 @@
     {
       "name": "ADR-0331, ADR-0048: a Sheet Document of an unknown version is refused as a Sheet Document refuses it",
       "steps": [
-        {"reopen": {"workbookJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "documentVersion": 21}}}
+        {"reopen": {"workbookJson": "{\"version\":22,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "documentVersion": 22}}}
       ]
     },
     {

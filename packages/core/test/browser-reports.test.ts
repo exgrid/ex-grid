@@ -2,7 +2,7 @@
 // Layer 2 (ADR-0350 section 6): what the browser's own reports tell the grid, under a ResizeObserver the test drives.
 import { Window as OtherWindow } from 'happy-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { FontKey } from '../src/columns/measured-font';
+import type { CellWeight, FontKey } from '../src/columns/measured-font';
 import { browserReports, type FontLoadReport } from '../src/dom/browser-reports';
 import { createGrid } from '../src/dom/create-grid';
 
@@ -168,9 +168,9 @@ const probes = (): number => document.querySelectorAll('[data-ex-font-probe]').l
 const inter: FontKey = { sizePx: 13, family: '"Inter Var", serif' };
 
 /** Reads `inter` in a browser that lays every box out `px` wide. */
-function readAt(px: number): void {
+function readAt(px: number, weight?: CellWeight): void {
     const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ width: px }));
-    browserReports.readFont(document.createElement('div'), inter);
+    browserReports.readFont(document.createElement('div'), inter, weight);
     rect.mockRestore();
 }
 
@@ -178,7 +178,7 @@ describe('the font reports (ADR-0630)', () => {
     it('ADR-0630: a document with no FontFaceSet is refused by name, rather than leave a grid deaf to its faces', () => {
         // happy-dom's document has none, as no browser the grid supports lacks one.
         expect('fonts' in document).toBe(false);
-        expect(() => browserReports.observeFontLoading(document.createElement('div'), inter, () => undefined)).toThrow(/document\.fonts.*ADR-0630/);
+        expect(() => browserReports.observeFontLoading(document.createElement('div'), [{ key: inter }], () => undefined)).toThrow(/document\.fonts.*ADR-0630/);
     });
 
     it('ADR-0630: a face loaded or failed is told with its families, unquoted, and nothing is heard once let go', () => {
@@ -186,7 +186,7 @@ describe('the font reports (ADR-0630)', () => {
         Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
         try {
             const told: string[] = [];
-            const stop = browserReports.observeFontLoading(document.createElement('div'), inter, report => {
+            const stop = browserReports.observeFontLoading(document.createElement('div'), [{ key: inter }], report => {
                 told.push(`${report.outcome}:${report.families.join('|')}`);
             });
             fonts.dispatchEvent(fontEvent('loadingdone', ['"Inter Var"', 'Roboto']));
@@ -206,7 +206,7 @@ describe('the font reports (ADR-0630)', () => {
         Object.defineProperty(document, 'fonts', { value: new EventTarget(), configurable: true });
         try {
             const told: FontLoadReport[] = [];
-            const hear = (): (() => void) => browserReports.observeFontLoading(document.createElement('div'), inter, report => { told.push(report); });
+            const hear = (): (() => void) => browserReports.observeFontLoading(document.createElement('div'), [{ key: inter }], report => { told.push(report); });
             // The font as it was read before the face arrived, 30px a weight's line; the later reading is another grid's,
             // and is not what these two were drawn with.
             readAt(30);
@@ -242,7 +242,7 @@ describe('the font reports (ADR-0630)', () => {
         try {
             const told: FontLoadReport[] = [];
             readAt(30);
-            const stop = browserReports.observeFontLoading(document.createElement('div'), inter, report => { told.push(report); });
+            const stop = browserReports.observeFontLoading(document.createElement('div'), [{ key: inter }], report => { told.push(report); });
             lays(16, 126);
             vi.runAllTimers();
             stop();
@@ -250,7 +250,7 @@ describe('the font reports (ADR-0630)', () => {
             // Heard before anything read the font: the first layout is what a later one is held to.
             const early: FontLoadReport[] = [];
             const unread: FontKey = { ...inter, sizePx: 14 };
-            const stopEarly = browserReports.observeFontLoading(document.createElement('div'), unread, report => { early.push(report); });
+            const stopEarly = browserReports.observeFontLoading(document.createElement('div'), [{ key: unread }], report => { early.push(report); });
             lays(16, 90);
             vi.runAllTimers();
             expect(early).toEqual([]);
@@ -263,11 +263,35 @@ describe('the font reports (ADR-0630)', () => {
         }
     });
 
+    it('ADR-0630, ADR-0875: a font read at one weight for the cells that name it has a line of that weight alone, held to that reading', () => {
+        vi.useFakeTimers();
+        const lays = drivenObserver();
+        Object.defineProperty(document, 'fonts', { value: new EventTarget(), configurable: true });
+        try {
+            const told: FontLoadReport[] = [];
+            readAt(30);
+            readAt(30, 'bold');
+            const stop = browserReports.observeFontLoading(document.createElement('div'), [{ key: inter }, { key: inter, weight: 'bold' }], report => { told.push(report); });
+            expect([...document.querySelectorAll('[data-ex-font-probe]')].map(line => line.childElementCount)).toEqual([3, 1]);
+            stop();
+            const stopBold = browserReports.observeFontLoading(document.createElement('div'), [{ key: inter, weight: 'bold' }], report => { told.push(report); });
+            lays(16, 30);
+            vi.runAllTimers();
+            expect(told).toEqual([]);
+            lays(16, 42);
+            vi.runAllTimers();
+            stopBold();
+            expect([told.length, probes()]).toEqual([1, 0]);
+        } finally {
+            Reflect.deleteProperty(document, 'fonts');
+        }
+    });
+
     it('ADR-0630: where the browser says when a face loads, no line is laid out for it', () => {
         vi.stubGlobal('FontFaceSetLoadEvent', Event);
         Object.defineProperty(document, 'fonts', { value: new EventTarget(), configurable: true });
         try {
-            const stop = browserReports.observeFontLoading(document.createElement('div'), inter, () => undefined);
+            const stop = browserReports.observeFontLoading(document.createElement('div'), [{ key: inter }], () => undefined);
             expect(probes()).toBe(0);
             stop();
         } finally {

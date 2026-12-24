@@ -8,7 +8,7 @@
 // carry none (ADR-0050 item 12).
 
 import {
-    createGrid, formulaBarHeight, gridCellMetrics, GridPresentationDefaults, type CellTextMetrics, gridChromeSlotNames, refusedCells, summaryFigureOrder, replacedCells, type CellPosition, type PasteRefusalReason, type GridChrome, type GridDirection,
+    createGrid, formulaBarHeight, gridCellMetrics, GridPresentationDefaults, type CellTextMetrics, type GridTextOptions, gridChromeSlotNames, refusedCells, summaryFigureOrder, replacedCells, type CellPosition, type PasteRefusalReason, type GridChrome, type GridDirection,
     type GridClearIntent, type GridCopyAnswer, type GridCopyRequest, type GridColumn, type GridColumnWidthChange, type GridDensity, type GridEditIntent, type GridFindPattern, type GridHandle, type GridOptions, type GridRowHeightChange,
     type GridReplaceRequest, type GridReplaceResult, type GridFindRequest, type GridFindResult, type GridFindPanelSlotContext, type GridFindAllList, type FindOutcome, type FindPanelRefusedCell, type GridDeclaredKeyPress, findOutcomeText,
     type GridFillIntent, type GridOverwriteNotice, type GridPasteIntent, type GridRefusal, type GridSelection, type GridViewRead, type EditDiscardReason, type SelectionRange,
@@ -26,7 +26,7 @@ import { elementAt, unreachable } from './must';
 import { browserTimeZone, checkTimeZone, dayOf, momentIn, sameDay, untilTheDayIsReadAgainMs, untilTheMinuteTurnsMs } from './sheet-moment';
 import { exactNumberFor, isTooNarrowToShow, refusedIn, typedFor } from './sheet-clipboard';
 import { sheetCopyAnswer, type SheetOwnCopy } from './sheet-copy';
-import { appearanceLookup, charactersOfColumn, heldLookup, indexOf, layoutLookup, SheetColumns, sheetCellPaint, unreadMessage, unreadState } from './sheet-columns';
+import { appearanceLookup, charactersOfColumn, editorAppearanceLookup, heldLookup, indexOf, layoutLookup, SheetColumns, sheetCellPaint, unreadMessage, unreadState } from './sheet-columns';
 import { SheetHistory, type SheetOperationStepped } from './sheet-history';
 import { brokenTextsIn, pointsOf, sheetRowsOf } from './sheet-heights';
 import { SheetRow, shownTextOf } from './sheet-row';
@@ -67,8 +67,10 @@ import { sheetFormatChangeFor, sheetFormatKeyOf, sheetFormatKeysDeclared, type S
 import { sheetContextCommands, sheetCommandWord, type SheetContextActions } from './sheet-context-commands';
 import { sheetStructureEditFor, sheetStructureKeyOf, sheetStructureKeysDeclared, type SheetStructureKey } from './sheet-structure-keys';
 import { sheetHidingKeyOf, sheetHidingKeysDeclared, type SheetHidingKey } from './sheet-hiding-keys';
+import { SheetFonts } from './sheet-fonts';
 import { widensAsAHomeTabButtonDoes, widensAsAKeyDoes, widensAsFormatCellsOkDoes } from './sheet-widening';
 import { FormatCellsDraft } from './format-cells-draft';
+import { checkFontNames, fontSizeShown, offeredFontNames, sameFontName } from './font-choices';
 import { formatCellsOffer, type FormatCellsTab, type NumberFormatCategory } from './format-cells-offer';
 import { FormatCellsPanel } from './format-cells-panel';
 import { linkedColumnsOf, sameLinkedColumns, sheetCompletion, sheetCycleReference, sheetMoveReference, sheetPointAt, sheetReferences, sheetReferenceTextOn } from './sheet-formula-aids';
@@ -182,6 +184,13 @@ export interface SheetOptions {
      * taken for one another at one level, two rows' or two items' of one row, are refused.
      */
     readonly toolbar?: readonly (SheetToolbarRowOptions | 'default')[] | undefined;
+    /**
+     * The typefaces Format Cells' Font tab and the Toolbar's Font menu list after the Workbook's Normal Font (ADR-0875),
+     * in place of ExSheet's own list: the names the Workbook already uses and a few that come with Windows. A browser does
+     * not say which typefaces a computer has, so an application that brings its own names them here. Any other name can
+     * still be typed into Format Cells, and what a document names is kept.
+     */
+    readonly fontNames?: readonly string[] | undefined;
     /**
      * Hears the other value of `showToolbar` when the user asks to hide or show the Sheet Toolbar with Ctrl+F1, Excel's
      * key for the ribbon (ADR-0100). The Sheet holds nothing: whether the toolbar is shown is View State, the
@@ -902,6 +911,8 @@ class SheetView {
     // The Cell Metrics the columns are measured with: compared with the next, so a face that loads measures them again
     // only where its widths moved.
     #columnMetrics: CellTextMetrics;
+    // What a Font's typeface and size are painted as (ADR-0875): made again when the Sheet's own font or widths are others.
+    #fonts: SheetFonts;
     // Stops hearing the faces of the Sheet's font, while it has one (ADR-0630 section 4).
     #fontWatch: (() => void) | undefined;
     #reading = 0;
@@ -912,6 +923,7 @@ class SheetView {
     #annotationMarks: SheetMarks;
     // The cells a Board marks (ADR-0890), and none, which asks no cell.
     #marks: CellMarks | undefined;
+    #editorAppearance: ReturnType<typeof editorAppearanceLookup>;
     // Where each cell's text stands (ADR-0873), by the metrics the columns are sized by.
     #layout: ReturnType<typeof layoutLookup>;
     #held: { readonly hidden: HiddenPositions; readonly filter: SheetAutoFilter | undefined; readonly of: ReturnType<typeof heldLookup> } | undefined;
@@ -991,6 +1003,8 @@ class SheetView {
     // starts the KeyTips, unless another key went down first, a chord, which is not a KeyTip.
     #altAlone = false;
     // The category the Number Format menu shows, read once for each Number Format and culture the Focus cell has.
+    // The typefaces the Toolbar's Font menu lists, until the next change to the Workbook or to the option.
+    #fontNames: { readonly workbook: Workbook; readonly given: readonly string[] | undefined; readonly names: readonly string[] } | undefined;
     #shownCategory: { readonly format: NumberFormat; readonly culture: Culture; readonly category: NumberFormatCategory } | undefined;
     // A resize of several whole columns, reported a column at a time: its first step, and the columns still to
     // come, which join that step on the undo stack (FN-12c, ADR-0048).
@@ -1031,13 +1045,15 @@ class SheetView {
         this.#document = this.#options.document;
         this.#chosenSeed = chooseSeed();
         this.#workbook = this.#open(this.#options);
-        this.#source = new SheetSource(this.#workbook.shown, () => this.#words, this.#findStepOf);
+        this.#source = new SheetSource(this.#workbook.shown, () => this.#words, () => this.#fonts, this.#findStepOf);
         this.#columnMetrics = SheetView.#metricsOf(this.#options, element.ownerDocument);
+        this.#fonts = SheetView.#fontsOf(this.#options, element.ownerDocument);
         this.#columns = new SheetColumns(this.#columnMetrics, this.#judge);
         this.#columns.read(this.#workbook.shown);
         this.#icons = new SheetIcons(this.#words);
         this.#annotationMarks = new SheetMarks(this.#words);
         this.#appearance = this.#appearanceFor(this.#reading);
+        this.#editorAppearance = editorAppearanceLookup(this.#fonts);
         this.#layout = layoutLookup(this.#columnMetrics, this.#hiddenColumns);
         // Everything a refusal could come from is asked before the element is touched, so a refused Sheet leaves it as
         // it was.
@@ -1145,6 +1161,7 @@ class SheetView {
         // An edit open may stand on a cell past a smaller edge, so a smaller size waits for it, as a command does.
         if (!reopening && shrinks) this.#refuseWhileEditing();
         const resized = reopening || size.equals(before) ? undefined : this.#workbook.resize(size);
+        this.#readFonts(next);
         if (!metrics.equals(this.#columnMetrics)) {
             this.#columnMetrics = metrics;
             this.#layout = layoutLookup(metrics, this.#hiddenColumns);
@@ -2172,11 +2189,21 @@ class SheetView {
         }, () => { this.#fontLoaded(); });
     }
 
+    // What the cells' Fonts are painted as under `options`: every row's look is read again where that moved (ADR-0875).
+    #readFonts(options: SheetOptions): void {
+        const fonts = SheetView.#fontsOf(options, this.#element.ownerDocument);
+        if (fonts.answersAs(this.#fonts)) return;
+        this.#fonts = fonts;
+        this.#appearance = this.#appearanceFor(++this.#reading);
+        this.#editorAppearance = editorAppearanceLookup(fonts);
+    }
+
     #fontLoaded(): void {
         if (this.#destroyed) return;
         const metrics = SheetView.#metricsOf(this.#options, this.#element.ownerDocument);
         if (metrics.equals(this.#columnMetrics)) return;
         this.#columnMetrics = metrics;
+        this.#readFonts(this.#options);
         this.#layout = layoutLookup(metrics, this.#hiddenColumns);
         this.#columns = new SheetColumns(metrics, this.#judge);
         this.#columns.read(this.#source.sheet);
@@ -2209,6 +2236,7 @@ class SheetView {
             ...(viewportHeight === undefined ? {} : { viewportHeight }),
             ...sheetCellPaint,
             cellAppearance: this.#appearance,
+            editorAppearance: this.#editorAppearance,
             // Text Placement (ADR-0873): Alt+Enter makes an editor of one line one of lines, since a text committed with a
             // break wraps its cell; and a row's height is said in points, as Excel says it.
             cellLayout: this.#layout,
@@ -2976,14 +3004,24 @@ class SheetView {
         return options.density ?? options.presentationDefaults?.density ?? 'compact';
     }
 
+    // What the grid's text is charged by, as the core's helpers take it, `doc` being where its fonts are measured.
+    static #textOptionsOf(options: SheetOptions, doc: Document): GridTextOptions {
+        const { density, presentationDefaults, font } = options;
+        return {
+            ...(density === undefined ? {} : { density }), ...(presentationDefaults === undefined ? {} : { presentationDefaults }),
+            ...(font === undefined ? {} : { font }), document: doc,
+        };
+    }
+
+    static #fontsOf(options: SheetOptions, doc: Document): SheetFonts {
+        return new SheetFonts(SheetView.#textOptionsOf(options, doc));
+    }
+
     // The Cell Metrics the grid paints with, as it resolves them: its Density's, a Wrapper's widths at it (ADR-0030), or
     // its font's as the browser measured them in `doc`, the grid's own document (ADR-0630).
     static #metricsOf(options: SheetOptions, doc: Document): CellTextMetrics {
-        const { density, presentationDefaults, font, rowHeight } = options;
-        const metrics = gridCellMetrics({
-            ...(density === undefined ? {} : { density }), ...(presentationDefaults === undefined ? {} : { presentationDefaults }),
-            ...(font === undefined ? {} : { font, document: doc }),
-        });
+        const { font, rowHeight } = options;
+        const metrics = gridCellMetrics(SheetView.#textOptionsOf(options, doc));
         // A size whose line does not fit the row is refused here, before anything changes, as the grid would refuse it
         // once the Sheet had taken it (ADR-0630 section 5).
         if (font?.sizePx !== undefined) {
@@ -3105,7 +3143,7 @@ class SheetView {
             const name = words.toolbarItem(key);
             const kind = list === undefined ? (pressed === undefined ? 'button' : 'toggle') : (act === undefined ? 'menu' : 'split');
             return {
-                key, kind, name, icon, pressed: pressed === true, text, content: undefined,
+                key, command: key, kind, name, icon, pressed: pressed === true, text, content: undefined,
                 tooltip: shortcut === undefined ? name : words.toolbarItemWithShortcut(name, shortcut),
                 swatch: swatch === undefined ? undefined : paintOf(swatch),
                 moreName: kind === 'split' ? words.toolbarMore(name) : undefined,
@@ -3123,7 +3161,22 @@ class SheetView {
         const fontColour = this.#faceFontColour;
         const fill = this.#faceFill;
         const border = this.#faceBorder;
+        const { normalFont } = this.#workbook;
         const commands: Readonly<Record<SheetToolbarCommand, SheetToolbarItem>> = {
+            // The Font and its size (ADR-0875 section 5): not in the default row. Each face shows the Focus cell's.
+            fontName: item('fontName', undefined, undefined, {
+                text: format?.font.name ?? words.normalFontName(normalFont.name),
+                list: () => this.#fontNameChoices(format?.font.name),
+            }),
+            fontSize: item('fontSize', undefined, undefined, {
+                text: fontSizeShown(format?.font.size ?? normalFont.size, culture),
+                list: () => formatCellsOffer.fontSizes.map(size => this.#choice(String(size), () => {
+                    this.#formatByUser(() => new CellFormatChange({ fontSize: size }), widensAsAHomeTabButtonDoes);
+                }, { selected: size === (format?.font.size ?? normalFont.size) })),
+            }),
+            // Each cell steps from its own size, along the sizes the list has.
+            increaseFontSize: item('increaseFontSize', 'increaseFontSize', () => new CellFormatChange({ fontSizeBy: 1 })),
+            decreaseFontSize: item('decreaseFontSize', 'decreaseFontSize', () => new CellFormatChange({ fontSizeBy: -1 })),
             bold: item('bold', 'bold', key('bold'), { pressed: format?.font.bold === true, shortcut: 'Ctrl+B' }),
             italic: item('italic', 'italic', key('italic'), { pressed: format?.font.italic === true, shortcut: 'Ctrl+I' }),
             underline: item('underline', 'underline', key('underline'), { pressed: format?.font.underline === true, shortcut: 'Ctrl+U' }),
@@ -3222,7 +3275,7 @@ class SheetView {
     // A Consumer's own button (ADR-0100): pressed as ExSheet's items are, and unavailable while an edit is open.
     #consumerItem(button: SheetToolbarButton, key: string): SheetToolbarItem {
         return {
-            key, kind: 'button', name: button.text, tooltip: button.text, icon: undefined,
+            key, command: undefined, kind: 'button', name: button.text, tooltip: button.text, icon: undefined,
             text: button.content === undefined ? button.text : undefined, content: button.content, swatch: undefined,
             moreName: undefined, pressed: false,
             disabledReason: this.#editing ? this.#words.toolbarWhileEditing : button.disabledReason,
@@ -3235,6 +3288,19 @@ class SheetView {
             list: undefined,
             keyTip: button.keyTip?.toUpperCase(),
         };
+    }
+
+    // The Font menu (ADR-0875 section 5): the Normal Font, then the typefaces offered, the Focus cell's marked.
+    #fontNameChoices(focused: string | undefined): SheetToolbarChoice[] {
+        const { normalFont } = this.#workbook;
+        const { fontNames: given } = this.#options;
+        // Read anew after each change, and not at each paint: a Chrome that draws the item is handed its list with every view.
+        if (this.#fontNames?.workbook !== this.#workbook || this.#fontNames.given !== given) {
+            this.#fontNames = { workbook: this.#workbook, given, names: offeredFontNames(this.#workbook, this.#source.sheet.culture, given) };
+        }
+        return [normalFont.name, ...this.#fontNames.names].map((name, at) => this.#choice(at === 0 ? this.#words.normalFontName(name) : name, () => {
+            this.#formatByUser(() => new CellFormatChange({ fontName: name }), widensAsAHomeTabButtonDoes);
+        }, { selected: focused === undefined ? at === 0 : sameFontName(focused, name) }));
     }
 
     #categoryOf(format: NumberFormat, culture: Culture): NumberFormatCategory {
@@ -4289,7 +4355,7 @@ class SheetView {
         // On a Protected Sheet Format Cells does not open: it could set nothing (ADR-0650 section 9).
         if (this.#refusedByProtection()) return;
         const ranges = selection.ranges.map(this.#rangeOf);
-        const draft = FormatCellsDraft.open(this.#source.sheet, this.#source.places.address(focus), ranges);
+        const draft = FormatCellsDraft.open(this.#source.sheet, this.#source.places.address(focus), ranges, this.#options.fontNames);
         const callbacks = {
             ok: () => this.#formatCellsOk(panel),
             cancel: () => { if (this.#formatCells?.panel === panel) this.#endFormatCells(); },
@@ -4548,7 +4614,7 @@ class SheetView {
         for (const [sheet, addresses] of bySheet) {
             // A Protected Sheet's widths stay as they are (ADR-0650 section 4).
             if (sheet.isProtected) continue;
-            for (const [column, characters] of this.#columns.widenedBy(sheet, addresses.map(address => new CellRange(address)))) {
+            for (const [column, characters] of this.#columns.widenedBy(sheet, addresses.map(address => new CellRange(address)), this.#fonts)) {
                 steps.push(this.#workbook.do(sheet.name, SheetEdit.setAutomaticColumnWidth(CellRange.wholeColumns(column, column), characters)));
             }
         }
@@ -5115,7 +5181,7 @@ class SheetView {
         const steps: WorkbookStep[] = [done()];
         // An entry does not widen its column on a Protected Sheet: a width is refused there (ADR-0650 section 4).
         if (widenOver !== undefined && !sheet.isProtected) {
-            for (const [column, characters] of this.#columns.widenedBy(sheet, widenOver)) {
+            for (const [column, characters] of this.#columns.widenedBy(sheet, widenOver, this.#fonts)) {
                 steps.push(this.#workbook.do(sheet.name, SheetEdit.setAutomaticColumnWidth(CellRange.wholeColumns(column, column), characters)));
             }
         }
@@ -5182,6 +5248,7 @@ class SheetView {
      */
     #changed(changes: readonly WorkbookChange[], raiseDocument = true, byUser = true): void {
         this.#tellFunctionFailures();
+        this.#fontNames = undefined;
         this.#dropWorkbookFindAll();
         // Format Cells read the cells it was opened over: an operation under it, an undo or a Toolbar press, ends it,
         // so its OK never sets a draft read from formats or places that no longer stand (the spine's sixth rule).
@@ -5204,7 +5271,7 @@ class SheetView {
     // How the cells look in one reading of the formatting. A rule is judged as its cell is painted, so what a Custom
     // Function of its Formula threw is told from here (ADR-0770 section 3, ADR-0843).
     #appearanceFor(reading: number): ReturnType<typeof appearanceLookup> {
-        const lookup = appearanceLookup(reading, this.#icons, this.#annotationMarks);
+        const lookup = appearanceLookup(reading, this.#icons, this.#annotationMarks, this.#fonts);
         return (row, column) => {
             const appearance = lookup(row, column);
             this.#tellFunctionFailures();
@@ -5461,6 +5528,7 @@ class SheetView {
             if ([userId, providerId].some(each => each !== undefined && typeof each !== 'string')) throw new TypeError("The userId and the providerId of a Sheet's commentAuthor are texts (ADR-0776).");
         }
         checkToolbar(options.toolbar);
+        checkFontNames(options.fontNames);
         // Refused here by name, as the engine's size refuses one (ADR-0460).
         sheetSizeOf(options);
         const figures: unknown = options.summaryFigures;
@@ -5600,7 +5668,7 @@ const hasDropDown = (validation: DataValidation | undefined): boolean =>
 // all). Strikethrough has none in Excel, and ExSheet's own is 4. Excel reaches Format Cells… through the Cells group's
 // Format menu, O, then E: ExSheet has no such menu, so its letters are both, O narrowing to it and E running it.
 const toolbarKeyTips: Readonly<Record<SheetToolbarCommand, string>> = {
-    bold: '1', italic: '2', underline: '3', strikethrough: '4', fontColour: 'FC', fill: 'H', borders: 'B',
+    fontName: 'FF', fontSize: 'FS', increaseFontSize: 'FG', decreaseFontSize: 'FK', bold: '1', italic: '2', underline: '3', strikethrough: '4', fontColour: 'FC', fill: 'H', borders: 'B',
     alignTop: 'AT', alignMiddle: 'AM', alignBottom: 'AB', alignLeft: 'AL', alignCenter: 'AC', alignRight: 'AR',
     decreaseIndent: '5', increaseIndent: '6', wrapText: 'W', numberFormat: 'N', percent: 'P', comma: 'K', formatCells: 'OE',
     // Excel's View tab's, reached by Alt, W, F (ADR-0730 section 4): a row of the Consumer's keyed W holds it.

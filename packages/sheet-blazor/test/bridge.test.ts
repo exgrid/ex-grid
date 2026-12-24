@@ -881,6 +881,7 @@ interface WireFormatCells {
     readonly refusal: string | null;
     readonly number: { readonly categories: readonly { readonly value: string; readonly selected: boolean }[]; readonly takesDecimalPlaces: boolean };
     readonly swatches: readonly (readonly { readonly index: number; readonly name: string }[])[];
+    readonly font: { readonly names: readonly string[]; readonly sizes: readonly string[]; readonly nameRefusal: string | null; readonly sizeRefusal: string | null };
 }
 
 /** A tab's panel, as a Razor Chrome marks it. */
@@ -888,8 +889,13 @@ function panel(tab: string, inside: string): string {
     return `<div data-ex-format-panel="${tab}">${inside}</div>`;
 }
 
+/** A field with the list of what is offered beside it, both setting one choice. */
+function listed(set: string, offered: readonly string[]): string {
+    return `<input type="text" data-ex-format-set="${set}"><select size="5" data-ex-format-set="${set}">${offered.map(one => `<option value="${one}">${one}</option>`).join('')}</select>`;
+}
+
 /** What a Razor Chrome draws for Format Cells: every tab in one form, a category's radios, the places field, the Fill's
- * swatches and its More Colours field, the Alignment tab's Text Placement, OK and Cancel. */
+ * swatches and its More Colours field, the Alignment tab's Text Placement, the Font tab's typeface and size, OK and Cancel. */
 function formatCellsContents(view: WireFormatCells): HTMLElement {
     const contents = document.createElement('div');
     const tabs = view.tabs.map(tab => `<button type="button" data-ex-format-tab="${tab.value}">${tab.label}</button>`).join('');
@@ -898,7 +904,8 @@ function formatCellsContents(view: WireFormatCells): HTMLElement {
     const swatches = view.swatches.flat().map(swatch => `<input type="radio" name="fill" aria-label="${swatch.name}" data-ex-format-set="colour" data-ex-format-value="fill:${String(swatch.index)}">`).join('');
     const placement = '<select data-ex-format-set="verticalAlignment"><option value="top"></option><option value="center"></option><option value="bottom"></option></select>'
         + '<input type="number" min="0" max="250" required data-ex-format-set="indent"><input type="checkbox" data-ex-format-set="wrap">';
-    contents.innerHTML = `<form novalidate data-ex-format-form>${tabs}${panel('number', categories + places)}${panel('alignment', placement)}${panel('font', '')}`
+    const font = listed('fontName', view.font.names) + listed('fontSize', view.font.sizes);
+    contents.innerHTML = `<form novalidate data-ex-format-form>${tabs}${panel('number', categories + places)}${panel('alignment', placement)}${panel('font', font)}`
         + `${panel('border', '')}${panel('fill', `${swatches}<input type="text" data-ex-format-set="colourText" data-ex-format-value="fill">`)}`
         + panel('protection', '<input type="checkbox" data-ex-format-set="locked">')
         + `${view.refusal === null ? '' : `<p class="refusal">${view.refusal}</p>`}<button type="submit">OK</button><button type="button" data-ex-format-cancel>Cancel</button></form>`;
@@ -962,6 +969,57 @@ describe('Format Cells filled with Razor (ADR-0410, ADR-0071)', () => {
         expect(JSON.parse(format.done)).toMatchObject({
             numberFormat: '0.000', fill: '#FF0000', locked: false, alignment: 'left', placement: { verticalAlignment: 'top', wrap: true, indent: 2 },
         });
+    });
+
+    it('ADR-0875: a typeface and a size are set by the field or by the list beside it, each writing the other, and one that is none is sent as refused', async () => {
+        const browser = fontsLikeABrowser((text, sizePx) => Array.from(text).length * sizePx * 0.5);
+        onTestFinished(() => { browser.restore(); });
+        const { element, sheet, dotnet } = await razorSheet(['formatCells'], { fontNames: ['Inter', 'Georgia'] });
+        select(element, 'B2');
+        sheet.openFormatCells();
+        let view: WireFormatCells | undefined;
+        const slot = (): HTMLElement => {
+            const [drawn] = render(sheet, dotnet, (_name, json) => {
+                view = JSON.parse(json) as WireFormatCells;
+                return formatCellsContents(view);
+            });
+            if (drawn === undefined) throw new Error('Format Cells was not mounted.');
+            return drawn.contents;
+        };
+        let contents = slot();
+        const parts = (): { readonly name: HTMLInputElement; readonly names: HTMLSelectElement; readonly size: HTMLInputElement; readonly sizes: HTMLSelectElement } => {
+            const [name, size] = ['fontName', 'fontSize'].map(set => contents.querySelector<HTMLInputElement>(`input[data-ex-format-set="${set}"]`));
+            const [names, sizes] = ['fontName', 'fontSize'].map(set => contents.querySelector<HTMLSelectElement>(`select[data-ex-format-set="${set}"]`));
+            if (name === null || name === undefined || size === null || size === undefined || names === null || names === undefined || sizes === null || sizes === undefined) throw new Error('The Font tab lacks a control.');
+            return { name, names, size, sizes };
+        };
+        expect(view?.font.names).toEqual(['Normal (Calibri)', 'Inter', 'Georgia']);
+        // What is typed before the opening has the keyboard waits for it (ADR-0240).
+        await vi.waitFor(() => { expect(document.activeElement?.getAttribute('data-ex-format-tab')).toBe('number'); });
+        const { name, names, size, sizes } = parts();
+        expect([name.value, names.value, size.value, sizes.value]).toEqual(['Normal (Calibri)', 'Normal (Calibri)', '11', '11']);
+        sizes.value = '24';
+        sizes.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(size.value).toBe('24');
+        name.value = 'georgia';
+        name.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(names.value).toBe('Georgia');
+        const sent = dotnet.called.filter(call => call.method === 'UpdateSlot').length;
+        size.value = 'big';
+        size.dispatchEvent(new Event('input', { bubbles: true }));
+        await vi.waitFor(() => { expect(dotnet.called.filter(call => call.method === 'UpdateSlot').length).toBeGreaterThan(sent); });
+        contents = slot();
+        expect(view?.font.sizeRefusal).toBe("'big' is not a font size. Type a number of points from 1 to 409.");
+        // The field drawn again holds what was typed, and OK sets it once it is a size.
+        const again = parts();
+        expect(again.size.value).toBe('big');
+        again.size.value = '18';
+        again.size.dispatchEvent(new Event('input', { bubbles: true }));
+        contents.querySelector<HTMLElement>('button[type="submit"]')?.click();
+        await vi.waitFor(() => { expect(element.querySelector('.ex-popover-consumer')).toBeNull(); });
+        const format = sheet.cellFormatAt('Sheet1', 'B2');
+        if (!('done' in format)) throw new Error(`The Cell Format was not read: ${JSON.stringify(format)}`);
+        expect(JSON.parse(format.done)).toMatchObject({ font: { name: 'georgia', size: 18 } });
     });
 
     it('takes an OK made on contents .NET patched before it said it rendered them, once they are wired, with the fields they added set from the draft (SH-45)', async () => {

@@ -188,14 +188,30 @@ internal static class SheetCases
         (string)node! == "Automatic" ? CellColour.Automatic
             : CellColour.FromHex((string)node!) ?? throw new InvalidDataException($"'{(string)node!}' is no colour.");
 
-    internal static JsonObject Font(CellFont font) => new()
+    internal static JsonObject Font(CellFont font)
     {
-        ["colour"] = Colour(font.Colour),
-        ["bold"] = font.Bold,
-        ["italic"] = font.Italic,
-        ["underline"] = font.Underline,
-        ["strikethrough"] = font.Strikethrough,
-    };
+        var json = new JsonObject
+        {
+            ["colour"] = Colour(font.Colour),
+            ["bold"] = font.Bold,
+            ["italic"] = font.Italic,
+            ["underline"] = font.Underline,
+            ["strikethrough"] = font.Strikethrough,
+        };
+        // Written only where the Font names one (ADR-0875), as the wire writes them.
+        if (font.Name is { } name) json["name"] = name;
+        if (font.Size is { } size) json["size"] = size;
+        return json;
+    }
+
+    internal static CellFont FontOf(JsonNode node) =>
+        new(ColourOf(node["colour"]!), (bool)node["bold"]!, (bool)node["italic"]!, (bool)node["underline"]!, (bool)node["strikethrough"]!)
+        {
+            Name = (string?)node["name"],
+            Size = (double?)node["size"],
+        };
+
+    internal static JsonObject NormalFont(NormalFont font) => new() { ["name"] = font.Name, ["size"] = font.Size };
 
     internal static JsonNode Fill(CellFill fill) => fill.Colour is { } colour ? Colour(colour) : "none";
 
@@ -318,7 +334,7 @@ internal static class SheetCases
         var parts = node.AsObject();
         foreach (var (key, _) in parts)
         {
-            if (key is not ("numberFormat" or "alignment" or "fontColour" or "bold" or "italic" or "underline" or "strikethrough" or "fill" or "borders" or "locked"
+            if (key is not ("numberFormat" or "alignment" or "fontColour" or "bold" or "italic" or "underline" or "strikethrough" or "fontName" or "fontSize" or "fontSizeBy" or "fill" or "borders" or "locked"
                 or "verticalAlignment" or "wrap" or "indent" or "indentBy"))
                 throw new InvalidDataException($"'{key}' is no part of a Cell Format change.");
         }
@@ -337,6 +353,9 @@ internal static class SheetCases
             Italic = (bool?)parts["italic"],
             Underline = (bool?)parts["underline"],
             Strikethrough = (bool?)parts["strikethrough"],
+            FontName = (string?)parts["fontName"],
+            FontSize = parts["fontSize"] is { } size ? Number(size) : null,
+            FontSizeBy = (int?)parts["fontSizeBy"],
             Fill = parts["fill"] is { } fill ? FillOf(fill) : null,
             Borders = parts["borders"] is { } borders ? BorderChangeOf(borders) : null,
             Locked = (bool?)parts["locked"],
@@ -1158,9 +1177,7 @@ internal sealed class Run(CultureInfo culture)
             null,
             cell["numberFormat"] is { } code ? code is JsonObject unread ? NumberFormat.Unread((string)unread["unread"]!) : NumberFormat.Parse((string)code!) : null,
             cell["alignment"] is { } alignment ? SheetCases.Enum<HorizontalAlignment>(alignment) : null,
-            cell["font"] is JsonObject font
-                ? new CellFont(SheetCases.ColourOf(font["colour"]!), (bool)font["bold"]!, (bool)font["italic"]!, (bool)font["underline"]!, (bool)font["strikethrough"]!)
-                : null,
+            cell["font"] is JsonObject font ? SheetCases.FontOf(font) : null,
             cell["fill"] is { } fill ? SheetCases.FillOf(fill) : null,
             cell["borders"] is JsonObject sides
                 ? new CellBorders(SheetCases.LineOf(sides["top"]!), SheetCases.LineOf(sides["bottom"]!), SheetCases.LineOf(sides["left"]!), SheetCases.LineOf(sides["right"]!))
@@ -1418,6 +1435,19 @@ internal sealed class Run(CultureInfo culture)
                 actual = new JsonObject(whole.Select(p => KeyValuePair.Create(p.Key.ToString(), (JsonNode?)p.Value)));
                 break;
             }
+            case "largestFontSizes":
+            {
+                // The largest size on each row that has one larger than the Normal Font's (ADR-0875), read whole and row by row: {"3": 20}.
+                var whole = sheet.LargestFontSizes().OrderBy(p => p.Key).ToList();
+                var byRow = whole.SelectMany(p => sheet.LargestFontSizes(new HashSet<int> { p.Key }));
+                if (!byRow.SequenceEqual(whole)) throw new InvalidDataException($"{where}: the largest sizes read row by row are not those read whole.");
+                actual = new JsonObject(whole.Select(p => KeyValuePair.Create($"{p.Key + 1}", (JsonNode?)p.Value)));
+                break;
+            }
+            case "normalFont":
+                // The Workbook's Normal Font (ADR-0875).
+                actual = SheetCases.NormalFont(sheet.Workbook.NormalFont);
+                break;
             case "rowHeights":
                 // The heights set by hand as runs (ADR-0873): {"5:6": 30}.
                 actual = new JsonObject(sheet.RowHeights.Runs.Select(run => KeyValuePair.Create($"{run.First + 1}:{run.Last + 1}", (JsonNode?)run.Height)));

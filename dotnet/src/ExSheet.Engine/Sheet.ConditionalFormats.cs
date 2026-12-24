@@ -52,8 +52,11 @@ public sealed partial class Sheet
         return recorded with
         {
             NumberFormat = look.NumberFormat ?? recorded.NumberFormat,
-            Font = new CellFont(look.FontColour ?? recorded.Font.Colour, look.Bold ?? recorded.Font.Bold, look.Italic ?? recorded.Font.Italic,
-                look.Underline ?? recorded.Font.Underline, look.Strikethrough ?? recorded.Font.Strikethrough),
+            Font = recorded.Font with
+            {
+                Colour = look.FontColour ?? recorded.Font.Colour, Bold = look.Bold ?? recorded.Font.Bold, Italic = look.Italic ?? recorded.Font.Italic,
+                Underline = look.Underline ?? recorded.Font.Underline, Strikethrough = look.Strikethrough ?? recorded.Font.Strikethrough,
+            },
             Fill = look.Fill ?? recorded.Fill,
             Borders = new CellBorders(
                 Top: above ?? look.Top ?? recorded.Borders.Top, Bottom: look.Bottom ?? below ?? recorded.Borders.Bottom,

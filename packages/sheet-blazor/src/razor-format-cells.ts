@@ -8,7 +8,7 @@
 import { drawnVersionAttribute, type RazorSlotKind } from '@ex-grid/blazor-shared';
 import {
     formatCellsLineStroke, formatCellsOffer, formatCellsWholeNumber, isDisabledCategory, type BorderEdge, type BorderPreset, type ColourTarget, type FontStyle,
-    type FormatCellsDraft, type FormatCellsLabel, type FormatCellsTab, type NumberFormatCategory, type PaletteSwatch, type SheetFormatCellsSlotContext,
+    type FormatCellsDraft, type FormatCellsLabel, type FormatCellsRefusal, type FormatCellsTab, type NumberFormatCategory, type PaletteSwatch, type SheetFormatCellsSlotContext,
     type SheetWords,
 } from '@ex-grid/sheet';
 import { maxIndent, type BorderLineStyle, type CellColour, type HorizontalAlignment, type VerticalAlignment } from '@ex-grid/sheet-engine';
@@ -33,15 +33,15 @@ export const formatCellsAttributes = Object.freeze({
 
 /** What a control marked {@link formatCellsAttributes.set} sets, and how it is read. */
 const formatCellsSets = [
-    'category', 'places', 'separator', 'negative', 'code', 'type', 'alignment', 'verticalAlignment', 'indent', 'wrap', 'fontStyle', 'underline', 'strikethrough', 'normalFont',
-    'lineStyle', 'preset', 'edge', 'colour', 'colourText', 'locked',
+    'category', 'places', 'separator', 'negative', 'code', 'type', 'alignment', 'verticalAlignment', 'indent', 'wrap', 'fontName', 'fontSize', 'fontStyle', 'underline',
+    'strikethrough', 'normalFont', 'lineStyle', 'preset', 'edge', 'colour', 'colourText', 'locked',
 ] as const;
 type FormatCellsSet = typeof formatCellsSets[number];
 
 /** The labels Format Cells' contents are drawn with, every one of them, as .NET is handed them. */
 const formatCellsLabels: readonly FormatCellsLabel[] = [
     'tabs', 'category', 'generalHint', 'textHint', 'decimalPlaces', 'thousandsSeparator', 'negativeNumbers', 'type', 'codes', 'horizontal', 'vertical', 'indent', 'wrap',
-    'fontStyle', 'underline', 'underlineNone', 'underlineSingle', 'strikethrough', 'normalFont', 'colour', 'lineStyle', 'presets', 'border',
+    'fontName', 'fontNames', 'fontSize', 'fontSizes', 'fontStyle', 'underline', 'underlineNone', 'underlineSingle', 'strikethrough', 'normalFont', 'colour', 'lineStyle', 'presets', 'border',
     'preview', 'backgroundColour', 'automatic', 'noColour', 'moreColours', 'locked', 'lockedHint', 'ok', 'cancel',
 ];
 
@@ -121,7 +121,7 @@ function viewOf(context: SheetFormatCellsSlotContext, opening: Opening): object 
     const { category } = draft;
     const labels = Object.fromEntries(formatCellsLabels.map(label => [label, words.formatCellsLabel(label)]));
     const refusal = draft.refusal;
-    const codeRefusal = draft.numberFormatRefusal;
+    const said = (why: FormatCellsRefusal | undefined): string | null => (why === undefined ? null : words.formatCellsRefusal(why));
     const pressedOf = (edge: BorderEdge): string => {
         const line = draft.edgeLine(edge);
         if (line === undefined) return 'mixed';
@@ -142,7 +142,7 @@ function viewOf(context: SheetFormatCellsSlotContext, opening: Opening): object 
             currencySymbol: category === 'currency' ? words.currencySymbolShown(draft.currencySymbol) : null,
             negativeNumbers: draft.negativeNumbers.map((code, index) => choice(String(index), code, draft.negativeNumber === index)),
             takesCode: category === 'custom',
-            codeRefusal: codeRefusal === undefined ? null : words.formatCellsRefusal(codeRefusal),
+            codeRefusal: said(draft.numberFormatRefusal),
             typesLegend: draft.types.length === 0 ? null : words.formatCellsLabel(category === 'custom' ? 'codes' : 'type'),
             types: draft.types.map(code => choice(code, code, draft.typeCode === code)),
         },
@@ -152,6 +152,11 @@ function viewOf(context: SheetFormatCellsSlotContext, opening: Opening): object 
         indent: draft.indent,
         wrap: draft.wrap ?? null, // oxlint-disable-line ex-grid/no-stand-in-default -- null is the wire's word for wrapping that differs across the Selection (ADR-0873 section 5), which .NET reads as bool?
         font: {
+            // The typefaces and the sizes listed (ADR-0875): what each box shows is written here, in the browser.
+            names: draft.fontNames(words),
+            nameRefusal: said(draft.fontNameRefusal),
+            sizes: formatCellsOffer.fontSizes.map(String),
+            sizeRefusal: said(draft.fontSizeRefusal),
             styles: formatCellsOffer.fontStyles.map(style => choice(style, words.fontStyleName(style), draft.fontStyle === style)),
             underline: draft.underline,
             strikethrough: draft.strikethrough,
@@ -263,15 +268,18 @@ function isChosen(draft: FormatCellsDraft, control: Control): boolean {
             if (colour === undefined) return target === 'fill' ? has === undefined : has?.isAutomatic === true;
             return has !== undefined && !has.isAutomatic && has.equals(colour);
         }
-        case 'places': case 'code': case 'alignment': case 'verticalAlignment': case 'indent': case 'underline': case 'preset': case 'edge': case 'colourText':
+        case 'places': case 'code': case 'alignment': case 'verticalAlignment': case 'indent': case 'fontName': case 'fontSize': case 'underline': case 'preset':
+        case 'edge': case 'colourText':
             throw new Error(`Format Cells' control marked ${formatCellsAttributes.set}="${control.set}" is drawn as a radio or a checkbox, which that choice is not.`);
         default: throw new Error(`Internal: '${String(control.set satisfies never)}' is no choice of Format Cells.`);
     }
 }
 
 /** The text a field shows while it does not hold the keyboard: the draft's. */
-function fieldText(draft: FormatCellsDraft, control: Control): string {
+function fieldText(draft: FormatCellsDraft, words: SheetWords, control: Control): string {
     switch (control.set) {
+        case 'fontName': return draft.fontNameText(words);
+        case 'fontSize': return draft.fontSizeText;
         case 'places': return String(draft.decimalPlaces);
         case 'indent': return String(draft.indent);
         case 'code': return draft.typeCode;
@@ -283,9 +291,19 @@ function fieldText(draft: FormatCellsDraft, control: Control): string {
     }
 }
 
+/** The one of `offered` a field's text is, without regard to case, or empty for none of them: the list then marks none. */
+function listedAs(text: string, offered: readonly string[]): string {
+    const shown = text.trim().toLowerCase();
+    const listed = offered.find(one => one.toLowerCase() === shown);
+    return listed === undefined ? '' : listed;
+}
+
 /** The value a select shows: the draft's. */
-function shownBySelect(draft: FormatCellsDraft, control: Control): string {
+function shownBySelect(draft: FormatCellsDraft, words: SheetWords, control: Control): string {
     switch (control.set) {
+        // The list under the Font box, and the one under the Size box (ADR-0875).
+        case 'fontName': return listedAs(draft.fontNameText(words), draft.fontNames(words));
+        case 'fontSize': return listedAs(draft.fontSizeText, formatCellsOffer.fontSizes.map(String));
         case 'alignment': return draft.alignment;
         case 'verticalAlignment': return draft.verticalAlignment;
         case 'underline': return draft.underline ? 'single' : 'none';
@@ -307,13 +325,13 @@ function isField(element: HTMLElement): element is HTMLInputElement {
  * these, so no render a round trip behind writes over them. A field the keyboard is in keeps what is typed, and so does
  * one holding text the draft did not take, which OK refuses: its text is never quietly put back.
  */
-function syncControls(contents: HTMLElement, draft: FormatCellsDraft, controls: readonly Control[], kept: WeakSet<HTMLElement>): void {
+function syncControls(contents: HTMLElement, { draft, words }: SheetFormatCellsSlotContext, controls: readonly Control[], kept: WeakSet<HTMLElement>): void {
     const active = contents.ownerDocument.activeElement;
     for (const control of controls) {
         const { element } = control;
-        if (element instanceof HTMLSelectElement) element.value = shownBySelect(draft, control);
+        if (element instanceof HTMLSelectElement) element.value = shownBySelect(draft, words, control);
         else if (isField(element)) {
-            if (element !== active && !kept.has(element)) element.value = fieldText(draft, control);
+            if (element !== active && !kept.has(element)) element.value = fieldText(draft, words, control);
         } else if (element instanceof HTMLInputElement) {
             element.checked = isChosen(draft, control);
             // Locked that differs across the Selection is a mixed box, as Excel's is (ADR-0650 section 9).
@@ -329,7 +347,7 @@ function syncControls(contents: HTMLElement, draft: FormatCellsDraft, controls: 
 }
 
 /** Makes the choice the control says, through the draft. Answers whether the draft was asked to change. */
-function makeChoice(draft: FormatCellsDraft, control: Control): boolean {
+function makeChoice({ draft, words }: SheetFormatCellsSlotContext, control: Control): boolean {
     const { element } = control;
     const checked = element instanceof HTMLInputElement && element.checked;
     const text = element instanceof HTMLInputElement || element instanceof HTMLSelectElement ? element.value : '';
@@ -354,6 +372,8 @@ function makeChoice(draft: FormatCellsDraft, control: Control): boolean {
             return true;
         }
         case 'wrap': draft.setWrap(checked); return true;
+        case 'fontName': draft.setFontNameText(text, words); return true;
+        case 'fontSize': draft.setFontSizeText(text); return true;
         case 'fontStyle': draft.setFontStyle(oneOf<FontStyle>(formatCellsOffer.fontStyles, valueOf(control), 'font style')); return true;
         case 'underline': draft.setUnderline(oneOf(['none', 'single'], text, 'underline') === 'single'); return true;
         case 'strikethrough': draft.setStrikethrough(checked); return true;
@@ -400,7 +420,7 @@ function heardOn(control: HTMLElement): 'input' | 'change' | 'click' {
  * the inputs after it wait for it there. */
 function wireFormatCells(contents: HTMLElement, context: SheetFormatCellsSlotContext, answered: boolean, later: (take: () => void) => void): () => void {
     const opening = openingOf(context);
-    const { draft } = context;
+    const { draft, words } = context;
     const unwire: (() => void)[] = [];
     const listen = (element: EventTarget, type: string, handler: (event: Event) => void): void => {
         element.addEventListener(type, handler);
@@ -423,7 +443,7 @@ function wireFormatCells(contents: HTMLElement, context: SheetFormatCellsSlotCon
     const controls = marked(contents, formatCellsAttributes.set).map(([element, set]) => controlOf(element, set));
     const changed = (): void => {
         if (draft.refusal === undefined) opening.refused = false;
-        syncControls(contents, draft, controls, opening.kept);
+        syncControls(contents, context, controls, opening.kept);
         opening.again?.();
     };
     // The tab shown is this opening's, kept here: a render a round trip behind the arrows never shows an older one.
@@ -438,6 +458,8 @@ function wireFormatCells(contents: HTMLElement, context: SheetFormatCellsSlotCon
             panel.setAttribute('role', 'tabpanel');
             panel.hidden = each !== tab;
         }
+        // A list scrolls to its mark as the mark is set, and one on a tab not shown had nowhere to scroll: set again.
+        syncControls(contents, context, controls, opening.kept);
         if (focus) tabs.get(tab)?.focus();
         context.tabShown(tab);
     };
@@ -459,16 +481,16 @@ function wireFormatCells(contents: HTMLElement, context: SheetFormatCellsSlotCon
     for (const control of controls) {
         const { element } = control;
         listen(element, heardOn(element), () => {
-            const taken = makeChoice(draft, control);
+            const taken = makeChoice(context, control);
             if (isField(element)) {
                 if (taken) opening.kept.delete(element);
                 else opening.kept.add(element);
             }
             if (taken) changed();
-            else syncControls(contents, draft, controls, opening.kept);
+            else syncControls(contents, context, controls, opening.kept);
         });
         // A field left shows the draft's text again, unless it holds text the draft did not take, which stays as typed.
-        if (isField(element)) listen(element, 'blur', () => { if (!opening.kept.has(element)) element.value = fieldText(draft, control); });
+        if (isField(element)) listen(element, 'blur', () => { if (!opening.kept.has(element)) element.value = fieldText(draft, words, control); });
     }
     // OK, its fields checked first on every tab: one the browser holds invalid is shown on its tab and reported there.
     // Contents .NET patched since this wiring stand a round trip before their wiring does (the render, then .NET's word
@@ -499,7 +521,7 @@ function wireFormatCells(contents: HTMLElement, context: SheetFormatCellsSlotCon
     });
     for (const [cancel] of marked(contents, formatCellsAttributes.cancel)) listen(cancel, 'click', () => { context.cancel(); });
     show(opening.tab, false);
-    syncControls(contents, draft, controls, opening.kept);
+    syncControls(contents, context, controls, opening.kept);
     // The opening's keyboard goes to the tab shown, once, on the contents drawn from the data last sent.
     if (!answered) {
         const control = tabs.get(opening.tab);

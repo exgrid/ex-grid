@@ -82,6 +82,7 @@ public sealed partial class Workbook
     {
         ArgumentNullException.ThrowIfNull(document);
         var workbook = new Workbook(SheetDocument.ResolveCulture(document.Culture), document.Sheets.Select(s => s.Name));
+        workbook.NormalFont = document.NormalFont;
         // Declared before any Formula is computed: a reader shows #GETTING_DATA, never #NAME? (ADR-0049).
         foreach (var table in document.LinkedTables) workbook._sheets[0].Declare(table.Name, table.Columns, table.KeyColumns);
         for (var i = 0; i < document.Sheets.Count; i++) workbook._sheets[i].OpenFormats(document.Sheets[i]);
@@ -117,7 +118,7 @@ public sealed partial class Workbook
     /// Value, nor a table's rows (ADR-0331).
     /// </summary>
     public WorkbookDocument ToDocument() =>
-        new(Culture.Name, _shown.Name, _sheets[0].TableDeclarations, [.. _sheets.Select(s => s.ToDocument([]))], Names);
+        new(Culture.Name, _shown.Name, _sheets[0].TableDeclarations, [.. _sheets.Select(s => s.ToDocument([]))], Names) { NormalFont = NormalFont };
 
     private Sheet _shown;
 
@@ -139,6 +140,12 @@ public sealed partial class Workbook
 
     /// <summary>The Workbook's declared culture, which every one of its Sheets reads and shows under (ADR-0048, ADR-0331).</summary>
     public CultureInfo Culture { get; }
+
+    /// <summary>
+    /// The typeface and the size of text whose Font names neither (<c>CONTEXT.md</c>, Normal Font; ADR-0875): Calibri 11, unless
+    /// the document the Workbook was opened from says otherwise.
+    /// </summary>
+    public NormalFont NormalFont { get; internal set; } = NormalFont.Default;
 
     /// <summary>
     /// The Sheets, in the order their tabs stand. Change one through <see cref="Do(string, SheetEdit)"/>: a change made on

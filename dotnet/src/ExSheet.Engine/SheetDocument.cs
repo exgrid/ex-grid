@@ -18,7 +18,7 @@ namespace ExSheet.Engine;
 /// <remarks>
 /// The document is a format with a version. A reader meeting a version it does not know refuses
 /// the document rather than guess at it (ADR-0048); so does a reader meeting anything it does not
-/// understand. This engine writes version 20 and reads versions 1 to 20: version 1 recorded no
+/// understand. This engine writes version 21 and reads versions 1 to 21: version 1 recorded no
 /// name and no Linked Table, and a Sheet opened from one is named <see cref="Sheet.DefaultName"/>
 /// and declares none; versions 1 and 2 recorded formats on cells only, where General meant the
 /// cell set nothing; versions 1 to 3 recorded no column width, and every column of a Sheet
@@ -42,12 +42,14 @@ namespace ExSheet.Engine;
 /// versions 1 to 17 recorded no Annotation, and a Sheet opened from one has none (ADR-0776);
 /// versions 1 to 18 recorded no Defined Names and no Sheet Tables, and a Workbook opened from one has none (ADR-0832, ADR-0833);
 /// versions 1 to 19 recorded no row height and no Text Placement, and every row of a Sheet opened from one is automatic,
-/// its text at the bottom on one line (ADR-0873).
+/// its text at the bottom on one line (ADR-0873);
+/// versions 1 to 20 recorded no Font's typeface or size and no Normal Font, and every text of a Sheet opened from one is in
+/// Calibri 11, the Normal Font of a Workbook that records none (ADR-0875).
 /// </remarks>
 public sealed class SheetDocument
 {
     /// <summary>The version this engine writes.</summary>
-    public const int CurrentVersion = 20;
+    public const int CurrentVersion = 21;
 
     /// <summary>The oldest version this engine reads.</summary>
     public const int OldestReadableVersion = 1;
@@ -555,6 +557,17 @@ public sealed class SheetDocument
         }
     } = SheetRowHeights.None;
 
+    /// <summary>The Normal Font of the Workbook the Sheet is of (ADR-0875): Calibri 11 for a document read from versions 1 to 20. A Workbook Document records its own (<see cref="WorkbookDocument.NormalFont"/>), and its Sheets none.</summary>
+    public NormalFont NormalFont
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            field = value;
+        }
+    } = NormalFont.Default;
+
     /// <summary>Whether <paramref name="text"/> is a tab colour as a document records one: <c>#RRGGBB</c>, in upper case (ADR-0735).</summary>
     internal static bool IsTabColour(string text) =>
         text.Length == 7 && text[0] == '#' && text.AsSpan(1).IndexOfAnyExcept("0123456789ABCDEF") < 0;
@@ -572,13 +585,13 @@ public sealed class SheetDocument
     }
 
     /// <summary>The document declaring <paramref name="linkedTables"/> and holding <paramref name="cells"/>, in
-    /// row-major order, in place of its own, with <paramref name="names"/> where given, and recording everything else it records.</summary>
-    internal SheetDocument With(IReadOnlyList<SheetDocumentTable> linkedTables, IReadOnlyList<SheetDocumentCell> cells, IReadOnlyList<DefinedName>? names = null) =>
+    /// row-major order, in place of its own, under <paramref name="normalFont"/>, with <paramref name="names"/> where given, and recording everything else it records.</summary>
+    internal SheetDocument With(IReadOnlyList<SheetDocumentTable> linkedTables, IReadOnlyList<SheetDocumentCell> cells, NormalFont normalFont, IReadOnlyList<DefinedName>? names = null) =>
         new(Culture, Name, linkedTables, cells)
         {
             Columns = Columns, Rows = Rows, ColumnWidths = ColumnWidths, IsProtected = IsProtected, FrozenRows = FrozenRows, FrozenColumns = FrozenColumns,
             HiddenRows = HiddenRows, HiddenColumns = HiddenColumns, RowOutline = RowOutline, ColumnOutline = ColumnOutline, AutoFilter = AutoFilter, FilteredRows = FilteredRows,
-            TabColour = TabColour, IsHidden = IsHidden, ConditionalFormats = ConditionalFormats, DataValidations = DataValidations, Annotations = Annotations, RowHeights = RowHeights, Names = names ?? Names, Tables = Tables,
+            TabColour = TabColour, IsHidden = IsHidden, ConditionalFormats = ConditionalFormats, DataValidations = DataValidations, Annotations = Annotations, RowHeights = RowHeights, NormalFont = normalFont, Names = names ?? Names, Tables = Tables,
         };
 
     /// <summary>Writes the document as JSON.</summary>
@@ -591,6 +604,7 @@ public sealed class SheetDocument
             json.WriteNumber("version", CurrentVersion);
             json.WriteString("culture", Culture);
             json.WriteString("name", Name);
+            WriteNormalFont(json, NormalFont);
             WriteTables(json, LinkedTables);
             WriteNames(json, Names);
             WriteBody(json);
@@ -776,7 +790,7 @@ public sealed class SheetDocument
     /// The parts of a Cell Format a cell, row or column records, each only where it records one:
     /// <c>"format"</c>, <c>"align"</c>, <c>"font"</c> (an object holding only what differs from the
     /// default Font: <c>"color"</c>, <c>"bold"</c>, <c>"italic"</c>, <c>"underline"</c>,
-    /// <c>"strikethrough"</c>), <c>"fill"</c> (<c>"none"</c> or <c>"#RRGGBB"</c>),
+    /// <c>"strikethrough"</c>, and its typeface's <c>"name"</c> and its <c>"size"</c>, version 21; ADR-0875), <c>"fill"</c> (<c>"none"</c> or <c>"#RRGGBB"</c>),
     /// <c>"borders"</c> (an object holding each side that has a line, as <c>"style"</c> in
     /// Excel's file's name for it and <c>"color"</c>), <c>"locked"</c> (<c>true</c> or
     /// <c>false</c>, version 10; ADR-0650) and <c>"placement"</c> (an object holding what differs
@@ -795,6 +809,8 @@ public sealed class SheetDocument
             if (f.Italic) json.WriteBoolean("italic", true);
             if (f.Underline) json.WriteBoolean("underline", true);
             if (f.Strikethrough) json.WriteBoolean("strikethrough", true);
+            if (f.Name is { } name) json.WriteString("name", name);
+            if (f.Size is { } size) json.WriteNumber("size", size);
             json.WriteEndObject();
         }
         if (fill is { } solid) json.WriteString("fill", solid.Colour is { } colour ? ColourText(colour) : "none");
@@ -912,6 +928,7 @@ public sealed class SheetDocument
         var rows = new List<SheetDocumentAxisFormat>();
         var widths = new List<SheetDocumentColumnWidth>();
         var isProtected = false;
+        var normalFont = NormalFont.Default;
         var frozen = (Rows: 0, Columns: 0);
         var hidden = (Rows: HiddenPositions.None, Columns: HiddenPositions.None);
         var outline = (Rows: OutlineLevels.None, Columns: OutlineLevels.None);
@@ -935,6 +952,9 @@ public sealed class SheetDocument
                 case "name" when number >= 2:
                     name = property.Value.ValueKind == JsonValueKind.String ? property.Value.GetString() : throw new SheetDocumentException("The name is not a string.");
                     if (!Sheet.IsValidName(name, out var why)) throw new SheetDocumentException($"'{name}' is not a Sheet's name: {why}");
+                    break;
+                case "normalFont" when number >= 21 && workbookCulture is null:
+                    normalFont = ReadNormalFont(property.Value);
                     break;
                 case "linkedTables" when number >= 2 && workbookCulture is null:
                     tables = ReadTables(property.Value, number);
@@ -1027,7 +1047,7 @@ public sealed class SheetDocument
             HiddenRows = Checked(hidden.Rows, Sheet.RowCount, "rows"), HiddenColumns = Checked(hidden.Columns, Sheet.ColumnCount, "columns"),
             RowOutline = CheckedOutline(outline.Rows, Sheet.RowCount, "rows"), ColumnOutline = CheckedOutline(outline.Columns, Sheet.ColumnCount, "columns"),
             AutoFilter = autoFilter?.Filter, FilteredRows = autoFilter is { } read ? read.Filtered : HiddenPositions.None,
-            TabColour = tabColour, IsHidden = isHidden, ConditionalFormats = conditionalFormats, DataValidations = dataValidations, Annotations = annotations, RowHeights = rowHeights, Names = names, Tables = sheetTables,
+            TabColour = tabColour, IsHidden = isHidden, ConditionalFormats = conditionalFormats, DataValidations = dataValidations, Annotations = annotations, RowHeights = rowHeights, NormalFont = normalFont, Names = names, Tables = sheetTables,
         };
     }
 
@@ -1468,7 +1488,7 @@ public sealed class SheetDocument
                         alignment = ReadAlignment(property.Value, version);
                         break;
                     case "font" when version >= 8:
-                        font = ReadFont(property.Value);
+                        font = ReadFont(property.Value, version);
                         break;
                     case "fill" when version >= 8:
                         fill = ReadFill(property.Value);
@@ -1683,7 +1703,54 @@ public sealed class SheetDocument
             : throw new SheetDocumentException($"'{value}' is not an Error Value a cell can hold."),
     };
 
-    private static CellFont ReadFont(JsonElement value)
+    /// <summary>The Workbook's Normal Font, written only where it is not Calibri 11 (version 21; ADR-0875).</summary>
+    internal static void WriteNormalFont(Utf8JsonWriter json, NormalFont font)
+    {
+        if (font == NormalFont.Default) return;
+        json.WriteStartObject("normalFont");
+        json.WriteString("name", font.Name);
+        json.WriteNumber("size", font.Size);
+        json.WriteEndObject();
+    }
+
+    /// <summary>A document's <c>"normalFont"</c>: a typeface's name and a size, both of them.</summary>
+    internal static NormalFont ReadNormalFont(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Object) throw new SheetDocumentException($"'{value}' is not a Workbook's Normal Font.");
+        string? name = null;
+        double? size = null;
+        foreach (var property in value.EnumerateObject())
+        {
+            switch (property.Name)
+            {
+                case "name":
+                    name = ReadFontName(property.Value);
+                    break;
+                case "size":
+                    size = ReadFontSize(property.Value);
+                    break;
+                default:
+                    throw new SheetDocumentException($"'{property.Name}' is not part of a Normal Font: its typeface's name and its size.");
+            }
+        }
+        return name is not null && size is { } points
+            ? new NormalFont(name, points)
+            : throw new SheetDocumentException("A Normal Font records its typeface's name and its size.");
+    }
+
+    private static string ReadFontName(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.String) throw new SheetDocumentException($"'{value}' is not a typeface's name.");
+        var name = value.GetString()!;
+        return FontParts.WhyNotAName(name) is { } why ? throw new SheetDocumentException($"'{name}' is not a typeface's name: {why}") : name;
+    }
+
+    private static double ReadFontSize(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var size) && FontParts.IsSize(size)
+            ? size
+            : throw new SheetDocumentException($"'{value}' is not a Font's size: a number of points from {FontParts.LeastSize} to {FontParts.LargestSize}.");
+
+    private static CellFont ReadFont(JsonElement value, int version)
     {
         if (value.ValueKind != JsonValueKind.Object) throw new SheetDocumentException($"'{value}' is not a Font.");
         var font = CellFont.Default;
@@ -1696,7 +1763,11 @@ public sealed class SheetDocument
                 "italic" => font with { Italic = ReadEmphasis(property) },
                 "underline" => font with { Underline = ReadEmphasis(property) },
                 "strikethrough" => font with { Strikethrough = ReadEmphasis(property) },
-                _ => throw new SheetDocumentException($"'{property.Name}' is not part of a Font: its colour, bold, italic, a single underline and strikethrough."),
+                "name" when version >= 21 => font with { Name = ReadFontName(property.Value) },
+                "size" when version >= 21 => font with { Size = ReadFontSize(property.Value) },
+                _ => throw new SheetDocumentException(version >= 21
+                    ? $"'{property.Name}' is not part of a Font: its colour, bold, italic, a single underline, strikethrough, its typeface's name and its size."
+                    : $"'{property.Name}' is not part of a Font of a version {version} Sheet Document."),
             };
         }
         return font;
@@ -1843,7 +1914,7 @@ public sealed class SheetDocument
                     alignment = ReadAlignment(value, version);
                     break;
                 case "font" when version >= 8:
-                    font = ReadFont(value);
+                    font = ReadFont(value, version);
                     break;
                 case "fill" when version >= 8:
                     fill = ReadFill(value);

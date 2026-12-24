@@ -404,7 +404,7 @@
     position: relative;
     float: left;
     width: var(--ex-header-group-toggle-width, 20px);
-    height: var(--ex-row-height);
+    height: var(--ex-cell-line, var(--ex-row-height));
     margin: 0 0 0 calc(-1 * var(--ex-header-group-toggle-width, 20px));
     padding: 0;
     border: 0;
@@ -456,8 +456,8 @@
 .ex-cell-icon { width: var(--ex-cell-icon-size, 16px); height: var(--ex-cell-icon-size, 16px); pointer-events: none; }
 /* On the first line of the text beside it, however tall the row (ADR-0870), and wherever that text is placed in it
    (ADR-0873). */
-.ex-cell-icon-cell > .ex-cell-icon { position: absolute; top: calc(var(--ex-row-height) / 2); left: var(--ex-cell-padding-x, 8px); transform: translateY(-50%); }
-.ex-cell-icon-cell.ex-placed > .ex-cell-icon { top: calc(var(--ex-row-height) / 2 + var(--ex-cell-shift)); }
+.ex-cell-icon-cell > .ex-cell-icon { position: absolute; top: calc(var(--ex-cell-line, var(--ex-row-height)) / 2); left: var(--ex-cell-padding-x, 8px); transform: translateY(-50%); }
+.ex-cell-icon-cell.ex-placed > .ex-cell-icon { top: calc(var(--ex-cell-line, var(--ex-row-height)) / 2 + var(--ex-cell-shift)); }
 .ex-cell-icon-cell.ex-row-toggle-cell > .ex-cell-icon { left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px) * (1 + var(--ex-row-depth, 0))); }
 .ex-cell-icon-alone { text-align: left; }
 /* On the text's line, its middle where the text's middle is, and no taller to the line than nothing. */
@@ -478,7 +478,7 @@
 }
 .ex-cell-button {
     position: absolute;
-    top: min(50%, calc(var(--ex-row-height) / 2));
+    top: min(50%, calc(var(--ex-cell-line, var(--ex-row-height)) / 2));
     right: var(--ex-menu-button-inset, 6px);
     width: var(--ex-menu-button-width, 16px);
     height: var(--ex-menu-button-width, 16px);
@@ -496,7 +496,7 @@
    takes its press for itself out of a layer that takes none. */
 .ex-cell-button.ex-cell-button-at-focus { right: auto; transform: none; }
 /* It stays beside its text where that stands lower in a taller row (ADR-0873). */
-.ex-placed > .ex-cell-button { top: calc(var(--ex-row-height) / 2 + var(--ex-cell-shift)); }
+.ex-placed > .ex-cell-button { top: calc(var(--ex-cell-line, var(--ex-row-height)) / 2 + var(--ex-cell-shift)); }
 .ex-cell-button::after {
     content: "";
     position: absolute;

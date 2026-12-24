@@ -310,7 +310,7 @@ the user is told why, and `OnFormatKeyRefused` is raised with the refusal.
 
 ## The Paper and the Ink
 
-A cell's Font, Fill and Borders are painted as recorded: its colour, bold, italic, underline and
+A cell's Font, Fill and Borders are painted as recorded: its typeface and size, its colour, bold, italic, underline and
 strikethrough, its one solid Fill, and a line in each of Excel's thirteen styles on each side, on
 the cells that hold nothing as well when a whole row or column records them. A line is drawn as
 Excel draws it, centred on the gridline in the screen's own pixels, a thick one reaching into both
@@ -320,6 +320,12 @@ medium or a thick line. A Number Format's colour (`[Red]` and the seven others) 
 colour for that name, in place of the Font's. A bold number is judged by the bold widths, so one that
 does not fit shows `####` rather than being cut. A cell keeps its Fill and Font while it is edited,
 with the Font's own colour, since the editor shows the Entry and not the formatted Value.
+
+A Font's size is in points against the Workbook's **Normal Font** (ADR-0875), Calibri 11 unless the document or its `.xlsx`
+says otherwise. Text in the Normal Font is painted in the Sheet's own font, and every other size in proportion to it. Each
+font is measured by the browser once per page, and a number is `####` by its own font's widths. A row nobody has sized grows
+to its largest text; a size set on whole columns grows the rows that hold something in them. `FontNames` says which typefaces
+Format Cells and the toolbar offer.
 
 The ground the cells lie on is the **Paper**, Excel's white, and text whose Font colour is
 Automatic is the **Ink**, Excel's black — in every colour scheme, as Excel's cells stay white under
@@ -417,7 +423,9 @@ Sheet, goes where the keyboard lands. A row or a `ToolbarButton` of yours has a 
 that collide at one level are refused when the toolbar renders. ExSheet's items are `BoldItem`,
 `ItalicItem`, `UnderlineItem`, `StrikethroughItem`, `FontColourItem`, `FillItem`, `BordersItem`,
 `AlignLeftItem`, `AlignCenterItem`, `AlignRightItem`, `NumberFormatItem`, `PercentItem`,
-`CommaItem`, `FormatCellsItem` and `ToolbarSeparator`.
+`CommaItem`, `FormatCellsItem` and `ToolbarSeparator`, and, left out of the default row for its width, `FontNameItem`,
+`FontSizeItem`, `IncreaseFontSizeItem`, `DecreaseFontSizeItem`, `AlignTopItem`, `AlignMiddleItem`, `AlignBottomItem`,
+`DecreaseIndentItem`, `IncreaseIndentItem`, `WrapTextItem` and `FreezePanesItem`.
 
 - **The look is the Chrome's.** The built-in Chrome draws plain buttons with inline-SVG pictures.
   `MudSheetChrome` draws MudBlazor's controls. A Chrome of your own implements `ISheetChrome`, names

@@ -110,7 +110,7 @@ public static partial class XlsxWorkbookWriter
     /// the cells holding a Value and not with what the file writes for them.
     /// </summary>
     private sealed record Snapshot(
-        CultureInfo Culture, int Shown, IReadOnlyList<SheetSnapshot> Sheets, Dictionary<string, string> SheetNames,
+        CultureInfo Culture, NormalFont NormalFont, int Shown, IReadOnlyList<SheetSnapshot> Sheets, Dictionary<string, string> SheetNames,
         IReadOnlyList<(LinkedTable Table, IReadOnlyList<IReadOnlyList<Value?>>? Columns)> Tables,
         IReadOnlyList<DefinedName> Names)
     {
@@ -134,7 +134,7 @@ public static partial class XlsxWorkbookWriter
             }
             // A table's rows are read-only, and replaced whole by a later snapshot: holding the reference holds them as they are.
             var tables = workbook.LinkedTables.Select(t => (t, t.IsWaiting ? null : workbook.LinkedTableColumns(t.Name))).ToList();
-            return new Snapshot(workbook.Culture, IndexOf(workbook, workbook.Shown), sheets, names, tables, document.Names);
+            return new Snapshot(workbook.Culture, workbook.NormalFont, IndexOf(workbook, workbook.Shown), sheets, names, tables, document.Names);
         }
     }
 
@@ -194,7 +194,7 @@ public static partial class XlsxWorkbookWriter
             }
         }
 
-        var styles = new StyleTable(snapshot.Culture);
+        var styles = new StyleTable(snapshot.Culture, snapshot.NormalFont);
         var sheets = new List<(SheetSnapshot Sheet, SheetFormatPlan Plan, List<Recorded> Cells, Dictionary<CellAddress, CellAddress> Spills)>(planned.Count);
         foreach (var (sheet, plan, own) in planned)
         {

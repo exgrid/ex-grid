@@ -1,0 +1,19 @@
+@* A Consumer's Toolbar Row of the items that set a cell's font (ADR-0875), and the typefaces it offers. *@
+@* A namespace outside ExSheet.Components, where ExSheet names the product's namespace and not the Razor component. *@
+@namespace ScriptSheetSupport
+@using global::ExSheet
+
+<ExSheet.Components.ExSheet ShowToolbar="true" FontNames="@Offered">
+    <ToolbarContent>
+        <ToolbarRow Label="Font">
+            <FontNameItem />
+            <FontSizeItem />
+            <IncreaseFontSizeItem />
+            <DecreaseFontSizeItem />
+        </ToolbarRow>
+    </ToolbarContent>
+</ExSheet.Components.ExSheet>
+
+@code {
+    private static readonly IReadOnlyList<string> Offered = ["Georgia", "Arial"];
+}

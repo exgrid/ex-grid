@@ -5,6 +5,27 @@ namespace ExSheet;
 // ExSheet's Toolbar Items (ADR-0100). Each declares itself to the Sheet's toolbar; what it does, what it shows and
 // Excel's Home tab KeyTip it carries are the Script Core's (a reading until a Windows run reads them all).
 
+/// <summary>
+/// The Font (ADR-0875): Excel's Font box, KeyTip FF, showing the Focus cell's typeface and listing the Workbook's Normal Font
+/// first, then the names <c>ExSheet</c>'s <c>FontNames</c> gives, or the ones the Workbook uses and a few that come with
+/// Windows. Any other name is typed into Format Cells.
+/// </summary>
+public sealed class FontNameItem : ToolbarItemBase;
+
+/// <summary>
+/// The Font Size (ADR-0875): Excel's box, KeyTip FS, showing the Focus cell's size in points and listing the sizes Excel
+/// lists. Any other from 1 to 409 is typed into Format Cells.
+/// </summary>
+public sealed class FontSizeItem : ToolbarItemBase;
+
+/// <summary>
+/// Increase Font Size (ADR-0875), KeyTip FG: every selected cell's size, one step up the sizes Excel lists, from its own.
+/// </summary>
+public sealed class IncreaseFontSizeItem : ToolbarItemBase;
+
+/// <summary>Decrease Font Size (ADR-0875), KeyTip FK: every selected cell's size, one step down.</summary>
+public sealed class DecreaseFontSizeItem : ToolbarItemBase;
+
 /// <summary>Bold (ADR-0100): Ctrl+B's toggle, KeyTip 1. It widens no column, as Ctrl+B does not.</summary>
 public sealed class BoldItem : ToolbarItemBase;
 

@@ -48,7 +48,7 @@ export class DocumentChanges {
             return new SheetDocument(sheet.culture, sheet.name, sheet.linkedTables, changed, sheet);
         });
         this.#written = written;
-        const changes = new WorkbookDocument(document.culture, document.shown, document.linkedTables, sheets, document.names);
+        const changes = new WorkbookDocument(document.culture, document.shown, document.linkedTables, sheets, document.names, document.normalFont);
         this.#number += 1;
         return `{"number":${String(this.#number)},"workbook":${changes.toJson()},"emptied":${JSON.stringify(emptied)}}`;
     }

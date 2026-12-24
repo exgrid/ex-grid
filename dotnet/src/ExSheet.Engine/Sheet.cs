@@ -78,6 +78,7 @@ public sealed partial class Sheet
         var sheet = new Sheet(SheetDocument.ResolveCulture(document.Culture), document.Name);
         // Declared before any Formula is computed: a reader shows #GETTING_DATA, never #NAME? (ADR-0049).
         foreach (var table in document.LinkedTables) sheet.Declare(table.Name, table.Columns, table.KeyColumns);
+        sheet.Workbook.NormalFont = document.NormalFont;
         sheet.OpenFormats(document);
         // Its Workbook's only Sheet is the one shown, though the document says it was hidden among others (ADR-0735 section 1).
         sheet.SetSheetHidden(false);
@@ -121,7 +122,7 @@ public sealed partial class Sheet
             {
                 NumberFormat = cell.NumberFormat?.OpenedIn(Culture),
                 Alignment = cell.Alignment,
-                Font = cell.Font,
+                Font = cell.Font?.Under(Workbook.NormalFont),
                 Fill = cell.Fill,
                 Borders = cell.Borders,
                 Locked = cell.Locked,
@@ -137,9 +138,9 @@ public sealed partial class Sheet
         Workbook.ForgetChanges();
     }
 
-    /// <summary>A column's or row's format as this Sheet opens it: its Number Format read under the Sheet's culture (<see cref="NumberFormat.OpenedIn"/>).</summary>
+    /// <summary>A column's or row's format as this Sheet opens it: its Number Format read under the Sheet's culture (<see cref="NumberFormat.OpenedIn"/>), its Font under the Workbook's Normal Font.</summary>
     private AxisFormat Opened(AxisFormat level) =>
-        level.NumberFormat is { } format ? level with { NumberFormat = format.OpenedIn(Culture) } : level;
+        level with { NumberFormat = level.NumberFormat?.OpenedIn(Culture), Font = level.Font?.Under(Workbook.NormalFont) };
 
     /// <summary>
     /// The Sheet as a Sheet Document: its culture, its name, its Linked Tables' declarations, its
@@ -176,6 +177,7 @@ public sealed partial class Sheet
             Rows = Runs(_rowFormats),
             ColumnWidths = WidthRuns(),
             RowHeights = RowHeights,
+            NormalFont = Workbook.NormalFont,
         };
 
     /// <summary>The addresses of every cell holding an Entry, in row-major order.</summary>

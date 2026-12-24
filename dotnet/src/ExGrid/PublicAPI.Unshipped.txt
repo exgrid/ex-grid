@@ -560,6 +560,8 @@ const ExGrid.Chrome.RowHeightLabelIds.OutOfRange = "row-height-out-of-range" -> 
 const ExGrid.Chrome.RowHeightLabelIds.OutOfRangeInPoints = "row-height-out-of-range-in-points" -> string!
 const ExGrid.Chrome.RowHeightLabelIds.RowPlaceholder = "{row}" -> string!
 const ExGrid.Chrome.RowHeightLabelIds.Title = "row-height-title" -> string!
+ExGrid.Cells.CellAppearance.Font.get -> ExGrid.GridFont?
+ExGrid.Cells.CellAppearance.Font.init -> void
 ExGrid.Chrome.GridCellEditorView.Lines.get -> bool
 ExGrid.Chrome.GridCellEditorView.Lines.init -> void
 ExGrid.Chrome.RowHeightLabelIds

@@ -29,6 +29,42 @@ public sealed record CellFormatChange
     /// <summary>Strikethrough set on, or off.</summary>
     public bool? Strikethrough { get; init; }
 
+    /// <summary>The typeface to set, by its name (ADR-0875); the Normal Font's own name sets the Normal Font's.</summary>
+    /// <exception cref="ArgumentException">Set to a name that is blank, is longer than 31 characters or holds a character a name cannot.</exception>
+    public string? FontName { get; init => field = FontParts.CheckName(value); }
+
+    /// <summary>The size to set, in points from 1 to 409 (ADR-0875); the Normal Font's own size sets the Normal Font's.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Set to less than 1 or more than 409 points.</exception>
+    /// <exception cref="ArgumentException">Set with <see cref="FontSizeBy"/>.</exception>
+    public double? FontSize
+    {
+        get;
+        init => field = value is null || FontSizeBy is null ? FontParts.CheckSize(value) : throw new ArgumentException(SizeOrStep, nameof(FontSize));
+    }
+
+    /// <summary>
+    /// Steps each cell's own size by this many along the sizes Excel lists (<see cref="CellFont.ListedSizes"/>), as Excel's Increase
+    /// and Decrease Font Size do (ADR-0875). Never set with <see cref="FontSize"/>.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Set to more than 100 steps either way.</exception>
+    /// <exception cref="ArgumentException">Set with <see cref="FontSize"/>.</exception>
+    public int? FontSizeBy
+    {
+        get;
+        init => field = value switch
+        {
+            null => null,
+            < -MostFontSteps or > MostFontSteps => throw new ArgumentOutOfRangeException(
+                nameof(FontSizeBy), value, $"A Font's size is stepped by a whole number from -{MostFontSteps} to {MostFontSteps}."),
+            _ => FontSize is null ? value : throw new ArgumentException(SizeOrStep, nameof(FontSizeBy)),
+        };
+    }
+
+    /// <summary>The most steps one change moves a Font's size by: past every size there is, from either end.</summary>
+    private const int MostFontSteps = 100;
+
+    private const string SizeOrStep = "A change sets a Font's size or steps it, never both.";
+
     /// <summary>The Fill to set; <see cref="CellFill.None"/> takes it away.</summary>
     public CellFill? Fill { get; init; }
 
@@ -90,7 +126,8 @@ public sealed record CellFormatChange
         NumberFormat is null && !SetsAlignment && !SetsFont && Fill is null && !SetsBorders && Locked is null && !SetsPlacement;
 
     /// <summary>Whether the change sets any part of the Font.</summary>
-    internal bool SetsFont => FontColour is not null || Bold is not null || Italic is not null || Underline is not null || Strikethrough is not null;
+    internal bool SetsFont => FontColour is not null || Bold is not null || Italic is not null || Underline is not null || Strikethrough is not null
+        || FontName is not null || FontSize is not null || FontSizeBy is not null;
 
     /// <summary>Whether the change sets any side.</summary>
     internal bool SetsBorders => Borders is { IsEmpty: false };
@@ -114,11 +151,11 @@ public sealed record CellFormatChange
         || (Locked is not null && level.Locked is not null)
         || (SetsPlacement && level.Placement is not null);
 
-    /// <summary>What a cell that showed <paramref name="shown"/> shows once the change is set on it, at <paramref name="place"/> in its range.</summary>
-    internal CellFormat ApplyTo(CellFormat shown, PlaceInRange place) => new(
+    /// <summary>What a cell that showed <paramref name="shown"/> shows once the change is set on it, at <paramref name="place"/> in its range, in a Workbook whose Normal Font is <paramref name="normal"/>.</summary>
+    internal CellFormat ApplyTo(CellFormat shown, PlaceInRange place, NormalFont normal) => new(
         NumberFormat ?? shown.NumberFormat,
         ApplyTo(shown.Alignment),
-        ApplyTo(shown.Font),
+        ApplyTo(shown.Font, normal),
         Fill ?? shown.Fill,
         Borders is { } borders ? borders.ApplyTo(shown.Borders, place) : shown.Borders)
     {
@@ -136,13 +173,20 @@ public sealed record CellFormatChange
     internal HorizontalAlignment ApplyTo(HorizontalAlignment alignment) =>
         Alignment ?? (TurnsLeft && alignment != HorizontalAlignment.Right ? HorizontalAlignment.Left : alignment);
 
-    /// <summary><paramref name="font"/> with the emphases and the colour the change sets.</summary>
-    internal CellFont ApplyTo(CellFont font) => new(
+    /// <summary>
+    /// <paramref name="font"/> with the parts of it the change sets, in a Workbook whose Normal Font is <paramref name="normal"/>,
+    /// whose own name and size a Font does not record (ADR-0875).
+    /// </summary>
+    internal CellFont ApplyTo(CellFont font, NormalFont normal) => new CellFont(
         FontColour ?? font.Colour,
         Bold ?? font.Bold,
         Italic ?? font.Italic,
         Underline ?? font.Underline,
-        Strikethrough ?? font.Strikethrough);
+        Strikethrough ?? font.Strikethrough)
+    {
+        Name = FontName ?? font.Name,
+        Size = FontSizeBy is { } steps ? FontParts.Stepped(font.Size ?? normal.Size, steps) : FontSize ?? font.Size,
+    }.Under(normal);
 }
 
 /// <summary>

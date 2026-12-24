@@ -111,7 +111,20 @@ function PlainFormatCells({ context }: { readonly context: SheetFormatCellsSlotC
                 createElement('input', { value: draft.typeCode, onChange: event => { const { value } = event.target; set(each => { each.setType(value); }); } })) : null,
         ]
         : tab === 'font'
-            ? formatCellsOffer.fontStyles.map(style => radio(words.fontStyleName(style), draft.fontStyle === style, each => { each.setFontStyle(style); }))
+            ? [
+                ...([['fontName', draft.fontNameText(words), draft.fontNameRefusal], ['fontSize', draft.fontSizeText, draft.fontSizeRefusal]] as const).map(([part, text, why]) => {
+                    const typed = (value: string): void => { set(each => { if (part === 'fontName') each.setFontNameText(value, words); else each.setFontSizeText(value); }); };
+                    const offered = part === 'fontName' ? draft.fontNames(words) : formatCellsOffer.fontSizes.map(String);
+                    return createElement('div', { key: part },
+                        createElement('label', null, words.formatCellsLabel(part), createElement('input', { type: 'text', value: text, onChange: event => { typed(event.target.value); } })),
+                        createElement('select', {
+                            size: 5, 'aria-label': words.formatCellsLabel(part === 'fontName' ? 'fontNames' : 'fontSizes'), value: offered.includes(text) ? text : '',
+                            onChange: (event: ChangeEvent<HTMLSelectElement>) => { typed(event.currentTarget.value); },
+                        }, createElement('option', { value: '', hidden: true }), ...offered.map(one => createElement('option', { key: one, value: one }, one))),
+                        why === undefined ? null : createElement('p', null, words.formatCellsRefusal(why)));
+                }),
+                ...formatCellsOffer.fontStyles.map(style => radio(words.fontStyleName(style), draft.fontStyle === style, each => { each.setFontStyle(style); })),
+            ]
             : tab === 'alignment' ? alignment() : [];
     return createElement('div', null,
         createElement('div', { role: 'tablist' }, ...formatCellsOffer.tabs.map(each => createElement('button', {

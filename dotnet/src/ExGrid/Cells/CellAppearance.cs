@@ -154,6 +154,12 @@ public readonly record struct CellAppearance
     /// <summary>A line through the text.</summary>
     public bool Strikethrough { get; init; }
 
+    /// <summary>The font the text is painted in, its size, its family or both, or null for the grid's (ADR-0875). The
+    /// browser measures it as it measures the grid's own, and its widths judge the cell: <c>####</c>, an Auto width and
+    /// Size to fit. A text taller than its row is cut in it. A column that wraps (<see cref="GridColumn{TRow}.Wrap"/>)
+    /// refuses one: its rows' heights are counted in .NET, by the grid's own font.</summary>
+    public GridFont? Font { get; init; }
+
     /// <summary>The one solid colour behind the text, or null for none. With <see cref="LowerRightFill"/> it
     /// colours the half above and left of the diagonal: a Split Fill's upper-left half (ADR-0490).</summary>
     public RgbColour? Fill { get; init; }

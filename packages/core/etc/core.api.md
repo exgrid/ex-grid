@@ -87,6 +87,7 @@ export interface CellAppearance {
     readonly bold?: boolean;
     readonly bottom?: CellBorder;
     readonly fill?: number;
+    readonly font?: GridFont;
     readonly fontColour?: number;
     readonly icon?: CellIcon;
     readonly italic?: boolean;
@@ -1130,6 +1131,9 @@ export interface GridCellMessageSlotContext {
 export function gridCellMetrics(options?: GridTextOptions): CellTextMetrics;
 
 // @public
+export function gridCellTextMeasure(options: GridTextOptions, appearance: Pick<CellAppearance, 'font' | 'bold'>): CellTextMeasure;
+
+// @public
 export interface GridChangeBatch<Row> {
     readonly added?: readonly Row[];
     readonly changed?: readonly Row[];
@@ -1933,6 +1937,9 @@ export interface GridPage<Row> {
 }
 
 // @public
+export function gridPaintedFont(options?: GridTextOptions): FontKey;
+
+// @public
 export class GridPasteIntent {
     // @internal
     constructor(plan: PastePlan, values: readonly (readonly string[])[], origins: readonly (readonly PasteFieldOrigin[])[], rowSequenceVersion: number, marks: readonly (readonly (string | undefined)[])[] | undefined, signal: AbortSignal, enteredAt?: CellPosition, fillSource?: SelectionRange);
@@ -2238,6 +2245,7 @@ export interface GridRestoredRun {
 // @public
 export interface GridRowFit<Row> {
     readonly heightOf: (row: Row, columns?: Iterable<string>) => number | undefined;
+    readonly heightPxForFont: (sizePx: number) => number | undefined;
     readonly terms: GridRowFitTerms;
 }
 

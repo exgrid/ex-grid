@@ -160,7 +160,10 @@ public enum NotCarriedKind
     /// </summary>
     ThemeColours,
 
-    /// <summary>A typeface or a size other than the workbook's own font's: the cells open in the Sheet's one font (ADR-0071).</summary>
+    /// <summary>
+    /// A size outside 1 to 409 points, which opens at the nearest of the two, or a typeface's name that is blank or longer
+    /// than 31 characters, which opens in the Workbook's Normal Font. Typefaces and sizes themselves are carried (ADR-0875).
+    /// </summary>
     FontNamesAndSizes,
 
     /// <summary>

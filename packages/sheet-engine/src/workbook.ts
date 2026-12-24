@@ -3,6 +3,7 @@
 import { CellAddress } from './cell-address';
 import type { AnnotatedCell } from './annotation';
 import { CellRange } from './cell-range';
+import { NormalFont } from './cell-format';
 import type { Culture } from './culture';
 import { checkCustomFunctions, declareCustomFunctions, type CustomFunction, type CustomFunctionCall, type CustomFunctionFailure, type DeclaredCustomFunction } from './custom-function';
 import { DeclaredFunction } from './declared-function';
@@ -124,6 +125,7 @@ export class Workbook {
     readonly culture: Culture;
 
     #size: SheetSize;
+    #normalFont = NormalFont.default;
 
     /** Counts what may have moved the look of a cell with Conditional Formats; whether it moved since the operation under way began. */
     #looksVersion = 0;
@@ -186,6 +188,7 @@ export class Workbook {
         }
         if (document instanceof SheetDocument) {
             const workbook = new Workbook(SheetDocument.resolveCulture(document.culture), [document.name], size);
+            workbook.#normalFont = document.normalFont;
             const sheet = workbook.#first;
             // Declared before any Formula is computed: a reader shows #GETTING_DATA, never #NAME? (ADR-0049).
             for (const table of document.linkedTables) sheet.declare(table.name, table.columns, table.keyColumns);
@@ -199,6 +202,7 @@ export class Workbook {
             return workbook;
         }
         const workbook = new Workbook(SheetDocument.resolveCulture(document.culture), document.sheets.map(s => s.name), size);
+        workbook.#normalFont = document.normalFont;
         for (const table of document.linkedTables) workbook.#first.declare(table.name, table.columns, table.keyColumns);
         document.sheets.forEach((sheet, i) => workbook.#sheetAt(i).openFormats(sheet));
         document.sheets.forEach((sheet, i) => { workbook.#openTables(workbook.#sheetAt(i), sheet); });
@@ -209,6 +213,14 @@ export class Workbook {
         workbook.#shown = shown;
         workbook.opened();
         return workbook;
+    }
+
+    /**
+     * The typeface and the size of text whose Font names neither (CONTEXT.md, Normal Font; ADR-0875): Calibri 11, unless the
+     * document the Workbook was opened from says otherwise.
+     */
+    get normalFont(): NormalFont {
+        return this.#normalFont;
     }
 
     /** How many rows and columns every Sheet of the Workbook holds (ADR-0460): Excel's unless one was given. */
@@ -272,7 +284,7 @@ export class Workbook {
      * as a Sheet Document records one, in order — never a Value, nor a table's rows (ADR-0331).
      */
     toDocument(): WorkbookDocument {
-        return new WorkbookDocument(this.culture.name, this.#shown.name, this.#first.tableDeclarations, this.#sheets.map(s => sheetDocumentOf(s, [])), this.names);
+        return new WorkbookDocument(this.culture.name, this.#shown.name, this.#first.tableDeclarations, this.#sheets.map(s => sheetDocumentOf(s, [])), this.names, this.normalFont);
     }
 
     /**
@@ -292,6 +304,15 @@ export class Workbook {
     /** The Sheets, in the order their tabs stand. Change one through `do`. */
     get sheets(): readonly Sheet[] {
         return this.#sheets;
+    }
+
+    /** The typefaces the Workbook's cells, rows and columns name (ADR-0875), each once without regard to case, in the order met; the Normal Font's is not among them. */
+    get fontNames(): readonly string[] {
+        const names = new Map<string, string>();
+        for (const sheet of this.#sheets) {
+            for (const name of sheet.namedFonts()) if (!names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
+        }
+        return Object.freeze([...names.values()]);
     }
 
     /** The Sheet named `name`, without regard to case, as a Reference's qualifier names one; `undefined` when none is. */

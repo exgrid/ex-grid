@@ -1,0 +1,151 @@
+{
+  "about": "A cell's Font as a typeface and a size of its own (ADR-0875): set, stepped and undone at the three levels, the Workbook's Normal Font, the document that records both, and the rows a size makes taller.",
+  "kind": "sheet",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0875 §1 (SH-223): a cell is in the Normal Font until a change names a typeface or a size, and each is set by itself, beside the emphases",
+      "steps": [
+        {"read": true, "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false}}, "normalFont": {"name": "Calibri", "size": 11}}},
+        {"do": {"setCellFormat": {"ranges": ["A1:B2"], "change": {"fontSize": 20}}}, "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 20}, "B2": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 20}, "C1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false}}, "change": {"rows": [0, 1]}}},
+        {"do": {"setCellFormat": {"ranges": ["B1:B2"], "change": {"fontName": "Georgia", "bold": true}}}, "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 20}, "B1": {"colour": "Automatic", "bold": true, "italic": false, "underline": false, "strikethrough": false, "name": "Georgia", "size": 20}}}},
+        {"do": {"setCellFormat": {"ranges": ["B1"], "change": {"bold": false, "fontSize": 10.5}}}, "expect": {"fonts": {"B1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "name": "Georgia", "size": 10.5}, "B2": {"colour": "Automatic", "bold": true, "italic": false, "underline": false, "strikethrough": false, "name": "Georgia", "size": 20}}}},
+        {"undo": "last", "expect": {"fonts": {"B1": {"colour": "Automatic", "bold": true, "italic": false, "underline": false, "strikethrough": false, "name": "Georgia", "size": 20}}}},
+        {"redo": "last", "expect": {"fonts": {"B1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "name": "Georgia", "size": 10.5}}}}
+      ]
+    },
+    {
+      "name": "ADR-0875 §1 (SH-223): cell over row over column, and whole columns set under rows that record one",
+      "steps": [
+        {"do": {"setCellFormat": {"ranges": ["B:B"], "change": {"fontSize": 14}}}},
+        {"do": {"setCellFormat": {"ranges": ["3:3"], "change": {"fontName": "Georgia"}}}, "expect": {"fonts": {"B2": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 14}, "A3": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "name": "Georgia"}, "B3": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "name": "Georgia", "size": 14}}}},
+        {"do": {"setCellFormat": {"ranges": ["A:XFD"], "change": {"fontSize": 9}}}, "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 9}, "B2": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 9}, "A3": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "name": "Georgia", "size": 9}, "B3": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "name": "Georgia", "size": 9}}}},
+        {"undo": "last", "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false}, "B2": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 14}, "B3": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "name": "Georgia", "size": 14}}}}
+      ]
+    },
+    {
+      "name": "ADR-0875 §1 (SH-223): the Normal Font's own name and size are no record of a Font: they take a cell's away, whatever the case of the name's letters",
+      "steps": [
+        {"enter": {"A1": "note"}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"fontName": "Georgia", "fontSize": 20}}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"fontName": "CALIBRI"}}}, "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 20}}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"fontSize": 11}}}, "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false}}, "documentJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"text\":\"note\"}]}"}},
+        {"do": {"setCellFormat": {"ranges": ["C:C"], "change": {"fontSize": 14}}}},
+        {"do": {"setCellFormat": {"ranges": ["C5"], "change": {"fontSize": 11}}}, "expect": {"fonts": {"C4": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 14}, "C5": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false}}, "documentJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columns\":[{\"at\":\"C:C\",\"font\":{\"size\":14}}],\"cells\":[{\"at\":\"A1\",\"text\":\"note\"},{\"at\":\"C5\",\"font\":{}}]}"}},
+        {"do": {"setCellFormat": {"ranges": ["A2"], "change": {"fontName": "georgia"}}}, "expect": {"fonts": {"A2": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "name": "georgia"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0875 §1 (SH-223): Increase and Decrease Font Size step each cell from its own size along the sizes Excel lists, by whole points below 8 and by tens above 72, never past 1 or 409",
+      "steps": [
+        {"do": {"setCellFormat": {"ranges": ["A2"], "change": {"fontSize": 13}}}},
+        {"do": {"setCellFormat": {"ranges": ["A3"], "change": {"fontSize": 7.5}}}},
+        {"do": {"setCellFormat": {"ranges": ["A4"], "change": {"fontSize": 72}}}},
+        {"do": {"setCellFormat": {"ranges": ["A5"], "change": {"fontSize": 85}}}},
+        {"do": {"setCellFormat": {"ranges": ["A6"], "change": {"fontSize": 408}}}},
+        {"do": {"setCellFormat": {"ranges": ["A7"], "change": {"fontSize": 1}}}},
+        {"do": {"setCellFormat": {"ranges": ["A8"], "change": {"fontSize": 8}}}},
+        {"do": {"setCellFormat": {"ranges": ["A9"], "change": {"fontSize": 80}}}},
+        {"do": {"setCellFormat": {"ranges": ["A1:A9"], "change": {"fontSizeBy": 1}}}, "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 12}, "A2": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 14}, "A3": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 8}, "A4": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 80}, "A5": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 90}, "A6": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 409}, "A7": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 2}, "A8": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 9}, "A9": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 90}}}},
+        {"undo": "last", "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false}, "A2": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 13}}}},
+        {"do": {"setCellFormat": {"ranges": ["A1:A9"], "change": {"fontSizeBy": -1}}}, "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 10}, "A2": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 12}, "A3": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 7}, "A4": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 48}, "A5": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 80}, "A6": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 400}, "A7": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 1}, "A8": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 7}, "A9": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 72}}}},
+        {"undo": "last", "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false}}}},
+        {"do": {"setCellFormat": {"ranges": ["A1:A9"], "change": {"fontSizeBy": 100}}}, "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 409}, "A7": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 409}}}},
+        {"undo": "last", "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false}}}},
+        {"do": {"setCellFormat": {"ranges": ["A1:A9"], "change": {"fontSizeBy": -100}}}, "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 1}, "A6": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 1}}}}
+      ]
+    },
+    {
+      "name": "ADR-0875 §1 (SH-223): a step reaches whole columns, rows and the Sheet at the level each records, and a size stepped back to the Normal Font's is no record",
+      "steps": [
+        {"do": {"setCellFormat": {"ranges": ["B:B"], "change": {"fontSizeBy": 2}}}, "expect": {"fonts": {"B1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 14}, "A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false}}}},
+        {"do": {"setCellFormat": {"ranges": ["2:2"], "change": {"fontSizeBy": 1}}}, "expect": {"fonts": {"A2": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 12}, "B2": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 16}, "B1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 14}}}},
+        {"do": {"setCellFormat": {"ranges": ["A:XFD"], "change": {"fontSizeBy": -1}}}, "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 10}, "B1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 12}, "A2": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false}, "B2": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 14}}}},
+        {"do": {"setCellFormat": {"ranges": ["A:A"], "change": {"fontSizeBy": 1}}}, "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false}, "A2": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 12}}}}
+      ]
+    },
+    {
+      "name": "ADR-0875 §1 (SH-223): a size that is not from 1 to 409, a step past 100, a size given with a step, and a name that is blank, longer than 31 characters or holds a control character are refused",
+      "steps": [
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"fontSize": 0}}}, "expect": {"throws": {"refusal": "argument"}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"fontSize": 0.5}}}, "expect": {"throws": {"refusal": "argument"}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"fontSize": 409.5}}}, "expect": {"throws": {"refusal": "argument"}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"fontSize": -3}}}, "expect": {"throws": {"refusal": "argument"}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"fontSizeBy": 101}}}, "expect": {"throws": {"refusal": "argument"}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"fontSizeBy": -101}}}, "expect": {"throws": {"refusal": "argument"}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"fontSizeBy": 1, "fontSize": 12}}}, "expect": {"throws": {"refusal": "argument"}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"fontName": ""}}}, "expect": {"throws": {"refusal": "argument"}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"fontName": "  "}}}, "expect": {"throws": {"refusal": "argument"}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"fontName": "　"}}}, "expect": {"throws": {"refusal": "argument"}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"fontName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}}, "expect": {"throws": {"refusal": "argument"}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"fontName": "a\tb"}}}, "expect": {"throws": {"refusal": "argument"}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"fontName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "fontSize": 409}}}, "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "size": 409}}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"fontName": "ＭＳ Ｐゴシック", "fontSize": 1}}}, "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "name": "ＭＳ Ｐゴシック", "size": 1}}}}
+      ]
+    },
+    {
+      "name": "ADR-0875 §1 (SH-223): a block carries its Fonts, a copied Sheet too, and an inserted row takes the row's above",
+      "steps": [
+        {"enter": {"A1": "note"}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"fontName": "Georgia", "fontSize": 20}}}},
+        {"copy": {"range": "A1:A2", "as": "b"}},
+        {"do": {"paste": {"copy": "b", "at": "C1"}}, "expect": {"fonts": {"C1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "name": "Georgia", "size": 20}, "C2": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false}}}},
+        {"do": {"insertRows": [1]}, "expect": {"fonts": {"A2": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "name": "Georgia", "size": 20}, "A3": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false}}}},
+        {"do": {"fillCopy": {"source": "A2", "target": "A2:C2", "direction": "right"}}, "expect": {"fonts": {"C2": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "name": "Georgia", "size": 20}}}},
+        {"do": {"copySheet": true}},
+        {"on": "Sheet1 (2)", "read": true, "expect": {"fonts": {"A2": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "name": "Georgia", "size": 20}}, "largestFontSizes": {"1": 20, "2": 20}}}
+      ]
+    },
+    {
+      "name": "ADR-0875 §1 (SH-223): the document records a Font's name and size from version 21 on, a version 20 one that names them is refused, and so is a name or a size a Font does not have",
+      "steps": [
+        {"enter": {"A1": "note"}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"fontName": "Georgia", "fontSize": 10.5, "bold": true}}}, "expect": {"documentJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"text\":\"note\",\"font\":{\"bold\":true,\"name\":\"Georgia\",\"size\":10.5}}]}"}},
+        {"do": {"setCellFormat": {"ranges": ["2:2"], "change": {"fontSize": 20}}}},
+        {"reopen": {"sheet": "Sheet1"}, "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": true, "italic": false, "underline": false, "strikethrough": false, "name": "Georgia", "size": 10.5}, "B2": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 20}}}},
+        {"reopen": {"sheetJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"text\":\"note\",\"font\":{\"bold\":true}}]}"}, "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": true, "italic": false, "underline": false, "strikethrough": false}}, "normalFont": {"name": "Calibri", "size": 11}}},
+        {"reopen": {"sheetJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"font\":{\"size\":20}}]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"font\":{\"name\":\"Georgia\"}}]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"font\":{\"size\":0}}]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"font\":{\"size\":410}}]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"font\":{\"size\":\"20\"}}]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"font\":{\"name\":\"\"}}]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"font\":{\"name\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"font\":{\"name\":1}}]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"font\":{\"face\":\"Georgia\"}}]}"}, "expect": {"throws": {"refusal": "document"}}}
+      ]
+    },
+    {
+      "name": "ADR-0875 §1 (SH-223): a Workbook's Normal Font is its document's, Calibri 11 where it records none; a Font that names it records nothing, and a step starts from its size",
+      "steps": [
+        {"reopen": {"sheetJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"normalFont\":{\"name\":\"\\uFF2D\\uFF33 \\uFF30\\u30B4\\u30B7\\u30C3\\u30AF\",\"size\":10},\"rows\":[{\"at\":\"2:2\",\"font\":{\"size\":10}}],\"cells\":[{\"at\":\"A1\",\"text\":\"note\",\"font\":{\"name\":\"\\uFF2D\\uFF33 \\uFF30\\u30B4\\u30B7\\u30C3\\u30AF\",\"size\":11}}]}"}, "expect": {"normalFont": {"name": "ＭＳ Ｐゴシック", "size": 10}, "fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 11}, "A2": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false}}, "documentJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"normalFont\":{\"name\":\"\\uFF2D\\uFF33 \\uFF30\\u30B4\\u30B7\\u30C3\\u30AF\",\"size\":10},\"rows\":[{\"at\":\"2:2\",\"font\":{}}],\"cells\":[{\"at\":\"A1\",\"text\":\"note\",\"font\":{\"size\":11}}]}"}},
+        {"do": {"setCellFormat": {"ranges": ["B1"], "change": {"fontSizeBy": 1}}}, "expect": {"fonts": {"B1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 11}}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"fontName": "Calibri"}}}, "expect": {"fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "name": "Calibri", "size": 11}}}},
+        {"reopen": "json", "expect": {"normalFont": {"name": "ＭＳ Ｐゴシック", "size": 10}, "fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "name": "Calibri", "size": 11}, "B1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 11}}}},
+        {"reopen": "document", "expect": {"normalFont": {"name": "ＭＳ Ｐゴシック", "size": 10}}},
+        {"reopen": {"sheet": "Sheet1"}, "expect": {"normalFont": {"name": "ＭＳ Ｐゴシック", "size": 10}, "fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "name": "Calibri", "size": 11}}}},
+        {"reopen": {"workbookJson": "{\"workbookVersion\":1,\"culture\":\"en-US\",\"shown\":\"Sheet1\",\"normalFont\":{\"name\":\"\\uFF2D\\uFF33 \\uFF30\\u30B4\\u30B7\\u30C3\\u30AF\",\"size\":10},\"sheets\":[{\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"text\":\"note\",\"font\":{\"size\":11}}]}]}"}, "expect": {"normalFont": {"name": "ＭＳ Ｐゴシック", "size": 10}, "fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false, "size": 11}}}},
+        {"reopen": {"workbookJson": "{\"workbookVersion\":1,\"culture\":\"en-US\",\"shown\":\"Sheet1\",\"sheets\":[{\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"text\":\"note\",\"font\":{\"size\":11}}]}]}"}, "expect": {"normalFont": {"name": "Calibri", "size": 11}, "fonts": {"A1": {"colour": "Automatic", "bold": false, "italic": false, "underline": false, "strikethrough": false}}}},
+        {"reopen": {"sheetJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"normalFont\":{\"name\":\"Georgia\"},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"normalFont\":{\"size\":12},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"normalFont\":{\"name\":\"Georgia\",\"size\":0},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"normalFont\":{\"name\":\"Georgia\",\"size\":12,\"bold\":true},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"normalFont\":\"Georgia\",\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"normalFont\":{\"name\":\"\\uFF2D\\uFF33 \\uFF30\\u30B4\\u30B7\\u30C3\\u30AF\",\"size\":10},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}}
+      ]
+    },
+    {
+      "name": "ADR-0875 §3 (SH-224): the rows a Font makes taller: a cell's or a row's size larger than the Normal Font's, empty or not, and a whole column's only on the rows that hold something in it, the cell where it crosses a formatted row among them",
+      "steps": [
+        {"enter": {"C7": "note"}},
+        {"do": {"setCellFormat": {"ranges": ["A3"], "change": {"fontSize": 20}}}, "expect": {"largestFontSizes": {"3": 20}}},
+        {"do": {"setCellFormat": {"ranges": ["B3"], "change": {"fontSize": 28}}}, "expect": {"largestFontSizes": {"3": 28}}},
+        {"do": {"setCellFormat": {"ranges": ["5:5"], "change": {"fontSize": 14}}}, "expect": {"largestFontSizes": {"3": 28, "5": 14}}},
+        {"do": {"setCellFormat": {"ranges": ["A5"], "change": {"fontSize": 9}}}, "expect": {"largestFontSizes": {"3": 28, "5": 14}}},
+        {"do": {"setCellFormat": {"ranges": ["D9"], "change": {"fontSize": 8, "fontName": "Georgia"}}}, "expect": {"largestFontSizes": {"3": 28, "5": 14}}},
+        {"do": {"setCellFormat": {"ranges": ["C:C"], "change": {"fontSize": 36}}}, "expect": {"largestFontSizes": {"3": 28, "5": 36, "7": 36}}},
+        {"undo": "last", "expect": {"largestFontSizes": {"3": 28, "5": 14}}}
+      ]
+    }
+  ]
+}

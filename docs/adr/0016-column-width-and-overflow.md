@@ -586,3 +586,8 @@ Without `wrap`, text that does not fit is cut with an ellipsis, as before, and "
 
 Where a Consumer says which cells of a row hold something (`nearestHeldCell`, as ExSheet does), text on one line that does not fit runs on over the empty cells beside it, and is cut with the same ellipsis where a cell that holds something stops it. **Numbers and dates never do**: one that
 does not fit is `####`, judged by its own cell's width, or by all the cells it is centred across. A grid that does not say so is as before.
+
+## A cell in a font of its own is judged by that font's widths *(2026-12-24, [ADR-0875](./0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md))*
+
+Where a cell's appearance names a `font`, its `####`, its lines, how far its text runs on and its share of an Auto width or of Size to fit are decided by that font's widths, measured as ADR-0630 measures a grid's. **A bold cell is now counted as bold** in an Auto width and in Size to fit, in any grid: both
+took the regular weight before, which is narrower, so a column sized to bold figures could be too narrow for them.

@@ -23,7 +23,7 @@ ellipsis it always had, now at the end of all the room it has.
 
 - **Holding something is having a Value.** A Formula that gives an empty text holds one, and stops the text beside it, as in Excel. A cell with a Fill or Borders and no Value holds nothing: the text runs over its Fill.
 - **A number, a date, a boolean and an Error Value never run on**, nor does wrapped text (ADR-0873). A number that does not fit is `####` (ADR-0016).
-- **The vertical gridline between two cells a text runs over is not drawn**, as in Excel. A Border recorded there is.
+- **The vertical gridline between two cells a text runs over is not drawn**, as in Excel. A Border recorded there is. An italic text is taken to be 2% wider than its upright letters here, since only those are measured and a gridline stood through the last letter of one that ended on it.
 - **It changes nothing but the picture.** The empty cell stays empty: to a press, the Selection, copy, Find, a screen reader and a test that reads the cell's text, which finds none.
 - **While the cell is edited, its Overhang is not shown**: the editor holds the text.
 - **A cell that shows more than its text keeps the text to itself**: a row's toggle, a Cell Button, a Cell Icon (ADR-0771) and a checkbox (ADR-0850) stand in the room beside it. A Cell Bar and a Cell Mark take no room, and the button a Data Validation shows beside the Focus (ADR-0774)
