@@ -58,6 +58,13 @@ internal static class SheetElements
     public static bool ProtectsSheet(IEnumerable<XlsxElement> elements) =>
         elements.Any(e => e.Name == "sheetProtection" && True(e.Attribute("sheet")));
 
+    /// <summary>Whether a worksheet's groups have their summary above their rows, and left of their columns (<c>&lt;sheetPr&gt;&lt;outlinePr&gt;</c>; ADR-0820 §2).</summary>
+    public static (bool Above, bool Left) SummariesOf(IEnumerable<XlsxElement> elements)
+    {
+        var outline = elements.FirstOrDefault(e => e.Name == "sheetPr")?.Children.FirstOrDefault(c => c.Name == "outlinePr");
+        return (False(outline?.Attribute("summaryBelow")), False(outline?.Attribute("summaryRight")));
+    }
+
     /// <summary>
     /// The panes the worksheet's first <c>&lt;sheetView&gt;</c> freezes (ADR-0730 §5), read from its <c>&lt;pane&gt;</c>: a
     /// <c>frozen</c> or <c>frozenSplit</c> pane freezes the rows above its split, <c>ySplit</c> rows below the view's
@@ -156,13 +163,14 @@ internal static class SheetElements
     }
 
     /// <summary>
-    /// Whether a <c>&lt;sheetView&gt;</c> changes how the Sheet looks beyond what is carried: gridlines, headings or zeros
-    /// hidden, Formulas shown, right to left, a zoom, a page layout. The selection and the scroll position change nothing;
+    /// Whether a <c>&lt;sheetView&gt;</c> changes how the Sheet looks beyond what is carried: gridlines, headings, zeros or
+    /// outline symbols hidden, Formulas shown, right to left, a zoom, a page layout. The selection and the scroll position change nothing;
     /// panes are carried, and what of them is not is said on its own (<see cref="NotCarriedKind.FrozenPanes"/>; ADR-0730).
     /// </summary>
     private static bool ViewSetsAnything(XlsxElement view) =>
         view.Name == "sheetView"
         && (False(view.Attribute("showGridLines")) || False(view.Attribute("showRowColHeaders")) || False(view.Attribute("showZeros"))
+            || False(view.Attribute("showOutlineSymbols"))
             || True(view.Attribute("showFormulas")) || True(view.Attribute("rightToLeft"))
             || view.Attribute("zoomScale") is { } zoom && zoom != "100"
             || view.Attribute("view") is { } layout && layout != "normal");

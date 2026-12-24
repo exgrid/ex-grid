@@ -4,7 +4,7 @@
 // nothing is hidden it is the identity, and a Sheet reads as it always has.
 
 import type { CellPosition, HeadingGap, SelectionRange } from '@ex-grid/core';
-import { CellAddress, CellRange, HiddenPositions, type Sheet } from '@ex-grid/sheet-engine';
+import { CellAddress, CellRange, HiddenPositions, type FillDirection, type Sheet } from '@ex-grid/sheet-engine';
 
 /** The grid's rows and columns of one Sheet as it stands: those it does not hide. */
 export class SheetPlaces {
@@ -68,6 +68,9 @@ export class SheetPlaces {
     /** The Row Heading's label of the grid's `row`: the Sheet's row number, which skips where rows are hidden. */
     readonly rowLabel = (row: number): string => String(this.sheetRow(row) + 1);
 
+    /** The number the grid's words name its `row` by: the Sheet's row number, as its Row Heading shows it. */
+    readonly rowNumber = (row: number): number => this.sheetRow(row) + 1;
+
     /** Which edge of the grid's `row` hidden rows lie beside, which its Row Heading marks (ADR-0731 section 3). */
     readonly rowGap = (row: number): HeadingGap | undefined => {
         const at = this.sheetRow(row);
@@ -113,6 +116,21 @@ export class SheetPlaces {
     }
 
     /**
+     * What a fill from the grid's `source` over its `target` writes: the Sheet's cells from beside the source to the end of
+     * the target, the hidden rows and columns between the two included as those inside the target are, which Excel writes
+     * where they are hidden by hand (ADR-0731 section 4).
+     */
+    filled(source: SelectionRange, target: SelectionRange, direction: FillDirection): CellRange {
+        const from = this.range(source);
+        const { first, last } = this.range(target);
+        const top = direction === 'down' ? from.last.row + 1 : first.row;
+        const left = direction === 'right' ? from.last.column + 1 : first.column;
+        const bottom = direction === 'up' ? from.first.row - 1 : last.row;
+        const right = direction === 'left' ? from.first.column - 1 : last.column;
+        return new CellRange(new CellAddress(top, left), new CellAddress(bottom, right));
+    }
+
+    /**
      * The grid rectangle that shows `range`: from its first shown row and column to its last, or `undefined` where every
      * row or every column of it is hidden.
      */
@@ -141,9 +159,8 @@ export class SheetPlaces {
 function rowsNotShown(sheet: Sheet): HiddenPositions {
     const filtered = sheet.filteredRows;
     if (filtered.isEmpty) return sheet.hiddenRows;
-    let rows = sheet.hiddenRows;
-    for (const run of filtered.runs) rows = rows.hide(run.first, run.last);
-    return rows;
+    // Merged in one pass: a filter over a long Sheet leaves out tens of thousands of runs.
+    return HiddenPositions.of([...sheet.hiddenRows.runs, ...filtered.runs]);
 }
 
 function gapOf(before: boolean, after: boolean): HeadingGap | undefined {

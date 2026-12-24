@@ -47,6 +47,7 @@ export const englishSheetWordTable: Readonly<Record<SheetWordId, string>> = Obje
     'goToHiddenRow': "Row {0} is hidden: unhide it to go there.",
     'goToHiddenColumn': "Column {0} is hidden: unhide it to go there.",
     'goToHiddenSheet': "Sheet '{0}' is hidden: unhide it to go there.",
+    'fillFromHidden': "Nothing was filled: the row above the selection, or the column to its left, is hidden. Unhide it, or select the cells to fill from as well.",
     'structureKeyNeedsWholeRowsOrColumns.insert':
         "Nothing was inserted: select whole rows (Shift+Space) or whole columns (Ctrl+Space) to insert. A Sheet does not shift cells.",
     'structureKeyNeedsWholeRowsOrColumns.delete':
@@ -148,7 +149,6 @@ export const englishSheetWordTable: Readonly<Record<SheetWordId, string>> = Obje
     'filterWhileEditing': `Nothing was filtered while a cell is being edited. ${editOpenThenTryAgain}`,
     'filterNothing': "Nothing was filtered: select a cell in a table of a header row and the rows below it, then choose Filter.",
     'filterProtected': "Nothing was filtered: '{0}' is protected. Unprotect it to filter.",
-    'filterPasteRefused': "Nothing was pasted: the cells pasted over span rows the filter leaves out, and the paste would write into them too. Paste into the shown rows a run at a time, or clear the filter first.",
     'filterFillRefused': "Nothing was filled: the cells filled span rows the filter leaves out. Fill the shown rows a run at a time, or clear the filter first.",
     'freeze.freezePanes': "Freeze Panes",
     'freeze.unfreezePanes': "Unfreeze Panes",
@@ -463,6 +463,7 @@ export const japaneseSheetWordTable: Readonly<Record<SheetWordId, string>> = Obj
     'goToHiddenRow': "{0} 行目は非表示です。移動するには再表示してください。",
     'goToHiddenColumn': "{0} 列は非表示です。移動するには再表示してください。",
     'goToHiddenSheet': "シート '{0}' は非表示です。移動するには再表示してください。",
+    'fillFromHidden': "フィルはしませんでした: 選択範囲のすぐ上の行、またはすぐ左の列が非表示です。再表示するか、コピー元のセルも含めて選択してください。",
     'structureKeyNeedsWholeRowsOrColumns.insert':
         "何も挿入されませんでした: 挿入するには、行全体 (Shift+Space) または列全体 (Ctrl+Space) を選択してください。シートではセルをシフトしません。",
     'structureKeyNeedsWholeRowsOrColumns.delete':
@@ -564,7 +565,6 @@ export const japaneseSheetWordTable: Readonly<Record<SheetWordId, string>> = Obj
     'filterWhileEditing': `セルの編集中はフィルターを設定できません。${japaneseEditOpenThenTryAgain}`,
     'filterNothing': "フィルターは設定されませんでした: 見出し行とその下の行からなる表のセルを選んでから、フィルターを選んでください。",
     'filterProtected': "フィルターは設定されませんでした: '{0}' は保護されています。フィルターを設定するには保護を解除してください。",
-    'filterPasteRefused': "貼り付けませんでした: 貼り付け先がフィルターで除外された行にまたがっており、そこにも書き込まれてしまいます。表示されている行に一続きずつ貼り付けるか、先にフィルターをクリアしてください。",
     'filterFillRefused': "フィルはしませんでした: フィル先がフィルターで除外された行にまたがっています。表示されている行に一続きずつフィルするか、先にフィルターをクリアしてください。",
     'freeze.freezePanes': "ウィンドウ枠の固定",
     'freeze.unfreezePanes': "ウィンドウ枠固定の解除",

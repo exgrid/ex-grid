@@ -233,19 +233,85 @@ public sealed class FormatCode : IEquatable<FormatCode>
         _ => null,
     };
 
+    // What a comma of a number section does (ADR-0342): groups the digits it stands between, divides by a thousand
+    // after the last of them, or neither.
+    private enum CommaUse
+    {
+        None,
+        Groups,
+        Scales,
+    }
+
+    // The use of the unquoted comma at `at`: it follows a digit placeholder or another such comma, and what stands
+    // after it, before the decimal point and past it, says which.
+    private static CommaUse UseOf(string section, int at)
+    {
+        var before = at - 1;
+        while (before >= 0 && section[before] == ',')
+            before--;
+        // The whole section's unquoted characters: where the point and the exponent stand, the last digit placeholder
+        // before this comma and the first after it.
+        var point = -1;
+        var exponent = -1;
+        var digitBefore = -1;
+        var digitAfter = -1;
+        Walk(section, i =>
+        {
+            var c = section[i];
+            if (c == '.' && point < 0)
+                point = i;
+            else if (c is 'E' or 'e' && exponent < 0)
+                exponent = i;
+            else if (c is '0' or '#')
+            {
+                if (i < at)
+                    digitBefore = i;
+                else if (digitAfter < 0)
+                    digitAfter = i;
+            }
+            return true;
+        }, _ => { });
+        if (digitBefore < 0 || digitBefore != before || (exponent >= 0 && at > exponent))
+            return CommaUse.None;
+        if (digitAfter < 0)
+            return CommaUse.Scales;
+        var inInteger = point < 0 || at < point;
+        if (inInteger && (point < 0 || digitAfter < point) && (exponent < 0 || digitAfter < exponent))
+            return CommaUse.Groups;
+        return inInteger && exponent < 0 ? CommaUse.Scales : CommaUse.None;
+    }
+
     private static bool TranslateNumber(string section, out string translated, [NotNullWhen(false)] out string? reason)
     {
         var output = new StringBuilder();
         string? refused = null;
         var points = 0;
+        // Where the decimal point stands in the output: Excel divides by a thousand for a comma after the last digit,
+        // of the decimals too (`0.0,,`), and .NET only for one left of the point, so such a comma is moved there.
+        var point = -1;
         var ok = Walk(section, i =>
         {
             var c = section[i];
             if (c == '.')
+            {
                 points++;
+                point = output.Length;
+            }
             switch (c)
             {
-                case '0' or '#' or '.' or ',' or '%':
+                case ',':
+                    var use = UseOf(section, i);
+                    if (use == CommaUse.None)
+                    {
+                        refused = "holds a comma that neither groups digits nor follows the last of them";
+                        return false;
+                    }
+                    if (use == CommaUse.Scales && point >= 0)
+                        output.Insert(point, ',');
+                    else
+                        output.Append(c);
+                    return true;
+                case '0' or '#' or '.' or '%':
                     output.Append(c);
                     return true;
                 case 'E' or 'e':

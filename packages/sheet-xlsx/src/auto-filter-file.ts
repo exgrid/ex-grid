@@ -62,9 +62,7 @@ export function autoFilterToFile(filter: SheetAutoFilter, culture: Culture): Xls
 
 /** The rows a Sheet writes hidden: those it hides and those its AutoFilter leaves out, as Excel writes both. */
 export function hiddenInFile(hidden: HiddenPositions, filtered: HiddenPositions): HiddenPositions {
-    let rows = hidden;
-    for (const run of filtered.runs) rows = rows.hide(run.first, run.last);
-    return rows;
+    return HiddenPositions.of([...hidden.runs, ...filtered.runs]);
 }
 
 function criterionFromFile(column: XlsxFilterColumn, culture: Culture): AutoFilterCriterion {

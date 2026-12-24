@@ -442,6 +442,8 @@ export class HiddenPositions {
     show(first: number, last: number): HiddenPositions;
     shownIndexOf(position: number): number;
     // @internal
+    shownRowsOf(range: CellRange): CellRange[];
+    // @internal
     within(last: number): HiddenPositions;
 }
 
@@ -536,6 +538,32 @@ export type NumberFormatReading = {
     readonly format?: undefined;
     readonly reason: string;
 };
+
+// @public
+export class OutlineLevels {
+    at(position: number): OutlineRun | undefined;
+    // @internal
+    deleted(start: number, count: number): OutlineLevels;
+    equals(other: OutlineLevels): boolean;
+    // @internal
+    inserted(start: number, count: number): OutlineLevels;
+    get isEmpty(): boolean;
+    levelAt(position: number): number;
+    static readonly none: OutlineLevels;
+    static of(runs: readonly OutlineRun[], summaryBefore?: boolean): OutlineLevels;
+    readonly runs: readonly OutlineRun[];
+    readonly summaryBefore: boolean;
+    // @internal
+    within(last: number): OutlineLevels;
+}
+
+// @public
+export interface OutlineRun {
+    readonly collapsed: boolean;
+    readonly first: number;
+    readonly last: number;
+    readonly level: number;
+}
 
 // @public
 export interface PointSite {
@@ -656,6 +684,7 @@ export class Sheet {
     static readonly columnCount = 16384;
     // @internal
     columnHoldsRefusal(name: string, column: string): boolean;
+    get columnOutline(): OutlineLevels;
     // @internal
     columnWidthsNow(): Map<number, SheetColumnWidth>;
     complete(text: string, caret: number): FormulaCompletion | undefined;
@@ -779,7 +808,7 @@ export class Sheet {
     // Warning: (ae-forgotten-export) The symbol "FillPlan" needs to be exported by the entry point index.d.ts
     //
     // @internal
-    planFill(source: CellRange, target: CellRange, direction: FillDirection, copyOnly?: boolean): FillPlan;
+    planFill(source: CellRange, target: CellRange, direction: FillDirection, copyOnly?: boolean, leftOut?: HiddenPositions): FillPlan;
     // Warning: (ae-forgotten-export) The symbol "SortPlan" needs to be exported by the entry point index.d.ts
     //
     // @internal
@@ -818,6 +847,7 @@ export class Sheet {
     // @internal
     restructure(edit: StructuralEdit, formatInserted?: boolean): StructuralOutcome;
     static readonly rowCount = 1048576;
+    get rowOutline(): OutlineLevels;
     // @internal
     setAlignment(range: CellRange, alignment: HorizontalAlignment): SheetChange;
     // @internal
@@ -987,10 +1017,11 @@ export class SheetDocument {
     // @internal
     static cellJson(cell: SheetDocumentCell): string;
     readonly cells: readonly SheetDocumentCell[];
+    readonly columnOutline: OutlineLevels;
     readonly columns: readonly SheetDocumentAxisFormat[];
     readonly columnWidths: readonly SheetDocumentColumnWidth[];
     readonly culture: string;
-    static readonly currentVersion = 14;
+    static readonly currentVersion = 15;
     readonly filteredRows: HiddenPositions;
     static fromJson(text: string): SheetDocument;
     readonly frozenColumns: number;
@@ -1011,6 +1042,7 @@ export class SheetDocument {
     static readTables(array: JsonElement, version: number): SheetDocumentTable[];
     // @internal
     static resolveCulture(name: string): Culture;
+    readonly rowOutline: OutlineLevels;
     readonly rows: readonly SheetDocumentAxisFormat[];
     readonly tabColour: string | undefined;
     toJson(): string;
@@ -1073,6 +1105,7 @@ export class SheetDocumentError extends Error {
 // @public
 export interface SheetDocumentLayout {
     readonly autoFilter?: SheetAutoFilter | undefined;
+    readonly columnOutline?: OutlineLevels;
     readonly columns?: readonly SheetDocumentAxisFormat[];
     readonly columnWidths?: readonly SheetDocumentColumnWidth[];
     readonly filteredRows?: HiddenPositions;
@@ -1082,6 +1115,7 @@ export interface SheetDocumentLayout {
     readonly hiddenRows?: HiddenPositions;
     readonly isHidden?: boolean;
     readonly isProtected?: boolean;
+    readonly rowOutline?: OutlineLevels;
     readonly rows?: readonly SheetDocumentAxisFormat[];
     readonly tabColour?: string | undefined;
 }
@@ -1117,12 +1151,16 @@ export abstract class SheetEdit {
     static enterMany(typed: Iterable<TypedCell>): SheetEdit;
     static fill(source: CellRange, target: CellRange, direction: FillDirection): SheetEdit;
     static fillCopy(source: CellRange, target: CellRange, direction: FillDirection): SheetEdit;
+    // @internal
+    static fillCopyOver(source: CellRange, target: CellRange, direction: 'down' | 'right', leftOut: HiddenPositions): SheetEdit;
     static insertColumns(column: number, count?: number): SheetEdit;
     static insertRows(row: number, count?: number): SheetEdit;
     static insertSheet(name?: string, before?: boolean): SheetEdit;
     static moveSheet(index: number): SheetEdit;
     static paste(block: SheetBlock, at: CellAddress | CellRange | Iterable<CellRange>): SheetEdit;
     static pasteFields(fields: Iterable<TypedCell>, entries?: Iterable<EntryOfCell>): SheetEdit;
+    // @internal
+    static pasteOverRuns(block: SheetBlock, targets: Iterable<readonly CellRange[]>): SheetEdit;
     static pasteText(fields: readonly (readonly string[])[], origin: CellAddress): SheetEdit;
     // @internal
     get ranges(): readonly CellRange[];

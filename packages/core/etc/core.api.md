@@ -1461,6 +1461,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly rowHeadingWidth?: number;
     readonly rowHeight?: number;
     readonly rowKind?: (row: Row) => RowKind;
+    readonly rowNumber?: (row: number) => number;
     readonly rowOpen?: (row: Row) => boolean | undefined;
     readonly rows?: readonly Row[];
     readonly rowToggleColumn?: string;
@@ -1517,6 +1518,9 @@ export class GridPasteIntent {
     // @internal
     seal(): void;
     readonly signal: AbortSignal;
+    standsIn(range: SelectionRange): void;
+    // @internal
+    get stoodIn(): SelectionRange | undefined;
     valueFor(target: CellPosition): string;
     readonly values: readonly (readonly string[])[];
 }

@@ -1014,6 +1014,41 @@
           "message": "Sheet 'Sheet1': Row 7 names the cell format 9, which the styles do not hold."
         }
       }
+    },
+    {
+      "name": "ADR-0820 §2: a row at an outline level past the deepest is refused by name",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"2\" outlineLevel=\"8\"><c r=\"A2\"><v>1</v></c></row>"
+        }
+      },
+      "expect": {
+        "refused": {
+          "reason": "malformed",
+          "part": "xl/worksheets/sheet1.xml",
+          "sheet": "Sheet1",
+          "cell": null,
+          "message": "Sheet 'Sheet1': Row 2 is at the outline level 8, and a worksheet has the levels 0 to 7."
+        }
+      }
+    },
+    {
+      "name": "ADR-0820 §2: columns at an outline level past the deepest are refused by name",
+      "file": {
+        "book": {
+          "head": "<cols><col min=\"2\" max=\"3\" outlineLevel=\"9\"/></cols>",
+          "sheetData": ""
+        }
+      },
+      "expect": {
+        "refused": {
+          "reason": "malformed",
+          "part": "xl/worksheets/sheet1.xml",
+          "sheet": "Sheet1",
+          "cell": null,
+          "message": "Sheet 'Sheet1': The columns 2 to 3 are at the outline level 9, and a worksheet has the levels 0 to 7."
+        }
+      }
     }
   ]
 }

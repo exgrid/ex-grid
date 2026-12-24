@@ -17,7 +17,8 @@ import { defined, elementAt, unreachable } from './must';
 import { XlsxOpenError } from './open-error';
 import { OpenReport, type NotCarried, type NotCarriedKind, type UnsupportedFunctionCell, type XlsxOpenResult } from './open-report';
 import { partsOf } from './sheet-format-plan';
-import { elementNotCarried, frozenPanesOf, protectsSheet, tabColourOf } from './sheet-elements';
+import { outlineOfColumns, outlineOfRows } from './outline-file';
+import { elementNotCarried, frozenPanesOf, protectsSheet, summariesOf, tabColourOf } from './sheet-elements';
 import { readStoredFormula, stripPrefixes } from './stored-formula';
 import { StyleReading, type ReadFormat } from './style-reading';
 import { equalsIgnoreCase, foldCase, startsWithIgnoreCase } from './text-casing';
@@ -269,9 +270,11 @@ class Mapping {
             const frozen = frozenPanesOf(sheet.otherElements);
             const rows = splitHidden(hiddenLines.rows, autoFilter.filter);
             const tab = this.#tabColour(name, sheet.otherElements);
+            const summaries = summariesOf(sheet.otherElements);
             return SheetDocument.of(this.#culture, name, cells, {
                 columns: columns.runs, rows: rowRuns, columnWidths: widths(sheet.columns), isProtected: protectsSheet(sheet.otherElements),
                 frozenRows: frozen.rows, frozenColumns: frozen.columns, hiddenRows: rows.hidden, hiddenColumns: hiddenLines.columns,
+                rowOutline: outlineOfRows(sheet.rowOutlineRuns, summaries.above), columnOutline: outlineOfColumns(sheet.columns, summaries.left),
                 autoFilter: autoFilter.filter, filteredRows: rows.filtered, tabColour: tab, isHidden: hidden,
             });
         } finally {
@@ -668,7 +671,7 @@ function describe(kind: NotCarriedKind, sheet: string, detail: string | undefine
         case 'printSettings':
             return `'${sheet}' has print settings beyond Excel's defaults (margins, a header or footer, page breaks, a print area, a scale or the like), which are not carried.`;
         case 'view':
-            return `'${sheet}' has view settings (hidden gridlines, headings or zeros, Formulas shown, right to left, a zoom or a page layout), which are not carried.`;
+            return `'${sheet}' has view settings (hidden gridlines, headings, zeros or outline symbols, Formulas shown, right to left, a zoom or a page layout), which are not carried.`;
         case 'autoFilter':
             // The AutoFilter is carried (ADR-0733 §1); what is said is what of it, or of a sort, is not.
             if (detail === 'sortState') return `'${sheet}' keeps the state of a sort, which is not carried; its rows open in the order the file holds them.`;

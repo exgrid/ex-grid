@@ -151,11 +151,30 @@ public sealed class XlsxWriter : IAsyncDisposable
         IReadOnlyList<XlsxColumn>? columns = null, XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible) =>
         AddSheet(name, columns, visibility, frozen, hiddenRows ?? [], tabColor);
 
+    /// <summary>
+    /// Begins the next worksheet as <see cref="AddSheet(string, IReadOnlyList{XlsxRowRun}, XlsxFrozenPanes?, IReadOnlyList{XlsxColumn}?, XlsxSheetVisibility)"/>
+    /// does, its rows in the groups of an outline. A grouped row is written whether or not it holds a cell.
+    /// </summary>
+    /// <param name="name">The sheet's name, as the other overload takes it.</param>
+    /// <param name="outline">The groups of the sheet's rows, and on which side of a group its summary stands; the columns' groups are
+    /// <paramref name="columns"/>'s.</param>
+    /// <param name="tabColor">The colour of the sheet's tab, or null for none.</param>
+    /// <param name="hiddenRows">The rows the sheet hides, as runs in order that do not overlap, or null for none.</param>
+    /// <param name="frozen">The rows and columns the sheet's view freezes, or null for none.</param>
+    /// <param name="columns">The column widths, or null.</param>
+    /// <param name="visibility">Whether the sheet is shown.</param>
+    public XlsxSheetWriter AddSheet(string name, XlsxOutline outline, XlsxColor? tabColor = null, IReadOnlyList<XlsxRowRun>? hiddenRows = null,
+        XlsxFrozenPanes? frozen = null, IReadOnlyList<XlsxColumn>? columns = null, XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible)
+    {
+        ArgumentNullException.ThrowIfNull(outline);
+        return AddSheet(name, columns, visibility, frozen, hiddenRows ?? [], tabColor, outline);
+    }
+
     private XlsxSheetWriter AddSheet(string name, IReadOnlyList<XlsxColumn>? columns, XlsxSheetVisibility visibility, XlsxFrozenPanes? frozen)
         => AddSheet(name, columns, visibility, frozen, [], null);
 
     private XlsxSheetWriter AddSheet(string name, IReadOnlyList<XlsxColumn>? columns, XlsxSheetVisibility visibility, XlsxFrozenPanes? frozen,
-        IReadOnlyList<XlsxRowRun> hiddenRows, XlsxColor? tabColor)
+        IReadOnlyList<XlsxRowRun> hiddenRows, XlsxColor? tabColor, XlsxOutline? outline = null)
     {
         ObjectDisposedException.ThrowIf(completed, this);
         CheckName(name);
@@ -168,6 +187,19 @@ public sealed class XlsxWriter : IAsyncDisposable
             if (run.First <= hiddenLast)
                 throw new ArgumentException($"The hidden rows {run.First} to {run.Last} come before or overlap others, which end at {hiddenLast}.", nameof(hiddenRows));
             hiddenLast = run.Last;
+        }
+        // A copy, so that a list the caller changes afterwards cannot change what is written.
+        XlsxOutlineRun[] grouped = [.. outline?.Rows ?? []];
+        var groupedLast = -1;
+        foreach (var run in grouped)
+        {
+            ArgumentNullException.ThrowIfNull(run, nameof(outline));
+            if (run.First < 0 || run.Last < run.First || run.Last >= XlsxCellReference.MaxRows)
+                throw new ArgumentException($"The grouped rows {run.First} to {run.Last} lie outside the sheet's rows.", nameof(outline));
+            if (run.First <= groupedLast)
+                throw new ArgumentException($"The grouped rows {run.First} to {run.Last} come before or overlap others, which end at {groupedLast}.", nameof(outline));
+            CheckLevel(run.Level, $"The grouped rows {run.First} to {run.Last} are", nameof(outline));
+            groupedLast = run.Last;
         }
         if (frozen is not null)
         {
@@ -186,6 +218,7 @@ public sealed class XlsxWriter : IAsyncDisposable
                 throw new ArgumentException($"The column range {c.First} to {c.Last} overlaps another, which ends at {last}.", nameof(columns));
             if (c.StyleIndex < 0 || c.StyleIndex >= styles.CellFormats.Count)
                 throw new ArgumentException($"The column range {c.First} to {c.Last} names the cell format {c.StyleIndex}, which the styles do not hold.", nameof(columns));
+            CheckLevel(c.OutlineLevel, $"The column range {c.First} to {c.Last} is", nameof(columns));
             last = c.Last;
         }
         current?.End();
@@ -193,8 +226,14 @@ public sealed class XlsxWriter : IAsyncDisposable
         sheets.Add((name, visibility));
         var entry = zip.CreateEntry($"xl/worksheets/sheet{index + 1}.xml", CompressionLevel.Optimal);
         current = new XlsxSheetWriter(this, index, name, XmlWriter.Create(new CountedPart(this, entry.Open(), entry.FullName, name), Settings), columns,
-            index == options.ActiveSheet, frozen, [.. hiddenRows], tabColor);
+            index == options.ActiveSheet, frozen, [.. hiddenRows], tabColor, new XlsxOutline(grouped, outline is { SummaryAbove: true }, outline is { SummaryLeft: true }));
         return current;
+    }
+
+    private static void CheckLevel(int level, string what, string parameter)
+    {
+        if (level is < 0 or > XlsxCellReference.MaxOutlineLevel)
+            throw new ArgumentException($"{what} at the outline level {level}; a sheet has the levels 0 to {XlsxCellReference.MaxOutlineLevel}.", parameter);
     }
 
     /// <summary>
@@ -702,12 +741,17 @@ public sealed class XlsxSheetWriter
     private readonly bool zeroHeight;
     /// <summary>The first run that does not end before the row being begun: rows are begun in order, so it only moves on.</summary>
     private int runAt;
+    /// <summary>The rows grouped, or that mark a group collapsed, as runs in order.</summary>
+    private readonly IReadOnlyList<XlsxOutlineRun> grouped;
+    /// <summary>The first of them that does not end before the row being begun.</summary>
+    private int groupedAt;
 
     internal XlsxSheetWriter(XlsxWriter owner, int index, string name, XmlWriter xml, IReadOnlyList<XlsxColumn>? columns, bool active,
-        XlsxFrozenPanes? frozen, XlsxRowRun[] hidden, XlsxColor? tabColor)
+        XlsxFrozenPanes? frozen, XlsxRowRun[] hidden, XlsxColor? tabColor, XlsxOutline outline)
     {
         this.owner = owner;
         this.hidden = hidden;
+        grouped = outline.Rows;
         var hiddenCount = hidden.Sum(run => (long)run.Last - run.First + 1);
         zeroHeight = hiddenCount > XlsxCellReference.MaxRows - hiddenCount;
         this.xml = xml;
@@ -716,11 +760,21 @@ public sealed class XlsxSheetWriter
         xml.WriteStartDocument(standalone: true);
         xml.WriteStartElement("worksheet", Names.Main);
         xml.WriteAttributeString("xmlns", "r", null, Names.Relationships);
-        if (tabColor is { } color)
+        if (tabColor is not null || outline.SummaryAbove || outline.SummaryLeft)
         {
             // The sheet's properties come first of its elements (ECMA-376 Part 1, §18.3.1.82).
             xml.WriteStartElement("sheetPr");
-            StylesWriter.WriteColor(xml, "tabColor", color);
+            if (tabColor is { } color)
+                StylesWriter.WriteColor(xml, "tabColor", color);
+            if (outline.SummaryAbove || outline.SummaryLeft)
+            {
+                xml.WriteStartElement("outlinePr");
+                if (outline.SummaryAbove)
+                    xml.WriteAttributeString("summaryBelow", "0");
+                if (outline.SummaryLeft)
+                    xml.WriteAttributeString("summaryRight", "0");
+                xml.WriteEndElement();
+            }
             xml.WriteEndElement();
         }
         xml.WriteStartElement("sheetViews");
@@ -752,6 +806,11 @@ public sealed class XlsxSheetWriter
         xml.WriteAttributeString("defaultRowHeight", "15");
         if (zeroHeight)
             xml.WriteAttributeString("zeroHeight", "1");
+        // The deepest levels, which size the margins Excel draws the outline in.
+        if (grouped.Select(run => run.Level).DefaultIfEmpty().Max() is > 0 and var deepestRow)
+            xml.WriteAttributeString("outlineLevelRow", deepestRow.ToString(CultureInfo.InvariantCulture));
+        if ((columns ?? []).Select(c => c.OutlineLevel).DefaultIfEmpty().Max() is > 0 and var deepestColumn)
+            xml.WriteAttributeString("outlineLevelCol", deepestColumn.ToString(CultureInfo.InvariantCulture));
         xml.WriteEndElement();
         if (columns is { Count: > 0 })
         {
@@ -773,6 +832,10 @@ public sealed class XlsxSheetWriter
                     xml.WriteAttributeString("style", c.StyleIndex.ToString(CultureInfo.InvariantCulture));
                 if (c.Hidden)
                     xml.WriteAttributeString("hidden", "1");
+                if (c.OutlineLevel > 0)
+                    xml.WriteAttributeString("outlineLevel", c.OutlineLevel.ToString(CultureInfo.InvariantCulture));
+                if (c.Collapsed)
+                    xml.WriteAttributeString("collapsed", "1");
                 xml.WriteEndElement();
             }
             xml.WriteEndElement();
@@ -968,8 +1031,7 @@ public sealed class XlsxSheetWriter
         xml.WriteAttributeString("r", (row.Row + 1).ToString(CultureInfo.InvariantCulture));
         xml.WriteAttributeString("s", row.StyleIndex.ToString(CultureInfo.InvariantCulture));
         xml.WriteAttributeString("customFormat", "1");
-        if (IsHidden(row.Row))
-            xml.WriteAttributeString("hidden", "1");
+        RowState(row.Row);
         rowOpen = true;
         this.row = row.Row;
         column = -1;
@@ -1014,8 +1076,7 @@ public sealed class XlsxSheetWriter
             FillTo(cell.Row);
             xml.WriteStartElement("row");
             xml.WriteAttributeString("r", (cell.Row + 1).ToString(CultureInfo.InvariantCulture));
-            if (IsHidden(cell.Row))
-                xml.WriteAttributeString("hidden", "1");
+            RowState(cell.Row);
             rowOpen = true;
             row = cell.Row;
         }
@@ -1151,51 +1212,62 @@ public sealed class XlsxSheetWriter
         return runAt < hidden.Length ? hidden[runAt] : null;
     }
 
-    private bool IsHidden(int row) => RunFrom(row) is { } run && run.First <= row;
+    /// <summary>The first grouped run that does not end before <paramref name="row"/>, as <see cref="RunFrom"/> finds a hidden one.</summary>
+    private XlsxOutlineRun? OutlineFrom(int row)
+    {
+        while (groupedAt < grouped.Count && grouped[groupedAt].Last < row)
+            groupedAt++;
+        return groupedAt < grouped.Count ? grouped[groupedAt] : null;
+    }
+
+    /// <summary>Writes on the row element open what of <paramref name="row"/> is the sheet's and no cell's: whether it is hidden, and how it is grouped.</summary>
+    private void RowState(int row)
+    {
+        if (RunFrom(row) is { } run && run.First <= row)
+            xml.WriteAttributeString("hidden", "1");
+        if (OutlineFrom(row) is not { } outline || outline.First > row)
+            return;
+        if (outline.Level > 0)
+            xml.WriteAttributeString("outlineLevel", outline.Level.ToString(CultureInfo.InvariantCulture));
+        if (outline.Collapsed)
+            xml.WriteAttributeString("collapsed", "1");
+    }
 
     /// <summary>
     /// Ends the row open, and writes the rows after the last one begun and before <paramref name="end"/> that hold no cell
-    /// but must be listed: the hidden ones, marked so, or, where the sheet hides rows by default, the shown ones.
+    /// but must be listed: the hidden ones, marked so, or, where the sheet hides rows by default, the shown ones; and those grouped.
     /// </summary>
     private void FillTo(int end)
     {
         if (rowOpen)
             xml.WriteEndElement();
         rowOpen = false;
-        if (hidden.Length == 0)
-            return;
         var next = row + 1;
         while (next < end)
         {
+            // The rows from here to where a run begins or ends are all listed, or none of them is.
             var run = RunFrom(next);
-            if (zeroHeight)
+            var outline = OutlineFrom(next);
+            var inHidden = run is not null && run.First <= next;
+            var inGrouped = outline is not null && outline.First <= next;
+            var until = Math.Min(end, Math.Min(
+                run is null ? XlsxCellReference.MaxRows : inHidden ? run.Last + 1 : run.First,
+                outline is null ? XlsxCellReference.MaxRows : inGrouped ? outline.Last + 1 : outline.First));
+            if (inHidden != zeroHeight || inGrouped)
             {
-                var shownEnd = Math.Min(end, run is null ? XlsxCellReference.MaxRows : run.First);
-                for (; next < shownEnd; next++)
-                    ListRow(next, hidden: false);
-                if (run is null)
-                    return;
-                next = Math.Max(next, run.Last + 1);
+                for (; next < until; next++)
+                    ListRow(next);
             }
-            else
-            {
-                if (run is null)
-                    return;
-                var last = Math.Min(end - 1, run.Last);
-                for (var r = Math.Max(next, run.First); r <= last; r++)
-                    ListRow(r, hidden: true);
-                next = run.Last + 1;
-            }
+            next = until;
         }
     }
 
-    /// <summary>Writes <paramref name="row"/> with no cell: hidden, or listed as shown where the sheet hides rows by default.</summary>
-    private void ListRow(int row, bool hidden)
+    /// <summary>Writes <paramref name="row"/> with no cell, for what is the sheet's of it.</summary>
+    private void ListRow(int row)
     {
         xml.WriteStartElement("row");
         xml.WriteAttributeString("r", (row + 1).ToString(CultureInfo.InvariantCulture));
-        if (hidden)
-            xml.WriteAttributeString("hidden", "1");
+        RowState(row);
         xml.WriteEndElement();
     }
 

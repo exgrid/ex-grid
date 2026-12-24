@@ -1056,7 +1056,15 @@ rest, its headings keeping the Sheet's numbers and letters; a hidden cell keeps 
 copy and paste cross it, and SUBTOTAL 101 to 111 pass over a hidden row
 ([ADR-0731](./docs/adr/0731-a-sheets-hidden-rows-and-columns-are-document-data-and-the-grid-is-shown-the-rest.md)).
 A row AutoFilter leaves out is filtered, not hidden.
-_Avoid_: collapsed, folded (a row group's outline, which ExSheet does not have), zero-height
+_Avoid_: collapsed, folded (a group's, which a file marks beside its **Outline Level**), zero-height
+
+**Outline Level**:
+How many of Excel's groups (its Data tab's Group) hold a row or a column of a **Sheet**, 1 to 7. The levels, the marks
+that a group is collapsed and the side a group's summary stands on are **state of the Sheet**, recorded in its Sheet
+Document and its `.xlsx`, and move with their rows and columns. ExSheet carries them and draws no outline: a collapsed
+group's rows are **Hidden Rows** like any other
+([ADR-0820](./docs/adr/0820-an-xlsx-files-groups-of-rows-and-columns-are-carried-and-exsheet-draws-no-outline.md)).
+_Avoid_: row group (a plain grid's grouped rows, which its Consumer makes), nesting depth
 
 **Sort Level**:
 One key of a **Sheet**'s sort, as a line of Excel's Sort dialog: a column of the range and an order, A to Z

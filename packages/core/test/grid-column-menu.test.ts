@@ -77,7 +77,7 @@ describe('opening the column menu', () => {
         expect(menu(root)).toBeNull();
     });
 
-    it('ADR-0039: Alt+↓ opens the Focus\'s column menu and never toggles it shut; with no Focus, or the menu hidden, nothing opens', async () => {
+    it('ADR-0039: Alt+↓ opens the Focus\'s column menu and never toggles it shut; with no Focus, or the menu hidden, nothing opens and the browser is left nothing to do', async () => {
         const { root, view } = mount<Trade>(base);
         await painted();
         key(root, 'ArrowDown', { altKey: true });
@@ -95,7 +95,8 @@ describe('opening the column menu', () => {
         expect([menu(root), active()]).toEqual([null, root.querySelector('.ex-table')]);
         view.update({ ...base, hideColumnMenu: true });
         await painted();
-        key(root, 'ArrowDown', { altKey: true });
+        // Taken there too: left to the browser, Alt+↓ scrolls a page of rows by, the Focus's among them (KB-28).
+        expect(key(root, 'ArrowDown', { altKey: true }).defaultPrevented).toBe(true);
         expect([root.querySelectorAll('.ex-menu-button').length, menu(root)]).toEqual([0, null]);
     });
 });

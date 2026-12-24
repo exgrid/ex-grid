@@ -125,7 +125,7 @@ public enum NotCarriedKind
     /// <summary>Slicers and timelines.</summary>
     Slicers,
 
-    /// <summary>View settings that change how the Sheet looks: hidden gridlines, headings or zeros, Formulas shown, right to left, a zoom, a page layout.</summary>
+    /// <summary>View settings that change how the Sheet looks: hidden gridlines, headings, zeros or outline symbols, Formulas shown, right to left, a zoom, a page layout.</summary>
     View,
 
     /// <summary>Anything else a worksheet holds; <see cref="NotCarried.Detail"/> names its element, as <c>customSheetViews</c>.</summary>

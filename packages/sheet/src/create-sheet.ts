@@ -1369,27 +1369,26 @@ class SheetView {
         if (this.#gridElement.contains(standing.panel.element)) this.#grid?.closePopover();
     }
 
+    // Whether the Selection is one range that holds the grid's `range`.
+    #selectionHolds(range: SelectionRange): boolean {
+        const selection = this.#grid?.readView().selection;
+        if (selection?.ranges.length !== 1) return false;
+        const [only] = selection.ranges;
+        return only !== undefined && only.topRow <= range.topRow && only.leftColumn <= range.leftColumn
+            && range.topRow + range.rowCount <= only.topRow + only.rowCount
+            && range.leftColumn + range.columnCount <= only.leftColumn + only.columnCount;
+    }
+
     // Whether `range` spans a row its Sheet's AutoFilter leaves out.
     #spansFiltered(range: CellRange): boolean {
         return this.#source.sheet.filteredRows.hasAny(range.first.row, range.last.row);
     }
 
-    // The runs of `range`'s rows the AutoFilter does not leave out (ADR-0733 section 5): what Delete clears and Ctrl+Enter
-    // writes.
-    #shownRunsOf(range: CellRange): CellRange[] {
-        const filtered = this.#source.sheet.filteredRows;
-        if (!filtered.hasAny(range.first.row, range.last.row)) return [range];
-        const runs: CellRange[] = [];
-        let start: number | undefined;
-        for (let row = range.first.row; row <= range.last.row + 1; row++) {
-            const shown = row <= range.last.row && !filtered.has(row);
-            if (shown && start === undefined) start = row;
-            if (!shown && start !== undefined) {
-                runs.push(new CellRange(new CellAddress(start, range.first.column), new CellAddress(row - 1, range.last.column)));
-                start = undefined;
-            }
-        }
-        return runs;
+    // The runs of `range`'s rows a write over it reaches: the rows shown where it spans rows the AutoFilter leaves out, and
+    // otherwise the whole of it, the rows hidden by hand included (ADR-0733 section 5, ADR-0731 section 4).
+    #writtenRunsOf(range: CellRange): readonly CellRange[] {
+        if (!this.#spansFiltered(range)) return [range];
+        return this.#source.places.hiddenRows.shownRowsOf(range);
     }
 
     // The user's Hide or Unhide over the Sheet's `ranges`, from the Context Menu or a key (ADR-0731 section 5): refused
@@ -1965,6 +1964,8 @@ class SheetView {
             // The Sheet's row numbers, which skip where rows are hidden, and the edges hidden rows lie beside (ADR-0731).
             ...(this.#options.showRowHeadings === false ? {} : this.#source.places.hiddenRows.isEmpty
                 ? { rowHeadings: rowLabel } : { rowHeadings: this.#source.places.rowLabel, rowHeadingGaps: this.#source.places.rowGap }),
+            // And the grid's words name a row by that number too, whether or not the headings are shown.
+            ...(this.#source.places.hiddenRows.isEmpty ? {} : { rowNumber: this.#source.places.rowNumber }),
             hideHeader: this.#options.showColumnHeadings === false,
             showFormulaBar: this.#options.showFormulaBar !== false,
             nameBoxLabel: this.#nameBoxLabel,
@@ -2117,15 +2118,29 @@ class SheetView {
         // Ctrl+D and Ctrl+R (ADR-0035): the range the grid read, its Entries copied with relative References
         // shifted, never a series (ADR-0050 item 5).
         if (intent.fillSource !== undefined) {
-            const target = this.#rangeOf(firstTarget(intent));
-            // Ctrl+D over rows the AutoFilter leaves out would write them too (ADR-0733 section 5).
-            if (this.#spansFiltered(target)) {
+            const { fillSource } = intent;
+            const direction: FillDirection = firstTarget(intent).topRow > fillSource.topRow + fillSource.rowCount - 1 ? 'down' : 'right';
+            const target = this.#source.places.filled(fillSource, firstTarget(intent), direction);
+            // A Selection one row tall fills from the row shown above it: with rows hidden between, they are not selected
+            // and are not written, and the row above the Selection is one nobody can see (ADR-0731 section 4).
+            if (!target.equals(this.#rangeOf(firstTarget(intent))) && !this.#selectionHolds(fillSource)) {
+                intent.refuse();
+                this.#tell(this.#words.fillFromHidden);
+                return;
+            }
+            const source = this.#rangeOf(fillSource);
+            if (!this.#spansFiltered(target)) {
+                this.#performChecked(intent, SheetEdit.fillCopy(source, target, direction));
+                return;
+            }
+            // Over rows the AutoFilter leaves out, the rows shown are written and no other, as a paste writes them (ADR-0733
+            // section 5). Whole columns filled to the right take their format with them, which reaches every row: refused.
+            if (source.isWholeColumns) {
                 intent.refuse();
                 this.#tell(this.#words.filterFillRefused);
                 return;
             }
-            const direction: FillDirection = firstTarget(intent).topRow > intent.fillSource.topRow + intent.fillSource.rowCount - 1 ? 'down' : 'right';
-            this.#performChecked(intent, SheetEdit.fillCopy(this.#rangeOf(intent.fillSource), target, direction));
+            this.#performChecked(intent, SheetEdit.fillCopyOver(source, target, direction, this.#source.places.hiddenRows));
             return;
         }
         // Ctrl+Enter (ADR-0050 item 5): text typed into every cell of the Selection, read as entered in the cell
@@ -2133,22 +2148,30 @@ class SheetView {
         if (intent.enteredAt !== undefined) {
             const at = intent.enteredAt;
             // Into the shown cells only, as Excel's Ctrl+Enter writes a filtered range (ADR-0733 section 5).
-            this.#performRefusing(intent, () => SheetEdit.enterInto(intent.plan.targets.map(this.#rangeOf).flatMap(range => this.#shownRunsOf(range)),
+            this.#performRefusing(intent, () => SheetEdit.enterInto(intent.plan.targets.map(this.#rangeOf).flatMap(range => this.#writtenRunsOf(range)),
                 this.#source.places.address(at), intent.valueFor(at)));
             return;
         }
-        // A block pasted over rows the AutoFilter leaves out would write them too, which looks like a paste into the rows
-        // shown: refused, and the notice says why (ADR-0733 section 5).
-        if (intent.plan.targets.some(range => this.#spansFiltered(this.#pasteRangeOf(range)))) {
+        const targets = this.#pasteTargets(intent);
+        // Over rows the AutoFilter leaves out, the block's rows are laid onto the rows shown, one after another, and nothing
+        // is written where nobody can see it (ADR-0733 section 5).
+        const written = targets.map(range => this.#writtenRunsOf(range));
+        // The grid judged the shape by the rows and columns it shows; over hidden ones the Sheet's range is larger, and a
+        // block that does not repeat over it whole would leave a cell of the Selection unwritten: refused in the words of
+        // any other shape that does not fit (ADR-0014, ADR-0731 section 4).
+        const { rows, columns } = intent.plan.source;
+        if (written.some(runs => runs.reduce((count, run) => count + run.rowCount, 0) % rows !== 0)
+            || targets.some(range => range.columnCount % columns !== 0)) {
             intent.refuse();
-            this.#tell(this.#words.filterPasteRefused);
+            this.#tell(this.#words.pasteRefused('shapeMismatch', this.#workbook.size.lastCell));
             return;
         }
         // This Sheet's own copy pasted back (ADR-0048): its Entries, formats and alignment, relative References
         // shifted by the distance pasted, over each target range the grid approved, as one step on the undo stack.
         const own = this.#ownCopy;
         if (own?.isPastedAs(intent.values, intent.origins) === true) {
-            this.#performRefusing(intent, () => SheetEdit.paste(own.block, intent.plan.targets.map(this.#pasteRangeOf)), intent.plan.targets.map(this.#pasteRangeOf));
+            this.#performRefusing(intent, () => SheetEdit.pasteOverRuns(own.block, written), targets);
+            this.#standPasted(intent, targets);
             return;
         }
         // A Sheet's copy holding a refused cell, marked in its table: refused whole, rather than turn the refusal into
@@ -2161,13 +2184,16 @@ class SheetView {
         }
         const typed: [CellAddress, string][] = [];
         const exact: [CellAddress, Entry | undefined][] = [];
-        for (const range of intent.plan.targets) {
-            for (let row = range.topRow; row < range.topRow + range.rowCount; row++) {
-                for (let column = range.leftColumn; column < range.leftColumn + range.columnCount; column++) {
-                    const at = { row, column };
-                    const field = intent.valueFor(at);
-                    const origin = intent.originFor(at);
-                    const address = this.#pasteAddressOf(range, at);
+        for (const runs of written) {
+            // The block tiles over the rows written from the first of them, and over the Sheet's columns, hidden ones counted.
+            let laid = 0;
+            for (const [row, first, last] of rowsOf(runs)) {
+                const fieldRow = laid++ % rows;
+                for (let column = first; column <= last; column++) {
+                    const from = { row: fieldRow, column: (column - first) % columns };
+                    const field = elementAt(elementAt(intent.values, from.row), from.column);
+                    const origin = elementAt(elementAt(intent.origins, from.row), from.column);
+                    const address = new CellAddress(row, column);
                     const number = exactNumberFor(field, origin);
                     if (number !== undefined) {
                         exact.push([address, Entry.fromValue(Value.fromNumber(number))]);
@@ -2190,22 +2216,40 @@ class SheetView {
         }
         // The typed fields and the exact numbers are one engine edit: one step on the undo stack (ADR-0048). Its
         // undo selects the ranges pasted over (ADR-0331 §3).
-        this.#performRefusing(intent, () => SheetEdit.pasteFields(typed, exact), intent.plan.targets.map(this.#pasteRangeOf));
+        this.#performRefusing(intent, () => SheetEdit.pasteFields(typed, exact), targets);
+        this.#standPasted(intent, targets);
     };
 
-    // A paste's target on the Sheet (ADR-0731 section 4): the cells from the Sheet cell of the target's top-left, as many
-    // rows and columns as the grid's target holds, so a block is written over rows and columns hidden inside it, as
-    // Excel's paste writes over rows hidden by hand.
-    readonly #pasteRangeOf = (range: SelectionRange): CellRange => {
-        const first = this.#source.places.address({ row: range.topRow, column: range.leftColumn });
-        return new CellRange(first, new CellAddress(first.row + range.rowCount - 1, first.column + range.columnCount - 1));
-    };
+    // The Sheet's ranges a paste is over (ADR-0731 section 4), the hidden rows and columns inside them included, as Excel's
+    // paste writes over rows hidden by hand. Over the Selection, each range between its corners, as every other write over
+    // it. A block pasted onto one cell runs as many of the Sheet's rows and columns from that cell as it holds, and where
+    // that would span rows the AutoFilter leaves out, as many of the rows shown (ADR-0733 section 5).
+    #pasteTargets(intent: GridPasteIntent): readonly CellRange[] {
+        const { targets, source } = intent.plan;
+        const [only] = targets;
+        if (targets.length !== 1 || only === undefined || !this.#pastesOntoOneCell(only)) return targets.map(this.#rangeOf);
+        const first = this.#source.places.address({ row: only.topRow, column: only.leftColumn });
+        const lastColumn = first.column + source.columns - 1;
+        const range = new CellRange(first, new CellAddress(first.row + source.rows - 1, lastColumn));
+        if (!this.#spansFiltered(range)) return [range];
+        return [new CellRange(first, new CellAddress(this.#source.places.sheetRow(only.topRow + source.rows - 1), lastColumn))];
+    }
 
-    // The Sheet cell a field pasted at the grid's `at` inside `range` is written to: as far from the target's first Sheet
-    // cell as `at` is from the grid's, as `#pasteRangeOf` lays the target.
-    #pasteAddressOf(range: SelectionRange, at: CellPosition): CellAddress {
-        const first = this.#source.places.address({ row: range.topRow, column: range.leftColumn });
-        return new CellAddress(first.row + at.row - range.topRow, first.column + at.column - range.leftColumn);
+    // Whether the grid's `target` is a block run from one selected cell, not the Selection it was pasted over.
+    #pastesOntoOneCell(target: SelectionRange): boolean {
+        const selection = this.#grid?.readView().selection;
+        if (selection?.ranges.length !== 1) return false;
+        const [only] = selection.ranges;
+        return only?.rowCount === 1 && only.columnCount === 1 && only.topRow === target.topRow && only.leftColumn === target.leftColumn;
+    }
+
+    // Where a block just pasted stands in the grid, told where hidden rows or columns inside it make that fewer cells than
+    // it holds, so the Selection covers what was pasted and nothing after it (ADR-0050 item 3, ADR-0731 section 3).
+    #standPasted(intent: GridPasteIntent, targets: readonly CellRange[]): void {
+        const [only] = targets;
+        if (intent.refused || targets.length !== 1 || only === undefined || intent.plan.collapsesSelection) return;
+        const shown = this.#source.places.selection(only);
+        if (shown !== undefined) intent.standsIn(shown);
     }
 
     // A Fill Intent (ADR-0050, item 5), filled as Excel fills by the engine: copies with relative References shifted,
@@ -2218,12 +2262,13 @@ class SheetView {
             return;
         }
         // A fill over rows the AutoFilter leaves out would write them too (ADR-0733 section 5, note of 2026-12-22).
-        if (this.#spansFiltered(this.#rangeOf(intent.target))) {
+        const target = this.#source.places.filled(intent.source, intent.target, intent.direction);
+        if (this.#spansFiltered(target)) {
             intent.refuse();
             this.#tell(this.#words.filterFillRefused);
             return;
         }
-        this.#performChecked(intent, SheetEdit.fill(this.#rangeOf(intent.source), this.#rangeOf(intent.target), intent.direction));
+        this.#performChecked(intent, SheetEdit.fill(this.#rangeOf(intent.source), target, intent.direction));
     };
 
     readonly #onClear = (intent: GridClearIntent): void => {
@@ -2234,7 +2279,7 @@ class SheetView {
         // formats stay, as Excel's Delete leaves them. A Delete that would clear nothing is no step.
         const sheet = this.#source.sheet;
         // Delete clears the shown cells only, as Excel's does over a filtered range (ADR-0733 section 5).
-        const ranges = intent.targets.map(this.#rangeOf).flatMap(range => this.#shownRunsOf(range));
+        const ranges = intent.targets.map(this.#rangeOf).flatMap(range => this.#writtenRunsOf(range));
         const edit = SheetEdit.clear(ranges);
         const refusal = this.#workbook.check(sheet.name, edit);
         if (refusal !== undefined) {
@@ -2358,12 +2403,12 @@ class SheetView {
     readonly #dataEdge = (from: CellPosition, direction: GridDirection): CellPosition => {
         const sheet = this.#source.sheet;
         this.#edges ??= SheetEdges.of(sheet);
-        // Read over the Sheet, then shown where the grid shows it: an edge on a hidden row or column is taken back to
-        // the nearest shown one before it in the direction moved, as the arrows move over shown cells (ADR-0731
-        // section 4; Ctrl+arrow beside a hidden run is asked of Excel).
+        // Read over the cells the grid shows, as the arrows move (ADR-0731 section 4; what Excel does beside a hidden run is
+        // asked of Excel).
         const places = this.#source.places;
-        const at = this.#edges.find(places.address(from), direction, this.#workbook.size);
-        return shownEdgeOf(places, at, from, direction);
+        const at = places.position(this.#edges.find(places.address(from), direction, this.#workbook.size, places.hiddenRows, places.hiddenColumns));
+        if (at === undefined) throw new Error('Internal: Ctrl+arrow stopped on a cell the Sheet does not show.');
+        return at;
     };
 
     // Places the Selection on `range`, its Focus on its first shown cell, against the rows shown now (ADR-0050, item 4);
@@ -4644,20 +4689,6 @@ function countOf(given: unknown, name: 'rows' | 'columns', excel: number): numbe
     return given;
 }
 
-// The grid's cell nearest `at` that it shows, coming back toward `from` along `direction`: `at` itself where shown, else
-// the shown row or column next to it on `from`'s side, never past `from`.
-function shownEdgeOf(places: SheetPlaces, at: CellAddress, from: CellPosition, direction: GridDirection): CellPosition {
-    const shown = places.position(at);
-    if (shown !== undefined) return shown;
-    // The index of the first shown position after a hidden one is its shown index; the one before it is one less.
-    switch (direction) {
-        case 'down': return { row: Math.max(from.row, places.hiddenRows.shownIndexOf(at.row) - 1), column: from.column };
-        case 'up': return { row: Math.min(from.row, places.hiddenRows.shownIndexOf(at.row)), column: from.column };
-        case 'right': return { row: from.row, column: Math.max(from.column, places.hiddenColumns.shownIndexOf(at.column) - 1) };
-        case 'left': return { row: from.row, column: Math.min(from.column, places.hiddenColumns.shownIndexOf(at.column)) };
-        default: return unreachable(direction);
-    }
-}
 // The size of a range a drag selects, in the Name Box, as Excel's shows it while the button is down (ADR-0052).
 const nameBoxSizeLabel = (range: SelectionRange): string =>
     `${String(range.rowCount)}R x ${String(range.columnCount)}C`;
@@ -4679,6 +4710,13 @@ function firstRefusedIn(intent: GridPasteIntent): CellAddress | undefined {
         }
     }
     return undefined;
+}
+
+/** Each row of `runs`, in order, with the first and last column its run writes. */
+function* rowsOf(runs: readonly CellRange[]): Generator<readonly [row: number, first: number, last: number]> {
+    for (const { first, last } of runs) {
+        for (let row = first.row; row <= last.row; row++) yield [row, first.column, last.column];
+    }
 }
 
 function firstTarget(intent: GridPasteIntent): SelectionRange {

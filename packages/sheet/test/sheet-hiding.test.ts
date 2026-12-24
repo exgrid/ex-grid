@@ -87,6 +87,28 @@ function press(element: HTMLElement, row: number, column: number, init: MouseEve
     }
 }
 
+/** What the cells at `addresses` hold, as words. */
+const held = (sheet: SheetHandle, ...addresses: string[]): (string | undefined)[] => addresses.map(address => sheet.workbook.shown.getValue(CellAddress.parse(address))?.toString());
+
+/** Drags the Fill Handle from where it is painted onto the grid's `row`, in its column. */
+async function dragHandle(element: HTMLElement, row: number): Promise<void> {
+    const viewport = element.querySelector<HTMLElement>('.ex-viewport');
+    if (viewport === null) throw new Error('The grid has no viewport.');
+    const handle = await vi.waitFor(() => {
+        const found = element.querySelector<HTMLElement>('.ex-selection .ex-fill-handle');
+        if (found === null) throw new Error('No Fill Handle is painted.');
+        return found;
+    });
+    const centre = (side: 'left' | 'top'): number => Number.parseFloat(handle.style[side]) + (Number.parseFloat(handle.style.width) / 2);
+    const x = centre('left');
+    for (const [type, left, top] of [['mousedown', x, centre('top')], ['mousemove', x - 20, (row * 28) + 5], ['mouseup', x - 20, (row * 28) + 5]] as const) {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === 'mouseup' ? 0 : 1 });
+        Object.defineProperty(event, 'offsetX', { value: left });
+        Object.defineProperty(event, 'offsetY', { value: top });
+        viewport.dispatchEvent(event);
+    }
+}
+
 function key(name: string, init: KeyboardEventInit = {}): void {
     const target = document.activeElement;
     if (target === null) throw new Error('Nothing holds the keyboard.');
@@ -230,6 +252,299 @@ describe('Hide and Unhide (ADR-0731 section 5)', () => {
         expect(noticeOf(locked.element)).toBe('Nothing was changed: Sheet1 is protected, so its formats, its column widths and its rows and columns stay as they are.');
         expect(() => locked.sheet.hideRows(0, 1)).toThrow(SheetRefusedError);
         expect(locked.sheet.workbook.shown.hiddenRows.isEmpty).toBe(true);
+    });
+});
+
+describe('a fill over hidden rows and columns (ADR-0731 section 4)', () => {
+    it('SH-91: Ctrl+D writes the hidden rows between the row it copies and the next one shown, as one step', async () => {
+        const { element, sheet, selected } = await sheetOf({ document: workbookOf(workbook => { workbook.hideRows('Sheet1', 2, 2); }) });
+        const before = held(sheet, 'A2', 'A3', 'A4', 'A5', 'A6');
+        // The grid's rows 1 and 2 are the Sheet's rows 2 and 5.
+        press(element, 1, 0);
+        press(element, 2, 0, { shiftKey: true });
+        await vi.waitFor(() => { expect(selected()).toBe('1,0 2x1'); });
+        key('d', { ctrlKey: true });
+        await vi.waitFor(() => { expect(held(sheet, 'A2', 'A3', 'A4', 'A5', 'A6')).toEqual([before[0], before[0], before[0], before[0], before[4]]); });
+        expect(sheet.undo()).toBe(true);
+        expect(held(sheet, 'A2', 'A3', 'A4', 'A5', 'A6')).toEqual(before);
+    });
+
+    it('SH-91: Ctrl+R writes the hidden columns between the column it copies and the next one shown', async () => {
+        const { element, sheet, selected } = await sheetOf({ document: workbookOf(workbook => { workbook.hideColumns('Sheet1', 1, 1); }) });
+        press(element, 1, 0);
+        press(element, 1, 1, { shiftKey: true });
+        await vi.waitFor(() => { expect(selected()).toBe('1,0 1x2'); });
+        key('r', { ctrlKey: true });
+        await vi.waitFor(() => { expect(held(sheet, 'A2', 'B2', 'C2', 'D2')).toEqual(['2', '2', '2', undefined]); });
+    });
+
+    it('SH-91: the Fill Handle dragged down and up over hidden rows writes them too, a series counted through them', async () => {
+        const { element, sheet, selected } = await sheetOf({ document: workbookOf(workbook => {
+            for (const row of [3, 4, 5, 6]) workbook.do('Sheet1', SheetEdit.clear([CellRange.parse(`A${String(row)}`)]));
+            workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse('A1'), '10'));
+            workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse('A2'), '20'));
+            workbook.hideRows('Sheet1', 2, 2);
+        }) });
+        // The grid shows the Sheet's rows 1, 2, 5, 6: from A1:A2, dragged two rows down, over the hidden 3 and 4.
+        press(element, 0, 0);
+        press(element, 1, 0, { shiftKey: true });
+        await vi.waitFor(() => { expect(selected()).toBe('0,0 2x1'); });
+        await dragHandle(element, 3);
+        await vi.waitFor(() => { expect(held(sheet, 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7')).toEqual(['10', '20', '30', '40', '50', '60', '7']); });
+        await vi.waitFor(() => { expect(selected()).toBe('0,0 4x1'); });
+        // And up from the Sheet's row 5, over the hidden rows, to its row 2: a lone number is copied.
+        press(element, 2, 2);
+        await vi.waitFor(() => { expect(selected()).toBe('2,2 1x1'); });
+        key('Escape');
+        press(element, 2, 0);
+        await vi.waitFor(() => { expect(selected()).toBe('2,0 1x1'); });
+        await dragHandle(element, 1);
+        await vi.waitFor(() => { expect(held(sheet, 'A1', 'A2', 'A3', 'A4', 'A5')).toEqual(['10', '50', '50', '50', '50']); });
+    });
+
+    it('SH-91: Ctrl+D on one row under hidden ones writes nothing it was not given, and the notice says why', async () => {
+        const { element, sheet, selected } = await sheetOf({ document: workbookOf(workbook => { workbook.hideRows('Sheet1', 2, 2); }) });
+        press(element, 2, 0);
+        await vi.waitFor(() => { expect(selected()).toBe('2,0 1x1'); });
+        key('d', { ctrlKey: true });
+        await vi.waitFor(() => { expect(noticeOf(element)).toBe('Nothing was filled: the row above the selection, or the column to its left, is hidden. Unhide it, or select the cells to fill from as well.'); });
+        expect(held(sheet, 'A2', 'A3', 'A4', 'A5')).toEqual(['2', '3', '4', '5']);
+        expect(sheet.canUndo).toBe(false);
+        // A row whose neighbour above is shown fills as it always has.
+        press(element, 3, 0);
+        await vi.waitFor(() => { expect(selected()).toBe('3,0 1x1'); });
+        key('d', { ctrlKey: true });
+        await vi.waitFor(() => { expect(held(sheet, 'A6')).toEqual(['5']); });
+    });
+});
+
+/** The copy the browser's command makes from the keyboard's element: what the grid wrote on it, by its type. */
+function copied(): ReadonlyMap<string, string> {
+    const target = document.activeElement;
+    if (target === null) throw new Error('Nothing holds the keyboard.');
+    const data = new Map<string, string>();
+    const event = new Event('copy', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: { setData: (type: string, value: string) => { data.set(type, value); } } });
+    target.dispatchEvent(event);
+    return data;
+}
+
+/** The paste the browser's command makes on the keyboard's element, carrying `flavours`. */
+function paste(flavours: ReadonlyMap<string, string>): void {
+    const target = document.activeElement;
+    if (target === null) throw new Error('Nothing holds the keyboard.');
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: { getData: (type: string) => flavours.get(type) ?? '' } }); // oxlint-disable-line ex-grid/no-stand-in-default -- a clipboard answers the empty string for a type it does not hold
+    target.dispatchEvent(event);
+}
+
+/** The Sheet with its rows 3 and 4 and its column B hidden, `each` typed in B2 and B3, and the grid's rows 1 and 2, the
+ * Sheet's rows 2 and 5, selected over `columns` of the grid's columns from A. */
+async function selectedAcrossHidden(columns: 1 | 2): Promise<Awaited<ReturnType<typeof sheetOf>>> {
+    const mount = await sheetOf({ document: workbookOf(workbook => {
+        workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse('B2'), 'b two'));
+        workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse('B3'), 'b three'));
+        workbook.hideRows('Sheet1', 2, 2);
+        workbook.hideColumns('Sheet1', 1, 1);
+    }) });
+    press(mount.element, 1, 0);
+    press(mount.element, 2, columns - 1, { shiftKey: true });
+    await vi.waitFor(() => { expect(mount.selected()).toBe(`1,0 2x${String(columns)}`); });
+    return mount;
+}
+
+function findPanel(element: HTMLElement, selector: string): HTMLElement {
+    const found = element.querySelector<HTMLElement>(`.ex-popover-find ${selector}`);
+    if (found === null) throw new Error(`The find panel has no ${selector}.`);
+    return found;
+}
+
+function typeInFind(element: HTMLElement, selector: string, text: string): void {
+    const field = findPanel(element, selector);
+    if (!(field instanceof HTMLInputElement)) throw new Error(`${selector} is no field.`);
+    field.value = text;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+/** The Find All list as drawn, line by line. */
+const linesFound = (element: HTMLElement): string[] => Array.from(element.querySelectorAll('.ex-popover-find .ex-find-all-line'),
+    line => Array.from(line.children, part => part.textContent).join(' = '));
+
+describe('what crosses hidden rows and columns (ADR-0731 section 4)', () => {
+    it('SH-91: a copy holds the hidden rows and columns between the corners', async () => {
+        await selectedAcrossHidden(2);
+        expect(copied().get('text/plain')).toBe('2\tb two\t20\r\n3\tb three\t30\r\n4\t\t40\r\n5\t\t50\r\n');
+    });
+
+    it('SH-91: a paste over a Selection writes every cell between its corners, the hidden ones among them, as one step', async () => {
+        const { element, sheet, selected } = await sheetOf({ document: workbookOf(workbook => { workbook.hideRows('Sheet1', 2, 2); }) });
+        const column = (): (string | undefined)[] => held(sheet, 'A1', 'A2', 'A3', 'A4', 'A5', 'A6');
+        // One cell of the Sheet's own copy, C1's 10, over the Sheet's rows 2 to 5, of which 3 and 4 are hidden.
+        press(element, 0, 2);
+        await vi.waitFor(() => { expect(selected()).toBe('0,2 1x1'); });
+        const ten = copied();
+        press(element, 1, 0);
+        press(element, 2, 0, { shiftKey: true });
+        await vi.waitFor(() => { expect(selected()).toBe('1,0 2x1'); });
+        paste(ten);
+        await vi.waitFor(() => { expect(column()).toEqual(['1', '10', '10', '10', '10', '6']); });
+        expect(sheet.undo()).toBe(true);
+        expect(column()).toEqual(['1', '2', '3', '4', '5', '6']);
+        // Another program's two rows, which repeat over the four: row 5 takes the second, as the rows counted say.
+        paste(new Map([['text/plain', 'p\r\nq\r\n']]));
+        await vi.waitFor(() => { expect(column()).toEqual(['1', 'p', 'q', 'p', 'q', '6']); });
+        expect(sheet.undo()).toBe(true);
+        // Three hidden between make five rows, which two do not repeat over: nothing is written, and the notice says why.
+        sheet.hideRows(4, 1);
+        await vi.waitFor(() => { expect(headings(element, 3)).toEqual(['1', '2v', '^6']); });
+        press(element, 1, 0);
+        press(element, 2, 0, { shiftKey: true });
+        await vi.waitFor(() => { expect(selected()).toBe('1,0 2x1'); });
+        paste(new Map([['text/plain', 'p\r\nq\r\n']]));
+        await vi.waitFor(() => { expect(noticeOf(element)).toBe('Nothing was pasted: the selection is not a whole multiple of the copied block. Select one cell, or a range the block repeats over exactly.'); });
+        expect(column()).toEqual(['1', '2', '3', '4', '5', '6']);
+    });
+
+    it('SH-91: a block pasted onto one cell runs through the hidden rows and columns, and the Selection covers what was pasted', async () => {
+        const { element, sheet, selected } = await selectedAcrossHidden(1);
+        press(element, 1, 0);
+        await vi.waitFor(() => { expect(selected()).toBe('1,0 1x1'); });
+        paste(new Map([['text/plain', 'p\tq\tr\r\ns\tt\tu\r\nv\tw\tx\r\ny\tz\t!\r\n']]));
+        await vi.waitFor(() => { expect(held(sheet, 'A2', 'B2', 'C2', 'A3', 'B3', 'A5', 'C5', 'A6')).toEqual(['p', 'q', 'r', 's', 't', 'y', '!', '6']); });
+        // Four rows by three columns of the Sheet, of which the grid shows rows 2 and 5 and columns A and C.
+        await vi.waitFor(() => { expect(selected()).toBe('1,0 2x2'); });
+        // Delete clears what was pasted and no row after it.
+        key('Delete');
+        await vi.waitFor(() => { expect(held(sheet, 'A2', 'A3', 'A5', 'C5', 'A6', 'A7')).toEqual([undefined, undefined, undefined, undefined, '6', '7']); });
+    });
+
+    it('SH-91: Delete clears, and Ctrl+Enter writes, the hidden cells inside the Selection, each as one step', async () => {
+        const { sheet } = await selectedAcrossHidden(1);
+        key('Delete');
+        await vi.waitFor(() => { expect(held(sheet, 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'B3')).toEqual(['1', undefined, undefined, undefined, undefined, '6', 'b three']); });
+        expect(sheet.undo()).toBe(true);
+        expect(held(sheet, 'A2', 'A3', 'A4', 'A5')).toEqual(['2', '3', '4', '5']);
+        key('7');
+        await vi.waitFor(() => { expect(sheet.isEditing).toBe(true); });
+        key('Enter', { ctrlKey: true });
+        await vi.waitFor(() => { expect(held(sheet, 'A1', 'A2', 'A3', 'A4', 'A5', 'A6')).toEqual(['1', '7', '7', '7', '7', '6']); });
+        expect(sheet.undo()).toBe(true);
+        expect(held(sheet, 'A2', 'A3', 'A4', 'A5')).toEqual(['2', '3', '4', '5']);
+    });
+
+    it('SH-91: rows inserted and deleted over a Selection that spans hidden ones count them', async () => {
+        const { element, sheet, selected } = await sheetOf({ document: workbookOf(workbook => { workbook.hideRows('Sheet1', 2, 2); }) });
+        press(element, 0, 0);
+        go(element, '2:5');
+        await vi.waitFor(() => { expect(selected()).toBe('1,0 2x16384'); });
+        openMenu(element, 1, 0);
+        choose(element, 'Delete rows');
+        await vi.waitFor(() => { expect(held(sheet, 'A1', 'A2', 'A3')).toEqual(['1', '6', '7']); });
+        expect(sheet.workbook.shown.hiddenRows.isEmpty).toBe(true);
+        expect(sheet.undo()).toBe(true);
+        expect([...sheet.workbook.shown.hiddenRows.runs]).toEqual([{ first: 2, last: 3 }]);
+        await vi.waitFor(() => { expect(headings(element, 3)).toEqual(['1', '2v', '^5']); });
+        go(element, '2:5');
+        await vi.waitFor(() => { expect(selected()).toBe('1,0 2x16384'); });
+        openMenu(element, 1, 0);
+        choose(element, 'Insert rows above');
+        // Four rows, as many as the Sheet's rows 2 to 5.
+        await vi.waitFor(() => { expect(held(sheet, 'A1', 'A2', 'A5', 'A6', 'A7', 'A9')).toEqual(['1', undefined, undefined, '2', '3', '5']); });
+    });
+
+    it('SH-91: the Selection Summary leaves the hidden cells out', async () => {
+        const { element } = await selectedAcrossHidden(1);
+        // 2 and 5; 3 and 4 between them are hidden.
+        await vi.waitFor(() => { expect(element.querySelector('.ex-summary')?.textContent).toContain('Sum: 7'); });
+        expect(element.querySelector('.ex-summary')?.textContent).toContain('Count: 2');
+    });
+
+    it('SH-91: the Frozen Panes pin the frozen rows and columns that are shown', async () => {
+        const { element, sheet } = await sheetOf({ document: workbookOf(workbook => {
+            workbook.freezePanes('Sheet1', 5, 3);
+            workbook.hideRows('Sheet1', 2, 2);
+            workbook.hideColumns('Sheet1', 1, 1);
+        }) });
+        const pinned = (): (string | undefined)[] => [...element.querySelectorAll('.ex-pinned-rows-top .ex-row')].map(row => row.querySelector('.ex-row-heading')?.textContent);
+        await vi.waitFor(() => { expect(pinned()).toEqual(['1', '2', '5']); });
+        expect(headings(element, 1)).toEqual(['6']);
+        const pinnedColumns = (): string[] => [...element.querySelectorAll('.ex-header [role="columnheader"].ex-pinned')].map(cell => cell.textContent.trim());
+        expect(pinnedColumns()).toEqual(['A', 'C']);
+        sheet.unhideRows(2, 2);
+        await vi.waitFor(() => { expect(pinned()).toEqual(['1', '2', '3', '4', '5']); });
+        expect([sheet.workbook.shown.frozenRows, sheet.workbook.shown.frozenColumns]).toEqual([5, 3]);
+    });
+
+    it('SH-91: Ctrl+arrow reads the blocks over the shown cells alone', async () => {
+        // A holds the Sheet's rows 1 to 12 without 3, 4 and 8; 3 and 4 are hidden, blank, and 9 to 12, filled.
+        const { element } = await sheetOf({ document: workbookOf(workbook => {
+            workbook.do('Sheet1', SheetEdit.clear(['A3:A4', 'A8'].map(range => CellRange.parse(range))));
+            workbook.hideRows('Sheet1', 2, 2);
+            workbook.hideRows('Sheet1', 8, 4);
+        }) });
+        press(element, 0, 0);
+        key('ArrowDown', { ctrlKey: true });
+        // Rows 2 and 5 stand together, so the block runs from 1 to 7.
+        await vi.waitFor(() => { expect(nameBox(element).value).toBe('A7'); });
+        key('ArrowDown', { ctrlKey: true });
+        // Nothing shown is filled past it: the Sheet's last row.
+        await vi.waitFor(() => { expect(nameBox(element).value).toBe('A1048576'); });
+        key('ArrowUp', { ctrlKey: true });
+        await vi.waitFor(() => { expect(nameBox(element).value).toBe('A7'); });
+    });
+
+    it('SH-91: the words that name a row say its Row Heading\'s number, not its place in the grid', async () => {
+        const { element, sheet } = await sheetOf({ document: workbookOf(workbook => {
+            workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse('A6'), '=1+2'));
+            workbook.hideRows('Sheet1', 2, 2);
+        }) });
+        // The Sheet's row 6, the grid's fourth.
+        press(element, 3, 0);
+        key('F2');
+        await vi.waitFor(() => { expect(sheet.isEditing).toBe(true); });
+        expect(element.querySelector('.ex-editor')?.getAttribute('aria-label')).toBe('A, row 6');
+        key('Escape');
+        key('h', { ctrlKey: true });
+        await vi.waitFor(() => { expect(element.querySelector('.ex-popover-find input.ex-find-replace-field')).not.toBeNull(); });
+        typeInFind(element, 'input.ex-find-field', '+');
+        typeInFind(element, 'input.ex-find-replace-field', '+)');
+        findPanel(element, 'button.ex-find-replace-all').click();
+        await vi.waitFor(() => { expect(element.querySelector('.ex-popover-find')?.textContent).toContain('Nothing was replaced. Row 6, A: '); });
+    });
+
+    it('SH-91: Find All lists no hidden cell and Replace All writes none, over the Sheet and over the Workbook', async () => {
+        const workbook = new Workbook(Culture.of('en-US'), ['Sheet1', 'Sheet2']);
+        for (const name of ['Sheet1', 'Sheet2']) {
+            for (const address of ['A1', 'A3', 'B5', 'C6']) workbook.do(name, SheetEdit.enter(CellAddress.parse(address), 'rate'));
+            workbook.hideRows(name, 2, 1);
+            workbook.hideColumns(name, 1, 1);
+        }
+        const { element, sheet } = await sheetOf({ document: workbook.toDocument() });
+        press(element, 8, 0);
+        key('h', { ctrlKey: true });
+        await vi.waitFor(() => { expect(element.querySelector('.ex-popover-find input.ex-find-replace-field')).not.toBeNull(); });
+        typeInFind(element, 'input.ex-find-field', 'rate');
+        findPanel(element, 'button.ex-find-all-button').click();
+        await vi.waitFor(() => { expect(linesFound(element)).toEqual(['Row 1, A = rate', 'Row 6, C = rate']); });
+        findPanel(element, 'input.ex-sheet-find-within-workbook').click();
+        findPanel(element, 'button.ex-find-all-button').click();
+        await vi.waitFor(() => { expect(linesFound(element)).toEqual(['Sheet1!A1 = rate', 'Sheet1!C6 = rate', 'Sheet2!A1 = rate', 'Sheet2!C6 = rate']); });
+        const on = (name: string): (string | undefined)[] => ['A1', 'A3', 'B5', 'C6'].map(address => sheet.workbook.find(name)?.getEntryText(CellAddress.parse(address)));
+        typeInFind(element, 'input.ex-find-replace-field', 'price');
+        findPanel(element, 'button.ex-find-replace-all').click();
+        await vi.waitFor(() => { expect(on('Sheet2')).toEqual(['price', 'rate', 'rate', 'price']); });
+        expect(on('Sheet1')).toEqual(['price', 'rate', 'rate', 'price']);
+        expect(sheet.undo()).toBe(true);
+        expect([...on('Sheet1'), ...on('Sheet2')]).toEqual(['rate', 'rate', 'rate', 'rate', 'rate', 'rate', 'rate', 'rate']);
+        press(element, 8, 0);
+        key('h', { ctrlKey: true });
+        await vi.waitFor(() => { expect(element.querySelector('.ex-popover-find input.ex-find-replace-field')).not.toBeNull(); });
+        typeInFind(element, 'input.ex-find-field', 'rate');
+        typeInFind(element, 'input.ex-find-replace-field', 'price');
+        findPanel(element, 'input.ex-sheet-find-within-sheet').click();
+        findPanel(element, 'button.ex-find-replace-all').click();
+        await vi.waitFor(() => { expect(on('Sheet1')).toEqual(['price', 'rate', 'rate', 'price']); });
+        expect(on('Sheet2')).toEqual(['rate', 'rate', 'rate', 'rate']);
     });
 });
 

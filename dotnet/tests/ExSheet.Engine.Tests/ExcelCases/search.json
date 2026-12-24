@@ -174,13 +174,8 @@
       "check": "Z1",
       "excelBits": "3FF0000000000000",
       "expect": {
-        "value2": "#VALUE!",
-        "kind": "error"
-      },
-      "excelExpect": {
         "value2": 1.0
-      },
-      "engineDiffersByDecision": "ADR-0047: supplementary-plane text remains refused until its casing and SEARCH character boundaries are reproduced as a general rule."
+      }
     },
     {
       "id": "SEARCH-010",

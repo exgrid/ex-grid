@@ -848,7 +848,6 @@ static ExSheet.Engine.Workbook.Open(ExSheet.Engine.WorkbookDocument! document) -
 static ExSheet.Engine.WorkbookDocument.FromJson(string! json) -> ExSheet.Engine.WorkbookDocument!
 ExSheet.Engine.SheetRefusalReason.SelectionMoved = 9 -> ExSheet.Engine.SheetRefusalReason
 ExSheet.Engine.SheetRefusalReason.FocusFormatChanged = 10 -> ExSheet.Engine.SheetRefusalReason
-const ExSheet.Engine.SheetDocument.CurrentVersion = 10 -> int
 ExSheet.Engine.CellFormat.Locked.get -> bool
 ExSheet.Engine.CellFormat.Locked.init -> void
 ExSheet.Engine.CellFormatChange.Locked.get -> bool?
@@ -871,3 +870,200 @@ ExSheet.Engine.SheetRefusalReason.SheetProtected = 12 -> ExSheet.Engine.SheetRef
 ExSheet.Engine.Workbook.Protect(string! sheet) -> bool
 ExSheet.Engine.Workbook.Unprotect(string! sheet) -> bool
 static ExSheet.Engine.SheetEdit.Clear(System.Collections.Generic.IEnumerable<ExSheet.Engine.CellRange>! ranges) -> ExSheet.Engine.SheetEdit!
+const ExSheet.Engine.SheetDocument.CurrentVersion = 15 -> int
+ExSheet.Engine.AutoFilterChoices
+ExSheet.Engine.AutoFilterChoices.<Clone>$() -> ExSheet.Engine.AutoFilterChoices!
+ExSheet.Engine.AutoFilterChoices.AutoFilterChoices(System.Collections.Generic.IReadOnlyList<string!>! Values, bool Blanks) -> void
+ExSheet.Engine.AutoFilterChoices.Blanks.get -> bool
+ExSheet.Engine.AutoFilterChoices.Blanks.init -> void
+ExSheet.Engine.AutoFilterChoices.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! Values, out bool Blanks) -> void
+ExSheet.Engine.AutoFilterChoices.Equals(ExSheet.Engine.AutoFilterChoices? other) -> bool
+ExSheet.Engine.AutoFilterChoices.Values.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExSheet.Engine.AutoFilterChoices.Values.init -> void
+ExSheet.Engine.AutoFilterCondition
+ExSheet.Engine.AutoFilterCondition.<Clone>$() -> ExSheet.Engine.AutoFilterCondition!
+ExSheet.Engine.AutoFilterCondition.AutoFilterCondition(ExSheet.Engine.AutoFilterOperator Operator, string! Operand) -> void
+ExSheet.Engine.AutoFilterCondition.Deconstruct(out ExSheet.Engine.AutoFilterOperator Operator, out string! Operand) -> void
+ExSheet.Engine.AutoFilterCondition.Equals(ExSheet.Engine.AutoFilterCondition? other) -> bool
+ExSheet.Engine.AutoFilterCondition.Operand.get -> string!
+ExSheet.Engine.AutoFilterCondition.Operand.init -> void
+ExSheet.Engine.AutoFilterCondition.Operator.get -> ExSheet.Engine.AutoFilterOperator
+ExSheet.Engine.AutoFilterCondition.Operator.init -> void
+ExSheet.Engine.AutoFilterConditions
+ExSheet.Engine.AutoFilterConditions.AutoFilterConditions(System.Collections.Generic.IEnumerable<ExSheet.Engine.AutoFilterCondition!>! conditions, ExSheet.Engine.AutoFilterJoin join) -> void
+ExSheet.Engine.AutoFilterConditions.Conditions.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.AutoFilterCondition!>!
+ExSheet.Engine.AutoFilterConditions.Join.get -> ExSheet.Engine.AutoFilterJoin
+ExSheet.Engine.AutoFilterCriterion
+ExSheet.Engine.AutoFilterCriterion.Equals(ExSheet.Engine.AutoFilterCriterion? other) -> bool
+ExSheet.Engine.AutoFilterJoin
+ExSheet.Engine.AutoFilterJoin.And = 0 -> ExSheet.Engine.AutoFilterJoin
+ExSheet.Engine.AutoFilterJoin.Or = 1 -> ExSheet.Engine.AutoFilterJoin
+ExSheet.Engine.AutoFilterOperator
+ExSheet.Engine.AutoFilterOperator.BeginsWith = 6 -> ExSheet.Engine.AutoFilterOperator
+ExSheet.Engine.AutoFilterOperator.Contains = 8 -> ExSheet.Engine.AutoFilterOperator
+ExSheet.Engine.AutoFilterOperator.DoesNotContain = 9 -> ExSheet.Engine.AutoFilterOperator
+ExSheet.Engine.AutoFilterOperator.EndsWith = 7 -> ExSheet.Engine.AutoFilterOperator
+ExSheet.Engine.AutoFilterOperator.EqualTo = 0 -> ExSheet.Engine.AutoFilterOperator
+ExSheet.Engine.AutoFilterOperator.GreaterThan = 2 -> ExSheet.Engine.AutoFilterOperator
+ExSheet.Engine.AutoFilterOperator.GreaterThanOrEqual = 3 -> ExSheet.Engine.AutoFilterOperator
+ExSheet.Engine.AutoFilterOperator.LessThan = 4 -> ExSheet.Engine.AutoFilterOperator
+ExSheet.Engine.AutoFilterOperator.LessThanOrEqual = 5 -> ExSheet.Engine.AutoFilterOperator
+ExSheet.Engine.AutoFilterOperator.NotEqualTo = 1 -> ExSheet.Engine.AutoFilterOperator
+ExSheet.Engine.AutoFilterValueList
+ExSheet.Engine.AutoFilterValueList.AutoFilterValueList(System.Collections.Generic.IEnumerable<string!>! values, bool blanks) -> void
+ExSheet.Engine.AutoFilterValueList.Blanks.get -> bool
+ExSheet.Engine.AutoFilterValueList.Values.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExSheet.Engine.HiddenPositions
+ExSheet.Engine.HiddenPositions.Count.get -> long
+ExSheet.Engine.HiddenPositions.Equals(ExSheet.Engine.HiddenPositions? other) -> bool
+ExSheet.Engine.HiddenPositions.Has(int position) -> bool
+ExSheet.Engine.HiddenPositions.HasAll(int first, int last) -> bool
+ExSheet.Engine.HiddenPositions.HasAny(int first, int last) -> bool
+ExSheet.Engine.HiddenPositions.HiddenBefore(int position) -> int
+ExSheet.Engine.HiddenPositions.IsEmpty.get -> bool
+ExSheet.Engine.HiddenPositions.PositionOfShown(int index) -> int
+ExSheet.Engine.HiddenPositions.Runs.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.HiddenRun>!
+ExSheet.Engine.HiddenPositions.ShownIndexOf(int position) -> int
+ExSheet.Engine.HiddenRun
+ExSheet.Engine.HiddenRun.Deconstruct(out int First, out int Last) -> void
+ExSheet.Engine.HiddenRun.Equals(ExSheet.Engine.HiddenRun other) -> bool
+ExSheet.Engine.HiddenRun.First.get -> int
+ExSheet.Engine.HiddenRun.First.init -> void
+ExSheet.Engine.HiddenRun.HiddenRun() -> void
+ExSheet.Engine.HiddenRun.HiddenRun(int First, int Last) -> void
+ExSheet.Engine.HiddenRun.Last.get -> int
+ExSheet.Engine.HiddenRun.Last.init -> void
+ExSheet.Engine.Sheet.AutoFilter.get -> ExSheet.Engine.SheetAutoFilter?
+ExSheet.Engine.Sheet.FilteredRows.get -> ExSheet.Engine.HiddenPositions!
+ExSheet.Engine.Sheet.FrozenColumns.get -> int
+ExSheet.Engine.Sheet.FrozenRows.get -> int
+ExSheet.Engine.Sheet.HiddenColumns.get -> ExSheet.Engine.HiddenPositions!
+ExSheet.Engine.Sheet.HiddenRows.get -> ExSheet.Engine.HiddenPositions!
+ExSheet.Engine.Sheet.IsHidden.get -> bool
+ExSheet.Engine.Sheet.TabColour.get -> string?
+ExSheet.Engine.SheetAutoFilter
+ExSheet.Engine.SheetAutoFilter.Criteria.get -> System.Collections.Generic.IReadOnlyDictionary<int, ExSheet.Engine.AutoFilterCriterion!>!
+ExSheet.Engine.SheetAutoFilter.Equals(ExSheet.Engine.SheetAutoFilter? other) -> bool
+ExSheet.Engine.SheetAutoFilter.Filters.get -> bool
+ExSheet.Engine.SheetAutoFilter.HeaderRow.get -> int
+ExSheet.Engine.SheetAutoFilter.Range.get -> ExSheet.Engine.CellRange
+ExSheet.Engine.SheetAutoFilter.With(int column, ExSheet.Engine.AutoFilterCriterion? criterion) -> ExSheet.Engine.SheetAutoFilter!
+ExSheet.Engine.SheetDocument.AutoFilter.get -> ExSheet.Engine.SheetAutoFilter?
+ExSheet.Engine.SheetDocument.AutoFilter.init -> void
+ExSheet.Engine.SheetDocument.FilteredRows.get -> ExSheet.Engine.HiddenPositions!
+ExSheet.Engine.SheetDocument.FilteredRows.init -> void
+ExSheet.Engine.SheetDocument.FrozenColumns.get -> int
+ExSheet.Engine.SheetDocument.FrozenColumns.init -> void
+ExSheet.Engine.SheetDocument.FrozenRows.get -> int
+ExSheet.Engine.SheetDocument.FrozenRows.init -> void
+ExSheet.Engine.SheetDocument.HiddenColumns.get -> ExSheet.Engine.HiddenPositions!
+ExSheet.Engine.SheetDocument.HiddenColumns.init -> void
+ExSheet.Engine.SheetDocument.HiddenRows.get -> ExSheet.Engine.HiddenPositions!
+ExSheet.Engine.SheetDocument.HiddenRows.init -> void
+ExSheet.Engine.SheetDocument.IsHidden.get -> bool
+ExSheet.Engine.SheetDocument.IsHidden.init -> void
+ExSheet.Engine.SheetDocument.TabColour.get -> string?
+ExSheet.Engine.SheetDocument.TabColour.init -> void
+ExSheet.Engine.SheetRefusalReason.SortCutsArray = 14 -> ExSheet.Engine.SheetRefusalReason
+ExSheet.Engine.SheetRefusalReason.SortRangeEmpty = 13 -> ExSheet.Engine.SheetRefusalReason
+ExSheet.Engine.SortLevel
+ExSheet.Engine.SortLevel.<Clone>$() -> ExSheet.Engine.SortLevel!
+ExSheet.Engine.SortLevel.Column.get -> int
+ExSheet.Engine.SortLevel.Column.init -> void
+ExSheet.Engine.SortLevel.Deconstruct(out int Column, out bool Descending) -> void
+ExSheet.Engine.SortLevel.Descending.get -> bool
+ExSheet.Engine.SortLevel.Descending.init -> void
+ExSheet.Engine.SortLevel.Equals(ExSheet.Engine.SortLevel? other) -> bool
+ExSheet.Engine.SortLevel.SortLevel(int Column, bool Descending) -> void
+ExSheet.Engine.SortOptions
+ExSheet.Engine.SortOptions.<Clone>$() -> ExSheet.Engine.SortOptions!
+ExSheet.Engine.SortOptions.CaseSensitive.get -> bool
+ExSheet.Engine.SortOptions.CaseSensitive.init -> void
+ExSheet.Engine.SortOptions.Equals(ExSheet.Engine.SortOptions? other) -> bool
+ExSheet.Engine.SortOptions.Header.get -> bool
+ExSheet.Engine.SortOptions.Header.init -> void
+ExSheet.Engine.SortOptions.SortOptions() -> void
+ExSheet.Engine.Workbook.AutoFilterValues(string! sheet, int column) -> ExSheet.Engine.AutoFilterChoices!
+ExSheet.Engine.Workbook.FilterColumn(string! sheet, int column, ExSheet.Engine.AutoFilterCriterion? criterion) -> ExSheet.Engine.WorkbookChange!
+ExSheet.Engine.Workbook.FreezePanes(string! sheet, int rows, int columns) -> bool
+ExSheet.Engine.Workbook.HideColumns(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
+ExSheet.Engine.Workbook.HideRows(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
+ExSheet.Engine.Workbook.HideSheet(string! sheet) -> bool
+ExSheet.Engine.Workbook.ReapplyAutoFilter(string! sheet) -> ExSheet.Engine.WorkbookChange!
+ExSheet.Engine.Workbook.SetAutoFilter(string! sheet, ExSheet.Engine.CellRange? range) -> ExSheet.Engine.WorkbookChange!
+ExSheet.Engine.Workbook.SetTabColour(string! sheet, string? colour) -> bool
+ExSheet.Engine.Workbook.ShowSheet(string! sheet) -> bool
+ExSheet.Engine.Workbook.UnhideColumns(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
+ExSheet.Engine.Workbook.UnhideRows(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
+override ExSheet.Engine.AutoFilterChoices.Equals(object? obj) -> bool
+override ExSheet.Engine.AutoFilterChoices.GetHashCode() -> int
+override ExSheet.Engine.AutoFilterChoices.ToString() -> string!
+override ExSheet.Engine.AutoFilterCondition.Equals(object? obj) -> bool
+override ExSheet.Engine.AutoFilterCondition.GetHashCode() -> int
+override ExSheet.Engine.AutoFilterCondition.ToString() -> string!
+override ExSheet.Engine.AutoFilterCriterion.Equals(object? obj) -> bool
+override ExSheet.Engine.AutoFilterCriterion.GetHashCode() -> int
+override ExSheet.Engine.HiddenPositions.Equals(object? obj) -> bool
+override ExSheet.Engine.HiddenPositions.GetHashCode() -> int
+override ExSheet.Engine.HiddenRun.GetHashCode() -> int
+override ExSheet.Engine.SheetAutoFilter.Equals(object? obj) -> bool
+override ExSheet.Engine.SheetAutoFilter.GetHashCode() -> int
+override ExSheet.Engine.SortLevel.Equals(object? obj) -> bool
+override ExSheet.Engine.SortLevel.GetHashCode() -> int
+override ExSheet.Engine.SortLevel.ToString() -> string!
+override ExSheet.Engine.SortOptions.Equals(object? obj) -> bool
+override ExSheet.Engine.SortOptions.GetHashCode() -> int
+override ExSheet.Engine.SortOptions.ToString() -> string!
+static ExSheet.Engine.AutoFilterChoices.operator !=(ExSheet.Engine.AutoFilterChoices? left, ExSheet.Engine.AutoFilterChoices? right) -> bool
+static ExSheet.Engine.AutoFilterChoices.operator ==(ExSheet.Engine.AutoFilterChoices? left, ExSheet.Engine.AutoFilterChoices? right) -> bool
+static ExSheet.Engine.AutoFilterCondition.operator !=(ExSheet.Engine.AutoFilterCondition? left, ExSheet.Engine.AutoFilterCondition? right) -> bool
+static ExSheet.Engine.AutoFilterCondition.operator ==(ExSheet.Engine.AutoFilterCondition? left, ExSheet.Engine.AutoFilterCondition? right) -> bool
+static ExSheet.Engine.HiddenPositions.None.get -> ExSheet.Engine.HiddenPositions!
+static ExSheet.Engine.HiddenPositions.Of(System.Collections.Generic.IEnumerable<ExSheet.Engine.HiddenRun>! runs) -> ExSheet.Engine.HiddenPositions!
+static ExSheet.Engine.HiddenRun.operator !=(ExSheet.Engine.HiddenRun left, ExSheet.Engine.HiddenRun right) -> bool
+static ExSheet.Engine.HiddenRun.operator ==(ExSheet.Engine.HiddenRun left, ExSheet.Engine.HiddenRun right) -> bool
+static ExSheet.Engine.SheetAutoFilter.Of(ExSheet.Engine.CellRange range, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<int, ExSheet.Engine.AutoFilterCriterion!>>? criteria = null) -> ExSheet.Engine.SheetAutoFilter!
+static ExSheet.Engine.SheetAutoFilter.OperandNumber(string! operand, System.Globalization.CultureInfo! culture) -> double?
+static ExSheet.Engine.SheetAutoFilter.OperandText(double number, System.Globalization.CultureInfo! culture) -> string!
+static ExSheet.Engine.SheetEdit.Sort(ExSheet.Engine.CellRange range, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.SortLevel!>! levels, ExSheet.Engine.SortOptions? options = null) -> ExSheet.Engine.SheetEdit!
+static ExSheet.Engine.SortLevel.operator !=(ExSheet.Engine.SortLevel? left, ExSheet.Engine.SortLevel? right) -> bool
+static ExSheet.Engine.SortLevel.operator ==(ExSheet.Engine.SortLevel? left, ExSheet.Engine.SortLevel? right) -> bool
+static ExSheet.Engine.SortOptions.operator !=(ExSheet.Engine.SortOptions? left, ExSheet.Engine.SortOptions? right) -> bool
+static ExSheet.Engine.SortOptions.operator ==(ExSheet.Engine.SortOptions? left, ExSheet.Engine.SortOptions? right) -> bool
+~override ExSheet.Engine.HiddenRun.Equals(object obj) -> bool
+~override ExSheet.Engine.HiddenRun.ToString() -> string
+ExSheet.Engine.OutlineLevels
+ExSheet.Engine.OutlineLevels.At(int position) -> ExSheet.Engine.OutlineRun?
+ExSheet.Engine.OutlineLevels.Equals(ExSheet.Engine.OutlineLevels? other) -> bool
+ExSheet.Engine.OutlineLevels.IsEmpty.get -> bool
+ExSheet.Engine.OutlineLevels.LevelAt(int position) -> int
+ExSheet.Engine.OutlineLevels.Runs.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.OutlineRun>!
+ExSheet.Engine.OutlineLevels.SummaryBefore.get -> bool
+ExSheet.Engine.OutlineRun
+ExSheet.Engine.OutlineRun.Collapsed.get -> bool
+ExSheet.Engine.OutlineRun.Collapsed.init -> void
+ExSheet.Engine.OutlineRun.Deconstruct(out int First, out int Last, out int Level, out bool Collapsed) -> void
+ExSheet.Engine.OutlineRun.Equals(ExSheet.Engine.OutlineRun other) -> bool
+ExSheet.Engine.OutlineRun.First.get -> int
+ExSheet.Engine.OutlineRun.First.init -> void
+ExSheet.Engine.OutlineRun.Last.get -> int
+ExSheet.Engine.OutlineRun.Last.init -> void
+ExSheet.Engine.OutlineRun.Level.get -> int
+ExSheet.Engine.OutlineRun.Level.init -> void
+ExSheet.Engine.OutlineRun.OutlineRun() -> void
+ExSheet.Engine.OutlineRun.OutlineRun(int First, int Last, int Level, bool Collapsed = false) -> void
+ExSheet.Engine.Sheet.ColumnOutline.get -> ExSheet.Engine.OutlineLevels!
+ExSheet.Engine.Sheet.RowOutline.get -> ExSheet.Engine.OutlineLevels!
+ExSheet.Engine.SheetDocument.ColumnOutline.get -> ExSheet.Engine.OutlineLevels!
+ExSheet.Engine.SheetDocument.ColumnOutline.init -> void
+ExSheet.Engine.SheetDocument.RowOutline.get -> ExSheet.Engine.OutlineLevels!
+ExSheet.Engine.SheetDocument.RowOutline.init -> void
+override ExSheet.Engine.OutlineLevels.Equals(object? obj) -> bool
+override ExSheet.Engine.OutlineLevels.GetHashCode() -> int
+override ExSheet.Engine.OutlineRun.GetHashCode() -> int
+static ExSheet.Engine.OutlineLevels.None.get -> ExSheet.Engine.OutlineLevels!
+static ExSheet.Engine.OutlineLevels.Of(System.Collections.Generic.IEnumerable<ExSheet.Engine.OutlineRun>! runs, bool summaryBefore = false) -> ExSheet.Engine.OutlineLevels!
+static ExSheet.Engine.OutlineRun.operator !=(ExSheet.Engine.OutlineRun left, ExSheet.Engine.OutlineRun right) -> bool
+static ExSheet.Engine.OutlineRun.operator ==(ExSheet.Engine.OutlineRun left, ExSheet.Engine.OutlineRun right) -> bool
+~override ExSheet.Engine.OutlineRun.Equals(object obj) -> bool
+~override ExSheet.Engine.OutlineRun.ToString() -> string

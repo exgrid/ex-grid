@@ -1,0 +1,436 @@
+{
+  "kind": "sheetXlsx",
+  "note": "The groups of a Sheet's rows and columns across a file (ADR-0820, SH-121): the levels, the marks of collapsed groups and the side a summary stands on are carried both ways, so a file with Excel's groups is saved with them. The inputs are files as the standard describes them; no case here is a claim about what Excel answers.",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0820 §2 (SH-121): a file's groups of rows and columns open with the Sheet, with nothing listed, and are saved as they were, the collapsed ones' marks and the summaries' side included",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "A4",
+                    "type": "number",
+                    "value": "4"
+                  },
+                  {
+                    "at": "A6",
+                    "type": "number",
+                    "value": "6"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "<sheetViews>",
+                    "<sheetPr><outlinePr summaryRight=\"0\"/></sheetPr><sheetViews>"
+                  ],
+                  [
+                    "<row r=\"2\">",
+                    "<row r=\"2\" hidden=\"1\" outlineLevel=\"2\">"
+                  ],
+                  [
+                    "<row r=\"4\">",
+                    "<row r=\"3\" hidden=\"1\" outlineLevel=\"2\"/><row r=\"4\" outlineLevel=\"1\" collapsed=\"1\">"
+                  ],
+                  [
+                    "<row r=\"6\">",
+                    "<row r=\"5\" outlineLevel=\"1\"/><row r=\"6\">"
+                  ],
+                  [
+                    "<sheetData>",
+                    "<cols><col min=\"2\" max=\"2\" width=\"9.140625\" collapsed=\"1\"/><col min=\"3\" max=\"4\" width=\"9.140625\" hidden=\"1\" outlineLevel=\"1\"/></cols><sheetData>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "hidden": {
+                    "rows": [
+                      "2:3"
+                    ],
+                    "columns": [
+                      "C:D"
+                    ]
+                  },
+                  "outline": {
+                    "rows": {
+                      "levels": [
+                        {
+                          "at": "2:3",
+                          "level": 2
+                        },
+                        {
+                          "at": "4:4",
+                          "level": 1,
+                          "collapsed": true
+                        },
+                        {
+                          "at": "5:5",
+                          "level": 1
+                        }
+                      ]
+                    },
+                    "columns": {
+                      "levels": [
+                        {
+                          "at": "B:B",
+                          "collapsed": true
+                        },
+                        {
+                          "at": "C:D",
+                          "level": 1
+                        }
+                      ],
+                      "summaryLeft": true
+                    }
+                  },
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "A4",
+                      "number": 4
+                    },
+                    {
+                      "at": "A6",
+                      "number": 6
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "outline": {
+              "rows": [
+                "2:3 level 2",
+                "4:4 level 1 collapsed",
+                "5:5 level 1"
+              ],
+              "columns": [
+                "B:B collapsed",
+                "C:D level 1"
+              ],
+              "summary": [
+                "below",
+                "left"
+              ]
+            }
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetPr><outlinePr summaryRight=\"0\" /></sheetPr><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" outlineLevelRow=\"2\" outlineLevelCol=\"1\" /><cols><col min=\"2\" max=\"2\" width=\"9.140625\" collapsed=\"1\" /><col min=\"3\" max=\"4\" width=\"9.140625\" hidden=\"1\" outlineLevel=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"2\" hidden=\"1\" outlineLevel=\"2\"><c r=\"A2\"><v>2</v></c></row><row r=\"3\" hidden=\"1\" outlineLevel=\"2\" /><row r=\"4\" outlineLevel=\"1\" collapsed=\"1\"><c r=\"A4\"><v>4</v></c></row><row r=\"5\" outlineLevel=\"1\" /><row r=\"6\"><c r=\"A6\"><v>6</v></c></row></sheetData></worksheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "hidden": {
+                    "rows": [
+                      "2:3"
+                    ],
+                    "columns": [
+                      "C:D"
+                    ]
+                  },
+                  "outline": {
+                    "rows": {
+                      "levels": [
+                        {
+                          "at": "2:3",
+                          "level": 2
+                        },
+                        {
+                          "at": "4:4",
+                          "level": 1,
+                          "collapsed": true
+                        },
+                        {
+                          "at": "5:5",
+                          "level": 1
+                        }
+                      ]
+                    },
+                    "columns": {
+                      "levels": [
+                        {
+                          "at": "B:B",
+                          "collapsed": true
+                        },
+                        {
+                          "at": "C:D",
+                          "level": 1
+                        }
+                      ],
+                      "summaryLeft": true
+                    }
+                  },
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "A4",
+                      "number": 4
+                    },
+                    {
+                      "at": "A6",
+                      "number": 6
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0820 §2 (SH-121): rows shown again are saved in their group, with no mark that it is collapsed; a row inserted in the group is saved in it",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "A4",
+                    "type": "number",
+                    "value": "4"
+                  },
+                  {
+                    "at": "A6",
+                    "type": "number",
+                    "value": "6"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "<sheetViews>",
+                    "<sheetPr><outlinePr summaryRight=\"0\"/></sheetPr><sheetViews>"
+                  ],
+                  [
+                    "<row r=\"2\">",
+                    "<row r=\"2\" hidden=\"1\" outlineLevel=\"2\">"
+                  ],
+                  [
+                    "<row r=\"4\">",
+                    "<row r=\"3\" hidden=\"1\" outlineLevel=\"2\"/><row r=\"4\" outlineLevel=\"1\" collapsed=\"1\">"
+                  ],
+                  [
+                    "<row r=\"6\">",
+                    "<row r=\"5\" outlineLevel=\"1\"/><row r=\"6\">"
+                  ],
+                  [
+                    "<sheetData>",
+                    "<cols><col min=\"2\" max=\"2\" width=\"9.140625\" collapsed=\"1\"/><col min=\"3\" max=\"4\" width=\"9.140625\" hidden=\"1\" outlineLevel=\"1\"/></cols><sheetData>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "hidden": {
+                    "rows": [
+                      "2:3"
+                    ],
+                    "columns": [
+                      "C:D"
+                    ]
+                  },
+                  "outline": {
+                    "rows": {
+                      "levels": [
+                        {
+                          "at": "2:3",
+                          "level": 2
+                        },
+                        {
+                          "at": "4:4",
+                          "level": 1,
+                          "collapsed": true
+                        },
+                        {
+                          "at": "5:5",
+                          "level": 1
+                        }
+                      ]
+                    },
+                    "columns": {
+                      "levels": [
+                        {
+                          "at": "B:B",
+                          "collapsed": true
+                        },
+                        {
+                          "at": "C:D",
+                          "level": 1
+                        }
+                      ],
+                      "summaryLeft": true
+                    }
+                  },
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "A4",
+                      "number": 4
+                    },
+                    {
+                      "at": "A6",
+                      "number": 6
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "unhideRows": "2:3"
+        },
+        {
+          "do": {
+            "insertRows": [
+              2,
+              1
+            ]
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetPr><outlinePr summaryRight=\"0\" /></sheetPr><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" outlineLevelRow=\"2\" outlineLevelCol=\"1\" /><cols><col min=\"2\" max=\"2\" width=\"9.140625\" collapsed=\"1\" /><col min=\"3\" max=\"4\" width=\"9.140625\" hidden=\"1\" outlineLevel=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"2\" outlineLevel=\"2\"><c r=\"A2\"><v>2</v></c></row><row r=\"3\" outlineLevel=\"2\" /><row r=\"4\" outlineLevel=\"2\" /><row r=\"5\" outlineLevel=\"1\"><c r=\"A5\"><v>4</v></c></row><row r=\"6\" outlineLevel=\"1\" /><row r=\"7\"><c r=\"A7\"><v>6</v></c></row></sheetData></worksheet>"
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

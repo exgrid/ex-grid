@@ -4,6 +4,7 @@ import type { HorizontalAlignment } from './cell-format';
 import { CellFormatChange } from './cell-format-change';
 import { CellRange } from './cell-range';
 import { StructuralEdit } from './formulas/structural-edit';
+import { HiddenPositions } from './hidden-positions';
 import { elementAt, defined } from './must';
 import { NumberFormat } from './number-format';
 import { Sheet, type AddressedState, type EntryOfCell, type FillDirection, type RewrittenEntry, type SheetBlock, SheetStep, type TypedCell } from './sheet';
@@ -146,18 +147,49 @@ export abstract class SheetEdit {
         const ranges = [...at];
         if (ranges.length === 0) throw new RangeError('There is no range to paste over.');
         for (const target of ranges) checkWholeMultiple(block, target);
+        return SheetEdit.pasteOverRuns(block, ranges.map(range => [range]));
+    }
+
+    /**
+     * A block copied inside ExSheet, pasted over the rows an AutoFilter shows (ADR-0733 section 5): each of `targets` is
+     * the runs of rows one target writes, over the same columns and in order, and the block's rows are laid onto them one
+     * after another, repeated to fill them, as `paste` repeats a block over one range. Each Entry's relative References
+     * are shifted by the distance its own cell was pasted. One operation: one step, and one change, and a cell two
+     * targets share takes what the later one gives it. Throws when there is no run, or a target is not a whole multiple
+     * of the block in both directions. @internal
+     */
+    static pasteOverRuns(block: SheetBlock, targets: Iterable<readonly CellRange[]>): SheetEdit {
+        const each = [...targets];
+        const runs = each.flat();
+        if (runs.length === 0) throw new RangeError('There is no range to paste over.');
+        for (const target of each) {
+            const rows = target.reduce((count, run) => count + run.rowCount, 0);
+            if (rows % block.rowCount !== 0 || target.some(run => run.columnCount % block.columnCount !== 0)) {
+                throw new RangeError(`A target of ${String(rows)} row(s) is not a whole multiple of a ${String(block.rowCount)} × ${String(block.columnCount)} block.`);
+            }
+        }
         return new PlacedEdit(() => undefined, () => {
             const states = new Map<number, AddressedState>();
-            for (const target of ranges) {
-                for (const origin of tiles(block, target)) {
-                    for (const placed of Sheet.place(block, origin)) {
-                        // A later range's state replaces an earlier one's where it stood, as a C# Dictionary's indexer does.
-                        states.set(placed.address.key, placed);
+            for (const target of each) {
+                let laid = 0;
+                for (const { first, last } of target) {
+                    for (let row = first.row; row <= last.row; row++) {
+                        const from = laid++ % block.rowCount;
+                        for (let column = first.column; column <= last.column; column++) {
+                            const across = (column - first.column) % block.columnCount;
+                            const state = block.at(from, across);
+                            const address = new CellAddress(row, column);
+                            // A later target's state replaces an earlier one's where it stood, as a C# Dictionary's indexer does.
+                            states.set(address.key, {
+                                address,
+                                state: state.withEntry(state.entry?.movedBy(row - block.source.first.row - from, column - block.source.first.column - across)),
+                            });
+                        }
                     }
                 }
             }
             return [...states.values()];
-        }, ranges);
+        }, runs);
     }
 
     /**
@@ -219,6 +251,19 @@ export abstract class SheetEdit {
     static fillCopy(source: CellRange, target: CellRange, direction: FillDirection): SheetEdit {
         if (!fillDirections.includes(direction)) throw new RangeError(`Not a fill direction: ${direction}.`);
         return new FillEdit(source, target, direction, true);
+    }
+
+    /**
+     * `fillCopy` over rows an AutoFilter leaves out (ADR-0733 section 5): the rows of `leftOut` are not written, neither
+     * their cells nor the format a whole row records. `source` is one row tall for a fill down, as Ctrl+D's is, so no
+     * row skipped moves what the next one copies; a taller one, or a fill of whole columns, whose format would reach
+     * every row, throws. @internal
+     */
+    static fillCopyOver(source: CellRange, target: CellRange, direction: 'down' | 'right', leftOut: HiddenPositions): SheetEdit {
+        if (direction === 'down' ? source.rowCount !== 1 : source.isWholeColumns) {
+            throw new RangeError(`A fill ${direction} from ${source.toString()} cannot pass over rows left out.`);
+        }
+        return new FillEdit(source, target, direction, true, leftOut);
     }
 
     /**
@@ -496,21 +541,26 @@ class FillEdit extends SheetEdit {
 
     readonly copyOnly: boolean;
 
-    constructor(source: CellRange, target: CellRange, direction: FillDirection, copyOnly: boolean) {
+    /** The rows the fill passes over (ADR-0733 section 5). */
+    readonly leftOut: HiddenPositions;
+
+    constructor(source: CellRange, target: CellRange, direction: FillDirection, copyOnly: boolean, leftOut = HiddenPositions.none) {
         super();
         this.source = source;
         this.target = target;
         this.direction = direction;
         this.copyOnly = copyOnly;
+        this.leftOut = leftOut;
     }
 
     override check(sheet: Sheet): SheetRefusal | undefined {
-        return sheet.planFill(this.source, this.target, this.direction, this.copyOnly).refusal;
+        return sheet.planFill(this.source, this.target, this.direction, this.copyOnly, this.leftOut).refusal;
     }
 
     // Judged on the cells the fill writes, never on its source (ADR-0035, ADR-0650).
     override checkProtected(sheet: Sheet): SheetRefusal | undefined {
-        return sheet.lockedRefusal([Sheet.fillTargetOf(this.source, this.target, this.direction)]);
+        const target = Sheet.fillTargetOf(this.source, this.target, this.direction);
+        return sheet.lockedRefusal(this.leftOut.isEmpty ? [target] : this.leftOut.shownRowsOf(target));
     }
 
     // The source and what it was extended over, as Excel's fill leaves them selected.
@@ -522,7 +572,7 @@ class FillEdit extends SheetEdit {
     }
 
     apply(sheet: Sheet): SheetStep {
-        const plan = sheet.planFill(this.source, this.target, this.direction, this.copyOnly);
+        const plan = sheet.planFill(this.source, this.target, this.direction, this.copyOnly, this.leftOut);
         if (plan.refusal !== undefined) throw new SheetRefusedError(plan.refusal);
         // From whole columns or whole rows: the target's own formats, then its cells.
         if (plan.levels !== undefined) return sheet.doFillWithLevels(plan);

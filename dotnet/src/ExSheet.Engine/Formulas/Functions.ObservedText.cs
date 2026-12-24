@@ -1,23 +1,23 @@
 namespace ExSheet.Engine.Formulas;
 
 /// <summary>
-/// Text functions admitted against the 2026-10-03 Windows observations (ADR-0047). A character outside
-/// the domains observed, and a sigma context not observed, refuse the Formula
-/// (<see cref="Evaluator.Refuse"/>: <c>#VALUE!</c>, the Formula's).
+/// Text functions admitted against the 2026-10-03 Windows observations (ADR-0047). A character that has no
+/// case is left as it is; another outside the domains observed, and a sigma context not observed, refuse the
+/// Formula (<see cref="Evaluator.Refuse"/>: <c>#VALUE!</c>, the Formula's).
 /// </summary>
 internal static partial class FunctionLibrary
 {
     private static Operand Upper(FunctionCall call)
     {
         if (!TryText(call, 0, out var text, out var failure)) return failure;
-        if (text.Any(c => !ObservedCaseCharacter(c))) return call.Evaluator.Refuse();
+        if (text.Any(c => !ObservedCaseCharacter(c) && !HasNoCase(c))) return call.Evaluator.Refuse();
         return Operand.Of(Value.FromText(new string(text.Select(ObservedUpper).ToArray())));
     }
 
     private static Operand Lower(FunctionCall call)
     {
         if (!TryText(call, 0, out var text, out var failure)) return failure;
-        if (text.Any(c => !ObservedCaseCharacter(c) && c is not ('Α' or 'Ο')) || !ObservedSigmaContexts(text))
+        if (text.Any(c => !ObservedCaseCharacter(c) && c is not ('Α' or 'Ο') && !HasNoCase(c)) || !ObservedSigmaContexts(text))
             return call.Evaluator.Refuse();
         var result = text.ToCharArray();
         for (var i = 0; i < result.Length; i++)
@@ -50,7 +50,12 @@ internal static partial class FunctionLibrary
     private static Operand Proper(FunctionCall call)
     {
         if (!TryText(call, 0, out var text, out var failure)) return failure;
-        if (text.Any(c => !ObservedCaseCharacter(c))) return call.Evaluator.Refuse();
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (!ObservedCaseCharacter(text[i]) && !HasNoCase(text[i])) return call.Evaluator.Refuse();
+            // Whether a kana or an ideograph is a letter to PROPER, so that the one after it keeps its small letter, is not known.
+            if (i > 0 && ObservedCaseLetter(text[i]) && IsScriptWithoutCase(text[i - 1])) return call.Evaluator.Refuse();
+        }
         // Only isolated sigma letters were observed for PROPER; its word context is separate
         // from LOWER's, and cannot be inferred from a Unicode title-case implementation.
         foreach (var word in text.Split(' '))
@@ -70,8 +75,8 @@ internal static partial class FunctionLibrary
         'é' or 'É' or 'ß' or 'ẞ' or 'ı' or 'İ' or 'Ǳ' or 'ǲ' or 'ǳ' or 'ﬃ' or 'σ' or 'ς' or 'Σ';
 
     /// <summary>
-    /// SEARCH has its own observed case folding: dotless i does not equal i, although UPPER
-    /// maps both to I. Positions and question marks are answered only for the admitted BMP text.
+    /// SEARCH: where one text is first found in another, from a character on. Its folding is observed for ASCII and eight
+    /// characters more; beyond them it answers where no folding would change the answer (<see cref="TextSearch"/>).
     /// </summary>
     private static Operand SearchText(FunctionCall call)
     {
@@ -80,50 +85,21 @@ internal static partial class FunctionLibrary
         var start = 1.0;
         if (call.Has(2) && !TryNumber(call, 2, out start, out failure)) return failure;
         start = Math.Truncate(start);
-        if (wanted.Any(c => !ObservedSearchCharacter(c)) || within.Any(c => !ObservedSearchCharacter(c))) return call.Evaluator.Refuse();
         if (start < 1 || start > within.Length) return Operand.Of(ErrorValue.Value);
-        if (wanted.Length == 0) return Operand.Of(Value.FromNumber(start));
-
-        var tokens = new List<(char Character, bool Wild)>();
-        for (var i = 0; i < wanted.Length; i++)
-        {
-            var c = wanted[i];
-            if (c == '~' && i + 1 < wanted.Length && wanted[i + 1] is '*' or '?' or '~')
-                tokens.Add((wanted[++i], false));
-            else
-                tokens.Add((c, c is '*' or '?'));
-        }
-
-        // A suffix of the pattern is matched at every text position. Once the pattern ends,
-        // remaining text is allowed: SEARCH finds a substring, unlike a full-cell criterion.
-        var next = new bool[within.Length + 1];
-        var current = new bool[within.Length + 1];
-        Array.Fill(next, true);
-        for (var p = tokens.Count - 1; p >= 0; p--)
-        {
-            var (c, wild) = tokens[p];
-            current[within.Length] = wild && c == '*' && next[within.Length];
-            for (var t = within.Length - 1; t >= (int)start - 1; t--)
-                current[t] = wild && c == '*'
-                    ? next[t] || current[t + 1]
-                    : next[t + 1] && (wild || ObservedSearchFold(c) == ObservedSearchFold(within[t]));
-            (current, next) = (next, current);
-        }
-        for (var i = (int)start - 1; i < within.Length; i++)
-            if (next[i]) return Operand.Of(Value.FromNumber(i + 1));
-        return Operand.Of(ErrorValue.Value);
+        if (wanted.Length == 0) return within.All(TextSearch.IsListed) ? Operand.Of(Value.FromNumber(start)) : call.Evaluator.Refuse();
+        if (!TextSearch.TryFind(wanted, within, (int)start - 1, out var place)) return call.Evaluator.Refuse();
+        return place is { } at ? Operand.Of(Value.FromNumber(at + 1)) : Operand.Of(ErrorValue.Value);
     }
 
-    private static bool ObservedSearchCharacter(char c) => char.IsAscii(c) || c is
-        'é' or 'É' or 'ß' or 'ı' or 'İ' or 'σ' or 'ς' or 'Σ';
+    // Whether the character is a sign, or of a script that has no capital and small letters: kana, an ideograph, Hangul.
+    // UPPER, LOWER and PROPER leave it.
+    private static bool HasNoCase(char c) => IsScriptWithoutCase(c)
+        || TextSearch.IsListed(c) && !char.IsAscii(c) && c is not ((>= 'À' and <= 'Ö') or (>= 'Ø' and <= 'ö') or (>= 'ø' and <= 'ÿ') or 'Œ' or 'œ' or 'Ÿ'
+            or (>= 'Ѐ' and <= 'џ') or (>= 'Ａ' and <= 'Ｚ') or (>= 'ａ' and <= 'ｚ') or 'ı' or 'İ' or 'σ' or 'ς' or 'Σ');
 
-    private static char ObservedSearchFold(char c) => c switch
-    {
-        >= 'a' and <= 'z' => (char)(c - 32),
-        'é' => 'É',
-        'σ' or 'ς' => 'Σ',
-        _ => c,
-    };
+    // Whether the character is a kana, an ideograph or a Hangul syllable, or one of their marks.
+    private static bool IsScriptWithoutCase(char c) => c is '々' or '〆' or (>= 'ぁ' and <= 'ゖ') or (>= '゛' and <= 'ゞ') or (>= 'ァ' and <= 'ヾ')
+        or (>= '\u3400' and <= '\u4DBF') or (>= '\u4E00' and <= '\u9FFF') or (>= '\uAC00' and <= '\uD7A3') or (>= 'ｦ' and <= 'ﾟ');
 
     // An explicit alphabet keeps the result independent of an operating system's Unicode tables.
     private static bool ObservedCaseCharacter(char c) => char.IsAscii(c) || c is

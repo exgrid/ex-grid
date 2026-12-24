@@ -87,7 +87,9 @@ block on `main` before it uses the first number.
 | 0720–0729 | `claude/project-thread-hpqv1f` | An AI hands the family its data and its instructions as JSON, by value or by name, and changes what it drew (ADR-0720, asked for by the user 2026-12-22; ADR-0721, a grid column toned by its sign; ADR-0722, a Board sent again keeps what the user changed unless it changed it too; ADR-0723, draw_board's definition teaches a chart and a pivot in full). Reserved in the branch's own pull request: a session cannot push to `main` |
 | 0730–0739 | `claude/project-thread-rzf89q` | ExSheet's remaining Later rows, one pull request each: a Sheet's Frozen Panes first (ADR-0730). Given by the project's coordinator on 2026-12-22, with 0710–0729 and 0740–0749 to other threads of the same project, which write their own rows. Reserved in the branch's own pull request: a session cannot push to `main` |
 | 0740–0749 | other threads of the same project | Reserved by the project's coordinator on 2026-12-22 (.NET 11); that branch writes its own row |
-| 0750– | free | reserve a block of ten |
+| 0750–0819 | other threads of the same project | Reserved by the project's coordinator on 2026-12-24, one block of ten each; each branch writes its own row |
+| 0820–0829 | `claude/project-thread-r1er08` | 0.7.0: an `.xlsx` file's groups of rows and columns carried (ADR-0820, asked for by the user 2026-12-24). Given by the project's coordinator. Reserved in the branch's own pull request: a session cannot push to `main` |
+| 0830– | free | reserve a block of ten |
 
 ## ExSheet tickets (`docs/specs/exsheet/issues/`)
 
@@ -137,4 +139,6 @@ reserved here.
 | 12 | `claude/project-thread-rzf89q` | a Sheet's hidden rows and columns (ADR-0731) |
 | 13 | `claude/project-thread-rzf89q` | a Sheet's AutoFilter (ADR-0733) |
 | 14 | `claude/project-thread-rzf89q` | a Sheet's tab colour and whether it is hidden (ADR-0735) |
-| 15– | free | reserve one at a time |
+| 15 | `claude/project-thread-r1er08` | the groups of a Sheet's rows and columns (ADR-0820) |
+| 16 | `claude/project-thread-xijj7t` | a Sheet's conditional formats, as that thread was told on 2026-12-24; its own branch writes what it added |
+| 17– | free | reserve one at a time |

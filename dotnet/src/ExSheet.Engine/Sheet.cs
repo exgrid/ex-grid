@@ -93,6 +93,7 @@ public sealed partial class Sheet
         (TabColour, IsHidden) = (document.TabColour, document.IsHidden);
         (FrozenRows, FrozenColumns) = (document.FrozenRows, document.FrozenColumns);
         (HiddenRows, HiddenColumns) = (document.HiddenRows, document.HiddenColumns);
+        (RowOutline, ColumnOutline) = (document.RowOutline, document.ColumnOutline);
         (AutoFilter, FilteredRows) = (document.AutoFilter, document.FilteredRows);
         foreach (var run in document.Columns)
         {
@@ -153,6 +154,8 @@ public sealed partial class Sheet
             FrozenColumns = FrozenColumns,
             HiddenRows = HiddenRows,
             HiddenColumns = HiddenColumns,
+            RowOutline = RowOutline,
+            ColumnOutline = ColumnOutline,
             AutoFilter = AutoFilter,
             FilteredRows = FilteredRows,
             TabColour = TabColour,

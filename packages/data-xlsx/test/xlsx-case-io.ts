@@ -6,7 +6,7 @@ import {
     type XlsxAlignment, type XlsxProtection, type XlsxBorderEdge, type XlsxBorderStyle, type XlsxCell, type XlsxCellInput, type XlsxCellType, type XlsxColor,
     type XlsxColumn, type XlsxColumnInput, type XlsxElement, type XlsxFormulaInput, type XlsxFormulaKind, type XlsxHorizontalAlignment,
     type XlsxAutoFilter, type XlsxAutoFilterRead, type XlsxFilterColumn, type XlsxFilterOperator, type XlsxReadOptions, type XlsxStyles, type XlsxTable, type XlsxTheme, type XlsxUnderline, type XlsxVerticalAlignment,
-    type XlsxWriteOptions,
+    type XlsxOutline, type XlsxOutlineRun, type XlsxWriteOptions,
 } from '../src/index';
 import { byteSource, dataOffset, readCentralDirectory } from '../src/zip-read';
 import {
@@ -73,6 +73,8 @@ export async function read(file: Uint8Array | Blob, holds: readonly string[], op
                     frozenPanes: sheet.frozenPanes,
                     // The runs of hidden rows, only where a row is hidden, so that the answers of sheets that hide none stay as they were.
                     ...(sheet.hiddenRowRuns.length > 0 ? { hiddenRowRuns: sheet.hiddenRowRuns.map(run => [run.first, run.last]) } : {}),
+                    // The runs of grouped rows, only where a row is grouped, for the same reason.
+                    ...(sheet.rowOutlineRuns.length > 0 ? { rowOutlineRuns: sheet.rowOutlineRuns.map(run => [run.first, run.last, run.level, run.collapsed]) } : {}),
                     // The AutoFilter, only where the sheet has one, for the same reason.
                     ...(sheet.autoFilter === null ? {} : { autoFilter: autoFilterAnswer(sheet.autoFilter) }),
                 });
@@ -115,6 +117,8 @@ function columnAnswer(column: XlsxColumn): Json {
     return {
         first: column.first, last: column.last, width: column.width, hidden: column.hidden, style: column.styleIndex,
         bestFit: column.bestFit, customWidth: column.customWidth,
+        // How the columns are grouped, only where they are, so that the answers of sheets that group none stay as they were.
+        ...(column.outlineLevel > 0 ? { outlineLevel: column.outlineLevel } : {}), ...(column.collapsed ? { collapsed: true } : {}),
     };
 }
 
@@ -260,6 +264,22 @@ export function columnInput(value: Json): XlsxColumnInput {
         styleIndex: optional(column, 'style', number, 0),
         bestFit: optional(column, 'bestFit', flag, false),
         customWidth: optional(column, 'customWidth', flag, true),
+        outlineLevel: optional(column, 'outlineLevel', number, 0),
+        collapsed: optional(column, 'collapsed', flag, false),
+    };
+}
+
+/** A sheet's outline to write: `{"rows": [[first, last, level, collapsed], …], "summaryAbove": true, "summaryLeft": true}`. */
+export function outlineInput(value: Json): XlsxOutline {
+    const outline = object(value);
+    return {
+        rows: optional<readonly XlsxOutlineRun[]>(outline, 'rows', rows => list(rows).map(run => {
+            const [first, last, level, collapsed] = list(run);
+            if (first === undefined || last === undefined || level === undefined || collapsed === undefined) throw new Error(`${JSON.stringify(run)} is not a run of grouped rows.`);
+            return { first: number(first), last: number(last), level: number(level), collapsed: flag(collapsed) };
+        }), []),
+        summaryAbove: optional(outline, 'summaryAbove', flag, false),
+        summaryLeft: optional(outline, 'summaryLeft', flag, false),
     };
 }
 

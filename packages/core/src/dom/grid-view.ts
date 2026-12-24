@@ -703,7 +703,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
      * of the built-in Chrome's, and what it means stays the core's. Read at each opening of the part: a part
      * standing keeps the contents it opened with. */
     readonly chrome?: GridChrome<Row>;
-    /** Leaves the ▾ off every header, and Alt+↓ with it (ADR-0050, item 12): the column menu, the column's
+    /** Leaves the ▾ off every header, and Alt+↓ with nothing to do (ADR-0050, item 12): the column menu, the column's
      * commands, is shown unless given. The ▾ is also where a header marks a filtered column. Without it a compact
      * header keeps its box as a mark (ADR-0500), and a header that has no box takes one for the funnel while its
      * column is filtered, a mark with nothing to press: an Auto column its header decides is that much wider while
@@ -858,6 +858,13 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
      * marked. It paints only: the grid neither knows nor counts the rows left out.
      */
     readonly rowHeadingGaps?: (row: number) => HeadingGap | undefined;
+    /**
+     * The number the grid's words name a row by, from its position (ADR-0731): a line of the Find All list, a cell a
+     * Replace or a paste could not write, and the Cell Editor's name. For a Consumer that leaves rows out and numbers
+     * the rest by its own, as ExSheet does over hidden rows, so a sentence names the row its Row Heading shows. A whole
+     * number from 1. None, and a row's number is its place in the order shown, from 1.
+     */
+    readonly rowNumber?: (row: number) => number;
     /** The Row Headings' width in pixels (ADR-0050, ADR-0028): geometry, emitted inline. None, and it is estimated
      * from the Cell Metrics as the wider of the first and the last row's labels, which is the widest for row
      * numbers. */
@@ -1327,6 +1334,7 @@ interface Taken<Row> {
     readonly headerClickSelects: boolean;
     readonly rowHeadings: ((row: number) => string) | undefined;
     readonly rowHeadingGaps: ((row: number) => HeadingGap | undefined) | undefined;
+    readonly rowNumber: ((row: number) => number) | undefined;
     readonly rowHeadingWidth: number | undefined;
     readonly hideHeader: boolean;
     readonly dataEdge: EdgeAnswer | undefined;
@@ -2509,6 +2517,7 @@ export class GridView<Row> {
     // The Row Headings' labels and declared width, and whether the header band stands (ADR-0050, item 1).
     #rowHeadings: ((row: number) => string) | undefined;
     #rowHeadingGaps: ((row: number) => HeadingGap | undefined) | undefined;
+    #rowNumber: ((row: number) => number) | undefined;
     #rowHeadingWidth: number | undefined;
     #hideHeader = false;
     // The Row Headings' width the column geometry was made with, and the one style string every heading and the
@@ -3510,14 +3519,17 @@ export class GridView<Row> {
         if (headerClickSelects === true && onColumnOrderChanged !== undefined) {
             throw new TypeError('headerClickSelects and onColumnOrderChanged both claim a press on a header: declare one of them.');
         }
-        const { rowHeadings, rowHeadingGaps, rowHeadingWidth, hideHeader }: {
-            readonly rowHeadings?: unknown; readonly rowHeadingGaps?: unknown; readonly rowHeadingWidth?: unknown; readonly hideHeader?: unknown;
+        const { rowHeadings, rowHeadingGaps, rowNumber, rowHeadingWidth, hideHeader }: {
+            readonly rowHeadings?: unknown; readonly rowHeadingGaps?: unknown; readonly rowNumber?: unknown; readonly rowHeadingWidth?: unknown; readonly hideHeader?: unknown;
         } = options;
         if (rowHeadings !== undefined && typeof rowHeadings !== 'function') {
             throw new TypeError('rowHeadings is a function of the row\'s position (ADR-0050, item 1).');
         }
         if (rowHeadingGaps !== undefined && typeof rowHeadingGaps !== 'function') {
             throw new TypeError('rowHeadingGaps is a function of the row\'s position (ADR-0731).');
+        }
+        if (rowNumber !== undefined && typeof rowNumber !== 'function') {
+            throw new TypeError('rowNumber is a function of the row\'s position (ADR-0731).');
         }
         if (rowHeadingWidth !== undefined && (typeof rowHeadingWidth !== 'number' || !Number.isFinite(rowHeadingWidth) || rowHeadingWidth <= 0)) {
             throw new RangeError(`rowHeadingWidth is a finite, positive number of pixels (ADR-0050, ADR-0028), not ${typeof rowHeadingWidth === 'number' ? String(rowHeadingWidth) : typeof rowHeadingWidth}.`);
@@ -3580,7 +3592,7 @@ export class GridView<Row> {
             fontKey, onFontProblem: options.onFontProblem,
             onReplace: options.onReplace, findMatch: options.findMatch, findError: options.findError, countErrors: options.countErrors, findsHeaders: options.findsHeaders !== false,
             cellPaint: CellPaint.take(options, this.#cellPaint), headerClickSelects: headerClickSelects === true, formulaBar,
-            rowHeadings: options.rowHeadings, rowHeadingGaps: options.rowHeadingGaps, rowHeadingWidth: options.rowHeadingWidth, hideHeader: hideHeader === true,
+            rowHeadings: options.rowHeadings, rowHeadingGaps: options.rowHeadingGaps, rowNumber: options.rowNumber, rowHeadingWidth: options.rowHeadingWidth, hideHeader: hideHeader === true,
             dataEdge: options.dataEdge, ...summary, referenceOutlines: referenceOutlineOptions(options),
             point: pointOptions(options), completeEditorText: checkedCompleteEditorText(options), pointedAt: checkedPointedAt(options.pointedAt),
         };
@@ -3896,6 +3908,7 @@ export class GridView<Row> {
             // A Placeholder wears its position's heading, and is painted again with new labels.
             this.#placeholders = new Map();
         }
+        this.#rowNumber = taken.rowNumber;
         this.#rowHeadingWidth = taken.rowHeadingWidth;
         this.#hideHeader = taken.hideHeader;
         this.#dataEdge = taken.dataEdge;
@@ -4862,10 +4875,11 @@ export class GridView<Row> {
             if (pressed !== undefined) this.#pressCellButton(pressed.pressed, pressed.resolved);
             return;
         }
-        // Alt+↓ opens the Focus's column menu, on a grid whose headers carry one (ADR-0039).
-        if (action.kind === 'openColumnMenu' && !this.#hideColumnMenu) {
+        // Alt+↓ opens the Focus's column menu, on a grid whose headers carry one (ADR-0039). On one whose headers carry
+        // none it does nothing, and is taken all the same: left to the browser it scrolls a page of rows by (KB-28).
+        if (action.kind === 'openColumnMenu') {
             this.#taken(event);
-            this.#openColumnMenuAtFocus();
+            if (!this.#hideColumnMenu) this.#openColumnMenuAtFocus();
             return;
         }
         // Ctrl+Shift+C copies with headers, on a grid that offers it (ADR-0005), as the Context Menu's item does: the key
@@ -6045,7 +6059,7 @@ export class GridView<Row> {
         const frame = make('div', 'ex-edit-dialog');
         frame.setAttribute('role', 'dialog');
         const name = this.#labelOf(gridLabelIds.cellEditor)
-            .replaceAll('{column}', itemAt(this.#columns, at.column).header).replaceAll('{row}', String(at.row + 1));
+            .replaceAll('{column}', itemAt(this.#columns, at.column).header).replaceAll('{row}', this.#rowNumbered(at.row));
         const title = make('div', 'ex-edit-dialog-title');
         title.id = `${this.#ids}edit-dialog-title`;
         title.textContent = name;
@@ -10992,7 +11006,7 @@ export class GridView<Row> {
         const resolved = itemAt(this.#columns, cell.column);
         const name = resolved.column.name;
         const refused = (reason: string | undefined, byRow = false): void => {
-            this.#refuseReplace([{ rowNumber: cell.row + 1, column: headerOf(resolved), reason, byRow }]);
+            this.#refuseReplace([{ rowNumber: this.#rowNumberOf(cell.row), column: headerOf(resolved), reason, byRow }]);
         };
         // With nobody hearing the write, it is refused and said, never a step that looks like it wrote.
         const heard = this.#editHeard;
@@ -11165,7 +11179,7 @@ export class GridView<Row> {
                 }
                 const now = index < this.#columns.length ? itemAt(this.#columns, index) : undefined;
                 return {
-                    rowNumber: cell.row + 1, column: now?.column.name === cell.column ? headerOf(now) : cell.column, reason: cell.message,
+                    rowNumber: this.#rowNumberOf(cell.row), column: now?.column.name === cell.column ? headerOf(now) : cell.column, reason: cell.message,
                     // Refused with no words in a column that asks the row: it is the cell that takes no write (ADR-0520).
                     byRow: cell.message === undefined && request.rowEditableColumns?.includes(cell.column) === true,
                 };
@@ -11297,7 +11311,7 @@ export class GridView<Row> {
         const resolved = this.#columns.find(({ column }) => column.name === match.column);
         const column = resolved === undefined ? match.column : headerOf(resolved);
         const where = match.rowLabel === undefined
-            ? filledWords(this.#labelOf(findPanelLabelIds.findAllInRow), { row: String(match.row + 1), column })
+            ? filledWords(this.#labelOf(findPanelLabelIds.findAllInRow), { row: this.#rowNumbered(match.row), column })
             : filledWords(this.#labelOf(findPanelLabelIds.findAllInLabelledRow), { row: match.rowLabel, column });
         return { where, text: match.text };
     }
@@ -11907,7 +11921,7 @@ export class GridView<Row> {
         const spills = refusal.kind === 'paste' && refusal.reason === 'shapeMismatch' && this.#pasteMaySpill;
         const id = refusal.kind === 'copy' ? copyRefusalLabelIds[refusal.reason] : spills ? shapeMismatchMaySpillLabelId : pasteRefusalLabelIds[refusal.reason];
         const words = this.#labelOf(id);
-        const numbered = row === undefined ? words : words.replaceAll(rowPlaceholder, String(row + 1));
+        const numbered = row === undefined ? words : words.replaceAll(rowPlaceholder, this.#rowNumbered(row));
         if (column === undefined || !numbered.includes(columnPlaceholder)) return numbered;
         const refused = headerOf(itemAt(this.#columns, column));
         // As text, never as a replacement pattern: a header may hold `$&`.
@@ -11999,7 +12013,8 @@ export class GridView<Row> {
         // Positions mean something only under the order they were written in: a handler that moved it, or
         // took the cells away, places nothing (ADR-0011).
         const extent = this.#extent;
-        const written = itemAt(plan.targets, 0);
+        const planned = itemAt(plan.targets, 0);
+        const written = intent.stoodIn ?? planned;
         if (this.#sequence() !== version || bottomRow(written) >= extent.rowCount
             || written.leftColumn + written.columnCount > extent.columnCount) {
             return;
@@ -12007,7 +12022,7 @@ export class GridView<Row> {
         // One value of plain text went into one cell of a larger Selection, which collapses to it (ADR-0014,
         // amended 2026-09-29); a spilled block becomes the Selection, with nothing scrolled (ADR-0050, item 3).
         const spilled = this.#pasteMaySpill && plan.targets.length === 1 && target.ranges.length === 1
-            && !sameSelectionRange(written, itemAt(target.ranges, 0));
+            && !sameSelectionRange(planned, itemAt(target.ranges, 0));
         if (!plan.collapsesSelection && !spilled) return;
         if (this.#apply(this.#held.selection.place(written, cellPosition(written.topRow, written.leftColumn), extent))) this.#invalidate();
     }
@@ -15173,7 +15188,7 @@ export class GridView<Row> {
             setAttribute(field, 'aria-invalid', edit.error === undefined ? undefined : 'true');
             setAttribute(field, 'aria-describedby', edit.error === undefined ? undefined : this.#message.id);
             setAttribute(field, 'aria-label', this.#labelOf(gridLabelIds.cellEditor)
-                .replaceAll('{column}', itemAt(this.#columns, edit.cell.column).header).replaceAll('{row}', String(edit.cell.row + 1)));
+                .replaceAll('{column}', itemAt(this.#columns, edit.cell.column).header).replaceAll('{row}', this.#rowNumbered(edit.cell.row)));
             setAttribute(field, 'aria-description', this.#labelOf(editorModeLabelIds[edit.mode]));
         }
         edit.slot?.review();
@@ -15346,6 +15361,21 @@ export class GridView<Row> {
         const text: unknown = label(index);
         if (typeof text !== 'string') throw new TypeError(`rowHeadings answers a row's label as text, not ${String(text)} (ADR-0050).`);
         return text;
+    }
+
+    // The number the grid's words name the row at `index` by (ADR-0731): the Consumer's where it numbers its rows, refused
+    // where it is none, else its place in the order, from 1.
+    #rowNumberOf(index: number): number {
+        const number: unknown = this.#rowNumber === undefined ? index + 1 : this.#rowNumber(index);
+        if (typeof number !== 'number' || !Number.isSafeInteger(number) || number < 1) {
+            throw new TypeError(`rowNumber answers a row's number, a whole number from 1, not ${String(number)} (ADR-0731).`);
+        }
+        return number;
+    }
+
+    // That number as the words hold it.
+    #rowNumbered(index: number): string {
+        return String(this.#rowNumberOf(index));
     }
 
     // A painted position's Heading Gap (ADR-0731), refused where the Consumer answers anything but one of the three.

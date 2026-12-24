@@ -901,7 +901,7 @@ async function hearAltDown(page) {
     });
 }
 
-test('KB-28: Alt+↓ is taken from the browser where the column has a menu, the page unmoved; on a grid with no column menu it opens nothing (ADR-0039) @behaviour', async ({ page }) => {
+test('KB-28: Alt+↓ is taken from the browser, the page unmoved, where the column has a menu and on a grid with no column menu, where it opens nothing (ADR-0039) @behaviour', async ({ page }) => {
     await page.goto('/features');
     await expect(grid(page).locator('.ex-row').first()).toBeVisible();
     await hearAltDown(page);
@@ -923,6 +923,9 @@ test('KB-28: Alt+↓ is taken from the browser where the column has a menu, the 
     await expectActiveDescendant(wide, /r2c3$/);
     await page.keyboard.press('Alt+ArrowDown');
     await settled(wide);
+    // Taken here too: left to the browser, the key scrolls a page of rows by, over frames of its own, so the Focus's
+    // cell read at once was still there, and only a slowed page (the Hunt's widened run) had it gone.
+    expect(await page.evaluate(() => window.__altDown?.defaultPrevented)).toBe(true);
     await expect(wide.locator('.ex-popover')).toHaveCount(0);
     await expectActiveDescendant(wide, /r2c3$/);
     await expectKeyboardOn(wide);

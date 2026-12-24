@@ -73,7 +73,7 @@ function marked **Decide** waits for its ADR, and the P1 functions marked **Read
 | `MAX` | Supported | — | |
 | `COUNT` | Supported | — | |
 | `COUNTA` | Supported | — | |
-| `SUMIF` | Supported | — | Observed Windows cases; ASCII criteria and numeric comparisons. Culture-sensitive numeric text, text ordering, criteria longer than 255 characters, and resizing computed References are refused; ticket 08 |
+| `SUMIF` | Supported | — | Observed Windows cases; text criteria, beyond ASCII where no folding would change the answer (ADR-0047, 2026-12-24), and numeric comparisons. Culture-sensitive numeric text, text ordering, criteria longer than 255 characters, and resizing computed References are refused; ticket 08 |
 | `SUMIFS` | Supported | — | As SUMIF; every criteria range must have the result range's shape |
 | `COUNTIF` | Supported | — | As SUMIF; absent cells and formula-empty text remain distinct |
 | `COUNTIFS` | Supported | — | As COUNTIF; every criteria range must have the same shape |
@@ -121,7 +121,7 @@ function marked **Decide** waits for its ADR, and the P1 functions marked **Read
 | Function | Status | Priority | Notes |
 |---|---|---|---|
 | `XLOOKUP` | Supported | — | Binary search only over data sorted as the mode says (ADR-0047) |
-| `VLOOKUP` | Supported | — | Observed exact/approximate duplicates. Approximate searches require homogeneous, nonblank, error-free, sorted keys; exact text is ASCII; unobserved error-key outcomes are refused. Ticket 09 |
+| `VLOOKUP` | Supported | — | Observed exact/approximate duplicates. Approximate searches require homogeneous, nonblank, error-free, sorted keys; exact text beyond ASCII answers where no folding would change the answer (ADR-0047, 2026-12-24); unobserved error-key outcomes are refused. Ticket 09 |
 | `HLOOKUP` | Supported | — | As VLOOKUP, with the keys across the first row |
 | `INDEX` | Supported | — | Spills a whole row or column for a row or a column of 0 (ADR-0125); over a range of several rows and several columns, a Spill Range included, `column_num` left out is `#REF!`, as Excel's is (seventeenth run) |
 | `MATCH` | Supported | — | As VLOOKUP; descending equality takes the first duplicate. Descending nearest non-equal duplicate choice is refused pending observation |
@@ -230,10 +230,10 @@ Dates are serial day numbers in Excel's 1900 date system, 29 February 1900 inclu
 | `SUBSTITUTE` | Supported | — | |
 | `REPLACE` | Supported | — | |
 | `FIND` | Supported | — | |
-| `SEARCH` | Supported | — | ASCII and the recorded BMP alphabet; supplementary and other characters are #VALUE!; ticket 12 |
-| `UPPER` | Supported | — | ASCII and the recorded BMP casing alphabet; other characters are #VALUE!; ticket 12 |
+| `SEARCH` | Supported | — | ASCII and the recorded BMP alphabet; other text where no folding would change the answer, else #VALUE! (ADR-0047, 2026-12-24); ticket 12 |
+| `UPPER` | Supported | — | ASCII, the recorded BMP casing alphabet and characters that have no case (ADR-0047, 2026-12-24); other characters are #VALUE!; ticket 12 |
 | `LOWER` | Supported | — | As UPPER, plus the recorded uppercase Greek sigma contexts; other contexts are #VALUE! |
-| `PROPER` | Supported | — | As UPPER, with only isolated sigma letters; other sigma contexts are #VALUE! |
+| `PROPER` | Supported | — | As UPPER, with only isolated sigma letters; other sigma contexts, and a letter directly after a kana or an ideograph, are #VALUE! |
 | `REPT` | Supported | — | |
 | `EXACT` | Supported | — | |
 | `TEXT` | Supported | — | Its code in the invariant spelling, under every culture, shown as a cell format shows it (ADR-0120) |

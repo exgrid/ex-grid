@@ -338,8 +338,9 @@ function openList(item: SheetToolbarItemSlotContext, list: ItemList): void {
  * the item's place is the browser's to tell, and nothing on the grid's way to a paint waits for it. An ancestor that
  * makes itself the frame fixed elements stand in, by a transform, moves the list by its own offset, which is taken off.
  */
-function place(contents: HTMLElement, holder: HTMLElement): void {
-    const item = boxOf(contents).getBoundingClientRect();
+function place(standing: HTMLElement, holder: HTMLElement): void {
+    const contents = boxOf(standing);
+    const item = contents.getBoundingClientRect();
     holder.style.position = 'fixed';
     holder.style.left = `${String(item.left)}px`;
     holder.style.top = `${String(item.bottom)}px`;

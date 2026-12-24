@@ -92,7 +92,14 @@ public readonly record struct XlsxCell(
 /// on its edge, AutoFit Column Width); the file does not say which.</param>
 /// <param name="CustomWidth">Whether the width is one set for the columns (<c>customWidth</c>), rather than the default width written
 /// only so that a range that records a style has a width.</param>
-public sealed record XlsxColumn(int First, int Last, double? Width, bool Hidden = false, int StyleIndex = 0, bool BestFit = false, bool CustomWidth = true);
+public sealed record XlsxColumn(int First, int Last, double? Width, bool Hidden = false, int StyleIndex = 0, bool BestFit = false, bool CustomWidth = true)
+{
+    /// <summary>How many of the sheet's groups hold the columns (<c>outlineLevel</c>), 0 to 7.</summary>
+    public int OutlineLevel { get; init; }
+
+    /// <summary>Whether the group beside the columns is collapsed (<c>collapsed</c>): the mark is on the column that summarises the group.</summary>
+    public bool Collapsed { get; init; }
+}
 
 /// <summary>
 /// The rows and columns a sheet's view freezes (<c>&lt;pane state="frozen"&gt;</c>): the first <paramref name="Rows"/> rows stay
@@ -106,6 +113,22 @@ public sealed record XlsxFrozenPanes(int Rows, int Columns);
 /// <param name="First">The run's first row, from zero (row 1 is 0).</param>
 /// <param name="Last">The run's last row, from zero, not before <paramref name="First"/>.</param>
 public sealed record XlsxRowRun(int First, int Last);
+
+/// <summary>A run of rows grouped alike (<c>&lt;row outlineLevel="…" collapsed="…"&gt;</c>), from <paramref name="First"/> to <paramref name="Last"/>, both from zero and both inside it.</summary>
+/// <param name="First">The run's first row, from zero (row 1 is 0).</param>
+/// <param name="Last">The run's last row, from zero, not before <paramref name="First"/>.</param>
+/// <param name="Level">How many of the sheet's groups hold the rows, 0 to 7; 0 for rows in no group that mark one collapsed.</param>
+/// <param name="Collapsed">Whether the group beside the rows is collapsed: the mark is on the row that summarises the group.</param>
+public sealed record XlsxOutlineRun(int First, int Last, int Level, bool Collapsed = false);
+
+/// <summary>
+/// The outline of a sheet to write: the groups of its rows, and on which side of a group its summary stands. The groups of its
+/// columns are its column ranges' (<see cref="XlsxColumn.OutlineLevel"/>).
+/// </summary>
+/// <param name="Rows">The rows grouped, or that mark a group collapsed, as runs in order that do not overlap.</param>
+/// <param name="SummaryAbove">Whether the row that summarises a group stands above it (<c>summaryBelow="0"</c>); below it, as Excel's default, otherwise.</param>
+/// <param name="SummaryLeft">Whether the column that summarises a group stands left of it (<c>summaryRight="0"</c>); right of it otherwise.</param>
+public sealed record XlsxOutline(IReadOnlyList<XlsxOutlineRun> Rows, bool SummaryAbove = false, bool SummaryLeft = false);
 
 /// <summary>A Custom AutoFilter's comparison (ECMA-376 Part 1, §18.18.31, ST_FilterOperator); <see cref="Equal"/> when the file names none.</summary>
 public enum XlsxFilterOperator

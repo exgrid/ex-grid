@@ -70,7 +70,8 @@ export function sheetCopyAnswer(sheet: Sheet, request: GridCopyRequest, refused:
     const [only] = copies;
     const [segment] = plan.segments;
     // A copy over rows an AutoFilter leaves out copies the rows shown only, cell by cell, as Excel's does over a filtered
-    // range: the rows hidden by hand inside it go with them, as they go in Excel's (ADR-0733 section 5).
+    // range: the rows hidden by hand inside it go with them, as they go in Excel's (ADR-0733 section 5). The columns
+    // hidden inside it are copied, as every copy of one range copies them (ADR-0731 section 4).
     const filtered = plan.segments.some(each => {
         const range = places.range(each);
         return sheet.filteredRows.hasAny(range.first.row, range.last.row);
@@ -84,25 +85,37 @@ export function sheetCopyAnswer(sheet: Sheet, request: GridCopyRequest, refused:
             i => new CellAddress(range.first.row + Math.floor(i / width), range.first.column + (i % width)));
         return { answer: { kind: 'write', text, html }, own: new SheetOwnCopy(defined(only.block, 'the copy\'s Entries'), text, html) };
     }
-    return { answer: assembled(sheet, plan, request.withHeaders, places), own: undefined };
+    return { answer: assembled(sheet, plan, request.withHeaders, places, filtered), own: undefined };
 }
 
 // The Values of several ranges, cell by cell, in the grid's own assembly; the cells in the order the table writes
 // them, header cells apart, so that the refused ones are marked.
-function assembled(sheet: Sheet, plan: CopyPlan, withHeaders: boolean, places: SheetPlaces): GridCopyAnswer {
+function assembled(sheet: Sheet, plan: CopyPlan, withHeaders: boolean, places: SheetPlaces, filtered: boolean): GridCopyAnswer {
     const written: CellAddress[] = [];
-    // The plan names the grid's cells, which show the Sheet's through its places (ADR-0731 section 3).
-    const { text, html } = assembleCopy(plan, {
-        displayAt: (row, column) => copiedText(sheet, places.address({ row, column })),
+    // The plan names the grid's cells, which show the Sheet's through its places (ADR-0731 section 3); over rows left out
+    // its columns are the Sheet's own, the hidden ones among them.
+    const columnAt = (column: number): number => (filtered ? column : places.sheetColumn(column));
+    const addressAt = (row: number, column: number): CellAddress => new CellAddress(places.sheetRow(row), columnAt(column));
+    const { text, html } = assembleCopy(filtered ? inSheetColumns(plan, places) : plan, {
+        displayAt: (row, column) => copiedText(sheet, addressAt(row, column)),
         rawAt: (row, column) => {
-            const address = places.address({ row, column });
+            const address = addressAt(row, column);
             written.push(address);
             const value = sheet.getValue(address);
             return value === undefined ? '' : value.toString();
         },
-        ...(withHeaders ? { headerAt: (column: number) => CellAddress.columnName(places.sheetColumn(column)) } : {}),
+        ...(withHeaders ? { headerAt: (column: number) => CellAddress.columnName(columnAt(column)) } : {}),
     });
     return { kind: 'write', text, html: markRefused(sheet, html, written.length, i => defined(written[i], 'a written cell')) };
+}
+
+// `plan` with its columns named as the Sheet's, from the first of each segment to its last, the hidden ones included.
+function inSheetColumns(plan: CopyPlan, places: SheetPlaces): CopyPlan {
+    const segments = plan.segments.map(segment => {
+        const { first, columnCount } = places.range(segment);
+        return { ...segment, leftColumn: first.column, columnCount };
+    });
+    return { ...plan, segments };
 }
 
 // A cell's text as the engine's copy writes it: as the cell shows it at no particular width, and a Value its format

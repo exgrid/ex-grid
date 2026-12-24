@@ -7,8 +7,10 @@ import type { Culture } from '../../culture';
 import { compareValues, isMulti } from '../evaluator';
 import type { FunctionCall } from '../function-definition';
 import { literalReference } from '../nodes';
+import { areDifferentMoments, couldSpellNumber, holdsAsciiDigit } from '../number-spelling';
 import { Operand } from '../operand';
 import { Area } from '../reference';
+import { isAsciiText, wholeTextMatcher, widestForm } from '../text-search';
 import { numberResult, unlifted } from './shared';
 
 export function sumIf(call: FunctionCall): Operand { return conditionalAggregate(call, 'sum', true); }
@@ -189,19 +191,13 @@ class CriteriaRange {
 
 type CriterionOperator = '=' | '<>' | '<' | '>' | '<=' | '>=';
 
-/** Whether text holds a character outside what the runs settled for criteria: beyond ASCII, or a separator a culture reads its own way. */
-function unsettledCharacter(text: string): boolean {
-    for (let i = 0; i < text.length; i++) {
-        const c = text.charAt(i);
-        if (text.charCodeAt(i) > 127 || c === ',' || c === '/' || c === ':' || c === '%' || c === '$') return true;
-    }
-    return false;
-}
-
-/** Whether text holds a character beyond ASCII. */
-function beyondAscii(text: string): boolean {
-    for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) > 127) return true;
-    return false;
+/**
+ * Whether the text could be a number whose reading the runs have not settled: ASCII digits beside a separator a culture
+ * reads its own way, or text beyond ASCII that could spell a number, a date or a time (`１００`, `1月5日`).
+ */
+function unsettledNumber(text: string, dotDecimal: boolean): boolean {
+    if (!isAsciiText(text)) return couldSpellNumber(text);
+    return holdsAsciiDigit(text) && (/[,/:%$]/u.test(text) || (!dotDecimal && text.includes('.')));
 }
 
 /** .NET's `bool.TryParse`: `True` or `False` in any case, white space and NUL trimmed from either end. */
@@ -236,19 +232,22 @@ class Criterion {
     readonly wanted: Value | undefined;
     readonly onlyAbsent: boolean;
     readonly dotDecimal: boolean;
+    /** Whether a text could be a number to Excel, so that only what holds either way is answered. */
+    readonly #couldBeNumber: boolean;
+    /** Whether a text is the wanted one, where either is beyond ASCII; made when the first such text is met. */
+    #beyondAscii: ((text: string) => boolean | undefined) | undefined;
 
     private constructor(operator: CriterionOperator, wanted: Value | undefined, onlyAbsent: boolean, dotDecimal: boolean) {
         this.operator = operator;
         this.wanted = wanted;
         this.onlyAbsent = onlyAbsent;
         this.dotDecimal = dotDecimal;
+        this.#couldBeNumber = wanted?.kind === 'text' && !isAsciiText(wanted.text) && couldSpellNumber(wanted.text);
     }
 
     /** The criterion a Value states, or `undefined` where its reading is one the runs have not settled (a refusal). */
     static parse(value: Value | undefined, culture: Culture): Criterion | undefined {
-        const dotDecimal = culture.data.numberDecimalSeparator === '.';
-        if (!dotDecimal && value?.kind === 'text' && value.text.includes('.')) return undefined;
-        return Criterion.#parseValue(value, dotDecimal);
+        return Criterion.#parseValue(value, culture.data.numberDecimalSeparator === '.');
     }
 
     static #parseValue(value: Value | undefined, dotDecimal: boolean): Criterion | undefined {
@@ -272,10 +271,10 @@ class Criterion {
         for (const error of errorValues) {
             if (equalsIgnoreCase(s, error)) return equality ? make(op, Value.fromError(error)) : undefined;
         }
+        if (!isAsciiText(s)) return equality && !isWrittenWide(s) ? make(op, Value.fromText(s)) : undefined;
         // Criteria numbers are culture-sensitive; only the invariant numeric spelling is
-        // admitted until the other cultures have been observed. Unicode text is likewise
-        // refused instead of delegating its matching to a platform-dependent collation.
-        if (unsettledCharacter(s)) return undefined;
+        // admitted until the other cultures have been observed.
+        if (unsettledNumber(s, dotDecimal)) return undefined;
         const number = tryParseInvariantDouble(s);
         if (number !== undefined) return Number.isFinite(number) && shortNumericText(s) ? make(op, Value.fromNumber(number)) : undefined;
         const boolean = tryParseBoolean(s);
@@ -303,7 +302,7 @@ class Criterion {
             if (candidate?.kind === 'number') return this.#compare(compareValues(candidate, wanted));
             if (this.operator === '=' && candidate?.kind === 'text') {
                 const text = candidate.text;
-                if (unsettledCharacter(text) || (!this.dotDecimal && text.includes('.'))) return undefined;
+                if (unsettledNumber(text, this.dotDecimal)) return undefined;
                 const number = tryParseInvariantDouble(text);
                 if (number !== undefined) {
                     return Number.isFinite(number) && shortNumericText(text) ? compareValues(Value.fromNumber(number), wanted) === 0 : undefined;
@@ -316,10 +315,19 @@ class Criterion {
             return this.operator === '=' ? same : this.operator === '<>' && !same;
         }
         if (candidate === undefined) return (wanted.text.length === 0 && this.operator === '=') || (wanted.text.length > 0 && this.operator === '<>');
+        if (candidate.kind === 'number' && this.#couldBeNumber) return undefined;
         if (candidate.kind !== 'text') return this.operator === '<>';
-        if (beyondAscii(candidate.text)) return undefined;
-        const sameText = matchesCriteriaText(wanted.text, candidate.text);
-        return this.operator === '=' ? sameText : !sameText;
+        const same = this.#isWanted(wanted.text, candidate.text);
+        return same === undefined ? undefined : this.operator === '=' ? same : !same;
+    }
+
+    /** Whether a cell's text is the wanted one; `undefined` where the answer is one the runs have not settled. */
+    #isWanted(wanted: string, text: string): boolean | undefined {
+        if (wanted.length === 0 || (isAsciiText(wanted) && isAsciiText(text))) return matchesCriteriaText(wanted, text);
+        this.#beyondAscii ??= wholeTextMatcher(wanted, 'literal');
+        const same = this.#beyondAscii(text);
+        // Two texts that both spell a number may be one number written two ways.
+        return same === false && this.#couldBeNumber && couldSpellNumber(text) && !areDifferentMoments(wanted, text) ? undefined : same;
     }
 
     #compare(comparison: number): boolean {
@@ -333,6 +341,12 @@ class Criterion {
             default: throw new Error(`Internal: ${String(this.operator)} is no criterion operator.`);
         }
     }
+}
+
+/** Whether a criterion beyond ASCII would be an operator, a boolean or an Error Value were it written in ASCII (`＞5`, `ＴＲＵＥ`): whether Excel reads it so is not known. */
+function isWrittenWide(text: string): boolean {
+    const form = widestForm(text);
+    return /^[＝＜＞]/u.test(text) || tryParseBoolean(form) !== undefined || errorValues.some(error => equalsIgnoreCase(form, error));
 }
 
 /** Upper case as `char.ToUpperInvariant` makes it, for the ASCII a criterion's text is held to. */
