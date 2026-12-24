@@ -124,6 +124,7 @@ public sealed class ScriptBoardTests : BunitContext
         {
             output = """{"output":"chosen","input":"trades","version":0,"on":["desk","day"],"values":[["FX","2026-10-20T09:30:00"]]}""",
             snapshot = 1,
+            enteredKinds = Array.Empty<string>(),
             source = (int?)null,
         }));
         await cut.InvokeAsync(() => Bridge().Value.Heard("output", payload));
@@ -429,7 +430,7 @@ public sealed class ScriptBoardTests : BunitContext
 
         var arguments = JsonSerializer.Serialize(new object[]
         {
-            "output", new { output = """{"output":"chosen","input":"trades","version":0,"on":["desk"],"values":[["FX"]]}""", snapshot = 1, source = (int?)null },
+            "output", new { output = """{"output":"chosen","input":"trades","version":0,"on":["desk"],"values":[["FX"]]}""", snapshot = 1, enteredKinds = Array.Empty<string>(), source = (int?)null },
         });
         using var crossed = JsonDocument.Parse($$"""{"held":2,"bytes":{{Encoding.UTF8.GetByteCount(arguments)}}}""");
         Task held = Task.CompletedTask, released = Task.CompletedTask;

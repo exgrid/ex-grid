@@ -75,6 +75,11 @@ export class BoundSheetView {
         this.#workbook = undefined;
     }
 
+    /** @internal Reads its inputs' rows again, one of them having new ones (ADR-0806). */
+    refresh(): void {
+        this.narrowTo(this.#conditions);
+    }
+
     /** The Workbook computed over the rows shown, for what its cells say now; not the one on screen, and not to be
      * changed. TODAY and NOW wait in it, as they do until a screen says the day. */
     computed(): Workbook {

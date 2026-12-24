@@ -70,7 +70,10 @@ public static partial class BoardSpec
             {
                 json.WriteStartObject(output.Name);
                 json.WriteString("from", output.From);
-                WriteNames(json, "on", output.On);
+                if (output.Entered)
+                    json.WriteBoolean("entered", true);
+                else
+                    WriteNames(json, "on", output.On);
                 json.WriteString("confirm", output.Confirm);
                 json.WriteEndObject();
             }

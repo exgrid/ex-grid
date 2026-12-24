@@ -248,7 +248,7 @@ describe('Blazor ExBoard seen from the browser (ADR-0370 section 1, ADR-0065)', 
 
         expect(drawn.last.diff?.sameAs(BoardDiff.empty)).toBe(true);
         expect(dotnet.of('Heard')).toEqual([
-            ['output', { output: '{"output":"chosen","input":"trades","version":1,"on":["desk"],"values":[["FX"]]}', snapshot: 1, source: null }],
+            ['output', { output: '{"output":"chosen","input":"trades","version":1,"on":["desk"],"values":[["FX"]]}', snapshot: 1, source: null, enteredKinds: [] }],
             ['diff', { diff: BoardDiff.empty.toJson(), diffsSent: 4 }],
         ]);
     });

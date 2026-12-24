@@ -239,7 +239,7 @@
             series with what each series kind means (the Chart Spec's own definitions, word for word), a pivot's layout,
             its fields' sorts, Hidden Items, Label and Value Filters and its values' Aggregations, a figure with each of
             its parts, and a sheet's cells, formats and formulas. A model given <code>draw_board</code> alone has what it needs to write any of the five. It costs about
-            27,200 characters, some 6,800 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
+            28,700 characters, some 7,200 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
             <code>@@ex-grid/board</code>'s <code>boardSpecTool</code> is the same definition, word for word.
         </p>
         <p>
@@ -352,6 +352,36 @@
             is told.
         </p>
         <DocsExample Builtin="typeof(ComputedBoardBuiltin)" Mud="typeof(ComputedBoardMud)" Files="@(["Examples/Board/ComputedBoard.cs"])" />
+        <p>
+            "List this week's breaks so that I can decide on each" asks for something no table holds: what the user has to say about
+            each row. The model declares those as <strong>columns the user fills in</strong>, and what names a row:
+            <code>"key": ["breakId"], "entered": [{"name": "decision", "type": "text", "choices": ["Approve", "Reject", "Ask"]},
+            {"name": "agreed", "type": "decimal", "startsAs": "amount"}]</code>. A grid shows one with a pencil in its header, and the
+            user types into it, pastes a block from a spreadsheet or presses Delete. A pivot, a figure, a chart, a sheet and a
+            computed column read it as any other column, and follow each entry at once.
+        </p>
+        <ul>
+            <li><strong>Your data is never edited.</strong> <code>startsAs</code> shows the data's value until the user writes another,
+                in a column of its own beside the data's, which stays as it was. Clearing the cell brings the data's value back.</li>
+            <li><strong>An entry belongs to its record.</strong> It is kept by the <code>key</code>, so tomorrow's rows in another order
+                show it where it belongs. A row whose key is missing, or is another row's too, is refused by its number.</li>
+            <li><strong>What cannot be read is not written.</strong> Text that is none of the <code>choices</code>, or no number, keeps the
+                editor open and says why. A paste with one such value writes nothing, and names it under the grid.</li>
+            <li><strong>An output hands it on.</strong> One with <code>"entered": true</code> in place of <code>"on"</code>
+                gives your app every row filled in, by its key, whether the grid's filter shows it or not, once the user presses the
+                button. <code>BoardOutput.Take</code> gives a workflow its own rows with those columns after them. Whether an approval
+                books anything is your app's affair.</li>
+            <li><strong>The model is told, and does not lose it.</strong> The answer says how many rows are filled in, with the first
+                twenty. The entries are part of the Board Diff, so they stay when the model draws the Board again; a call whose own
+                declaration would lose some is refused with what would go, until it names the input in <code>"reset"</code>.</li>
+        </ul>
+        <p>
+            Below, type <code>a</code> in a Decision and press Tab: the choice is completed, and the pivot counts it. Change an
+            Agreed amount, then press <em>Send decisions</em>. An input held on a server takes no such column, since its sort and its
+            pivots run where the entries are not.
+        </p>
+        <DocsExample Title="Breaks, with a decision to fill in for each" Builtin="typeof(EntryBoardBuiltin)" Mud="typeof(EntryBoardMud)"
+                     Files="@(["Examples/Board/EntryBoard.cs"])" />
         <p>
             To change what it drew ("sort it by P&amp;L", "show the losses in red"), the model sends the Board again,
             whole, through the same tool: the data travels by name, so the Board costs the few hundred tokens of its

@@ -234,3 +234,88 @@ for (const host of ['@behaviour', '@blazor']) {
         });
     });
 }
+
+// The Board on /board-entry (ADR-0806): twenty-four breaks, each with a decision out of three, an amount that starts as the
+// data's, a date and a note for the user to fill in; a pivot by decision and a total of the agreed amounts follow, and a press
+// hands on what was filled in. Under Blazor the Board is typed into in the browser, and .NET hears the output alone.
+
+/** A cell of the blotter on /board-entry, by its row's break and its column's place, 4 the decision and 5 the agreed amount. */
+const entry = (page, id, column) => grid(page, 'blotter').locator('.ex-viewport [role=row]').filter({ has: page.getByText(id, { exact: true }) })
+    .locator(`[aria-colindex="${column}"]`);
+
+/** What the pivot and the total under the blotter show, once the page and the host are still. */
+async function followed(page) {
+    await circuitQuiet();
+    await settled(grid(page, 'decided'));
+    const pivot = await grid(page, 'decided').locator('[role=row]').evaluateAll(rows => rows
+        .map(row => [...row.querySelectorAll('[role=gridcell], [role=rowheader]')].map(cell => cell.textContent.trim()).join(' ')).filter(row => row !== ''));
+    return { pivot, total: await view(page, 'total').locator('.ex-board-figure-value').textContent() };
+}
+
+for (const host of ['@behaviour', '@blazor']) {
+    test(`ADR-0806: what is typed into a column to fill in is in every view at once, and is handed on by its row's key ${host}`, async ({ page }) => {
+        await page.goto('/board-entry');
+        await expect.poll(() => followed(page)).toEqual({ pivot: ['(blank) 24 34,417.00', 'Grand Total 24 34,417.00'], total: '34,417.00' });
+
+        // At machine speed: a choice completed from its first letter, then the amount beside it, then in the row below the one choice that begins with r.
+        await entry(page, 'B-1', 4).click({ force: true });
+        await page.keyboard.type('a');
+        await page.keyboard.press('Tab');
+        await page.keyboard.type('-2,500.25');
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('ArrowLeft');
+        await page.keyboard.type('r');
+        await page.keyboard.press('Enter');
+
+        await expect(entry(page, 'B-1', 4)).toHaveText('Approve');
+        await expect(entry(page, 'B-1', 6)).toHaveText('500.25');
+        await expect.poll(() => followed(page)).toEqual({
+            pivot: ['Approve 1 -2,500.25', 'Reject 1 4,919.50', '(blank) 22 32,498.00', 'Grand Total 24 34,917.25'], total: '34,917.25',
+        });
+
+        await view(page, 'blotter').getByRole('button', { name: 'Send decisions' }).click();
+
+        await expect(page.locator('#raised')).toHaveText('{"output":"decisions","input":"breaks","version":0,"on":["breakId","decision","agreed","due","note"],'
+            + '"entered":["decision","agreed","due","note"],"values":[["B-1","Approve",-2500.25,null,null],["B-2","Reject",4919.5,null,null]]}');
+    });
+}
+
+test('ADR-0806: a text that is none of the choices holds the editor and says why, and Delete brings the data\'s value back @behaviour', async ({ page }) => {
+    await page.goto('/board-entry');
+    await entry(page, 'B-1', 4).click({ force: true });
+    await page.keyboard.type('nope');
+    await page.keyboard.press('Enter');
+
+    await expect(view(page, 'blotter').getByRole('tooltip')).toHaveText('\'nope\' is not a choice of \'decision\': write one of Approve, Reject and Hold.');
+    await expect(view(page, 'total').locator('.ex-board-figure-value')).toHaveText('34,417.00');
+    await page.keyboard.press('Escape');
+
+    await entry(page, 'B-1', 5).click({ force: true });
+    await page.keyboard.type('0');
+    await page.keyboard.press('Enter');
+    await expect(entry(page, 'B-1', 6)).toHaveText('3,000.50');
+    await entry(page, 'B-1', 5).click({ force: true });
+    await page.keyboard.press('Delete');
+
+    await expect(entry(page, 'B-1', 5)).toHaveText('-3,000.50');
+    await expect(entry(page, 'B-1', 6)).toHaveText('0.00');
+});
+
+test('ADR-0806: a block copied from a spreadsheet spills over the columns to fill in, and one value it cannot read writes nothing @behaviour', async ({ page }) => {
+    await page.goto('/board-entry');
+    await page.evaluate(() => navigator.clipboard.writeText('hold\t10%\r\nReject\t5\r\n'));
+    await entry(page, 'B-1', 4).click({ force: true });
+    await page.keyboard.press('ControlOrMeta+V');
+
+    await expect(entry(page, 'B-2', 5)).toHaveText('5.00');
+    await expect(entry(page, 'B-1', 4)).toHaveText('Hold');
+    await expect(entry(page, 'B-1', 5)).toHaveText('0.10');
+
+    await page.evaluate(() => navigator.clipboard.writeText('Hold\t1\r\nmaybe\t2\r\n'));
+    await entry(page, 'B-3', 4).click({ force: true });
+    await page.keyboard.press('ControlOrMeta+V');
+
+    await expect(view(page, 'blotter').getByText('Nothing was pasted: \'maybe\' is not a choice of \'decision\': write one of Approve, Reject and Hold.')).toBeVisible();
+    await expect(entry(page, 'B-3', 4)).toHaveText('');
+    await expect(entry(page, 'B-3', 5)).toHaveText('3,837.50');
+});

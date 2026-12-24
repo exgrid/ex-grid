@@ -224,6 +224,13 @@ narrower than a sheet's **Formula**; a value it needs that is missing, or a divi
 ([ADR-0802](./docs/adr/0802-a-board-input-computes-columns-from-its-own-by-a-formula-over-the-row.md)).
 _Avoid_: calculated column, derived column, calculated field (Excel's, which divides a pivot's sums)
 
+**Entered Column**:
+A column of a Board Input that no source holds and the user fills in on a grid, each value kept by the key that
+names its row and beside the data, which is never edited. It may start as another column's value, and may
+take only the choices its declaration lists
+([ADR-0806](./docs/adr/0806-a-board-input-has-columns-the-user-fills-in-kept-beside-the-data.md)).
+_Avoid_: input column (a Board Input is another thing), editable column (a grid's own), annotation
+
 **Link**:
 A Board's statement that a selection in one view narrows others to the rows whose values in named
 columns are the selected rows' own, compared as tuples, never as a list per column
@@ -232,7 +239,7 @@ _Avoid_: filter link, cross-filter, master-detail
 
 **Board Diff**:
 What the user changed while a Board ran (sorts, widths, the groups opened or closed in a grid, a pivot's
-layout, a chart's range, a sheet's cells), raised as one diff the host may lay over the Board next time
+layout, a chart's range, a sheet's cells, the Entered Columns' values), raised as one diff the host may lay over the Board next time
 ([ADR-0340](./docs/adr/0340-an-ai-composes-a-board-once-and-a-workflow-reuses-it-without-ai.md)).
 _Avoid_: board state, user settings
 

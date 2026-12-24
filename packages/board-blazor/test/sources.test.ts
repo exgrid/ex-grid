@@ -196,7 +196,7 @@ describe('a source held where the data lives, asked through .NET (ADR-0343, ADR-
 
         drawn.options.at(-1)?.onOutput?.(new BoardOutput('chosen', 'trades', page, new LinkCondition(['desk'], [['FX']]), ['text']));
 
-        expect(dotnet.of('Heard')).toEqual([['output', { output: '{"output":"chosen","input":"trades","version":7,"on":["desk"],"values":[["FX"]]}', snapshot: null, source: 3 }]]);
+        expect(dotnet.of('Heard')).toEqual([['output', { output: '{"output":"chosen","input":"trades","version":7,"on":["desk"],"values":[["FX"]]}', snapshot: null, source: 3, enteredKinds: [] }]]);
     });
 
     it('makes each Pivot Source over a narrowing, telling .NET what it was made over, and asks it as the pivot under its own number', async () => {

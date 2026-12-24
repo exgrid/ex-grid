@@ -32,7 +32,7 @@ public static partial class BoardSpec
     public static BoardSpecTool Tool { get; } = new("draw_board",
         "Draws a Board: grids, pivots, charts, spreadsheets and single figures laid out in rows over data capabilities already made, with links that "
         + "narrow one view by what is selected in another, and outputs the user hands on with a confirm. Declare each input's "
-        + "columns and types as the capability or describe_data said its shape; a column its data does not hold, such as a variance or a margin, is computed by a formula beside them, never by you. In 'data', bind each input to the Data Handle the capability "
+        + "columns and types as the capability or describe_data said its shape; a column its data does not hold, such as a variance or a margin, is computed by a formula beside them, never by you, and one the user is to fill in, such as a decision or a note, is entered. In 'data', bind each input to the Data Handle the capability "
         + "returned, which costs no tokens whatever the data's size; only a small table you made yourself is written as its "
         + "rows, each an array of its values in the declared order. The Board, not the data, is what is saved and run again "
         + "without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the "
@@ -112,10 +112,13 @@ public static partial class BoardSpec
             var (board, data, byValue, reset) = ReadCall(json, tables);
             // The views the call resets lose the user's changes before anything is laid (ADR-0722); a view with none to
             // lose is not said.
-            var resetting = diff is null ? [] : reset.Views.Where(diff.Has).ToList();
+            var resetting = diff is null ? [] : reset.Views.Where(id => diff.Has(id) || diff.Inputs.ContainsKey(id)).ToList();
             var laid = diff is null ? null : WithoutCells(diff.Without(reset.Views), reset.Cells, resetting);
             if (laid is not null)
+            {
+                CheckEnteredKept(board, laid);
                 CheckSheetsKept(board, laid);
+            }
             BoundBoard bound;
             try
             {
@@ -143,7 +146,7 @@ public static partial class BoardSpec
     // Cells of a sheet view a call's `reset` names (ADR-0804), as `plan!C3:C8`: `Text` as the call wrote it.
     private sealed record ResetCells(string View, string Sheet, CellRange Range, string Text, string Path);
 
-    // What a call's `reset` names: views, and cells of sheet views.
+    // What a call's `reset` names: views, inputs the user fills in, and cells of sheet views.
     private sealed record Reset(IReadOnlyList<string> Views, IReadOnlyList<ResetCells> Cells);
 
     // The Diff without what the user changed in the cells a call resets (ADR-0804), each set of them that held a change named
@@ -167,7 +170,24 @@ public static partial class BoardSpec
             resetting.Add(text);
             sheets[view] = new BoardSheetChange(change.Written, workbook);
         }
-        return new BoardDiff(diff.Grids, diff.Pivots, diff.Charts, sheets);
+        return new BoardDiff(diff.Grids, diff.Pivots, diff.Charts, sheets, diff.Inputs);
+    }
+
+    // What the user filled in is data too (ADR-0806): a call that would lose some of it by declaring the input otherwise is
+    // refused with what would go. An input it no longer declares goes with the views over it, and the answer says so.
+    private static void CheckEnteredKept(BoardReading board, BoardDiff diff)
+    {
+        foreach (var (name, change) in diff.Inputs)
+        {
+            if (board.Input(name) is null)
+                continue;
+            var dropped = new BoardDiff(null, null, null, null, new Dictionary<string, BoardEnteredChange> { [name] = change }).FitTo(board).Dropped;
+            if (dropped.Count == 0)
+                continue;
+            throw new BoardRefusedException($"board.inputs.{name}",
+                $"The call would lose what the user has filled in: {string.Join(' ', dropped.Select(said => said[$"inputs.{name}: ".Length..]))} "
+                + $"Declare the input's key and entered columns as they were, or name '{name}' in 'reset' to let it go.");
+        }
     }
 
     // How the call has its own way in what a refusal names: by the cell, the first of them as 'reset' names it, or by the view.
@@ -274,7 +294,7 @@ public static partial class BoardSpec
             var id = item.GetString()!;
             if (ids.Contains(id))
                 throw new BoardRefusedException($"reset[{i}]", $"View '{id}' is named twice.");
-            if (board.View(id) is null)
+            if (board.View(id) is null && board.Input(id) is null)
                 cells.Add(CellsOf(id, board, $"reset[{i}]"));
             else
                 ids.Add(id);
@@ -300,7 +320,7 @@ public static partial class BoardSpec
             : throw new BoardRefusedException(path, $"'{rest[(at + 1)..]}' is not a cell or a range of cells.");
     }
 
-    /// <summary>The Board said in words, as the tool answers an accepted one: what its inputs compute and how many of their
+    /// <summary>The Board said in words, as the tool answers an accepted one: what the user fills in of its inputs, what they compute and how many of their
     /// rows are Blank for it (ADR-0802), then its views in the layout's
     /// order, each with what it shows, then its links and its outputs.</summary>
     public static string Say(BoundBoard board)
@@ -311,14 +331,19 @@ public static partial class BoardSpec
         var text = new StringBuilder();
         text.Append(CultureInfo.InvariantCulture, $"{(reading.Title is { Length: > 0 } title ? $"Board \"{title}\"" : "The Board")}: ");
         text.Append(CultureInfo.InvariantCulture, $"{Count(cells.Count, "view")} in {Count(reading.Layout.Count, "row")}.");
-        foreach (var input in reading.Inputs.Where(i => i.Computed.Count > 0))
-            text.Append(' ').Append(SayComputed(input, board));
+        foreach (var input in reading.Inputs)
+        {
+            if (input.Entered.Count > 0)
+                text.Append(' ').Append(SayEntered(input, board));
+            if (input.Computed.Count > 0)
+                text.Append(' ').Append(SayComputed(input, board));
+        }
         foreach (var cell in cells)
             text.Append(' ').Append(SayView(board[cell.View]));
         foreach (var link in reading.Links)
             text.Append(CultureInfo.InvariantCulture, $" A selection in {link.From} narrows {And(link.To)} on {And(link.On)}.");
         foreach (var output in reading.Outputs)
-            text.Append(CultureInfo.InvariantCulture, $" \"{output.Confirm}\" hands on {And(output.On)} of the rows selected in {output.From}, as output {output.Name}.");
+            text.Append(CultureInfo.InvariantCulture, $" \"{output.Confirm}\" hands on {And(output.On)} of {(output.Entered ? "every row filled in" : $"the rows selected in {output.From}")}, as output {output.Name}.");
         if (reading.Links.Count == 0 && reading.Outputs.Count == 0)
             text.Append(" No view narrows another, and nothing is handed on.");
         // What the user changed and the Board keeps, then what it dropped (ADR-0722): the AI describes the Board the
@@ -330,6 +355,20 @@ public static partial class BoardSpec
         if (board.Dropped.Count > 0)
             text.Append(CultureInfo.InvariantCulture, $" Dropped of the user's changes: {string.Join(' ', board.Dropped)}");
         return text.ToString();
+    }
+
+    // What the user fills in of `input`, and how far they are (ADR-0806). A column no grid shows is one nobody can fill in, which
+    // is said.
+    private static string SayEntered(BoardInput input, BoundBoard board)
+    {
+        var columns = input.Entered.Select(column =>
+            $"{OneLine(column.Name)} ({(column.Choices is { } choices ? $"one of {And(choices.Select(OneLine))}" : BoardInput.NameOf(column.Kind))}"
+            + $"{(column.StartsAs is { } startsAs ? $", starting as {OneLine(startsAs)}" : "")})");
+        var grids = board.Board.Views.OfType<BoardGridView>().Where(view => view.Grid.Data == input.Name).ToList();
+        var unshown = input.Entered.Select(column => column.Name).Where(column => !grids.Any(view => view.Grid.Columns.Any(shown => shown.Column == column))).ToList();
+        var rows = board.EnteredRows(input.Name).Count;
+        return $"The user fills in {And(columns)} of {OneLine(input.Name)}, each row known by {And(input.Key.Select(OneLine))}, and has filled in {(rows == 0 ? "none" : Count(rows, "row"))} so far"
+            + $"{(unshown.Count == 0 ? "" : $"; no grid shows {And(unshown.Select(OneLine))}, so nobody can fill {(unshown.Count == 1 ? "it" : "them")} in")}.";
     }
 
     // What `input` computes, and how many of its rows have no answer and why (ADR-0802): an empty cell alone says neither.
@@ -637,6 +676,22 @@ public static partial class BoardSpec
                           }
                         }
                       },
+                      "key": { "type": "array", "items": { "type": "string" }, "description": "With 'entered': the columns whose values together name one row, which what the user types belongs to; no two rows may share them." },
+                      "entered": {
+                        "type": "array",
+                        "description": "Columns the user fills in on any grid that shows them: a decision, a note, another budget to try. Each is a column of the input to every view and to 'computed', which follow as the user types; never written in 'data'. Hand them on by an output with 'entered'.",
+                        "items": {
+                          "type": "object",
+                          "required": ["name", "type"],
+                          "additionalProperties": false,
+                          "properties": {
+                            "name": { "type": "string" },
+                            "type": { "enum": ["text", "decimal", "double", "integer", "date", "boolean"] },
+                            "choices": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "For text: the only values it takes." },
+                            "startsAs": { "type": "string", "description": "A column of 'columns', of the same type, whose value stands in each row until the user types another: how a user tries other values of a column, which is itself never changed. Left out, each row starts empty." }
+                          }
+                        }
+                      },
                       "computed": {
                         "type": "array",
                         "description": "Columns the Board computes from these, row by row, each a column of the input to every view and link; never written in 'data'. A column that divides by a column is a ratio, and no view sums it: a figure divides the sums, with 'per'.",
@@ -825,14 +880,15 @@ public static partial class BoardSpec
                 },
                 "outputs": {
                   "type": "object",
-                  "description": "What the user hands on from a grid's selected rows, only when they press its confirm.",
+                  "description": "What the user hands on from a grid, only when they press its confirm: its selected rows, by 'on', or every row they filled in, by 'entered'.",
                   "additionalProperties": {
                     "type": "object",
-                    "required": ["from", "on", "confirm"],
+                    "required": ["from", "confirm"],
                     "additionalProperties": false,
                     "properties": {
                       "from": { "type": "string" },
-                      "on": { "type": "array", "items": { "type": "string" } },
+                      "on": { "type": "array", "items": { "type": "string" }, "description": "The columns whose values name the selected rows." },
+                      "entered": { "const": true, "description": "Instead of 'on': hands on each row the user filled in, by the input's key, with what they typed." },
                       "confirm": { "type": "string" }
                     }
                   }
@@ -847,7 +903,7 @@ public static partial class BoardSpec
             "reset": {
               "type": "array",
               "items": { "type": "string" },
-              "description": "Views, by id, whose changes by the user are dropped as the Board is drawn again: to show again what the user hid, or undo their sort. Cells of a sheet, as plan!C3, plan!C3:C8 or, where it holds several Sheets, plan!Costs!C3: what the user typed there gives way to yours."
+              "description": "Views, by id, whose changes by the user are dropped as the Board is drawn again: to show again what the user hid, or undo their sort. Cells of a sheet, as plan!C3, plan!C3:C8 or, where it holds several Sheets, plan!Costs!C3: what the user typed there gives way to yours. An input, by name: what the user filled in on it is let go."
             }
           },
           "$defs": {

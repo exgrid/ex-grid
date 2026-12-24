@@ -1,0 +1,84 @@
+{
+  "about": "A Board with columns the user fills in, read (ADR-0806): every view names one as any other column of its input, and an output hands on what was filled in. What a declaration says of them is data/entered-column.json's.",
+  "kind": "boardSpec",
+  "cases": [
+    {
+      "name": "ADR-0806: a grid shows the columns the user fills in, a pivot places them and an output hands them on",
+      "read": "{\"version\":1,\"inputs\":{\"breaks\":{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Reject\"]},{\"name\":\"agreed\",\"type\":\"decimal\",\"startsAs\":\"amount\"},{\"name\":\"due\",\"type\":\"date\"},{\"name\":\"ok\",\"type\":\"boolean\"}],\"computed\":[{\"name\":\"change\",\"formula\":\"=[@agreed]-[@amount]\"}]}},\"views\":[{\"id\":\"blotter\",\"title\":\"Breaks\",\"grid\":{\"data\":\"breaks\",\"columns\":[{\"column\":\"id\"},{\"column\":\"desk\"},{\"column\":\"amount\",\"format\":\"#,##0.00\"},{\"column\":\"decision\"},{\"column\":\"agreed\",\"format\":\"#,##0.00\"},{\"column\":\"change\",\"format\":\"#,##0.00\"}]}},{\"id\":\"report\",\"pivot\":{\"data\":\"breaks\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"decision\"}],\"values\":[{\"field\":\"agreed\",\"aggregation\":\"sum\"}]}}}],\"layout\":[{\"views\":[\"blotter\",\"report\"]}],\"outputs\":{\"decisions\":{\"from\":\"blotter\",\"entered\":true,\"confirm\":\"Send decisions\"}}}",
+      "outputs": [
+        {
+          "name": "decisions",
+          "from": "blotter",
+          "on": [
+            "id",
+            "decision",
+            "agreed",
+            "due",
+            "ok"
+          ],
+          "confirm": "Send decisions",
+          "entered": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0806: an output of what is filled in names no columns",
+      "read": "{\"version\":1,\"inputs\":{\"breaks\":{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Reject\"]},{\"name\":\"agreed\",\"type\":\"decimal\",\"startsAs\":\"amount\"},{\"name\":\"due\",\"type\":\"date\"},{\"name\":\"ok\",\"type\":\"boolean\"}],\"computed\":[{\"name\":\"change\",\"formula\":\"=[@agreed]-[@amount]\"}]}},\"views\":[{\"id\":\"blotter\",\"title\":\"Breaks\",\"grid\":{\"data\":\"breaks\",\"columns\":[{\"column\":\"id\"},{\"column\":\"desk\"},{\"column\":\"amount\",\"format\":\"#,##0.00\"},{\"column\":\"decision\"},{\"column\":\"agreed\",\"format\":\"#,##0.00\"},{\"column\":\"change\",\"format\":\"#,##0.00\"}]}},{\"id\":\"report\",\"pivot\":{\"data\":\"breaks\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"decision\"}],\"values\":[{\"field\":\"agreed\",\"aggregation\":\"sum\"}]}}}],\"layout\":[{\"views\":[\"blotter\",\"report\"]}],\"outputs\":{\"d\":{\"from\":\"blotter\",\"entered\":true,\"on\":[\"id\"],\"confirm\":\"Send\"}}}",
+      "refused": {
+        "path": "outputs.d.on",
+        "message": "Output 'd' hands on what the user filled in, by the input's key, and names no columns of its own."
+      }
+    },
+    {
+      "name": "ADR-0806: an output of what is filled in is said by true",
+      "read": "{\"version\":1,\"inputs\":{\"breaks\":{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Reject\"]},{\"name\":\"agreed\",\"type\":\"decimal\",\"startsAs\":\"amount\"},{\"name\":\"due\",\"type\":\"date\"},{\"name\":\"ok\",\"type\":\"boolean\"}],\"computed\":[{\"name\":\"change\",\"formula\":\"=[@agreed]-[@amount]\"}]}},\"views\":[{\"id\":\"blotter\",\"title\":\"Breaks\",\"grid\":{\"data\":\"breaks\",\"columns\":[{\"column\":\"id\"},{\"column\":\"desk\"},{\"column\":\"amount\",\"format\":\"#,##0.00\"},{\"column\":\"decision\"},{\"column\":\"agreed\",\"format\":\"#,##0.00\"},{\"column\":\"change\",\"format\":\"#,##0.00\"}]}},{\"id\":\"report\",\"pivot\":{\"data\":\"breaks\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"decision\"}],\"values\":[{\"field\":\"agreed\",\"aggregation\":\"sum\"}]}}}],\"layout\":[{\"views\":[\"blotter\",\"report\"]}],\"outputs\":{\"d\":{\"from\":\"blotter\",\"entered\":\"yes\",\"confirm\":\"Send\"}}}",
+      "refused": {
+        "path": "outputs.d.entered",
+        "message": "'entered' is true, for an output of what the user filled in, or left out."
+      }
+    },
+    {
+      "name": "ADR-0806: an output of what is filled in comes from a grid",
+      "read": "{\"version\":1,\"inputs\":{\"breaks\":{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Reject\"]},{\"name\":\"agreed\",\"type\":\"decimal\",\"startsAs\":\"amount\"},{\"name\":\"due\",\"type\":\"date\"},{\"name\":\"ok\",\"type\":\"boolean\"}],\"computed\":[{\"name\":\"change\",\"formula\":\"=[@agreed]-[@amount]\"}]}},\"views\":[{\"id\":\"blotter\",\"title\":\"Breaks\",\"grid\":{\"data\":\"breaks\",\"columns\":[{\"column\":\"id\"},{\"column\":\"desk\"},{\"column\":\"amount\",\"format\":\"#,##0.00\"},{\"column\":\"decision\"},{\"column\":\"agreed\",\"format\":\"#,##0.00\"},{\"column\":\"change\",\"format\":\"#,##0.00\"}]}},{\"id\":\"report\",\"pivot\":{\"data\":\"breaks\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"decision\"}],\"values\":[{\"field\":\"agreed\",\"aggregation\":\"sum\"}]}}}],\"layout\":[{\"views\":[\"blotter\",\"report\"]}],\"outputs\":{\"d\":{\"from\":\"report\",\"entered\":true,\"confirm\":\"Send\"}}}",
+      "refused": {
+        "path": "outputs.d.from",
+        "message": "Output 'd' is taken from view 'report', a pivot; an output is taken from a grid's selected rows."
+      }
+    },
+    {
+      "name": "ADR-0806: an output hands on what is filled in, whichever grid over the input shows it",
+      "read": "{\"version\":1,\"inputs\":{\"breaks\":{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Reject\"]},{\"name\":\"agreed\",\"type\":\"decimal\",\"startsAs\":\"amount\"},{\"name\":\"due\",\"type\":\"date\"},{\"name\":\"ok\",\"type\":\"boolean\"}],\"computed\":[{\"name\":\"change\",\"formula\":\"=[@agreed]-[@amount]\"}]}},\"views\":[{\"id\":\"blotter\",\"title\":\"Breaks\",\"grid\":{\"data\":\"breaks\",\"columns\":[{\"column\":\"id\"}]}}],\"layout\":[{\"views\":[\"blotter\"]}],\"outputs\":{\"d\":{\"from\":\"blotter\",\"entered\":true,\"confirm\":\"Send\"}}}",
+      "outputs": [
+        {
+          "name": "d",
+          "from": "blotter",
+          "on": [
+            "id",
+            "decision",
+            "agreed",
+            "due",
+            "ok"
+          ],
+          "confirm": "Send",
+          "entered": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0806: an output of a selection hands on no column the user fills in",
+      "read": "{\"version\":1,\"inputs\":{\"breaks\":{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Reject\"]},{\"name\":\"agreed\",\"type\":\"decimal\",\"startsAs\":\"amount\"},{\"name\":\"due\",\"type\":\"date\"},{\"name\":\"ok\",\"type\":\"boolean\"}],\"computed\":[{\"name\":\"change\",\"formula\":\"=[@agreed]-[@amount]\"}]}},\"views\":[{\"id\":\"blotter\",\"title\":\"Breaks\",\"grid\":{\"data\":\"breaks\",\"columns\":[{\"column\":\"id\"},{\"column\":\"desk\"},{\"column\":\"amount\",\"format\":\"#,##0.00\"},{\"column\":\"decision\"},{\"column\":\"agreed\",\"format\":\"#,##0.00\"},{\"column\":\"change\",\"format\":\"#,##0.00\"}]}},{\"id\":\"report\",\"pivot\":{\"data\":\"breaks\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"decision\"}],\"values\":[{\"field\":\"agreed\",\"aggregation\":\"sum\"}]}}}],\"layout\":[{\"views\":[\"blotter\",\"report\"]}],\"outputs\":{\"d\":{\"from\":\"blotter\",\"on\":[\"id\",\"decision\"],\"confirm\":\"Send\"}}}",
+      "refused": {
+        "path": "outputs.d.on[1]",
+        "message": "Output 'd' hands on column 'decision' of the rows selected, which the user fills in and the workflow's data does not have; an output with \"entered\": true hands on every row filled in."
+      }
+    },
+    {
+      "name": "ADR-0806: an input that enters no column has none to hand on",
+      "read": "{\"version\":1,\"inputs\":{\"breaks\":{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Reject\"]},{\"name\":\"agreed\",\"type\":\"decimal\",\"startsAs\":\"amount\"},{\"name\":\"due\",\"type\":\"date\"},{\"name\":\"ok\",\"type\":\"boolean\"}],\"computed\":[{\"name\":\"change\",\"formula\":\"=[@agreed]-[@amount]\"}]},\"trades\":{\"columns\":[{\"name\":\"id\",\"type\":\"text\"}]}},\"views\":[{\"id\":\"t\",\"grid\":{\"data\":\"trades\",\"columns\":[{\"column\":\"id\"}]}}],\"layout\":[{\"views\":[\"t\"]}],\"outputs\":{\"d\":{\"from\":\"t\",\"entered\":true,\"confirm\":\"Send\"}}}",
+      "refused": {
+        "path": "outputs.d.entered",
+        "message": "Output 'd' hands on what the user filled in, and input 'trades' has no column to fill in; list them in its 'entered'."
+      }
+    }
+  ]
+}

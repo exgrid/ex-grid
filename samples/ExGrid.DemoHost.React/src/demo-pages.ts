@@ -247,6 +247,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'A Board whose input computes a variance and a margin from its own columns, read by a grid, a pivot, a chart and two figures; a month with no budget and one with no revenue have no answer, and are Blank in each (ADR-0802).',
     },
     {
+        route: 'board-entry', title: 'Columns to fill in on a Board', group: 'ExBoard',
+        description: 'A Board whose user fills in columns the data does not have: a decision out of three, an amount that starts as the data\'s, a date and a note, which the pivot and the total under the grid follow and a press hands on (ADR-0806).',
+    },
+    {
         route: 'board-sheet', title: 'A sheet on a Board', group: 'ExBoard',
         description: 'A sheet written in a Board\'s JSON, as an AI writes it: Excel\'s Formulas over the Board\'s input beside the grid of its rows, whose selection narrows what they sum; its cells are the user\'s to change (ADR-0800).',
     },

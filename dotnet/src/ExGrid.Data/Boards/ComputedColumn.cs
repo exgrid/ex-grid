@@ -117,13 +117,13 @@ public sealed class ComputedColumn
     internal static ComputedSnapshot Compute(Snapshot snapshot, ComputedColumn[] columns)
     {
         var operands = new Dictionary<string, FormulaOperand>(StringComparer.Ordinal);
-        var added = new List<(string Name, SnapshotKind Kind, ColumnData[] Slices)>();
+        var added = new List<(string Name, SnapshotKind Kind, ColumnData[] Slices, TextStore? Store, int Texts)>();
         var blanks = new List<ComputedBlanks>();
         foreach (var column in columns)
         {
             var (operand, count) = column.Over(snapshot, c => operands.TryGetValue(c.Name, out var made) ? made : FormulaOperand.Of(snapshot, c));
             operands.Add(column.Name, operand);
-            added.Add((column.Name, column.Kind, operand.Slices));
+            added.Add((column.Name, column.Kind, operand.Slices, null, 0));
             blanks.Add(count);
         }
         return new ComputedSnapshot(added.Count == 0 ? snapshot : snapshot.With(added), blanks.AsReadOnly());

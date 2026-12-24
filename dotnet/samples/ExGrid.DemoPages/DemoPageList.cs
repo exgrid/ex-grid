@@ -152,6 +152,8 @@ public static class DemoPageList
             "A Board whose input computes a variance and a margin from its own columns, read by a grid, a pivot, a chart and two figures; a month with no budget and one with no revenue have no answer, and are Blank in each (ADR-0802)."),
         new("board-server", "A Board over a server", "ExBoard",
             "A Board whose input is held on a server: 50,000 trades fetched a page at a time, the blotter's selected rows handed to the server as the condition a second grid and a pivot are asked again under, and a selection past the rows fetched said, not read (ADR-0343)."),
+        new("board-entry", "Columns to fill in on a Board", "ExBoard",
+            "A Board whose user fills in columns the data does not have: a decision out of three, an amount that starts as the data's, a date and a note, which the pivot and the total under the grid follow and a press hands on (ADR-0806)."),
         new("board-sheet", "A sheet on a Board", "ExBoard",
             "A Board whose sheet an AI wrote: Excel's Formulas over the Board's input, a growth rate to type over, and what is typed kept in the Board Diff (ADR-0800)."),
     ];

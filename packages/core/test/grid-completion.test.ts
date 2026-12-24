@@ -166,6 +166,17 @@ describe('Completion and the argument hint (ADR-0051)', () => {
         expect(labels(root)).toEqual(['AVERAGE']);
     });
 
+    it('ADR-0806: where a candidate is all the cell takes, Tab writes the chosen one and ends the edit with it', async () => {
+        const { root, edits } = await grid({
+            completeEditorText: text => new EditorCompletion({ candidates: [{ label: '=SUM(A1)', insert: '=SUM(A1)', start: 0, length: text.length }], endsEntry: true }),
+        });
+        await typeFormula(root, 'SU');
+        key('Tab');
+        await painted();
+        expect(edits).toEqual(['=SUM(A1)']);
+        expect(box(root)).toBeNull();
+    });
+
     it('DC-17: Escape closes the list and leaves the edit open; with it closed, the next Escape cancels and Overwrite\'s arrows commit again', async () => {
         const { root, edits } = await grid();
         await typeFormula(root, 'SU');

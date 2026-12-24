@@ -411,8 +411,10 @@ export class EditorCompletion {
     constructor(options: {
         readonly candidates: readonly CompletionCandidate[];
         readonly hint?: EditorHint;
+        readonly endsEntry?: boolean;
     });
     readonly candidates: readonly CompletionCandidate[];
+    readonly endsEntry: boolean;
     readonly hint: EditorHint | undefined;
     get isEmpty(): boolean;
     static readonly none: EditorCompletion;
@@ -2286,6 +2288,15 @@ export function readGridQueryJson(json: string): GridQuery;
 export function readGridViewStateJson(json: string, columns: Iterable<string> | Iterable<ViewStateColumnDeclaration>): GridViewState;
 
 // @public
+export function readTypedValue(type: ColumnType, text: string, locale: string, options?: ReadTypedValueOptions): TypedValue;
+
+// @public
+export interface ReadTypedValueOptions {
+    readonly dateType?: DateType | undefined;
+    readonly temporal?: TemporalLike | undefined;
+}
+
+// @public
 export type ReferenceColour = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 // @public
@@ -2571,6 +2582,18 @@ export function textOf<Row>(column: Pick<QueryColumn<Row>, 'name' | 'value' | 'f
 export interface TreeGridSource<Row> extends InMemoryGridSource<Row> {
     readonly tree: RowTree<Row>;
 }
+
+// @public
+export type TypedValue = {
+    readonly refusal: undefined;
+    readonly value: unknown;
+} | {
+    readonly refusal: string;
+    readonly value: undefined;
+};
+
+// @public
+export function typedValueText(value: unknown, locale: string): string;
 
 // @public
 export interface ValueListKeyEvent extends MenuItemKeyEvent {

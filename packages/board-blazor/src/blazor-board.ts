@@ -200,7 +200,7 @@ export async function attach(
             throw new Error(`Internal: an output was taken from input '${output.input}', which neither a Snapshot sent nor a source holds.`);
         }
         if (!options.hears.includes('output')) return;
-        send('Heard', 'output', { output: output.toJson(), snapshot: snapshot === undefined ? null : snapshot, source: snapshot === undefined && source !== undefined ? source.number : null });
+        send('Heard', 'output', { output: output.toJson(), snapshot: snapshot === undefined ? null : snapshot, source: snapshot === undefined && source !== undefined ? source.number : null, enteredKinds: output.enteredKinds });
     };
     const onDiff: NonNullable<BoardOptions['onDiff']> = raised => {
         if (!options.hears.includes('diff')) return;

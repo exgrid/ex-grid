@@ -7,8 +7,8 @@ import {
     type ChartSpecReading,
 } from '@ex-grid/chart';
 import {
-    engineFilterOf, FetchingGridSource, GridViewState, GridViewStateJsonError, InMemoryGridSource, sameGridFilter, type ColumnViewState, type GridColumn, type GridFilter,
-    type GridSelection, type GridSource,
+    engineFilterOf, FetchingGridSource, foldCase, GridViewState, GridViewStateJsonError, InMemoryGridSource, sameGridFilter, type ColumnViewState, type GridColumn, type GridFilter,
+    type GridSelection, type GridSource, type TemporalLike,
 } from '@ex-grid/core';
 import {
     BoardRefusedError, type BoardInput, type ComputedSnapshot, type DataShape, type DataShapeColumn, type Snapshot, type SnapshotKind,
@@ -18,16 +18,18 @@ import { BoardChartChange, BoardDiff, BoardGridChange, BoardGridGroups, BoardPiv
 import { BoardOutput } from './board-output';
 import { valuesUnder, type BoardSource, type PivotCellItems } from './board-source';
 import {
-    declaredInput, type BoardChartView, type BoardFigureView, type BoardGridView, type BoardLink, type BoardPivotView, type BoardReading,
+    declaredInput, type BoardChartView, type BoardFigureView, type BoardGridView, type BoardLink, type BoardOutputDeclaration, type BoardPivotView, type BoardReading,
 } from './board-spec';
 import { BoundSheetView } from './bound-sheet';
+import { EnteredInput, type BoardEntry } from './entered-input';
+import { enteredCells, entryText, fillable, notAChoice, readEntered, type EnteredCell, type TypedReading } from './entered-text';
 import { divided, figureOver, figureShown, trendMeasured, trendOf, trendOver, type FigureAnswer, type FigureAnswers, type FigureShown, type TrendMeasured } from './figure';
 import { askSource, measureServed, sameQuestion, trendServed, type AskServed, type ServedAnswer, type ServedQuestion } from './figure-served';
 import type { FigureMeasure, FigurePart, FigureTrend } from './figure-spec';
 import { checkUngathered } from './grid-view-spec';
 import { LinkCondition, narrowedPositions, narrowedSnapshot, valueAt } from './link-condition';
 import {
-    checkedColumns, checkShapedPage, checkSortsShown, engineFilterAt, fetchedColumns, gatheringOf, resized, rowsOptions, shapedRows, totalled,
+    checkedColumns, checkShapedPage, checkShownDigits, checkSortsShown, engineFilterAt, fetchedColumns, gatheringOf, resized, rowsOptions, shapedRows, totalled,
     type ShapedDetailRow, type ShapedGathering, type ShapedRow,
 } from './shaped-grid';
 import { boardValueOf, declaredChartData, gridValueOf } from './snapshot-values';
@@ -76,7 +78,8 @@ export const boardChartPixels = 2048;
  * naming the input or the path. Data for a name the Board does not declare is not read.
  */
 export function bindBoard(board: BoardReading, data: Readonly<Record<string, Snapshot>>, options: BindBoardOptions = {}): BoundBoard {
-    const made = make(board, bindData(board, data, new Map()), new Map(), options);
+    const laid = laidOver(board, options);
+    const made = make(board, bindData(board, data, new Map(), laid), new Map(), options, laid);
     if (made.thinned.length > 0) throw new Error('Internal: a Board over no source reads a chart through one.');
     return made.board;
 }
@@ -108,6 +111,9 @@ export async function bindBoardThrough(board: BoardReading, data: Readonly<Recor
             throw new BoardRefusedError(input.name, `Input '${input.name}' is held on a server, which computes no column for a Board; `
                 + `have the source answer ${quoted(input.computed.map(column => column.name))}, and declare ${input.computed.length === 1 ? 'it' : 'them'} in columns.`);
         }
+        if (input.entered.length > 0) {
+            throw new BoardRefusedError(input.name, `Input '${input.name}' is held on a server, whose rows hold no column the user fills in; bind it to a Snapshot.`);
+        }
         held.set(input.name, source);
     }
     // Every source is asked at once, and the first refusal in the Board's order is the one said, whichever answers
@@ -123,7 +129,8 @@ export async function bindBoardThrough(board: BoardReading, data: Readonly<Recor
     firstFailure(shapes);
     // A binding dropped while its sources answered asks them nothing more: no grid fetches, no chart thins.
     options.signal?.throwIfAborted();
-    const made = make(board, bindData(board, data, held), held, options);
+    const laid = laidOver(board, options);
+    const made = make(board, bindData(board, data, held, laid), held, options, laid);
     // A figure over a server input is asked with the charts, and waited for, so that it is drawn, and said to an AI,
     // with its number; a source that fails one says so in its place, as a pivot's does (ADR-0760, section 10).
     const figures = Promise.all(made.figures.map(figure => made.board.askFigure(figure.view.id, options.signal)));
@@ -158,48 +165,62 @@ function firstFailure<T>(settled: readonly PromiseSettledResult<T>[]): T[] {
     });
 }
 
-// What the inputs held in memory are bound to: the Snapshots the host gave, and, for each input that computes columns,
-// the one that holds them after the host's own (ADR-0802).
-interface BoundData {
-    readonly host: ReadonlyMap<string, Snapshot>;
-    readonly computed: ReadonlyMap<string, ComputedSnapshot>;
+// The Diff as it is laid over `board`, and what of it no longer fits, to which what the data no longer holds is added.
+interface Laid {
+    readonly diff: BoardDiff;
+    readonly dropped: string[];
 }
 
-function bindData(board: BoardReading, data: Readonly<Record<string, Snapshot>>, held: ReadonlyMap<string, BoardSource>): BoundData {
+function laidOver(board: BoardReading, { diff = BoardDiff.empty, drawn }: BindBoardOptions): Laid {
+    const since = drawn === undefined || drawn === board ? undefined : diff.since(drawn, board);
+    const fitted = (since === undefined ? diff : since.diff).fitTo(board);
+    return { diff: fitted.diff, dropped: [...(since === undefined ? [] : since.dropped), ...fitted.dropped] };
+}
+
+// What the inputs held in memory are bound to: the Snapshots the host gave, what the user filled in of those that take it
+// (ADR-0806), what each that computes columns came to (ADR-0802), and the Snapshots the views read, which hold them all. The
+// maps are the Board's own, written again as the user fills one in, and read by its views.
+interface BoundData {
+    readonly host: ReadonlyMap<string, Snapshot>;
+    readonly entered: Map<string, EnteredInput>;
+    readonly computed: Map<string, ComputedSnapshot>;
+    readonly read: Map<string, Snapshot>;
+}
+
+function bindData(board: BoardReading, data: Readonly<Record<string, Snapshot>>, held: ReadonlyMap<string, BoardSource>, laid: Laid): BoundData {
     const host = new Map<string, Snapshot>();
+    const entered = new Map<string, EnteredInput>();
     const computed = new Map<string, ComputedSnapshot>();
+    const read = new Map<string, Snapshot>();
     for (const input of board.inputs) {
         if (held.has(input.name)) continue;
         const snapshot = Object.hasOwn(data, input.name) ? data[input.name] : undefined;
         if (snapshot === undefined) throw new BoardRefusedError(`inputs.${input.name}`, `Input '${input.name}' is bound to no data.`);
         host.set(input.name, input.bind(snapshot));
-        if (input.computed.length > 0) computed.set(input.name, input.withComputed(snapshot));
+        const filled = input.entered.length === 0 ? undefined : EnteredInput.bind(input, snapshot, laid.diff.inputs.get(input.name), laid.dropped);
+        if (filled !== undefined) entered.set(input.name, filled);
+        const whole = filled === undefined ? snapshot : filled.snapshot;
+        const answered = input.computed.length === 0 ? undefined : input.withComputed(whole);
+        if (answered !== undefined) computed.set(input.name, answered);
+        read.set(input.name, answered === undefined ? whole : answered.snapshot);
     }
-    return { host, computed };
-}
-
-// The Snapshots the views read.
-function readBy({ host, computed }: BoundData): ReadonlyMap<string, Snapshot> {
-    return new Map([...host, ...[...computed].map(([name, { snapshot }]) => [name, snapshot] as const)]);
+    return { host, entered, computed, read };
 }
 
 // The views made, the Diff laid over them, each chart to be read through its sources, by its place in the Board, and each
 // figure to be asked of one.
-function make(board: BoardReading, data: BoundData, held: ReadonlyMap<string, BoardSource>, options: BindBoardOptions): {
+function make(board: BoardReading, data: BoundData, held: ReadonlyMap<string, BoardSource>, { locale = 'invariant' }: BindBoardOptions, { diff, dropped }: Laid): {
     readonly board: BoundBoard;
     readonly thinned: readonly { readonly chart: BoundChartView; readonly at: number }[];
     readonly figures: readonly BoundFigureView[];
 } {
-    const { locale = 'invariant', diff: handed = BoardDiff.empty, drawn } = options;
-    const bound = readBy(data);
-    const since = drawn === undefined || drawn === board ? undefined : handed.since(drawn, board);
-    const diff = since === undefined ? handed : since.diff;
+    const bound = data.read;
     const inputs = new Map(board.inputs.map(input => [input.name, input]));
     function madeView(view: BoardReading['views'][number], i: number): BoundView {
         switch (view.kind) {
             case 'grid': {
                 const source = held.get(view.grid.data);
-                if (source === undefined) return new BoundGridView(view, { snapshot: heldData(bound, view.grid.data) }, locale, `views[${i}].grid`);
+                if (source === undefined) return new BoundGridView(view, { snapshot: heldData(bound, view.grid.data), input: declaredInput(board, view.grid.data) }, locale, `views[${i}].grid`);
                 // A figure over the pages scrolled to would be a total of what the user happened to have read (ADR-0801).
                 checkUngathered(view.grid, `views[${i}].grid`);
                 // A page is checked for the columns the grid's links and outputs read too, which it may not show.
@@ -277,36 +298,35 @@ function make(board: BoardReading, data: BoundData, held: ReadonlyMap<string, Bo
         for (const view of views) if (view.kind === 'grid') view.fetched?.dispose();
         throw error;
     }
-    const fitted = diff.fitTo(board);
-    const dropped = [...(since === undefined ? [] : since.dropped), ...fitted.dropped];
     for (const view of views) {
         switch (view.kind) {
             case 'grid': {
-                const change = fitted.diff.grids.get(view.view.id);
+                const change = diff.grids.get(view.view.id);
                 if (change !== undefined) view.layOver(change, dropped);
                 break;
             }
             case 'pivot': {
-                const change = fitted.diff.pivots.get(view.view.id);
+                const change = diff.pivots.get(view.view.id);
                 if (change !== undefined) view.changeLayout(change.layout);
                 break;
             }
             case 'chart': {
-                const change = fitted.diff.charts.get(view.view.id);
+                const change = diff.charts.get(view.view.id);
                 if (change !== undefined) view.layOver(change);
                 break;
             }
             // The user changes nothing in a figure (ADR-0760, section 9).
             case 'figure': break;
             case 'sheet': {
-                const change = fitted.diff.sheets.get(view.view.id);
+                const change = diff.sheets.get(view.view.id);
                 if (change !== undefined) view.edit(change.workbook, change.moved);
                 break;
             }
             default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
         }
     }
-    const made = new BoundBoard(board, data.host, data.computed, held, inputs, views, dropped);
+    const made = new BoundBoard(board, data.host, data.read, data.computed, held, inputs, views, dropped);
+    fillFrom(made, data.entered);
     for (const view of views) if (view.kind === 'grid') view.begin(() => { made.tellFailed(); });
     const thinned = views.flatMap((view, at) => view.kind === 'chart' && view.thinned ? [{ chart: view, at }] : []);
     for (const { chart } of thinned) chart.asks(() => made.askChart(chart.view.id));
@@ -321,6 +341,9 @@ function heldData(bound: ReadonlyMap<string, Snapshot>, name: string): Snapshot 
     return snapshot;
 }
 
+// Hands a Board just made what the user filled in of its inputs, which nothing outside this file makes.
+let fillFrom: (bound: BoundBoard, entered: Map<string, EnteredInput>) => void;
+
 /**
  * A Board with every input bound to its data (ADR-0341), made by {@link bindBoard} or {@link bindBoardThrough}. A view
  * narrowed by a link is made again from the rows let through, or asks its source again, and every listener
@@ -328,7 +351,11 @@ function heldData(bound: ReadonlyMap<string, Snapshot>, name: string): Snapshot 
  */
 export class BoundBoard {
     readonly #inputs: ReadonlyMap<string, BoardInput>;
-    readonly #read: ReadonlyMap<string, Snapshot>;
+    readonly #read: Map<string, Snapshot>;
+    #entered = new Map<string, EnteredInput>();
+    readonly #computed: Map<string, ComputedSnapshot>;
+    // Each grid's Selection as it was last raised, and the order it was made against.
+    readonly #selections = new Map<string, { readonly selection: SelectedRows; readonly version: number }>();
     readonly #conditions = new Map<BoardLink, LinkCondition>();
     readonly #taken = new Map<string, { readonly condition: LinkCondition; readonly from: Snapshot }>();
     readonly #listeners = new Set<() => void>();
@@ -336,8 +363,8 @@ export class BoundBoard {
 
     /** The Board. */
     readonly board: BoardReading;
-    /** The Snapshot each input held in memory is bound to: the one the host gave, without the columns the Board
-     * computes, which the views read from Snapshots of their own (ADR-0802). */
+    /** The Snapshot each input held in memory is bound to: the one the host gave, without the columns the user fills in and those
+     * the Board computes, which the views read from Snapshots of their own (ADR-0802, ADR-0806). */
     readonly data: ReadonlyMap<string, Snapshot>;
     /** The source each input held where the data lives is bound to (ADR-0343). */
     readonly sources: ReadonlyMap<string, BoardSource>;
@@ -348,15 +375,34 @@ export class BoundBoard {
     readonly dropped: readonly string[];
     /** @internal For each input that computes columns, the Snapshot its views read, and how many rows of each column are
      * Blank and why (ADR-0802). */
-    readonly computed: ReadonlyMap<string, ComputedSnapshot>;
+    get computed(): ReadonlyMap<string, ComputedSnapshot> {
+        return this.#computed;
+    }
+
+    /** What the user has filled in of input `name` (ADR-0806): the positions of the rows filled in, in the data's order. Empty for
+     * an input with no Entered Column. */
+    enteredRows(name: string): readonly number[] {
+        const entered = this.#entered.get(name);
+        return entered === undefined ? [] : entered.positions;
+    }
+
+    /** @internal The Snapshot the views over input `name` read: the host's, with the Entered and the Computed Columns after its
+     * own; undefined for an input held on a server. */
+    readBy(name: string): Snapshot | undefined {
+        return this.#read.get(name);
+    }
+
+    static {
+        fillFrom = (bound, entered) => { bound.#entered = entered; };
+    }
 
     /** @internal Made by {@link bindBoard} and {@link bindBoardThrough}. */
-    constructor(board: BoardReading, data: ReadonlyMap<string, Snapshot>, computed: ReadonlyMap<string, ComputedSnapshot>, sources: ReadonlyMap<string, BoardSource>,
-        inputs: ReadonlyMap<string, BoardInput>, views: readonly BoundView[], dropped: readonly string[]) {
+    constructor(board: BoardReading, data: ReadonlyMap<string, Snapshot>, read: Map<string, Snapshot>, computed: Map<string, ComputedSnapshot>,
+        sources: ReadonlyMap<string, BoardSource>, inputs: ReadonlyMap<string, BoardInput>, views: readonly BoundView[], dropped: readonly string[]) {
         this.board = board;
         this.data = data;
-        this.computed = computed;
-        this.#read = readBy({ host: data, computed });
+        this.#computed = computed;
+        this.#read = read;
         this.sources = sources;
         this.#inputs = inputs;
         this.views = Object.freeze([...views]);
@@ -381,7 +427,76 @@ export class BoundBoard {
                 default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
             }
         }
-        return new BoardDiff({ grids, pivots, charts, sheets });
+        return new BoardDiff({ grids, pivots, charts, sheets, inputs: new Map([...this.#entered].flatMap(([name, { change }]) => (change === undefined ? [] : [[name, change] as const]))) });
+    }
+
+    /**
+     * Writes what the user fills in (ADR-0806): `entries`, each a value of its Entered Column's kind for a row of input `name`, all
+     * of them or none. Every view that reads one of the columns changed follows before this returns, each asked of a source once it
+     * answers; a grid whose rows stay in their order keeps its Selection, and what that narrows. Answers `undefined`, or the
+     * sentence that says why nothing was written: a text that is none of the column's choices, or a Computed Column with
+     * no answer a decimal, or a grid, holds. An input the Board does not declare, a column the user does not fill in and a row the
+     * data does not have are refused with a `RangeError`.
+     */
+    enter(name: string, entries: readonly BoardEntry[]): string | undefined {
+        const input = this.#inputs.get(name);
+        const was = this.#entered.get(name);
+        if (input === undefined || was === undefined) throw new RangeError(`The Board has no input '${name}' the user fills in.`);
+        if (entries.length === 0) return undefined;
+        for (const { column, value } of entries) {
+            const choices = input.column(column)?.entered?.choices;
+            if (choices !== undefined && typeof value === 'string' && !choices.includes(value)) return notAChoice(column, value, choices);
+        }
+        const now = was.with(entries);
+        const grids = this.views.filter(view => view.kind === 'grid').filter(view => view.view.grid.data === name);
+        let computed: ComputedSnapshot | undefined;
+        const { snapshot } = now;
+        try {
+            if (input.computed.length > 0) computed = input.withComputed(snapshot);
+            for (const grid of grids) grid.checkRead(computed === undefined ? snapshot : computed.snapshot);
+        } catch (error) { // oxlint-disable-line ex-grid/no-catch -- ADR-0806: an entry a Computed Column has no answer for is refused with why, and nothing is written
+            if (!(error instanceof BoardRefusedError)) throw error;
+            return error.message;
+        }
+        const read = computed === undefined ? snapshot : computed.snapshot;
+        this.#entered.set(name, now);
+        this.#read.set(name, read);
+        if (computed !== undefined) this.#computed.set(name, computed);
+        const changed = new Set([...entries.map(entry => entry.column), ...input.computed.map(column => column.name)]);
+        for (const grid of grids) {
+            grid.refresh(read, this.#narrowingOf(grid.view.id));
+            const id = grid.view.id;
+            const last = this.#selections.get(id);
+            if (last === undefined) continue;
+            // Its rows stand as they did, so the Selection is of them still, and is read again for what they now hold.
+            if (last.version === grid.source.snapshot().rowSequenceVersion) this.select(id, last.selection);
+            else this.select(id, { ranges: [] });
+        }
+        for (const view of this.views) {
+            const { id } = view.view;
+            switch (view.kind) {
+                case 'grid': break;
+                case 'pivot':
+                    // One that places nothing of what changed keeps its report, its selection and what that narrows.
+                    if (view.view.input === name) view.refresh(read, changed, () => { this.#narrowView(id); });
+                    break;
+                case 'chart': if (view.view.data.includes(name)) this.#narrowView(id); break;
+                case 'figure':
+                    if (!view.view.data.includes(name)) break;
+                    if (view.served) void this.askFigure(id);
+                    else this.readFigure(view);
+                    break;
+                case 'sheet': if (view.view.data.includes(name)) view.refresh(); break;
+                default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
+            }
+        }
+        this.#tell();
+        return undefined;
+    }
+
+    /** Whether the user wrote `column` in the row at `row` of input `name`. */
+    isEntered(name: string, row: number, column: string): boolean {
+        return this.#entered.get(name)?.has(row, column) === true;
     }
 
     /** The view whose id is `id`; an id the Board does not have is refused with a `RangeError`. */
@@ -466,6 +581,7 @@ export class BoundBoard {
     select(from: string, selection: SelectedRows): boolean {
         const grid = this.view(from);
         if (grid.kind !== 'grid') throw new RangeError(`View '${from}' is not a grid.`);
+        this.#selections.set(from, { selection, version: grid.source.snapshot().rowSequenceVersion });
         const unread = grid.unread;
         grid.unread = grid.fetched !== undefined && !grid.holds(selection)
             ? 'The selection reaches rows not fetched from the source, so it narrows nothing and hands nothing on.'
@@ -474,7 +590,7 @@ export class BoundBoard {
         const selected = grid.selected(selection);
         grid.withheld = selected?.withheld;
         let changed = grid.withheld !== withheld;
-        for (const output of this.board.outputs.filter(o => o.from === from)) {
+        for (const output of this.board.outputs.filter(o => o.from === from && !o.entered)) {
             const read = selected === undefined || selected.withheld !== undefined ? undefined : conditionOn(output.on, selected.rows);
             if (read !== undefined && read.from === undefined) grid.unread = 'The selected rows were read at different versions of the source, so nothing is handed on.';
             const was = this.#taken.get(output.name);
@@ -559,8 +675,11 @@ export class BoundBoard {
         return targets.size > 0;
     }
 
-    /** Whether output `name` can be confirmed: its grid selects something, and no group without all of its rows. */
+    /** Whether output `name` can be confirmed: its grid selects something, and no group without all of its rows; for one of what
+     * the user filled in, whether anything is. */
     canConfirm(name: string): boolean {
+        const declared = this.board.outputs.find(output => output.name === name);
+        if (declared?.entered === true) return this.enteredRows(this.#gridOf(declared).view.grid.data).length > 0;
         return this.#taken.has(name);
     }
 
@@ -570,23 +689,36 @@ export class BoundBoard {
      * version of the page they were read from; undefined while its grid selects nothing, or what
      * {@link BoundGridView.withheld} says is not handed on. Its rows are of the Snapshot the host bound, never of the one
      * the Board computed columns into (ADR-0802). Nothing is raised by a selection on the way: only this, called
-     * when the user confirms. A name the Board does not declare is refused with a `RangeError`.
+     * when the user confirms. An output of what the user filled in hands on every row filled in, whether the grid shows it or
+     * not, and is undefined while none is (ADR-0806). A name the Board does not declare is refused with a `RangeError`.
      */
     confirm(name: string): BoardOutput | undefined {
         const declared = this.board.outputs.find(output => output.name === name);
         if (declared === undefined) throw new RangeError(`The Board declares no output '${name}'.`);
-        const taken = this.#taken.get(name);
-        if (taken === undefined) return undefined;
-        const grid = this.view(declared.from);
-        if (grid.kind !== 'grid') throw new Error(`Internal: output '${name}' is from view '${declared.from}', which is not a grid.`);
-        const input = this.#input(grid.view.grid.data);
-        // The rows stand where they stood; only the Snapshot they are told of is the host's.
-        const from = taken.from === this.#read.get(input.name) ? heldData(this.data, input.name) : taken.from;
-        return new BoardOutput(name, input.name, from, taken.condition, declared.on.map(column => {
+        const input = this.#input(this.#gridOf(declared).view.grid.data);
+        const kinds = declared.on.map(column => {
             const kind = input.column(column)?.kind;
             if (kind === undefined) throw new Error(`Internal: output '${name}' hands on column '${column}', which input '${input.name}' does not declare.`);
             return kind;
-        }));
+        });
+        if (declared.entered) {
+            const rows = this.enteredRows(input.name);
+            if (rows.length === 0) return undefined;
+            const columns = declared.on.map(column => heldData(this.#read, input.name).column(column));
+            const filled = new LinkCondition(declared.on, rows.map(row => columns.map(column => valueAt(column, row))));
+            return new BoardOutput(name, input.name, heldData(this.data, input.name), filled, kinds, input.entered.map(column => column.name));
+        }
+        const taken = this.#taken.get(name);
+        if (taken === undefined) return undefined;
+        // The rows stand where they stood; only the Snapshot they are told of is the host's.
+        const from = taken.from === this.#read.get(input.name) ? heldData(this.data, input.name) : taken.from;
+        return new BoardOutput(name, input.name, from, taken.condition, kinds);
+    }
+
+    #gridOf(output: BoardOutputDeclaration): BoundGridView {
+        const grid = this.view(output.from);
+        if (grid.kind !== 'grid') throw new Error(`Internal: output '${output.name}' is from view '${output.from}', which is not a grid.`);
+        return grid;
     }
 
     /** @internal Asks a chart over a server input again, under the narrowing and the range it has now. Only the
@@ -866,7 +998,11 @@ function conditionOn(on: readonly string[], rows: readonly ShapedDetailRow[]): {
 export class BoundGridView {
     readonly #declared: ReadonlyMap<string, GridColumn<ShapedRow>>;
     readonly #held: InMemoryGridSource<ShapedRow> | undefined;
-    readonly #rows: readonly ShapedDetailRow[];
+    #rows: readonly ShapedDetailRow[];
+    #snapshot: Snapshot | undefined;
+    // The kind and the date's form each Entered Column it shows takes a typed value in (ADR-0806).
+    readonly #typed: ReadonlyMap<string, EnteredCell>;
+    readonly #locale: string;
     readonly #gathering: ShapedGathering;
     #shown: ColumnViewState[];
     #hidden: string[] = [];
@@ -882,9 +1018,12 @@ export class BoundGridView {
     readonly kind = 'grid';
     /** The view as the Board writes it. */
     readonly view: BoardGridView;
-    /** The Snapshot its rows are of: the one its input is bound to, with the columns the input computes after its own
-     * (ADR-0802); undefined where its rows are fetched from a source held on a server. */
-    readonly snapshot: Snapshot | undefined;
+    /** The Snapshot its rows are of: the one its input is bound to, with the columns the user fills in, as they now are, and those
+     * the input computes after its own (ADR-0802, ADR-0806); undefined where its rows are fetched from a source held on a server. */
+    get snapshot(): Snapshot | undefined {
+        return this.#snapshot;
+    }
+
     /** The grid's source, over the rows its links let through, under the spec's sort and filter and the user's. */
     readonly source: GridSource<ShapedRow>;
     /** The source its rows are fetched from, where its input is held on a server (ADR-0343); undefined over a
@@ -900,14 +1039,17 @@ export class BoundGridView {
     withheld: string | undefined;
 
     /** @internal Made by {@link bindBoard} and {@link bindBoardThrough}. */
-    constructor(view: BoardGridView, rows: { readonly snapshot: Snapshot } | { readonly source: BoardSource; readonly alsoRead: readonly DataShapeColumn[] },
+    constructor(view: BoardGridView, rows: { readonly snapshot: Snapshot; readonly input: BoardInput } | { readonly source: BoardSource; readonly alsoRead: readonly DataShapeColumn[] },
         locale: string, path: string) {
         this.view = view;
         this.#kinds = new Map(view.grid.columns.map(column => [column.column, column.kind]));
         const declared = 'snapshot' in rows ? checkedColumns(rows.snapshot, view.grid, locale) : fetchedColumns(view.grid, locale);
-        this.#declared = new Map(declared.map(column => [column.name, column]));
+        this.#locale = locale;
+        this.#typed = 'snapshot' in rows ? enteredCells(rows.input, view.grid, rows.snapshot) : new Map();
+        const shown = declared.map(column => (this.#typed.has(column.name) ? fillable(column) : column));
+        this.#declared = new Map(shown.map(column => [column.name, column]));
         this.#gathering = gatheringOf(view.grid, declared);
-        const columns = totalled(declared, view.grid);
+        const columns = totalled(shown, view.grid);
         this.#shown = view.grid.viewState.columns.map(state => ({
             column: state.column,
             width: state.width,
@@ -915,17 +1057,17 @@ export class BoundGridView {
         }));
         this.columns = columns;
         if ('snapshot' in rows) {
-            this.snapshot = rows.snapshot;
+            this.#snapshot = rows.snapshot;
             this.#rows = shapedRows(rows.snapshot);
             // Its rows change only when a link narrows them, a step the user took, which reaches the grid at once.
-            const held = InMemoryGridSource.from<ShapedRow>(this.#rows, rowsOptions(rows.snapshot, view.grid, declared));
+            const held = InMemoryGridSource.from<ShapedRow>(this.#rows, rowsOptions(view.grid, declared));
             held.gatherInterval = 0;
             this.source = this.#held = held;
             held.setColumns(columns);
             checkSortsShown(view.grid.viewState.sorts, this.#declared, path);
         } else {
             const { source, alsoRead } = rows;
-            this.snapshot = undefined;
+            this.#snapshot = undefined;
             this.#rows = Object.freeze([]);
             // Asked only once the grid is built and its query set, and the Diff laid over: a question its own query
             // replaced before then is never sent, so the server is asked once, under the whole query.
@@ -1150,6 +1292,46 @@ export class BoundGridView {
         held.publishGathered();
     }
 
+    /** @internal Refuses a Snapshot a column of which the grid would show rounded (ADR-0802), as one it was built over is. */
+    checkRead(snapshot: Snapshot): void {
+        checkShownDigits(snapshot, this.view.grid);
+    }
+
+    /** @internal Shows the rows of `snapshot`, the same ones with what the user filled in since (ADR-0806), that `conditions` let
+     * through. Each is a new version of the row that stood there, so a row that keeps its place keeps the Selection on it. */
+    refresh(snapshot: Snapshot, conditions: readonly LinkCondition[]): void {
+        this.#snapshot = snapshot;
+        this.#rows = shapedRows(snapshot);
+        this.narrowTo(conditions);
+    }
+
+    /** Whether the user fills in columns of this grid (ADR-0806). */
+    get isEntered(): boolean {
+        return this.#typed.size > 0;
+    }
+
+    /** What `text`, typed or pasted into an Entered Column, says: the value to write, `undefined` for an empty one, which takes away
+     * what was written; or why it says none. A date is made with `temporal`; `invariant` reads a value a grid copied raw. */
+    readTyped(column: string, text: string, temporal: TemporalLike | undefined, invariant = false): TypedReading {
+        const cell = this.#typed.get(column);
+        if (cell === undefined) throw new RangeError(`Column '${column}' is not one the user fills in.`);
+        return readEntered(cell, text, invariant ? 'invariant' : this.#locale, temporal);
+    }
+
+    /** What the editor of an Entered Column's cell opens on: the value as it is typed, which {@link BoundGridView.readTyped} reads
+     * back; undefined for a cell of any other. */
+    typedText(row: ShapedRow, column: string): string | undefined {
+        return row.kind === 'detail' && this.#typed.has(column) ? entryText(defined(this.#declared.get(column), `column '${column}'`).value(row), this.#locale) : undefined;
+    }
+
+    /** The choices of an Entered Column that begin as `text` does, or all of them for none; empty for a column with no choices. */
+    choicesFor(column: string, text: string): readonly string[] {
+        const choices = this.#typed.get(column)?.choices;
+        if (choices === undefined) return [];
+        const typed = foldCase(text.trim());
+        return choices.filter(choice => foldCase(choice).startsWith(typed) && choice !== text);
+    }
+
     #rowAt(position: number): ShapedDetailRow {
         const row = this.#rows[position];
         if (row === undefined) throw new Error(`Internal: row ${position} is not one of the grid's.`);
@@ -1178,7 +1360,10 @@ export class BoundGridView {
 /** A pivot view over its input's Snapshot, or, while a link narrows it, over the rows let through; or over the source
  * its input's {@link BoardSource.pivot} makes, where the input is held on a server (ADR-0343). */
 export class BoundPivotView {
-    readonly #unnarrowed: SnapshotPivotSource | undefined;
+    #unnarrowed: SnapshotPivotSource | undefined;
+    #snapshot: Snapshot | undefined;
+    // Shows what the user has filled in since its report was made, which the layout placed nothing of (ADR-0806).
+    #overdue: (() => void) | undefined;
     #held: SnapshotPivotSource | undefined;
     readonly #shape: DataShape;
     #selected = 0;
@@ -1190,7 +1375,10 @@ export class BoundPivotView {
     readonly view: BoardPivotView;
     /** The Snapshot it is computed over: the one its input is bound to, with the columns the input computes after its
      * own (ADR-0802); undefined where the input is held on a server. */
-    readonly snapshot: Snapshot | undefined;
+    get snapshot(): Snapshot | undefined {
+        return this.#snapshot;
+    }
+
     /** Whether its input is held on a server: its source is the one the input's {@link BoardSource.pivot} made, and the
      * rows under its cells are asked of {@link BoardSource.under} ({@link BoundBoard.selectCellsThrough}). */
     readonly served: boolean;
@@ -1203,7 +1391,7 @@ export class BoundPivotView {
     /** @internal Made by {@link bindBoard} and {@link bindBoardThrough}: over `snapshot`, or over `served`. */
     constructor(view: BoardPivotView, shape: DataShape, snapshot: Snapshot | undefined, served: PivotSource | undefined) {
         this.view = view;
-        this.snapshot = snapshot;
+        this.#snapshot = snapshot;
         this.#shape = shape;
         this.layout = view.layout;
         if (snapshot !== undefined) {
@@ -1218,6 +1406,17 @@ export class BoundPivotView {
     /** The user changed the layout from the field list or a header (ADR-0059). */
     changeLayout(layout: PivotLayout): void {
         this.layout = layout;
+        this.#overdue?.();
+    }
+
+    /** @internal Its input's rows as the user has filled them in now (ADR-0806). `show` draws them: at once where the report reads one
+     * of the columns `changed`, and otherwise once a layout is laid that may, so that until then the report and its selection
+     * stay. */
+    refresh(snapshot: Snapshot, changed: ReadonlySet<string>, show: () => void): void {
+        this.#snapshot = snapshot;
+        this.#unnarrowed = new SnapshotPivotSource(snapshot);
+        if (placed(this.layout).some(field => changed.has(field))) show();
+        else this.#overdue = show;
     }
 
     /** The layout, or undefined where it is the Board's. */
@@ -1254,6 +1453,7 @@ export class BoundPivotView {
     /** @internal Shows the rows of `narrowed`, or every row given undefined; over a server, the source made for the
      * narrowing now, which drops the selection with any answer still on its way for it. */
     narrowTo(narrowed: Snapshot | undefined, served: PivotSource | undefined): void {
+        this.#overdue = undefined;
         if (this.served) {
             if (served === undefined) throw new Error('Internal: a served pivot narrowed to no source.');
             this.#selected++;

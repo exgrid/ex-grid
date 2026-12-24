@@ -48,4 +48,8 @@ public readonly record struct DataShapeColumn(string Name, SnapshotKind Kind)
     /// <summary>What computes it, for a Computed Column of a Board Input's shape (ADR-0802); <see langword="null"/> for a
     /// column a source holds.</summary>
     public ComputedColumn? Computed { get; init; }
+
+    /// <summary>What the user fills in, for an Entered Column of a Board Input's shape (ADR-0806); <see langword="null"/> for
+    /// a column a source holds.</summary>
+    public EnteredColumn? Entered { get; init; }
 }

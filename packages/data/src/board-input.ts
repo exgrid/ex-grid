@@ -8,27 +8,37 @@ import {
     JsonNumber, JsonTextError, isJsonArray, isJsonObject, jsonMember, jsonMemberNames, jsonRawText, readJsonText, type JsonValue,
 } from './json';
 import { jsonStringText } from './json-write';
-import { createSnapshot, type Snapshot, type SnapshotColumnInput, type SnapshotKind } from './snapshot';
+import { createSnapshot, snapshotWith, type Snapshot, type SnapshotColumn, type SnapshotColumnInput, type SnapshotKind } from './snapshot';
 import type { DataShape, DataShapeColumn } from './arrow/reader';
 import { BoardRefusedError } from './board-refused-error';
+import { readEnteredColumns, type EnteredColumn, type EnteredColumnInput, type EnteredPlace } from './entered-column';
 import {
     computeColumns, readComputedColumns, type ComputedColumn, type ComputedColumnInput, type ComputedSnapshot, type HeldComputedColumn,
 } from './computed-column';
+
+/** A value as a Snapshot hands it out: text, a decimal, a double, an integer or a date's ticks as a `bigint`, a boolean, or
+ * `null` for a Blank. */
+export type SnapshotValue = string | SnapshotDecimal | number | bigint | boolean | null;
 
 const kindNames: readonly SnapshotKind[] = Object.freeze(['text', 'decimal', 'double', 'integer', 'date', 'boolean']);
 
 /** The JSON name of each kind, as a declaration writes it, in the order C# lists them. */
 export const boardKindNames: readonly SnapshotKind[] = kindNames;
 
-const declarationKeys = ['columns', 'computed'];
+const declarationKeys = ['columns', 'key', 'entered', 'computed'];
 const columnKeys = ['name', 'type'];
 const computedKeys = ['name', 'formula'];
+const enteredKeys = ['name', 'type', 'choices', 'startsAs'];
 
 /** A source that answers its shape before any row (ADR-0341), as `IShapedSource` does in C#: `undefined` where it
  * was given none to say, which a Board refuses to bind rather than guess from rows. */
 export interface ShapedSource {
     /** The source's shape, or `undefined`. */
     shape(signal?: AbortSignal): Promise<DataShape | undefined>;
+}
+
+function jsonStrings(list: readonly string[]): string {
+    return `[${list.map(jsonStringText).join(',')}]`;
 }
 
 /** The column of `shape` named `name` (ordinal), or `undefined` where it has none. */
@@ -40,19 +50,24 @@ export function shapeColumn(shape: DataShape, name: string): DataShapeColumn | u
  * A Board Input (ADR-0341): the name a Board gives a piece of its data, and each column's name and kind, written by
  * whoever composed the Board while they knew what the data means. A workflow binds it to a source at run time; the
  * source's shape is checked against it before any row is drawn. Kinds are never inferred from rows. Beside the columns
- * its source holds it may compute others from them, by a formula over the row (ADR-0802).
+ * its source holds it may have others the user fills in, kept by the key that names a row (ADR-0806), and compute others from
+ * them all, by a formula over the row (ADR-0802).
  */
 export class BoardInput {
     readonly #name: string;
     readonly #columns: readonly DataShapeColumn[];
+    readonly #key: readonly string[];
+    readonly #entered: readonly EnteredColumn[];
     readonly #computed: readonly HeldComputedColumn[];
     readonly #shape: DataShape;
     readonly #byName: ReadonlyMap<string, DataShapeColumn>;
 
     /** An input named `name` declaring `columns`, in order, and computing `computed` from them, each reading the
-     * columns and those before it. An empty name, no columns, a column with no name or named twice, a kind a Snapshot
-     * does not hold and a formula that cannot be read are refused with a `TypeError`. */
-    constructor(name: string, columns: readonly DataShapeColumn[], computed: readonly ComputedColumnInput[] = []) {
+     * columns, those of `entered`, which the user fills in under the `key` that names a row, and those before it. An empty name,
+     * no columns, a column with no name or named twice, a kind a Snapshot does not hold, a key that names no row, a column to
+     * fill in that {@link BoardInput.read} would refuse and a formula that cannot be read are refused with a `TypeError`. */
+    constructor(name: string, columns: readonly DataShapeColumn[], computed: readonly ComputedColumnInput[] = [], key: readonly string[] = [],
+        entered: readonly EnteredColumnInput[] = []) {
         if (name === '') throw new TypeError('An input has a name.');
         if (columns.length === 0) throw new TypeError(`Input '${name}' declares no column.`);
         const byName = new Map<string, DataShapeColumn>();
@@ -64,7 +79,12 @@ export class BoardInput {
         }
         this.#name = name;
         this.#columns = Object.freeze([...byName.values()]);
-        this.#computed = readComputedColumns(name, this.#columns, computed, (_, _member, message) => new TypeError(message));
+        const unkinded = entered.find(column => !kindNames.includes(column.kind));
+        if (unkinded !== undefined) throw new TypeError(`Column '${unkinded.name}' has no kind a Snapshot holds.`);
+        this.#key = Object.freeze([...key]);
+        this.#entered = readEnteredColumns(name, this.#columns, key, entered, (_, message) => new TypeError(message));
+        this.#computed = readComputedColumns(name, [...this.#columns, ...this.#entered], computed, (_, _member, message) => new TypeError(message));
+        for (const column of this.#entered) byName.set(column.name, Object.freeze({ name: column.name, kind: column.kind, entered: column }));
         for (const column of this.#computed) byName.set(column.name, Object.freeze({ name: column.name, kind: column.kind, computed: column }));
         this.#byName = byName;
         this.#shape = Object.freeze({ columns: Object.freeze([...byName.values()]) });
@@ -85,21 +105,34 @@ export class BoardInput {
         return this.#computed;
     }
 
-    /** Every column a view may name, as a shape: the columns declared, and the Computed Columns after them. */
+    /** The columns whose values together name one row, by which what the user fills in is kept (ADR-0806); empty for an
+     * input with no Entered Column. */
+    get key(): readonly string[] {
+        return this.#key;
+    }
+
+    /** The Entered Columns (ADR-0806), in order; empty for an input the user fills nothing in of. */
+    get entered(): readonly EnteredColumn[] {
+        return this.#entered;
+    }
+
+    /** Every column a view may name, as a shape: the columns declared, then the Entered Columns, then the Computed Columns. */
     get shape(): DataShape {
         return this.#shape;
     }
 
-    /** The column a view names `name` (ordinal), declared or computed, or `undefined`. */
+    /** The column a view names `name` (ordinal), declared, entered or computed, or `undefined`. */
     column(name: string): DataShapeColumn | undefined {
         return this.#byName.get(name);
     }
 
     /**
      * Reads a declaration as a Board writes it, `{"columns": [{"name": "desk", "type": "text"}, …]}`, and beside
-     * `columns`, where the input computes any, `"computed": [{"name": "variance", "formula": "=[@pnl]-[@budget]"}, …]`.
+     * `columns`, where the user fills any in, `"key": ["id"], "entered": [{"name": "decision", "type": "text"}, …]`, and where
+     * the input computes any, `"computed": [{"name": "variance", "formula": "=[@pnl]-[@budget]"}, …]`.
      * A member the declaration does not have, a missing or empty name, a type that is none of {@link boardKindNames},
-     * a column named twice, an empty list and a formula that cannot be read are refused, naming `path`, where the
+     * a column named twice, an empty list, a key that names no row, choices of a column that is no text, a start from a column of
+     * another kind and a formula that cannot be read are refused, naming `path`, where the
      * declaration stands (`inputs.trades`).
      */
     static read(name: string, declaration: JsonValue, path: string): BoardInput {
@@ -131,18 +164,23 @@ export class BoardInput {
             columns.push({ name: columnName, kind });
         });
         if (columns.length === 0) throw new BoardRefusedError(`${path}.columns`, `Input '${name}' declares no column.`);
+        const key = readKey(name, jsonMember(declaration, 'key'), `${path}.key`);
+        const entered = readEnteredList(name, jsonMember(declaration, 'entered'), `${path}.entered`);
         const computed = readComputedList(name, jsonMember(declaration, 'computed'), `${path}.computed`);
         // Read here for a refusal that names its path, which the constructor has none of.
-        readComputedColumns(name, columns, computed, (i, member, message) => new BoardRefusedError(`${path}.computed[${i}].${member}`, message));
-        return new BoardInput(name, columns, computed);
+        readEnteredColumns(name, columns, key, entered, (at, message) => new BoardRefusedError(enteredPath(path, at), message));
+        readComputedColumns(name, [...columns, ...entered], computed, (i, member, message) => new BoardRefusedError(`${path}.computed[${i}].${member}`, message));
+        return new BoardInput(name, columns, computed, key, entered);
     }
 
     /** The declaration as a Board writes it, which {@link BoardInput.read} reads back to the same input: `columns`,
-     * and `computed` where the input computes any, each formula as it was written. */
+     * `key` and `entered` where the user fills any in, and `computed` where the input computes any, each formula as it was written. */
     writeDeclaration(): string {
         const columns = this.#columns.map(column => `{"name":${jsonStringText(column.name)},"type":${jsonStringText(column.kind)}}`);
         const computed = this.#computed.map(column => `{"name":${jsonStringText(column.name)},"formula":${jsonStringText(column.formula)}}`);
-        return `{"columns":[${columns.join(',')}]${computed.length === 0 ? '' : `,"computed":[${computed.join(',')}]`}}`;
+        const entered = this.#entered.map(({ name, kind, choices, startsAs }) => `{"name":${jsonStringText(name)},"type":${jsonStringText(kind)}`
+            + `${choices === undefined ? '' : `,"choices":${jsonStrings(choices)}`}${startsAs === undefined ? '' : `,"startsAs":${jsonStringText(startsAs)}`}}`);
+        return `{"columns":[${columns.join(',')}]${entered.length === 0 ? '' : `,"key":${jsonStrings(this.#key)},"entered":[${entered.join(',')}]`}${computed.length === 0 ? '' : `,"computed":[${computed.join(',')}]`}}`;
     }
 
     /**
@@ -181,6 +219,26 @@ export class BoardInput {
     bind(snapshot: Snapshot): Snapshot {
         this.check({ columns: snapshot.columns.map(column => ({ name: column.name, kind: column.kind })) });
         return snapshot;
+    }
+
+    /**
+     * `snapshot`, bound to this input, with the Entered Columns after its own (ADR-0806): the same rows, version and Record
+     * Key, its columns shared, and each Entered Column holding what `values` gives under its name, one value for each row.
+     * Refused where the Snapshot's shape does not match the declaration, and where it already holds a column the user fills
+     * in; a column `values` leaves out, or gives another number of values than there are rows, throws.
+     */
+    withEntered(snapshot: Snapshot, values: ReadonlyMap<string, readonly SnapshotValue[]>): Snapshot {
+        this.bind(snapshot);
+        const added = this.#entered.map((column): SnapshotColumn => {
+            if (snapshot.columns.some(held => held.name === column.name)) {
+                throw new BoardRefusedError(this.#name,
+                    `The user fills in column '${column.name}' of input '${this.#name}', which its source already holds; give it a name of its own.`);
+            }
+            const given = values.get(column.name);
+            if (given?.length !== snapshot.rowCount) throw new RangeError(`Column '${column.name}' is given one value for each of the ${snapshot.rowCount} rows.`);
+            return createSnapshot({ columns: [columnInput(column, given)] }).column(column.name);
+        });
+        return added.length === 0 ? snapshot : snapshotWith(snapshot, added);
     }
 
     /**
@@ -243,6 +301,52 @@ export class BoardInput {
     }
 }
 
+function enteredPath(path: string, at: EnteredPlace): string {
+    if ('entered' in at) return `${path}.entered[${at.entered}].${at.member}`;
+    return at.key === undefined ? `${path}.key` : `${path}.key[${at.key}]`;
+}
+
+function readKey(input: string, list: JsonValue | undefined, path: string): readonly string[] {
+    if (list === undefined) return [];
+    const said = `Input '${input}' lists the columns that name a row, in 'key'.`;
+    if (!isJsonArray(list) || list.length === 0) throw new BoardRefusedError(path, said);
+    return list.map((name, i) => {
+        if (typeof name !== 'string') throw new BoardRefusedError(`${path}[${i}]`, said);
+        return name;
+    });
+}
+
+// A declaration's entered columns, each of the right form; what they say of one another is read after.
+function readEnteredList(input: string, list: JsonValue | undefined, path: string): readonly EnteredColumnInput[] {
+    if (list === undefined) return [];
+    if (!isJsonArray(list)) throw new BoardRefusedError(path, `Input '${input}' lists the columns the user fills in, in 'entered'.`);
+    return list.map((column, i): EnteredColumnInput => {
+        const at = `${path}[${i}]`;
+        if (!isJsonObject(column)) throw new BoardRefusedError(at, `A column of input '${input}' the user fills in is not an object.`);
+        for (const member of jsonMemberNames(column)) {
+            if (!enteredKeys.includes(member)) throw new BoardRefusedError(`${at}.${member}`, `A column of input '${input}' the user fills in has no member '${member}'.`);
+        }
+        const name = jsonMember(column, 'name');
+        if (typeof name !== 'string' || name === '') throw new BoardRefusedError(`${at}.name`, `A column of input '${input}' the user fills in has no name.`);
+        const type = jsonMember(column, 'type');
+        const kind = kindNames.find(k => k === type);
+        if (kind === undefined) throw new BoardRefusedError(`${at}.type`, `Column '${name}' of input '${input}' declares no type; it is one of ${kindNames.join(', ')}.`);
+        const choicesValue = jsonMember(column, 'choices');
+        let choices: readonly string[] | undefined;
+        if (choicesValue !== undefined) {
+            const said = `The choices of column '${name}' are texts, one at least.`;
+            if (!isJsonArray(choicesValue)) throw new BoardRefusedError(`${at}.choices`, said);
+            choices = choicesValue.map(choice => {
+                if (typeof choice !== 'string') throw new BoardRefusedError(`${at}.choices`, said);
+                return choice;
+            });
+        }
+        const startsAs = jsonMember(column, 'startsAs');
+        if (startsAs !== undefined && typeof startsAs !== 'string') throw new BoardRefusedError(`${at}.startsAs`, `Column '${name}' starts as a column of the input, named by a string.`);
+        return { name, kind, choices, startsAs };
+    });
+}
+
 // A declaration's computed columns, each of the right form; what their names and formulas say is read after.
 function readComputedList(input: string, list: JsonValue | undefined, path: string): readonly ComputedColumnInput[] {
     if (list === undefined) return [];
@@ -263,8 +367,8 @@ function readComputedList(input: string, list: JsonValue | undefined, path: stri
     });
 }
 
-// Each kind's values as createSnapshot takes them, which convert made of that kind.
-function columnInput(column: DataShapeColumn, values: readonly unknown[] | undefined): SnapshotColumnInput {
+// Each kind's values as createSnapshot takes them, which are of that kind.
+function columnInput(column: Pick<DataShapeColumn, 'name' | 'kind'>, values: readonly unknown[] | undefined): SnapshotColumnInput {
     if (values === undefined) throw new Error('Internal: a column without its values.');
     const { name } = column;
     const of = <T>(is: (value: unknown) => value is T): (T | null)[] => values.map(value => {

@@ -22,6 +22,7 @@ import {
     figureName, keptText, measureName, trendAxis, whereText, type DifferenceTone, type FigureMeasure, type FigurePart,
 } from './figure-spec';
 import { specColumn } from './grid-view-spec';
+import { plainHeader } from './entered-text';
 import { defined, elementAt, unreachable } from './must';
 import { revertCells, type SheetConflict } from './sheet-merge';
 import { sayConflicts, saySheet, saySheetChange } from './sheet-said';
@@ -138,10 +139,13 @@ export function answerBoardSpec(
         const { locale, diff, drawn, figures = true } = options;
         // The views the call resets lose the user's changes before anything is laid (ADR-0722); a view with none to
         // lose is not said.
-        const resetting = diff === undefined ? [] : reset.views.filter(id => diff.has(id));
+        const resetting = diff === undefined ? [] : reset.views.filter(id => diff.has(id) || diff.inputs.has(id));
         const kept = diff?.without(reset.views);
         const laid = kept === undefined ? undefined : withoutCells(kept, reset.cells, resetting);
-        if (laid !== undefined) checkSheetsKept(board, laid);
+        if (laid !== undefined) {
+            checkEnteredKept(board, laid);
+            checkSheetsKept(board, laid);
+        }
         let bound: BoundBoard;
         try {
             bound = bindBoard(board, data, {
@@ -179,7 +183,19 @@ function withoutCells(diff: BoardDiff, cells: readonly ResetCells[], resetting: 
         resetting.push(text);
         sheets.set(view, new BoardSheetChange(change.written, workbook));
     }
-    return new BoardDiff({ grids: diff.grids, pivots: diff.pivots, charts: diff.charts, sheets });
+    return new BoardDiff({ grids: diff.grids, pivots: diff.pivots, charts: diff.charts, sheets, inputs: diff.inputs });
+}
+
+// What the user filled in is data too (ADR-0806): a call that would lose some of it by declaring the input otherwise is refused with
+// what would go. An input it no longer declares goes with the views over it, and the answer says so.
+function checkEnteredKept(board: BoardReading, diff: BoardDiff): void {
+    for (const [name, change] of diff.inputs) {
+        if (boardInput(board, name) === undefined) continue;
+        const { dropped } = new BoardDiff({ inputs: new Map([[name, change]]) }).fitTo(board);
+        if (dropped.length === 0) continue;
+        throw new BoardRefusedError(`board.inputs.${name}`, `The call would lose what the user has filled in: ${dropped.map(said => said.slice(`inputs.${name}: `.length)).join(' ')} `
+            + `Declare the input's key and entered columns as they were, or name '${name}' in 'reset' to let it go.`);
+    }
 }
 
 // What the user typed into a sheet is data, not a way of looking at it: a call that would write over some of it is refused
@@ -219,7 +235,7 @@ interface ResetCells {
     readonly path: string;
 }
 
-/** What a call's `reset` names: views, and cells of sheet views. */
+/** What a call's `reset` names: views, inputs the user fills in, and cells of sheet views. */
 interface Reset {
     readonly views: readonly string[];
     readonly cells: readonly ResetCells[];
@@ -289,7 +305,7 @@ function resetOf(node: JsonValue | undefined, board: BoardReading): Reset {
     node.forEach((id, i) => {
         if (typeof id !== 'string') throw new BoardRefusedError(`reset[${String(i)}]`, 'A view to reset is named by its id, a string.');
         if (ids.includes(id)) throw new BoardRefusedError(`reset[${String(i)}]`, `View '${id}' is named twice.`);
-        if (board.views.some(view => view.id === id)) ids.push(id);
+        if (board.views.some(view => view.id === id) || board.inputs.some(input => input.name === id)) ids.push(id);
         else cells.push(cellsOf(id, board, `reset[${String(i)}]`));
     });
     return { views: ids, cells };
@@ -409,10 +425,15 @@ export function sayBoard(bound: BoundBoard): string {
     const reading = bound.board;
     const cells = reading.layout.flatMap(row => row.cells);
     let text = `${reading.title === '' ? 'The Board' : `Board "${reading.title}"`}: ${count(cells.length, 'view')} in ${count(reading.layout.length, 'row')}.`;
-    for (const input of reading.inputs) if (input.computed.length > 0) text += ` ${sayComputed(input, bound)}`;
+    for (const input of reading.inputs) {
+        if (input.entered.length > 0) text += ` ${sayEntered(input, bound)}`;
+        if (input.computed.length > 0) text += ` ${sayComputed(input, bound)}`;
+    }
     for (const cell of cells) text += ` ${sayView(bound.view(cell.view))}`;
     for (const link of reading.links) text += ` A selection in ${link.from} narrows ${and(link.to)} on ${and(link.on)}.`;
-    for (const output of reading.outputs) text += ` "${output.confirm}" hands on ${and(output.on)} of the rows selected in ${output.from}, as output ${output.name}.`;
+    for (const output of reading.outputs) {
+        text += ` "${output.confirm}" hands on ${and(output.on)} of ${output.entered ? 'every row filled in' : `the rows selected in ${output.from}`}, as output ${output.name}.`;
+    }
     if (reading.links.length === 0 && reading.outputs.length === 0) text += ' No view narrows another, and nothing is handed on.';
     // What the user changed and the Board keeps, then what it dropped (ADR-0722): the AI describes the Board the user
     // is looking at, not the one it wrote.
@@ -420,6 +441,17 @@ export function sayBoard(bound: BoundBoard): string {
     if (kept.length > 0) text += ` Kept of the user's changes: ${kept.join('; ')}.`;
     if (bound.dropped.length > 0) text += ` Dropped of the user's changes: ${bound.dropped.join(' ')}`;
     return text;
+}
+
+// What the user fills in of `input`, and how far they are (ADR-0806). A column no grid shows is one nobody can fill in, which is said.
+function sayEntered({ name, key, entered }: BoardInput, bound: BoundBoard): string {
+    const columns = entered.map(({ name: column, kind, choices, startsAs }) => `${oneLine(column)} (${choices === undefined ? kind : `one of ${and(choices.map(oneLine))}`}`
+        + `${startsAs === undefined ? '' : `, starting as ${oneLine(startsAs)}`})`);
+    const grids = bound.board.views.filter(view => view.kind === 'grid').filter(view => view.grid.data === name);
+    const unshown = entered.map(column => column.name).filter(column => !grids.some(view => view.grid.columns.some(shown => shown.column === column)));
+    const rows = bound.enteredRows(name).length;
+    return `The user fills in ${and(columns)} of ${oneLine(name)}, each row known by ${and(key.map(oneLine))}, and has filled in ${rows === 0 ? 'none' : count(rows, 'row')} so far`
+        + `${unshown.length === 0 ? '' : `; no grid shows ${and(unshown.map(oneLine))}, so nobody can fill ${unshown.length === 1 ? 'it' : 'them'} in`}.`;
 }
 
 // What `input` computes, and how many of its rows have no answer and why (ADR-0802): an empty cell alone says neither.
@@ -491,7 +523,7 @@ function sayView(view: BoundView): string {
     switch (view.kind) {
         case 'grid': {
             const rows = view.snapshot === undefined ? 'rows fetched' : count(view.snapshot.rowCount, 'row');
-            const headers = view.columns.map(column => defined(column.header, `the header of column '${column.name}'`));
+            const headers = view.columns.map(column => plainHeader(defined(column.header, `the header of column '${column.name}'`)));
             // A tone is said, since a host whose theme sets no tone colour shows none (ADR-0721).
             const tones = view.view.grid.columns.flatMap(column => column.tone === undefined ? []
                 : [`${column.header} ${toned(column.tone)}`]);
@@ -572,7 +604,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
     name: 'draw_board',
     description: 'Draws a Board: grids, pivots, charts, spreadsheets and single figures laid out in rows over data capabilities already made, with links that '
         + 'narrow one view by what is selected in another, and outputs the user hands on with a confirm. Declare each input\'s '
-        + 'columns and types as the capability or describe_data said its shape; a column its data does not hold, such as a variance or a margin, is computed by a formula beside them, never by you. In \'data\', bind each input to the Data Handle the capability '
+        + 'columns and types as the capability or describe_data said its shape; a column its data does not hold, such as a variance or a margin, is computed by a formula beside them, never by you, and one the user is to fill in, such as a decision or a note, is entered. In \'data\', bind each input to the Data Handle the capability '
         + 'returned, which costs no tokens whatever the data\'s size; only a small table you made yourself is written as its '
         + 'rows, each an array of its values in the declared order. The Board, not the data, is what is saved and run again '
         + 'without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the '
@@ -611,6 +643,22 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
                   "properties": {
                     "name": { "type": "string" },
                     "type": { "enum": ["text", "decimal", "double", "integer", "date", "boolean"] }
+                  }
+                }
+              },
+              "key": { "type": "array", "items": { "type": "string" }, "description": "With 'entered': the columns whose values together name one row, which what the user types belongs to; no two rows may share them." },
+              "entered": {
+                "type": "array",
+                "description": "Columns the user fills in on any grid that shows them: a decision, a note, another budget to try. Each is a column of the input to every view and to 'computed', which follow as the user types; never written in 'data'. Hand them on by an output with 'entered'.",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "type"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": { "type": "string" },
+                    "type": { "enum": ["text", "decimal", "double", "integer", "date", "boolean"] },
+                    "choices": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "For text: the only values it takes." },
+                    "startsAs": { "type": "string", "description": "A column of 'columns', of the same type, whose value stands in each row until the user types another: how a user tries other values of a column, which is itself never changed. Left out, each row starts empty." }
                   }
                 }
               },
@@ -802,14 +850,15 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
         },
         "outputs": {
           "type": "object",
-          "description": "What the user hands on from a grid's selected rows, only when they press its confirm.",
+          "description": "What the user hands on from a grid, only when they press its confirm: its selected rows, by 'on', or every row they filled in, by 'entered'.",
           "additionalProperties": {
             "type": "object",
-            "required": ["from", "on", "confirm"],
+            "required": ["from", "confirm"],
             "additionalProperties": false,
             "properties": {
               "from": { "type": "string" },
-              "on": { "type": "array", "items": { "type": "string" } },
+              "on": { "type": "array", "items": { "type": "string" }, "description": "The columns whose values name the selected rows." },
+              "entered": { "const": true, "description": "Instead of 'on': hands on each row the user filled in, by the input's key, with what they typed." },
               "confirm": { "type": "string" }
             }
           }
@@ -824,7 +873,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
     "reset": {
       "type": "array",
       "items": { "type": "string" },
-      "description": "Views, by id, whose changes by the user are dropped as the Board is drawn again: to show again what the user hid, or undo their sort. Cells of a sheet, as plan!C3, plan!C3:C8 or, where it holds several Sheets, plan!Costs!C3: what the user typed there gives way to yours."
+      "description": "Views, by id, whose changes by the user are dropped as the Board is drawn again: to show again what the user hid, or undo their sort. Cells of a sheet, as plan!C3, plan!C3:C8 or, where it holds several Sheets, plan!Costs!C3: what the user typed there gives way to yours. An input, by name: what the user filled in on it is let go."
     }
   },
   "$defs": {

@@ -59,7 +59,10 @@ public class BoardInputCaseTests
         if (entry["read"] is { } read)
         {
             using var document = JsonDocument.Parse((string)read!);
-            return Columns(BoardInput.Read("trades", document.RootElement, "inputs.trades").Columns);
+            var declared = BoardInput.Read("trades", document.RootElement, "inputs.trades");
+            if ((string?)entry["writes"] is { } writes)
+                Assert.Equal(writes, declared.WriteDeclaration());
+            return Columns(declared.Columns);
         }
         var input = new BoardInput("trades", ColumnsOf(Must(entry, "declared")!.AsArray()));
         if (entry.TryGetPropertyValue("check", out var check))

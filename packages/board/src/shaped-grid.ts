@@ -223,6 +223,11 @@ function widthOf(spec: GridViewSpecReading, shown: ShapedColumn): GridColumnWidt
     return state.width;
 }
 
+/** @internal Refuses `snapshot` where a column `spec` shows holds a Decimal a grid would show rounded. */
+export function checkShownDigits(snapshot: Snapshot, spec: GridViewSpecReading): void {
+    for (const shown of spec.columns) checkDigits(shown, snapshot.column(shown.column), snapshot.rowCount);
+}
+
 // A Decimal with more significant digits than a grid's number shows would be shown rounded (spine rule 1). A quotient has
 // nearly always more, so a column the Board computes is refused only where the text the format gives it would tell
 // another value than the exact one's (ADR-0802).
@@ -309,19 +314,22 @@ export function columnsIn(snapshot: Snapshot, spec: GridViewSpecReading, locale:
 
 /** @internal How a source over the rows of `snapshot` is made for a grid of `spec`, whose `columns` read them: keyed by each
  * row's position, and, where the spec says so, gathered into groups and totalled in a last row. Every figure is computed
- * when the rows change, over the Snapshot's own values. */
-export function rowsOptions(snapshot: Snapshot, spec: GridViewSpecReading, columns: readonly GridColumn<ShapedRow>[]): InMemorySourceOptions<ShapedRow> {
+ * when the rows change, over the values of the Snapshot they are rows of, the next one where the user fills some in
+ * (ADR-0806). */
+export function rowsOptions(spec: GridViewSpecReading, columns: readonly GridColumn<ShapedRow>[]): InMemorySourceOptions<ShapedRow> {
     const { groupBy, openLevels, grandTotalRow } = spec;
     const figured = spec.columns.flatMap(shown => (shown.aggregation === undefined ? [] : [{
-        column: shown.column, computed: shown.computed, aggregation: shown.aggregation, held: snapshot.column(shown.column),
+        column: shown.column, computed: shown.computed, aggregation: shown.aggregation,
         // A count is a count whatever it counts, and is written as one.
         code: parsed(shown, shown.aggregation === 'count' ? integerFormat : codeOf(shown, false)),
     }]));
-    const figuresOf = (rows: readonly ShapedDetailRow[]): ReadonlyMap<string, ShapedFigure> => new Map(figured.flatMap(({ column, computed, aggregation, held, code }) => {
-        const result = aggregation === 'ratioOfSums' ? ratioOf(defined(computed, `the formula of '${column}'`), snapshot, rows) : folded(held, aggregation, rows);
+    const figuresOf = (rows: readonly ShapedDetailRow[]): ReadonlyMap<string, ShapedFigure> => new Map(figured.flatMap(({ column, computed, aggregation, code }) => {
+        const [first] = rows;
+        if (first === undefined) return [];
+        const { snapshot } = first;
+        const result = aggregation === 'ratioOfSums' ? ratioOf(defined(computed, `the formula of '${column}'`), snapshot, rows) : folded(snapshot.column(column), aggregation, rows);
         return result.kind === 'empty' ? [] : [[column, new ShapedFigure(aggregation, result, code)] as const];
     }));
-    const keyed = groupBy.map(name => snapshot.column(name));
     const figures = new WeakMap<GridRowGroup<ShapedRow>, ReadonlyMap<string, ShapedFigure>>();
     const groupRow = (group: GridRowGroup<ShapedRow>): ShapedGroupRow => {
         const { level, path, open } = group;
@@ -331,7 +339,7 @@ export function rowsOptions(snapshot: Snapshot, spec: GridViewSpecReading, colum
         const own = figuresOf(rows);
         figures.set(group, own);
         return Object.freeze({
-            kind: 'group' as const, level, path, open, rows, figures: own, key: `g${tupleKey(keyed.slice(0, level + 1).map(column => column.valueAt(first.at)))}`,
+            kind: 'group' as const, level, path, open, rows, figures: own, key: `g${tupleKey(groupBy.slice(0, level + 1).map(name => first.snapshot.column(name).valueAt(first.at)))}`,
         });
     };
     const by = groupBy.map(name => defined(columns.find(column => column.name === name), `column '${name}'`));
@@ -424,7 +432,7 @@ export function shapedGrid(snapshot: Snapshot, spec: GridViewSpecReading, locale
     checkSortsShown(spec.viewState.sorts, declared, path);
     const filter = engineFilterAt(spec.viewState.filter, declared, path);
     const rows = shapedRows(snapshot);
-    const source = InMemoryGridSource.from<ShapedRow>(rows, rowsOptions(snapshot, spec, columns));
+    const source = InMemoryGridSource.from<ShapedRow>(rows, rowsOptions(spec, columns));
     source.setColumns(columns);
     source.setSorts(spec.viewState.sorts);
     source.setFilter(filter);
@@ -565,7 +573,8 @@ function parsed(shown: ShapedColumn, code: string): FormatCode {
     return reading.format;
 }
 
-function hasTime(column: SnapshotColumn & { readonly kind: 'date' }, rowCount: number): boolean {
+/** @internal Whether a date among the first `rowCount` of `held` has a time. */
+export function hasTime(column: SnapshotColumn & { readonly kind: 'date' }, rowCount: number): boolean {
     for (let row = 0; row < rowCount; row++) {
         const ticks = column.valueAt(row);
         if (ticks !== null && ticks % 864_000_000_000n !== 0n) return true;

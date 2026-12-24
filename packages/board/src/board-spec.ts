@@ -11,7 +11,7 @@ import { readChartView } from './chart-view';
 import { figureInputs, readFigureSpec, type FigureSpecReading } from './figure-spec';
 import { readGridViewSpec, type GridViewSpecReading } from './grid-view-spec';
 import { members, optionalText } from './json-members';
-import { elementAt } from './must';
+import { defined, elementAt } from './must';
 import { readSheetViewSpec, type SheetViewSpecReading } from './sheet-view-spec';
 import { count, quoted } from './words';
 
@@ -121,14 +121,17 @@ export interface BoardLink {
     readonly on: readonly string[];
 }
 
-/** An output a Board declares (ADR-0340, Q6): a grid's selected rows, handed on by a confirm action. */
+/** An output a Board declares (ADR-0340, Q6): a grid's selected rows, or every row the user filled in (ADR-0806), handed on by a
+ * confirm action. */
 export interface BoardOutputDeclaration {
     /** The output's name. */
     readonly name: string;
     /** The grid whose selection it hands on. */
     readonly from: string;
-    /** The columns whose values it hands on. */
+    /** The columns whose values it hands on: for one of what the user filled in, the input's key and its Entered Columns. */
     readonly on: readonly string[];
+    /** Whether it hands on every row the user filled in (ADR-0806), rather than the rows selected. */
+    readonly entered: boolean;
     /** The confirm action's label. */
     readonly confirm: string;
 }
@@ -156,7 +159,7 @@ export const boardVersion = 1;
 export const boardDefaultRowHeight = 320;
 
 const rootKeys = ['version', 'title', 'inputs', 'views', 'layout', 'links', 'outputs'];
-const outputKeys = ['from', 'on', 'confirm'];
+const outputKeys = ['from', 'on', 'entered', 'confirm'];
 const linkKeys = ['from', 'to', 'on'];
 const viewKeys = ['id', 'title', 'grid', 'pivot', 'chart', 'figure', 'sheet'];
 const kinds = ['grid', 'pivot', 'chart', 'figure', 'sheet'] as const;
@@ -237,7 +240,7 @@ function readRoot(root: JsonValue): BoardReading {
     const layout = readLayout(root, views);
     const links = readLinks(root, views, shape);
     return Object.freeze({
-        title, inputs: Object.freeze(inputs), views: Object.freeze(views), layout, links, outputs: readOutputs(root, views, shape),
+        title, inputs: Object.freeze(inputs), views: Object.freeze(views), layout, links, outputs: readOutputs(root, views, inputs),
     });
 }
 
@@ -257,7 +260,7 @@ function kindOf(view: BoardView): string {
     return view.kind;
 }
 
-function readOutputs(root: JsonObject, views: readonly BoardView[], shape: Shapes): readonly BoardOutputDeclaration[] {
+function readOutputs(root: JsonObject, views: readonly BoardView[], inputs: readonly BoardInput[]): readonly BoardOutputDeclaration[] {
     const outputs: BoardOutputDeclaration[] = [];
     const list = jsonMember(root, 'outputs');
     if (list === undefined) return Object.freeze(outputs);
@@ -278,10 +281,21 @@ function readOutputs(root: JsonObject, views: readonly BoardView[], shape: Shape
             throw new BoardRefusedError(`${path}.from`,
                 `Output '${name}' is taken from view '${fromId}', a ${kindOf(from)}; an output is taken from a grid's selected rows.`);
         }
-        const on = names(output, 'on', `${path}.on`, "An output names the columns whose values it hands on, in 'on'.");
-        const input = declared(shape, from.grid.data);
+        const input = defined(inputs.find(one => one.name === from.grid.data), `input '${from.grid.data}'`);
+        const entered = jsonMember(output, 'entered');
+        if (entered !== undefined && entered !== true) throw new BoardRefusedError(`${path}.entered`, "'entered' is true, for an output of what the user filled in, or left out.");
+        if (entered === true) {
+            if (jsonMember(output, 'on') !== undefined) {
+                throw new BoardRefusedError(`${path}.on`, `Output '${name}' hands on what the user filled in, by the input's key, and names no columns of its own.`);
+            }
+            if (input.entered.length === 0) {
+                throw new BoardRefusedError(`${path}.entered`, `Output '${name}' hands on what the user filled in, and input '${input.name}' has no column to fill in; list them in its 'entered'.`);
+            }
+        }
+        const on = entered === true ? Object.freeze([...input.key, ...input.entered.map(column => column.name)])
+            : names(output, 'on', `${path}.on`, "An output names the columns whose values it hands on, in 'on'.");
         on.forEach((column, c) => {
-            const handed = shapeColumn(input, column);
+            const handed = input.column(column);
             if (handed === undefined) {
                 throw new BoardRefusedError(`${path}.on[${c}]`, `Output '${name}' hands on column '${column}', which input '${from.grid.data}' does not declare.`);
             }
@@ -289,13 +303,17 @@ function readOutputs(root: JsonObject, views: readonly BoardView[], shape: Shape
             if (handed.computed !== undefined) {
                 throw new BoardRefusedError(`${path}.on[${c}]`, `Output '${name}' hands on column '${column}', which the Board computes and the workflow's data does not have.`);
             }
+            if (handed.entered !== undefined && entered !== true) {
+                throw new BoardRefusedError(`${path}.on[${c}]`, `Output '${name}' hands on column '${column}' of the rows selected, which the user fills in and the workflow's data does not have; `
+                    + 'an output with "entered": true hands on every row filled in.');
+            }
         });
         // Raised only by a confirm the Board declares, never by a selection on the way (Q6).
         const confirm = jsonMember(output, 'confirm');
         if (typeof confirm !== 'string' || confirm === '') {
             throw new BoardRefusedError(`${path}.confirm`, `Output '${name}' is raised by a confirm action, whose label is its 'confirm'.`);
         }
-        outputs.push(Object.freeze({ name, from: fromId, on, confirm }));
+        outputs.push(Object.freeze({ name, from: fromId, on, entered: entered === true, confirm }));
     }
     return Object.freeze(outputs);
 }

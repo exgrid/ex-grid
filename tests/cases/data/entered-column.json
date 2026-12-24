@@ -1,0 +1,228 @@
+{
+  "about": "What a Board Input's declaration says of the columns the user fills in (ADR-0806): their key, their choices and where they start, read and written again, or refused by its path.",
+  "kind": "boardInput",
+  "cases": [
+    {
+      "name": "ADR-0806: the columns the user fills in are read, with their key, choices and start",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\",\"day\"],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Reject\"]},{\"name\":\"agreed\",\"type\":\"decimal\",\"startsAs\":\"amount\"},{\"name\":\"due\",\"type\":\"date\"},{\"name\":\"ok\",\"type\":\"boolean\"}]}",
+      "columns": [
+        {
+          "name": "id",
+          "type": "text"
+        },
+        {
+          "name": "day",
+          "type": "date"
+        },
+        {
+          "name": "amount",
+          "type": "decimal"
+        },
+        {
+          "name": "rate",
+          "type": "double"
+        }
+      ],
+      "writes": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\",\"day\"],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Reject\"]},{\"name\":\"agreed\",\"type\":\"decimal\",\"startsAs\":\"amount\"},{\"name\":\"due\",\"type\":\"date\"},{\"name\":\"ok\",\"type\":\"boolean\"}]}"
+    },
+    {
+      "name": "ADR-0806: a computed column reads one the user fills in",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"agreed\",\"type\":\"decimal\",\"startsAs\":\"amount\"}],\"computed\":[{\"name\":\"change\",\"formula\":\"=[@agreed]-[@amount]\"}]}",
+      "columns": [
+        {
+          "name": "id",
+          "type": "text"
+        },
+        {
+          "name": "day",
+          "type": "date"
+        },
+        {
+          "name": "amount",
+          "type": "decimal"
+        },
+        {
+          "name": "rate",
+          "type": "double"
+        }
+      ],
+      "writes": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"agreed\",\"type\":\"decimal\",\"startsAs\":\"amount\"}],\"computed\":[{\"name\":\"change\",\"formula\":\"=[@agreed]-[@amount]\"}]}"
+    },
+    {
+      "name": "ADR-0806: a computed column does not take the name of one the user fills in",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"agreed\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"agreed\",\"formula\":\"=[@amount]\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].name",
+        "message": "Input 'trades' computes column 'agreed', which it also declares."
+      }
+    },
+    {
+      "name": "ADR-0806: columns to fill in without a key are refused",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Reject\"]}]}",
+      "refused": {
+        "path": "inputs.trades.key",
+        "message": "Input 'trades' has columns the user fills in, and no key: name the columns whose values together name one row, in 'key'."
+      }
+    },
+    {
+      "name": "ADR-0806: a key with nothing to fill in is refused",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\"]}",
+      "refused": {
+        "path": "inputs.trades.key",
+        "message": "Input 'trades' names its rows by a key, and has no column for the user to fill in."
+      }
+    },
+    {
+      "name": "ADR-0806: an empty key is refused",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Reject\"]}]}",
+      "refused": {
+        "path": "inputs.trades.key",
+        "message": "Input 'trades' lists the columns that name a row, in 'key'."
+      }
+    },
+    {
+      "name": "ADR-0806: a key names columns by text",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[1],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Reject\"]}]}",
+      "refused": {
+        "path": "inputs.trades.key[0]",
+        "message": "Input 'trades' lists the columns that name a row, in 'key'."
+      }
+    },
+    {
+      "name": "ADR-0806: a key names declared columns",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"ref\"],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Reject\"]}]}",
+      "refused": {
+        "path": "inputs.trades.key[0]",
+        "message": "The key of input 'trades' names column 'ref', which it does not declare."
+      }
+    },
+    {
+      "name": "ADR-0806: a double is no key",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\",\"rate\"],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Reject\"]}]}",
+      "refused": {
+        "path": "inputs.trades.key[1]",
+        "message": "The key of input 'trades' names column 'rate', a double, which names no row exactly."
+      }
+    },
+    {
+      "name": "ADR-0806: a key names a column once",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\",\"id\"],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Reject\"]}]}",
+      "refused": {
+        "path": "inputs.trades.key[1]",
+        "message": "The key of input 'trades' names column 'id' twice."
+      }
+    },
+    {
+      "name": "ADR-0806: the entered columns are a list",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\"],\"entered\":{\"decision\":\"text\"}}",
+      "refused": {
+        "path": "inputs.trades.entered",
+        "message": "Input 'trades' lists the columns the user fills in, in 'entered'."
+      }
+    },
+    {
+      "name": "ADR-0806: an entered column is an object",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\"],\"entered\":[\"decision\"]}",
+      "refused": {
+        "path": "inputs.trades.entered[0]",
+        "message": "A column of input 'trades' the user fills in is not an object."
+      }
+    },
+    {
+      "name": "ADR-0806: an entered column has no other member",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Reject\"],\"formula\":\"=1\"}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].formula",
+        "message": "A column of input 'trades' the user fills in has no member 'formula'."
+      }
+    },
+    {
+      "name": "ADR-0806: an entered column has a name",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\"],\"entered\":[{\"type\":\"text\"}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].name",
+        "message": "A column of input 'trades' the user fills in has no name."
+      }
+    },
+    {
+      "name": "ADR-0806: an entered column has a type",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"decision\"}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].type",
+        "message": "Column 'decision' of input 'trades' declares no type; it is one of text, decimal, double, integer, date, boolean."
+      }
+    },
+    {
+      "name": "ADR-0806: an entered column takes a name of its own",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"amount\",\"type\":\"decimal\"}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].name",
+        "message": "The user fills in column 'amount' of input 'trades', which it also declares; give it a name of its own, and \"startsAs\" to start from the data's."
+      }
+    },
+    {
+      "name": "ADR-0806: an entered column is named once",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Reject\"]},{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Reject\"]}]}",
+      "refused": {
+        "path": "inputs.trades.entered[1].name",
+        "message": "The user fills in column 'decision' of input 'trades' twice."
+      }
+    },
+    {
+      "name": "ADR-0806: only text has choices",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"agreed\",\"type\":\"decimal\",\"choices\":[\"1\"]}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].choices",
+        "message": "Column 'agreed' is decimal, and only text has choices."
+      }
+    },
+    {
+      "name": "ADR-0806: choices are texts",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[1]}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].choices",
+        "message": "The choices of column 'decision' are texts, one at least."
+      }
+    },
+    {
+      "name": "ADR-0806: choices are one at least",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[]}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].choices",
+        "message": "The choices of column 'decision' are texts, one at least."
+      }
+    },
+    {
+      "name": "ADR-0806: choices that differ by case alone are one",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Hold\",\"HOLD\"]}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].choices",
+        "message": "The choices of column 'decision' hold 'HOLD' twice."
+      }
+    },
+    {
+      "name": "ADR-0806: a start is named by a string",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"agreed\",\"type\":\"decimal\",\"startsAs\":1}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].startsAs",
+        "message": "Column 'agreed' starts as a column of the input, named by a string."
+      }
+    },
+    {
+      "name": "ADR-0806: a start is a declared column",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"agreed\",\"type\":\"decimal\",\"startsAs\":\"sum\"}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].startsAs",
+        "message": "Column 'agreed' starts as column 'sum', which input 'trades' does not declare."
+      }
+    },
+    {
+      "name": "ADR-0806: a start is of the same kind",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"agreed\",\"type\":\"decimal\",\"startsAs\":\"rate\"}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].startsAs",
+        "message": "Column 'agreed' is decimal and starts as column 'rate', which is double; both are of one kind."
+      }
+    }
+  ]
+}

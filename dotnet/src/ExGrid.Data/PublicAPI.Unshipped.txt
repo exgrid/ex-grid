@@ -1,7 +1,11 @@
 #nullable enable
 ExGrid.Data.BoardInput.BoardInput(string! name, System.Collections.Generic.IEnumerable<ExGrid.Data.DataShapeColumn>! columns, System.Collections.Generic.IEnumerable<(string! Name, string! Formula)>! computed) -> void
+ExGrid.Data.BoardInput.BoardInput(string! name, System.Collections.Generic.IEnumerable<ExGrid.Data.DataShapeColumn>! columns, System.Collections.Generic.IEnumerable<(string! Name, string! Formula)>! computed, System.Collections.Generic.IEnumerable<string!>! key, System.Collections.Generic.IEnumerable<ExGrid.Data.EnteredColumn!>! entered) -> void
 ExGrid.Data.BoardInput.Computed.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.ComputedColumn!>!
+ExGrid.Data.BoardInput.Entered.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.EnteredColumn!>!
+ExGrid.Data.BoardInput.Key.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExGrid.Data.BoardInput.WithComputed(ExGrid.Data.Snapshot! snapshot) -> ExGrid.Data.ComputedSnapshot!
+ExGrid.Data.BoardInput.WithEntered(ExGrid.Data.Snapshot! snapshot, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<object?>!>! values) -> ExGrid.Data.Snapshot!
 ExGrid.Data.BoardInput.WriteDeclaration() -> string!
 ExGrid.Data.ComputedBlanks
 ExGrid.Data.ComputedBlanks.Column.get -> string!
@@ -22,3 +26,11 @@ ExGrid.Data.ComputedSnapshot.Blanks.get -> System.Collections.Generic.IReadOnlyL
 ExGrid.Data.ComputedSnapshot.Snapshot.get -> ExGrid.Data.Snapshot!
 ExGrid.Data.DataShapeColumn.Computed.get -> ExGrid.Data.ComputedColumn?
 ExGrid.Data.DataShapeColumn.Computed.init -> void
+ExGrid.Data.DataShapeColumn.Entered.get -> ExGrid.Data.EnteredColumn?
+ExGrid.Data.DataShapeColumn.Entered.init -> void
+ExGrid.Data.EnteredColumn
+ExGrid.Data.EnteredColumn.Choices.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExGrid.Data.EnteredColumn.EnteredColumn(string! name, ExGrid.Data.SnapshotKind kind, System.Collections.Generic.IEnumerable<string!>? choices = null, string? startsAs = null) -> void
+ExGrid.Data.EnteredColumn.Kind.get -> ExGrid.Data.SnapshotKind
+ExGrid.Data.EnteredColumn.Name.get -> string!
+ExGrid.Data.EnteredColumn.StartsAs.get -> string?
