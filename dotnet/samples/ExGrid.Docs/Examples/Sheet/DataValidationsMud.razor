@@ -1,0 +1,42 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+@using ExSheet.MudBlazor
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="Unchecked">250 Units on order 1002, from code</MudButton>
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="AllowMore">Allow 500 Units, from code</MudButton>
+    <MudText Typo="Typo.body2">@Said</MudText>
+</MudStack>
+
+@* Data Validation is Excel's Data tab's: a Data row, KeyTip A, holds it, so Alt, A, V opens its menu. *@
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExSheet @ref="_sheet" Document="_document" DocumentChanged="Changed" ShowToolbar="true" Chrome="MudSheetChrome.Default"
+             ViewportHeight="400" ViewportWidth="ViewportSize.Stretch">
+        <ToolbarContent>
+            <DefaultToolbarRow />
+            <ToolbarRow Label="Data" KeyTip="A">
+                <DataValidationItem />
+            </ToolbarRow>
+        </ToolbarContent>
+    </ExSheet>
+</MudExGridPaper>
+
+@code {
+    private ExSheet? _sheet;
+
+    // A week's orders, with a Data Validation on each of Region, Product, Units and Price.
+    private SheetDocument _document = OrderBook.ValidatedDocument();
+
+    // The document records the validations.
+    private string Said => OrderBook.UnitsSaid(_document);
+
+    // Raised when the user changes a validation or a cell, or your code does.
+    private void Changed(SheetDocument document) => _document = document;
+
+    // Only what the user types is judged, as in Excel: an edit of your own code goes in, and Circle Invalid Data marks it.
+    private Task Unchecked() => _sheet!.DoAsync(SheetEdit.Enter(CellAddress.Parse("D3"), "250"));
+
+    // One step on the undo stack, as OK in the dialog is. A cell has one validation, so this one takes the other's place.
+    private Task AllowMore() => _sheet!.DoAsync(SheetEdit.SetDataValidation(OrderBook.UnitsUpTo(500)));
+}

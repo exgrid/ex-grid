@@ -1,6 +1,6 @@
 import {
-    CellAddress, CellColour, CellFill, CellFormatChange, CellRange, ConditionalFormat, ConditionalLook, Culture, NumberFormat, SheetEdit, Workbook,
-    type WorkbookDocument,
+    CellAddress, CellColour, CellFill, CellFormatChange, CellRange, ConditionalFormat, ConditionalLook, Culture, DataValidation, NumberFormat,
+    SheetEdit, Workbook, type WorkbookDocument,
 } from '@ex-grid/sheet-engine';
 
 const orders: readonly (readonly [string, string, number, number])[] = [
@@ -40,6 +40,43 @@ export function ruledOrderBook(): WorkbookDocument {
         ConditionalFormat.of([CellRange.parse('A2:C11')], { kind: 'formula', formula: '=$B2="North"' }, { look: new ConditionalLook({ bold: true }) }),
     ]));
     return workbook.toDocument();
+}
+
+/** The same orders with room for three more, the products on the list in H, and what may be typed into each column. */
+export function validatedOrderBook(): WorkbookDocument {
+    const workbook = orderWorkbook();
+    ['Products', 'Apples', 'Pears', 'Plums', 'Cherries'].forEach((product, row) => {
+        workbook.do('Sheet1', SheetEdit.enter(new CellAddress(row, 7), product));
+    });
+    workbook.do('Sheet1', SheetEdit.setDataValidations([
+        // A list written out in the rule.
+        DataValidation.of([CellRange.parse('B2:B14')], { kind: 'list', items: ['North', 'South', 'East', 'West'] }),
+        // A list read from cells: what H2:H5 hold when it opens.
+        DataValidation.of([CellRange.parse('C2:C14')], { kind: 'listFrom', source: '=$H$2:$H$5' }),
+        unitsUpTo(100),
+        // A Warning asks whether to go on, and Yes enters the price.
+        DataValidation.of([CellRange.parse('E2:E14')], { kind: 'decimal', operator: 'lessThanOrEqual', first: '=10' }, {
+            errorAlert: { style: 'warning', title: 'Price', text: 'The highest price on the list is 10.' },
+        }),
+    ]));
+    return workbook.toDocument();
+}
+
+/** What the Units may be: a whole number from 1 to `most`, said as a cell is selected and again when it is not. */
+export function unitsUpTo(most: number): DataValidation {
+    return DataValidation.of([CellRange.parse('D2:D14')], { kind: 'whole', operator: 'between', first: '=1', second: `=${String(most)}` }, {
+        inputMessage: { title: 'Units', text: `A whole number from 1 to ${String(most)}.` },
+        errorAlert: { style: 'stop', title: 'Units', text: `One order holds 1 to ${String(most)} units.` },
+    });
+}
+
+/** What the Units may be, as the line above the Sheet reads it from the document. */
+export function unitsSaid(document: WorkbookDocument): string {
+    const [first] = document.sheets;
+    if (first === undefined) throw new Error('A Workbook holds a Sheet.');
+    const units = first.dataValidations.find(validation => validation.covers(CellAddress.parse('D2')));
+    if (units === undefined) return 'Units: anything.';
+    return units.inputMessage.text === '' ? 'Units: a rule with no Input Message.' : `Units: ${units.inputMessage.text}`;
 }
 
 function orderWorkbook(): Workbook {

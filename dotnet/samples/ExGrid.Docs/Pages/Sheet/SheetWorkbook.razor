@@ -641,6 +641,80 @@ await sheet.DoAsync("Totals", SheetEdit.MoveSheet(0));</code></pre>
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Data Validation">
+        <p>
+            A Sheet says what may be typed into its cells, as Excel's Data Validation does. A validation applies to ranges
+            of cells, and a cell has at most one. It allows a whole number, a decimal, a date, a time or a text's length
+            compared with one operand or two, one item of a list, or whatever makes a Formula of yours TRUE; an operand is
+            a constant or a Formula. The document raised records the validations, and an <code>.xlsx</code> carries them
+            both ways.
+        </p>
+        <ul>
+            <li>
+                <b>An entry is judged as the Sheet would stand with it in.</b> A rule such as
+                <code>=SUM($D$2:$D$14)&lt;=500</code> sees the total the entry makes, not the one before it. An entry that
+                breaks its rule raises the Error Alert, in Excel's three styles: <b>Stop</b> keeps the text in the
+                editor with the message under it, and <kbd>Escape</kbd> gives it up; <b>Warning</b> asks, and Yes enters
+                it, No goes back to the text and Cancel gives it up; <b>Information</b> tells of it, and OK enters it.
+                The keyboard is on the question's first choice at once, and its other keys are the first letters of its
+                buttons.
+            </li>
+            <li>
+                <b>Only typing is judged</b>, in the cell and in the Formula Bar, as in Excel. A paste, a fill, Delete,
+                Replace, undo and your own code write what they write. <b>Circle Invalid Data</b> then marks every cell
+                whose Value breaks its rule, with the alert's words as the cell's message, and follows the Values until
+                Clear Validation Circles: a cell put right loses its mark at once, where Excel's circle stays.
+            </li>
+            <li>
+                <b>A list stands under its cell.</b> The ▾ beside the selected cell, or <kbd>Alt</kbd>+<kbd>↓</kbd>, opens
+                it with the value the cell holds chosen; the arrow keys, <kbd>Home</kbd>, <kbd>End</kbd> and a first
+                letter move through it, and <kbd>Enter</kbd> or a click enters the item. The list is written out in the
+                rule, up to 255 characters, matched with regard to case, or read from cells when it opens, matched
+                without: a range, a spill (<code>=H2#</code>) or a Formula that answers cells.
+            </li>
+            <li>
+                <b>The Input Message</b>, a title and a text, shows under the cell while the Focus is on it, and makes way
+                for the list.
+            </li>
+            <li>
+                <b>The user sets them in Excel's dialog.</b> The toolbar's <code>DataValidationItem</code>
+                (<code>'dataValidation'</code> on a React toolbar), which the default row does not hold, opens
+                <b>Data Validation…</b> with its three tabs, Settings, Input Message and Error Alert, and holds Circle
+                Invalid Data and Clear Validation Circles. The dialog opens on the Focus's cell's validation, and OK gives
+                it to the whole Selection, or to every cell with the same settings where that is checked. The dialog
+                is ExSheet's own under every Chrome.
+            </li>
+            <li>
+                <b>Your code sets them</b> with <code>SheetEdit.SetDataValidation</code>, which takes its cells from the
+                validation they had, <code>SheetEdit.SetDataValidations</code> for the whole list and
+                <code>SheetEdit.ClearDataValidations</code>, through <code>DoAsync</code> (<code>do</code> on a React ref).
+                Each is one step on the undo stack. Inserted rows, a copy inside the Sheet, a fill and a copied Sheet carry
+                them as they carry Conditional Formats. <code>Workbook.JudgeEntry</code> (<code>judgeEntry</code>) answers
+                the validation an entry would break, and changes nothing, so a form of your own can ask before it writes.
+            </li>
+            <li>
+                <b>What lets an entry in.</b> With Ignore blank, which is the default, a blank entry, and any entry while
+                an operand names a blank cell, breaks nothing. A rule that waits for a Linked Table's rows or a function
+                of yours breaks nothing either: a feed that is down does not stop the typing. On a Protected Sheet the
+                validations cannot be changed.
+            </li>
+            <li>
+                <b>From an <code>.xlsx</code></b> a list with an item that holds a comma, a rule whose Formula ExSheet does
+                not read, a message longer than Excel's limit and the setting that turns an input method on are not
+                carried, and the Open Report says which.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(DataValidations)" Mud="typeof(DataValidationsMud)" CodeOpen="true"
+                     Files="@(["Examples/Sheet/OrderBook.cs"])">
+            The same week's orders, with a rule on each of Region, Product, Units and Price, down to row 14. Click D2 and read
+            its Input Message, then type 250 and press Enter: the editor keeps it and says why; Escape gives it up. Type 12
+            in E2: the Sheet asks, and Yes enters it. On B2 press Alt+↓ and choose a region; on C2 the products are read from
+            column H, so change one there and open the list again. Then press the first button, which writes 250 from code,
+            and choose Circle Invalid Data from the Data Validation list: D3 and E2 are marked, and D3 lets go of its mark when
+            the second button allows 500.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Find and Replace">
         <p>
             <kbd>Ctrl</kbd> + <kbd>F</kbd> on a Sheet opens its find panel, and <kbd>Ctrl</kbd> + <kbd>H</kbd> opens it with
@@ -719,6 +793,8 @@ await sheet.DoAsync("Totals", SheetEdit.MoveSheet(0));</code></pre>
 
     <DocsSection Title="API">
         <ApiTable Type="typeof(global::ExSheet.SheetFindLabelIds)" />
+        <ApiTable Type="typeof(global::ExSheet.Engine.DataValidation)" />
+        <ApiTable Type="typeof(global::ExSheet.Engine.ValidationAlert)" />
         <ApiTable Type="typeof(global::ExSheet.Engine.WorkbookDocument)" />
         <ApiTable Type="typeof(global::ExSheet.Engine.WorkbookChange)" />
         <ApiTable Type="typeof(global::ExSheet.SheetsChange)" />

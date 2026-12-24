@@ -479,6 +479,14 @@
             whose row left the Window, or whose order moved, is refused, and reaches <code>onRefused</code> with kind
             <code>'cellButton'</code>, as an action's press is.
         </p>
+        <p>
+            <b>A button that comes with the Focus.</b> With <code>atFocus: true</code> the button is drawn only while the
+            Focus is on its cell, beside it, over the next cell's left end, as Excel draws the drop-down of a cell that takes
+            one of a list. It takes no room from the text, so a column of five hundred states shows one button and no
+            number becomes <code>####</code> for it. <kbd>Alt+↓</kbd> on the cell presses it, and a reader is told that the
+            cell opens something, whether or not it is drawn. At the last column, and at the right edge of what is in view,
+            it stands over its own cell's right end instead. It is not drawn while an edit is open.
+        </p>
         <pre class="docs-code"><code>&lt;ExGrid source={source} columns={columns}
     cellButton={(row, column) =&gt; column === 'status'
         ? { label: `Status: ${row.status}`, filtered: statusFilter !== undefined }
@@ -491,7 +499,8 @@
         <p>
             The option is ExGrid for React's, and every Script Core's that draws its own grid: ExSheet's AutoFilter
             buttons are Cell Buttons, under Blazor too, and its
-            <a href="exsheet/workbook#filtering">Filtering Example</a> shows them pressed. ExGrid's own Blazor component
+            <a href="exsheet/workbook#filtering">Filtering Example</a> shows them pressed; the list of its
+            <a href="exsheet/workbook#data-validation">Data Validation Example</a> opens from one drawn at the Focus. ExGrid's own Blazor component
             does not take it yet: a per-cell answer there would cross the circuit per cell.
         </p>
     </DocsSection>

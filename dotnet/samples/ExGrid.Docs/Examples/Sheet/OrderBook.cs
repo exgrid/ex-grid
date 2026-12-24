@@ -49,6 +49,46 @@ public static class OrderBook
         return workbook.ToDocument(sheet);
     }
 
+    /// <summary>The same orders with room for three more, the products on the list in H, and what may be typed into each column.</summary>
+    public static SheetDocument ValidatedDocument()
+    {
+        var workbook = Build();
+        var sheet = workbook.Sheets[0].Name;
+        string[] products = ["Products", "Apples", "Pears", "Plums", "Cherries"];
+        for (var row = 0; row < products.Length; row++)
+            workbook.Do(sheet, SheetEdit.Enter(new CellAddress(row, 7), products[row]));
+        workbook.Do(sheet, SheetEdit.SetDataValidations([
+            // A list written out in the rule.
+            new DataValidation([CellRange.Parse("B2:B14")], new ListRule(["North", "South", "East", "West"])),
+            // A list read from cells: what H2:H5 hold when it opens.
+            new DataValidation([CellRange.Parse("C2:C14")], new ListFromRule("=$H$2:$H$5")),
+            UnitsUpTo(100),
+            // A Warning asks whether to go on, and Yes enters the price.
+            new DataValidation([CellRange.Parse("E2:E14")], new NumberRule(ValidationNumberKind.Decimal, ConditionOperator.LessThanOrEqual, "=10"))
+            {
+                ErrorAlert = new ValidationAlert(ValidationAlertStyle.Warning, "Price", "The highest price on the list is 10."),
+            },
+        ]));
+        return workbook.ToDocument(sheet);
+    }
+
+    /// <summary>What the Units may be: a whole number from 1 to <paramref name="most"/>, said as a cell is selected and again when it is not.</summary>
+    public static DataValidation UnitsUpTo(int most) => new(
+        [CellRange.Parse("D2:D14")], new NumberRule(ValidationNumberKind.Whole, ConditionOperator.Between, "=1", FormattableString.Invariant($"={most}")))
+    {
+        InputMessage = new ValidationMessage("Units", FormattableString.Invariant($"A whole number from 1 to {most}.")),
+        ErrorAlert = new ValidationAlert(ValidationAlertStyle.Stop, "Units", FormattableString.Invariant($"One order holds 1 to {most} units.")),
+    };
+
+    /// <summary>What the Units may be, as the line above the Sheet reads it from the document.</summary>
+    public static string UnitsSaid(SheetDocument document) =>
+        document.DataValidations.FirstOrDefault(validation => validation.Covers(CellAddress.Parse("D2"))) switch
+        {
+            { InputMessage.Text: { Length: > 0 } text } => $"Units: {text}",
+            { } => "Units: a rule with no Input Message.",
+            null => "Units: anything.",
+        };
+
     /// <summary>The Amounts, F2:F11.</summary>
     public static CellRange AmountCells { get; } = CellRange.Parse("F2:F11");
 
