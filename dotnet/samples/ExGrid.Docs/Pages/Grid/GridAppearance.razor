@@ -313,7 +313,7 @@
             To let the user write what is said, declare a key of yours, <kbd>Shift+F2</kbd> as Excel does (it is no key of the
             grid's), and in React open your own panel from it with
             <code>openPopover(content, label, closed, 'besideFocus')</code> on the ref. The panel then stands beside the
-            Focus's cell, which stays in sight, and across the grid where the cell has no room beside it.
+            Focus's cell, or under or over it in a grid as narrow as a phone, so the cell stays in sight.
         </p>
         <DocsExample Title="Questions on a desk's positions" Builtin="typeof(CornerMarks)" Mud="typeof(CornerMarksMud)"
                      Files="@(["Examples/Grid/Position.cs"])">

@@ -149,9 +149,11 @@ export class SheetThreadPanel {
             ...(resolved ? [] : [button(this.#doc, words.annotation('resolve'), () => { this.#answer(this.#hooks.resolve(true)); })]),
             button(this.#doc, words.annotation('deleteThread'), () => { this.#answer(this.#hooks.remove()); }),
         ];
-        whole.at(-1)?.classList.add('ex-sheet-annotation-apart');
         this.#cancel.textContent = this.#changing !== undefined || replies ? words.rule('label.cancel') : words.annotation('close');
-        this.#actions.replaceChildren(...whole, ...main, this.#cancel);
+        // What is typed and Cancel stay side by side where a narrow panel takes two lines.
+        const last = part(this.#doc, 'div', 'ex-popover-actions');
+        last.append(...main, this.#cancel);
+        this.#actions.replaceChildren(...whole, last);
     }
 
     /** Puts the keyboard where the next thing is typed, or on the first button where nothing is, the last Comment in view. */

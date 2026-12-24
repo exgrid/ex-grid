@@ -72,19 +72,30 @@ export function underCellStyle(cell: CellBoxPx, visibleWidthPx: number, visibleH
 // The room a popover beside a cell asks for: a line of a sentence or so of text.
 const besideCellMinPx = 260;
 
+// The height a popover under or over a cell asks for: some lines of text, a field and a row of buttons.
+const nearCellMinPx = 160;
+
 /**
  * Where a popover beside a cell stands, so that the cell is seen while it is written about (ADR-0776 section 4): right of the cell where
  * there is as much room as left of it, else left; level with the cell's top edge and down, or with its bottom edge and up, whichever has
- * the more room. `undefined` where the cell is out of view under the header band, `bandPx`, or past the box, or where neither side
- * has the room: the popover then stands where it does without a cell. Every bound comes from the cell's box and the grid's.
+ * the more room. Where neither side has the width, as on a phone, it stands under the cell or over it, whichever has the more room,
+ * centred across the grid. `undefined` where the cell is out of view under the header band, `bandPx`, or past the box, or where
+ * none of the four has the room: the popover then stands where it does without a cell. Every bound comes from the cell's box and
+ * the grid's.
  */
 export function besideCellStyle(cell: CellBoxPx, bandPx: number, visibleWidthPx: number, visibleHeightPx: number): string | undefined {
     if (cell.bottomPx <= bandPx || cell.topPx >= visibleHeightPx || cell.rightPx <= 0 || cell.leftPx >= visibleWidthPx) return undefined;
     const rightward = visibleWidthPx - cell.rightPx >= cell.leftPx;
     const room = rightward ? visibleWidthPx - cell.rightPx : cell.leftPx;
-    if (room < besideCellMinPx) return undefined;
     const top = Math.max(cell.topPx, bandPx);
     const bottom = Math.min(cell.bottomPx, visibleHeightPx);
+    if (room < besideCellMinPx) {
+        const [over, under] = [top - bandPx, visibleHeightPx - bottom];
+        if (Math.max(over, under) < nearCellMinPx) return undefined;
+        const below = under >= over;
+        return `left: ${visibleWidthPx / 2}px; top: ${below ? bottom : top}px; transform: translate(-50%, ${below ? '0' : '-100%'}); width: max-content; `
+            + `min-width: ${Math.min(popoverMinWidthPx, visibleWidthPx)}px; max-width: ${visibleWidthPx}px; max-height: ${below ? under : over}px`;
+    }
     const down = visibleHeightPx - top >= bottom - bandPx;
     const hangs = rightward && down ? '' : `transform: translate(${rightward ? '0' : '-100%'}, ${down ? '0' : '-100%'}); `;
     return `left: ${rightward ? cell.rightPx : cell.leftPx}px; top: ${down ? top : bottom}px; ${hangs}width: max-content; min-width: ${popoverMinWidthPx}px; `

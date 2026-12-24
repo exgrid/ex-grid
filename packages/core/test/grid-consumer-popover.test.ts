@@ -64,13 +64,16 @@ describe('a Consumer\'s popover (ADR-0050, item 16)', () => {
         expect(root.contains(document.activeElement)).toBe(true);
     });
 
-    it('ADR-0776: beside a cell the popover stands to the side and the way with the more room, and nowhere where the cell is out of view or neither side has the room', () => {
+    it('ADR-0776: beside a cell the popover stands to the side and the way with the more room, under or over it where neither side has the width, and nowhere where the cell is out of view or nothing has the room', () => {
         expect(at(cell(100, 54))).toBe('left: 200px; top: 54px; width: max-content; min-width: 200px; max-width: 600px; max-height: 346px');
         expect(at(cell(600, 54))).toBe('left: 600px; top: 54px; transform: translate(-100%, 0); width: max-content; min-width: 200px; max-width: 600px; max-height: 346px');
         expect(at(cell(100, 350))).toBe('left: 200px; top: 374px; transform: translate(0, -100%); width: max-content; min-width: 200px; max-width: 600px; max-height: 344px');
-        // Half under the header band, it begins at the band's foot; scrolled away, or in a box too narrow, it has no place.
+        // A box as narrow as a phone: across it, under the cell or over it.
+        expect(besideCellStyle(cell(150, 54), 30, 400, 400)).toBe('left: 200px; top: 78px; transform: translate(-50%, 0); width: max-content; min-width: 200px; max-width: 400px; max-height: 322px');
+        expect(besideCellStyle(cell(150, 300), 30, 400, 400)).toBe('left: 200px; top: 300px; transform: translate(-50%, -100%); width: max-content; min-width: 200px; max-width: 400px; max-height: 270px');
+        // Half under the header band, it begins at the band's foot; scrolled away, or in a box too narrow and too low, it has no place.
         expect(at(cell(100, 20))).toContain('top: 30px;');
-        expect([at(cell(100, 6)), at(cell(100, 400)), at(cell(-100, 54)), at(cell(800, 54)), besideCellStyle(cell(150, 54), 30, 400, 400)]).toEqual([undefined, undefined, undefined, undefined, undefined]);
+        expect([at(cell(100, 6)), at(cell(100, 400)), at(cell(-100, 54)), at(cell(800, 54)), besideCellStyle(cell(150, 54), 30, 400, 200)]).toEqual([undefined, undefined, undefined, undefined, undefined]);
     });
 
     it('ADR-0776: opened beside the Focus\'s cell it stands there, and across the grid while there is no Focus; another place is refused by name', async () => {

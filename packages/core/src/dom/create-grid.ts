@@ -91,8 +91,9 @@ export interface GridHandle<Row> {
      * box; its first control takes the keyboard, Tab wraps inside it, and Escape, a press elsewhere in the grid and
      * the box shrinking below a row close it, the keyboard back on the grid. False while an edit is open. `closed`
      * hears it close, however it closes, before its contents leave the page: where a Chrome's contents are taken
-     * away (ADR-0390). `place` 'besideFocus' stands it beside the Focus's cell instead, which stays in view, and as 'grid', the default,
-     * does where that cell is out of view or has no room beside it (ADR-0776).
+     * away (ADR-0390). `place` 'besideFocus' stands it beside the Focus's cell instead, or under or over it where
+     * neither side has the width, so the cell stays in view, and as 'grid', the default, does where that cell is out of view or has
+     * no room around it (ADR-0776).
      */
     openPopover(content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void, place?: GridPopoverPlace): boolean;
     /** Closes the Consumer's popover where one stands; the keyboard returns to the grid. */

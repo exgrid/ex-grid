@@ -10117,7 +10117,7 @@ export class GridView<Row> {
      * its text uncommitted. A label that names nothing is refused by name: a dialog that names nothing says nothing
      * to assistive technology (ADR-0033). The opening, a wrap and a close by the handle are each an input answered
      * (ADR-0220); a popover that stood before is closed only once the new contents are made. `place` 'besideFocus' stands it beside
-     * the Focus's cell instead, where the cell is in view and has the room (ADR-0776).
+     * the Focus's cell instead, or under or over it where neither side has the width, while the cell is in view and has the room (ADR-0776).
      */
     openPopover(content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void, place: GridPopoverPlace = 'grid'): boolean {
         if (this.#destroyed) throw new Error('This grid was destroyed.');

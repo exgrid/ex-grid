@@ -74,8 +74,8 @@ Annotation's text after it.
 and Delete Thread; a Comment of the reader's own can be edited. A resolved thread shows Reopen in the reply's place and takes no reply until it is
 reopened, as Excel's does. Ctrl+Enter is OK and Post, Escape is Cancel. Both are drawn by the Script Core in the grid's popover under every Chrome,
 as the rule dialogs are. Each stands
-beside its cell, which stays in view while it is written about, and across the grid where the cell has no room beside it (ADR-0050 item 16's note
-of 2026-12-24). On a Protected Sheet the two keys open what is there to be read, with Close alone.
+beside its cell, or under or over it where neither side has the width, as on a phone, so that the cell stays in view while it is written about,
+and across the grid where nothing around the cell has the room (ADR-0050 item 16's note of 2026-12-24). On a Protected Sheet the two keys open what is there to be read, with Close alone.
 
 **What a panel does is taken against the cell as the panel shows it**, its Annotation and its Entry. A Consumer may put another person's reply on the
 cell while one is typed, so an edit under a panel does not close it, as it closes the dialogs. Post then changes nothing and says so, the thread
