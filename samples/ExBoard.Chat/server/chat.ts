@@ -39,8 +39,8 @@ const tools: BetaToolUnion[] = [boardSpecTool, describeDataTool].map(tool => ({
 }));
 
 /** Answers one tool call as the application would: describe_data over the tables, draw_board bound to them, with the key
- * figures of what it drew (ADR-0761) where `figures` is true. */
-function answerCall(name: string, input: string, drawn: ChatRequest['drawn'], figures: boolean): { readonly text: string; readonly accepted: boolean; readonly drew: boolean } {
+ * figures of what it drew (ADR-0761). */
+function answerCall(name: string, input: string, drawn: ChatRequest['drawn']): { readonly text: string; readonly accepted: boolean; readonly drew: boolean } {
     if (name === describeDataTool.name) {
         const answer = answerDescribeData(input, tables);
         return { text: answer.text, accepted: answer.accepted, drew: false };
@@ -48,7 +48,7 @@ function answerCall(name: string, input: string, drawn: ChatRequest['drawn'], fi
     if (name === boardSpecTool.name) {
         // A Board sent again keeps what the user changed on the one drawn, where the call sets nothing anew (ADR-0722).
         const again = drawn === undefined ? {} : againOf(drawn);
-        const answer = answerBoardSpec(input, tables, { ...again, figures });
+        const answer = answerBoardSpec(input, tables, again);
         return { text: answer.text, accepted: answer.accepted, drew: answer.accepted };
     }
     return { text: `There is no tool named '${name}'.`, accepted: false, drew: false };
@@ -102,7 +102,7 @@ async function live(request: ChatRequest): Promise<ChatResponse> {
             if (block.type !== 'tool_use') continue;
             const input = JSON.stringify(block.input);
             steps.push({ kind: 'call', name: block.name, input });
-            const answer = answerCall(block.name, input, held, true);
+            const answer = answerCall(block.name, input, held);
             steps.push({ kind: 'result', name: block.name, accepted: answer.accepted, text: answer.text });
             if (answer.drew) {
                 drawn = input;
@@ -151,8 +151,7 @@ function replayed(request: ChatRequest): ChatResponse {
     let held = request.drawn;
     for (const { name, input } of turn.calls) {
         steps.push({ kind: 'call', name, input });
-        // Answered without the figures, as when it was recorded: a reply that says it was told none would read wrong beside them.
-        const answer = answerCall(name, input, held, false);
+        const answer = answerCall(name, input, held);
         steps.push({ kind: 'result', name, accepted: answer.accepted, text: answer.text });
         if (answer.drew) {
             drawn = input;

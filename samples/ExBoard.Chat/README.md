@@ -41,8 +41,7 @@ npm run replay -w samples/ExBoard.Chat
 
 No model is asked. The page is marked **Replay of a recorded conversation**, and its box holds the next request the
 replay answers. The conversation starts vague ("How did the second half of the year go?") and is narrowed over four
-turns: by desk, the three best desks under the monthly chart, then the trades below with a click on a desk narrowing
-them. Every call and reply in it is the one Claude Haiku wrote on 2026-12-23, given only the system prompt and the
-tools' definitions, kept byte for byte in `server/recorded.ts`; the tools answer each call afresh, without the key figures, which `draw_board` did not yet
-answer with when the conversation was recorded: its replies say so. Any other request
-is refused, because there is no recorded answer for it.
+turns: by desk, the three best desks under the total and the monthly line, then the trades below with a click on a desk
+narrowing them. Every call and reply in it is the one Claude Haiku wrote on 2026-12-24, given only the system prompt and
+the tools' definitions, kept byte for byte in `server/recorded.ts`; the tools answer each call afresh, with the key
+figures its replies are written from. Any other request is refused, because there is no recorded answer for it.

@@ -1,8 +1,8 @@
 // What the replay plays: a conversation that starts vague and is narrowed turn by turn, and every call the model made in
-// it, recorded as written. Claude Haiku played the model on 2026-12-23, given only this sample's system prompt and the
+// it, recorded as written. Claude Haiku played the model on 2026-12-24, given only this sample's system prompt and the
 // tools' definitions, and called the tools for real: each input below is the one it sent, byte for byte, and each reply
-// the one it wrote. Its reply to the third turn was written in a second session given that turn's call and answer,
-// because the first ended without one. The tools' answers are not recorded: the server answers each call afresh, so the
+// the one it wrote, with the figures draw_board's answers gave it (ADR-0761). Each turn was played in a session of its own
+// that was given the turns before it. The tools' answers are not recorded: the server answers each call afresh, so the
 // replay shows what a model wrote, not what this sample would like it to have written.
 
 /** One turn: what the user asked, the calls the model made in order, and the reply it wrote. */
@@ -17,15 +17,23 @@ export const recordedTurns: readonly RecordedTurn[] = [
     {
         request: "How did the second half of the year go?",
         calls: [
-            { name: "describe_data", input: String.raw`{"data": "h-trades"}
+            { name: "describe_data", input: String.raw`{"data":"h-trades"}
 ` },
-            { name: "describe_data", input: String.raw`{"data": "h-monthly"}
+            { name: "describe_data", input: String.raw`{"data":"h-monthly"}
 ` },
             { name: "draw_board", input: String.raw`{
   "board": {
     "version": 1,
-    "title": "Second half of 2026: monthly P&L against budget",
+    "title": "Second half of 2026 (July to December)",
     "inputs": {
+      "trades": {
+        "columns": [
+          {"name": "desk", "type": "text"},
+          {"name": "month", "type": "date"},
+          {"name": "trader", "type": "text"},
+          {"name": "pnl", "type": "decimal"}
+        ]
+      },
       "monthly": {
         "columns": [
           {"name": "month", "type": "date"},
@@ -36,42 +44,46 @@ export const recordedTurns: readonly RecordedTurn[] = [
     },
     "views": [
       {
-        "id": "grid1",
-        "title": "Monthly P&L and budget",
+        "id": "total",
+        "title": "P&L, July to December",
+        "figure": {
+          "data": "monthly",
+          "column": "pnl",
+          "aggregation": "sum",
+          "format": "#,##0.00",
+          "tone": "sign",
+          "compare": [
+            {"label": "Budget", "column": "budget", "aggregation": "sum", "tone": "sign"}
+          ]
+        }
+      },
+      {
+        "id": "months",
+        "title": "P&L by month",
         "grid": {
           "data": "monthly",
           "columns": [
             {"column": "month", "header": "Month", "format": "mmm yyyy"},
             {"column": "pnl", "header": "P&L", "format": "#,##0.00", "tone": "sign"},
             {"column": "budget", "header": "Budget", "format": "#,##0.00"}
-          ]
-        }
-      },
-      {
-        "id": "chart1",
-        "title": "P&L against budget by month",
-        "chart": {
-          "version": 1,
-          "title": "P&L against budget by month",
-          "axis": {"values": "dates"},
-          "series": [
-            {"id": "pnl", "name": "P&L", "kind": "level", "data": "monthly", "x": "month", "y": "pnl", "fromZero": true},
-            {"id": "budget", "name": "Budget", "kind": "level", "data": "monthly", "x": "month", "y": "budget", "fromZero": true}
-          ]
+          ],
+          "sorts": [{"column": "month", "direction": "Ascending"}]
         }
       }
     ],
     "layout": [
-      {"views": ["grid1", "chart1"], "widths": [1, 1]}
+      {"views": ["total"]},
+      {"views": ["months"]}
     ]
   },
   "data": {
+    "trades": "h-trades",
     "monthly": "h-monthly"
   }
 }
 ` },
         ],
-        reply: "The Board shows the second half of 2026 month by month: a grid of P&L and budget beside a chart, with P&L running from about 680 to 1,222 against a flat budget of 1,000 and peaking in November. I did not read the individual monthly figures, so I cannot say which months fell short of budget beyond what the chart shows.",
+        reply: "Second half of 2026 (July to December) came to a P&L of 5,692.07 against a budget of 6,000.00, so 307.93 (5.1%) short. I drew a figure for the total against budget and a grid of the six months (monthly P&L from 679.77 to 1,222.30); I did not draw the breakdown by desk or trader.",
     },
     {
         request: "Which desks drove that? Break it down by desk.",
@@ -79,7 +91,7 @@ export const recordedTurns: readonly RecordedTurn[] = [
             { name: "draw_board", input: String.raw`{
   "board": {
     "version": 1,
-    "title": "Second half of 2026: P&L by desk and month",
+    "title": "P&L by desk, July to December 2026",
     "inputs": {
       "trades": {
         "columns": [
@@ -92,24 +104,24 @@ export const recordedTurns: readonly RecordedTurn[] = [
     },
     "views": [
       {
-        "id": "pivot1",
-        "title": "P&L by desk and month",
+        "id": "desks",
+        "title": "P&L by desk",
         "pivot": {
           "data": "trades",
           "layout": {
             "version": 1,
-            "form": "tabular",
-            "grandTotalRow": true,
-            "grandTotalColumn": true,
-            "rows": [{"field": "desk"}],
-            "columns": [{"field": "month"}],
-            "values": [{"field": "pnl", "aggregation": "sum", "caption": "P&L", "numberFormat": "#,##0.00"}]
+            "rows": [
+              {"field": "desk", "sort": {"direction": "descending", "byValue": 0}}
+            ],
+            "values": [
+              {"field": "pnl", "aggregation": "sum", "caption": "P&L", "numberFormat": "#,##0.00"}
+            ]
           }
         }
       }
     ],
     "layout": [
-      {"views": ["pivot1"], "widths": [1]}
+      {"views": ["desks"]}
     ]
   },
   "data": {
@@ -118,15 +130,15 @@ export const recordedTurns: readonly RecordedTurn[] = [
 }
 ` },
         ],
-        reply: "The Board is a pivot of the 120 trades by desk (rows) and month (columns), summing P&L, with totals for each desk and month. I did not read the individual desk figures from the Board, so I cannot yet say which desk drove the half-year result.",
+        reply: "Equities (3,242.84), Rates (2,197.29) and Credit (1,194.93) drove the P&L of 5,692.07; Commodities added 101.44 and FX took away 1,044.43. I drew a pivot of P&L by desk, largest first, but did not break it down by trader or month.",
     },
     {
-        request: "Put the monthly chart back above it, and keep only the three best desks.",
+        request: "Put the total back above it with a line chart by month, and keep only the three best desks.",
         calls: [
             { name: "draw_board", input: String.raw`{
   "board": {
     "version": 1,
-    "title": "Second half of 2026: monthly P&L, and P&L by the three best desks",
+    "title": "Second half of 2026: total, monthly P&L and top three desks",
     "inputs": {
       "trades": {
         "columns": [
@@ -146,28 +158,46 @@ export const recordedTurns: readonly RecordedTurn[] = [
     },
     "views": [
       {
-        "id": "chart1",
-        "title": "P&L against budget by month",
-        "chart": {
-          "version": 1,
-          "title": "P&L against budget by month",
-          "axis": {"values": "dates"},
-          "series": [
-            {"id": "pnl", "name": "P&L", "kind": "level", "data": "monthly", "x": "month", "y": "pnl", "fromZero": true},
-            {"id": "budget", "name": "Budget", "kind": "level", "data": "monthly", "x": "month", "y": "budget", "fromZero": true}
+        "id": "total",
+        "title": "P&L, July to December",
+        "figure": {
+          "data": "monthly",
+          "column": "pnl",
+          "aggregation": "sum",
+          "format": "#,##0.00",
+          "tone": "sign",
+          "compare": [
+            {"label": "Budget", "column": "budget", "aggregation": "sum", "tone": "sign"}
           ]
         }
       },
       {
-        "id": "pivot1",
-        "title": "P&L by the three best desks and month",
+        "id": "monthline",
+        "title": "P&L by month",
+        "chart": {
+          "version": 1,
+          "title": "P&L by month, July to December 2026",
+          "axis": {"values": "dates", "title": "Month"},
+          "series": [
+            {
+              "id": "pnl",
+              "name": "P&L",
+              "kind": "level",
+              "data": "monthly",
+              "x": "month",
+              "y": "pnl",
+              "fromZero": false
+            }
+          ]
+        }
+      },
+      {
+        "id": "desks",
+        "title": "Top three desks by P&L",
         "pivot": {
           "data": "trades",
           "layout": {
             "version": 2,
-            "form": "tabular",
-            "grandTotalRow": true,
-            "grandTotalColumn": true,
             "rows": [
               {
                 "field": "desk",
@@ -175,15 +205,17 @@ export const recordedTurns: readonly RecordedTurn[] = [
                 "valueFilter": {"value": 0, "comparison": "top", "operand": 3, "basis": "items"}
               }
             ],
-            "columns": [{"field": "month"}],
-            "values": [{"field": "pnl", "aggregation": "sum", "caption": "P&L", "numberFormat": "#,##0.00"}]
+            "values": [
+              {"field": "pnl", "aggregation": "sum", "caption": "P&L", "numberFormat": "#,##0.00"}
+            ]
           }
         }
       }
     ],
     "layout": [
-      {"views": ["chart1"], "widths": [1]},
-      {"views": ["pivot1"], "widths": [1]}
+      {"views": ["total"]},
+      {"views": ["monthline"]},
+      {"views": ["desks"]}
     ]
   },
   "data": {
@@ -193,7 +225,7 @@ export const recordedTurns: readonly RecordedTurn[] = [
 }
 ` },
         ],
-        reply: "The Board now shows the monthly P&L against budget chart on top, and below it a pivot of P&L by month for the three desks with the highest P&L. The Board was accepted, but its answer does not say which three desks the pivot kept, so I cannot name them from here.",
+        reply: "Total P&L is 5,692.07 against a budget of 6,000.00, so 307.93 (5.1%) short, and I drew it above a line chart of monthly P&L (peak 1,222.30 in November) and a pivot of the top three desks: Equities 3,242.84, Rates 2,197.29, Credit 1,194.93, totalling 6,635.06 for those three alone, while the total figure still covers all desks.",
     },
     {
         request: "Under that, show the trades with losses in red, and let me click a desk to see only its trades.",
@@ -201,7 +233,7 @@ export const recordedTurns: readonly RecordedTurn[] = [
             { name: "draw_board", input: String.raw`{
   "board": {
     "version": 1,
-    "title": "Second half of 2026: monthly P&L, P&L by the three best desks, and their trades",
+    "title": "Second half of 2026: total, monthly P&L, top three desks and trades",
     "inputs": {
       "trades": {
         "columns": [
@@ -221,28 +253,46 @@ export const recordedTurns: readonly RecordedTurn[] = [
     },
     "views": [
       {
-        "id": "chart1",
-        "title": "P&L against budget by month",
-        "chart": {
-          "version": 1,
-          "title": "P&L against budget by month",
-          "axis": {"values": "dates"},
-          "series": [
-            {"id": "pnl", "name": "P&L", "kind": "level", "data": "monthly", "x": "month", "y": "pnl", "fromZero": true},
-            {"id": "budget", "name": "Budget", "kind": "level", "data": "monthly", "x": "month", "y": "budget", "fromZero": true}
+        "id": "total",
+        "title": "P&L, July to December",
+        "figure": {
+          "data": "monthly",
+          "column": "pnl",
+          "aggregation": "sum",
+          "format": "#,##0.00",
+          "tone": "sign",
+          "compare": [
+            {"label": "Budget", "column": "budget", "aggregation": "sum", "tone": "sign"}
           ]
         }
       },
       {
-        "id": "pivot1",
-        "title": "P&L by the three best desks and month",
+        "id": "monthline",
+        "title": "P&L by month",
+        "chart": {
+          "version": 1,
+          "title": "P&L by month, July to December 2026",
+          "axis": {"values": "dates", "title": "Month"},
+          "series": [
+            {
+              "id": "pnl",
+              "name": "P&L",
+              "kind": "level",
+              "data": "monthly",
+              "x": "month",
+              "y": "pnl",
+              "fromZero": false
+            }
+          ]
+        }
+      },
+      {
+        "id": "desks",
+        "title": "Top three desks by P&L",
         "pivot": {
           "data": "trades",
           "layout": {
             "version": 2,
-            "form": "tabular",
-            "grandTotalRow": true,
-            "grandTotalColumn": true,
             "rows": [
               {
                 "field": "desk",
@@ -250,14 +300,15 @@ export const recordedTurns: readonly RecordedTurn[] = [
                 "valueFilter": {"value": 0, "comparison": "top", "operand": 3, "basis": "items"}
               }
             ],
-            "columns": [{"field": "month"}],
-            "values": [{"field": "pnl", "aggregation": "sum", "caption": "P&L", "numberFormat": "#,##0.00"}]
+            "values": [
+              {"field": "pnl", "aggregation": "sum", "caption": "P&L", "numberFormat": "#,##0.00"}
+            ]
           }
         }
       },
       {
-        "id": "grid2",
-        "title": "Trades",
+        "id": "trades",
+        "title": "Trades (losses in red)",
         "grid": {
           "data": "trades",
           "columns": [
@@ -265,17 +316,19 @@ export const recordedTurns: readonly RecordedTurn[] = [
             {"column": "month", "header": "Month", "format": "mmm yyyy"},
             {"column": "trader", "header": "Trader"},
             {"column": "pnl", "header": "P&L", "format": "#,##0.00", "tone": "negative"}
-          ]
+          ],
+          "sorts": [{"column": "month", "direction": "Ascending"}]
         }
       }
     ],
     "layout": [
-      {"views": ["chart1"], "widths": [1]},
-      {"views": ["pivot1"], "widths": [1]},
-      {"views": ["grid2"], "widths": [1]}
+      {"views": ["total"]},
+      {"views": ["monthline"]},
+      {"views": ["desks"]},
+      {"views": ["trades"]}
     ],
     "links": [
-      {"from": "pivot1", "to": ["grid2"], "on": ["desk"]}
+      {"from": "desks", "to": ["trades"], "on": ["desk"]}
     ]
   },
   "data": {
@@ -285,6 +338,6 @@ export const recordedTurns: readonly RecordedTurn[] = [
 }
 ` },
         ],
-        reply: "The Board now has the monthly P&L chart on top, the pivot of the three best desks by month in the middle, and a grid of the trades underneath, with losses toned below zero. Selecting a desk in the pivot narrows the trades grid to that desk. I could not confirm which three desks the pivot keeps, and the trades grid lists all 120 trades rather than only those of the three desks.",
+        reply: "I drew the trades grid under the desk pivot, with losses toned in the host's loss colour, and clicking one of the top three desks narrows it to that desk's trades. Only those three desks can be clicked, since the pivot still shows only them, and the grid's 120 trades run from -141.20 to 240.95.",
     },
 ];
