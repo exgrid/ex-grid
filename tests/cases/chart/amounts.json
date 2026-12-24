@@ -2846,7 +2846,7 @@
       "expect": [
         {
           "at": "",
-          "is": "Desk, Rates to Equities. Left axis, -20 to 20. Carry (stacked in P&L): maximum 5.2 at Rates. Delta (stacked in P&L): maximum 9.8 at Rates, minimum -11.2 at Credit. Vega (stacked in P&L): maximum 3.4 at Rates. P&L total: maximum 18.4 at Rates, minimum -6.3 at Credit, none at FX."
+          "is": "Desk, Rates to Equities. Left axis, -20.0 to 20.0. Carry (stacked in P&L): maximum 5.2 at Rates. Delta (stacked in P&L): maximum 9.8 at Rates, minimum -11.2 at Credit. Vega (stacked in P&L): maximum 3.4 at Rates. P&L total: maximum 18.4 at Rates, minimum -6.3 at Credit, none at FX."
         }
       ]
     },
@@ -2874,7 +2874,7 @@
       "expect": [
         {
           "at": "",
-          "is": "Desk, Rates to Equities. Left axis, -20 to 20. Carry (stacked in P&L): maximum 5.2 at Rates. Delta (stacked in P&L): maximum 9.8 at Rates, minimum -11.2 at Credit. P&L total of 2 of 3 series: maximum 15.0 at Rates, minimum -7.8 at Credit."
+          "is": "Desk, Rates to Equities. Left axis, -20.0 to 20.0. Carry (stacked in P&L): maximum 5.2 at Rates. Delta (stacked in P&L): maximum 9.8 at Rates, minimum -11.2 at Credit. P&L total of 2 of 3 series: maximum 15.0 at Rates, minimum -7.8 at Credit."
         }
       ]
     },

@@ -1209,6 +1209,10 @@ public static partial class BoardSpec
                 "down": {
                   "type": "boolean",
                   "description": "Runs the positions down the left side, each name whole beside its row, so that amounts and changes lie as horizontal bars: for long names, or for more than about ten. Takes amount, change and level series only."
+                },
+                "format": {
+                  "type": "string",
+                  "description": "An Excel format code the positions are written by: a date code across dates, such as mmm yyyy, or a number code across numbers."
                 }
               }
             },
@@ -1249,7 +1253,11 @@ public static partial class BoardSpec
                   "$ref": "#/$defs/interval",
                   "description": "A level's or an observation's vertical interval: a lower and an upper bound a row, read from columns, never computed."
                 },
-                "xInterval": { "$ref": "#/$defs/interval", "description": "An observation's horizontal interval, its bounds in the units across." }
+                "xInterval": { "$ref": "#/$defs/interval", "description": "An observation's horizontal interval, its bounds in the units across." },
+                "format": {
+                  "type": "string",
+                  "description": "An Excel number format code its values and its vertical axis are written by, such as 0.0% for shares held as 0.85; without one they are plain numbers."
+                }
               }
             },
             "interval": {

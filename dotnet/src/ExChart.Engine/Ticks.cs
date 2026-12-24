@@ -162,7 +162,7 @@ public static class TickLayout
         var ticks = new List<(double X, string Label)>();
         if (axis.EffectiveScale == AxisScale.Logarithmic && from > 0)
         {
-            foreach (var x in LogSteps(from, to)) ticks.Add((x, axis.Writes ? axis.Write(x) : x.ToString("0.####", CultureInfo.InvariantCulture)));
+            foreach (var x in LogSteps(from, to)) ticks.Add((x, axis.Format is { } format ? format(x) : TickWriting.Write(x, TickWriting.OfTick(x), axis.CheckedCode)));
         }
         else if (axis.Values == AxisValues.Labels)
         {
@@ -174,7 +174,9 @@ public static class TickLayout
         }
         else if (placement == TickPlacement.EveryPoint)
         {
-            ticks.AddRange(points.Where(x => x >= from && x <= to).Distinct().Order().Select(x => (x, LabelOf(axis, style, x, from, Unit.Day))));
+            var xs = points.Where(x => x >= from && x <= to).Distinct().Order().ToList();
+            var digits = TickWriting.Between(axis.Values == AxisValues.Numbers ? xs : []);
+            ticks.AddRange(xs.Select(x => (x, axis.Values == AxisValues.Numbers ? NumberLabel(axis, x, digits) : LabelOf(axis, style, x, from, Unit.Day))));
         }
         else if (placement == TickPlacement.Tenors)
         {
@@ -192,8 +194,9 @@ public static class TickLayout
         else
         {
             var (lo, hi, step) = Nice(from, to, 6);
+            var digits = TickWriting.OfStep(step, from, to);
             foreach (var x in Steps(lo, hi, step).Where(x => x >= from - 1e-9 && x <= to + 1e-9))
-                ticks.Add((x, axis.CodeWritesTicks ? axis.Write(x) : x.ToString("0.####", CultureInfo.InvariantCulture)));
+                ticks.Add((x, TickWriting.Write(x, digits, axis.CheckedCode)));
         }
         return Fit(ticks, style.Angle, map, textWidth, lineHeight, gap);
     }
@@ -350,10 +353,12 @@ public static class TickLayout
         return result;
     }
 
+    // A number axis' label: the name declared for the position, or the position as a tick (ADR-0810).
+    private static string NumberLabel(ChartAxis axis, double x, TickDigits digits) =>
+        axis.Named.FirstOrDefault(n => n.Position == x).Label ?? TickWriting.Write(x, digits, axis.CheckedCode);
+
     private static string LabelOf(ChartAxis axis, AxisStyle style, double x, double first, Unit unit)
     {
-        if (axis.Values == AxisValues.Numbers)
-            return axis.Named.FirstOrDefault(n => n.Position == x).Label ?? (axis.CodeWritesTicks ? axis.Write(x) : x.ToString("0.####", CultureInfo.InvariantCulture));
         // A code writes a date tick, unless the axis' style names how date ticks are labelled (ADR-0420).
         if (axis.CodeWritesTicks && style.Label == DateLabel.Auto)
             return axis.Write(x);

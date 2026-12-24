@@ -1204,7 +1204,7 @@
       },
       "refused": {
         "path": "surface.colour",
-        "message": "surface.colour is not part of a Chart Spec: surface takes data, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, zScale, centre, method, interpolated, key, triangles."
+        "message": "surface.colour is not part of a Chart Spec: surface takes data, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, zScale, centre, method, interpolated, key, triangles, xFormat, yFormat, zFormat."
       }
     },
     {

@@ -89,14 +89,17 @@ internal static class ChartCodes
         }
     }
 
-    /// <summary>Refuses a surface's code for its values it cannot write them with (ADR-0420).</summary>
-    public static void CheckZ(SurfaceDefinition surface, string code, FormatCode? read, string? refusal)
+    /// <summary>
+    /// Refuses a surface's code for its values it cannot write them with (ADR-0420); <paramref name="beside"/> is the
+    /// writer the surface has already, a ZFormat or a script function, null where it has none.
+    /// </summary>
+    public static void CheckZ(string zTitle, string? beside, string code, FormatCode? read, string? refusal)
     {
-        var name = surface.ZTitle.Length > 0 ? $"the surface's '{surface.ZTitle}'" : "the surface's values";
+        var name = zTitle.Length > 0 ? $"the surface's '{zTitle}'" : "the surface's values";
         if (refusal is not null || read is null)
             throw new ChartRefusedException($"The format code \"{code}\" of {name} {refusal}.");
-        if (surface.ZFormat is not null || surface.ZFormatScript is not null)
-            throw new ChartRefusedException($"The format code \"{code}\" of {name} stands beside its {(surface.ZFormat is not null ? "ZFormat" : "script function")}: it would write one value two ways.");
+        if (beside is not null)
+            throw new ChartRefusedException($"The format code \"{code}\" of {name} stands beside its {beside}: it would write one value two ways.");
         if (read.IsDate)
             throw new ChartRefusedException($"The format code \"{code}\" of {name} writes dates, and its values are numbers.");
     }

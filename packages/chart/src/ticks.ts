@@ -5,7 +5,8 @@ import { upToPlaces } from './invariant-text';
 import type { ChartAxis } from './model';
 import { elementAt, unreachable } from './must';
 import { roundHalfToEven, roundToDigits } from './numbers';
-import { axisWrites, writePosition } from './values';
+import { digitsBetween, digitsOfStep, digitsOfTick, writeTick, type TickDigits } from './tick-writing';
+import { writePosition } from './values';
 
 /** Where a horizontal axis puts its ticks. */
 export type TickPlacement =
@@ -153,7 +154,7 @@ export function horizontalTicks(axis: ChartAxis, style: AxisStyle, from: number,
     const ticks: (readonly [number, string])[] = [];
     if (axis.effectiveScale === 'logarithmic' && from > 0) {
         for (const x of logSteps(from, to)) {
-            ticks.push([x, axisWrites(axis) ? writePosition(axis, x) : upToPlaces(x, 4)]);
+            ticks.push([x, axis.format === undefined ? writeTick(x, digitsOfTick(x), axis.formatCode) : axis.format(x)]);
         }
     } else if (axis.values === 'labels') {
         axis.labels.forEach((text, i) => ticks.push([i, text]));
@@ -165,8 +166,9 @@ export function horizontalTicks(axis: ChartAxis, style: AxisStyle, from: number,
         }
     } else if (placement === 'everyPoint') {
         const xs = [...new Set([...points].filter(x => x >= from && x <= to))].toSorted((a, b) => a - b);
+        const digits = digitsBetween(axis.values === 'numbers' ? xs : []);
         for (const x of xs) {
-            ticks.push([x, labelOf(axis, label, x, from, 'day')]);
+            ticks.push([x, axis.values === 'numbers' ? numberLabel(axis, x, digits) : labelOf(axis, label, x, from, 'day')]);
         }
     } else if (placement === 'tenors') {
         for (const m of tenorMonths) {
@@ -182,9 +184,10 @@ export function horizontalTicks(axis: ChartAxis, style: AxisStyle, from: number,
         }
     } else {
         const n = nice(from, to, 6);
+        const digits = digitsOfStep(n.step, from, to);
         for (const x of steps(n.min, n.max, n.step)) {
             if (x >= from - 1e-9 && x <= to + 1e-9) {
-                ticks.push([x, axis.formatCode === undefined ? upToPlaces(x, 4) : writePosition(axis, x)]);
+                ticks.push([x, writeTick(x, digits, axis.formatCode)]);
             }
         }
     }
@@ -369,14 +372,13 @@ function calendarTicks(from: number, to: number, step: CalendarStep): number[] {
     return result;
 }
 
+// A number axis' label: the name declared for the position, or the position as a tick (ADR-0810).
+function numberLabel(axis: ChartAxis, x: number, digits: TickDigits): string {
+    const named = axis.named.find(n => n[0] === x);
+    return named === undefined ? writeTick(x, digits, axis.formatCode) : named[1];
+}
+
 function labelOf(axis: ChartAxis, style: DateLabel, x: number, first: number, unit: Unit): string {
-    if (axis.values === 'numbers') {
-        const named = axis.named.find(n => n[0] === x);
-        if (named !== undefined) {
-            return named[1];
-        }
-        return axis.formatCode === undefined ? upToPlaces(x, 4) : writePosition(axis, x);
-    }
     // A code writes a date tick, unless the axis' style names how date ticks are labelled (ADR-0420); a Format,
     // written for the values a column holds, leaves the ticks to the axis' own labels.
     if (axis.formatCode !== undefined && style === 'auto') {

@@ -63,9 +63,11 @@ export function axisWrites(axis: ChartAxis): boolean {
 
 const ticksPerDay = 864_000_000_000;
 
-// A position through a code: a Dates axis' day number as the date and time it is, as .NET ticks; a Numbers axis'
-// as the number. A fraction of a day's ticks is rounded half away from zero, as C# rounds them.
-function writeCodePosition(code: FormatCode, values: AxisValues, position: number): string {
+/**
+ * A position through a code: a Dates axis' day number as the date and time it is, as .NET ticks; a Numbers axis'
+ * as the number. A fraction of a day's ticks is rounded half away from zero, as C# rounds them.
+ */
+export function writeCodePosition(code: FormatCode, values: AxisValues, position: number): string {
     if (values !== 'dates') {
         return code.format(position, 'invariant');
     }

@@ -81,8 +81,12 @@ internal static class PointScales
     {
         var keyed = visible.Where(Keyed).ToList();
         if (keyed.Count == 0) return 0;
-        var label = keyed.SelectMany(s => new[] { s.ColourBy is { } c ? Run(c) : (0, 0), (0, Range(s.SizeBy?.Values ?? [])?.Hi ?? 0) })
-            .SelectMany(r => new[] { r.Item1, r.Item2 }).Max(v => m.EffectiveTextWidth(Number(v)));
+        var label = keyed.SelectMany(s =>
+        {
+            var (from, to) = s.ColourBy is { } c ? Run(c) : (0, 0);
+            var largest = Range(s.SizeBy?.Values ?? [])?.Hi ?? 0;
+            return new[] { TickWriting.Within(from, to - from), TickWriting.Within(to, to - from), TickWriting.Within(largest, largest) };
+        }).Max(m.EffectiveTextWidth);
         var titles = keyed.SelectMany(s => new[] { s.ColourBy?.Title, s.SizeBy?.Title }).OfType<string>().Max(t => m.EffectiveTextWidth(t));
         return Gap(m) + Math.Max(titles, Math.Max(BarWidth, 2 * MaxRadius(m.LineHeight)) + m.Padding / 2 + label) + m.Padding;
     }
@@ -141,7 +145,9 @@ internal static class PointScales
                 var (min, max, step) = TickLayout.Nice(from, to, 4);
                 var values = TickLayout.Steps(min, max, step).Where(v => v >= from - 1e-9 * (to - from) && v <= to + 1e-9 * (to - from)).ToList();
                 if (c.Centre is { } mid && !values.Contains(mid)) values.Add(mid);
-                var ticks = values.Order().Select(v => new KeyTick(v, box.Y + box.Height * (to - v) / (to - from), Number(v))).ToEquatableList();
+                var digits = TickWriting.OfStep(step, from, to);
+                var ticks = values.Order().Select(v => new KeyTick(v, box.Y + box.Height * (to - v) / (to - from),
+                    v == c.Centre ? TickWriting.Within(v, to - from) : TickWriting.Write(v, digits))).ToEquatableList();
                 colours.Add(new ColourKey(s.Id, c.Title, from, to, ticks, c.Centre is not null, box));
                 y = barTop + barHeight + lh;
             }
@@ -157,7 +163,7 @@ internal static class PointScales
                     values.AddRange(TickLayout.Steps(step, max, step).Where(v => v <= hi).TakeLast(3));
                 }
                 if (values.Count == 0) values.Add(hi);
-                var entries = values.Select(v => new SizeEntry(v, Number(v), Math.Max(0.75, rMax * Share(hi, v)))).ToEquatableList();
+                var entries = values.Select(v => new SizeEntry(v, TickWriting.Within(v, hi), Math.Max(0.75, rMax * Share(hi, v)))).ToEquatableList();
                 var boxHeight = entries.Sum(e => Math.Max(2 * e.Radius, lh) + lh / 4);
                 sizes.Add(new SizeKey(s.Id, z.Title, entries, new Box(x, y + lh, 2 * rMax, boxHeight)));
                 y += lh + boxHeight + lh;
@@ -201,6 +207,4 @@ internal static class PointScales
         }
         return null;
     }
-
-    internal static string Number(double v) => v.ToString("0.####", CultureInfo.InvariantCulture);
 }

@@ -1434,6 +1434,7 @@ export function valueAt(axis: VerticalAxis, y: number, plot: Box): number;
 // @public
 export interface VerticalAxis {
     readonly broken: boolean;
+    readonly formatCode?: string;
     readonly lies: boolean;
     readonly logarithmic: boolean;
     readonly max: number;

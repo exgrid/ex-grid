@@ -86,11 +86,12 @@ public static class ChartSpec
 
     internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "surface", "notes"];
     internal static readonly string[] SurfaceKeys =
-        ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "method", "interpolated", "key", "triangles"];
+        ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "method", "interpolated", "key", "triangles",
+         "xFormat", "yFormat", "zFormat"];
     internal static readonly string[] TriangleKeys = ["data", "a", "b", "c"];
-    internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down"];
+    internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format"];
     internal static readonly string[] SeriesKeys =
-        ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "label", "panel", "stack", "total", "sum", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval"];
+        ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "label", "panel", "stack", "total", "sum", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format"];
     internal static readonly string[] EdgeKeys = ["data", "from", "to"];
     internal static readonly string[] ColourKeys = ["column", "scale", "centre", "title"];
     internal static readonly string[] SizeKeys = ["column", "title"];
@@ -280,7 +281,10 @@ public static class ChartSpec
                 "method": { "type": "string", "description": "The method the capability interpolated values with, which the chart says; never one the chart applies." },
                 "interpolated": { "type": "string", "description": "A grid's column of true where a value was interpolated by the method; without it every value is." },
                 "key": { "type": "string", "description": "A mesh's column of node keys, which its triangles name." },
-                "triangles": { "$ref": "#/$defs/triangles" }
+                "triangles": { "$ref": "#/$defs/triangles" },
+                "xFormat": { "type": "string", "description": "An Excel format code the x values are written by, such as 0% or mmm yyyy." },
+                "yFormat": { "type": "string", "description": "An Excel format code the y values are written by." },
+                "zFormat": { "type": "string", "description": "An Excel number format code the values are written by, such as 0.0%." }
               }
             },
             "triangles": {
@@ -304,7 +308,8 @@ public static class ChartSpec
                 "title": { "type": "string" },
                 "scale": { "enum": ["proportional", "categories", "logarithmic"], "description": "How positions are placed; by default labels are categories and the rest proportional." },
                 "packed": { "type": "boolean", "description": "A dates axis with a priceRange: one slot a session, the days nobody traded skipped." },
-                "down": { "type": "boolean", "description": "Runs the positions down the left side, each name whole beside its row, so that amounts and changes lie as horizontal bars: for long names, or for more than about ten. Takes amount, change and level series only." }
+                "down": { "type": "boolean", "description": "Runs the positions down the left side, each name whole beside its row, so that amounts and changes lie as horizontal bars: for long names, or for more than about ten. Takes amount, change and level series only." },
+                "format": { "type": "string", "description": "An Excel format code the positions are written by: a date code across dates, such as mmm yyyy, or a number code across numbers." }
               }
             },
             "series": {
@@ -337,7 +342,8 @@ public static class ChartSpec
                 "edges": { "$ref": "#/$defs/edges" },
                 "tooltip": { "type": "array", "items": { "type": "string" }, "description": "An observation's columns its tooltip says beside its values, such as a node's probability; no other column is said." },
                 "interval": { "$ref": "#/$defs/interval", "description": "A level's or an observation's vertical interval: a lower and an upper bound a row, read from columns, never computed." },
-                "xInterval": { "$ref": "#/$defs/interval", "description": "An observation's horizontal interval, its bounds in the units across." }
+                "xInterval": { "$ref": "#/$defs/interval", "description": "An observation's horizontal interval, its bounds in the units across." },
+                "format": { "type": "string", "description": "An Excel number format code its values and its vertical axis are written by, such as 0.0% for shares held as 0.85; without one they are plain numbers." }
               }
             },
             "interval": {
@@ -455,13 +461,17 @@ public static class ChartSpec
                 Labels = _labels.ToArray(),
                 Packed = Bool(axisElement, "packed", "axis") ?? false,
                 Down = Bool(axisElement, "down", "axis") ?? false,
+                FormatCode = String(axisElement, "format", "axis"),
             };
+            // A format code is refused at its own path (ADR-0810).
+            Defined("axis.format", () => ChartCodes.CheckAxis(axis));
             // Each series is checked on its own first, so a refusal names the series it belongs to.
             for (var n = 0; n < series.Count; n++)
             {
                 var duplicate = series.FindIndex(s => s.Id == series[n].Id);
                 if (duplicate < n)
                     throw Refuse($"series[{n}].id", $"series[{n}].id \"{series[n].Id}\" is series[{duplicate}]'s too: each series needs an identity of its own.");
+                Defined($"series[{n}].format", () => ChartCodes.CheckSeries(series[n]));
                 Defined($"series[{n}]", () => new ChartDefinition(axis, [series[n]]));
             }
             return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes)));
@@ -511,6 +521,9 @@ public static class ChartSpec
                 centre = mid;
             }
             var method = String(s, "method", path);
+            var (xFormat, yFormat, zFormat) = (String(s, "xFormat", path), String(s, "yFormat", path), String(s, "zFormat", path));
+            if (ChartCodes.Read(zFormat) is ({ } zCode, var zRead, var zRefusal))
+                Defined($"{path}.zFormat", () => ChartCodes.CheckZ(zTitle, null, zCode, zRead, zRefusal));
             var rows = table.RowCount;
             var zs = new ChartValue?[rows];
             for (var r = 0; r < rows; r++)
@@ -553,8 +566,12 @@ public static class ChartSpec
                 foreach (var (key0, scale) in new[] { ("xScale", xScale), ("yScale", yScale) })
                     if (scale == AxisScale.Categories)
                         throw Refuse($"{path}.{key0}", $"{path}.{key0} \"categories\": a mesh's nodes are placed by their position, proportionally or logarithmically.");
+                // The axes as the mesh holds them: a code that writes two of their positions alike is refused (ADR-0420).
+                Defined($"{path}.xFormat", () => SurfaceAxis.Of(xTitle, nodes.Select(n => n.X).Distinct().Order()) with { FormatCode = xFormat });
+                Defined($"{path}.yFormat", () => SurfaceAxis.Of(yTitle, nodes.Select(n => n.Y).Distinct().Order()) with { FormatCode = yFormat });
                 surface = Defined(path, () => SurfaceDefinition.FromTriangles(nodes, triangles, xTitle, yTitle, zTitle,
-                    xScale: xScale ?? AxisScale.Proportional, yScale: yScale ?? AxisScale.Proportional, notes: notes));
+                    xScale: xScale ?? AxisScale.Proportional, yScale: yScale ?? AxisScale.Proportional, notes: notes,
+                    xFormatCode: xFormat, yFormatCode: yFormat, zFormatCode: zFormat));
             }
             else
             {
@@ -591,10 +608,10 @@ public static class ChartSpec
                         if (held[index[v]] < 2)
                             throw Refuse($"{path}.{key0}", $"{path}.{key0}: {title} {Write(v)} has a value at only one {other}. Rows that form no grid join a surface only by interpolation, which the chart does not choose: have the capability interpolate them onto a grid and name its method, or hand its own triangles.");
                 }
-                var xAxis = new SurfaceAxis(xTitle, xs.Values, Format(xs.Values)) { Scale = xScale ?? AxisScale.Categories };
-                var yAxis = new SurfaceAxis(yTitle, ys.Values, Format(ys.Values)) { Scale = yScale ?? AxisScale.Categories };
+                var xAxis = Defined($"{path}.xFormat", () => GridAxis(xTitle, xs.Values, xScale, xFormat));
+                var yAxis = Defined($"{path}.yFormat", () => GridAxis(yTitle, ys.Values, yScale, yFormat));
                 surface = Defined(path, () => new SurfaceDefinition(xAxis, yAxis, grid, zTitle, null, method,
-                    interpolated is null ? null : marked.Select(m => (IReadOnlyList<bool>)m).ToArray(), notes));
+                    interpolated is null ? null : marked.Select(m => (IReadOnlyList<bool>)m).ToArray(), notes) { ZFormatCode = zFormat });
             }
             return Defined(path, () => surface with { ZScale = zScale, Centre = centre });
         }
@@ -629,6 +646,9 @@ public static class ChartSpec
                 distinct.Sort(Comparer<object>.Default);
             return (distinct, of);
         }
+
+        private static SurfaceAxis GridAxis(string title, IReadOnlyList<object> values, AxisScale? scale, string? formatCode) =>
+            new(title, values, formatCode is null ? Format(values) : null) { Scale = scale ?? AxisScale.Categories, FormatCode = formatCode };
 
         private static Func<object, string>? Format(IReadOnlyList<object> values) =>
             values.Count > 0 && values[0] is DateOnly ? o => ((DateOnly)o).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null;
@@ -799,6 +819,7 @@ public static class ChartSpec
                     ? Choice(s, "axis", path, new Dictionary<string, AxisSide> { ["left"] = AxisSide.Left, ["right"] = AxisSide.Right }, "the vertical axis it reads on")
                     : AxisSide.Left,
                 FromZero = Bool(s, "fromZero", path),
+                FormatCode = String(s, "format", path),
                 Step = s.TryGetProperty("step", out _)
                     ? Choice(s, "step", path, new Dictionary<string, StepSide> { ["preceding"] = StepSide.Preceding, ["following"] = StepSide.Following }, "which interval a step's point stands for")
                     : StepSide.Preceding,
@@ -947,6 +968,13 @@ public static class ChartSpec
                 throw Refuse(path, path.Length == 0 ? e.Message : $"{path}: {e.Message}");
             }
         }
+
+        private static void Defined(string path, Action check) =>
+            Defined(path, () =>
+            {
+                check();
+                return true;
+            });
 
         private static void Known(JsonElement o, string path, string[] keys)
         {

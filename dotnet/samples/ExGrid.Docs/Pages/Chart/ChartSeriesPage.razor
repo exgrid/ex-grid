@@ -174,8 +174,8 @@
             spelling a grid built from a source's shape reads: <code>#,##0.00</code>, <code>0.0%</code>,
             <code>0.00"x"</code>, <code>#,##0,"K"</code>, <code>0.0,,"M"</code>, <code>yyyy-mm-dd</code>, <code>mmm yy</code>. The code
             writes every value the chart shows, held or computed: an axis' ticks, the position under the pointer
-            and a range's ends; a series' values in the tooltip and the chart's summary, a candle's change and a
-            merged candle's volume. View as table and the CSV keep each value as data, written invariantly, as
+            and a range's ends; a series' values on its vertical axis, in the tooltip and in the chart's summary, a
+            candle's change and a merged candle's volume. View as table and the CSV keep each value as data, written invariantly, as
             they do under a <code>Format</code>. A code the reader does not take (a condition in brackets, a
             colour, a fraction) is refused as the definition is checked, and so is a date code on a series of
             numbers, a number code on a Dates axis, a code on a Categories axis, whose labels are written as
@@ -188,5 +188,26 @@
             <code>ExChart.Components.ExChart</code> writes its axis and its candles by a code.
         </p>
         <DocsExample Builtin="typeof(FormatCodes)" Files="@(["Examples/Chart/IndexSessions.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Numbers on a vertical axis">
+        <p>
+            A vertical axis is written by the format code of the series that read on it, each panel's left and right
+            axis by its own (ADR-0810). Below, a limit's use reads in percent on the left and its exposure in millions
+            on the right. A series that declares no code has no say, and one hidden from the legend still has its own,
+            so the axis reads the same either way. Where two series of one axis declare different codes, neither
+            writes it and it reads as plain numbers: the chart does not guess that one stands for the other. A
+            <code>Format</code>, a function written for the values, does not write an axis' ticks, and the axis under a
+            price range that counts its volume stays plain numbers.
+        </p>
+        <p>
+            No two ticks read alike. A tick has up to four decimals, or as many as the axis' step needs where that is
+            more, so the basis below, ticked every 0.00005, says 0.00005 and 0.0001 and not 0.0001 twice. A code is
+            given the decimals it lacks for the same reason: <code>0%</code> on an axis ticked every half percent
+            writes <code>0.5%</code>. The values themselves are always written by the code as it was declared. An axis
+            across, a colour bar and a size's key follow the same rule, and the room beside the plot grows where a
+            label such as <code>12,500,000</code> needs it.
+        </p>
+        <DocsExample Builtin="typeof(AxisCodes)" Mud="typeof(AxisCodesMud)" Files="@(["Examples/Chart/LimitUse.cs"])" />
     </DocsSection>
 </DocsPage>

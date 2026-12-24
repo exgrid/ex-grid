@@ -26,7 +26,20 @@
             Below, a lattice priced by the page's own capability is drawn from the spec beside it. Edit the spec and
             leave the field to see the answer change, or load the spec with numbers in it to see a refusal.
         </p>
-        <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs"])" CodeOpen="true" />
+        <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs", "Examples/Chart/LimitUse.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Percentages and dates">
+        <p>
+            A series says how its numbers are read with <code>format</code>, an Excel number format code
+            (ADR-0810): <code>"format": "0.0%"</code> writes a share held as 0.847 as 84.7%, on its vertical axis, in the
+            tooltip and in the answer the model checks. The axis across takes a <code>format</code> too, a date code
+            across dates such as <code>mmm yyyy</code> or a number code across numbers, and a surface takes
+            <code>xFormat</code>, <code>yFormat</code> and <code>zFormat</code>. A code says how a number is written and
+            never what it is, so a spec still holds none. One the reader does not take, or one of the other kind, is
+            refused at its path, as <code>series[0].format</code>. The "A limit in percent" button above loads one;
+            the <a href="exchart/series#numbers-on-a-vertical-axis">series page</a> says how an axis is written.
+        </p>
     </DocsSection>
 
     <DocsSection Title="Colour, size and edges from columns">

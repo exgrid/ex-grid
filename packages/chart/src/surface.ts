@@ -2,13 +2,14 @@
 // function, or a Consumer's own triangle mesh (ADR-0311), checked when it is made, and its slices as 2D
 // charts. The port of the C# engine's `SurfaceDefinition`, held to it by the shared cases under
 // tests/cases/chart/ (ADR-0370).
+import { dateOf, isoDate } from './day-numbers';
 import { ChartDefinition } from './definition';
 import { roundTrip, tickText } from './invariant-text';
 import type { AxisScale, ChartAxisOptions, ChartPoint, ChartSeriesOptions, ChartValue } from './model';
 import { elementAt } from './must';
 import { greatest, least } from './numbers';
 import type { FormatCode } from '@ex-grid/core';
-import { ChartRefusedError, invariantText, readCode, toNumber } from './values';
+import { ChartRefusedError, invariantText, readCode, toNumber, writeCodePosition } from './values';
 
 /** A value of a surface's axis: a strike, a delta or a tenor, as the column holds it. */
 export type SurfaceValue = string | number;
@@ -51,7 +52,7 @@ export class SurfaceAxis {
         this.#format = options.format;
         this.#scale = scale;
         this.#formatCode = options.formatCode;
-        this.#code = options.formatCode === undefined ? undefined : checkAxisCode(this, options.formatCode);
+        this.#code = options.formatCode === undefined ? undefined : axisCode(options, options.formatCode);
     }
 
     /** The axis' title. */
@@ -852,57 +853,83 @@ function writers(format: ((value: SurfaceValue) => string) | undefined, formatCo
 }
 
 // An axis' value named in a refusal, as C#'s `ChartCodes` names it.
-function describe(value: SurfaceValue): string {
-    return typeof value === 'string' ? `the text "${value}"` : `the number ${roundTrip(value)}`;
+function describe(value: SurfaceValue, dates: boolean): string {
+    return typeof value === 'string' ? `the text "${value}"` : dates ? `the date ${isoDate(dateOf(value))}` : `the number ${roundTrip(value)}`;
 }
 
-// A surface axis' code read, or refused by name where it cannot write the axis' values (ADR-0420), as C#'s
-// `ChartCodes.CheckSurfaceAxis`.
-function checkAxisCode(axis: SurfaceAxis, code: string): FormatCode {
-    const name = axis.title.length > 0 ? `the surface axis '${axis.title}'` : 'a surface axis';
+// A surface axis' code read, or refused by name where it stands beside a format or cannot write the axis' values
+// (ADR-0420), as C#'s `ChartCodes.CheckSurfaceAxis`.
+function axisCode(axis: SurfaceAxisOptions, code: string): FormatCode {
+    const reading = codeFor(axis.title, code);
+    if (axis.format !== undefined) {
+        throw new ChartRefusedError(`The format code "${code}" of ${axisName(axis.title)} stands beside its Format: it would write one value two ways.`);
+    }
+    checkWriting(axis.title, axis.values, code, reading, false);
+    return reading;
+}
+
+/**
+ * A writer of a surface axis' values through `code`, refused by name where it cannot write them (ADR-0420). A Chart
+ * Spec's axis of dates holds their day numbers, `dates`, which C#'s holds as dates: a date code writes those.
+ */
+export function surfaceWriter(title: string, values: readonly SurfaceValue[], code: string, dates: boolean): (value: SurfaceValue) => string {
+    const reading = codeFor(title, code);
+    checkWriting(title, values, code, reading, dates);
+    return value => (typeof value === 'string' ? value : writeCodePosition(reading, dates ? 'dates' : 'numbers', value));
+}
+
+function axisName(title: string): string {
+    return title.length > 0 ? `the surface axis '${title}'` : 'a surface axis';
+}
+
+function codeFor(title: string, code: string): FormatCode {
     const reading = readCode(code);
     if (typeof reading === 'string') {
-        throw new ChartRefusedError(`The format code "${code}" of ${name} ${reading}.`);
-    }
-    if (axis.format !== undefined) {
-        throw new ChartRefusedError(`The format code "${code}" of ${name} stands beside its Format: it would write one value two ways.`);
-    }
-    // A surface axis here holds numbers and texts: a date code has no date to write.
-    const other = axis.values.find(v => reading.isDate || typeof v !== 'number');
-    if (other !== undefined) {
-        throw new ChartRefusedError(`The format code "${code}" of ${name} writes ${reading.isDate ? 'dates' : 'numbers'}, and the axis holds ${describe(other)}.`);
-    }
-    // A grid line, a slice and a tooltip are named by the text: two values written alike could not be told apart.
-    const written = new Map<string, number>();
-    for (const value of axis.values.filter(v => typeof v === 'number')) {
-        const text = reading.format(value, 'invariant');
-        const before = written.get(text);
-        if (before !== undefined) {
-            throw new ChartRefusedError(`The format code "${code}" of ${name} writes ${describe(before)} and ${describe(value)} alike, as "${text}".`);
-        }
-        written.set(text, value);
+        throw new ChartRefusedError(`The format code "${code}" of ${axisName(title)} ${reading}.`);
     }
     return reading;
 }
 
-// A surface's code for its values read, or refused by name (ADR-0420), as C#'s `ChartCodes.CheckZ`.
+function checkWriting(title: string, values: readonly SurfaceValue[], code: string, reading: FormatCode, dates: boolean): void {
+    const name = axisName(title);
+    const other = values.find(v => reading.isDate !== dates || typeof v !== 'number');
+    if (other !== undefined) {
+        throw new ChartRefusedError(`The format code "${code}" of ${name} writes ${reading.isDate ? 'dates' : 'numbers'}, and the axis holds ${describe(other, dates)}.`);
+    }
+    // A grid line, a slice and a tooltip are named by the text: two values written alike could not be told apart.
+    const written = new Map<string, number>();
+    for (const value of values.filter(v => typeof v === 'number')) {
+        const text = writeCodePosition(reading, dates ? 'dates' : 'numbers', value);
+        const before = written.get(text);
+        if (before !== undefined) {
+            throw new ChartRefusedError(`The format code "${code}" of ${name} writes ${describe(before, dates)} and ${describe(value, dates)} alike, as "${text}".`);
+        }
+        written.set(text, value);
+    }
+}
+
+// A surface's code for its values read, or refused by name (ADR-0420).
 function zCoded(options: SurfaceScaleOptions & { readonly zFormat?: (value: ChartValue) => string }, zTitle: string): Pick<SurfaceParts, 'zFormatCode' | 'zCode'> {
-    const code = options.zFormatCode;
+    return { zFormatCode: options.zFormatCode, zCode: checkZCode(options.zFormatCode, zTitle, options.zFormat !== undefined) };
+}
+
+/** The code a surface's values are written by, read, or refused by name (ADR-0420), as C#'s `ChartCodes.CheckZ`. */
+export function checkZCode(code: string | undefined, zTitle: string, beside = false): FormatCode | undefined {
     if (code === undefined) {
-        return { zFormatCode: undefined, zCode: undefined };
+        return undefined;
     }
     const name = zTitle.length > 0 ? `the surface's '${zTitle}'` : 'the surface\'s values';
     const reading = readCode(code);
     if (typeof reading === 'string') {
         throw new ChartRefusedError(`The format code "${code}" of ${name} ${reading}.`);
     }
-    if (options.zFormat !== undefined) {
+    if (beside) {
         throw new ChartRefusedError(`The format code "${code}" of ${name} stands beside its ZFormat: it would write one value two ways.`);
     }
     if (reading.isDate) {
         throw new ChartRefusedError(`The format code "${code}" of ${name} writes dates, and its values are numbers.`);
     }
-    return { zFormatCode: code, zCode: reading };
+    return reading;
 }
 
 function numberAxis(along: SurfaceAxis): ChartAxisOptions {

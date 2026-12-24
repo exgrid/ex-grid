@@ -183,7 +183,7 @@ public static class ChartSource
     }
 
     // The keys a series read from a Chart Source may carry: its line, read from x and y (ADR-0344).
-    internal static readonly string[] SeriesKeys = ["id", "name", "kind", "data", "x", "y", "panel", "axis", "fromZero", "step"];
+    internal static readonly string[] SeriesKeys = ["id", "name", "kind", "data", "x", "y", "panel", "axis", "fromZero", "step", "format"];
 
     // The kinds a thinned line stands for.
     internal static readonly string[] Kinds = ["level", "rateOverInterval", "amountPerPeriod"];
