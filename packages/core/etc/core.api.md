@@ -1902,6 +1902,7 @@ export interface GridOverwriteNotice {
 // @public
 export interface GridPage<Row> {
     readonly orderToken?: string | undefined;
+    readonly rowHeights?: RowHeights | undefined;
     readonly rows: readonly Row[];
     readonly start: number;
     readonly totalCount: number;
@@ -2359,6 +2360,7 @@ export interface GridSourceState<Row> {
     readonly loading: boolean;
     readonly pinned?: readonly BeyondRow<Row>[];
     readonly restored?: GridRestored<Row>;
+    readonly rowHeights?: RowHeights;
     readonly rowSequenceVersion: number;
     readonly sorts: readonly SortSpec[];
     readonly totalCount: number | undefined;
@@ -2618,6 +2620,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     replaceAll(rows: readonly Row[], options?: GridChangeOptions): void;
     replaceRow(row: Row, replacement: Row): void;
     replaceRows(changes: readonly GridReplacedRow<Row>[]): void;
+    rowHeightsChanged(): void;
     get rowKey(): RowKeyOf<Row> | undefined;
     rows(range: RowRange, signal: AbortSignal): Promise<readonly Row[]>;
     setColumns(columns: readonly QueryColumn<Row>[]): void;
@@ -2658,6 +2661,7 @@ export interface InMemorySourceOptions<Row> {
     readonly history?: GridUndoStack;
     readonly onRestored?: (restored: GridRestored<Row>) => void;
     readonly restoreRow?: (now: Row, from: Row, to: Row) => Row | undefined;
+    readonly rowHeightOf?: (row: Row) => number | undefined;
     readonly rowKey?: RowKeyOf<Row>;
     readonly trackUnsaved?: boolean | {
         readonly rebase: RebaseRow<Row>;
@@ -2887,6 +2891,24 @@ export interface RowGroups<Row> {
     readonly setOpen: (row: Row, open: boolean) => void;
     readonly setToggled: (paths: Iterable<readonly unknown[]>) => void;
     readonly toggled: readonly (readonly unknown[])[];
+}
+
+// @public
+export interface RowHeightRun {
+    readonly count?: number;
+    readonly heightPx: number;
+    readonly row: number;
+}
+
+// @public
+export class RowHeights {
+    readonly end: number;
+    equals(other: RowHeights): boolean;
+    heightOf(row: number): number | undefined;
+    static readonly none: RowHeights;
+    static of(runs: Iterable<RowHeightRun>): RowHeights;
+    static ofRows(count: number, heightOf: (row: number) => number | undefined): RowHeights;
+    runs(): readonly RowHeightRun[];
 }
 
 // @public

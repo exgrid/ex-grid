@@ -7,6 +7,10 @@ million rows — `verification/2026-09-27-windows-2/results.md`,
 [ADR-0013](./0013-fixed-row-height.md) and adds a sixth entry to
 [ADR-0021](./0021-javascript-is-allowlisted-not-minimised.md).)*
 
+*(2026-12-24: a result some of whose rows have a height of their own may be four times 33,554,428 px tall, compressed as below at every
+scale; one of rows of one height keeps this ADR's guard
+([ADR-0870](./0870-a-row-may-have-a-height-of-its-own-named-by-the-source-for-the-whole-result.md) section 5).)*
+
 ## What was found
 
 ADR-0013 sets the scrollable height to rows × `RowHeight` and refuses a result whose height would

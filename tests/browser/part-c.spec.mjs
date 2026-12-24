@@ -495,7 +495,9 @@ test('FN-12e (Part C, case 3c): #### fills its cell with whole # in the face it 
         one.setStart(text, 0);
         one.setEnd(text, 1);
         const hash = one.getBoundingClientRect().width;
-        const lines = [...span.getClientRects()];
+        const all = document.createRange();
+        all.selectNodeContents(span);
+        const lines = [...all.getClientRects()];
         const style = getComputedStyle(el);
         const box = el.getBoundingClientRect();
         return {
@@ -504,7 +506,8 @@ test('FN-12e (Part C, case 3c): #### fills its cell with whole # in the face it 
             second: lines[1] ? { top: lines[1].top } : null,
             contentLeft: box.left + parseFloat(style.paddingLeft),
             contentRight: box.right - parseFloat(style.paddingRight),
-            bottom: box.bottom,
+            bottom: span.getBoundingClientRect().bottom,
+            box: { top: box.top, bottom: box.bottom },
             colour: style.color,
         };
     });
@@ -513,9 +516,10 @@ test('FN-12e (Part C, case 3c): #### fills its cell with whole # in the face it 
     expect(fill.first.right, JSON.stringify(fill)).toBeLessThanOrEqual(fill.contentRight + 0.5);
     expect(fill.first.left, JSON.stringify(fill)).toBeGreaterThanOrEqual(fill.contentLeft - 0.5);
     expect(fill.first.width + fill.hash, JSON.stringify(fill)).toBeGreaterThan(fill.contentRight - fill.contentLeft);
-    // The rest of the run lies on a line the cell hides.
+    // The rest of the run lies on lines the run itself hides, so that a taller row shows none of them (ADR-0870).
     expect(fill.second, JSON.stringify(fill)).not.toBeNull();
     expect(fill.second.top, JSON.stringify(fill)).toBeGreaterThanOrEqual(fill.bottom - 0.5);
+    expect(fill.bottom, JSON.stringify(fill)).toBeLessThanOrEqual(fill.box.bottom + 0.5);
     // The run keeps its section's colour, as Excel's does (case 3c).
     expect(fill.colour).toBe('rgb(255, 0, 0)');
     expect(count, JSON.stringify(fill)).toBeGreaterThan(6);

@@ -103,6 +103,26 @@ test('VZ-33, VZ-35 / ADR-0711: a scrolled desk\'s row and its book\'s stand unde
     await readsHeldRows(page);
 });
 
+test('VZ-59 / ADR-0870, ADR-0711: held rows of their own heights stand one under the other, and the rows go on under them @behaviour', async ({ page }) => {
+    await page.goto('/row-groups?tall');
+    for (const at of [2, 1]) {
+        await rows(page).locator('.ex-row-toggle').nth(at).click();
+        await answered(page);
+    }
+    // Past the desk's 52 px and both books' 36 with what is open between them, into the second book's trades.
+    await grid(page).locator('.ex-scroller').evaluate((scroller) => { scroller.scrollTop = 52 + 36 + (4 * 28) + 20; });
+    await expect.poll(() => held(page)).toEqual([['Credit', 0], ['Tokyo', 52]]);
+    await answered(page);
+    const { band, covered } = await grid(page).evaluate((root) => {
+        const bottom = Math.max(...[...root.querySelectorAll('.ex-group-row-held .ex-row')].map((row) => row.getBoundingClientRect().bottom));
+        // A scrolling row stands a pixel under the band, where a gap would show the page through.
+        const covered = [...root.querySelectorAll('.ex-viewport .ex-rows > .ex-row')].some((row) => { const box = row.getBoundingClientRect(); return box.top <= bottom + 1 && box.bottom > bottom + 1; });
+        return { band: Math.round(bottom - root.querySelector('.ex-header').getBoundingClientRect().bottom), covered };
+    });
+    expect(band).toBe(52 + 36);
+    expect(covered).toBe(true);
+});
+
 test('VZ-33, VZ-35 / ADR-0711: the rows held cross to the browser with what .NET sends, and a toggle there reaches .NET @blazor', async ({ page }) => {
     await readsHeldRows(page);
 });

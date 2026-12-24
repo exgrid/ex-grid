@@ -241,12 +241,12 @@
    core, never clipped. */
 .ex-cell, .ex-header-cell { flex: 0 0 auto; box-sizing: border-box; padding: 0 var(--ex-cell-padding-x, 8px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* A #### run (ADR-0016, 2026-10-02) is longer than its cell, and may break between any two #: the
-   cell is one line tall, so the line it shows is exactly the # that fit in the face and weight it is
-   painted in, and the rest fall to a line the cell hides. No # is cut and no ellipsis is drawn, and
-   nothing is measured. A shown number keeps the cell's nowrap, so it never wraps out of sight. The
-   break is line-break's: WebKit breaks no run of # for word-break: break-all, so in Safari the run
+   run is one line tall, however tall its row (ADR-0870), so the line it shows is exactly the # that fit
+   in the face and weight it is painted in, and the rest fall to lines it hides. No # is cut and no
+   ellipsis is drawn, and nothing is measured. A shown number keeps the cell's nowrap, so it never
+   wraps out of sight. The break is line-break's: WebKit breaks no run of # for word-break: break-all, so in Safari the run
    stayed on one line and ended in an ellipsis. */
-.ex-hashes { white-space: normal; line-break: anywhere; }
+.ex-hashes { display: block; max-height: 1lh; overflow: hidden; white-space: normal; line-break: anywhere; }
 /* A text that fills its cell from edge to edge (ADR-0830), as an accounting format's symbol at the start and amount at the
    end do: two parts, and between them the repeated characters that fit, or nothing where the character is a space. Its
    spaces are the format's own padding, so they are kept. */

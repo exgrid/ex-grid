@@ -1,5 +1,12 @@
 # Row height is fixed. No in-row expansion; pivot-like views are supported through Row Kind
 
+*(Rewritten in part on 2026-12-24 by
+[ADR-0870](./0870-a-row-may-have-a-height-of-its-own-named-by-the-source-for-the-whole-result.md): the door recorded below as "B.
+Declared variable" is open. A row may have a height of its own, named by the source for the whole result, and the bundled sources
+own the sums this ADR would have put on every Consumer. What stands: the height is declared and never measured, option C is still
+no door, CSS alone cannot change it, and a result that names no heights is placed by the one multiplication below. What fell is
+the prediction that a variable height costs a frame of scrolling: measured over a million rows, it costs none.)*
+
 Every row has the same height. The height arrives as a **C# parameter** (`RowHeight`), and
 settings such as a density option resolve into it. **It must not be possible to change the row
 height from CSS alone.**

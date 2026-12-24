@@ -34,6 +34,43 @@
                      Files="@(["Examples/Grid/Position.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Rows of their own height">
+        <p>
+            <code>RowHeight</code> is the height of every row that has none of its own. A source gives a row one: set
+            <code>RowHeightOf</code> on what <code>GridSource.From</code> returns (<code>rowHeightOf</code> among the
+            options in script), and answer a height in pixels, or null for the grid's. It is asked of every row of
+            the result, the group, subtotal and trailing rows among them, each time the result changes, so a row
+            keeps its height through a Sort and a Filter. Where a height comes from somewhere other than the row,
+            call <code>RowHeightsChanged()</code> when it does.
+        </p>
+        <p>
+            The grid still measures nothing. It adds the heights up and places the rows, the selection's outline,
+            the Cell Editor, the scroll bar, the Pinned Rows and the group rows held under the header by the sum, at a
+            million rows as at a hundred, and it paints only the rows on screen. A height is at least 1&nbsp;px. When the heights
+            above the rows you are reading change, the row at the top edge stays where it is.
+            <kbd>Page Down</kbd> goes on by the rows that fit, however many that is, and a row taller than the
+            Viewport is shown from its top and read by scrolling. The text of a taller row keeps the line it has in a row of
+            the usual height.
+        </p>
+        <p>
+            A server knows the heights of rows the grid has not asked for, so with <code>GridSource.Fetch</code> the
+            page carries them: <code>GridPage.RowHeights</code>, made with <code>RowHeights.Of</code> from runs of
+            rows at one height, by position in the whole result. They stand until the order or the total moves; the
+            page that says so names them again. A source of your own says them through <code>IRowHeightsSource</code>,
+            and in script in its state's <code>rowHeights</code>.
+        </p>
+        <p>
+            A result with heights of its own may be up to 134,217,712&nbsp;px tall, four times what a browser scrolls:
+            past that limit the scroll bar moves over more than its own distance, as it already does on a zoomed page, and
+            every row can still be reached. Taller is refused by name.
+        </p>
+        <DocsExample Title="Large positions in rows of their own height" Builtin="typeof(OwnRowHeights)" Mud="typeof(OwnRowHeightsMud)"
+                     Files="@(["Examples/Grid/Position.cs"])">
+            Give the large positions another height: the first row in view stays. Select across them, sort by
+            Quantity, or press <kbd>Page Down</kbd>: every row is where its height puts it.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Font size and family">
         <p>
             The Density's type size is 14&nbsp;px, 12&nbsp;px under <code>Excel</code>, in the stylesheet's family or a
