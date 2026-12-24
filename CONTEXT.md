@@ -126,6 +126,12 @@ the days nobody traded; its title says so. The default is calendar time
 ([ADR-0301](./docs/adr/0301-candles-stand-on-calendar-time-unless-the-consumer-packs-the-sessions.md)).
 _Avoid_: text axis (Excel's name, which says nothing about time), session axis
 
+**Clock**:
+How finely the positions of a Dates axis are said: by the day, the minute, the second or the millisecond, whichever is the
+coarsest that tells every position of the chart's series whole. The chart finds it, and nobody sets it
+([ADR-0816](./docs/adr/0816-a-dates-axis-holds-the-time-of-day-and-names-each-day-once-under-its-times.md)).
+_Avoid_: resolution, granularity, precision, frequency; time axis (there is one Dates axis, with times or without)
+
 **Merged candle**:
 Consecutive candles drawn as one of the market's own periods (a week, a month, a quarter, a year) —
 first open, highest high, lowest low, last close, summed volume — when the plot has too few pixels for

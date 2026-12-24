@@ -40,6 +40,13 @@
             refused at its path, as <code>series[0].format</code>. The "A limit in percent" button above loads one;
             the <a href="exchart/series#numbers-on-a-vertical-axis">series page</a> says how an axis is written.
         </p>
+        <p>
+            A column of dates may have times (ADR-0816): the axis then has a clock's steps with each day once under them, and the
+            spec says nothing about it. "A morning's fills" above is one. Where the spec writes a position, for an event, a line or a
+            filter, it writes <code>"2026-06-11"</code> or <code>"2026-06-11 09:30"</code>. A zone or an offset is refused, since
+            the data's own clock has none, and <code>"format": "hh:mm"</code> is refused over days alone. A column finer than a millisecond is placed at the
+            millisecond, which the Notes say.
+        </p>
     </DocsSection>
 
     <DocsSection Title="A line a desk from one long table">

@@ -49,6 +49,8 @@ export const chartWordIds = Object.freeze({
     categories: 'exchart.filters.categories',
     /** What a value on a date axis looks like: `yyyy-MM-dd`. */
     dateHint: 'exchart.filters.hint.date',
+    /** On a date axis whose positions have times (ADR-0816): `yyyy-MM-dd HH:mm`. */
+    momentHint: 'exchart.filters.hint.moment',
     /** On a category axis: `category`. */
     categoryHint: 'exchart.filters.hint.category',
     /** On a number axis: `number`. */
@@ -57,6 +59,8 @@ export const chartWordIds = Object.freeze({
     notOnAxis: 'exchart.filters.not-on-axis',
     /** What a date axis holds: `a date (yyyy-MM-dd)`. */
     aDate: 'exchart.filters.a-date',
+    /** What a date axis whose positions have times holds (ADR-0816): `a date and time (yyyy-MM-dd HH:mm)`. */
+    aMoment: 'exchart.filters.a-moment',
     /** What a category axis holds: `a category`. */
     aCategory: 'exchart.filters.a-category',
     /** What a number axis holds: `a number`. */
@@ -122,10 +126,12 @@ const english: Readonly<Record<string, string>> = {
     'exchart.filters.proportional': 'Proportional',
     'exchart.filters.categories': 'Categories',
     'exchart.filters.hint.date': 'yyyy-MM-dd',
+    'exchart.filters.hint.moment': 'yyyy-MM-dd HH:mm',
     'exchart.filters.hint.category': 'category',
     'exchart.filters.hint.number': 'number',
     'exchart.filters.not-on-axis': '“{0}” is not {1} on this axis.',
     'exchart.filters.a-date': 'a date (yyyy-MM-dd)',
+    'exchart.filters.a-moment': 'a date and time (yyyy-MM-dd HH:mm)',
     'exchart.filters.a-category': 'a category',
     'exchart.filters.a-number': 'a number',
     'exchart.filters.from-after-to': 'From is after To.',
@@ -172,10 +178,12 @@ const japanese: Readonly<Record<string, string>> = {
     'exchart.filters.proportional': '比例',
     'exchart.filters.categories': '項目',
     'exchart.filters.hint.date': 'yyyy-MM-dd',
+    'exchart.filters.hint.moment': 'yyyy-MM-dd HH:mm',
     'exchart.filters.hint.category': '項目',
     'exchart.filters.hint.number': '数値',
     'exchart.filters.not-on-axis': '「{0}」はこの軸の{1}ではありません。',
     'exchart.filters.a-date': '日付 (yyyy-MM-dd)',
+    'exchart.filters.a-moment': '日時 (yyyy-MM-dd HH:mm)',
     'exchart.filters.a-category': '項目',
     'exchart.filters.a-number': '数値',
     'exchart.filters.from-after-to': '開始が終了より後です。',

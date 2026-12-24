@@ -7,7 +7,7 @@ namespace ExChart.Engine;
 /// optionally its volume. A row missing any of the four is a gap at its position; a series whose rows
 /// all have no open is drawn as High-Low-Close bars.
 /// </summary>
-/// <param name="X">The period's position: on a Dates axis, its day number.</param>
+/// <param name="X">The period's position: on a Dates axis, its day number, with its time where it has one.</param>
 /// <param name="Open">The first price of the period, or null.</param>
 /// <param name="High">The highest price of the period, or null.</param>
 /// <param name="Low">The lowest price of the period, or null.</param>

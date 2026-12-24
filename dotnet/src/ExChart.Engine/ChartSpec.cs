@@ -332,12 +332,12 @@ public static class ChartSpec
               "additionalProperties": false,
               "required": ["values"],
               "properties": {
-                "values": { "enum": ["dates", "numbers", "labels"], "description": "What the positions across are." },
+                "values": { "enum": ["dates", "numbers", "labels"], "description": "What the positions across are; a date may have its time of day." },
                 "title": { "type": "string" },
                 "scale": { "enum": ["proportional", "categories", "logarithmic"], "description": "How positions are placed; by default labels are categories and the rest proportional." },
                 "packed": { "type": "boolean", "description": "A dates axis with a priceRange: one slot a session, the days nobody traded skipped." },
                 "down": { "type": "boolean", "description": "Runs the positions down the left side, each name whole beside its row, so that amounts and changes lie as horizontal bars: for long names, or for more than about ten. Takes amount, change and level series only." },
-                "format": { "type": "string", "description": "An Excel format code the positions are written by: a date code across dates, such as mmm yyyy, or a number code across numbers." }
+                "format": { "type": "string", "description": "An Excel format code the positions are written by: a date code across dates, such as mmm yyyy or hh:mm, or a number code across numbers." }
               }
             },
             "series": {
@@ -456,7 +456,7 @@ public static class ChartSpec
               }
             },
             "lineValue": {
-              "description": "Read from its column where a table holds it; a number only where none does, such as a limit the user said, which the chart then says was written. On positions a date as \"2026-07-01\", or a category's name.",
+              "description": "Read from its column where a table holds it; a number only where none does, such as a limit the user said, which the chart then says was written. On positions a date as \"2026-07-01\" or \"2026-07-01 09:30\", or a category's name.",
               "anyOf": [
                 { "type": ["number", "string"] },
                 {
@@ -494,7 +494,7 @@ public static class ChartSpec
                   "required": ["at", "name"],
                   "description": "Only for what no table holds, such as what the user said.",
                   "properties": {
-                    "at": { "type": ["number", "string"], "description": "A date as \"2026-07-01\", a category's name, or a number." },
+                    "at": { "type": ["number", "string"], "description": "A date as \"2026-07-01\" or \"2026-07-01 09:30\", a category's name, or a number." },
                     "name": { "type": "string", "description": "What happened, in a few words: Rate cut, Limit raised." },
                     "text": { "type": "string", "description": "The sentence behind it, read under the pointer." },
                     "series": { "type": "string", "description": "The id of the series whose point it is about." },
@@ -640,7 +640,9 @@ public static class ChartSpec
                 FormatCode = String(axisElement, "format", "axis"),
             };
             // A format code is refused at its own path (ADR-0810).
-            Defined("axis.format", () => ChartCodes.CheckAxis(axis));
+            Defined("axis.format", () => ChartCodes.CheckAxis(axis, Moments.ClockOf(placed.Select(p => p.Series))));
+            // One series of a chart of times may hold days alone, which a code of the time says nothing of.
+            var uncoded = axis with { FormatCode = null };
             // Each series is checked on its own first, so a refusal names the series it belongs to.
             var first = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var (own, path, _) in placed)
@@ -648,7 +650,7 @@ public static class ChartSpec
                 if (!first.TryAdd(own.Id, path))
                     throw Refuse($"{path}.id", $"{path}.id \"{own.Id}\" is {first[own.Id]}'s too: each series needs an identity of its own.");
                 Defined($"{path}.format", () => ChartCodes.CheckSeries(own));
-                Defined(path, () => new ChartDefinition(axis, [own]));
+                Defined(path, () => new ChartDefinition(uncoded, [own]));
             }
             var series = placed.Select(p => p.Series).ToList();
             IReadOnlyList<ReferenceLine> lines = root.TryGetProperty("referenceLines", out var linesElement) ? ReferenceLinesOf(linesElement, values, read, series) : [];
@@ -863,7 +865,7 @@ public static class ChartSpec
             return ChartValue.Of(at);
         }
 
-        // A place the spec writes: a category's name, a day, or a number; null where no point stands at the category. `or` is what
+        // A place the spec writes: a category's name, a day or a moment of one, or a number; null where no point stands at the category. `or` is what
         // else may be said there.
         private double? WrittenPosition(JsonElement e, string path, string name, AxisValues across, string or = "")
         {
@@ -872,9 +874,10 @@ public static class ChartSpec
                 case AxisValues.Labels:
                     return e.ValueKind == JsonValueKind.String ? Category(e.GetString()!, name) : throw Refuse(path, $"{path} is a category's name{or}.");
                 case AxisValues.Dates:
-                    return e.ValueKind == JsonValueKind.String && DateReading.TryExact(e.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime day)
-                        ? DateOnly.FromDateTime(day).DayNumber
-                        : throw Refuse(path, $"{path} is a date, such as \"2026-07-01\"{or}.");
+                    var text = e.ValueKind == JsonValueKind.String ? e.GetString()! : null;
+                    return Moments.Read(text) ?? throw Refuse(path, text is not null && Moments.NamesAZone(text)
+                        ? $"{path} \"{text}\" names a zone, and a chart's positions have none: write the time as the data's own clock says it, such as \"2026-07-01 09:30\"."
+                        : $"{path} is a date, such as \"2026-07-01\" or \"2026-07-01 09:30\"{or}.");
                 default:
                     return e.ValueKind == JsonValueKind.Number && e.TryGetDouble(out var n) && double.IsFinite(n) ? n : throw Refuse(path, $"{path} is a number{or}.");
             }
@@ -932,7 +935,8 @@ public static class ChartSpec
             var own = Column(where, "column", at, handle, table, required: true)!;
             return (own, where.TryGetProperty("equals", out var equals) ? equals.ValueKind switch
             {
-                JsonValueKind.String => equals.GetString()!,
+                // A moment is one however it is spelled, `2026-07-01T09:30:00` or `2026-07-01 09:30` (ADR-0816).
+                JsonValueKind.String => Moments.Read(equals.GetString()) is { } moment ? Moments.Text(moment, Moments.ClockOf(moment)) : equals.GetString()!,
                 JsonValueKind.True or JsonValueKind.False => Text(equals.GetBoolean()),
                 _ => throw NoText(),
             } : throw NoText());
@@ -940,11 +944,11 @@ public static class ChartSpec
                 Refuse($"{at}.equals", $"{at}.equals is text, or true or false: a number the column holds is written as text, such as \"1\", and a date as \"2026-07-01\".");
         }
 
-        // A value as a `where` names it: a date as its day, and any other as a `forecast` names it.
+        // A value as a `where` names it: a date as its day, with its time where it has one, and any other as a `forecast` names it.
         private static string WhereText(object? value) => value switch
         {
             DateOnly d => Write(d),
-            DateTime t when t.TimeOfDay == TimeSpan.Zero => Write(DateOnly.FromDateTime(t)),
+            DateTime t when Moments.PositionOf(t) is var moment => Moments.Text(moment, Moments.ClockOf(moment)),
             _ => ColumnText(value),
         };
 
@@ -1132,7 +1136,7 @@ public static class ChartSpec
                         continue;
                     object at = values switch
                     {
-                        AxisValues.Dates => DateOnly.FromDayNumber((int)positions[r]),
+                        AxisValues.Dates => Moments.Text(positions[r], Moments.ClockOf(positions[r])),
                         AxisValues.Labels => _labels[(int)positions[r]],
                         _ => positions[r],
                     };
@@ -1637,9 +1641,9 @@ public static class ChartSpec
                     if (value is DateOnly d) return d.DayNumber;
                     if (value is DateTime t)
                     {
-                        if (t.TimeOfDay != TimeSpan.Zero)
-                            throw Refuse(path, $"{path}: row {row + 1} of \"{handle}\" holds {Text(value)}, a time of day; a dates axis places days.");
-                        return DateOnly.FromDateTime(t).DayNumber;
+                        if (Moments.IsFiner(t))
+                            Remark($"Times of \"{handle}\" finer than a millisecond stand at their millisecond.");
+                        return Moments.PositionOf(t);
                     }
                     break;
                 case AxisValues.Numbers:

@@ -1,8 +1,8 @@
-// Chart Filters' range as text (ADR-0273): typed in the axis' own values — a date as yyyy-MM-dd, a
-// category by its label, a number invariantly or by a named position — and written back the same way.
+// Chart Filters' range as text (ADR-0273): typed in the axis' own values — a date as yyyy-MM-dd, with its
+// time where the chart's positions have one (ADR-0816), a category by its label, a number invariantly or by a named position — and written back the same way.
 // A value that does not read as one is said, never guessed (spine rule 1).
 import type { ChartAxis } from '../model';
-import { dateOf, dayNumber, isoDate, wholeDay } from '../day-numbers';
+import { atMoment, momentText, readMoment } from '../day-numbers';
 import { roundTrip } from '../invariant-text';
 import { unreachable } from '../must';
 import { labelName } from '../values';
@@ -24,27 +24,25 @@ function upper(text: string): string {
 // with one point, and an exponent; no group separator.
 const floatText = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
 
-const dateText = /^(\d{4})-(\d{2})-(\d{2})$/;
+// The last moment of a day each Clock writes, so that the end shown again reads as the end it was.
+const lastOfDay: Readonly<Record<ChartAxis['clock'], number>> = { day: 0, minute: 86_340_000, second: 86_399_000, millisecond: 86_399_999 };
 
-/** Reads `text` as a position of `axis`; empty or blank text is the axis' own end. */
-export function readEnd(axis: ChartAxis, text: string | null): TypedEnd {
+/**
+ * Reads `text` as a position of `axis`; empty or blank text is the axis' own end. Where the positions have times, a day alone is its start as
+ * the range's `from` and the whole of it as its `to` (ADR-0816); where `dateless`, each is a time without a date.
+ */
+export function readEnd(axis: ChartAxis, text: string | null, end: 'from' | 'to', dateless: boolean): TypedEnd {
     if (text === null || text.trim() === '') {
         return { read: true, position: null };
     }
     const t = text.trim();
     switch (axis.values) {
         case 'dates': {
-            const m = dateText.exec(t);
-            if (m === null) {
+            const moment = readMoment(dateless ? `0001-01-01 ${t}` : t);
+            if (moment === undefined || (moment.timed && axis.clock === 'day')) {
                 return unread;
             }
-            const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
-            if (year < 1 || month < 1 || month > 12 || day < 1) {
-                return unread;
-            }
-            const position = dayNumber(year, month, day);
-            // A day past its month's end is no date, as DateOnly.TryParseExact refuses 2026-02-30.
-            return dateOf(position).day === day ? { read: true, position } : unread;
+            return { read: true, position: moment.timed || end === 'from' ? moment.position : atMoment(moment.position, lastOfDay[axis.clock]) };
         }
         case 'labels': {
             const names = axis.labels.map((_, at) => labelName(axis, at));
@@ -70,10 +68,10 @@ export function readEnd(axis: ChartAxis, text: string | null): TypedEnd {
     }
 }
 
-/** A position written as Chart Filters shows it: a date as yyyy-MM-dd, a category's label, a number round-trip. */
+/** A position written as Chart Filters shows it: a date as yyyy-MM-dd, with its time where the positions have one, a category's label, a number round-trip. */
 export function writeEnd(axis: ChartAxis, position: number): string {
     if (axis.values === 'dates') {
-        return isoDate(dateOf(wholeDay(position)));
+        return momentText(position, axis.clock);
     }
     if (axis.values === 'labels' && position >= 0 && position < axis.labels.length) {
         return labelName(axis, Math.trunc(position));

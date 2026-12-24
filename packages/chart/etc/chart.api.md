@@ -14,6 +14,7 @@ import type { GridSource } from '@ex-grid/core';
 import type { RowKey } from '@ex-grid/core';
 import type { RowKeyOf } from '@ex-grid/core';
 import type { SelectionRange } from '@ex-grid/core';
+import { TemporalPlainDateLike } from '@ex-grid/data';
 
 // @public
 export function answerChartSpec(text: string, tables: (handle: string) => ChartData | undefined, metrics?: ChartMetrics): ChartSpecAnswer;
@@ -24,6 +25,9 @@ export interface AppearanceKeys {
     readonly lineStyle?: string;
     readonly marker?: string;
 }
+
+// @public
+export type AxisClock = 'day' | 'minute' | 'second' | 'millisecond';
 
 // @public
 export type AxisScale = 'proportional' | 'categories' | 'logarithmic';
@@ -74,6 +78,7 @@ export type ChangeWords = Readonly<Record<ChangeKeyEntry['role'], string>>;
 
 // @public
 export interface ChartAxis {
+    readonly clock: AxisClock;
     readonly daysPerYear: number;
     readonly down: boolean;
     readonly effectiveScale: AxisScale;
@@ -83,6 +88,7 @@ export interface ChartAxis {
     readonly labels: readonly string[];
     readonly named: readonly NamedPosition[];
     readonly packed: boolean;
+    readonly saysInFull: boolean;
     readonly scale?: AxisScale;
     readonly title: string;
     readonly values: AxisValues;
@@ -523,10 +529,12 @@ export const chartWordIds: Readonly<{
     proportional: "exchart.filters.proportional";
     categories: "exchart.filters.categories";
     dateHint: "exchart.filters.hint.date";
+    momentHint: "exchart.filters.hint.moment";
     categoryHint: "exchart.filters.hint.category";
     numberHint: "exchart.filters.hint.number";
     notOnAxis: "exchart.filters.not-on-axis";
     aDate: "exchart.filters.a-date";
+    aMoment: "exchart.filters.a-moment";
     aCategory: "exchart.filters.a-category";
     aNumber: "exchart.filters.a-number";
     fromAfterTo: "exchart.filters.from-after-to";
@@ -579,6 +587,9 @@ export function createSurface(element: HTMLElement, options: SurfaceOptions): Su
 
 // @public
 export type DateLabel = 'auto' | 'year' | 'yearMonth' | 'date' | 'monthYear' | 'tenor';
+
+// @public
+export function datePosition(date: string | TemporalPlainDateLike): number;
 
 // @public
 export const defaultSurfaceView: SurfaceView;
@@ -1583,7 +1594,7 @@ export function thinChartData(data: ChartData, query: ChartSourceQuery, version?
 export type TickPlacement =
 /** The default for the axis: calendar boundaries for dates, round numbers for numbers, every category. */
 'auto'
-/** At calendar boundaries — years, quarters, months or days, the finest that fits. */
+/** At calendar boundaries, the finest that fits: years, quarters, months or days, and a clock's hours, minutes and seconds where the positions have times (ADR-0816). */
 | 'calendar'
 /** At every position some series has a point at. */
 | 'everyPoint'

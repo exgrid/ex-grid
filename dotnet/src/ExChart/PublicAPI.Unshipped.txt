@@ -1,1 +1,2 @@
 #nullable enable
+static ExChart.ChartRange.Times(System.DateTime? from, System.DateTime? to) -> ExChart.ChartRange!

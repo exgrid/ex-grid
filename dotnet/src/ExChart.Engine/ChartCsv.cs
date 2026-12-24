@@ -80,10 +80,9 @@ public static partial class ChartCsv
 
     /// <summary>
     /// A row per position, a column per series — an Interpolated series' column says so, a series with
-    /// extrapolated points, or forecast ones (ADR-0812), has a column of its own for them, and a Change has two: its changes, and where its
-    /// walk stands after each position; a chart with Event Marks in the
-    /// range has one of what happened, last (ADR-0815). An empty cell cannot tell a missing value from a position the series has no point
-    /// at; the long form can.
+    /// extrapolated points, or forecast ones (ADR-0812), has a column of its own for them, and a Change has two: its changes, and where
+    /// its walk stands after each position; a chart with Event Marks in the range has one of what happened, last (ADR-0815). An empty
+    /// cell cannot tell a missing value from a position the series has no point at; the long form can.
     /// </summary>
     /// <param name="definition">The chart.</param>
     /// <param name="metrics">Its size, which decides the points a sampled series shows.</param>
@@ -143,7 +142,12 @@ public static partial class ChartCsv
             columns.AddRange(Extra(s, points));
         }
         if (events.Count > 0)
-            columns.Add(("Events", events.GroupBy(m => m.At).ToDictionary(g => g.Key, g => string.Join("; ", g.Select(EventMarks.Write)))));
+        {
+            // One with a time on a chart of days has its day's row, and says its time (ADR-0816).
+            var axis = definition.Axis;
+            columns.Add(("Events", events.GroupBy(m => axis.StandsAt(m.At))
+                .ToDictionary(g => g.Key, g => string.Join("; ", g.Select(m => m.At == g.Key ? EventMarks.Write(m) : $"{X(axis, m.At)} {EventMarks.Write(m)}")))));
+        }
         var rows = columns.SelectMany(c => c.Values.Keys).Distinct().Order()
             .Select(x => (IReadOnlyList<string>)[X(definition.Axis, x), .. columns.Select(c => c.Values.GetValueOrDefault(x, ""))]).ToList();
         return new ChartTable([Title(definition.Axis), .. columns.Select(c => c.Header)], rows);
@@ -175,7 +179,7 @@ public static partial class ChartCsv
     {
         var (_, visible, from, to, _, _, _, _) = ChartScene.Frame(d, metrics, view);
         return visible.Count == 0 ? []
-            : d.EventMarks.Where(m => m.At >= from && m.At <= to && (m.Series is null || visible.Any(s => s.Id == m.Series))).OrderBy(m => m.At).ToList();
+            : d.EventMarks.Where(m => d.Axis.StandsAt(m.At) >= from && d.Axis.StandsAt(m.At) <= to && (m.Series is null || visible.Any(s => s.Id == m.Series))).OrderBy(m => m.At).ToList();
     }
 
     // A scatter's table, a row per point, with a lower and an upper column for each quantity that has
@@ -292,7 +296,8 @@ public static partial class ChartCsv
 
     private static string X(ChartAxis axis, double x) => axis.Values switch
     {
-        AxisValues.Dates => DateOnly.FromDayNumber((int)x).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        // With its time where it has one (ADR-0816).
+        AxisValues.Dates => Moments.Text(x, Moments.Finer(axis.Clock, Moments.ClockOf(x))),
         AxisValues.Labels => axis.LabelName((int)x),
         _ => x.ToString("R", CultureInfo.InvariantCulture),
     };

@@ -1,7 +1,7 @@
 import { FormatCode } from '@ex-grid/core';
 import { roundTrip } from './invariant-text';
 import type { AxisValues, ChartAxis, ChartSeries, ChartValue, SeriesKind } from './model';
-import { dateOf, isoDate, wholeDay } from './day-numbers';
+import { clockOf, finerClock, momentOf, momentText } from './day-numbers';
 import { elementAt, unreachable } from './must';
 
 /** A chart that cannot be drawn as it was asked for, said by name (spine rule 1). */
@@ -61,19 +61,19 @@ export function axisWrites(axis: ChartAxis): boolean {
     return axis.format !== undefined || axis.formatCode !== undefined;
 }
 
-const ticksPerDay = 864_000_000_000;
+const ticksPerDay = 864_000_000_000n;
 
 /**
  * A position through a code: a Dates axis' day number as the date and time it is, as .NET ticks; a Numbers axis'
- * as the number. A fraction of a day's ticks is rounded half away from zero, as C# rounds them.
+ * as the number. A fraction of a day is its time to the millisecond, so that `hh:mm` writes 09:30 and never the
+ * 09:29 a double falls short to (ADR-0816).
  */
 export function writeCodePosition(code: FormatCode, values: AxisValues, position: number): string {
     if (values !== 'dates') {
         return code.format(position, 'invariant');
     }
-    const day = Math.floor(position);
-    const ticks = BigInt(day) * BigInt(ticksPerDay) + BigInt(Math.round((position - day) * ticksPerDay));
-    return code.format(ticks, 'invariant');
+    const { day, ms } = momentOf(position);
+    return code.format(BigInt(day) * ticksPerDay + BigInt(ms) * 10_000n, 'invariant');
 }
 
 /** A Row Key, a node's name or a surface's value written as C# writes an object into a sentence. */
@@ -105,17 +105,23 @@ export function labelName(axis: ChartAxis, index: number): string {
     return axis.groups.length === 0 ? label : [...elementAt(axis.groups, index), label].join(' / ');
 }
 
-/** A position written as the axis writes it (ADR-0250). */
+/** A position as a tick is written: through the axis' code where it has one, whatever the code leaves out (ADR-0420). */
+export function writeTickPosition(axis: ChartAxis, position: number): string {
+    return axis.format === undefined && axis.formatCode !== undefined ? writeCodePosition(codeOf(axis.formatCode), axis.values, position)
+        : writePosition(axis, position);
+}
+
+/** A position said alone, written as the axis writes it (ADR-0250), or in full where its code writes two of the chart's alike (ADR-0816). */
 export function writePosition(axis: ChartAxis, position: number): string {
     if (axis.format !== undefined) {
         return axis.format(position);
     }
-    if (axis.formatCode !== undefined) {
+    if (axis.formatCode !== undefined && !axis.saysInFull) {
         return writeCodePosition(codeOf(axis.formatCode), axis.values, position);
     }
     switch (axis.values) {
         case 'dates':
-            return isoDate(dateOf(wholeDay(position)));
+            return momentText(position, axis.clock);
         case 'labels':
             return position >= 0 && position < axis.labels.length && position === Math.floor(position)
                 ? labelName(axis, position)
@@ -127,6 +133,37 @@ export function writePosition(axis: ChartAxis, position: number): string {
         default:
             return unreachable(axis.values);
     }
+}
+
+// 9999-12-31, the last day a date is written of.
+const lastDay = 3_652_058;
+
+/**
+ * A position the data need not hold, an Event Mark's or a Reference Line's: as the axis writes it, but a date in full where the axis writes
+ * the day beside it, or the minute beside a time, the same, as `mmm yyyy` and `d mmm` do. A time the chart's days do not have is said (ADR-0816).
+ */
+export function writePlace(axis: ChartAxis, at: number): string {
+    if (axis.values !== 'dates') {
+        return writePosition(axis, at);
+    }
+    const clock = finerClock(axis.clock, clockOf(at));
+    const inFull = momentText(at, clock);
+    if (!axisWrites(axis)) {
+        return inFull;
+    }
+    const written = writePosition(axis, at);
+    const beside = [1, ...(clock === 'day' ? [] : [clock === 'minute' ? 1 / 1440 : clock === 'second' ? 1 / 86_400 : 1 / 86_400_000])];
+    return beside.flatMap(step => [at - step, at + step]).some(x => x >= 0 && x < lastDay + 1 && writePosition(axis, x) === written) ? inFull : written;
+}
+
+/** Where a position the data need not hold stands: on an axis of whole days a time stands at its day, where that day's point is (ADR-0816). */
+export function standsAt(axis: ChartAxis, at: number): number {
+    return axis.values === 'dates' && axis.clock === 'day' ? momentOf(at).day : at;
+}
+
+/** Whether a position is within the dates that can be written, 0001-01-01 to 9999-12-31. */
+export function isDatePosition(position: number): boolean {
+    return position >= 0 && position < lastDay + 1;
 }
 
 /** The length in years of the interval between two positions, which an Amount per period is divided by. */

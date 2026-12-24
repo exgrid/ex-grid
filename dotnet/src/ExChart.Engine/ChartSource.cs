@@ -147,15 +147,15 @@ public static class ChartSource
         }
     }
 
-    // A position as a Chart Spec reads one (ChartSpec): a date's day number, or a number.
+    // A position as a Chart Spec reads one (ChartSpec): a date's day number with its time, or a number.
     private static double PositionOf(object? value, AxisValues values, string data, int row)
     {
         switch (values)
         {
             case AxisValues.Dates when value is DateOnly d:
                 return d.DayNumber;
-            case AxisValues.Dates when value is DateTime t && t.TimeOfDay == TimeSpan.Zero:
-                return DateOnly.FromDateTime(t).DayNumber;
+            case AxisValues.Dates when value is DateTime t:
+                return Moments.PositionOf(t);
             case AxisValues.Numbers when NumberOf(value, data, row) is { } n:
                 return n;
         }

@@ -2,7 +2,8 @@
 // horizontal axis under the last, and the Notes. The port of the C# engine's `ChartScene.Build`, held to it
 // by the shared cases under tests/cases/chart/ (ADR-0370).
 import { appearanceOf } from './appearance';
-import { groupsOf, levelsOf, placeGroups, shareRoom, type PlacedGroup } from './axis-groups';
+import { groupsOf, levelsOf, placeDays, placeGroups, shareRoom, type PlacedGroup } from './axis-groups';
+import { momentText } from './day-numbers';
 import { barsOf, isBars, narrowestGap, placesOf, stackedAt, stacksOf, type BarRole, type DrawnBar } from './bars';
 import type { ChartDefinition } from './definition';
 import { packedSessions } from './definition';
@@ -17,7 +18,7 @@ import type {
     AppearanceKeys, AxisScale, AxisSide, CandlePeriod, ChartAxis, ChartSeries, EventMark, PixelSummary, ReferenceLine, SeriesInterval, SeriesKind, SeriesLook,
 } from './model';
 import { defined, elementAt, unreachable } from './must';
-import { greatest, least, roundToDigits } from './numbers';
+import { greatest, least, lowerBound, roundToDigits } from './numbers';
 import {
     DrawnColumns, labelHeight, labelNotes, labelledPoints, placeLabels, type LabelCount, type LabelledPoint, type LabelRoom, type LabelToPlace, type PlacedLabel, type SeriesLabels,
 } from './point-labels';
@@ -29,8 +30,8 @@ import {
 import { drawSeries, seriesDrawing, type Bounds, type DrawnMarker, type DrawnPoint, type DrawnWhisker, type SeriesDrawing } from './series-drawing';
 import { thin, thinnedThrough } from './thinning';
 import { digitsOfStep, digitsOfTick, sharedCode, writeTick, writeWithin } from './tick-writing';
-import { cut, decades, fitLabels, horizontalTicks, logSteps, nameTicks, nice, tenor, type AxisStyle, type AxisTicks } from './ticks';
-import { axisWrites, toNumber, writePosition, writeValue } from './values';
+import { cut, decades, fitLabels, horizontalTicks, logSteps, nameTicks, nice, tenor, type AxisStyle, type AxisTicks, type Sessions } from './ticks';
+import { axisWrites, standsAt, toNumber, writePosition, writeValue } from './values';
 import { walkBars, walkNotes, walkOf } from './walks';
 
 /** Where a panel's legend sits (ADR-0271). */
@@ -457,7 +458,7 @@ export interface Frame {
 
 interface LaidOut {
     readonly scene: ChartScene;
-    /** The width the last values' labels ask for at the plot's right (ADR-0813). */
+    /** The width the last values' labels (ADR-0813), and the last tick's (ADR-0816), ask for at the plot's right. */
     readonly end: number;
 }
 
@@ -493,7 +494,7 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
         const axis = side(p);
         return axis === null ? [] : axis.ticks.map(t => m.textWidth(t[2]));
     })]) + m.padding;
-    // The last values written at the plot's right take their room the same way (ADR-0813).
+    // The last values written at the plot's right take their room the same way (ADR-0813), and the last tick's label (ADR-0816).
     const room = { left: Math.max(usual.left, widest(p => p.left)), right: Math.max(usual.right, widest(p => p.right)), end };
     return room.left > usual.left || room.right > usual.right || room.end > usual.end ? layOut(definition, m, options, room).scene : scene;
 }
@@ -586,10 +587,10 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     }
 
     // On packed sessions a date tick (a month's start) stands at the first session on or after it (ADR-0301).
-    const sessions = categories && axis.values === 'dates' ? [...slots.keys()].toSorted(byNumber) : undefined;
+    const sessions = sessionsOf(axis, slots, from);
     const sessionAt: Map1 = sessions === undefined ? x => x : x => {
-        const i = lowerBound(sessions, x);
-        return i < sessions.length ? elementAt(sessions, i) : NaN;
+        const i = lowerBound(sessions.shown, x);
+        return i < sessions.shown.length ? elementAt(sessions.shown, i) : NaN;
     };
     const tickMap: Map1 = x => map(sessionAt(x));
     const named = axis.values === 'labels';
@@ -597,11 +598,12 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     const levels = levelsOf(groups);
     const xTicks = lain !== undefined ? besideTicks(axis, style, from, to, points, slots, forward, m.textWidth, lh, lain.names)
         : named ? nameTicks([...slots.keys()].map(i => [i, elementAt(axis.labels, i)] as const), asked, map, m.textWidth, lh, { width: m.width, depth: m.height / 3 })
-        : horizontalTicks(axis, style, from, to, points, tickMap, m.textWidth, lh);
-    const xGroups = placeGroups(groups, plotLeft, plotWidth / Math.max(1, slots.size), m.textWidth, lain === undefined
+        : horizontalTicks(axis, style, from, to, points, tickMap, sessions, m.textWidth, lh);
+    const xGroups = xTicks.ofDays ? placeDays(from, to, map, sessions?.shown, { start: plotLeft, length: plotWidth }, m.textWidth, xTicks.depth + lh / 2, groupGap)
+        : placeGroups(groups, plotLeft, plotWidth / Math.max(1, slots.size), m.textWidth, lain === undefined
         ? (level, length) => ({ away: xTicks.depth + lh / 2 + (levels - 1 - level) * groupLevel * lh, widest: Math.max(0, length - groupGap) })
         : (level, length) => ({ away: elementAt(lain.groups, level).away, widest: length < lh ? undefined : elementAt(lain.groups, level).widest }));
-    const ticksBand = xTicks.depth + lh / 2 + levels * groupLevel * lh;
+    const ticksBand = xTicks.depth + lh / 2 + (xTicks.ofDays ? 1 : levels) * groupLevel * lh;
 
     const rows = rowsWithin(lain === undefined ? plotWidth : lain.width);
     const band = (i: number): number => bandOf(elementAt(rows, i).length);
@@ -615,7 +617,8 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         if (mark.series !== undefined && !visibleIds.has(mark.series)) {
             return [];
         }
-        const x = mark.at >= from && mark.at <= to ? tickMap(mark.at) : NaN;
+        const at = standsAt(axis, mark.at);
+        const x = at >= from && at <= to ? tickMap(at) : NaN;
         if (!Number.isFinite(x)) {
             beyond.push(event);
             return [];
@@ -654,7 +657,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     }
     const rowWidth = rowWidthOf(visible, map, from, to, plotWidth);
     if (axis.packed) {
-        notes.push('Dates are packed: the days nobody traded are left out, so the spacing is sessions, not calendar time.');
+        notes.push(`Dates are packed: the ${axis.clock === 'day' ? 'days' : 'hours and days'} nobody traded are left out, so the spacing is sessions, not calendar time.`);
     }
     const allNames = xTicks.ticks.length + xGroups.length;
     const unwritten = allNames - xTicks.labelled - xGroups.filter(group => group.label !== null).length;
@@ -674,7 +677,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     const onPositions = visible.length === 0 ? [] : definition.referenceLines.filter(l => l.axis === 'positions').flatMap((line): PositionLine[] => {
         const says = sayPosition(line, definition.axis);
         stated.push(line);
-        const reach = positionReach(line, from, to, map, categories ? [...slots.keys()].toSorted(byNumber) : undefined, plotWidth);
+        const reach = positionReach(line, axis, from, to, map, categories ? [...slots.keys()].toSorted(byNumber) : undefined, plotWidth);
         if (reach === undefined) {
             outside.push(says);
             return [];
@@ -683,7 +686,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     });
     const panelOf = (s: ChartSeries): number => specs.findIndex(spec => spec.volumeOf === null && spec.name === s.panel);
     const { stems, afloat } = askedStems(events.marks, definition,
-        (s, at) => heightAt(s, axis, s.kind === 'priceRange' ? mergedOf(s).candles : [], sessionAt(at)));
+        (s, at) => heightAt(s, axis, s.kind === 'priceRange' ? mergedOf(s).candles : [], sessionAt(standsAt(axis, at))));
     let eventStrip: EventStrip | null = null;
     const labelled = new Set<ReferenceLine>();
     const atRight = rightRoom(visible, beside);
@@ -909,7 +912,18 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         xAngle: xTicks.angle, xGroups,
         xInset: inset,
     });
-    return { scene, end };
+    return { scene, end: Math.max(end, lain !== undefined || named ? 0 : lastTicksRoom(scene.xTicks, scene.xAngle, { start: plotLeft, length: plotWidth }, atRight, m)) };
+}
+
+// The room at the plot's right that keeps the last tick's label in the chart (ADR-0816): what stands there now, and as much more as a plot
+// narrower by it draws the label back. A label at an angle ends at its tick.
+function lastTicksRoom(ticks: readonly HorizontalTick[], angle: number, plot: { readonly start: number; readonly length: number }, now: number, m: ChartMetricsResolved): number {
+    const last = ticks.flatMap(([, x, label]) => (label === null ? [] : [{ x, half: m.textWidth(label) / 2 }])).at(-1);
+    if (last === undefined || angle !== 0) {
+        return 0;
+    }
+    const over = last.x + last.half - m.width;
+    return over <= 0 ? 0 : now + over * plot.length / (last.x - plot.start);
 }
 
 /**
@@ -936,21 +950,6 @@ function byNumber(a: number, b: number): number {
         return 0;
     }
     return Number.isNaN(a) ? (Number.isNaN(b) ? 0 : -1) : 1;
-}
-
-// The first index whose value is at or after `x`, in a list in order.
-function lowerBound(list: readonly number[], x: number): number {
-    let lo = 0;
-    let hi = list.length;
-    while (lo < hi) {
-        const mid = (lo + hi) >>> 1;
-        if (elementAt(list, mid) < x) {
-            lo = mid + 1;
-        } else {
-            hi = mid;
-        }
-    }
-    return lo;
 }
 
 // A series a logarithmic axis across cannot place: a position at or below zero.
@@ -1370,14 +1369,28 @@ function layDown(framed: Frame, slots: ReadonlyMap<number, number>, points: Read
     return { left, top, width, height: Math.max(1, m.height - pad - lh * 1.5 - bands.below - top), gap, names, groups: beside };
 }
 
+// The dates an axis spaces evenly, in order; `undefined` for any other axis.
+function sessionsOf(axis: ChartAxis, slots: ReadonlyMap<number, number>, from: number): Sessions | undefined {
+    if (axis.values !== 'dates' || axis.effectiveScale !== 'categories') {
+        return undefined;
+    }
+    const earlier = axis.named.flatMap(([x]) => (x < from ? [x] : []));
+    return { shown: [...slots.keys()].toSorted(byNumber), before: earlier.length === 0 ? undefined : earlier.reduce((a, b) => Math.max(a, b)) };
+}
+
 // The ticks of a down axis (ADR-0753): a line of text each, one below the other. Every category is named, and any other
 // axis is ticked as it is across, with a line's height for its labels' width.
 function besideTicks(axis: ChartAxis, style: AxisStyle, from: number, to: number, points: ReadonlySet<number>, slots: ReadonlyMap<number, number>, map: Map1,
     textWidth: (text: string) => number, lineHeight: number, widest: number): AxisTicks {
     const line = (): number => lineHeight;
     const ticks = axis.values === 'labels' ? fitLabels([...slots.keys()].map(i => [i, elementAt(axis.labels, i)] as const), 0, map, line, lineHeight, 0)
-        : horizontalTicks(axis, { ...style, angle: 0 }, from, to, points, map, line, lineHeight);
-    return Object.freeze({ ...ticks, ticks: Object.freeze(ticks.ticks.map(t => (t.label === null ? t : Object.freeze({ ...t, label: cut(t.label, widest, textWidth) })))) });
+        : horizontalTicks(axis, { ...style, angle: 0 }, from, to, points, map, sessionsOf(axis, slots, from), line, lineHeight);
+    // No line under them says a time's day here, so each says its own (ADR-0816).
+    const said = (position: number, label: string): string => (ticks.ofDays ? momentText(position, axis.clock) : label);
+    return Object.freeze({
+        ...ticks, ofDays: false,
+        ticks: Object.freeze(ticks.ticks.map(t => (t.label === null ? t : Object.freeze({ ...t, label: cut(said(t.position, t.label), widest, textWidth) })))),
+    });
 }
 
 // Whether every tick of an axis is labelled; an axis there is none of lacks none.
@@ -1582,9 +1595,10 @@ interface PositionLine {
 
 // Where a line stands along the positions' axis, or `undefined` where the range shows none of it: a position is a category's slot, the whole
 // of it for a band, on an axis of categories.
-function positionReach(line: ReferenceLine, first: number, last: number, map: Map1, categories: readonly number[] | undefined, plotWidth: number):
+function positionReach(line: ReferenceLine, axis: ChartAxis, first: number, last: number, map: Map1, categories: readonly number[] | undefined, plotWidth: number):
     Pick<PositionLine, 'band' | 'xs'> | undefined {
-    const { from, to } = endsOf(line);
+    const ends = endsOf(line);
+    const [from, to] = [ends.from, ends.to].map(at => (at === undefined ? undefined : standsAt(axis, at)));
     if (categories !== undefined) {
         const own = categories.filter(x => (from === undefined || x >= from) && (to === undefined || x <= to));
         const [a, b] = [own[0], own[own.length - 1]];
@@ -2167,9 +2181,9 @@ function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: re
 }
 
 function titleOf(axis: ChartAxis, periods: readonly (readonly [period: CandlePeriod, fixed: boolean])[]): string {
-    let title = axis.title.length > 0 ? axis.title : axis.packed ? 'Trading days' : periods.some(p => p[0] !== 'row') ? 'Date' : '';
+    let title = axis.title.length > 0 ? axis.title : axis.packed ? (axis.clock === 'day' ? 'Trading days' : 'Trading hours') : periods.some(p => p[0] !== 'row') ? 'Date' : '';
     if (axis.packed) {
-        title += ' (closed days packed)';
+        title += axis.clock === 'day' ? ' (closed days packed)' : ' (closed hours packed)';
     }
     const distinct = [...new Map(periods.filter(p => p[0] !== 'row').map(p => [`${p[0]}|${String(p[1])}`, p] as const)).values()];
     const only = distinct[0];

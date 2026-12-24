@@ -40,8 +40,14 @@ export type AxisSide = 'left' | 'right';
  */
 export type AxisScale = 'proportional' | 'categories' | 'logarithmic';
 
-/** What the horizontal positions are: dates as day numbers, numbers, or labels by their index. */
+/** What the horizontal positions are: dates as day numbers, the time of a day its fraction (ADR-0816), numbers, or labels by their index. */
 export type AxisValues = 'dates' | 'numbers' | 'labels';
+
+/**
+ * How finely the positions of a Dates axis are said (ADR-0816): the coarsest that tells no position of the chart's series short. A position is
+ * its day's number, and the time of that day is its fraction.
+ */
+export type AxisClock = 'day' | 'minute' | 'second' | 'millisecond';
 
 /** The calendar period candles merge into past the plot's pixels (ADR-0302): each the market's own. */
 export type CandlePeriod = 'row' | 'week' | 'month' | 'quarter' | 'year';
@@ -54,7 +60,7 @@ export type NamedPosition = readonly [position: number, label: string];
 
 /** A point of a series: its position across and its value, or `null` where it is missing — a gap, never a zero. */
 export interface ChartPoint {
-    /** The position: a day number, a number, or a category's index. */
+    /** The position: a day number with the time of that day as its fraction, as `datePosition` gives it, a number, or a category's index. */
     readonly x: number;
     /** The value, or `null` where it is missing. */
     readonly y: ChartValue | null;
@@ -140,7 +146,7 @@ export interface ChartEdge {
 
 /** One row of a Price Range (ADR-0300): a period's open, high, low and close, and optionally its volume. */
 export interface PriceBar {
-    /** The period's position: on a Dates axis, its day number. */
+    /** The period's position: on a Dates axis, its day number, with its time where it has one. */
     readonly x: number;
     /** The first price of the period, or `null`. */
     readonly open: ChartValue | null;
@@ -269,6 +275,10 @@ export interface ChartAxis {
     readonly formatCode?: string;
     /** The scale, defaults applied. */
     readonly effectiveScale: AxisScale;
+    /** How finely a Dates axis' positions are said, found from those of the chart's series (ADR-0816); `day` on any other axis. */
+    readonly clock: AxisClock;
+    /** Whether a position said alone is written in full, since `formatCode` writes two of the chart's positions alike (ADR-0816). */
+    readonly saysInFull: boolean;
 }
 
 /** The axis a Reference Line stands on (ADR-0814): a value axis of its panel, or the axis of the positions. */
@@ -304,7 +314,7 @@ export interface ReferenceLine {
 
 /** Something that happened at a position of the chart, named in a strip above its plots (ADR-0815). */
 export interface EventMark {
-    /** The position it stands at, in the axis' terms: a day number, a number, or a label's index. */
+    /** The position it stands at, in the axis' terms: a day number with its time, a number, or a label's index. */
     readonly at: number;
     /** What happened, in a word or a few: "Rate cut", "Limit raised"; required. */
     readonly name: string;

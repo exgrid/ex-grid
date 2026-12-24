@@ -485,13 +485,13 @@
       "saying": "\"steps\" has no column \"pnl\"; its columns are x, y."
     },
     {
-      "name": "ADR-0344: a date with a time of day is no position on a dates axis",
+      "name": "ADR-0344: a number is no position on a dates axis",
       "sourceThin": {
-        "table": "times",
+        "table": "words",
         "query": {
-          "data": "times",
-          "x": "at",
-          "y": "v",
+          "data": "words",
+          "x": "x",
+          "y": "y",
           "values": "dates",
           "from": null,
           "to": null,
@@ -500,7 +500,38 @@
         "version": 0
       },
       "throws": "chartSpecRefused",
-      "saying": "Row 2 of \"times\" holds \"01/02/2026 12:30:00\" across, and the axis needs a date."
+      "saying": "Row 1 of \"words\" holds \"1\" across, and the axis needs a date."
+    },
+    {
+      "name": "ADR-0816: a time of day is a position on a dates axis, and a range of times holds the rows between them",
+      "sourceThin": {
+        "table": "times",
+        "query": {
+          "data": "times",
+          "x": "at",
+          "y": "v",
+          "values": "dates",
+          "from": 739617.5,
+          "to": null,
+          "pixels": 3
+        },
+        "version": 0
+      },
+      "expect": [
+        {
+          "at": "rows",
+          "is": [
+            {
+              "x": 739617.5208333334,
+              "y": 2
+            }
+          ]
+        },
+        {
+          "at": "thinned",
+          "empty": true
+        }
+      ]
     },
     {
       "name": "ADR-0344: a value that is no number is refused, naming its row",

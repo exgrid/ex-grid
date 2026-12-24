@@ -21,6 +21,10 @@ them. Trading screens (TradingView, Bloomberg) pack them.
   ([ADR-0272](0272-a-chart-holds-no-view-state-it-raises-what-the-user-changed.md)); the Showcase
   carries a toggle.
 
+*Amended 2026-12-24 by [ADR-0816](./0816-a-dates-axis-holds-the-time-of-day-and-names-each-day-once-under-its-times.md):* a tick names the session that stands at it, where it used to name the calendar's own day,
+so Monday's candle was labelled Saturday; a step of days or hours in which nobody traded has no tick; and a chart whose rows have
+times says `closed hours packed`, since its nights are left out too.
+
 ## Rejected
 
 - **Packed by default**: dates would mean calendar time on one chart and sessions on the next.

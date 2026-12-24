@@ -1,3 +1,5 @@
+using ExChart.Engine;
+
 namespace ExChart;
 
 /// <summary>
@@ -13,6 +15,10 @@ public sealed record ChartRange(double? From, double? To, double? YFrom = null, 
 {
     /// <summary>A range of dates.</summary>
     public static ChartRange Dates(DateOnly? from, DateOnly? to) => new(from?.DayNumber, to?.DayNumber);
+
+    /// <summary>A range of dates and times (ADR-0816), on the clock the chart's positions are on.</summary>
+    public static ChartRange Times(DateTime? from, DateTime? to) =>
+        new(from is { } start ? ChartAxis.PositionOf(start) : null, to is { } end ? ChartAxis.PositionOf(end) : null);
 }
 
 /// <summary>A series the user hid or showed from the legend (ADR-0271, ADR-0272).</summary>

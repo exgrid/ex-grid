@@ -1,20 +1,21 @@
 // What a chart is of, in the data's own terms (ADR-0251). A definition that cannot be drawn honestly is
 // refused when it is made, with the sentence that says why (spine rule 1).
 import { amountRefusal, checkStacks, isBars } from './bars';
+import { clockOf, dateOf, dayOfWeek, finerClock, momentOf } from './day-numbers';
 import { edgeRefusal } from './edges';
 import { eventRefusal } from './event-marks';
 import { forecastRefusal } from './forecast';
 import { roundTrip } from './invariant-text';
 import type {
-    AppearanceKeys, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartValue, EventMark, PointLabels, ReferenceLine, SeriesInterval,
+    AppearanceKeys, AxisClock, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartValue, EventMark, PointLabels, ReferenceLine, SeriesInterval,
 } from './model';
 import { elementAt, unreachable } from './must';
 import { pointLabelsRefusal } from './point-labels';
 import { pointScaleRefusal } from './point-scales';
 import { disagreement, hasOpen, wholeBar } from './price-ranges';
 import { meanOfSeries, medianOfSeries, referenceRefusal } from './reference-lines';
-import { codeResolution } from './ticks';
-import { ChartRefusedError, readCode, toNumber, writeCodePosition, writePosition, writeValue } from './values';
+import { partsWritten, writesDate } from './ticks';
+import { ChartRefusedError, isDatePosition, readCode, toNumber, writeCodePosition, writePosition, writeValue } from './values';
 import { changeRefusal } from './walks';
 
 const kinds = new Set(['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change']);
@@ -33,7 +34,61 @@ export function chartAxis(options: ChartAxisOptions): ChartAxis {
         ...(options.format === undefined ? {} : { format: options.format }),
         ...(options.formatCode === undefined ? {} : { formatCode: options.formatCode }),
         effectiveScale,
+        clock: 'day', saysInFull: false,
     });
+}
+
+/** The Clock of the series' positions (ADR-0816), or `undefined` where they have none, as a chart checked before its rows are read. */
+export function clockOfSeries(series: readonly Pick<ChartSeries, 'points' | 'sampler'>[]): AxisClock | undefined {
+    let clock: AxisClock | undefined;
+    const take = (x: number): void => {
+        if (isDatePosition(x)) {
+            const own = Number.isInteger(x) ? 'day' : clockOf(x);
+            clock = clock === undefined ? own : finerClock(clock, own);
+        }
+    };
+    for (const { points, sampler } of series) {
+        points.forEach(p => { take(p.x); });
+        if (sampler !== undefined) {
+            take(sampler.from);
+            take(sampler.to);
+        }
+    }
+    return clock;
+}
+
+// A Dates axis with the Clock of the chart's positions, and whether its code tells them apart (ADR-0816).
+function timed(axis: ChartAxis, series: readonly ChartSeries[]): ChartAxis {
+    if (axis.values !== 'dates') {
+        return axis;
+    }
+    const { formatCode } = axis;
+    // oxlint-disable-next-line ex-grid/no-stand-in-default -- ADR-0816: a chart with no position is one of days, which has nothing to say yet
+    const clock = clockOfSeries(series) ?? 'day';
+    const saysInFull = formatCode !== undefined && !tellsApart(formatCode, new Set(series.flatMap(s => s.points.flatMap(p => (isDatePosition(p.x) ? [p.x] : [])))));
+    return Object.freeze({ ...axis, clock, saysInFull });
+}
+
+// Whether a code writes no two of the positions alike, found from which parts of a moment it writes, so that a long series is not written out.
+function tellsApart(code: string, positions: ReadonlySet<number>): boolean {
+    const reading = readCode(code);
+    if (typeof reading === 'string') {
+        return true;
+    }
+    const parts = partsWritten(x => writeCodePosition(reading, 'dates', x));
+    const written = new Set<number>();
+    for (const x of positions) {
+        const { day, ms } = momentOf(x);
+        const date = dateOf(day);
+        let key = parts.has('year') ? date.year : 0;
+        key = key * 12 + (parts.has('month') ? date.month - 1 : 0);
+        key = key * 31 + (parts.has('day') ? date.day - 1 : parts.has('weekday') ? dayOfWeek(day) : 0);
+        key = key * 24 + (parts.has('hour') ? Math.floor(ms / 3_600_000) : 0);
+        key = key * 60 + (parts.has('minute') ? Math.floor(ms / 60_000) % 60 : 0);
+        key = key * 60 + (parts.has('second') ? Math.floor(ms / 1000) % 60 : 0);
+        written.add(key * 1000 + (parts.has('millisecond') ? ms % 1000 : 0));
+    }
+    return written.size === positions.size;
 }
 
 // A value as the C# engine's `ChartValue.Of` takes it: finite, or a whole number held exactly. What it is
@@ -223,8 +278,9 @@ export class ChartDefinition {
     /** A chart of the given series on the given axis; refused when it cannot be drawn as asked. */
     constructor(options: ChartDefinitionOptions) {
         const { notes = [], referenceLines = [], eventMarks = [] } = options;
-        this.#axis = chartAxis(options.axis);
+        const axis = chartAxis(options.axis);
         this.#series = Object.freeze(options.series.map(chartSeries));
+        this.#axis = timed(axis, this.#series);
         this.#notes = Object.freeze([...notes]);
         validate(this.#axis, this.#series);
         validatePacked(this.#axis, this.#series);
@@ -305,8 +361,11 @@ function edgeWithoutInterval(s: ChartSeries): ChartPoint | undefined {
     return edge.y === null ? undefined : edge;
 }
 
-/** Refuses an axis' code it cannot write with, naming it (ADR-0420), as C#'s `ChartCodes.CheckAxis`. */
-export function checkAxisCode(axis: Pick<ChartAxisOptions, 'values' | 'format' | 'formatCode'>): void {
+/**
+ * Refuses an axis' code it cannot write with, naming it (ADR-0420), as C#'s `ChartCodes.CheckAxis`. `clock` is that of the positions, or
+ * `undefined` where they are not known yet: a code of the time alone is taken where they have times, their days standing under them (ADR-0816).
+ */
+export function checkAxisCode(axis: Pick<ChartAxisOptions, 'values' | 'format' | 'formatCode'>, clock: AxisClock | undefined): void {
     const code = axis.formatCode;
     if (code === undefined) {
         return;
@@ -324,8 +383,11 @@ export function checkAxisCode(axis: Pick<ChartAxisOptions, 'values' | 'format' |
     if (axis.values === 'dates' && !reading.isDate) {
         throw new ChartRefusedError(`The axis' format code "${code}" writes numbers, and the axis places dates.`);
     }
-    if (axis.values === 'dates' && codeResolution(x => writeCodePosition(reading, axis.values, x)) === undefined) {
-        throw new ChartRefusedError(`The axis' format code "${code}" writes no day, month or year, and the axis places dates.`);
+    if (axis.values === 'dates') {
+        const parts = partsWritten(x => writeCodePosition(reading, axis.values, x));
+        if (parts.size === 0 || (clock === 'day' && !writesDate(parts))) {
+            throw new ChartRefusedError(`The axis' format code "${code}" writes no day, month or year, and the axis places dates.`);
+        }
     }
     if (axis.values === 'numbers' && reading.isDate) {
         throw new ChartRefusedError(`The axis' format code "${code}" writes dates, and the axis places numbers.`);
@@ -395,7 +457,7 @@ function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
     if (logarithmic && axis.values !== 'numbers') {
         throw new ChartRefusedError('Only a number axis can be logarithmic.');
     }
-    checkAxisCode(axis);
+    checkAxisCode(axis, clockOfSeries(series));
     checkGroups(axis);
     for (const s of series) {
         if (ids.has(s.id)) {

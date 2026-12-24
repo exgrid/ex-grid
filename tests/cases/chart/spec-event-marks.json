@@ -360,7 +360,7 @@
         "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
         "eventMarks": [{"at": "October 5", "name": "Audit"}]
       },
-      "refused": {"path": "eventMarks[0].at", "message": "eventMarks[0].at is a date, such as \"2026-07-01\"."}
+      "refused": {"path": "eventMarks[0].at", "message": "eventMarks[0].at is a date, such as \"2026-07-01\" or \"2026-07-01 09:30\"."}
     },
     {
       "name": "ADR-0815: a number is no date",
@@ -370,7 +370,7 @@
         "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
         "eventMarks": [{"at": 20261005, "name": "Audit"}]
       },
-      "refused": {"path": "eventMarks[0].at", "message": "eventMarks[0].at is a date, such as \"2026-07-01\"."}
+      "refused": {"path": "eventMarks[0].at", "message": "eventMarks[0].at is a date, such as \"2026-07-01\" or \"2026-07-01 09:30\"."}
     },
     {
       "name": "ADR-0815: a number is no category",
@@ -402,7 +402,7 @@
       },
       "refused": {
         "path": "eventMarks[0].at",
-        "message": "eventMarks[0].at is a date, such as \"2026-07-01\"; the events of a table are read with data, x and label."
+        "message": "eventMarks[0].at is a date, such as \"2026-07-01\" or \"2026-07-01 09:30\"; the events of a table are read with data, x and label."
       }
     },
     {

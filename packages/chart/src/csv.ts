@@ -2,7 +2,7 @@
 // before Thinning (ADR-0254), each value with the digits it was handed in with. Invariant, unformatted, a
 // byte-order mark first so Excel reads it as UTF-8; a missing value is an empty field, never a zero. The
 // port of the C# engine's `ChartCsv`, held to it by the shared cases under tests/cases/chart/.
-import { dateOf, isoDate, wholeDay } from './day-numbers';
+import { clockOf, finerClock, momentText, wholeDay } from './day-numbers';
 import type { ChartDefinition } from './definition';
 import { writeEvent } from './event-marks';
 import { forecastAt } from './forecast';
@@ -13,7 +13,7 @@ import { defined, elementAt, unreachable } from './must';
 import { hasOpen } from './price-ranges';
 import { frameOf, quotesOf } from './scene';
 import { sample, segmentAt } from './series-drawing';
-import { invariantText, labelName, writeObject } from './values';
+import { invariantText, labelName, standsAt, writeObject } from './values';
 import { partOf, walkOf } from './walks';
 
 /** A table of what the chart shows: a header and rows of invariant text. */
@@ -95,10 +95,9 @@ export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics,
 
 /**
  * A row per position, a column per series, after a byte-order mark — an Interpolated series' column says
- * so, a series with extrapolated points, or forecast ones (ADR-0812), has a column of its own for them, and a Change has two: its changes, and
- * where its walk stands after each position; a chart with Event Marks
- * in the range has one of what happened, last (ADR-0815). An empty cell cannot tell a missing value from a position the series has no
- * point at; the long form can.
+ * so, a series with extrapolated points, or forecast ones (ADR-0812), has a column of its own for them, and a Change has two: its
+ * changes, and where its walk stands after each position; a chart with Event Marks in the range has one of what happened, last
+ * (ADR-0815). An empty cell cannot tell a missing value from a position the series has no point at; the long form can.
  */
 export function chartCsvWide(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView = {}, options: ChartCsvOptions = {}): string {
     const row = rowOf(options);
@@ -148,8 +147,11 @@ export function chartTable(definition: ChartDefinition, metrics: ChartMetrics, v
     if (events.length > 0) {
         const happened = new Map<number, string>();
         for (const mark of events) {
-            const before = happened.get(mark.at);
-            happened.set(mark.at, before === undefined ? writeEvent(mark) : `${before}; ${writeEvent(mark)}`);
+            // One with a time on a chart of days has its day's row, and says its time (ADR-0816).
+            const at = standsAt(axis, mark.at);
+            const says = at === mark.at ? writeEvent(mark) : `${position(axis, mark.at)} ${writeEvent(mark)}`;
+            const before = happened.get(at);
+            happened.set(at, before === undefined ? says : `${before}; ${says}`);
         }
         columns.push(['Events', happened]);
     }
@@ -173,7 +175,7 @@ type Shown = readonly [series: ChartSeries, points: readonly ChartPoint[]];
 function shownEvents(d: ChartDefinition, metrics: ChartMetrics, view: ChartView): readonly EventMark[] {
     const { visible, from, to } = frameOf(d, metrics, view);
     return visible.length === 0 ? []
-        : d.eventMarks.filter(m => m.at >= from && m.at <= to && (m.series === undefined || visible.some(s => s.id === m.series))).toSorted((a, b) => a.at - b.at);
+        : d.eventMarks.filter(m => standsAt(d.axis, m.at) >= from && standsAt(d.axis, m.at) <= to && (m.series === undefined || visible.some(s => s.id === m.series))).toSorted((a, b) => a.at - b.at);
 }
 
 function frozenTable(header: readonly string[], rows: readonly (readonly string[])[]): ChartTable {
@@ -342,11 +344,11 @@ function nameOf(p: ChartPoint): string {
     return p.name === undefined ? '' : p.name;
 }
 
-// A position as the files write it: a date as yyyy-MM-dd, a category by its label, a number with every digit.
+// A position as the files write it: a date as yyyy-MM-dd, with its time where it has one (ADR-0816), a category by its label, a number with every digit.
 function position(axis: ChartAxis, x: number): string {
     switch (axis.values) {
         case 'dates':
-            return isoDate(dateOf(wholeDay(x)));
+            return momentText(x, finerClock(axis.clock, clockOf(x)));
         case 'labels': {
             const i = wholeDay(x);
             if (axis.labels[i] === undefined) {

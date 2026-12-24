@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { GridSource, type GridColumn, type GridContextMenuContext, type GridHeaderGroup, type SelectionRange } from '@ex-grid/core';
 import { Temporal } from 'temporal-polyfill';
+import { datePosition } from '../src/date-position';
 import { dayNumber } from '../src/day-numbers';
 import { ChartRefusedError } from '../src/values';
 import {
@@ -140,6 +141,23 @@ describe('the selection bridge (ADR-0251, ADR-0258)', () => {
         expect(definition.series[0]?.name).toBe('Exposure · EPE');
         expect(definition.series[0]?.points[0]?.y).toBe(10);
         expect(definition.series[0]?.points[0]?.x).toBe(dayNumberOf(d0));
+    });
+
+    it('ADR-0816: a column of times is an axis of times', async () => {
+        interface Tick {
+            readonly at: Temporal.PlainDateTime;
+            readonly price: number;
+        }
+        const window: Tick[] = ['09:30', '12:00', '16:00'].map((time, i) => ({ at: Temporal.PlainDateTime.from(`2026-06-11T${time}`), price: 100 + i }));
+        const ticks: readonly GridColumn<Tick>[] = [
+            { name: 'at', type: 'date', dateType: 'dateTime', value: t => t.at, header: 'Time' },
+            { name: 'price', type: 'number', value: t => t.price, header: 'Price' },
+        ];
+        const declarations: GridChartDeclarations<Tick> = { rowKey: t => t.at.toString(), rowOf: k => window.find(t => t.at.toString() === k), kindOf: () => 'level' };
+        const state: BridgeGridState<Tick> = { columns: ticks, groups: [], rowSequenceVersion: 1, window, windowStart: 0, versionNow: () => 1 };
+        const definition = drawGridChart(ticks, [], chartOf(await readSelection(state, [r(0, 0, 3, 2)], 1, declarations, undefined, undefined)), declarations);
+        expect(definition.axis.clock).toBe('minute');
+        expect(definition.series[0]?.points.map(p => p.x)).toEqual(['09:30', '12:00', '16:00'].map(time => datePosition(`2026-06-11 ${time}`)));
     });
 
     it('ADR-0251, spine rule 6: a selection taken under another Row Sequence Version is refused', async () => {

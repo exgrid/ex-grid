@@ -57,6 +57,37 @@ internal static class AxisGroups
         return widths.Select(width => Math.Min(width, cap)).ToList();
     }
 
+    // The days under their times (ADR-0816): each day between `from` and `to` on a line as long as the part of it that is shown, from `map` or, where
+    // dates are spaced evenly, over its `sessions`. A day's name that does not fit under its line is left out, since a cut one names no day.
+    public static EquatableList<PlacedGroup> PlaceDays(double from, double to, Func<double, double> map, double[]? sessions, double start, double length,
+        Func<string, double> textWidth, double away, double gap)
+    {
+        var days = new List<(double Day, double Start, double End)>();
+        if (sessions is null)
+        {
+            var last = Moments.Of(to);
+            // A range that ends at midnight ends with the day before it.
+            for (var day = Moments.Of(from).Day; day < last.Day || (day == last.Day && (last.Ms > 0 || days.Count == 0)); day++)
+                days.Add((day, Math.Max(start, map(day)), Math.Min(start + length, map(day + 1))));
+        }
+        else
+        {
+            var slot = length / Math.Max(1, sessions.Length);
+            for (var i = 0; i < sessions.Length; i++)
+            {
+                var day = Moments.Of(sessions[i]).Day;
+                var at = start + i * slot;
+                if (days.Count > 0 && days[^1].Day == day) days[^1] = days[^1] with { End = at + slot };
+                else days.Add((day, at, at + slot));
+            }
+        }
+        return days.Select(d =>
+        {
+            var name = Moments.DayText(d.Day);
+            return new PlacedGroup(0, name, textWidth(name) + gap <= d.End - d.Start ? name : null, d.Start, d.End, away);
+        }).ToEquatableList();
+    }
+
     // The groups where they stand on an axis whose first position starts at `start` and whose every position is `slot`
     // long; `room` says how far a group's line stands from the plot and how wide its name may be, or null for no room.
     public static EquatableList<PlacedGroup> Place(List<AxisGroup> groups, double start, double slot, Func<string, double> textWidth,

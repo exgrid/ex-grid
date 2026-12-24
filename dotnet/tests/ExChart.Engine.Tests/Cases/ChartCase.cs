@@ -234,9 +234,14 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                     Number(args.GetProperty("lineHeight")), Number(args.GetProperty("gap")));
             case "horizontal":
                 Allow(args, "horizontal", "axis", "style", "from", "to", "points", "map", "textWidth", "lineHeight");
-                return TickLayout.Horizontal(Axis(args.GetProperty("axis")), Style(args.GetProperty("style")), Position(args.GetProperty("from")),
-                    Position(args.GetProperty("to")), args.GetProperty("points").EnumerateArray().Select(Position).ToList(), Linear(args.GetProperty("map")),
-                    TextWidth(args.GetProperty("textWidth")), Number(args.GetProperty("lineHeight")));
+            {
+                var xs = args.GetProperty("points").EnumerateArray().Select(Position).ToList();
+                // The axis of a chart whose one series stands at the points, so that its Clock is theirs (ADR-0816).
+                var own = new ChartDefinition(Axis(args.GetProperty("axis")),
+                    [ChartSeries.Of("p", "p", SeriesKind.Observation, xs.Select(x => new ChartPoint(x, ChartValue.Of(0m))))]).Axis;
+                return TickLayout.Horizontal(own, Style(args.GetProperty("style")), Position(args.GetProperty("from")),
+                    Position(args.GetProperty("to")), xs, Linear(args.GetProperty("map")), TextWidth(args.GetProperty("textWidth")), Number(args.GetProperty("lineHeight")));
+            }
             case "candles":
             {
                 Allow(args, "candles", "series", "from", "to", "period");
@@ -873,9 +878,11 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     // A value: a number, null for a missing one, or a number JSON cannot hold, which ChartValue refuses.
     private static ChartValue? Value(JsonElement e) => e.ValueKind == JsonValueKind.Null ? null : ChartValue.Of(Number(e));
 
-    // A position: a number, or a date as its day number.
+    // A position: a number, or a date as its day number, with its time where it has one (ADR-0816).
     private static double Position(JsonElement e) =>
-        e.ValueKind == JsonValueKind.Object ? DateOnly.ParseExact(Only(e, "date").GetString()!, "yyyy-MM-dd", CultureInfo.InvariantCulture).DayNumber : Number(e);
+        e.ValueKind == JsonValueKind.Object ? ChartAxis.PositionOf(DateTime.ParseExact(Only(e, "date").GetString()!, DateFormats, CultureInfo.InvariantCulture)) : Number(e);
+
+    private static readonly string[] DateFormats = ["yyyy-MM-dd", "yyyy-MM-dd HH:mm", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm:ss.fff"];
 
     private static JsonElement Only(JsonElement e, string key)
     {
@@ -1365,7 +1372,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             case "date":
                 return DateOnly.ParseExact(form.Value.GetString()!, "yyyy-MM-dd", CultureInfo.InvariantCulture);
             case "dateTime":
-                return DateTime.ParseExact(form.Value.GetString()!, "yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture);
+                return DateTime.ParseExact(form.Value.GetString()!, "yyyy-MM-ddTHH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture);
             case "double":
                 return Number(form.Value);
             default:
@@ -1399,11 +1406,11 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         ["thinned"] = answer.Thinned,
     };
 
-    // A value kept as a number: a date as its day number, a whole number, a decimal or a double as a double.
+    // A value kept as a number: a date as its day number with its time, a whole number, a decimal or a double as a double.
     private static double Placed(object? value) => value switch
     {
         DateOnly d => d.DayNumber,
-        DateTime t => DateOnly.FromDateTime(t).DayNumber,
+        DateTime t => ChartAxis.PositionOf(t),
         double or long or decimal => Convert.ToDouble(value, CultureInfo.InvariantCulture),
         _ => throw new InvalidOperationException($"A Chart Source kept {value}, which is no position or height."),
     };

@@ -1207,7 +1207,7 @@ public static partial class BoardSpec
               "additionalProperties": false,
               "required": ["values"],
               "properties": {
-                "values": { "enum": ["dates", "numbers", "labels"], "description": "What the positions across are." },
+                "values": { "enum": ["dates", "numbers", "labels"], "description": "What the positions across are; a date may have its time of day." },
                 "title": { "type": "string" },
                 "scale": {
                   "enum": ["proportional", "categories", "logarithmic"],
@@ -1223,7 +1223,7 @@ public static partial class BoardSpec
                 },
                 "format": {
                   "type": "string",
-                  "description": "An Excel format code the positions are written by: a date code across dates, such as mmm yyyy, or a number code across numbers."
+                  "description": "An Excel format code the positions are written by: a date code across dates, such as mmm yyyy or hh:mm, or a number code across numbers."
                 }
               }
             },
@@ -1365,7 +1365,7 @@ public static partial class BoardSpec
               }
             },
             "lineValue": {
-              "description": "Read from its column where a table holds it; a number only where none does, such as a limit the user said, which the chart then says was written. On positions a date as \"2026-07-01\", or a category's name.",
+              "description": "Read from its column where a table holds it; a number only where none does, such as a limit the user said, which the chart then says was written. On positions a date as \"2026-07-01\" or \"2026-07-01 09:30\", or a category's name.",
               "anyOf": [
                 { "type": ["number", "string"] },
                 {
@@ -1406,7 +1406,7 @@ public static partial class BoardSpec
                   "required": ["at", "name"],
                   "description": "Only for what no table holds, such as what the user said.",
                   "properties": {
-                    "at": { "type": ["number", "string"], "description": "A date as \"2026-07-01\", a category's name, or a number." },
+                    "at": { "type": ["number", "string"], "description": "A date as \"2026-07-01\" or \"2026-07-01 09:30\", a category's name, or a number." },
                     "name": { "type": "string", "description": "What happened, in a few words: Rate cut, Limit raised." },
                     "text": { "type": "string", "description": "The sentence behind it, read under the pointer." },
                     "series": { "type": "string", "description": "The id of the series whose point it is about." },

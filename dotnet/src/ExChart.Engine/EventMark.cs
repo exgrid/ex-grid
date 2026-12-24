@@ -1,7 +1,7 @@
 namespace ExChart.Engine;
 
 /// <summary>Something that happened at a position of the chart, named in a strip above its plots (ADR-0815).</summary>
-/// <param name="At">The position it stands at, in the axis' terms: a day number, a number, or a label's index.</param>
+/// <param name="At">The position it stands at, in the axis' terms: a day number with its time, a number, or a label's index.</param>
 /// <param name="Name">What happened, in a word or a few: "Rate cut", "Limit raised"; required.</param>
 public sealed record EventMark(double At, string Name)
 {

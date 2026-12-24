@@ -32,6 +32,7 @@ public static class LatticeTables
         "outlook" => Outlook.Table,
         "targets" => Targets,
         "news" => News,
+        "fills" => Fills,
         _ => null,
     };
 
@@ -58,6 +59,17 @@ public static class LatticeTables
             "The central bank held at 3.25% against a cut most expected.", null, "The ten-year auction drew bids for 0.9 times its size.", "By 25 basis points, to 3.00%.",
             "From $4M to $5M of VaR, agreed by the risk committee.", "By 25 basis points, to 2.75%.",
         }));
+
+    /// <summary>A seventh table: a morning's fills on 11 June 2026, a row a fill, each with its time and the profit once it was in.</summary>
+    public static readonly IChartData Fills = MakeFills();
+
+    private static IChartData MakeFills()
+    {
+        var open = new DateTime(2026, 6, 11, 9, 0, 0);
+        return global::ExChart.Engine.ChartData.Of(
+            ("time", Enumerable.Range(0, 70).Select(i => (object?)open.AddSeconds(150 * i + 37 * (i % 4))).ToArray()),
+            ("profit", Enumerable.Range(0, 70).Select(i => (object?)Math.Round(900m * i + (decimal)(21_000 * Math.Sin(i / 9.0) + 5_000 * Math.Sin(i * 1.7)) - (i >= 44 ? 26_000 : 0))).ToArray()));
+    }
 
     private static IChartData MakeNodes()
     {
@@ -210,6 +222,22 @@ public static class LatticeTables
               "where": { "column": "kind", "equals": "Rates" } },
             { "at": "2026-07-31", "name": "Desk moved to London", "series": "pnl",
               "text": "Three days without quotes, while the desk moved." }
+          ]
+        }
+        """;
+
+    /// <summary>A morning, fill by fill: the column has times, so the axis does, and the spec asks for nothing. The event stands at its minute.</summary>
+    public const string MorningSpec = """
+        {
+          "version": 1,
+          "title": "P&L this morning",
+          "axis": { "values": "dates", "title": "Time" },
+          "series": [
+            { "id": "profit", "name": "P&L", "kind": "level", "data": "fills", "x": "time", "y": "profit",
+              "format": "$#,##0,\"K\"" }
+          ],
+          "eventMarks": [
+            { "at": "2026-06-11 10:50", "name": "Rate cut", "tone": "negative", "text": "By 25 basis points, a day earlier than expected." }
           ]
         }
         """;
