@@ -20,7 +20,7 @@ internal static class UnboundNameWalk
         switch (node)
         {
             case NameNode name:
-                if (name.Binding is null && Lexer.FirstWide(name.Name) < 0) found.Add(name.Name);
+                if (name.Binding is null) found.Add(name.Name);
                 break;
             case LetNode let:
                 foreach (var binding in let.Bindings) Walk(binding.Value, found);

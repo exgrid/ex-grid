@@ -51,7 +51,8 @@ ExSheet's Formulas are typed (ADR-0047, "Observed in Excel").
 - **Names.**
   - A name is compared without regard to case.
   - It starts with a letter or `_`, and goes on with letters, digits and `_`. A letter is any
-    script's, as `名前` and `é` were.
+    script's, as `名前` and `é` were. *(2026-12-24, [ADR-0831](./0831-a-formula-names-a-sheet-in-any-script-without-quotes-and-an-undefined-name-in-any-script-is-name-error.md):
+    outside a `LET` such a name was refused on entry; it is `#NAME?` now, as in Excel.)*
   - It is at most 249 characters, and a `LET` holds at most 126 pairs.
 - **A name that reads as something else is refused**, as Excel's keyboard refuses it: one that reads
   as an A1 Reference (`A1`, `XFD1048576`, `R2`, `C3`), and `TRUE` and `FALSE`.

@@ -6,7 +6,7 @@ import { elementAt } from '../../must';
 import { Value } from '../../value';
 import { compareValues, type Evaluator } from '../evaluator';
 import type { FunctionCall } from '../function-definition';
-import { matchReference, readReference, readStructuredReference } from '../lexer';
+import { matchReference, readReference, readStructuredReference, sheetPart } from '../lexer';
 import { Operand } from '../operand';
 import { firstMatch } from '../portable-regex';
 import { Area, Reference } from '../reference';
@@ -638,7 +638,7 @@ const partPattern = String.raw`[Rr]${axis}?(?:[Cc]${axis}?)?|[Cc]${axis}?`;
  * first `:` is matched, as `inside`, so that it can be refused.
  */
 const rowColumnText = new RegExp(
-    String.raw`^(?:(?<sheet>'(?:[^']|'')+'|[A-Za-z_][A-Za-z0-9_.]*)!)?(?<first>${partPattern})(?:(?<inside>#)?:(?<second>${partPattern})(?::(?<third>${partPattern}))?)?$`);
+    String.raw`^(?:(?<sheet>${sheetPart})!)?(?<first>${partPattern})(?:(?<inside>#)?:(?<second>${partPattern})(?::(?<third>${partPattern}))?)?$`, 'u');
 
 /** One R1C1 part: an R with a row or none, a C with a column or none, or both. */
 const rowColumnPartText = new RegExp(String.raw`^(?:(?<r>[Rr])(?<row>${axis})?)?(?:(?<c>[Cc])(?<column>${axis})?)?$`);

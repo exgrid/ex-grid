@@ -29,7 +29,9 @@
                 <b>A Formula reads another Sheet by naming it</b>, <code>=Claim!D7</code> or
                 <code>=SUM('Q1 Sales'!B2:B9)</code>, and a change on any Sheet recalculates what reads it on every
                 Sheet. <a href="exsheet/formulas#the-engine-on-its-own">The engine on its own</a> says what a rename,
-                a deletion and an inserted row do to those References.
+                a deletion and an inserted row do to those References. A name in letters of any script needs no quotes,
+                <code>=売上!B2</code>, as in Excel; ExSheet writes it back with them, <code>='売上'!B2</code>, which
+                Excel reads the same.
             </li>
             <li>
                 <b>One undo stack covers the Workbook.</b> <kbd>Ctrl</kbd> + <kbd>Z</kbd> undoes the latest operation
