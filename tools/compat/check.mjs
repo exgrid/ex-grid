@@ -30,6 +30,7 @@ const allowed = new Map([
     ['cursor: grab', touchCursor],
     ['cursor: grabbing', touchCursor],
     ['cursor: col-resize', touchCursor],
+    ['cursor: row-resize', touchCursor],
     ['cursor: ew-resize', touchCursor],
     ['cursor: move', touchCursor],
     ['cursor: nwse-resize', touchCursor],

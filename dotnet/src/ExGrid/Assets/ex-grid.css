@@ -265,13 +265,19 @@
    cell that takes its own pointer, because it starts a different gesture. Its width is a
    hit target, a Geometry Token from Grid Metrics (ADR-0027/0028; UX-1). */
 .ex-resize-grip { position: absolute; top: 0; right: 0; width: var(--ex-resize-grip-width); height: 100%; cursor: col-resize; pointer-events: auto; }
+/* The grip on a Row Heading's lower edge (ADR-0871): the heading's own hit target, as wide as
+   a header's grip is, and the one part of a painted row's heading that takes the pointer. */
+.ex-row-resize-grip { position: absolute; left: 0; bottom: 0; width: 100%; height: var(--ex-resize-grip-width); cursor: row-resize; pointer-events: auto; }
 /* The guide a resize drags (ADR-0016) and the reorder drop indicator (ADR-0011):
    painted, never laid out — their colours are Visual Tokens (ADR-0029). Their width is a
    Geometry Token, drawn as a rule is (--ex-rule-dp, ADR-0090): rounded down to the Device
    Pixel and never under one, so whole Device Pixels at every scale and zoom. C# puts their
    left edge on a Device Pixel (UX-1). */
 .ex-resize-guide, .ex-drop-indicator { position: absolute; top: 0; bottom: 0; width: max(var(--ex-dp), round(down, var(--ex-column-guide-width), var(--ex-dp))); z-index: 7; pointer-events: none; }
-.ex-resize-guide { background: var(--ex-resize-guide-color, rgba(60, 120, 216, 0.7)); }
+/* A row's guide (ADR-0871) lies across the grid's box beside the scroller, so it adds nothing to
+   what scrolls. Its thickness is the column guide's. */
+.ex-row-resize-guide { position: absolute; left: 0; height: max(var(--ex-dp), round(down, var(--ex-column-guide-width), var(--ex-dp))); z-index: 7; pointer-events: none; }
+.ex-resize-guide, .ex-row-resize-guide { background: var(--ex-resize-guide-color, rgba(60, 120, 216, 0.7)); }
 .ex-drop-indicator { background: var(--ex-drop-indicator-color, rgba(60, 120, 216, 0.9)); }
 /* The sort indicator is painted from the same attribute the accessibility tree reads
    (ADR-0033), so the two cannot disagree. A glyph, not a class: the stable class list
@@ -1467,7 +1473,7 @@ select.ex-filter-field { padding: 0; }
    Template's control — let the press through to the rows or the header, which hand it on as the
    cell or the column it landed on. Nothing else marks the grid. */
 .ex-pointed-at > .ex-scroller > .ex-spacer > :is(.ex-viewport, .ex-header) { cursor: cell; }
-.ex-pointed-at > .ex-scroller > .ex-spacer > :is(.ex-viewport, .ex-header, .ex-pinned-rows) :is(.ex-menu-button, .ex-resize-grip, .ex-mark, .ex-action, .ex-interactive, .ex-row-toggle, .ex-cell-button, .ex-header-group-toggle, .ex-hidden-mark, .ex-reference-grip, .ex-selection-handle, .ex-selection-actions) { pointer-events: none; }
+.ex-pointed-at > .ex-scroller > .ex-spacer > :is(.ex-viewport, .ex-header, .ex-pinned-rows) :is(.ex-menu-button, .ex-resize-grip, .ex-row-resize-grip, .ex-mark, .ex-action, .ex-interactive, .ex-row-toggle, .ex-cell-button, .ex-header-group-toggle, .ex-hidden-mark, .ex-reference-grip, .ex-selection-handle, .ex-selection-actions) { pointer-events: none; }
 .ex-reference-1 { color: var(--ex-reference-1, light-dark(#326ac7, color-mix(in srgb, #326ac7 67%, white))); }
 .ex-reference-2 { color: var(--ex-reference-2, light-dark(#c0353e, color-mix(in srgb, #c0353e 67%, white))); }
 .ex-reference-3 { color: var(--ex-reference-3, light-dark(#8157b7, color-mix(in srgb, #8157b7 67%, white))); }

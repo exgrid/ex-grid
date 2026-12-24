@@ -3,7 +3,8 @@ import { test, expect, settled, layoutCeilingTold } from './fixtures.mjs';
 // Rows of their own height (ADR-0870) against /row-heights: four hundred thousand lines from 12.5 to 300 pixels tall,
 // taller together than a browser lays out. What layers 1 and 2 cannot see is here: that the rows stand one under the
 // other where the browser draws them at every scroll position, compressed (ADR-0053), that the Selection's outline
-// falls on their edges, and that the row under the header stays there as heights above it change.
+// falls on their edges, and that the row under the header stays there as heights above it change. And the drag of a row's
+// edge (ADR-0871), whose pixels are the browser's: the hit target, the guide where the row will end, and the row there.
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/row-heights');
@@ -86,4 +87,39 @@ test('VZ-61: the row under the header stays where it is as a thousand rows above
     await expect.poll(async () => (await painted(page)).rows[0].index).toBe(before.index);
     const after = (await painted(page)).rows[0];
     expect(Math.abs(after.row.top - before.row.top)).toBeLessThanOrEqual(2);
+});
+
+const boxOf = (locator) => locator.evaluate((e) => { const { top, bottom, left, right } = e.getBoundingClientRect(); return { top, bottom, left, right }; });
+const heading = (page, row) => cell(page, row, 0).locator('xpath=..').locator('.ex-row-heading');
+
+test("VZ-63: a row heading's lower edge dragged sets the row's height where it is let go, the guide on the edge to come and the keyboard still the grid's; a double click gives the row its own back (ADR-0871) @behaviour", async ({ page }) => {
+    await cell(page, 1, 1).click({ force: true, position: { x: 20, y: 5 } });
+    await settled(grid(page));
+    const edge = heading(page, 1).locator('.ex-row-resize-grip');
+    const at = await boxOf(edge);
+    const was = await boxOf(heading(page, 1));
+    expect(await edge.evaluate((e) => getComputedStyle(e).cursor)).toBe('row-resize');
+    const [x, y] = [(at.left + at.right) / 2, at.bottom - 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 37, { steps: 3 });
+    await settled(grid(page));
+    const guide = await boxOf(grid(page).locator('.ex-row-resize-guide'));
+    expect(Math.abs(guide.top - (was.bottom + 37)), 'the guide on the edge to come').toBeLessThanOrEqual(1);
+    expect(await boxOf(heading(page, 1)), 'nothing moves until the button is let go').toEqual(was);
+    await page.mouse.up();
+    await settled(grid(page));
+    await expect(grid(page).locator('.ex-row-resize-guide')).toHaveCount(0);
+    const now = await boxOf(heading(page, 1));
+    expect([now.top, now.bottom - now.top]).toEqual([was.top, was.bottom - was.top + 37]);
+    expect((await boxOf(heading(page, 2))).top).toBeCloseTo(now.bottom, 1);
+    // The Focus stands where it was, and the next arrow moves it.
+    await page.keyboard.press('ArrowDown');
+    await settled(grid(page));
+    expect(await grid(page).locator('[aria-activedescendant]').first().getAttribute('aria-activedescendant')).toMatch(/r2c1$/u);
+
+    const edgeNow = await boxOf(edge);
+    await page.mouse.dblclick(x, edgeNow.bottom - 2);
+    await settled(grid(page));
+    expect(await boxOf(heading(page, 1))).toEqual(was);
 });

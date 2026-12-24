@@ -229,6 +229,8 @@ public sealed class MudGridChrome : IGridChrome
         GridCommandIds.EditComputedColumn => Icons.Material.Filled.Edit,
         GridCommandIds.RemoveComputedColumn => Icons.Material.Filled.Delete,
         GridCommandIds.Columns => Icons.Material.Filled.ViewColumn,
+        GridCommandIds.RowHeight => Icons.Material.Filled.Height,
+        GridCommandIds.FitRowHeight => Icons.Material.Filled.FitScreen,
         GridCommandIds.Copy => Icons.Material.Filled.ContentCopy,
         GridCommandIds.CopyWithHeaders => Icons.Material.Filled.CopyAll,
         GridCommandIds.Paste => Icons.Material.Filled.ContentPaste,

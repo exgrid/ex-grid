@@ -33,6 +33,7 @@ export { columnEditorLabelIds } from './chrome/column-editor-words';
 export { cellIconDrawings, cellIconSets, type CellIconDrawing, type CellIconSetName } from './cells/icon-drawings';
 export type { ActionRefusalReason, FindRefusalReason, GridRefusal, HistoryRefusalReason, PlacementRefusalReason } from './dom/grid-refusal';
 export type { GridColumnWidthChange } from './dom/column-gestures';
+export type { GridRowHeightChange } from './dom/row-gestures';
 export type { GridCommand, GridContextMenuContext } from './dom/grid-command';
 export { builtInCommandLabel, builtInLabelIds } from './chrome/command-labels';
 export type {
@@ -111,6 +112,7 @@ export { changeComputedColumns, withComputedColumns } from './columns/computed-c
 export type {
     ColumnsWithComputed, ComputedColumnChange, ComputedColumnDefinition, ComputedColumnOptions, ComputedColumnRefusal,
 } from './columns/computed-columns';
+export { rowHeightLabelIds } from './chrome/row-height-words';
 export { errorCountLabelIds } from './chrome/error-count-words';
 export type { MarkRefusalReason, RowMarkHeaderState, RowMarks } from './rows/row-marks';
 export { RowHeights } from './viewport/row-heights';

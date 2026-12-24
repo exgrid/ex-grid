@@ -110,4 +110,12 @@ public static class GridCommandIds
 
     /// <summary>Deletes the rows selected, on a grid that takes it.</summary>
     public const string DeleteRows = "delete-rows";
+
+    /// <summary>Opens the Row height form, where a height is typed (ADR-0871); shown on a grid that hears a row's height.
+    /// Its words are <see cref="RowHeightLabelIds"/>.</summary>
+    public const string RowHeight = "row-height";
+
+    /// <summary>Gives the row back the height it needs, as a double click on its heading's edge does (ADR-0871); shown on
+    /// a grid that hears a row's height.</summary>
+    public const string FitRowHeight = "fit-row-height";
 }

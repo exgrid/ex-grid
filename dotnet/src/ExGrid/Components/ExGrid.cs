@@ -328,6 +328,13 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     /// </summary>
     [Parameter] public EventCallback<ComputedColumnChange> OnComputedColumnChanged { get; set; }
 
+    /// <summary>Hears a row's height set by the user (ADR-0871), once per gesture: a drag on its Row Heading's lower edge,
+    /// applied on release and never live, a double click there, which asks for the height the row needs, and the Context
+    /// Menu's Row height… and Fit row height. On a row wholly selected it acts on every whole row selected, as in Excel.
+    /// The grid changes nothing: the Consumer keeps the height, and its source names it (ADR-0870). Without it no Row
+    /// Heading has a grip and the Context Menu has neither command.</summary>
+    [Parameter] public EventCallback<RowHeightChange> OnRowHeightChanged { get; set; }
+
     /// <summary>Hears the columns' order after a header drag (ADR-0032): the Consumer reorders them.</summary>
     [Parameter] public EventCallback<IReadOnlyList<string>> OnColumnOrderChanged { get; set; }
 
@@ -1565,6 +1572,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         yield return ("refused", OnRefused.HasDelegate);
         yield return ("columnWidthChanged", OnColumnWidthChanged.HasDelegate);
         yield return ("computedColumnChanged", OnComputedColumnChanged.HasDelegate);
+        yield return ("rowHeightChanged", OnRowHeightChanged.HasDelegate);
         yield return ("columnOrderChanged", OnColumnOrderChanged.HasDelegate);
         yield return ("groupedByChanged", OnGroupedByChanged.HasDelegate);
         yield return ("columnsChosen", OnColumnsChosen.HasDelegate);
@@ -2847,6 +2855,14 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
                     var other => throw new InvalidOperationException($"Internal: the Script Core sent '{other}', which is no change to a Computed Column."),
                 };
                 return () => OnComputedColumnChanged.InvokeAsync(change);
+            }
+            case "rowHeightChanged":
+            {
+                var rows = payload.GetProperty("rows").EnumerateArray()
+                    .Select(run => new RowRange(run.GetProperty("start").GetInt32(), run.GetProperty("count").GetInt32())).ToArray();
+                double? heightPx = payload.TryGetProperty("heightPx", out var px) ? px.GetDouble() : null;
+                var change = new RowHeightChange(rows, heightPx, payload.GetProperty("rowSequenceVersion").GetInt32());
+                return () => OnRowHeightChanged.InvokeAsync(change);
             }
             case "columnOrderChanged":
             {

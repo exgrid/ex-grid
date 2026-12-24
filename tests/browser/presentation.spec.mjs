@@ -724,6 +724,8 @@ const INTERNAL_CLASSES = [
     'ex-table', 'ex-rows',
     // A heading beside rows or columns left out (ADR-0731, entered in ADR-0029).
     'ex-heading-gap-before', 'ex-heading-gap-after',
+    // The edge between two Row Headings that sets a height (ADR-0871, entered in ADR-0029).
+    'ex-row-resize-grip', 'ex-row-resize-guide',
 ];
 
 /** The same section's prefixes: every popover part not named above, and every part of Find. */

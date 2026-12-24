@@ -71,6 +71,31 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="A height set by the user">
+        <p>
+            Hear <code>OnRowHeightChanged</code> (<code>onRowHeightChanged</code> in React) and every Row Heading has a lower
+            edge to drag, as in Excel. A line shows where the row will end, and the height is told when the button is let go.
+            On one of several rows wholly selected it is told for all of them, as runs of positions, so a million rows
+            are one run. Double-click the edge to ask for the height the row needs, which arrives as null
+            (<code>undefined</code> in script).
+        </p>
+        <p>
+            The grid only tells it. The page keeps the height wherever it keeps the user's choices, by the row's key,
+            answers it from <code>RowHeightOf</code> and calls <code>RowHeightsChanged()</code>. The positions are those of
+            the order named by <code>RowSequenceVersion</code>; a drag during which the rows moved tells nothing.
+        </p>
+        <p>
+            Without a mouse, the Context Menu has <b>Row height…</b>, which takes a number of pixels from 10 to 4,096, and
+            <b>Fit row height</b>: press <kbd>Shift</kbd>+<kbd>F10</kbd>, or press and hold a row on a touch screen. They
+            work with no Row Headings on the grid too.
+        </p>
+        <DocsExample Title="Rows a user makes taller" Builtin="typeof(DraggedRowHeights)" Mud="typeof(DraggedRowHeightsMud)"
+                     Files="@(["Examples/Grid/Position.cs", "wwwroot/js/row-headings.js"])">
+            Drag the line under a row's number. Press a number and Shift+press another, then drag one of their edges: all of
+            them take the height. Sort by P&amp;L: each row keeps its own.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Font size and family">
         <p>
             The Density's type size is 14&nbsp;px, 12&nbsp;px under <code>Excel</code>, in the stylesheet's family or a
