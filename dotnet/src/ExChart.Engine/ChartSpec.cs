@@ -91,7 +91,8 @@ public static class ChartSpec
     internal static readonly string[] TriangleKeys = ["data", "a", "b", "c"];
     internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format"];
     internal static readonly string[] SeriesKeys =
-        ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "label", "panel", "stack", "total", "sum", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format"];
+        ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "label", "panel", "stack", "total", "sum", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
+         "split", "line", "marker", "colourAs"];
     internal static readonly string[] EdgeKeys = ["data", "from", "to"];
     internal static readonly string[] ColourKeys = ["column", "scale", "centre", "title"];
     internal static readonly string[] SizeKeys = ["column", "title"];
@@ -343,7 +344,11 @@ public static class ChartSpec
                 "tooltip": { "type": "array", "items": { "type": "string" }, "description": "An observation's columns its tooltip says beside its values, such as a node's probability; no other column is said." },
                 "interval": { "$ref": "#/$defs/interval", "description": "A level's or an observation's vertical interval: a lower and an upper bound a row, read from columns, never computed." },
                 "xInterval": { "$ref": "#/$defs/interval", "description": "An observation's horizontal interval, its bounds in the units across." },
-                "format": { "type": "string", "description": "An Excel number format code its values and its vertical axis are written by, such as 0.0% for shares held as 0.85; without one they are plain numbers." }
+                "format": { "type": "string", "description": "An Excel number format code its values and its vertical axis are written by, such as 0.0% for shares held as 0.85; without one they are plain numbers." },
+                "split": { "type": "string", "description": "A column whose values each become a series, such as desk in a table of date, desk and pnl: a line or a bar a desk, named and coloured by it, at most 50. Needed wherever rows share an x; not beside edges, colour or size." },
+                "line": { "enum": ["solid", "dashed", "dotted", "dashDotted"], "description": "The line's pattern, such as dashed for a limit or a plan; by default solid." },
+                "marker": { "enum": ["circle", "square", "diamond", "triangle"], "description": "The markers' shape; by default a circle." },
+                "colourAs": { "type": "string", "description": "The id of another series, whose colour this one takes, such as a plan dashed in its actual's colour. Never a colour's name." }
               }
             },
             "interval": {
@@ -394,6 +399,27 @@ public static class ChartSpec
         }
         """;
 
+    // The most series one split makes (ADR-0811).
+    private const int MostSplit = 50;
+
+    // What a split is not said beside, and why (ADR-0811).
+    private static readonly (string Key, string Why)[] SplitRefuses =
+    [
+        ("edges", "an edge joins nodes of one series"),
+        ("colour", "each value of the split has a colour of its own"),
+        ("size", "each value would be drawn on a size scale of its own"),
+    ];
+
+    // The rows of one value of a split: the value as its series is named by it, and the rows in the table's order.
+    private sealed record SplitValue(string Value, List<int> Rows);
+
+    // A series as the spec says it, before its split is drawn as a series a value and its look is chosen (ADR-0811).
+    private sealed record SeriesRead(ChartSeries Series, List<SplitValue>? Split, string? Line, string? Marker, string? ColourAs, string? Sum);
+
+    // A series of the chart, the path of the spec's series it was read from, and the bar a walk asks to have added up after
+    // its last row (ADR-0751).
+    private sealed record PlacedSeries(ChartSeries Series, string Path, string? Sum);
+
     // A reader through Chart Sources is handed each series' answer, in the series' order (ReadAsync).
     private sealed class Reader(Func<string, IChartData?> tables, IReadOnlyList<ChartSourceAnswer>? answers = null)
     {
@@ -402,9 +428,6 @@ public static class ChartSpec
         // A label axis' categories, in the order the data first shows them (ADR-0251).
         private readonly List<string> _labels = [];
         private readonly Dictionary<string, int> _labelIndex = new(StringComparer.Ordinal);
-
-        // The bar each series asks to have added up after the last row, by the series' index (ADR-0751).
-        private readonly Dictionary<int, string> _sums = [];
 
         public ChartSpecReading Read(JsonElement root)
         {
@@ -442,16 +465,10 @@ public static class ChartSpec
                 : null;
             if (!root.TryGetProperty("series", out var seriesArray) || seriesArray.ValueKind != JsonValueKind.Array || seriesArray.GetArrayLength() == 0)
                 throw Refuse("series", "series is missing: a Chart Spec lists at least one series.");
-            var series = new List<ChartSeries>();
-            var i = 0;
+            var read = new List<SeriesRead>();
             foreach (var s in seriesArray.EnumerateArray())
-            {
-                series.Add(Series(s, i, values));
-                i++;
-            }
-            var rowLabels = _labels.ToHashSet(StringComparer.Ordinal);
-            foreach (var (index, sum) in _sums.OrderBy(e => e.Key))
-                series[index] = Summed(series[index], $"series[{index}].sum", sum, rowLabels);
+                read.Add(Series(s, $"series[{read.Count}]", values));
+            var placed = Summed(Placed(read));
             var notes = Notes(root);
             var axis = new ChartAxis
             {
@@ -466,15 +483,142 @@ public static class ChartSpec
             // A format code is refused at its own path (ADR-0810).
             Defined("axis.format", () => ChartCodes.CheckAxis(axis));
             // Each series is checked on its own first, so a refusal names the series it belongs to.
-            for (var n = 0; n < series.Count; n++)
+            var first = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var (own, path, _) in placed)
             {
-                var duplicate = series.FindIndex(s => s.Id == series[n].Id);
-                if (duplicate < n)
-                    throw Refuse($"series[{n}].id", $"series[{n}].id \"{series[n].Id}\" is series[{duplicate}]'s too: each series needs an identity of its own.");
-                Defined($"series[{n}].format", () => ChartCodes.CheckSeries(series[n]));
-                Defined($"series[{n}]", () => new ChartDefinition(axis, [series[n]]));
+                if (!first.TryAdd(own.Id, path))
+                    throw Refuse($"{path}.id", $"{path}.id \"{own.Id}\" is {first[own.Id]}'s too: each series needs an identity of its own.");
+                Defined($"{path}.format", () => ChartCodes.CheckSeries(own));
+                Defined(path, () => new ChartDefinition(axis, [own]));
             }
-            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes)));
+            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, placed.Select(p => p.Series).ToList(), notes)));
+        }
+
+        // The chart's series: each the spec names, a split one as a series a value, with its look (ADR-0811).
+        private static List<PlacedSeries> Placed(List<SeriesRead> read)
+        {
+            var placed = new List<PlacedSeries>();
+            // The panel's splits of bars are counted apart from its others: a bar and a line of one colour are told apart.
+            var splitIn = new Dictionary<(bool Bars, string Panel), int>();
+            for (var i = 0; i < read.Count; i++)
+            {
+                var (series, split, line, marker, colourAs, sum) = read[i];
+                var path = $"series[{i}]";
+                if (split is null)
+                {
+                    var colour = colourAs is null ? series.Id : ColourOf(read, colourAs, path);
+                    placed.Add(new(colourAs is null && line is null && marker is null ? series : series with { Keys = new AppearanceKeys(colour, line, marker) }, path, sum));
+                    continue;
+                }
+                if (colourAs is not null)
+                    throw Refuse($"{path}.colourAs", $"{path}.colourAs is not said beside split: each value of the split has a colour of its own.");
+                var drawnAsBars = series.Kind is SeriesKind.Amount or SeriesKind.Change;
+                var nth = splitIn.GetValueOrDefault((drawnAsBars, series.Panel));
+                splitIn[(drawnAsBars, series.Panel)] = nth + 1;
+                var lineStyle = line ?? (nth > 0 && !drawnAsBars ? Appearance.LinePatterns[nth % Appearance.LinePatterns.Length] : null);
+                // No rows, as where a Board checks a spec against what its inputs declare: the series stands, with no points.
+                if (split.Count == 0)
+                    placed.Add(new(series, path, sum));
+                foreach (var (value, rows) in split)
+                {
+                    var named = $"{series.Name} · {value}";
+                    placed.Add(new(RowsOf(series, rows) with
+                    {
+                        Id = $"{series.Id}/{value}",
+                        Name = read.Count == 1 ? value : named,
+                        // A bar has no pattern to tell a second split's from the first's by, so its values have colours of their own.
+                        Keys = new AppearanceKeys(drawnAsBars && nth > 0 ? named : value, lineStyle, marker ?? (series.Kind == SeriesKind.Observation ? value : null)),
+                    }, path, sum));
+                }
+            }
+            return placed;
+        }
+
+        // The colour key of the series a colourAs names, for one that takes its colour (ADR-0811).
+        private static string ColourOf(List<SeriesRead> read, string id, string path)
+        {
+            var at = $"{path}.colourAs";
+            var other = read.Find(r => r.Series.Id == id)
+                ?? throw Refuse(at, $"{at} \"{id}\" is no series of this chart: it names the id of the series whose colour it takes, one of {string.Join(", ", read.Select(r => r.Series.Id))}.");
+            if (other.Split is not null)
+                throw Refuse(at, $"{at} \"{id}\" is a split series, whose values each have a colour of their own.");
+            if (other.ColourAs is not null)
+                throw Refuse(at, $"{at} \"{id}\" takes its own colour from \"{other.ColourAs}\": name the series whose colour it is.");
+            return other.Series.Id;
+        }
+
+        // A series over some of its rows: everything it holds one of a row goes with the row.
+        private static ChartSeries RowsOf(ChartSeries s, IReadOnlyList<int> rows)
+        {
+            T[] Pick<T>(IReadOnlyList<T> of) => rows.Select(r => of[r]).ToArray();
+            SeriesInterval? Bounds(SeriesInterval? iv) => iv is null ? null : iv with { Bounds = Pick(iv.Bounds) };
+            // A price range's points are its bars' closes, which setting its bars makes; no other kind's are set twice.
+            var own = s.Kind == SeriesKind.PriceRange ? s with { Bars = Pick(s.Bars) } : s with { Points = Pick(s.Points) };
+            return own with
+            {
+                Interval = Bounds(s.Interval),
+                XInterval = Bounds(s.XInterval),
+                Details = s.Details.Select(d => d with { Values = Pick(d.Values) }).ToArray(),
+            };
+        }
+
+        // A split column's values in the order the data first shows them, each with its rows (ADR-0811).
+        private static List<SplitValue> SplitValues(IChartData table, string column, string path, string handle)
+        {
+            var values = new List<SplitValue>();
+            var index = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+            for (var r = 0; r < table.RowCount; r++)
+            {
+                var value = SplitText(table.Value(column, r), path, handle, r);
+                if (!index.TryGetValue(value, out var rows))
+                    values.Add(new SplitValue(value, index[value] = rows = []));
+                rows.Add(r);
+            }
+            return values.Count <= MostSplit ? values
+                : throw Refuse(path, $"{path}: \"{column}\" of \"{handle}\" holds {values.Count} values, and a split draws at most {MostSplit} series: name a column of fewer values, or narrow the rows first.");
+        }
+
+        // A split's value as its series is named by it: a date as its day, a decimal without the zeros that write the
+        // same number another way, and a missing or empty one (blank), as ExPivot names it.
+        private static string SplitText(object? value, string path, string handle, int row)
+        {
+            var text = value switch
+            {
+                DateOnly d => Write(d),
+                DateTime t when t.TimeOfDay == TimeSpan.Zero => Write(DateOnly.FromDateTime(t)),
+                DateTime => throw Refuse(path, $"{path}: row {row + 1} of \"{handle}\" holds {Text(value)}, a time of day; a split's values are text, numbers, days, or true and false."),
+                decimal m when Text(m) is var written && written.Contains('.') => written.TrimEnd('0').TrimEnd('.'),
+                _ => Text(value),
+            };
+            return text.Length == 0 ? "(blank)" : text;
+        }
+
+        // A line holds one value a position (ADR-0811): two rows at one are refused in the data's words, naming split,
+        // since a long table read without it is the usual cause.
+        private void OnePosition(double[] positions, List<SplitValue>? split, string? column, AxisValues values, string kind, string path, string handle, bool splittable)
+        {
+            var holds = $"{("aeiou".Contains(kind[0]) ? "an" : "a")} {kind} holds one value a position";
+            IEnumerable<(string? Value, IEnumerable<int> Rows)> lines =
+                split is null ? [(null, Enumerable.Range(0, positions.Length))] : split.Select(v => ((string?)v.Value, (IEnumerable<int>)v.Rows));
+            foreach (var (value, rows) in lines)
+            {
+                var seen = new Dictionary<double, int>();
+                foreach (var r in rows)
+                {
+                    if (seen.TryAdd(positions[r], r))
+                        continue;
+                    object at = values switch
+                    {
+                        AxisValues.Dates => DateOnly.FromDayNumber((int)positions[r]),
+                        AxisValues.Labels => _labels[(int)positions[r]],
+                        _ => positions[r],
+                    };
+                    var both = $"{path}.x: rows {seen[positions[r]] + 1} and {r + 1} of \"{handle}\" both stand at {Write(at)}";
+                    throw Refuse($"{path}.x", value is null
+                        ? $"{both}, and {holds}: {(splittable ? "name the column that tells such rows apart in split, or " : "")}aggregate them first."
+                        : $"{both} with {column} \"{value}\", and {holds}: split by a column that tells them apart, or aggregate them first.");
+                }
+            }
         }
 
         private static List<string> Notes(JsonElement root)
@@ -659,12 +803,17 @@ public static class ChartSpec
             ValueOf(value, path, handle, row) is { } v ? v.ToDouble()
             : throw Refuse(path, $"{path}: row {row + 1} of \"{handle}\" has no position; a node needs one in the plane.");
 
-        // A walk with the bar it asks for after the last row, which holds no value: the chart adds it up (ADR-0751).
-        private ChartSeries Summed(ChartSeries series, string path, string sum, HashSet<string> rowLabels)
+        // Each walk with the bar it asks for after its last row, which holds no value: the chart adds it up (ADR-0751).
+        private List<PlacedSeries> Summed(List<PlacedSeries> placed)
         {
-            if (rowLabels.Contains(sum))
-                throw Refuse(path, $"{path} \"{sum}\" is a row's label already: the bar added after the last row needs a name of its own.");
-            return series with { Points = [.. series.Points, new ChartPoint(Labelled(sum), null) { Part = WalkPart.Sum }] };
+            var rowLabels = _labels.ToHashSet(StringComparer.Ordinal);
+            return placed.ConvertAll(own =>
+            {
+                if (own.Sum is not { } sum) return own;
+                if (rowLabels.Contains(sum))
+                    throw Refuse($"{own.Path}.sum", $"{own.Path}.sum \"{sum}\" is a row's label already: the bar added after the last row needs a name of its own.");
+                return own with { Series = own.Series with { Points = [.. own.Series.Points, new ChartPoint(Labelled(sum), null) { Part = WalkPart.Sum }] } };
+            });
         }
 
         // A label's position, one of its own from the first time it is met.
@@ -679,21 +828,20 @@ public static class ChartSpec
 
         // What makes a series a walk (ADR-0751): the column that says which rows are totals, and the name of the bar the
         // chart adds up after them.
-        private string? WalkOf(JsonElement s, int number, string kindText, AxisValues values, string handle, IChartData table)
+        private static (string? Total, string? Sum) WalkOf(JsonElement s, string path, string kindText, AxisValues values, string handle, IChartData table)
         {
-            var path = $"series[{number}]";
             foreach (var key in new[] { "total", "sum" })
                 if (kindText != "change" && s.TryGetProperty(key, out _))
                     throw Refuse($"{path}.{key}", $"{path}.{key} belongs to a change, whose rows walk to one; a series of kind \"{kindText}\" has none.");
-            if (String(s, "sum", path) is { } sum)
+            var sum = String(s, "sum", path);
+            if (sum is not null)
             {
                 if (values != AxisValues.Labels)
                     throw Refuse($"{path}.sum", $"{path}.sum adds a bar after the last row, which only a labels axis has a place for: on {(values == AxisValues.Dates ? "dates" : "numbers")}, hand the total in as a row, and name its column in \"total\".");
                 if (string.IsNullOrWhiteSpace(sum))
                     throw Refuse($"{path}.sum", $"{path}.sum is empty: it names the bar the chart adds after the last row, such as \"Total\".");
-                _sums[number] = sum;
             }
-            return Column(s, "total", path, handle, table, required: false);
+            return (Column(s, "total", path, handle, table, required: false), sum);
         }
 
         // Whether a row is marked in a column of true and false, an empty cell being false.
@@ -704,9 +852,8 @@ public static class ChartSpec
             var v => throw Refuse(path, $"{path}: row {row + 1} of \"{handle}\" holds \"{Text(v)}\", which is not true or false."),
         };
 
-        private ChartSeries Series(JsonElement s, int number, AxisValues values)
+        private SeriesRead Series(JsonElement s, string path, AxisValues values)
         {
-            var path = $"series[{number}]";
             if (s.ValueKind != JsonValueKind.Object)
                 throw Refuse(path, $"{path} is a JSON object.");
             Known(s, path, SeriesKeys);
@@ -726,7 +873,14 @@ public static class ChartSpec
                 positions[r] = Position(table.Value(x, r), values, $"{path}.x", handle, r);
             string? label = Column(s, "label", path, handle, table, required: false);
             string? key = Column(s, "key", path, handle, table, required: false);
+            var splitColumn = Column(s, "split", path, handle, table, required: false);
+            if (splitColumn is not null)
+                foreach (var (other, why) in SplitRefuses)
+                    if (s.TryGetProperty(other, out _))
+                        throw Refuse($"{path}.{other}", $"{path}.{other} is not said beside split: {why}.");
+            var split = splitColumn is null ? null : SplitValues(table, splitColumn, $"{path}.split", handle);
             var result = new ChartSeries { Id = id, Name = name, Kind = kind };
+            string? sum = null;
             if (kind == SeriesKind.PriceRange)
             {
                 if (s.TryGetProperty("y", out _))
@@ -746,7 +900,7 @@ public static class ChartSpec
                     if (s.TryGetProperty(c, out _))
                         throw Refuse($"{path}.{c}", $"{path}.{c} belongs to a priceRange; a {kindText} reads one value a row, from y.");
                 var y = Column(s, "y", path, handle, table, required: true)!;
-                var total = WalkOf(s, number, kindText, values, handle, table);
+                (var total, sum) = WalkOf(s, path, kindText, values, handle, table);
                 var points = new ChartPoint[rows];
                 for (var r = 0; r < rows; r++)
                     points[r] = new ChartPoint(positions[r], ValueOf(table.Value(y, r), $"{path}.y", handle, r))
@@ -811,7 +965,7 @@ public static class ChartSpec
             if (stack is not null && kind != SeriesKind.Amount)
                 throw Refuse($"{path}.stack", kind == SeriesKind.Change ? $"{path}.stack belongs to an amount: a change stands on the ones before it, not on another series."
                     : $"{path}.stack belongs to an amount: a {kindText} added to another is no quantity.");
-            return result with
+            result = result with
             {
                 Panel = panel,
                 Stack = stack,
@@ -825,6 +979,21 @@ public static class ChartSpec
                     : StepSide.Preceding,
                 Thinned = answer?.Thinned ?? [],
             };
+            var line = s.TryGetProperty("line", out _) ? Choice(s, "line", path, Appearance.LinePatterns.ToDictionary(p => p), "its line's pattern") : null;
+            var drawnAsBars = kind is SeriesKind.Amount or SeriesKind.Change;
+            if (line is not null && drawnAsBars)
+                throw Refuse($"{path}.line", $"{path}.line is a line's pattern, and kind \"{kindText}\" is drawn as bars.");
+            if (line is not null && (kind == SeriesKind.PriceRange || (kind == SeriesKind.Observation && !s.TryGetProperty("edges", out _))))
+                throw Refuse($"{path}.line", $"{path}.line is a line's pattern, and {(kind == SeriesKind.PriceRange ? "a priceRange" : "an observation without edges")} draws none.");
+            var marker = s.TryGetProperty("marker", out _) ? Choice(s, "marker", path, Appearance.MarkerShapes.ToDictionary(m => m), "its markers' shape") : null;
+            if (marker is not null && drawnAsBars)
+                throw Refuse($"{path}.marker", $"{path}.marker is a point's shape, and kind \"{kindText}\" is drawn as bars.");
+            if (marker is not null && kind == SeriesKind.PriceRange)
+                throw Refuse($"{path}.marker", $"{path}.marker is a point's shape, and a priceRange draws candles.");
+            var colourAs = String(s, "colourAs", path);
+            if (kind != SeriesKind.Observation)
+                OnePosition(positions, split, splitColumn, values, kindText, path, handle, splittable: answer is null);
+            return new SeriesRead(result, split, line, marker, colourAs, sum);
         }
 
         private static PointColour Colour(JsonElement c, string path, string handle, IChartData table)

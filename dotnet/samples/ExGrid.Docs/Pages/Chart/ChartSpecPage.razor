@@ -26,7 +26,7 @@
             Below, a lattice priced by the page's own capability is drawn from the spec beside it. Edit the spec and
             leave the field to see the answer change, or load the spec with numbers in it to see a refusal.
         </p>
-        <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs", "Examples/Chart/LimitUse.cs"])" CodeOpen="true" />
+        <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs", "Examples/Chart/LimitUse.cs", "Examples/Chart/DeskPnl.cs"])" CodeOpen="true" />
     </DocsSection>
 
     <DocsSection Title="Percentages and dates">
@@ -39,6 +39,38 @@
             never what it is, so a spec still holds none. One the reader does not take, or one of the other kind, is
             refused at its path, as <code>series[0].format</code>. The "A limit in percent" button above loads one;
             the <a href="exchart/series#numbers-on-a-vertical-axis">series page</a> says how an axis is written.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="A line a desk from one long table">
+        <p>
+            A query answers a long table: a row a month and desk, not a column a desk. <code>split</code> names the column
+            that tells the lines apart, <code>"split": "desk"</code>, and each of its values is a series of its own
+            (ADR-0811), in the order the data first shows them. A series is named by its value, or
+            <code>P&amp;L · Rates</code> where the spec has more series than one, and a value keeps its colour in every
+            panel and every split. A second split in the same panel is dashed, so a desk's plan stands beside its P&amp;L in
+            the desk's own colour, as the "A line a desk" button above shows. A row with no value there is drawn as
+            <code>(blank)</code>, and a desk with no row at a position has no gap there. Any Series Kind may be split: an
+            <code>"amount"</code> gives a bar a desk, side by side or in the <code>"stack"</code> it names, whose second split takes
+            colours of its own since a bar has no pattern, and an observation's values take a marker each beside their colour. At most 50 values are drawn: a column of trade ids
+            is refused, saying how many it holds.
+        </p>
+        <p>
+            Without a split, two rows of a line at one position are refused, naming the rows, the position and
+            <code>split</code>, since the chart never adds up or picks one of them. A split is not said beside
+            <code>edges</code>, or a <code>colour</code> or <code>size</code> read from a column, and a series read through a
+            Chart Source does not take one, whose values only the whole table knows.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="A dashed limit, a shape, another series' colour">
+        <p>
+            A series says its <code>line</code> (<code>solid</code>, <code>dashed</code>, <code>dotted</code> or
+            <code>dashDotted</code>), its <code>marker</code> (<code>circle</code>, <code>square</code>,
+            <code>diamond</code> or <code>triangle</code>), and with <code>colourAs</code> the id of another series whose colour
+            it takes. A colour itself is never said: it is the theme's, and <code>"colourAs": "red"</code> is refused
+            rather than drawn in some other colour. A <code>line</code> or a <code>marker</code> on a series that draws none, such
+            as a price range or a bar, is refused too.
         </p>
     </DocsSection>
 

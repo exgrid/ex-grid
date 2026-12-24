@@ -214,7 +214,7 @@
       }
     },
     {
-      "name": "ADR-0750: two rows of one category are refused, so an AI adds them up before it hands them in",
+      "name": "ADR-0750, ADR-0811: two rows of one category are refused, naming the column that would tell them apart",
       "spec": {
         "version": 1,
         "title": "P&L",
@@ -234,8 +234,8 @@
         ]
       },
       "refused": {
-        "path": "series[0]",
-        "message": "series[0]: 'P&L' has two amounts at Rates: add them up, or give them positions of their own."
+        "path": "series[0].x",
+        "message": "series[0].x: rows 1 and 2 of \"long\" both stand at Rates, and an amount holds one value a position: name the column that tells such rows apart in split, or aggregate them first."
       }
     },
     {

@@ -506,6 +506,19 @@
               "format": {
                 "type": "string",
                 "description": "An Excel number format code its values and its vertical axis are written by, such as 0.0% for shares held as 0.85; without one they are plain numbers."
+              },
+              "split": {
+                "type": "string",
+                "description": "A column whose values each become a series, such as desk in a table of date, desk and pnl: a line or a bar a desk, named and coloured by it, at most 50. Needed wherever rows share an x; not beside edges, colour or size."
+              },
+              "line": {
+                "enum": ["solid", "dashed", "dotted", "dashDotted"],
+                "description": "The line's pattern, such as dashed for a limit or a plan; by default solid."
+              },
+              "marker": { "enum": ["circle", "square", "diamond", "triangle"], "description": "The markers' shape; by default a circle." },
+              "colourAs": {
+                "type": "string",
+                "description": "The id of another series, whose colour this one takes, such as a plan dashed in its actual's colour. Never a colour's name."
               }
             }
           },

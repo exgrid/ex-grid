@@ -32,6 +32,17 @@ describe('a decimal read from a column', () => {
     });
 });
 
+describe('a split by decimals', () => {
+    it('ADR-0811: one decimal written two ways is one value, which a case cannot write', () => {
+        const table = chartDataOf([['x', [1, 1, 2]], ['y', [1, 2, 3]], ['strike', [decimalFromText('1.0'), decimalFromText('1.05'), decimalFromText('1.00')]]]);
+        const split = JSON.stringify({
+            version: 1, axis: { values: 'numbers' },
+            series: [{ id: 'd', name: 'D', kind: 'level', data: 'd', x: 'x', y: 'y', split: 'strike' }],
+        });
+        expect(readChartSpec(split, () => table).definition.series.map(s => [s.name, s.points.length])).toEqual([['1', 2], ['1.05', 1]]);
+    });
+});
+
 describe('a table', () => {
     it('ADR-0320: a table that answers undefined has broken its contract, where a missing value is null', () => {
         const table: ChartData = { columns: ['x', 'y'], rowCount: 1, value: (column: string) => (column === 'x' ? 1 : undefined) };

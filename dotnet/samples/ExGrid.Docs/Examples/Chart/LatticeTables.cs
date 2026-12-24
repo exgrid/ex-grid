@@ -28,6 +28,7 @@ public static class LatticeTables
         "branches" => Branches,
         "fx-vols" => Vols,
         "limit" => Limit,
+        "desks" => DeskPnl.Table,
         _ => null,
     };
 
@@ -118,6 +119,21 @@ public static class LatticeTables
           "series": [
             { "id": "used", "name": "Limit used", "kind": "level", "data": "limit", "x": "month", "y": "used",
               "format": "0.0%" }
+          ]
+        }
+        """;
+
+    /// <summary>The spec of a long table split by desk: a line a desk, and each desk's plan dashed in its own colour.</summary>
+    public const string DesksSpec = """
+        {
+          "version": 1,
+          "title": "P&L to date by desk, against plan",
+          "axis": { "values": "dates", "title": "Month end", "format": "mmm yyyy" },
+          "series": [
+            { "id": "pnl", "name": "P&L", "kind": "level", "data": "desks", "x": "month", "y": "pnl",
+              "split": "desk", "format": "$#,##0,\"K\"" },
+            { "id": "plan", "name": "Plan", "kind": "level", "data": "desks", "x": "month", "y": "plan",
+              "split": "desk", "format": "$#,##0,\"K\"" }
           ]
         }
         """;

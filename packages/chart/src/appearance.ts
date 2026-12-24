@@ -12,7 +12,11 @@ export const markers = 4;
 /** The colour slots the stylesheet defines unless a theme declares more. */
 export const defaultColourSlots = 10;
 
-const shapes: readonly MarkerShape[] = ['circle', 'square', 'diamond', 'triangle'];
+/** The marker shapes in their slots' order: a marker key that is one of them takes its slot (ADR-0811). */
+export const markerShapes: readonly MarkerShape[] = Object.freeze(['circle', 'square', 'diamond', 'triangle'] as const);
+
+/** The line patterns by name, in their slots' order: a line-style key that is one of them takes its slot (ADR-0811). */
+export const linePatterns: readonly string[] = Object.freeze(['solid', 'dashed', 'dotted', 'dashDotted']);
 
 /** Each series' look, and whether colours repeat. */
 export interface Looks {
@@ -24,7 +28,7 @@ export interface Looks {
 
 /** A look of these slots. */
 export function seriesLook(colour: number, lineStyle: number, marker: number): SeriesLook {
-    return Object.freeze({ colour, lineStyle, marker, shape: elementAt(shapes, marker % markers) });
+    return Object.freeze({ colour, lineStyle, marker, shape: elementAt(markerShapes, marker % markers) });
 }
 
 // A key's slot: the one it took when first named, or the next.
@@ -37,10 +41,17 @@ function slot(table: Map<string, number>, key: string): number {
     return table.size - 1;
 }
 
+// A line-style or a marker key's slot: its own where the key is the name of one (ADR-0811), or the next.
+function namedSlot(names: readonly string[], table: Map<string, number>, key: string): number {
+    const named = names.indexOf(key);
+    return named < 0 ? slot(table, key) % names.length : named;
+}
+
 /**
  * Each series' look by its identity, and whether more colour keys than `colourSlots` made colours repeat.
  * A key takes the next slot the first time any series of the definition names it, hidden series included,
- * so the same key keeps the same look when another series is hidden, filtered or added after it. A series
+ * so the same key keeps the same look when another series is hidden, filtered or added after it. A
+ * line-style key or a marker key that is a pattern's or a shape's own name takes that one. A series
  * that sets no line-style key is solid; one that sets no marker key takes a circle.
  */
 export function appearanceOf(definition: ChartDefinition, colourSlots = defaultColourSlots): Looks {
@@ -55,8 +66,8 @@ export function appearanceOf(definition: ChartDefinition, colourSlots = defaultC
         const k = s.effectiveKeys;
         looks.set(s.id, seriesLook(
             slot(colours, k.colour) % colourSlots,
-            k.lineStyle === undefined ? 0 : slot(lines, k.lineStyle) % lineStyles,
-            k.marker === undefined ? 0 : slot(marks, k.marker) % markers));
+            k.lineStyle === undefined ? 0 : namedSlot(linePatterns, lines, k.lineStyle),
+            k.marker === undefined ? 0 : namedSlot(markerShapes, marks, k.marker)));
     }
     return Object.freeze({ looks, coloursRepeat: colours.size > colourSlots });
 }
