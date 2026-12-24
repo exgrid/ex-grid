@@ -151,6 +151,9 @@ public sealed record PanelScene(string Name, Box Plot, VerticalAxis? Left, Verti
 
     /// <summary>The totals of its Stacks that hold values of both signs, drawn over their bars (ADR-0750).</summary>
     public EquatableList<PlacedTotal> Totals { get; init; } = EquatableList<PlacedTotal>.Empty;
+
+    /// <summary>What each way its Changes' bars are filled means, after its legend's entries; none where it draws no Change (ADR-0751).</summary>
+    public EquatableList<ChangeKeyEntry> ChangeKey { get; init; } = EquatableList<ChangeKeyEntry>.Empty;
 }
 
 /// <summary>
@@ -291,10 +294,10 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             foreach (var s in visible.Where(s => s.Panel == name && s.Kind == SeriesKind.PriceRange && s.Bars.Any(b => b.Volume is not null)))
                 specs.Add(($"{s.Name} volume", s));
         }
-        var swatch = lh * 1.5;
-        double EntryWidth(ChartSeries s) => swatch + pad / 2 + metrics.EffectiveTextWidth(LegendName(s)) + pad;
-        List<List<List<ChartSeries>>> RowsWithin(double width) => specs.Select(spec => spec.VolumeOf is null && legend.Position is LegendPosition.Top or LegendPosition.Bottom
-            ? Rows(LegendSeries(definition.Series, legendKeys, spec.Name), EntryWidth, width)
+        double EntryWidth(LegendItem item) => LegendItemWidth(item, metrics);
+        List<LegendItem> ItemsOf(string panel) => LegendItems(definition.Series, legendKeys, panel);
+        List<List<List<LegendItem>>> RowsWithin(double width) => specs.Select(spec => spec.VolumeOf is null && legend.Position is LegendPosition.Top or LegendPosition.Bottom
+            ? Rows(ItemsOf(spec.Name), EntryWidth, width)
             : []).ToList();
         double BandOf(int count) => count == 0 ? 0 : count * lh + pad / 2;
 
@@ -439,11 +442,17 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             var zero = left is { } l && l.Min <= 0 && l.Max >= 0 ? YOf(l, 0, plot) : right is { } r && r.Min <= 0 && r.Max >= 0 ? YOf(r, 0, plot) : (double?)null;
             // At the chart's side the legends of plots side by side are one column.
             (int Above, int All)? column = lain is null ? null
-                : (specs.Take(pi).Sum(p => LegendSeries(definition.Series, legendKeys, p.Name).Count), specs.Sum(p => LegendSeries(definition.Series, legendKeys, p.Name).Count));
-            var entries = Legend(LegendSeries(definition.Series, legendKeys, name), rows[pi], legend, metrics, plot, legendY, looks,
-                s => definition.Series.Where(o => legendKeys[o.Id] == legendKeys[s.Id]).All(o => !visible.Contains(o)),
-                s => legendKeys[s.Id], EntryWidth, column);
-            panels.Add(new PanelScene(name, plot, left, right, zero, pieces, entries) { Totals = totals.ToEquatableList() });
+                : (specs.Take(pi).Sum(p => ItemsOf(p.Name).Count), specs.Sum(p => ItemsOf(p.Name).Count));
+            var places = PlaceLegend(ItemsOf(name), rows[pi], legend, metrics, plot, legendY, EntryWidth, column);
+            var entries = new List<LegendEntry>();
+            var changeKey = new List<ChangeKeyEntry>();
+            foreach (var (item, box) in places)
+                if (item.Role is { } role)
+                    changeKey.Add(new ChangeKeyEntry(role, item.Name, item.Series is { } only ? looks[only.Id] : null, box));
+                else if (item.Series is { } s)
+                    entries.Add(new LegendEntry(legendKeys[s.Id], item.Name, looks[s.Id],
+                        definition.Series.Where(o => legendKeys[o.Id] == legendKeys[s.Id]).All(o => !visible.Contains(o)), box) { Kind = s.Kind });
+            panels.Add(new PanelScene(name, plot, left, right, zero, pieces, entries.ToEquatableList()) { Totals = totals.ToEquatableList(), ChangeKey = changeKey.ToEquatableList() });
         }
 
         foreach (var s in visible.Where(s => s.Segments.Count > 0))
@@ -520,7 +529,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         var (from, to) = Domain(axis, visible, view);
         var pad = metrics.Padding;
         var column = legend?.Position is LegendPosition.Left or LegendPosition.Right && definition.Series.Count > 0
-            ? definition.Series.Max(s => metrics.LineHeight * 1.5 + pad / 2 + metrics.EffectiveTextWidth(LegendName(s)) + pad)
+            ? definition.Series.Select(s => s.Panel).Distinct().SelectMany(panel => LegendItems(definition.Series, keys, panel)).Max(item => LegendItemWidth(item, metrics))
             : 0;
         var plotLeft = pad + (legend?.Position == LegendPosition.Left ? column : 0) + YAxisWidth(metrics);
         var plotRight = metrics.Width - pad - (legend?.Position == LegendPosition.Right ? column : 0)
@@ -581,33 +590,52 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         return xs.Select(x => (x, map(x))).OrderBy(p => p.Item2).ThenBy(p => p.x).ToList();
     }
 
-    // Top and bottom legends wrap their entries into rows the plot's width.
-    private static List<List<ChartSeries>> Rows(List<ChartSeries> series, Func<ChartSeries, double> width, double plotWidth)
+    // What a panel's legend holds: an entry for a series, or, with a role, a word of the key of its Changes' bars, whose
+    // series is the panel's only Change (ADR-0751).
+    private readonly record struct LegendItem(BarRole? Role, string Name, ChartSeries? Series);
+
+    private static List<LegendItem> LegendItems(IReadOnlyList<ChartSeries> all, Dictionary<string, string> keys, string panel)
     {
-        var rows = new List<List<ChartSeries>>();
+        var series = LegendSeries(all, keys, panel);
+        var items = series.Select(s => new LegendItem(null, LegendName(s), s)).ToList();
+        var changes = series.Where(s => s.Kind == SeriesKind.Change).ToList();
+        if (changes.Count == 0) return items;
+        var only = changes.Count == 1 ? changes[0] : null;
+        items.Add(new LegendItem(BarRole.Rise, "Increase", only));
+        items.Add(new LegendItem(BarRole.Fall, "Decrease", only));
+        // A walk that is handed no total and asks for none has no solid bar for the word to explain.
+        if (changes.Any(s => s.Points.Any(p => p.Part != WalkPart.Change))) items.Add(new LegendItem(BarRole.Total, "Total", only));
+        return items;
+    }
+
+    private static double LegendItemWidth(LegendItem item, ChartMetrics m) => m.LineHeight * 1.5 + m.Padding / 2 + m.EffectiveTextWidth(item.Name) + m.Padding;
+
+    // Top and bottom legends wrap their entries into rows the plot's width.
+    private static List<List<LegendItem>> Rows(List<LegendItem> items, Func<LegendItem, double> width, double plotWidth)
+    {
+        var rows = new List<List<LegendItem>>();
         var used = 0d;
-        foreach (var s in series)
+        foreach (var item in items)
         {
-            var w = width(s);
+            var w = width(item);
             if (rows.Count == 0 || used + w > plotWidth && rows[^1].Count > 0)
             {
                 rows.Add([]);
                 used = 0;
             }
-            rows[^1].Add(s);
+            rows[^1].Add(item);
             used += w;
         }
         return rows;
     }
 
-    private static EquatableList<LegendEntry> Legend(List<ChartSeries> series, List<List<ChartSeries>> rows, LegendPlacement legend, ChartMetrics metrics,
-        Box plot, double legendY, IReadOnlyDictionary<string, SeriesLook> looks, Func<ChartSeries, bool> hidden, Func<ChartSeries, string> key, Func<ChartSeries, double> width,
-        (int Above, int All)? shared = null)
+    private static List<(LegendItem Item, Box Box)> PlaceLegend(List<LegendItem> items, List<List<LegendItem>> rows, LegendPlacement legend, ChartMetrics metrics,
+        Box plot, double legendY, Func<LegendItem, double> width, (int Above, int All)? shared = null)
     {
         var lh = metrics.LineHeight;
         var pad = metrics.Padding;
-        var entries = new List<LegendEntry>();
-        LegendEntry Entry(ChartSeries s, double x, double y) => new(key(s), LegendName(s), looks[s.Id], hidden(s), new Box(x, y, width(s), lh)) { Kind = s.Kind };
+        var placed = new List<(LegendItem Item, Box Box)>();
+        void Place(LegendItem item, double x, double y) => placed.Add((item, new Box(x, y, width(item), lh)));
         double Offset(double space, double used) => legend.Align switch
         {
             LegendAlign.Centre => (space - used) / 2,
@@ -620,26 +648,26 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 for (var r = 0; r < rows.Count; r++)
                 {
                     var x = plot.X + Math.Max(0, Offset(plot.Width, rows[r].Sum(width)));
-                    foreach (var s in rows[r])
+                    foreach (var item in rows[r])
                     {
-                        entries.Add(Entry(s, x, legendY + r * lh));
-                        x += width(s);
+                        Place(item, x, legendY + r * lh);
+                        x += width(item);
                     }
                 }
                 break;
             case LegendPosition.Left or LegendPosition.Right:
-                var column = series.Count == 0 ? 0 : series.Max(width);
+                var column = items.Count == 0 ? 0 : items.Max(width);
                 var x0 = legend.Position == LegendPosition.Left ? pad : metrics.Width - pad - column;
-                var (above, all) = shared ?? (0, series.Count);
+                var (above, all) = shared ?? (0, items.Count);
                 var y = plot.Y + Math.Max(0, Offset(plot.Height, all * lh)) + above * lh;
-                foreach (var s in series)
+                foreach (var item in items)
                 {
-                    entries.Add(Entry(s, x0, y));
+                    Place(item, x0, y);
                     y += lh;
                 }
                 break;
         }
-        return entries.ToEquatableList();
+        return placed;
     }
 
     /// <summary>The quotes an Interpolated series is paired with.</summary>

@@ -22,7 +22,7 @@ import { defined, elementAt } from '../must';
 import { roundHalfToEven, roundToDigits } from '../numbers';
 import { chartCsvWide, chartTable, type ChartTable } from '../csv';
 import { readingAt, readingOfEdge, readingOfMark, type ChartReading } from '../reading';
-import { buildScene, legendMembers, positionAt, valueAt, type ChartScene, type LegendPlacement } from '../scene';
+import { buildScene, legendMembers, positionAt, valueAt, type ChangeWords, type ChartScene, type LegendPlacement } from '../scene';
 import { chartSummary } from '../summary';
 import type { AxisStyle } from '../ticks';
 import { ChartSlot, checkedChartChrome, type ChartChrome, type ChartCommand, type ChartFiltersSlotContext, type ChartMenuSlotContext, type ChartToolbarSlotContext } from './chart-chrome';
@@ -524,7 +524,13 @@ export class ChartElement {
     #inputs(): readonly unknown[] {
         const o = this.#options;
         return [o.definition, this.#width, this.#height, this.#density, o.legend, o.axisStyle, o.independentScales, o.colourSlots,
-            this.#hidden, this.#range, this.#scale, o.yScale, o.title, o.description];
+            this.#hidden, this.#range, this.#scale, o.yScale, o.title, o.description,
+            // The words, not the caller's function, which a render may make again: they take room in the drawing (ADR-0751).
+            ...Object.values(this.#changeWords)];
+    }
+
+    get #changeWords(): ChangeWords {
+        return { rise: this.#word(chartWordIds.increase), fall: this.#word(chartWordIds.decrease), total: this.#word(chartWordIds.total) };
     }
 
     #rebuild(): void {
@@ -583,6 +589,7 @@ export class ChartElement {
             ...(o.axisStyle === undefined ? {} : { style: o.axisStyle }),
             ...(o.independentScales === undefined ? {} : { independentScales: o.independentScales }),
             ...(o.legend === undefined ? {} : { legend: o.legend }),
+            changeWords: this.#changeWords,
         });
         const summary = chartSummary(o.definition, scene, o.title, o.description);
         return { metrics, lineHeight, fontSize: font, view, scene, summary };

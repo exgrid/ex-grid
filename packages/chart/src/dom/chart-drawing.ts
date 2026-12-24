@@ -7,7 +7,7 @@ import { isBars, type BarRole } from '../bars';
 import type { Box } from '../metrics';
 import type { ChartReading } from '../reading';
 import type { ColourKey, SizeKey } from '../point-scales';
-import type { ChartScene, HorizontalTick, LegendEntry, PanelScene, PlacedTotal, SeriesPiece, VerticalAxis } from '../scene';
+import type { ChangeKeyEntry, ChartScene, HorizontalTick, LegendEntry, PanelScene, PlacedTotal, SeriesPiece, VerticalAxis } from '../scene';
 import type { DrawnWhisker } from '../series-drawing';
 import type { SeriesKind, SeriesLook } from '../model';
 import { element, escapeText, lookClasses, markerPath, n } from './svg-markup';
@@ -321,8 +321,26 @@ function totalsMarkup(totals: readonly PlacedTotal[], down: boolean): string {
     return path('ex-chart-total ex-chart-total-halo', d) + path('ex-chart-total', d);
 }
 
-/** A panel's legend (ADR-0271): every series of the panel, a hidden one faded; a click or Enter hides or shows it. */
-export function legendMarkup(entries: readonly LegendEntry[], lineHeight: number): string {
+// What a Change's hollow, half filled and solid bars mean (ADR-0751): a box as it is filled in the plot, and its word. It
+// explains the drawing alone, and hides nothing, so it is no button and no part of the accessible content, where each row
+// of the table says its part.
+function changeKeyMarkup(entries: readonly ChangeKeyEntry[], lh: number): string {
+    if (entries.length === 0) {
+        return '';
+    }
+    const classes = { rise: riseClass, fall: fallClass, total: 'ex-chart-bars' } as const;
+    return element('g', [['class', 'ex-chart-change-key'], ['aria-hidden', 'true']], entries.map(({ role, name, look, box }) => {
+        const mid = box.y + box.height / 2;
+        const centre = box.x + lh * 0.75;
+        return element('g', [['class', `ex-chart-change-key-entry${look === null ? '' : ` ${lookClasses(look)}`}`], ['data-role', role]],
+            path(classes[role], rect(centre - lh / 2, mid - lh * 0.3, centre + lh / 2, mid + lh * 0.3))
+            + element('text', [['class', 'ex-chart-legend-name'], ['x', n(box.x + lh * 1.75)], ['y', n(mid)], ['dy', '0.35em']], escapeText(name)));
+    }).join(''));
+}
+
+/** A panel's legend (ADR-0271): every series of the panel, a hidden one faded; a click or Enter hides or shows it. After
+ * them, where the panel draws a Change, what each way its bars are filled means (ADR-0751). */
+export function legendMarkup(entries: readonly LegendEntry[], changeKey: readonly ChangeKeyEntry[], lineHeight: number): string {
     if (entries.length === 0) {
         return '';
     }
@@ -339,7 +357,7 @@ export function legendMarkup(entries: readonly LegendEntry[], lineHeight: number
             ['aria-pressed', e.hidden ? 'false' : 'true'], ['data-series', e.id],
         ], content);
     });
-    return element('g', [['class', 'ex-chart-legend']], written.join(''));
+    return element('g', [['class', 'ex-chart-legend']], written.join('') + changeKeyMarkup(changeKey, lh));
 }
 
 const keyTitle = (title: string, x: number, y: number): string =>
@@ -396,7 +414,7 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
             parts.push({ key: `totals:${panel.name}`, markup: totalsMarkup(panel.totals, scene.down) });
         }
         parts.push(...panel.series.filter(p => !isBars(p)).map(drawn));
-        parts.push({ key: `legend:${panel.name}`, markup: legendMarkup(panel.legend, lineHeight) });
+        parts.push({ key: `legend:${panel.name}`, markup: legendMarkup(panel.legend, panel.changeKey, lineHeight) });
     });
     for (const key of scene.colourKeys) {
         parts.push({ key: `colour:${key.seriesId}`, markup: colourKeyMarkup(key, lineHeight) });

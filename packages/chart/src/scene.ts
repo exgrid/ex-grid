@@ -61,6 +61,21 @@ export interface LegendEntry {
     readonly box: Box;
 }
 
+/** What a way of filling a Change's bar means, said once beside a panel's legend and never a button (ADR-0751). */
+export interface ChangeKeyEntry {
+    /** Which of its bars: a rise, hollow; a fall, half filled; a total, solid. */
+    readonly role: 'rise' | 'fall' | 'total';
+    /** The word: `Increase`, `Decrease` or `Total`, or the caller's. */
+    readonly name: string;
+    /** The look of the panel's only Change, or `null` where it has several, whose key is in the text's colour. */
+    readonly look: SeriesLook | null;
+    /** Where it sits, swatch first. */
+    readonly box: Box;
+}
+
+/** The words of a Change's key, for a caller whose reader does not read English. */
+export type ChangeWords = Readonly<Record<ChangeKeyEntry['role'], string>>;
+
 /** A tick of a vertical axis: its value, its height in pixels, and its label. */
 export type VerticalTick = readonly [value: number, y: number, label: string];
 
@@ -266,6 +281,8 @@ export interface PanelScene {
     readonly series: readonly SeriesPiece[];
     /** Its legend: every series of the panel, hidden ones included (ADR-0271). */
     readonly legend: readonly LegendEntry[];
+    /** What each way its Changes' bars are filled means, after its legend's entries; none where it draws no Change (ADR-0751). */
+    readonly changeKey: readonly ChangeKeyEntry[];
     /** The Price Range whose volume this panel draws, or `null` for a panel of the Consumer's (ADR-0300). */
     readonly volumeOf: string | null;
     /** The totals of its Stacks that hold values of both signs, drawn over their bars (ADR-0750). */
@@ -330,7 +347,11 @@ export interface SceneOptions {
     readonly independentScales?: ReadonlySet<string> | readonly string[];
     /** Where each panel's legend sits (ADR-0271); top, at the start, by default. */
     readonly legend?: LegendPlacement;
+    /** The words of a Change's key (ADR-0751); `Increase`, `Decrease` and `Total` by default. */
+    readonly changeWords?: ChangeWords;
 }
+
+const englishChangeWords: ChangeWords = Object.freeze({ rise: 'Increase', fall: 'Decrease', total: 'Total' });
 
 /** The height in pixels at which `value` stands on `plot`. */
 export function yOf(axis: VerticalAxis, value: number, plot: Box): number {
@@ -415,14 +436,14 @@ interface AxisRange {
  * legend sits (ADR-0271).
  */
 export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, options: SceneOptions = {}): ChartScene {
-    const { view = {}, style = {}, independentScales = [], legend = {} } = options;
+    const { view = {}, style = {}, independentScales = [], legend = {}, changeWords = englishChangeWords } = options;
     const { position: legendPosition = 'top', align: legendAlign = 'start' } = legend;
     const { hidden: hiddenKeys = [] } = view;
     const hidden = new Set<string>(hiddenKeys);
     const independentPanels = new Set<string>(independentScales);
     const m = resolveMetrics(metrics);
     const { looks, coloursRepeat } = appearanceOf(definition, m.colourSlots);
-    const framed = frame(definition, m, view, hidden, legendPosition);
+    const framed = frame(definition, m, view, hidden, legendPosition, changeWords);
     const { axis, visible, from, to } = framed;
     const legendKeys = legendKeysOf(definition.series);
     const categories = axis.effectiveScale === 'categories';
@@ -468,11 +489,11 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
             specs.push({ name: `${s.name} volume`, volumeOf: s });
         }
     }
-    const swatch = lh * 1.5;
-    const entryWidth = (s: ChartSeries): number => swatch + pad / 2 + m.textWidth(legendName(s)) + pad;
-    const rowsWithin = (width: number): readonly (readonly (readonly ChartSeries[])[])[] =>
+    const entryWidth = (item: LegendItem): number => legendItemWidth(item, m);
+    const itemsOf = (panel: string): readonly LegendItem[] => legendItems(definition.series, legendKeys, panel, changeWords);
+    const rowsWithin = (width: number): readonly (readonly (readonly LegendItem[])[])[] =>
         specs.map(spec => (spec.volumeOf === null && (legendPosition === 'top' || legendPosition === 'bottom')
-            ? legendRows(legendSeries(definition.series, legendKeys, spec.name), entryWidth, width)
+            ? legendRows(itemsOf(spec.name), entryWidth, width)
             : []));
     const bandOf = (count: number): number => (count === 0 ? 0 : count * lh + pad / 2);
 
@@ -628,12 +649,21 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
         const zero = left !== null && left.min <= 0 && left.max >= 0 ? yOf(left, 0, plot)
             : right !== null && right.min <= 0 && right.max >= 0 ? yOf(right, 0, plot) : null;
         // At the chart's side the legends of plots side by side are one column.
-        const above = lain === undefined ? 0 : specs.slice(0, pi).reduce((sum, p) => sum + legendSeries(definition.series, legendKeys, p.name).length, 0);
-        const column = lain === undefined ? undefined : { above, all: specs.reduce((sum, p) => sum + legendSeries(definition.series, legendKeys, p.name).length, 0) };
-        const entries = legendOf(legendSeries(definition.series, legendKeys, name), elementAt(rows, pi), legendPosition, legendAlign, m, plot, legendY, lookOf,
-            s => definition.series.filter(o => keyOf(o) === keyOf(s)).every(o => !visibleIds.has(o.id)),
-            keyOf, entryWidth, column);
-        panels.push(Object.freeze({ name, plot, left, right, zeroY: zero, series: Object.freeze(pieces), legend: entries, volumeOf: null, totals: Object.freeze(totals) }));
+        const above = lain === undefined ? 0 : specs.slice(0, pi).reduce((sum, p) => sum + itemsOf(p.name).length, 0);
+        const column = lain === undefined ? undefined : { above, all: specs.reduce((sum, p) => sum + itemsOf(p.name).length, 0) };
+        const places = placeLegend(itemsOf(name), elementAt(rows, pi), legendPosition, legendAlign, m, plot, legendY, entryWidth, column);
+        const entries: LegendEntry[] = [];
+        const changeKey: ChangeKeyEntry[] = [];
+        for (const { item, box } of places) {
+            if (item.role === undefined) {
+                const { series: s } = item;
+                const allHidden = definition.series.filter(o => keyOf(o) === keyOf(s)).every(o => !visibleIds.has(o.id));
+                entries.push(Object.freeze({ id: keyOf(s), name: item.name, look: lookOf(s), kind: s.kind, hidden: allHidden, box }));
+            } else {
+                changeKey.push(Object.freeze({ role: item.role, name: item.name, look: item.series === undefined ? null : lookOf(item.series), box }));
+            }
+        }
+        panels.push(Object.freeze({ name, plot, left, right, zeroY: zero, series: Object.freeze(pieces), legend: Object.freeze(entries), changeKey: Object.freeze(changeKey), volumeOf: null, totals: Object.freeze(totals) }));
     }
 
     for (const s of visible) {
@@ -776,19 +806,19 @@ function logarithmicRefusal(visible: readonly ChartSeries[], axis: ChartAxis, fr
 export function frameOf(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView): Frame {
     const { hidden = [] } = view;
     // Only a legend at the left or the right narrows the plot; C#'s files pass none, which is the top's width.
-    return frame(definition, resolveMetrics(metrics), view, new Set<string>(hidden), 'top');
+    return frame(definition, resolveMetrics(metrics), view, new Set<string>(hidden), 'top', englishChangeWords);
 }
 
 // The axis as the viewer switched it, the visible series, the range shown, and the plot's span in pixels
 // and in device pixels.
-function frame(definition: ChartDefinition, m: ChartMetricsResolved, view: ChartView, hidden: ReadonlySet<string>, legend: LegendPosition): Frame {
+function frame(definition: ChartDefinition, m: ChartMetricsResolved, view: ChartView, hidden: ReadonlySet<string>, legend: LegendPosition, words: ChangeWords): Frame {
     const axis = axisOf(definition, view);
     const keys = legendKeysOf(definition.series);
     const visible = definition.series.filter(s => !hidden.has(s.id) && !hidden.has(defined(keys.get(s.id), s.id)));
     const [from, to] = domain(axis, visible, view);
     const pad = m.padding;
     const column = (legend === 'left' || legend === 'right') && definition.series.length > 0
-        ? greatest(definition.series.map(s => m.lineHeight * 1.5 + pad / 2 + m.textWidth(legendName(s)) + pad))
+        ? greatest([...new Set(definition.series.map(s => s.panel))].flatMap(panel => legendItems(definition.series, keys, panel, words)).map(item => legendItemWidth(item, m)))
         : 0;
     const plotLeft = pad + (legend === 'left' ? column : 0) + yAxisWidth(m);
     const plotRight = m.width - pad - (legend === 'right' ? column : 0)
@@ -860,33 +890,57 @@ function positionsOf(visible: readonly ChartSeries[], from: number, to: number, 
     return [...xs].map(x => Object.freeze([x, map(x)] as const)).toSorted((a, b) => (byNumber(a[1], b[1]) === 0 ? byNumber(a[0], b[0]) : byNumber(a[1], b[1])));
 }
 
+// What a panel's legend holds, in order: an entry for each series, then the key of its Changes' bars (ADR-0751).
+type LegendItem =
+    | { readonly role?: undefined; readonly name: string; readonly series: ChartSeries }
+    // Its look is that of `series`, the panel's only Change; a key several Changes share has none.
+    | { readonly role: ChangeKeyEntry['role']; readonly name: string; readonly series: ChartSeries | undefined };
+
+interface PlacedItem {
+    readonly item: LegendItem;
+    readonly box: Box;
+}
+
+function legendItems(all: readonly ChartSeries[], keys: ReadonlyMap<string, string>, panel: string, words: ChangeWords): readonly LegendItem[] {
+    const series = legendSeries(all, keys, panel);
+    const items: LegendItem[] = series.map(s => ({ name: legendName(s), series: s }));
+    const changes = series.filter(s => s.kind === 'change');
+    if (changes.length === 0) return items;
+    const only = changes.length === 1 ? changes[0] : undefined;
+    // A walk that is handed no total and asks for none has no solid bar for the word to explain.
+    const totals = changes.some(s => s.points.some(p => p.part !== undefined && p.part !== 'change'));
+    const roles: readonly ChangeKeyEntry['role'][] = totals ? ['rise', 'fall', 'total'] : ['rise', 'fall'];
+    return [...items, ...roles.map(role => ({ role, name: words[role], series: only }))];
+}
+
+const legendItemWidth = ({ name }: LegendItem, m: ChartMetricsResolved): number => m.lineHeight * 1.5 + m.padding / 2 + m.textWidth(name) + m.padding;
+
 // Top and bottom legends wrap their entries into rows the plot's width.
-function legendRows(series: readonly ChartSeries[], width: (s: ChartSeries) => number, plotWidth: number): ChartSeries[][] {
-    const rows: ChartSeries[][] = [];
+function legendRows(items: readonly LegendItem[], width: (item: LegendItem) => number, plotWidth: number): LegendItem[][] {
+    const rows: LegendItem[][] = [];
     let used = 0;
-    for (const s of series) {
-        const w = width(s);
+    for (const item of items) {
+        const w = width(item);
         const current = rows[rows.length - 1];
         if (current === undefined || (used + w > plotWidth && current.length > 0)) {
-            rows.push([s]);
+            rows.push([item]);
             used = w;
             continue;
         }
-        current.push(s);
+        current.push(item);
         used += w;
     }
     return rows;
 }
 
-function legendOf(series: readonly ChartSeries[], rows: readonly (readonly ChartSeries[])[], position: LegendPosition, align: LegendAlign, m: ChartMetricsResolved,
-    plot: Box, legendY: number, lookOf: (s: ChartSeries) => SeriesLook, hidden: (s: ChartSeries) => boolean, key: (s: ChartSeries) => string,
-    width: (s: ChartSeries) => number, shared?: { readonly above: number; readonly all: number }): readonly LegendEntry[] {
+function placeLegend(items: readonly LegendItem[], rows: readonly (readonly LegendItem[])[], position: LegendPosition, align: LegendAlign, m: ChartMetricsResolved,
+    plot: Box, legendY: number, width: (item: LegendItem) => number, shared?: { readonly above: number; readonly all: number }): readonly PlacedItem[] {
     const lh = m.lineHeight;
     const pad = m.padding;
-    const entries: LegendEntry[] = [];
-    const entry = (s: ChartSeries, x: number, y: number): LegendEntry => Object.freeze({
-        id: key(s), name: legendName(s), look: lookOf(s), kind: s.kind, hidden: hidden(s), box: Object.freeze({ x, y, width: width(s), height: lh }),
-    });
+    const placed: PlacedItem[] = [];
+    const place = (item: LegendItem, x: number, y: number): void => {
+        placed.push({ item, box: Object.freeze({ x, y, width: width(item), height: lh }) });
+    };
     const offset = (space: number, used: number): number => {
         switch (align) {
             case 'centre':
@@ -903,21 +957,21 @@ function legendOf(series: readonly ChartSeries[], rows: readonly (readonly Chart
         case 'top':
         case 'bottom':
             rows.forEach((row, r) => {
-                let x = plot.x + Math.max(0, offset(plot.width, row.reduce((sum, s) => sum + width(s), 0)));
-                for (const s of row) {
-                    entries.push(entry(s, x, legendY + r * lh));
-                    x += width(s);
+                let x = plot.x + Math.max(0, offset(plot.width, row.reduce((sum, item) => sum + width(item), 0)));
+                for (const item of row) {
+                    place(item, x, legendY + r * lh);
+                    x += width(item);
                 }
             });
             break;
         case 'left':
         case 'right': {
-            const column = series.length === 0 ? 0 : greatest(series.map(width));
+            const column = items.length === 0 ? 0 : greatest(items.map(width));
             const x0 = position === 'left' ? pad : m.width - pad - column;
-            const { above, all } = shared === undefined ? { above: 0, all: series.length } : shared;
+            const { above, all } = shared === undefined ? { above: 0, all: items.length } : shared;
             let y = plot.y + Math.max(0, offset(plot.height, all * lh)) + above * lh;
-            for (const s of series) {
-                entries.push(entry(s, x0, y));
+            for (const item of items) {
+                place(item, x0, y);
                 y += lh;
             }
             break;
@@ -927,7 +981,7 @@ function legendOf(series: readonly ChartSeries[], rows: readonly (readonly Chart
         default:
             return unreachable(position);
     }
-    return Object.freeze(entries);
+    return placed;
 }
 
 const yAxisWidth = (m: ChartMetricsResolved): number => m.textWidth('-0,000.00') + m.padding;
@@ -1623,7 +1677,7 @@ function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: re
     });
     const p = pieceOf(s, look, name, false, { volumes });
     return Object.freeze({
-        name, plot, left: axis, right: null, zeroY: yOf(axis, 0, plot), series: Object.freeze([p]), legend: Object.freeze([]), volumeOf: s.id, totals: Object.freeze([]),
+        name, plot, left: axis, right: null, zeroY: yOf(axis, 0, plot), series: Object.freeze([p]), legend: Object.freeze([]), changeKey: Object.freeze([]), volumeOf: s.id, totals: Object.freeze([]),
     });
 }
 

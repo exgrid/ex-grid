@@ -62,6 +62,17 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
 export type CandlePeriod = 'row' | 'week' | 'month' | 'quarter' | 'year';
 
 // @public
+export interface ChangeKeyEntry {
+    readonly box: Box;
+    readonly look: SeriesLook | null;
+    readonly name: string;
+    readonly role: 'rise' | 'fall' | 'total';
+}
+
+// @public
+export type ChangeWords = Readonly<Record<ChangeKeyEntry['role'], string>>;
+
+// @public
 export interface ChartAxis {
     readonly daysPerYear: number;
     readonly down: boolean;
@@ -501,6 +512,9 @@ export const chartWordIds: Readonly<{
     aNumber: "exchart.filters.a-number";
     fromAfterTo: "exchart.filters.from-after-to";
     thinnedAtSource: "exchart.thinned-at-source";
+    increase: "exchart.legend.increase";
+    decrease: "exchart.legend.decrease";
+    total: "exchart.legend.total";
     oneMoreSeries: "exchart.tooltip.one-more";
     moreSeries: "exchart.tooltip.more";
     stylesheetNotice: "exchart.notice.stylesheet";
@@ -840,6 +854,7 @@ export type NamedPosition = readonly [position: number, label: string];
 
 // @public
 export interface PanelScene {
+    readonly changeKey: readonly ChangeKeyEntry[];
     readonly left: VerticalAxis | null;
     readonly legend: readonly LegendEntry[];
     readonly name: string;
@@ -1002,6 +1017,7 @@ export interface RowSeries {
 
 // @public
 export interface SceneOptions {
+    readonly changeWords?: ChangeWords;
     readonly independentScales?: ReadonlySet<string> | readonly string[];
     readonly legend?: LegendPlacement;
     readonly style?: AxisStyle;
