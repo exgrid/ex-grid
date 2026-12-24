@@ -21,7 +21,8 @@ and took some away, under a line that had not moved.
 at 45°, then at 90°, every one of them; one that would take more than a third of the chart's height, or pass its left edge,
 is cut with `…` and is whole in the tooltip; and where even upright names do not fit, a note counts those left out. The rule
 is the axis', so a series shown or hidden does not change it. A Down axis keeps its own, which never turns a name
-([ADR-0753](0753-a-charts-positions-run-down-its-side-and-its-bars-lie-across.md)).
+([ADR-0753](0753-a-charts-positions-run-down-its-side-and-its-bars-lie-across.md)). Outer names that several positions share are
+said once under them, as groups ([ADR-0755](0755-a-position-may-stand-in-groups-whose-names-are-said-once-under-them.md)).
 
 The note says `44 of 60 names do not fit under the plot; the tooltip says each.`, since what stands over the names need no
 longer be bars.

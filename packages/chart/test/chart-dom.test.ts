@@ -559,6 +559,28 @@ describe('createChart', () => {
         expect(values.every(t => Number(t.getAttribute('y')) > foot && t.getAttribute('text-anchor') === 'middle')).toBe(true);
     });
 
+    it('ADR-0755, CH-30: the groups of an axis are one path of lines and a name each, and Chart Filters takes a position by its whole name', () => {
+        const heard: (ChartRange | null)[] = [];
+        for (const down of [false, true]) {
+            const grouped = new ChartDefinition({
+                axis: { values: 'labels', title: 'Quarter', labels: ['Q3', 'Q4', 'Q3', 'Q4'], groups: [['2025'], ['2025'], ['2026'], ['2026']], down },
+                series: [{ id: 'pnl', name: 'P&L', kind: 'amount', points: points([4, 5, 6, 7]) }],
+            });
+            const { root } = mount({ definition: grouped, onRangeChanged: range => { heard.push(range); } });
+            expect([...root.querySelectorAll('.ex-chart-tick-x')].map(t => t.textContent)).toEqual(['Q3', 'Q4', 'Q3', 'Q4']);
+            expect([...root.querySelectorAll('.ex-chart-tick-group')].map(t => t.textContent)).toEqual(['2025', '2026']);
+            expect(strokesOf(q(root, '.ex-chart-group-lines'))).toBe(2);
+            click(q(root, '.ex-chart-filters-toggle'));
+            const from = q(root, '.ex-chart-from', HTMLInputElement);
+            expect(from.value).toBe('');
+            from.value = '2026 / Q3';
+            from.dispatchEvent(new Event('input', { bubbles: true }));
+            click(q(root, '.ex-chart-apply'));
+            expect([...root.querySelectorAll('.ex-chart-tick-group')].map(t => t.textContent)).toEqual(['2026']);
+        }
+        expect(heard).toEqual([{ from: 2 }, { from: 2 }]);
+    });
+
     it('ADR-0753, ADR-0270: the guide lies along the row, the tooltip opens under its bars, and over them near the foot', () => {
         const root = lying();
         pointer('pointermove', at(root, 0.9, 0.1));

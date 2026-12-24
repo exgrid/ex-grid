@@ -4,7 +4,8 @@
 import type { ChartAxis } from '../model';
 import { dateOf, dayNumber, isoDate, wholeDay } from '../day-numbers';
 import { roundTrip } from '../invariant-text';
-import { elementAt, unreachable } from '../must';
+import { unreachable } from '../must';
+import { labelName } from '../values';
 
 /** What a typed end reads as: the axis' own end where nothing was typed, a position, or nothing it holds. */
 export type TypedEnd = { readonly read: true; readonly position: number | null } | { readonly read: false };
@@ -46,9 +47,10 @@ export function readEnd(axis: ChartAxis, text: string | null): TypedEnd {
             return dateOf(position).day === day ? { read: true, position } : unread;
         }
         case 'labels': {
-            let i = axis.labels.indexOf(t);
+            const names = axis.labels.map((_, at) => labelName(axis, at));
+            let i = names.indexOf(t);
             if (i < 0) {
-                i = axis.labels.findIndex(l => upper(l) === upper(t));
+                i = names.findIndex(name => upper(name) === upper(t));
             }
             return i >= 0 ? { read: true, position: i } : unread;
         }
@@ -74,7 +76,7 @@ export function writeEnd(axis: ChartAxis, position: number): string {
         return isoDate(dateOf(wholeDay(position)));
     }
     if (axis.values === 'labels' && position >= 0 && position < axis.labels.length) {
-        return elementAt(axis.labels, Math.trunc(position));
+        return labelName(axis, Math.trunc(position));
     }
     return roundTrip(position);
 }

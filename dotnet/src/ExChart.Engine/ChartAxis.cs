@@ -24,6 +24,14 @@ public sealed record ChartAxis
     public IReadOnlyList<string> Labels { get; init; } = [];
 
     /// <summary>
+    /// For each of the <see cref="Labels"/>, the names of the groups its position stands in, outermost first (ADR-0755).
+    /// Neighbours that share a name have it said once under them, or beside them where the axis is <see cref="Down"/>, and
+    /// a position named alone is named with its groups, <c>North America / Canada</c>. A list for every label, empty for
+    /// one in no group; no list at all where none is in any.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<string>> Groups { get; init; } = [];
+
+    /// <summary>
     /// Labels for declared positions, such as "6M" at 0.5, shown in place of the number; a Number
     /// axis drawn as categories places these positions evenly, in order.
     /// </summary>
@@ -95,9 +103,22 @@ public sealed record ChartAxis
     public string Write(double position) => Format is { } f ? f(position) : ReadCode is { } code ? ChartCodes.WritePosition(code, Values, position) : Values switch
     {
         AxisValues.Dates => DateOnly.FromDayNumber((int)position).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-        AxisValues.Labels => position >= 0 && position < Labels.Count && position == Math.Floor(position) ? Labels[(int)position] : position.ToString("R", CultureInfo.InvariantCulture),
+        AxisValues.Labels => position >= 0 && position < Labels.Count && position == Math.Floor(position) ? LabelName((int)position) : position.ToString("R", CultureInfo.InvariantCulture),
         _ => Named.FirstOrDefault(n => n.Position == position).Label ?? position.ToString("R", CultureInfo.InvariantCulture),
     };
+
+    // A labels axis' position named alone, with the groups it stands in before it (ADR-0755).
+    internal string LabelName(int index) => Groups.Count == 0 ? Labels[index] : string.Join(" / ", Groups[index].Append(Labels[index]));
+
+    // Refuses groups that do not say where each label stands (ADR-0755).
+    internal void CheckGroups()
+    {
+        if (Groups.Count == 0) return;
+        if (Values != AxisValues.Labels)
+            throw new ChartRefusedException($"The axis places {(Values == AxisValues.Dates ? "dates" : "numbers")}, which stand in no groups: only a labels axis takes them.");
+        if (Groups.Count != Labels.Count)
+            throw new ChartRefusedException($"The axis has {Labels.Count} label{(Labels.Count == 1 ? "" : "s")} and groups for {Groups.Count}: each label needs the names of its own groups, an empty list where it stands in none.");
+    }
 
     /// <summary>The scale, defaults applied.</summary>
     public AxisScale EffectiveScale => Scale ?? (Values == AxisValues.Labels ? AxisScale.Categories : AxisScale.Proportional);

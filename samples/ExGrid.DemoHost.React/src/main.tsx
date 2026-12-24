@@ -14,6 +14,7 @@ import { Chart } from './pages/chart';
 import { ChartAmounts } from './pages/chart-amounts';
 import { ChartLying } from './pages/chart-lying';
 import { ChartWalk } from './pages/chart-walk';
+import { ChartGroups } from './pages/chart-groups';
 import { ChartBridge } from './pages/chart-bridge';
 import { ChartCandles } from './pages/chart-candles';
 import { ChartSpecPage } from './pages/chart-spec';
@@ -74,7 +75,7 @@ declare global {
 
 window.exDemo = Object.freeze({ navigateTo });
 
-const pages = { '': Home, virtual: Virtual, wide: Wide, fetch: Fetch, 'grid-live-local': GridLiveLocal, features: Features, 'editable-rows': EditableRows, 'pinned-rows': PinnedRows, 'row-groups': RowGroupsPage, 'group-toggle': GroupToggle, 'filter-panel': FilterPanel, cells: Cells, chart: Chart, 'chart-amounts': ChartAmounts, 'chart-lying': ChartLying, 'chart-walk': ChartWalk, 'chart-bridge': ChartBridge, 'chart-candles': ChartCandles, scatter: Scatter, 'chart-spec': ChartSpecPage, surface: Surface,
+const pages = { '': Home, virtual: Virtual, wide: Wide, fetch: Fetch, 'grid-live-local': GridLiveLocal, features: Features, 'editable-rows': EditableRows, 'pinned-rows': PinnedRows, 'row-groups': RowGroupsPage, 'group-toggle': GroupToggle, 'filter-panel': FilterPanel, cells: Cells, chart: Chart, 'chart-amounts': ChartAmounts, 'chart-lying': ChartLying, 'chart-walk': ChartWalk, 'chart-groups': ChartGroups, 'chart-bridge': ChartBridge, 'chart-candles': ChartCandles, scatter: Scatter, 'chart-spec': ChartSpecPage, surface: Surface,
     'chart-showcase/exposure': ExposureShowcase, 'chart-showcase/cds-spread': CdsSpreadShowcase,
     'chart-showcase/fx-volatility': FxVolatilityShowcase, 'chart-showcase/equity-index': EquityIndexShowcase,
     'chart-showcase/binomial-lattice': BinomialLatticeShowcase, 'chart-showcase/curves': CurvesShowcase,

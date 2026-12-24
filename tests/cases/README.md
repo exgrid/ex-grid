@@ -1008,7 +1008,8 @@ The chart of a Pivot Report (ADR-0752): xUnit runs them against ExPivot.Chart
 A report source over a Pivot Source of the data set, made as a `pivotXlsx` case makes one, is read under the case's
 `layout`, `locale` and `words`, with the `options` it names: `kind`, `stack`, `across`, `down`, `maxLeaves`, and
 `valueFields`, a list by the Value Field's place of what `valueField` answers for it. It is answered by the chart's
-`title`, its `notes`, its `axis` (what stands across and its title, with the `labels` where it stands by name, and `down`
+`title`, its `notes`, its `axis` (what stands across and its title, with the `labels` where it stands by name,
+their `groups` where any has one, and `down`
 where it does), and its `series`: each one's `id`, `name`, `kind`, `panel`, colour key, Excel format code, whatever else it
 declares, and its `points`, each `[position, figure, the figure as the chart writes it, the Items of its row, the value
 column it was read from]`, the last two through `cellOf`. A reading refused by name is answered by

@@ -71,6 +71,7 @@ public sealed record ChartDefinition
         if (logarithmic && Axis.Values != AxisValues.Numbers)
             throw new ChartRefusedException("Only a number axis can be logarithmic.");
         ChartCodes.CheckAxis(Axis);
+        Axis.CheckGroups();
         foreach (var s in Series)
         {
             if (!ids.Add(s.Id))

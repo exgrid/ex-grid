@@ -11,7 +11,7 @@ import { defined, elementAt, unreachable } from './must';
 import { hasOpen } from './price-ranges';
 import { frameOf, quotesOf } from './scene';
 import { sample, segmentAt } from './series-drawing';
-import { invariantText, writeObject } from './values';
+import { invariantText, labelName, writeObject } from './values';
 import { partOf, walkOf } from './walks';
 
 /** A table of what the chart shows: a header and rows of invariant text. */
@@ -304,11 +304,11 @@ function position(axis: ChartAxis, x: number): string {
         case 'dates':
             return isoDate(dateOf(wholeDay(x)));
         case 'labels': {
-            const label = axis.labels[wholeDay(x)];
-            if (label === undefined) {
+            const i = wholeDay(x);
+            if (axis.labels[i] === undefined) {
                 throw new RangeError(`${roundTrip(x)} is not one of the axis' ${String(axis.labels.length)} labels.`);
             }
-            return label;
+            return labelName(axis, i);
         }
         case 'numbers':
             return roundTrip(x);

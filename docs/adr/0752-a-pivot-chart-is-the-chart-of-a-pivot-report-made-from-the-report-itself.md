@@ -64,9 +64,11 @@ the chart's, `PivotChartError` with the source's own refusal inside it.
 - **A Value Field is always a series, never a position**, also where Σ Values stands in Rows: a position that held a price in
   one place and a count in the next would put two units on one bar chart's axis.
 - **A name is the report's label.** Where several fields stand in Rows, a position is named by all of them, outermost first,
-  `Americas / Credit`, as a Details tab is. A series is named by its column Items the same way, by its Value Field where there
-  is no column field, and by both, `Credit - Sum of P&L`, where the chart draws several Value Fields: a chart says no panel's
-  name, so its legend and its tooltip are the only places that can say which figure a bar is.
+  `Americas / Credit`, as a Details tab is; on the axis the outer names stand once, as the groups of the inner ones
+  ([ADR-0755](0755-a-position-may-stand-in-groups-whose-names-are-said-once-under-them.md), 2026-12-24). A series
+  is named by its column Items the same way, by its Value Field where there is no column field, and by both,
+  `Credit - Sum of P&L`, where the chart draws several Value Fields: a chart says no panel's name, so its legend and its
+  tooltip are the only places that can say which figure a bar is.
 - **The chart's `title`** is the captions of the Value Fields it draws, `Sum of P&L, Count of Trades`: what the Consumer gives
   ExChart as its `title`, the name its summary and its table begin with (ADR-0275), and a heading above it if they want one.
 - **A collapsed Item is one position**, so expanding and collapsing in the table is the chart's drill down and up.
@@ -158,4 +160,4 @@ last one (ADR-0068): two readers of one would drop each other's versions, and th
 
 ## Later
 
-Names in tiers, the outer Item once under its group as Excel draws them; a Board's chart over a pivot, so that an AI can ask for one; and a chart that writes its figures in a locale, which is ExChart's to decide.
+A Board's chart over a pivot, so that an AI can ask for one; and a chart that writes its figures in a locale, which is ExChart's to decide.

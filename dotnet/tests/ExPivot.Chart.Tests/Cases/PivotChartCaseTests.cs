@@ -94,6 +94,7 @@ public class PivotChartCaseTests
                 ["values"] = Name(axis.Values),
                 ["title"] = axis.Title,
                 ["labels"] = axis.Values == AxisValues.Labels ? new JsonArray([.. axis.Labels.Select(label => (JsonNode)label)]) : null,
+                ["groups"] = axis.Groups.Count > 0 ? new JsonArray([.. axis.Groups.Select(names => new JsonArray([.. names.Select(name => (JsonNode)name)]))]) : null,
                 ["down"] = axis.Down ? true : null,
             }),
             ["series"] = new JsonArray([.. chart.Definition.Series.Select(series => (JsonNode)Series(chart, series))]),

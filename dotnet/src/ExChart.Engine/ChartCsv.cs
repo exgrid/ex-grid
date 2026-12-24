@@ -262,7 +262,7 @@ public static partial class ChartCsv
     private static string X(ChartAxis axis, double x) => axis.Values switch
     {
         AxisValues.Dates => DateOnly.FromDayNumber((int)x).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-        AxisValues.Labels => axis.Labels[(int)x],
+        AxisValues.Labels => axis.LabelName((int)x),
         _ => x.ToString("R", CultureInfo.InvariantCulture),
     };
 

@@ -31,7 +31,7 @@ function series(overrides: Partial<WireSeries> = {}): WireSeries {
 
 function definition(s: WireSeries = series()): WireDefinition {
     return {
-        axis: { values: 'numbers', title: '', scale: null, labels: [], named: [], daysPerYear: 365, packed: false, down: false, formatCode: null, formatScript: null },
+        axis: { values: 'numbers', title: '', scale: null, labels: [], groups: [], named: [], daysPerYear: 365, packed: false, down: false, formatCode: null, formatScript: null },
         series: [s],
         notes: [],
     };
@@ -84,6 +84,13 @@ describe('a definition .NET wrote', () => {
         const wire = definition(series({ kind: 'amount', names: null, rows: null }));
         expect(readDefinition({ ...wire, axis: { ...wire.axis, down: true } }).axis.down).toBe(true);
         expect(readDefinition(wire).axis.down).not.toBe(true);
+    });
+
+    it('ADR-0755: the groups each label stands in cross with it', () => {
+        const wire = definition(series({ kind: 'amount', x: [0, 1], y: [1, 2], names: null, rows: null }));
+        const groups = [['Americas', 'New York'], []];
+        const { axis } = readDefinition({ ...wire, axis: { ...wire.axis, values: 'labels', labels: ['Credit', 'Asia'], groups } });
+        expect(axis.groups).toEqual(groups);
     });
 
     it('ADR-0751: a Change crosses with what each of its points is, and a series of changes alone with no such column', () => {

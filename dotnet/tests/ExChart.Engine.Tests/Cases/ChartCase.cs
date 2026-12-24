@@ -465,12 +465,13 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 
     private static ChartAxis Axis(JsonElement e)
     {
-        Allow(e, "an axis", "values", "title", "scale", "labels", "named", "daysPerYear", "packed", "down", "formatCode");
+        Allow(e, "an axis", "values", "title", "scale", "labels", "groups", "named", "daysPerYear", "packed", "down", "formatCode");
         var axis = new ChartAxis { Values = Enum<AxisValues>(e.GetProperty("values")) };
         if (e.TryGetProperty("title", out var title)) axis = axis with { Title = title.GetString()! };
         if (e.TryGetProperty("scale", out var scale)) axis = axis with { Scale = Enum<AxisScale>(scale) };
         if (e.TryGetProperty("labels", out var labels)) axis = axis with { Labels = labels.EnumerateArray().Select(l => l.GetString()!).ToList() };
         if (e.TryGetProperty("named", out var named)) axis = axis with { Named = named.EnumerateArray().Select(n => (Position(n[0]), n[1].GetString()!)).ToList() };
+        if (e.TryGetProperty("groups", out var groups)) axis = axis with { Groups = groups.EnumerateArray().Select(names => (IReadOnlyList<string>)names.EnumerateArray().Select(g => g.GetString()!).ToList()).ToList() };
         if (e.TryGetProperty("daysPerYear", out var days)) axis = axis with { DaysPerYear = Number(days) };
         if (e.TryGetProperty("packed", out var packed)) axis = axis with { Packed = packed.GetBoolean() };
         if (e.TryGetProperty("down", out var down)) axis = axis with { Down = down.GetBoolean() };

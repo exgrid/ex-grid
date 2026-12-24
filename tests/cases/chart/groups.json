@@ -1,0 +1,2825 @@
+{
+  "about": "The groups the positions of a labels axis stand in (ADR-0755): whose names are said once and where, what is cut and what is counted, the whole name wherever a position is named alone, and the refusals.",
+  "kind": "chart",
+  "definitions": {
+    "regions": {
+      "axis": {
+        "values": "labels",
+        "title": "Region / Country",
+        "labels": [
+          "Canada",
+          "Mexico",
+          "France",
+          "Italy",
+          "Asia"
+        ],
+        "groups": [
+          [
+            "North America"
+          ],
+          [
+            "North America"
+          ],
+          [
+            "Europe"
+          ],
+          [
+            "Europe"
+          ],
+          []
+        ]
+      },
+      "series": [
+        {
+          "id": "s",
+          "name": "Sales",
+          "kind": "amount",
+          "points": [
+            [
+              0,
+              10
+            ],
+            [
+              1,
+              11
+            ],
+            [
+              2,
+              12
+            ],
+            [
+              3,
+              13
+            ],
+            [
+              4,
+              14
+            ]
+          ]
+        }
+      ]
+    },
+    "lying": {
+      "axis": {
+        "values": "labels",
+        "title": "Region / Country",
+        "labels": [
+          "Canada",
+          "Mexico",
+          "France",
+          "Italy",
+          "Asia"
+        ],
+        "groups": [
+          [
+            "North America"
+          ],
+          [
+            "North America"
+          ],
+          [
+            "Europe"
+          ],
+          [
+            "Europe"
+          ],
+          []
+        ],
+        "down": true
+      },
+      "series": [
+        {
+          "id": "s",
+          "name": "Sales",
+          "kind": "amount",
+          "points": [
+            [
+              0,
+              10
+            ],
+            [
+              1,
+              11
+            ],
+            [
+              2,
+              12
+            ],
+            [
+              3,
+              13
+            ],
+            [
+              4,
+              14
+            ]
+          ]
+        }
+      ]
+    },
+    "quarters": {
+      "axis": {
+        "values": "labels",
+        "title": "Year / Quarter / Month",
+        "labels": [
+          "Nov",
+          "Dec",
+          "Jan",
+          "Feb",
+          "Mar",
+          "Apr"
+        ],
+        "groups": [
+          [
+            "2025",
+            "Q4"
+          ],
+          [
+            "2025",
+            "Q4"
+          ],
+          [
+            "2026",
+            "Q1"
+          ],
+          [
+            "2026",
+            "Q1"
+          ],
+          [
+            "2026",
+            "Q1"
+          ],
+          [
+            "2026",
+            "Q2"
+          ]
+        ]
+      },
+      "series": [
+        {
+          "id": "s",
+          "name": "Sales",
+          "kind": "amount",
+          "points": [
+            [
+              0,
+              10
+            ],
+            [
+              1,
+              11
+            ],
+            [
+              2,
+              12
+            ],
+            [
+              3,
+              13
+            ],
+            [
+              4,
+              14
+            ],
+            [
+              5,
+              15
+            ]
+          ]
+        }
+      ]
+    },
+    "lyingQuarters": {
+      "axis": {
+        "values": "labels",
+        "title": "Year / Quarter / Month",
+        "labels": [
+          "Nov",
+          "Dec",
+          "Jan",
+          "Feb",
+          "Mar",
+          "Apr"
+        ],
+        "groups": [
+          [
+            "2025",
+            "Q4"
+          ],
+          [
+            "2025",
+            "Q4"
+          ],
+          [
+            "2026",
+            "Q1"
+          ],
+          [
+            "2026",
+            "Q1"
+          ],
+          [
+            "2026",
+            "Q1"
+          ],
+          [
+            "2026",
+            "Q2"
+          ]
+        ],
+        "down": true
+      },
+      "series": [
+        {
+          "id": "s",
+          "name": "Sales",
+          "kind": "amount",
+          "points": [
+            [
+              0,
+              10
+            ],
+            [
+              1,
+              11
+            ],
+            [
+              2,
+              12
+            ],
+            [
+              3,
+              13
+            ],
+            [
+              4,
+              14
+            ],
+            [
+              5,
+              15
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0755, CH-30: neighbours that share a group have its name said once, under a line as long as they are",
+      "definition": "regions",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "xTicks",
+          "map": "2",
+          "is": [
+            "Canada",
+            "Mexico",
+            "France",
+            "Italy",
+            "Asia"
+          ]
+        },
+        {
+          "at": "xGroups",
+          "map": "name",
+          "is": [
+            "North America",
+            "Europe"
+          ]
+        },
+        {
+          "at": "xGroups",
+          "map": "label",
+          "is": [
+            "North America",
+            "Europe"
+          ]
+        },
+        {
+          "at": "xGroups.0.start",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.plot.x"
+          },
+          "atMost": {
+            "at": "panels.0.plot.x"
+          }
+        },
+        {
+          "at": "xGroups.0.end",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.plot.width",
+            "times": 0.4,
+            "plus": {
+              "at": "panels.0.plot.x"
+            }
+          },
+          "atMost": {
+            "at": "panels.0.plot.width",
+            "times": 0.4,
+            "plus": {
+              "at": "panels.0.plot.x"
+            }
+          }
+        },
+        {
+          "at": "xGroups.1.start",
+          "sameAs": "xGroups.0.end"
+        },
+        {
+          "at": "xGroups.1.end",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.plot.width",
+            "times": 0.8,
+            "plus": {
+              "at": "panels.0.plot.x"
+            }
+          },
+          "atMost": {
+            "at": "panels.0.plot.width",
+            "times": 0.8,
+            "plus": {
+              "at": "panels.0.plot.x"
+            }
+          }
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755: an axis with no groups has none",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Canada",
+            "France"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Sales",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                10
+              ],
+              [
+                1,
+                11
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "xGroups",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755, CH-30: groups stand in groups, the innermost nearest the names and the outermost first in the list",
+      "definition": "quarters",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "xGroups",
+          "map": "name",
+          "is": [
+            "2025",
+            "2026",
+            "Q4",
+            "Q1",
+            "Q2"
+          ]
+        },
+        {
+          "at": "xGroups",
+          "map": "level",
+          "is": [
+            0,
+            0,
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "at": "xGroups.0.away",
+          "above": {
+            "at": "xGroups.2.away"
+          }
+        },
+        {
+          "at": "xGroups.3.away",
+          "sameAs": "xGroups.2.away"
+        },
+        {
+          "at": "xGroups.1.start",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "xGroups.3.start"
+          },
+          "atMost": {
+            "at": "xGroups.3.start"
+          }
+        },
+        {
+          "at": "xGroups.1.end",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "xGroups.4.end"
+          },
+          "atMost": {
+            "at": "xGroups.4.end"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755: the same name in two outer groups is two groups, though its positions are neighbours",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Region / Country",
+          "labels": [
+            "Nov",
+            "Jul"
+          ],
+          "groups": [
+            [
+              "2025",
+              "H2"
+            ],
+            [
+              "2026",
+              "H2"
+            ]
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Sales",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                10
+              ],
+              [
+                1,
+                11
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "xGroups",
+          "map": "name",
+          "is": [
+            "2025",
+            "2026",
+            "H2",
+            "H2"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755: a group the axis' order parts is said in each of its places, never gathered",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Region / Country",
+          "labels": [
+            "Italy",
+            "Japan",
+            "France"
+          ],
+          "groups": [
+            [
+              "Europe"
+            ],
+            [
+              "Asia"
+            ],
+            [
+              "Europe"
+            ]
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Sales",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                10
+              ],
+              [
+                1,
+                11
+              ],
+              [
+                2,
+                12
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "xGroups",
+          "map": "name",
+          "is": [
+            "Europe",
+            "Asia",
+            "Europe"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755: a range narrowed to part of a group says it under what is shown",
+      "definition": "regions",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {
+          "from": 1,
+          "to": 2
+        }
+      },
+      "expect": [
+        {
+          "at": "xTicks",
+          "map": "2",
+          "is": [
+            "Mexico",
+            "France"
+          ]
+        },
+        {
+          "at": "xGroups",
+          "map": "name",
+          "is": [
+            "North America",
+            "Europe"
+          ]
+        },
+        {
+          "at": "xGroups.0.end",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.plot.width",
+            "times": 0.5,
+            "plus": {
+              "at": "panels.0.plot.x"
+            }
+          },
+          "atMost": {
+            "at": "panels.0.plot.width",
+            "times": 0.5,
+            "plus": {
+              "at": "panels.0.plot.x"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755, CH-31: a name wider than its positions is cut, one with no room for a letter is left out, and the note counts it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Region / Country",
+          "labels": [
+            "CA",
+            "F0",
+            "F1",
+            "F2",
+            "F3",
+            "F4",
+            "F5",
+            "F6",
+            "F7",
+            "JP"
+          ],
+          "groups": [
+            [
+              "North America"
+            ],
+            [
+              "EU"
+            ],
+            [
+              "EU"
+            ],
+            [
+              "EU"
+            ],
+            [
+              "EU"
+            ],
+            [
+              "EU"
+            ],
+            [
+              "EU"
+            ],
+            [
+              "EU"
+            ],
+            [
+              "EU"
+            ],
+            [
+              "Asia Pacific"
+            ]
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Sales",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                10
+              ],
+              [
+                1,
+                11
+              ],
+              [
+                2,
+                12
+              ],
+              [
+                3,
+                13
+              ],
+              [
+                4,
+                14
+              ],
+              [
+                5,
+                15
+              ],
+              [
+                6,
+                16
+              ],
+              [
+                7,
+                17
+              ],
+              [
+                8,
+                18
+              ],
+              [
+                9,
+                19
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 400,
+          "height": 400,
+          "textWidth": {
+            "perCharacter": 7
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "xGroups",
+          "map": "label",
+          "is": [
+            "No…",
+            "EU",
+            "As…"
+          ]
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755, CH-31: names and groups left out are counted together",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Region / Country",
+          "labels": [
+            "C0",
+            "C1",
+            "C2",
+            "C3",
+            "C4",
+            "C5",
+            "C6",
+            "C7",
+            "C8",
+            "C9",
+            "C10",
+            "C11",
+            "C12",
+            "C13",
+            "C14",
+            "C15",
+            "C16",
+            "C17",
+            "C18",
+            "C19",
+            "C20",
+            "C21",
+            "C22",
+            "C23",
+            "C24",
+            "C25",
+            "C26",
+            "C27",
+            "C28",
+            "C29",
+            "C30",
+            "C31",
+            "C32",
+            "C33",
+            "C34",
+            "C35",
+            "C36",
+            "C37",
+            "C38",
+            "C39",
+            "C40",
+            "C41",
+            "C42",
+            "C43",
+            "C44",
+            "C45",
+            "C46",
+            "C47",
+            "C48",
+            "C49",
+            "C50",
+            "C51",
+            "C52",
+            "C53",
+            "C54",
+            "C55",
+            "C56",
+            "C57",
+            "C58",
+            "C59",
+            "C60",
+            "C61",
+            "C62",
+            "C63",
+            "C64",
+            "C65",
+            "C66",
+            "C67",
+            "C68",
+            "C69",
+            "C70",
+            "C71",
+            "C72",
+            "C73",
+            "C74",
+            "C75",
+            "C76",
+            "C77",
+            "C78",
+            "C79",
+            "C80",
+            "C81",
+            "C82",
+            "C83",
+            "C84",
+            "C85",
+            "C86",
+            "C87",
+            "C88",
+            "C89",
+            "C90",
+            "C91",
+            "C92",
+            "C93",
+            "C94",
+            "C95",
+            "C96",
+            "C97",
+            "C98",
+            "C99",
+            "C100",
+            "C101",
+            "C102",
+            "C103",
+            "C104",
+            "C105",
+            "C106",
+            "C107",
+            "C108",
+            "C109",
+            "C110",
+            "C111",
+            "C112",
+            "C113",
+            "C114",
+            "C115",
+            "C116",
+            "C117",
+            "C118",
+            "C119"
+          ],
+          "groups": [
+            [
+              "Region 0"
+            ],
+            [
+              "Region 0"
+            ],
+            [
+              "Region 0"
+            ],
+            [
+              "Region 1"
+            ],
+            [
+              "Region 1"
+            ],
+            [
+              "Region 1"
+            ],
+            [
+              "Region 2"
+            ],
+            [
+              "Region 2"
+            ],
+            [
+              "Region 2"
+            ],
+            [
+              "Region 3"
+            ],
+            [
+              "Region 3"
+            ],
+            [
+              "Region 3"
+            ],
+            [
+              "Region 4"
+            ],
+            [
+              "Region 4"
+            ],
+            [
+              "Region 4"
+            ],
+            [
+              "Region 5"
+            ],
+            [
+              "Region 5"
+            ],
+            [
+              "Region 5"
+            ],
+            [
+              "Region 6"
+            ],
+            [
+              "Region 6"
+            ],
+            [
+              "Region 6"
+            ],
+            [
+              "Region 7"
+            ],
+            [
+              "Region 7"
+            ],
+            [
+              "Region 7"
+            ],
+            [
+              "Region 8"
+            ],
+            [
+              "Region 8"
+            ],
+            [
+              "Region 8"
+            ],
+            [
+              "Region 9"
+            ],
+            [
+              "Region 9"
+            ],
+            [
+              "Region 9"
+            ],
+            [
+              "Region 10"
+            ],
+            [
+              "Region 10"
+            ],
+            [
+              "Region 10"
+            ],
+            [
+              "Region 11"
+            ],
+            [
+              "Region 11"
+            ],
+            [
+              "Region 11"
+            ],
+            [
+              "Region 12"
+            ],
+            [
+              "Region 12"
+            ],
+            [
+              "Region 12"
+            ],
+            [
+              "Region 13"
+            ],
+            [
+              "Region 13"
+            ],
+            [
+              "Region 13"
+            ],
+            [
+              "Region 14"
+            ],
+            [
+              "Region 14"
+            ],
+            [
+              "Region 14"
+            ],
+            [
+              "Region 15"
+            ],
+            [
+              "Region 15"
+            ],
+            [
+              "Region 15"
+            ],
+            [
+              "Region 16"
+            ],
+            [
+              "Region 16"
+            ],
+            [
+              "Region 16"
+            ],
+            [
+              "Region 17"
+            ],
+            [
+              "Region 17"
+            ],
+            [
+              "Region 17"
+            ],
+            [
+              "Region 18"
+            ],
+            [
+              "Region 18"
+            ],
+            [
+              "Region 18"
+            ],
+            [
+              "Region 19"
+            ],
+            [
+              "Region 19"
+            ],
+            [
+              "Region 19"
+            ],
+            [
+              "Region 20"
+            ],
+            [
+              "Region 20"
+            ],
+            [
+              "Region 20"
+            ],
+            [
+              "Region 21"
+            ],
+            [
+              "Region 21"
+            ],
+            [
+              "Region 21"
+            ],
+            [
+              "Region 22"
+            ],
+            [
+              "Region 22"
+            ],
+            [
+              "Region 22"
+            ],
+            [
+              "Region 23"
+            ],
+            [
+              "Region 23"
+            ],
+            [
+              "Region 23"
+            ],
+            [
+              "Region 24"
+            ],
+            [
+              "Region 24"
+            ],
+            [
+              "Region 24"
+            ],
+            [
+              "Region 25"
+            ],
+            [
+              "Region 25"
+            ],
+            [
+              "Region 25"
+            ],
+            [
+              "Region 26"
+            ],
+            [
+              "Region 26"
+            ],
+            [
+              "Region 26"
+            ],
+            [
+              "Region 27"
+            ],
+            [
+              "Region 27"
+            ],
+            [
+              "Region 27"
+            ],
+            [
+              "Region 28"
+            ],
+            [
+              "Region 28"
+            ],
+            [
+              "Region 28"
+            ],
+            [
+              "Region 29"
+            ],
+            [
+              "Region 29"
+            ],
+            [
+              "Region 29"
+            ],
+            [
+              "Region 30"
+            ],
+            [
+              "Region 30"
+            ],
+            [
+              "Region 30"
+            ],
+            [
+              "Region 31"
+            ],
+            [
+              "Region 31"
+            ],
+            [
+              "Region 31"
+            ],
+            [
+              "Region 32"
+            ],
+            [
+              "Region 32"
+            ],
+            [
+              "Region 32"
+            ],
+            [
+              "Region 33"
+            ],
+            [
+              "Region 33"
+            ],
+            [
+              "Region 33"
+            ],
+            [
+              "Region 34"
+            ],
+            [
+              "Region 34"
+            ],
+            [
+              "Region 34"
+            ],
+            [
+              "Region 35"
+            ],
+            [
+              "Region 35"
+            ],
+            [
+              "Region 35"
+            ],
+            [
+              "Region 36"
+            ],
+            [
+              "Region 36"
+            ],
+            [
+              "Region 36"
+            ],
+            [
+              "Region 37"
+            ],
+            [
+              "Region 37"
+            ],
+            [
+              "Region 37"
+            ],
+            [
+              "Region 38"
+            ],
+            [
+              "Region 38"
+            ],
+            [
+              "Region 38"
+            ],
+            [
+              "Region 39"
+            ],
+            [
+              "Region 39"
+            ],
+            [
+              "Region 39"
+            ]
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Sales",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                10
+              ],
+              [
+                1,
+                11
+              ],
+              [
+                2,
+                12
+              ],
+              [
+                3,
+                13
+              ],
+              [
+                4,
+                14
+              ],
+              [
+                5,
+                15
+              ],
+              [
+                6,
+                16
+              ],
+              [
+                7,
+                17
+              ],
+              [
+                8,
+                18
+              ],
+              [
+                9,
+                19
+              ],
+              [
+                10,
+                20
+              ],
+              [
+                11,
+                21
+              ],
+              [
+                12,
+                22
+              ],
+              [
+                13,
+                23
+              ],
+              [
+                14,
+                24
+              ],
+              [
+                15,
+                25
+              ],
+              [
+                16,
+                26
+              ],
+              [
+                17,
+                27
+              ],
+              [
+                18,
+                28
+              ],
+              [
+                19,
+                29
+              ],
+              [
+                20,
+                30
+              ],
+              [
+                21,
+                31
+              ],
+              [
+                22,
+                32
+              ],
+              [
+                23,
+                33
+              ],
+              [
+                24,
+                34
+              ],
+              [
+                25,
+                35
+              ],
+              [
+                26,
+                36
+              ],
+              [
+                27,
+                37
+              ],
+              [
+                28,
+                38
+              ],
+              [
+                29,
+                39
+              ],
+              [
+                30,
+                40
+              ],
+              [
+                31,
+                41
+              ],
+              [
+                32,
+                42
+              ],
+              [
+                33,
+                43
+              ],
+              [
+                34,
+                44
+              ],
+              [
+                35,
+                45
+              ],
+              [
+                36,
+                46
+              ],
+              [
+                37,
+                47
+              ],
+              [
+                38,
+                48
+              ],
+              [
+                39,
+                49
+              ],
+              [
+                40,
+                50
+              ],
+              [
+                41,
+                51
+              ],
+              [
+                42,
+                52
+              ],
+              [
+                43,
+                53
+              ],
+              [
+                44,
+                54
+              ],
+              [
+                45,
+                55
+              ],
+              [
+                46,
+                56
+              ],
+              [
+                47,
+                57
+              ],
+              [
+                48,
+                58
+              ],
+              [
+                49,
+                59
+              ],
+              [
+                50,
+                60
+              ],
+              [
+                51,
+                61
+              ],
+              [
+                52,
+                62
+              ],
+              [
+                53,
+                63
+              ],
+              [
+                54,
+                64
+              ],
+              [
+                55,
+                65
+              ],
+              [
+                56,
+                66
+              ],
+              [
+                57,
+                67
+              ],
+              [
+                58,
+                68
+              ],
+              [
+                59,
+                69
+              ],
+              [
+                60,
+                70
+              ],
+              [
+                61,
+                71
+              ],
+              [
+                62,
+                72
+              ],
+              [
+                63,
+                73
+              ],
+              [
+                64,
+                74
+              ],
+              [
+                65,
+                75
+              ],
+              [
+                66,
+                76
+              ],
+              [
+                67,
+                77
+              ],
+              [
+                68,
+                78
+              ],
+              [
+                69,
+                79
+              ],
+              [
+                70,
+                80
+              ],
+              [
+                71,
+                81
+              ],
+              [
+                72,
+                82
+              ],
+              [
+                73,
+                83
+              ],
+              [
+                74,
+                84
+              ],
+              [
+                75,
+                85
+              ],
+              [
+                76,
+                86
+              ],
+              [
+                77,
+                87
+              ],
+              [
+                78,
+                88
+              ],
+              [
+                79,
+                89
+              ],
+              [
+                80,
+                90
+              ],
+              [
+                81,
+                91
+              ],
+              [
+                82,
+                92
+              ],
+              [
+                83,
+                93
+              ],
+              [
+                84,
+                94
+              ],
+              [
+                85,
+                95
+              ],
+              [
+                86,
+                96
+              ],
+              [
+                87,
+                97
+              ],
+              [
+                88,
+                98
+              ],
+              [
+                89,
+                99
+              ],
+              [
+                90,
+                100
+              ],
+              [
+                91,
+                101
+              ],
+              [
+                92,
+                102
+              ],
+              [
+                93,
+                103
+              ],
+              [
+                94,
+                104
+              ],
+              [
+                95,
+                105
+              ],
+              [
+                96,
+                106
+              ],
+              [
+                97,
+                107
+              ],
+              [
+                98,
+                108
+              ],
+              [
+                99,
+                109
+              ],
+              [
+                100,
+                110
+              ],
+              [
+                101,
+                111
+              ],
+              [
+                102,
+                112
+              ],
+              [
+                103,
+                113
+              ],
+              [
+                104,
+                114
+              ],
+              [
+                105,
+                115
+              ],
+              [
+                106,
+                116
+              ],
+              [
+                107,
+                117
+              ],
+              [
+                108,
+                118
+              ],
+              [
+                109,
+                119
+              ],
+              [
+                110,
+                120
+              ],
+              [
+                111,
+                121
+              ],
+              [
+                112,
+                122
+              ],
+              [
+                113,
+                123
+              ],
+              [
+                114,
+                124
+              ],
+              [
+                115,
+                125
+              ],
+              [
+                116,
+                126
+              ],
+              [
+                117,
+                127
+              ],
+              [
+                118,
+                128
+              ],
+              [
+                119,
+                129
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 400,
+          "height": 400,
+          "textWidth": {
+            "perCharacter": 7
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "xGroups",
+          "count": true,
+          "is": 40
+        },
+        {
+          "at": "notes",
+          "is": [
+            "140 of 160 names do not fit under the plot; the tooltip says each."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755, CH-31: the names keep the room they had: their groups cut none of them",
+      "build": {
+        "with": {
+          "definition": {
+            "axis": {
+              "values": "labels",
+              "title": "Region / Country",
+              "labels": [
+                "Emerging markets credit",
+                "Northern Reserve Bank of the Republic",
+                "Equity derivatives of the Republic",
+                "Structured products",
+                "Loans",
+                "Rates"
+              ],
+              "groups": [
+                [
+                  "Americas"
+                ],
+                [
+                  "Americas"
+                ],
+                [
+                  "Europe"
+                ],
+                [
+                  "Europe"
+                ],
+                [
+                  "Europe"
+                ],
+                [
+                  "Europe"
+                ]
+              ]
+            },
+            "series": [
+              {
+                "id": "s",
+                "name": "Sales",
+                "kind": "amount",
+                "points": [
+                  [
+                    0,
+                    10
+                  ],
+                  [
+                    1,
+                    11
+                  ],
+                  [
+                    2,
+                    12
+                  ],
+                  [
+                    3,
+                    13
+                  ],
+                  [
+                    4,
+                    14
+                  ],
+                  [
+                    5,
+                    15
+                  ]
+                ]
+              }
+            ]
+          },
+          "scene": {
+            "metrics": {
+              "width": 800,
+              "height": 400,
+              "textWidth": {
+                "perCharacter": 7
+              }
+            }
+          }
+        },
+        "without": {
+          "definition": {
+            "axis": {
+              "values": "labels",
+              "labels": [
+                "Emerging markets credit",
+                "Northern Reserve Bank of the Republic",
+                "Equity derivatives of the Republic",
+                "Structured products",
+                "Loans",
+                "Rates"
+              ]
+            },
+            "series": [
+              {
+                "id": "s",
+                "name": "Sales",
+                "kind": "amount",
+                "points": [
+                  [
+                    0,
+                    10
+                  ],
+                  [
+                    1,
+                    11
+                  ],
+                  [
+                    2,
+                    12
+                  ],
+                  [
+                    3,
+                    13
+                  ],
+                  [
+                    4,
+                    14
+                  ],
+                  [
+                    5,
+                    15
+                  ]
+                ]
+              }
+            ]
+          },
+          "scene": {
+            "metrics": {
+              "width": 800,
+              "height": 400,
+              "textWidth": {
+                "perCharacter": 7
+              }
+            }
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "with.xTicks",
+          "map": "2",
+          "is": [
+            "Emerging markets credit",
+            "Northern Reserve Bank of…",
+            "Equity derivatives of the…",
+            "Structured products",
+            "Loans",
+            "Rates"
+          ]
+        },
+        {
+          "at": "without.xTicks",
+          "map": "2",
+          "is": [
+            "Emerging markets credit",
+            "Northern Reserve Bank of…",
+            "Equity derivatives of the…",
+            "Structured products",
+            "Loans",
+            "Rates"
+          ]
+        },
+        {
+          "at": "with.xAngle",
+          "sameAs": "without.xAngle"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755: the plot, the names, the groups and a legend below them stand one under another inside the chart",
+      "definition": "quarters",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "legend": {
+          "position": "bottom"
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.legend.0.box.y",
+          "atLeast": {
+            "at": "panels.0.plot.y",
+            "plus": {
+              "at": "panels.0.plot.height",
+              "plus": {
+                "at": "xGroups.0.away",
+                "plus": 14
+              }
+            }
+          }
+        },
+        {
+          "at": "panels.0.legend.0.box.y",
+          "atMost": 378
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755, ADR-0753, CH-30: on a Down axis the groups stand left of the names, each line down its positions, the outermost leftmost",
+      "definition": "lyingQuarters",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "xTicks",
+          "map": "2",
+          "is": [
+            "Nov",
+            "Dec",
+            "Jan",
+            "Feb",
+            "Mar",
+            "Apr"
+          ]
+        },
+        {
+          "at": "xGroups",
+          "map": "label",
+          "is": [
+            "2025",
+            "2026",
+            "Q4",
+            "Q1",
+            "Q2"
+          ]
+        },
+        {
+          "at": "xGroups.0.start",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.plot.y"
+          },
+          "atMost": {
+            "at": "panels.0.plot.y"
+          }
+        },
+        {
+          "at": "xGroups.1.end",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.plot.y",
+            "plus": {
+              "at": "panels.0.plot.height"
+            }
+          },
+          "atMost": {
+            "at": "panels.0.plot.y",
+            "plus": {
+              "at": "panels.0.plot.height"
+            }
+          }
+        },
+        {
+          "at": "xGroups.0.away",
+          "above": {
+            "at": "xGroups.2.away"
+          }
+        },
+        {
+          "at": "panels.0.plot.x",
+          "above": {
+            "at": "xGroups.0.away"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755, CH-31: beside a Down axis the widest names are cut first, and short ones stay whole",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Region / Country",
+          "labels": [
+            "Canada",
+            "Mexico",
+            "France"
+          ],
+          "groups": [
+            [
+              "North America and the Caribbean, all entities"
+            ],
+            [
+              "North America and the Caribbean, all entities"
+            ],
+            [
+              "Europe"
+            ]
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Sales",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                10
+              ],
+              [
+                1,
+                11
+              ],
+              [
+                2,
+                12
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 400,
+          "height": 400,
+          "textWidth": {
+            "perCharacter": 7
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "xTicks",
+          "map": "2",
+          "is": [
+            "Canada",
+            "Mexico",
+            "France"
+          ]
+        },
+        {
+          "at": "xGroups.1.label",
+          "is": "Europe"
+        },
+        {
+          "at": "xGroups.0.label",
+          "is": "North America and th…"
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755, CH-31: beside rows lower than a line of text a group's name is left out and counted",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Region / Country",
+          "labels": [
+            "C0",
+            "C1",
+            "C2",
+            "C3",
+            "C4",
+            "C5",
+            "C6",
+            "C7",
+            "C8",
+            "C9",
+            "C10",
+            "C11",
+            "C12",
+            "C13",
+            "C14",
+            "C15",
+            "C16",
+            "C17",
+            "C18",
+            "C19",
+            "C20",
+            "C21",
+            "C22",
+            "C23",
+            "C24",
+            "C25",
+            "C26",
+            "C27",
+            "C28",
+            "C29",
+            "C30",
+            "C31",
+            "C32",
+            "C33",
+            "C34",
+            "C35",
+            "C36",
+            "C37",
+            "C38",
+            "C39",
+            "C40",
+            "C41",
+            "C42",
+            "C43",
+            "C44",
+            "C45",
+            "C46",
+            "C47",
+            "C48",
+            "C49",
+            "C50",
+            "C51",
+            "C52",
+            "C53",
+            "C54",
+            "C55",
+            "C56",
+            "C57",
+            "C58",
+            "C59"
+          ],
+          "groups": [
+            [
+              "Region 0"
+            ],
+            [
+              "Region 1"
+            ],
+            [
+              "Region 2"
+            ],
+            [
+              "Region 3"
+            ],
+            [
+              "Region 4"
+            ],
+            [
+              "Region 5"
+            ],
+            [
+              "Region 6"
+            ],
+            [
+              "Region 7"
+            ],
+            [
+              "Region 8"
+            ],
+            [
+              "Region 9"
+            ],
+            [
+              "Region 10"
+            ],
+            [
+              "Region 11"
+            ],
+            [
+              "Region 12"
+            ],
+            [
+              "Region 13"
+            ],
+            [
+              "Region 14"
+            ],
+            [
+              "Region 15"
+            ],
+            [
+              "Region 16"
+            ],
+            [
+              "Region 17"
+            ],
+            [
+              "Region 18"
+            ],
+            [
+              "Region 19"
+            ],
+            [
+              "Region 20"
+            ],
+            [
+              "Region 21"
+            ],
+            [
+              "Region 22"
+            ],
+            [
+              "Region 23"
+            ],
+            [
+              "Region 24"
+            ],
+            [
+              "Region 25"
+            ],
+            [
+              "Region 26"
+            ],
+            [
+              "Region 27"
+            ],
+            [
+              "Region 28"
+            ],
+            [
+              "Region 29"
+            ],
+            [
+              "Region 30"
+            ],
+            [
+              "Region 31"
+            ],
+            [
+              "Region 32"
+            ],
+            [
+              "Region 33"
+            ],
+            [
+              "Region 34"
+            ],
+            [
+              "Region 35"
+            ],
+            [
+              "Region 36"
+            ],
+            [
+              "Region 37"
+            ],
+            [
+              "Region 38"
+            ],
+            [
+              "Region 39"
+            ],
+            [
+              "Region 40"
+            ],
+            [
+              "Region 41"
+            ],
+            [
+              "Region 42"
+            ],
+            [
+              "Region 43"
+            ],
+            [
+              "Region 44"
+            ],
+            [
+              "Region 45"
+            ],
+            [
+              "Region 46"
+            ],
+            [
+              "Region 47"
+            ],
+            [
+              "Region 48"
+            ],
+            [
+              "Region 49"
+            ],
+            [
+              "Region 50"
+            ],
+            [
+              "Region 51"
+            ],
+            [
+              "Region 52"
+            ],
+            [
+              "Region 53"
+            ],
+            [
+              "Region 54"
+            ],
+            [
+              "Region 55"
+            ],
+            [
+              "Region 56"
+            ],
+            [
+              "Region 57"
+            ],
+            [
+              "Region 58"
+            ],
+            [
+              "Region 59"
+            ]
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Sales",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                10
+              ],
+              [
+                1,
+                11
+              ],
+              [
+                2,
+                12
+              ],
+              [
+                3,
+                13
+              ],
+              [
+                4,
+                14
+              ],
+              [
+                5,
+                15
+              ],
+              [
+                6,
+                16
+              ],
+              [
+                7,
+                17
+              ],
+              [
+                8,
+                18
+              ],
+              [
+                9,
+                19
+              ],
+              [
+                10,
+                20
+              ],
+              [
+                11,
+                21
+              ],
+              [
+                12,
+                22
+              ],
+              [
+                13,
+                23
+              ],
+              [
+                14,
+                24
+              ],
+              [
+                15,
+                25
+              ],
+              [
+                16,
+                26
+              ],
+              [
+                17,
+                27
+              ],
+              [
+                18,
+                28
+              ],
+              [
+                19,
+                29
+              ],
+              [
+                20,
+                30
+              ],
+              [
+                21,
+                31
+              ],
+              [
+                22,
+                32
+              ],
+              [
+                23,
+                33
+              ],
+              [
+                24,
+                34
+              ],
+              [
+                25,
+                35
+              ],
+              [
+                26,
+                36
+              ],
+              [
+                27,
+                37
+              ],
+              [
+                28,
+                38
+              ],
+              [
+                29,
+                39
+              ],
+              [
+                30,
+                40
+              ],
+              [
+                31,
+                41
+              ],
+              [
+                32,
+                42
+              ],
+              [
+                33,
+                43
+              ],
+              [
+                34,
+                44
+              ],
+              [
+                35,
+                45
+              ],
+              [
+                36,
+                46
+              ],
+              [
+                37,
+                47
+              ],
+              [
+                38,
+                48
+              ],
+              [
+                39,
+                49
+              ],
+              [
+                40,
+                50
+              ],
+              [
+                41,
+                51
+              ],
+              [
+                42,
+                52
+              ],
+              [
+                43,
+                53
+              ],
+              [
+                44,
+                54
+              ],
+              [
+                45,
+                55
+              ],
+              [
+                46,
+                56
+              ],
+              [
+                47,
+                57
+              ],
+              [
+                48,
+                58
+              ],
+              [
+                49,
+                59
+              ],
+              [
+                50,
+                60
+              ],
+              [
+                51,
+                61
+              ],
+              [
+                52,
+                62
+              ],
+              [
+                53,
+                63
+              ],
+              [
+                54,
+                64
+              ],
+              [
+                55,
+                65
+              ],
+              [
+                56,
+                66
+              ],
+              [
+                57,
+                67
+              ],
+              [
+                58,
+                68
+              ],
+              [
+                59,
+                69
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "xGroups.0.label",
+          "is": null
+        },
+        {
+          "at": "notes",
+          "is": [
+            "100 of 120 names do not fit beside the plot; the tooltip says each."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755, CH-30: the tooltip names a position with its groups",
+      "definition": "quarters",
+      "reading": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "position": 2,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "2026 / Q1 / Jan"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755: a position in no group is named alone",
+      "definition": "regions",
+      "reading": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "position": 4,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Asia"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755, ADR-0275: the summary names positions with their groups",
+      "definition": "regions",
+      "summary": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "Region / Country, North America / Canada to Asia. Left axis, 0 to 15. Sales: maximum 14 at Asia."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755: the wide file and the table name positions with their groups",
+      "definition": "regions",
+      "csv": {
+        "form": "table",
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "header",
+          "is": [
+            "Region / Country",
+            "Sales"
+          ]
+        },
+        {
+          "at": "rows",
+          "map": "0",
+          "is": [
+            "North America / Canada",
+            "North America / Mexico",
+            "Europe / France",
+            "Europe / Italy",
+            "Asia"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755: the long file does too",
+      "definition": "regions",
+      "csv": {
+        "form": "long",
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "﻿Series,Region / Country,Value,Kind,Method\r\nSales,North America / Canada,10,quoted,\r\nSales,North America / Mexico,11,quoted,\r\nSales,Europe / France,12,quoted,\r\nSales,Europe / Italy,13,quoted,\r\nSales,Asia,14,quoted,\r\n"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755: groups for fewer labels than there are are refused",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Canada",
+            "France"
+          ],
+          "groups": [
+            [
+              "North America"
+            ]
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Sales",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                10
+              ],
+              [
+                1,
+                11
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "The axis has 2 labels and groups for 1: each label needs the names of its own groups, an empty list where it stands in none."
+      ]
+    },
+    {
+      "name": "ADR-0755: groups on an axis of dates are refused, which says its years itself",
+      "definition": {
+        "axis": {
+          "values": "dates",
+          "groups": [
+            [
+              "2026"
+            ]
+          ]
+        },
+        "series": [
+          {
+            "id": "l",
+            "name": "L",
+            "kind": "level",
+            "points": [
+              [
+                {
+                  "date": "2026-01-05"
+                },
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "The axis places dates, which stand in no groups: only a labels axis takes them."
+      ]
+    }
+  ]
+}

@@ -79,6 +79,7 @@ export interface ChartAxis {
     readonly effectiveScale: AxisScale;
     readonly format?: (position: number) => string;
     readonly formatCode?: string;
+    readonly groups: readonly (readonly string[])[];
     readonly labels: readonly string[];
     readonly named: readonly NamedPosition[];
     readonly packed: boolean;
@@ -93,6 +94,7 @@ export interface ChartAxisOptions {
     readonly down?: boolean;
     readonly format?: (position: number) => string;
     readonly formatCode?: string;
+    readonly groups?: readonly (readonly string[])[];
     readonly labels?: readonly string[];
     readonly named?: readonly NamedPosition[];
     readonly packed?: boolean;
@@ -306,6 +308,7 @@ export interface ChartScene {
     readonly sizeKeys: readonly SizeKey[];
     readonly xAngle: number;
     readonly xFrom: number;
+    readonly xGroups: readonly PlacedGroup[];
     readonly xInset: number;
     readonly xTicks: readonly HorizontalTick[];
     readonly xTitle: string;
@@ -901,6 +904,16 @@ export interface PlacedCandle {
     readonly to: number;
     readonly unchanged: boolean;
     readonly x: number;
+}
+
+// @public
+export interface PlacedGroup {
+    readonly away: number;
+    readonly end: number;
+    readonly label: string | null;
+    readonly level: number;
+    readonly name: string;
+    readonly start: number;
 }
 
 // @public

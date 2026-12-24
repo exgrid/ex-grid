@@ -220,6 +220,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     /// <summary>The angle the horizontal axis' labels are written at: the one asked for, or the one at which the names under bars fit (ADR-0750).</summary>
     public int XAngle { get; init; }
 
+    /// <summary>The groups the positions of a labels axis stand in, laid out: the outermost level first (ADR-0755).</summary>
+    public EquatableList<PlacedGroup> XGroups { get; init; } = EquatableList<PlacedGroup>.Empty;
+
     /// <summary>How far the first and the last position stand inside the plot's edges, in pixels, so the bars there are whole (ADR-0750); 0 where there are none.</summary>
     public double XInset { get; init; }
 
@@ -234,6 +237,18 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
 
     // The most of a down axis' chart its names may take across; one that would take more is cut (ADR-0753).
     private const double WidestNames = 0.4;
+
+    // And with the groups they stand in (ADR-0755).
+    private const double WidestGrouped = 0.5;
+
+    // How far apart two levels of axis groups stand under the plot, in lines of text: a line, and the name under it (ADR-0755).
+    private const double GroupLevel = 1.5;
+
+    // What a level of groups takes beside a down axis' names besides its name, in lines of text: the space on each side of its line.
+    private const double BesideGroup = 0.75;
+
+    // The space a group's name keeps from the next one's.
+    private const double GroupGap = 4;
 
     // How many round steps an axis of values takes, about.
     private const int UsualSteps = 5;
@@ -333,10 +348,15 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             return i < sessions.Length ? map(sessions[i]) : double.NaN;
         };
         var named = axis.Values == AxisValues.Labels;
+        var groups = AxisGroups.Of(axis, named ? slots.Keys.Order().ToList() : []);
+        var levels = AxisGroups.Levels(groups);
         var xTicks = lain is not null ? BesideTicks(axis, style, from, to, points, slots, forward, metrics.EffectiveTextWidth, lh, lain.Names)
             : named ? TickLayout.Names(slots.Keys.Order().Select(i => (i, axis.Labels[(int)i])).ToList(), style.Angle, map, metrics.EffectiveTextWidth, lh, metrics.Width, metrics.Height / 3)
             : TickLayout.Horizontal(axis, style, from, to, points, tickMap, metrics.EffectiveTextWidth, lh);
-        var ticksBand = xTicks.Depth + lh / 2;
+        var xGroups = AxisGroups.Place(groups, plotLeft, plotWidth / Math.Max(1, slots.Count), metrics.EffectiveTextWidth, lain is null
+            ? (level, length) => (xTicks.Depth + lh / 2 + (levels - 1 - level) * GroupLevel * lh, Math.Max(0, length - GroupGap))
+            : (level, length) => (lain.Groups[level].Away, length < lh ? null : lain.Groups[level].Widest));
+        var ticksBand = xTicks.Depth + lh / 2 + levels * GroupLevel * lh;
 
         var rows = RowsWithin(lain is null ? plotWidth : lain.Width);
         double Band(int i) => BandOf(rows[i].Count);
@@ -364,8 +384,10 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         var rowWidth = RowWidth(visible, axis, map, from, to, plotWidth);
         if (axis.Packed)
             notes.Add("Dates are packed: the days nobody traded are left out, so the spacing is sessions, not calendar time.");
-        if (named && xTicks.Labelled < xTicks.Ticks.Count)
-            notes.Add($"{Grouped(xTicks.Ticks.Count - xTicks.Labelled)} of {Grouped(xTicks.Ticks.Count)} names do not fit {(lain is null ? "under" : "beside")} the plot; the tooltip says each.");
+        var allNames = xTicks.Ticks.Count + xGroups.Count;
+        var unwritten = allNames - xTicks.Labelled - xGroups.Count(group => group.Label is not null);
+        if (named && unwritten > 0)
+            notes.Add($"{Grouped(unwritten)} of {Grouped(allNames)} names do not fit {(lain is null ? "under" : "beside")} the plot; the tooltip says each.");
 
         var panels = new List<PanelScene>();
         var marks = new List<ChartMark>();
@@ -481,6 +503,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             ColourKeys = colourKeys.ToEquatableList(),
             SizeKeys = sizeKeys.ToEquatableList(),
             XAngle = xTicks.Angle,
+            XGroups = xGroups,
             XInset = inset,
         };
     }
@@ -755,8 +778,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
 
     // A down axis' chart, laid out (ADR-0753): the plots side by side, sharing the names at their left and their height.
     // Gap is the space between two plots, a value label wide, so that two axes' ends do not touch; Names is the widest a
-    // name may be.
-    private sealed record LaidDown(double Left, double Top, double Width, double Height, double Gap, double Names);
+    // name may be, and Groups, for each level of groups, how far its line stands from the plot and the widest its names may be (ADR-0755).
+    private sealed record LaidDown(double Left, double Top, double Width, double Height, double Gap, double Names, List<(double Away, double Widest)> Groups);
 
     private static LaidDown LayDown(ChartAxis axis, List<ChartSeries> visible, double from, double to, (double Left, double Right) column, Dictionary<double, int> slots,
         IReadOnlyCollection<double> points, AxisStyle style, ChartMetrics m, int plots, Func<double, (double Above, double Below)> legendBands)
@@ -765,19 +788,34 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         var pad = m.Padding;
         var width = m.EffectiveTextWidth;
         var label = YAxisWidth(m);
-        var names = m.Width * WidestNames;
+        var groups = AxisGroups.Of(axis, axis.Values == AxisValues.Labels ? slots.Keys.Order().ToList() : []);
+        var levels = AxisGroups.Levels(groups);
+        var room = m.Width * (levels == 0 ? WidestNames : WidestGrouped) - levels * BesideGroup * lh;
         // As many ticks as the chart's whole height would take: the plot is lower, and takes no wider ones.
         var tall = PositionMap(axis, slots, from, to, 0, m.Height, 0);
-        var written = axis.Values == AxisValues.Labels ? slots.Keys.Select(i => axis.Labels[(int)i])
-            : BesideTicks(axis, style, from, to, points, slots, tall, width, lh, names).Ticks.Select(t => t.Label).OfType<string>();
-        var widest = written.Select(t => width(TickLayout.Cut(t, names, width))).DefaultIfEmpty(0).Max();
+        var written = (axis.Values == AxisValues.Labels ? slots.Keys.Select(i => axis.Labels[(int)i])
+            : BesideTicks(axis, style, from, to, points, slots, tall, width, lh, room).Ticks.Select(t => t.Label).OfType<string>()).ToList();
+        // The names and each level's, the innermost first, each as wide as its widest and no more than its share.
+        var wide = Enumerable.Range(0, levels).Select(i => groups.Where(g => g.Level == levels - 1 - i).Select(g => width(g.Name)).DefaultIfEmpty(0).Max())
+            .Prepend(written.Select(width).DefaultIfEmpty(0).Max()).ToList();
+        var widest = AxisGroups.ShareRoom(wide, Math.Max(0, room));
+        var names = widest[0];
+        // A cut name is a little narrower than its share.
+        var reach = written.Select(t => width(TickLayout.Cut(t, names, width))).DefaultIfEmpty(0).Max() + lh / 2;
+        var beside = new List<(double Away, double Widest)>();
+        foreach (var share in widest.Skip(1))
+        {
+            reach += lh / 2;
+            beside.Insert(0, (reach, share));
+            reach += lh / 4 + share;
+        }
         // A value label stands centred at the plot's edge, so half of one is kept clear at each end.
-        var left = pad + column.Left + Math.Max(widest + lh / 2, label / 2);
+        var left = pad + column.Left + Math.Max(reach, label / 2);
         var gap = Math.Max(m.PanelGap, label);
         var plot = Math.Max(1, (m.Width - pad - column.Right - label / 2 - left - gap * (plots - 1)) / Math.Max(1, plots));
         var (above, below) = legendBands(plot);
         var top = pad + above + (visible.Any(s => s.Axis == AxisSide.Right) ? lh * 1.5 : 0);
-        return new LaidDown(left, top, plot, Math.Max(1, m.Height - pad - lh * 1.5 - below - top), gap, names);
+        return new LaidDown(left, top, plot, Math.Max(1, m.Height - pad - lh * 1.5 - below - top), gap, names, beside);
     }
 
     // The ticks of a down axis (ADR-0753): a line of text each, one below the other. Every category is named, and any

@@ -7,6 +7,7 @@ import { isBars, type BarRole } from '../bars';
 import type { Box } from '../metrics';
 import type { ChartReading } from '../reading';
 import type { ColourKey, SizeKey } from '../point-scales';
+import type { PlacedGroup } from '../axis-groups';
 import type { ChangeKeyEntry, ChartScene, HorizontalTick, LegendEntry, PanelScene, PlacedTotal, SeriesPiece, VerticalAxis } from '../scene';
 import type { DrawnWhisker } from '../series-drawing';
 import type { SeriesKind, SeriesLook } from '../model';
@@ -25,7 +26,7 @@ const across: Place = (position, value) => `${n(position)},${n(value)}`;
 const lying: Place = (position, value) => `${n(value)},${n(position)}`;
 
 /** A panel's plot frame, grid lines, zero line, break mark and vertical axes; under the last panel, the horizontal axis. */
-export function axesMarkup(panel: PanelScene, xTicks: readonly HorizontalTick[], last: boolean, lineHeight: number, angle: number): string {
+export function axesMarkup(panel: PanelScene, xTicks: readonly HorizontalTick[], xGroups: readonly PlacedGroup[], last: boolean, lineHeight: number, angle: number): string {
     const p = panel.plot;
     const right = p.x + p.width;
     const bottom = p.y + p.height;
@@ -58,8 +59,22 @@ export function axesMarkup(panel: PanelScene, xTicks: readonly HorizontalTick[],
             }
             out += element('text', attributes, escapeText(label));
         }
+        out += groupsMarkup(xGroups, across, bottom, 1, lineHeight,
+            ({ start, end, label }, line) => tickLabel('ex-chart-tick ex-chart-tick-group', (start + end) / 2, line + lineHeight, 'middle', label));
     }
     return element('g', [['class', 'ex-chart-axes']], out);
+}
+
+// The groups the names stand in (ADR-0755): a line as long as each group's positions, a little apart from its neighbour's,
+// and its name. A line stands `away` from `edge`, the way `outward` goes: down from the foot, or left from the side.
+function groupsMarkup(groups: readonly PlacedGroup[], at: Place, edge: number, outward: 1 | -1, lineHeight: number,
+    name: (group: PlacedGroup, line: number) => string): string {
+    const lines = groups.map(({ start, end, away }) => {
+        const apart = Math.min(lineHeight / 4, (end - start) / 4);
+        const line = edge + outward * away;
+        return `M${at(start + apart, line)}L${at(end - apart, line)}`;
+    }).join('');
+    return path('ex-chart-group-lines', lines) + groups.map(group => name(group, edge + outward * group.away)).join('');
 }
 
 const straight = (cls: string, x1: number, y1: number, x2: number, y2: number): string =>
@@ -73,7 +88,7 @@ const tickLabel = (cls: string, x: number, y: number, anchor: string, text: stri
  * A panel's plot frame, grid lines, zero line and axes where the positions run down (ADR-0753): the values' axes along its
  * foot and its head, and beside the first panel the positions' names.
  */
-export function lyingAxesMarkup(panel: PanelScene, ticks: readonly HorizontalTick[], first: boolean, lineHeight: number): string {
+export function lyingAxesMarkup(panel: PanelScene, ticks: readonly HorizontalTick[], groups: readonly PlacedGroup[], first: boolean, lineHeight: number): string {
     const p = panel.plot;
     const right = p.x + p.width;
     const foot = p.y + p.height;
@@ -105,6 +120,8 @@ export function lyingAxesMarkup(panel: PanelScene, ticks: readonly HorizontalTic
         for (const [, y, text] of ticks) {
             out += tickLabel('ex-chart-tick ex-chart-tick-x', p.x - lineHeight / 2, y, 'end', text, [['dy', '0.35em']]);
         }
+        out += groupsMarkup(groups, lying, p.x, -1, lineHeight,
+            ({ start, end, label }, x) => tickLabel('ex-chart-tick ex-chart-tick-group', x - lineHeight / 4, (start + end) / 2, 'end', label, [['dy', '0.35em']]));
     }
     return element('g', [['class', 'ex-chart-axes']], out);
 }
@@ -402,8 +419,8 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
     const parts: DrawingPart[] = [];
     scene.panels.forEach((panel, i) => {
         parts.push({ key: `axes:${panel.name}`, markup: scene.down
-            ? lyingAxesMarkup(panel, scene.xTicks, i === 0, lineHeight)
-            : axesMarkup(panel, scene.xTicks, i === scene.panels.length - 1, lineHeight, scene.xAngle) });
+            ? lyingAxesMarkup(panel, scene.xTicks, scene.xGroups, i === 0, lineHeight)
+            : axesMarkup(panel, scene.xTicks, scene.xGroups, i === scene.panels.length - 1, lineHeight, scene.xAngle) });
         // Bars first, so that no bar covers a line or a mark of its panel (ADR-0750).
         const bars = panel.series.filter(isBars);
         parts.push(...bars.filter(p => p.joins.length > 0).map(p => ({ key: `joins:${p.id}`, markup: joinsMarkup(p, scene.down) })));

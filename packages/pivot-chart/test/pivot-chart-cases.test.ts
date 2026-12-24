@@ -56,7 +56,7 @@ function chartJson(chart: PivotChart): Json {
     const { axis, series, notes } = chart.definition;
     return {
         title: chart.title,
-        axis: { values: axis.values, title: axis.title, ...(axis.values === 'labels' ? { labels: axis.labels } : {}), ...(axis.down ? { down: true } : {}) },
+        axis: { values: axis.values, title: axis.title, ...(axis.values === 'labels' ? { labels: axis.labels, ...(axis.groups.length === 0 ? {} : { groups: axis.groups }) } : {}), ...(axis.down ? { down: true } : {}) },
         series: series.map(each => ({
             id: each.id, name: each.name, kind: each.kind, panel: each.panel,
             ...(each.stack === undefined ? {} : { stack: each.stack }),

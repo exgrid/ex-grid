@@ -117,8 +117,13 @@ function acrossOf(places: readonly Place[], metadata: PivotReportMetadata, field
     down: boolean): Across {
     const captions = metadata.layout.rows.map(({ field }) => captionOf(field, fields));
     const title = captions.join(' / ');
+    const grouped = places.some(place => place.path.length > 1);
     const byName = (notes: readonly string[]): Across => ({
-        axis: { values: 'labels', title, labels: places.map(place => (place.path.length === 0 ? grandTotal : place.names.join(' / '))), down },
+        axis: {
+            values: 'labels', title, labels: places.map(place => (place.path.length === 0 ? grandTotal : elementAt(place.names, place.names.length - 1))), down,
+            // The names of the outer Items stand once, under the inner ones' (ADR-0755).
+            ...(grouped ? { groups: places.map(place => place.names.slice(0, -1)) } : {}),
+        },
         positions: places.map((_, at) => at),
         notes,
     });

@@ -51,7 +51,8 @@
         "axis": {
           "values": "labels",
           "title": "Region / Product",
-          "labels": ["East / Apples", "East / Pears", "North / Pears", "West / Apples", "West / Plums", "(blank) / Plums"]
+          "labels": ["Apples", "Pears", "Pears", "Apples", "Plums", "Plums"],
+          "groups": [["East"], ["East"], ["North"], ["West"], ["West"], ["(blank)"]]
         },
         "series": [
           {
@@ -86,7 +87,8 @@
         "axis": {
           "values": "labels",
           "title": "Region / Product",
-          "labels": ["East / Apples", "East / Pears", "North / Pears", "West / Apples", "West / Plums", "(blank) / Plums"]
+          "labels": ["Apples", "Pears", "Pears", "Apples", "Plums", "Plums"],
+          "groups": [["East"], ["East"], ["North"], ["West"], ["West"], ["(blank)"]]
         },
         "series": [
           {
@@ -121,7 +123,8 @@
         "axis": {
           "values": "labels",
           "title": "Region / Product",
-          "labels": ["East / Apples", "East / Pears", "North / Pears", "West / Apples", "West / Plums", "(blank) / Plums"]
+          "labels": ["Apples", "Pears", "Pears", "Apples", "Plums", "Plums"],
+          "groups": [["East"], ["East"], ["North"], ["West"], ["West"], ["(blank)"]]
         },
         "series": [
           {
@@ -156,7 +159,8 @@
         "axis": {
           "values": "labels",
           "title": "Region / Product",
-          "labels": ["East / Apples", "East / Pears", "North / Pears", "West / Apples", "West / Plums", "(blank) / Plums"]
+          "labels": ["Apples", "Pears", "Pears", "Apples", "Plums", "Plums"],
+          "groups": [["East"], ["East"], ["North"], ["West"], ["West"], ["(blank)"]]
         },
         "series": [
           {
@@ -192,7 +196,8 @@
         "axis": {
           "values": "labels",
           "title": "Region / Product",
-          "labels": ["East / Apples", "East / Pears", "North / Pears", "West / Apples", "West / Plums", "(blank) / Plums"]
+          "labels": ["Apples", "Pears", "Pears", "Apples", "Plums", "Plums"],
+          "groups": [["East"], ["East"], ["North"], ["West"], ["West"], ["(blank)"]]
         },
         "series": [
           {
@@ -223,7 +228,12 @@
       },
       "expect": {
         "title": "Sum of Amount",
-        "axis": {"values": "labels", "title": "Region / Product", "labels": ["East", "North / Pears", "West / Apples", "West / Plums", "(blank) / Plums"]},
+        "axis": {
+          "values": "labels",
+          "title": "Region / Product",
+          "labels": ["East", "Pears", "Apples", "Plums", "Plums"],
+          "groups": [[], ["North"], ["West"], ["West"], ["(blank)"]]
+        },
         "series": [
           {
             "id": "0/",
@@ -454,7 +464,8 @@
         "axis": {
           "values": "labels",
           "title": "Region / Product",
-          "labels": ["East / Apples", "East / Pears", "North / Pears", "West / Apples", "West / Plums", "(blank) / Plums"]
+          "labels": ["Apples", "Pears", "Pears", "Apples", "Plums", "Plums"],
+          "groups": [["East"], ["East"], ["North"], ["West"], ["West"], ["(blank)"]]
         },
         "series": [
           {
@@ -1147,15 +1158,8 @@
         "axis": {
           "values": "labels",
           "title": "Region / Date",
-          "labels": [
-            "East / 1/10/2026",
-            "East / 1/12/2026",
-            "East / 2/3/2026",
-            "North / 2/18/2026",
-            "West / 1/20/2026",
-            "West / 2/15/2026",
-            "(blank) / 3/1/2026"
-          ]
+          "labels": ["1/10/2026", "1/12/2026", "2/3/2026", "2/18/2026", "1/20/2026", "2/15/2026", "3/1/2026"],
+          "groups": [["East"], ["East"], ["East"], ["North"], ["West"], ["West"], ["(blank)"]]
         },
         "series": [
           {
