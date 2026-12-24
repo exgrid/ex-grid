@@ -106,3 +106,28 @@ test('VZ-33, VZ-35 / ADR-0711: a scrolled desk\'s row and its book\'s stand unde
 test('VZ-33, VZ-35 / ADR-0711: the rows held cross to the browser with what .NET sends, and a toggle there reaches .NET @blazor', async ({ page }) => {
     await readsHeldRows(page);
 });
+
+// What a chip or a header asks for is layer 2's (packages/core/test/grid-group-panel.test.ts); that a real pointer held down
+// on a header reaches the panel above it, and one on a chip the chip beside it, is the browser's.
+test('VZ-44, VZ-45 / ADR-0862: a header dropped on the Group Panel groups by its column, and a chip dragged before another goes outside it @behaviour', async ({ page }) => {
+    const chips = () => grid(page).locator('.ex-group-chip-label').allInnerTexts();
+    const drag = async (from, to) => {
+        const [a, b] = [await from.boundingBox(), await to.boundingBox()];
+        await page.mouse.move(a.x + 12, a.y + a.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(b.x + b.width - 12, b.y + b.height / 2, { steps: 4 });
+        await page.mouse.up();
+        await answered(page);
+    };
+    const chip = (name) => grid(page).locator('.ex-group-chip', { hasText: name });
+
+    await grid(page).getByRole('button', { name: 'Stop grouping by Desk' }).click();
+    await answered(page);
+    expect([await chips(), (await names(page)).slice(0, 2)]).toEqual([['Book'], ['London', 'Trade 1']]);
+
+    await drag(grid(page).locator('.ex-header-cell', { hasText: 'Desk' }), grid(page).locator('.ex-group-panel'));
+    expect([await chips(), (await names(page)).slice(0, 2)]).toEqual([['Book', 'Desk'], ['London', 'Credit']]);
+
+    await drag(chip('Desk'), chip('Book'));
+    expect([await chips(), (await names(page)).slice(0, 2)]).toEqual([['Desk', 'Book'], ['Credit', 'London']]);
+});

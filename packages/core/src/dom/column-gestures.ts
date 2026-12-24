@@ -6,6 +6,7 @@
 import type { ColumnGeometry } from '../columns/column-geometry';
 import type { HeaderGroupLayout, ResolvedHeaderGroup } from '../columns/header-groups';
 import { allowedBoundaries } from '../columns/header-reorder';
+import type { GroupPanelPlace } from './group-panel';
 import { itemAt } from '../must';
 
 /** What `onColumnWidthChanged` hears (ADR-0016): one column's new width, as the user asked for it. The grid
@@ -42,9 +43,21 @@ export interface ReorderGesture {
     readonly startContentX: number;
     readonly reordering: boolean;
     readonly boundary: number | undefined;
+    /** The leaf lifted, where the rows may be grouped by it, and its place in the Group Panel while it is over it (ADR-0862). */
+    readonly name: string | undefined;
+    readonly place: GroupPanelPlace | undefined;
 }
 
-export type ColumnGesture = ResizeGesture | ReorderGesture;
+/** A press on a Group Panel's chip (ADR-0862): the column by name, and the place it would be dropped at while it is over
+ * the panel. */
+export interface GroupedGesture {
+    readonly kind: 'grouped';
+    readonly name: string;
+    readonly startClientX: number;
+    readonly place: GroupPanelPlace | undefined;
+}
+
+export type ColumnGesture = ResizeGesture | ReorderGesture | GroupedGesture;
 
 /** Where the resize guide stands for `column` at `widthPx`, in content space: a pinned column's edge rides
  * the scroll, as the column does. */

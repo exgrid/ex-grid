@@ -1,6 +1,19 @@
 #nullable enable
+const ExGrid.Chrome.GridCommandIds.GroupBy = "group-by" -> string!
+const ExGrid.Chrome.GridCommandIds.Ungroup = "ungroup" -> string!
+const ExGrid.Chrome.GridLabelIds.GroupPanel = "group-panel" -> string!
+const ExGrid.Chrome.GridLabelIds.GroupPanelEmpty = "group-panel-empty" -> string!
+const ExGrid.Chrome.GridLabelIds.GroupPanelRemove = "group-panel-remove" -> string!
+ExGrid.Components.ExGrid<TRow>.GroupedBy.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExGrid.Components.ExGrid<TRow>.GroupedBy.set -> void
+ExGrid.Components.ExGrid<TRow>.OnGroupedByChanged.get -> Microsoft.AspNetCore.Components.EventCallback<System.Collections.Generic.IReadOnlyList<string!>!>
+ExGrid.Components.ExGrid<TRow>.OnGroupedByChanged.set -> void
 ExGrid.Components.ExGrid<TRow>.RowDepth.get -> System.Func<TRow!, int>?
 ExGrid.Components.ExGrid<TRow>.RowDepth.set -> void
+ExGrid.Components.ExGrid<TRow>.ShowGroupPanel.get -> bool
+ExGrid.Components.ExGrid<TRow>.ShowGroupPanel.set -> void
+ExGrid.GridColumn<TRow>.IsGroupable.get -> bool
+ExGrid.GridColumn<TRow>.IsGroupable.init -> void
 ExGrid.InMemoryGridSource<TRow>.Tree.get -> ExGrid.Rows.RowTree<TRow>?
 ExGrid.Rows.GridRowTree<TRow>
 ExGrid.Rows.GridRowTree<TRow>.FilterKeeps.get -> ExGrid.Rows.GridTreeFilter

@@ -60,6 +60,10 @@
     --ex-placeholder-background: var(--mud-palette-skeleton);
     --ex-resize-guide-color: var(--mud-palette-primary);
     --ex-drop-indicator-color: var(--mud-palette-primary);
+    /* A Group Panel's chip is a filled one (ADR-0862). */
+    --ex-group-chip-background: var(--mud-palette-action-default-hover);
+    --ex-group-chip-border-color: transparent;
+    --ex-group-chip-radius: 16px;
     /* The Size Tip (ADR-0052): the colours MudBlazor gives its own tooltips, which read in
        both schemes; a tooltip draws no outline. */
     --ex-size-tip-background: var(--mud-palette-gray-darker);

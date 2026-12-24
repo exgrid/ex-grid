@@ -203,6 +203,20 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     /// </summary>
     [Parameter] public bool ShowFormulaBar { get; set; }
 
+    /// <summary>Shows the Group Panel (ADR-0862): a band above the header that holds the columns in <see cref="GroupedBy"/>, to
+    /// drop headers on. Its height is the header row's and comes off the Viewport's. Off unless set; the column menu carries
+    /// the grouping's commands either way.</summary>
+    [Parameter] public bool ShowGroupPanel { get; set; }
+
+    /// <summary>The names of the columns the rows are grouped by, outermost first, as your source groups them: none for an
+    /// empty list. The grid groups nothing by it (ADR-0001). A name the grid has no column of is shown as it is. Given
+    /// together with <see cref="OnGroupedByChanged"/>.</summary>
+    [Parameter] public IReadOnlyList<string>? GroupedBy { get; set; }
+
+    /// <summary>Hears the columns the user asked to group by, outermost first (ADR-0862): group your source by them
+    /// (<see cref="Rows.RowGroups{TRow}.SetBy"/>) and set <see cref="GroupedBy"/> to them.</summary>
+    [Parameter] public EventCallback<IReadOnlyList<string>> OnGroupedByChanged { get; set; }
+
     /// <summary>
     /// Hears Enter in the Name Box (ADR-0051): the text the user typed there. The Consumer resolves it to a position,
     /// the grid reads no address, and places the Selection and the Focus with <see cref="PlaceSelectionAsync(SelectionRange, CellPosition, int)"/>
@@ -1238,6 +1252,20 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         json.WriteBoolean("pasteMaySpill", PasteMaySpill);
         json.WriteBoolean("showFillHandle", ShowFillHandle);
         json.WriteBoolean("showFormulaBar", ShowFormulaBar);
+        if (GroupedBy is not null != OnGroupedByChanged.HasDelegate || (ShowGroupPanel && GroupedBy is null))
+        {
+            throw new InvalidOperationException(
+                $"{nameof(GroupedBy)} and {nameof(OnGroupedByChanged)} are given together, and {nameof(ShowGroupPanel)} only with them: a grouping nobody " +
+                "hears could not be changed (ADR-0862).");
+        }
+        if (GroupedBy is { } groupedBy)
+        {
+            json.WriteBoolean("showGroupPanel", ShowGroupPanel);
+            json.WriteStartArray("groupedBy");
+            foreach (var name in groupedBy)
+                json.WriteStringValue(name);
+            json.WriteEndArray();
+        }
         json.WriteBoolean("findsHeaders", FindsHeaders);
         WriteSurfaceOptions(json);
         if (CopyCellCap is { } copyCap)
@@ -1379,6 +1407,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         yield return ("refused", OnRefused.HasDelegate);
         yield return ("columnWidthChanged", OnColumnWidthChanged.HasDelegate);
         yield return ("columnOrderChanged", OnColumnOrderChanged.HasDelegate);
+        yield return ("groupedByChanged", OnGroupedByChanged.HasDelegate);
         yield return ("columnHidden", OnColumnHidden.HasDelegate);
         yield return ("pinnedCountChanged", OnPinnedCountChanged.HasDelegate);
         yield return ("headerGroupToggled", OnHeaderGroupToggled.HasDelegate);
@@ -2412,6 +2441,11 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             {
                 var order = ScriptJson.Texts(payload);
                 return () => OnColumnOrderChanged.InvokeAsync(order);
+            }
+            case "groupedByChanged":
+            {
+                var groupedBy = ScriptJson.Texts(payload);
+                return () => OnGroupedByChanged.InvokeAsync(groupedBy);
             }
             case "columnHidden":
             {

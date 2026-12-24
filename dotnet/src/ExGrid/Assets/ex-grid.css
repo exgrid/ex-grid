@@ -796,6 +796,74 @@
 .ex-formula-bar > .ex-editor:focus,
 .ex-formula-bar > .ex-editor:focus-within { outline: var(--ex-editor-outline, 2px solid Highlight); outline-offset: -2px; }
 .ex-name-box-form { display: contents; }
+/* The Group Panel (ADR-0862): a band above the header, the columns grouped by as chips on it, outermost first. Its place
+   and its height arrive inline, as the Formula Bar's do. More chips than it has room for scroll sideways. */
+.ex-group-panel {
+    position: absolute;
+    left: 0;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    padding: 0 var(--ex-cell-padding-x, 8px);
+    overflow: auto hidden;
+    scrollbar-width: none;
+    white-space: nowrap;
+    user-select: none;
+    background: var(--ex-group-panel-background, var(--ex-header-background, Canvas));
+    box-shadow: inset 0 calc(0px - var(--ex-rule-width, 1px)) 0 var(--ex-header-rule-color, rgba(128, 128, 128, 0.45));
+}
+.ex-group-panel-empty { opacity: 0.7; }
+.ex-group-chip {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    box-sizing: border-box;
+    height: calc(100% - 6px);
+    padding-left: 0.6em;
+    border: var(--ex-rule-width, 1px) solid var(--ex-group-chip-border-color, rgba(128, 128, 128, 0.45));
+    border-radius: var(--ex-group-chip-radius, 4px);
+    background: var(--ex-group-chip-background, transparent);
+    cursor: grab;
+}
+/* The one before stands outside it. */
+.ex-group-chip + .ex-group-chip { margin-left: 1.5em; position: relative; }
+.ex-group-chip + .ex-group-chip::before {
+    content: "";
+    position: absolute;
+    left: -1.1em;
+    width: 0.4em;
+    height: 0.4em;
+    border: solid currentColor;
+    border-width: 0.1em 0.1em 0 0;
+    transform: rotate(45deg);
+    opacity: 0.6;
+}
+.ex-group-chip-remove {
+    position: relative;
+    align-self: stretch;
+    width: 24px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    opacity: 0.7;
+}
+.ex-group-chip-remove:hover { opacity: 1; }
+.ex-group-chip-remove::before, .ex-group-chip-remove::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0.65em;
+    border-top: 0.1em solid currentColor;
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+.ex-group-chip-remove::after { transform: translate(-50%, -50%) rotate(-45deg); }
+/* While a column is held over it: the panel is ringed, and a bar stands where the column would go. */
+.ex-group-panel-drop { outline: 2px solid var(--ex-drop-indicator-color, Highlight); outline-offset: -2px; }
+.ex-group-chip-before { box-shadow: -3px 0 0 var(--ex-drop-indicator-color, Highlight); }
+.ex-group-chip-after { box-shadow: 3px 0 0 var(--ex-drop-indicator-color, Highlight); }
 .ex-row-heading { z-index: 4; }
 .ex-headings-corner { z-index: 7; }
 /* Selection is painted as overlay rectangles, never as a class on the selected cells
@@ -1758,6 +1826,9 @@
    system colours, because the browser discards the background images and tints above.
    No state may rely on a discarded layer alone, and no two may collapse together. */
 @media (forced-colors: active) {
+    /* The bar where a column would go in the Group Panel is a shadow, which these colours drop: the chip's edge says it. */
+    .ex-group-chip-before { border-left-color: Highlight; }
+    .ex-group-chip-after { border-right-color: Highlight; }
     /* The Change Highlight (ADR-0068): its ground is an image, which forced colours discard, so
        it is restated as an outline. That is painted and not laid out, as the states' outlines
        are, and dashed, which no state's is. Declared before the states: on a cell that carries a

@@ -130,6 +130,7 @@ import { SummaryMenu, toggledFigures } from './summary-menu';
 import { rowsMovedUnder, selectsTwoCells, summaryFiguresShown, SummaryBox, SummaryQuestions, type SelectionSummary, type SummaryAnswerer } from './selection-summary';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { CellPaint, type CellPaintOptions, type GridCellButton } from './cell-paint';
+import { GroupPanel, groupPanelDeclarations, groupedWith, type GroupPanelDeclarations, type GroupPanelOptions } from './group-panel';
 import { FormulaBar, formulaBarDeclarations, type FormulaBarDeclarations, type FormulaBarHooks, type FormulaBarOptions } from './formula-bar';
 import type { ColumnType } from '../query/columns';
 import { checkedAppearance, RowAppearances, type RowAppearance } from '../paint/row-appearances';
@@ -415,7 +416,7 @@ export interface FontProblem {
 }
 
 /** What a grid is drawn from. Rows reach it only through a Grid Source; `rows` is `GridSource.from(rows)`. */
-export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row> {
+export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row>, GroupPanelOptions {
     /** The columns, in display order. */
     readonly columns: readonly GridColumn<Row>[];
     /** Where the rows come from. Exactly one of `source` and `rows` is given. */
@@ -1361,6 +1362,7 @@ interface Taken<Row> {
     readonly onSelectionSummaryChanged: ((summary: SelectionSummary) => void) | undefined;
     readonly onSummaryFiguresChanged: ((figures: readonly SummaryFigure[]) => void) | undefined;
     readonly formulaBar: FormulaBarDeclarations<Row>;
+    readonly grouping: GroupPanelDeclarations | undefined;
     readonly referenceOutlines: ReferenceOutlineOptions;
     readonly point: PointOptions;
     readonly completeEditorText: CompleteEditorText | undefined;
@@ -2529,6 +2531,9 @@ export class GridView<Row> {
     // The Formula Bar (ADR-0051): its declarations, and its band, made once and in the root while it is shown.
     #formulaBarDeclared: FormulaBarDeclarations<Row> = { shown: false, nameBoxLabel: undefined, nameBoxSizeLabel: undefined, onNameBoxEntered: undefined, borrowedText: undefined };
     readonly #bar: FormulaBar;
+    // The columns the rows are grouped by, as the Consumer declares them, and the band that holds them (ADR-0862).
+    #grouping: GroupPanelDeclarations | undefined;
+    readonly #groupPanel: GroupPanel;
     #barRead: BarReading<Row> | undefined;
     readonly #appearances = new RowAppearances<Row>();
     #appearanceStyle: OwnStyleSheet | undefined;
@@ -2820,6 +2825,12 @@ export class GridView<Row> {
         this.#summaryBox.element.addEventListener('contextmenu', this.#onSummaryContextMenu);
         this.#stops.push(() => { this.#summaryBox.element.removeEventListener('contextmenu', this.#onSummaryContextMenu); });
         this.#bar = new FormulaBar(doc, this.#barHooks, { text: undefined, nameBox: undefined });
+        this.#groupPanel = new GroupPanel(doc, {
+            pressed: (name, event) => {
+                if (this.#commitEdit()) this.#beginColumnGesture({ kind: 'grouped', name, startClientX: event.clientX, place: undefined });
+            },
+            removed: name => { if (this.#commitEdit()) this.#groupBy(this.#grouping?.by.filter(each => each !== name)); },
+        });
         // A caret moved in the bar's text, as in the editor's (ADR-0051), and the events the coloured text follows,
         // heard on the band whichever field stands in it.
         this.#bar.band.addEventListener('keyup', this.#onBarCaret);
@@ -3573,9 +3584,14 @@ export class GridView<Row> {
         const bandPx = hideHeader === true ? 0 : bandHeightPxOf(headerLayout, metrics);
         const formulaBar = formulaBarDeclarations(options);
         // The Formula Bar takes its band of the declared height as well, and the rows what both leave (ADR-0051).
-        const barPx = formulaBar.shown ? metrics.formulaBarHeightPx : 0;
-        if (formulaBar.shown && height !== 'stretch' && height <= barPx + bandPx + metrics.rowHeightPx) {
-            throw new RangeError(`viewportHeight (${height}px) must exceed the Formula Bar's ${barPx}px, the header band's `
+        // So does the Group Panel, the header row's height (ADR-0862).
+        const grouping = groupPanelDeclarations(options);
+        if (grouping !== undefined && headerClickSelects === true) {
+            throw new TypeError('headerClickSelects and onGroupedByChanged both claim a press on a header: declare one of them (ADR-0862).');
+        }
+        const barPx = (formulaBar.shown ? metrics.formulaBarHeightPx : 0) + (grouping?.shown === true ? metrics.headerHeightPx : 0);
+        if (barPx > 0 && height !== 'stretch' && height <= barPx + bandPx + metrics.rowHeightPx) {
+            throw new RangeError(`viewportHeight (${height}px) must exceed the ${barPx}px of ${grouping?.shown === true ? 'the Group Panel and any Formula Bar' : 'the Formula Bar'}, the header band's `
                 + `${bandPx}px and one row of ${metrics.rowHeightPx}px: each takes its band of it (ADR-0051, ADR-0028).`);
         }
         if (headerLayout.tierCount > 0 && hideHeader !== true && height !== 'stretch' && height <= bandPx + metrics.rowHeightPx) {
@@ -3607,7 +3623,7 @@ export class GridView<Row> {
             onPinnedCountChanged: options.onPinnedCountChanged, onParentWithoutHeight: options.onParentWithoutHeight, onHeaderGroupToggled: options.onHeaderGroupToggled, rowToggle, culture, temporal,
             fontKey, onFontProblem: options.onFontProblem,
             onReplace: options.onReplace, findMatch: options.findMatch, findError: options.findError, countErrors: options.countErrors, findsHeaders: options.findsHeaders !== false,
-            cellPaint: CellPaint.take(options, this.#cellPaint), headerClickSelects: headerClickSelects === true, formulaBar,
+            cellPaint: CellPaint.take(options, this.#cellPaint), headerClickSelects: headerClickSelects === true, formulaBar, grouping,
             rowHeadings: options.rowHeadings, rowHeadingGaps: options.rowHeadingGaps, rowHeadingWidth: options.rowHeadingWidth, hideHeader: hideHeader === true,
             dataEdge: options.dataEdge, ...summary, referenceOutlines: referenceOutlineOptions(options),
             point: pointOptions(options), completeEditorText: checkedCompleteEditorText(options), pointedAt: checkedPointedAt(options.pointedAt),
@@ -3948,6 +3964,7 @@ export class GridView<Row> {
         this.#completeEditorText = taken.completeEditorText;
         this.#bindPointedAt(taken.pointedAt);
         this.#formulaBarDeclared = taken.formulaBar;
+        this.#grouping = taken.grouping;
         // A panel over a source that no longer finds closes, as a Cancel: nothing could answer its steps
         // (ADR-0055). One offering Replace where none can land any more offers Find alone (ADR-0332 §2).
         const popover = this.#popover;
@@ -4136,11 +4153,17 @@ export class GridView<Row> {
     }
 
     // The Formula Bar's band, or nothing while it is off (ADR-0051).
-    get #barPx(): number {
+    get #formulaBarPx(): number {
         return this.#formulaBarDeclared.shown ? this.#metrics.formulaBarHeightPx : 0;
     }
 
-    // A popover's place below the Formula Bar: its `top` is the root's padding box's, which the bar's band starts
+    // The bands above the header: the Formula Bar's, and below it the Group Panel's (ADR-0862), where a header is
+    // dragged to with nothing between.
+    get #barPx(): number {
+        return this.#formulaBarPx + (this.#grouping?.shown === true ? this.#metrics.headerHeightPx : 0);
+    }
+
+    // A popover's place below those bands: its `top` is the root's padding box's, which the first of them starts
     // (ADR-0051, ADR-0040).
     #underBar(style: string): string {
         const barPx = this.#barPx;
@@ -4176,7 +4199,7 @@ export class GridView<Row> {
             // A declared height this small is the Consumer's defect, said by name; a reported zero is a
             // hidden tab, and paints nothing until the next report (ADR-0013, ADR-0028).
             if (visibleHeightPx <= band && this.#height !== 'stretch') {
-                throw new Error(`A horizontal scrollbar takes ${report?.gutterHeightPx ?? 0}px out of the ${this.#height - this.#barPx}px Viewport${this.#barPx === 0 ? '' : ` left under the ${this.#barPx}px Formula Bar`}, ` // oxlint-disable-line ex-grid/no-stand-in-default -- the message names the gutter, 0 until reported
+                throw new Error(`A horizontal scrollbar takes ${report?.gutterHeightPx ?? 0}px out of the ${this.#height - this.#barPx}px Viewport${this.#barPx === 0 ? '' : ` left under the ${this.#barPx}px of bands above the header`}, ` // oxlint-disable-line ex-grid/no-stand-in-default -- the message names the gutter, 0 until reported
                     + `leaving ${visibleHeightPx}px — not enough for the header band's own ${band}px, let alone a row. `
                     + 'Declare a Viewport tall enough to hold its own scrollbar (ADR-0013).');
             }
@@ -8339,7 +8362,7 @@ export class GridView<Row> {
         const geometry = this.#geometry;
         if (!inBar && geometry === undefined) return undefined;
         return completionPlace({
-            inBar, barPx: this.#barPx, nameBoxWidthPx: metrics.nameBoxWidthPx, bandHeightPx: this.#bandHeightPx,
+            inBar, barPx: inBar ? this.#formulaBarPx : this.#barPx, nameBoxWidthPx: metrics.nameBoxWidthPx, bandHeightPx: this.#bandHeightPx,
             rowHeightPx: metrics.rowHeightPx, visibleHeightPx: this.#visibleHeightPx,
             cellLeftPx: inBar ? 0 : this.#cellLeftPx(edit.cell.column),
             cellTopPx: inBar || geometry === undefined ? 0 : geometry.viewportTopPxOf(edit.cell.row, this.#scrollTopPx),
@@ -9063,7 +9086,7 @@ export class GridView<Row> {
         const edit = this.#edit;
         const read = this.#barReading();
         bar.paint({
-            heightPx: this.#barPx,
+            heightPx: this.#formulaBarPx,
             widthPx: this.#width === 'stretch' ? undefined : this.#width,
             nameBoxWidthPx: this.#metrics.nameBoxWidthPx,
             nameBox: this.#nameBoxText(read.named),
@@ -9073,6 +9096,45 @@ export class GridView<Row> {
             nameBoxLabel: read.nameBoxLabel,
             textLabel: read.textLabel,
         });
+    }
+
+    // The Group Panel (ADR-0862): a chip per column grouped by, in its header's words, or the name where the grid has no
+    // such column.
+    #paintGroupPanel(): void {
+        const grouping = this.#grouping;
+        const panel = this.#groupPanel;
+        if (grouping?.shown !== true) {
+            panel.band.remove();
+            return;
+        }
+        if (panel.band.parentNode !== this.#root) this.#scroller.after(panel.band);
+        const gesture = this.#columnGesture;
+        const name = gesture === undefined || gesture.kind === 'resize' ? undefined : gesture.name;
+        const place = gesture === undefined || gesture.kind === 'resize' ? undefined : gesture.place;
+        panel.paint({
+            topPx: this.#formulaBarPx, heightPx: this.#metrics.headerHeightPx, widthPx: this.#width === 'stretch' ? undefined : this.#width,
+            chips: grouping.by.map(each => {
+                const column = this.#columnNamed(each);
+                const label = column === undefined ? each : itemAt(this.#columns, column).header;
+                return { name: each, label, remove: filledWords(this.#labelOf(gridLabelIds.groupPanelRemove), { label }) };
+            }),
+            label: this.#labelOf(gridLabelIds.groupPanel), empty: this.#labelOf(gridLabelIds.groupPanelEmpty),
+            drop: name === undefined || place === undefined ? undefined : { name, place },
+        });
+    }
+
+    // Whether the user may group by a column (ADR-0862): one with values to group by, unless it is declared otherwise.
+    #groupable(column: number): boolean {
+        const { column: { queryable, groupable } } = itemAt(this.#columns, column);
+        return queryable !== false && groupable !== false;
+    }
+
+    // What the user asked to group by, said to the Consumer; nothing where it is nothing new.
+    #groupBy(by: readonly string[] | undefined): void {
+        const grouping = this.#grouping;
+        if (grouping === undefined || by === undefined || sameItems(by, grouping.by)) return;
+        this.#reconcileSelection();
+        grouping.heard(Object.freeze([...by]));
     }
 
     // The Name Box's text, as the C# core's NameBoxText: the Consumer's words for the Focus (`named`). While a pointing
@@ -10367,6 +10429,13 @@ export class GridView<Row> {
             coreCommand(gridCommandIds.moveLeft, this.#moveBoundary(column, -1) !== undefined, () => { this.#moveColumn(name, -1); }),
             coreCommand(gridCommandIds.moveRight, this.#moveBoundary(column, 1) !== undefined, () => { this.#moveColumn(name, 1); }),
             coreCommand(gridCommandIds.columnWidth, widths !== undefined, () => { this.#openColumnWidth(name); }),
+            // The Group Panel's drags without one (ADR-0862), on a grid that hears a grouping.
+            ...(this.#grouping === undefined ? [] : [this.#grouping.by.includes(name)
+                ? coreCommand(gridCommandIds.ungroup, true, () => { this.#groupBy(this.#grouping?.by.filter(each => each !== name)); })
+                : coreCommand(gridCommandIds.groupBy, this.#groupable(column), () => {
+                    const by = this.#grouping?.by;
+                    this.#groupBy(by === undefined || by.includes(name) ? undefined : [...by, name]);
+                })]),
             // ExGrid's explicit column selection, for an input with no Shift+click (ADR-0045 Q16, ADR-0700 section 10).
             coreCommand(gridCommandIds.selectColumn, true, () => { this.#selectWholeColumn(name); }),
             // While touch is the input, the header's drags start here, from a handle the menu stands (ADR-0700 section 10).
@@ -10480,7 +10549,7 @@ export class GridView<Row> {
             this.#beginColumnGesture({
                 kind: 'reorder', names: this.#columns.map(({ column: { name } }) => name), unitFirst: column, unitCount: 1,
                 startClientX: event.clientX, startContentX: rides + geometry.offsetPxOf(column) + (geometry.widthPxOf(column) / 2),
-                reordering: false, boundary: undefined,
+                reordering: false, boundary: undefined, name: undefined, place: undefined,
             }, true);
         }
         handle.dragging = true;
@@ -12647,9 +12716,9 @@ export class GridView<Row> {
             this.#gestureConsumedClick = true;
             return;
         }
-        // Where a reorder is heard, dragging a header moves it (ADR-0011); elsewhere a press on a heading
-        // begins a Heading drag (ADR-0050, item 1).
-        if (this.#onColumnOrderChanged !== undefined) {
+        // Where a reorder is heard, or a Group Panel stands to drop it on (ADR-0862), dragging a header moves it
+        // (ADR-0011); elsewhere a press on a heading begins a Heading drag (ADR-0050, item 1).
+        if (this.#onColumnOrderChanged !== undefined || this.#grouping?.shown === true) {
             this.#beginReorder(event);
             return;
         }
@@ -12798,6 +12867,7 @@ export class GridView<Row> {
             kind: 'reorder', names: this.#columns.map(({ column: { name } }) => name),
             unitFirst: leaf ? column : grabbed.firstColumn, unitCount: leaf ? 1 : grabbed.memberCount,
             startClientX: event.clientX, startContentX: event.offsetX, reordering: false, boundary: undefined,
+            name: leaf && this.#groupable(column) ? itemAt(this.#columns, column).column.name : undefined, place: undefined,
         });
     }
 
@@ -12824,7 +12894,10 @@ export class GridView<Row> {
     };
 
     #endColumnGesture(): void {
+        const over = this.#columnGesture !== undefined && this.#columnGesture.kind !== 'resize' && this.#columnGesture.place !== undefined;
         this.#columnGesture = undefined;
+        // The Group Panel shows no drop once nothing is held over it.
+        if (over) this.#paintGroupPanel();
         this.#reorderDrops = undefined;
         this.#gestureLine?.remove();
         this.#gestureLine = undefined;
@@ -12885,9 +12958,28 @@ export class GridView<Row> {
             this.#followColumnHandle(guidePx);
             return;
         }
+        // Over the Group Panel the column is grouped by, not moved (ADR-0862).
+        const place = this.#grouping?.shown === true && gesture.name !== undefined ? this.#groupPanel.placeAt(event.target) : undefined;
+        if (gesture.kind === 'grouped') {
+            if (gesture.place === place || (gesture.place === undefined && Math.abs(event.clientX - gesture.startClientX) <= dragThresholdPx)) return;
+            this.#columnGesture = { ...gesture, place };
+            this.#paintGroupPanel();
+            return;
+        }
         if (!this.#inOrder(gesture.names)) {
             this.#endColumnGesture();
             return;
+        }
+        if (place !== undefined) {
+            this.#gestureLine?.remove();
+            this.#gestureLine = undefined;
+            this.#columnGesture = { ...gesture, reordering: true, boundary: undefined, place };
+            this.#paintGroupPanel();
+            return;
+        }
+        if (gesture.place !== undefined) {
+            this.#columnGesture = { ...gesture, place: undefined };
+            this.#paintGroupPanel();
         }
         if (!gesture.reordering && Math.abs(event.clientX - gesture.startClientX) <= dragThresholdPx) return;
         const contentX = gesture.startContentX + (event.clientX - gesture.startClientX);
@@ -12898,7 +12990,12 @@ export class GridView<Row> {
             this.#reorderDrops = drops;
         }
         const boundary = nearestBoundary(geometry, drops.boundaries, gesture.unitFirst, contentX, this.#scrollLeftPx);
-        this.#columnGesture = { ...gesture, reordering: true, boundary };
+        // With no reorder heard the header goes nowhere but the Group Panel, so no place is promised here.
+        if (this.#onColumnOrderChanged === undefined) {
+            this.#columnGesture = { ...gesture, reordering: true, boundary: undefined, place: undefined };
+            return;
+        }
+        this.#columnGesture = { ...gesture, reordering: true, boundary, place: undefined };
         // Where the unit will land: it stops at the pinned boundary and at a group's edge rather than promising a
         // drop that would be refused (ADR-0011).
         this.#showGestureLine('ex-drop-indicator', boundaryLeftPx(geometry, boundary, gesture.unitFirst, this.#scrollLeftPx));
@@ -12942,6 +13039,14 @@ export class GridView<Row> {
             for (const change of changes) heard(change);
             return;
         }
+        if (gesture.place !== undefined && gesture.name !== undefined) {
+            this.#gestureConsumedClick = true;
+            const grouping = this.#grouping;
+            if (grouping?.shown === true) this.#groupBy(groupedWith(grouping.by, gesture.name, gesture.place));
+            return;
+        }
+        // A chip let go outside the panel stays in it: its button takes it out.
+        if (gesture.kind === 'grouped') return;
         // A candidate that never crossed the threshold: the click that follows stays a sort.
         if (!gesture.reordering) return;
         if (!pointer) this.#gestureConsumedClick = true;
@@ -13908,6 +14013,7 @@ export class GridView<Row> {
         this.#paintSizeTip();
         this.#paintLoading();
         this.#paintFormulaBar();
+        this.#paintGroupPanel();
         this.#paintCompletion();
         this.#placePopover();
         this.#placeColumnHandle();

@@ -29,6 +29,7 @@ const mark = 'a painted mark on a pseudo-element or a placeholder bar, positione
 const visuallyHidden = 'the live region\'s visually-hidden clip, present to assistive technology only (ADR-0033)';
 const scrollbar = 'the grid\'s own scrollbar, which the browser lays out and reports as the Scrollbar Gutter (ADR-0013/0021/0029)';
 const touchFrame = 'the editing dialog a touch opens, a frame placed in the visual viewport outside the row flow, whose box no arithmetic reads; its targets are 44px for touch and its field at least 16px so that iOS does not zoom (ADR-0700 section 9)';
+const groupPanel = 'a chip in the Group Panel, whose band has the header row\'s height and whose chips no arithmetic reads (ADR-0862)';
 const referenceInset = 'a Reference outline\'s painted inset inside a box the grid places (ADR-0058)';
 
 /** The Visual Tokens whose default is a length, as `token literal`, with the reason it is appearance and not geometry. */
@@ -42,6 +43,7 @@ const visualTokenDefaults = new Map<string, string>([
     ['--ex-message-outline 1px', outline],
     ['--ex-scrollbar-width 12px', scrollbar],
     ['--ex-pasting-bar-height 3px', 'the bar a paste under way paints over the root\'s top edge, absolutely placed: a painted mark, never a box the arithmetic reads (ADR-0240 section 12)'],
+    ['--ex-group-chip-radius 4px', 'a Group Panel chip\'s painted corner (ADR-0862)'],
     ['--ex-dp 1px', 'the Device Pixel\'s own default before the browser\'s resolution is read: a painted line\'s width and inset, never a box the arithmetic reads (ADR-0090)'],
 ]);
 
@@ -121,6 +123,21 @@ const bareLengths = new Map<string, string>([
     ['.ex-summary-menu | min-width | 12em', popover],
     ['.ex-summary-menu-item | padding | 2px', popover],
     ['.ex-summary-menu-tick | width | 1.4em', popover],
+
+    ['.ex-group-chip | height | 6px', groupPanel],
+    ['.ex-group-chip | padding-left | 0.6em', groupPanel],
+    ['.ex-group-chip + .ex-group-chip | margin-left | 1.5em', groupPanel],
+    ['.ex-group-chip + .ex-group-chip::before | left | -1.1em', mark],
+    ['.ex-group-chip + .ex-group-chip::before | width | 0.4em', mark],
+    ['.ex-group-chip + .ex-group-chip::before | height | 0.4em', mark],
+    ['.ex-group-chip + .ex-group-chip::before | border-width | 0.1em', mark],
+    ['.ex-group-chip-remove | width | 24px', 'WCAG 2.5.8\'s minimum target, in a chip no arithmetic reads (ADR-0862)'],
+    ['.ex-group-chip-remove::before, .ex-group-chip-remove::after | width | 0.65em', mark],
+    ['.ex-group-chip-remove::before, .ex-group-chip-remove::after | border-top | 0.1em', mark],
+    ['.ex-group-panel-drop | outline | 2px', outline],
+    ['.ex-group-panel-drop | outline-offset | -2px', outline],
+    ['.ex-group-chip-before | box-shadow | -3px', mark],
+    ['.ex-group-chip-after | box-shadow | 3px', mark],
 
     ['.ex-pager, .ex-status | padding | 4px', strip],
     ['.ex-summary | min-height | 1lh', strip],

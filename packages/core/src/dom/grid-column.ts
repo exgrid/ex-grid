@@ -189,6 +189,9 @@ export interface GridColumn<Row> extends QueryColumn<Row> {
      * its header marks that edge with a double rule, as Excel's Column Heading marks hidden columns (ADR-0731). None,
      * and the header is ruled as every other. It paints only: the grid neither knows nor counts what is left out. */
     readonly headingGap?: HeadingGap;
+    /** Whether the user may group the rows by the column (ADR-0862), by dropping its header on the Group Panel or from its
+     * menu. True unless given, for a column that is `queryable`. */
+    readonly groupable?: boolean;
 }
 
 /** A column with what its declaration resolves to, checked once, where the Consumer handed it over. */
@@ -292,7 +295,10 @@ export function resolveColumns<Row>(columns: readonly GridColumn<Row>[]): readon
         if (actionAvailable !== undefined && actions === undefined) {
             throw new TypeError(`Column '${name}' declares actionAvailable and no actions: only an Action Column has actions for a row to withhold (ADR-0020).`);
         }
-        const { headingGap }: { readonly headingGap?: unknown } = column;
+        const { headingGap, groupable }: { readonly headingGap?: unknown; readonly groupable?: unknown } = column;
+        if (groupable !== undefined && typeof groupable !== 'boolean') {
+            throw new TypeError(`Column '${name}': groupable is true or false (ADR-0862).`);
+        }
         if (headingGap !== undefined && headingGap !== 'before' && headingGap !== 'after' && headingGap !== 'both') {
             throw new TypeError(`Column '${name}': headingGap is 'before', 'after' or 'both' (ADR-0731).`);
         }

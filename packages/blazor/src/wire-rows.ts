@@ -99,6 +99,8 @@ export interface WireColumn {
     readonly filterUi: FilterUi;
     readonly dateType: DateType;
     readonly queryable: boolean;
+    /** False where the user may not group by the column (ADR-0862). */
+    readonly groupable?: false;
     readonly format: string | null;
     /** Whether .NET judges a commit into the column (ADR-0034): the core asks, and the commit is pending until .NET
      * has answered (ADR-0380 section 5). */
@@ -379,6 +381,7 @@ function columnOf(
         headerAlign: wire.headerAlign,
         filterUi: wire.filterUi,
         queryable: wire.queryable,
+        ...(wire.groupable === false ? { groupable: false } : {}),
         ...(wire.type === 'date' ? { dateType: wire.dateType } : {}),
         value: (row: BlazorRow) => cellOf(row, index),
         ...(texts === undefined ? {} : { format: (value: unknown) => texts.textOf(value) }),

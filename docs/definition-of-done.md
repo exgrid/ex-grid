@@ -450,6 +450,9 @@ RTL **content** is supported; RTL **layout** is refused. The distinction is the 
 | **VZ-41** | MUST | A Filter shows each match under all its parents, or with every row under it where `filterKeeps` says so, and every figure is of the rows it left, none counted twice (ADR-0861 sections 3 and 4) | Layer 1 `row-tree.test.ts` and xUnit `RowTreeTests` | as stated |
 | **VZ-42** | MUST | A figure `parentRow` made is never written into the data: an edit built on the row shown is refused by name, and a Replace All passes over it (ADR-0861 section 3) | Layer 1 `row-tree.test.ts` and xUnit `RowTreeTests` | as stated |
 | **VZ-43** | MUST | A row's toggle goes with its last child and comes with its first, or before it where `hasChildren` says so, though the row is the same object (ADR-0861 sections 6 and 7) | Layer 1 `row-tree.test.ts` and xUnit `RowTreeTests`; Layer 2 `grid-row-toggle.test.ts`, bUnit `ScriptGridRowToggleTests` (the wire) | as stated |
+| **VZ-44** | MUST | The Group Panel shows the columns in `groupedBy`, outermost first, and a header let go on it asks to group by that column, last or in the place of the chip it is over; one that is not groupable is not taken, and nothing sorts (ADR-0862 section 2) | Layer 2 `grid-group-panel.test.ts`, bUnit `ScriptGridRowToggleTests` (the wire); Layer 3 `row-toggle.spec.mjs` (a real pointer) | as stated |
+| **VZ-45** | MUST | A chip dragged onto another takes its place, let go outside the band it stays, and its button takes it out (ADR-0862 section 2) | Layer 2 `grid-group-panel.test.ts`; Layer 3 `row-toggle.spec.mjs` | as stated |
+| **VZ-46** | MUST | The column menu groups by a column and stops, with the band or without it, on a grid that hears a grouping, and the menu of one that hears none is unchanged (ADR-0862 section 4) | Layer 2 `grid-group-panel.test.ts`, `grid-chrome-slots.test.ts` | as stated |
 
 ---
 
