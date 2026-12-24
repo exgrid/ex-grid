@@ -17,11 +17,11 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 
 | Package | Product | Line | Branch | Lines |
 |---|---|---|---|---|
-| `packages/core` | ExGrid | 95.2% | 86.7% | 17107 |
+| `packages/core` | ExGrid | 95.2% | 86.8% | 17107 |
 | `packages/react` | ExGrid | 88.8% | 83.6% | 198 |
 | `packages/mantine` | ExGrid | 83.5% | 73.7% | 97 |
 | `packages/mui` | ExGrid | 85.8% | 75.7% | 106 |
-| `packages/blazor` | ExGrid | 83.5% | 66.9% | 1542 |
+| `packages/blazor` | ExGrid | 83.5% | 66.8% | 1542 |
 | `packages/sheet` | ExSheet | 89.5% | 77.6% | 5254 |
 | `packages/sheet-engine` | ExSheet | 96.7% | 89.7% | 10019 |
 | `packages/sheet-xlsx` | ExSheet | 94.9% | 86.7% | 1502 |
@@ -54,7 +54,7 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 
 |||
 |:---|:---|
-| Generated on: | 12/23/2026 - 12:07:40 |
+| Generated on: | 12/24/2026 - 04:09:51 |
 | Parser: | MultiReport (44x Cobertura) |
 | Assemblies: | 16 |
 | Classes: | 1219 |
@@ -64,8 +64,8 @@ the seventeen NuGet packages' assemblies (.NET). Each is counted against every t
 | Uncovered lines: | 10234 |
 | Coverable lines: | 76699 |
 | Total lines: | 115797 |
-| **Branch coverage:** | 82% (39574 of 48209) |
-| Covered branches: | 39574 |
+| **Branch coverage:** | 82% (39573 of 48209) |
+| Covered branches: | 39573 |
 | Total branches: | 48209 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
