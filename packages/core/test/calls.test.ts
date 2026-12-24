@@ -28,7 +28,7 @@ import { nextSort } from '../src/query/sort';
 import { cellClasses } from '../src/paint/cell-classes';
 import { rowClasses } from '../src/paint/row-classes';
 import { columnMark, rowMark } from '../src/paint/heading-mark-styles';
-import { box, cellRange, copied, focusStyle, handle, handleCell, handleCentrePx, pinned, reaches, scrollable, tint, tinted, whole } from '../src/paint/selection-styles';
+import { box, cellRange, copied, focusStyle, handle, handleCell, handleCentrePx, reaches, tint, tinted, whole, part } from '../src/paint/selection-styles';
 import { fillExtensionFor, fillHandleCorner } from '../src/selection/fill-rules';
 import { lineUpMarks, rowMarkHeaderPress, rowMarkHeaderState, RowMarkCounts } from '../src/rows/row-marks';
 import { GridPresentationDefaults } from '../src/grid-presentation-defaults';
@@ -209,7 +209,7 @@ const subjects: Readonly<Record<string, Subject>> = {
     // focusStyle.
     SelectionStyles: {
         create: (_, via) => noFactory('SelectionStyles', via),
-        statics: { box, tint, tinted, reaches, whole, copied, focus: focusStyle, scrollable, pinned, cellRange, handle, handleCell, handleCentrePx },
+        statics: { box, tint, tinted, reaches, whole, copied, focus: focusStyle, part, cellRange, handle, handleCell, handleCentrePx },
     },
     // C#'s FillRules is a static class: its members are the module's functions here, under fill's name.
     FillRules: {

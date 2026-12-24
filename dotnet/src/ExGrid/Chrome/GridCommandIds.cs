@@ -23,7 +23,10 @@ public static class GridCommandIds
     /// <summary>Pins the columns up to this one.</summary>
     public const string Pin = "pin";
 
-    /// <summary>Unpins all columns.</summary>
+    /// <summary>Pins this column and those after it at the right edge (ADR-0857).</summary>
+    public const string PinTrailing = "pin-trailing";
+
+    /// <summary>Unpins all columns, at both edges.</summary>
     public const string Unpin = "unpin";
 
     /// <summary>Sizes the column to fit what the Window holds (ADR-0016).</summary>

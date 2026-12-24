@@ -25,7 +25,8 @@ import {
 
 /** The version a document is written as while it holds nothing a later version added (ADR-0207). */
 const version = 1;
-/** The version of a document whose filter holds a Search (ADR-0852), a period (ADR-0854) or conditions across columns (ADR-0855), which a release that knows only version 1 then
+/** The version of a document whose filter holds a Search (ADR-0852), a period (ADR-0854) or conditions across columns (ADR-0855),
+ * or that pins a column at the trailing edge (ADR-0857), which a release that knows only version 1 then
  * refuses by its version rather than read without it. */
 const laterVersion = 2;
 const versionsRead = `this reader reads versions ${version} and ${laterVersion}`;
@@ -109,8 +110,10 @@ export function writeGridViewStateJson(viewState: GridViewState): string {
         ['column', jsonString(column.column)],
         ['width', 'px' in column.width ? roundTripText(column.width.px, 'double') : '"Auto"'],
         ['pinned', column.pinned ? 'true' : 'false'],
+        ...(column.pinnedTrailing === true ? [['pinnedTrailing', 'true'] as const] : []),
     ]));
-    return documentText([['columns', jsonArray(columns)], ['sorts', writeSorts(viewState.sorts)]], writeFilter(viewState.filter));
+    return documentText([['columns', jsonArray(columns)], ['sorts', writeSorts(viewState.sorts)]], writeFilter(viewState.filter),
+        viewState.pinnedTrailingColumnCount > 0);
 }
 
 /** A Query alone as JSON, the C# core's text byte for byte: for a Consumer's own server, or to keep the sort
@@ -127,8 +130,8 @@ export function writeGridQueryJson(query: GridQuery): string {
     return documentText([['range', written], ['sorts', writeSorts(query.sorts)]], writeFilter(query.filter));
 }
 
-function documentText(members: readonly (readonly [string, string])[], filter: WrittenFilter | undefined): string {
-    return jsonObject([['version', String(filter === undefined || !filter.later ? version : laterVersion)], ...members, ...(filter === undefined ? [] : [['filter', filter.text] as const])]);
+function documentText(members: readonly (readonly [string, string])[], filter: WrittenFilter | undefined, later = false): string {
+    return jsonObject([['version', String(later || filter?.later === true ? laterVersion : version)], ...members, ...(filter === undefined ? [] : [['filter', filter.text] as const])]);
 }
 
 function writeSorts(sorts: readonly SortSpec[]): string {
@@ -404,9 +407,13 @@ const conditionShape: Shape = {
 const groupShape = objectShape(required('combinator', textShape), required('conditions', { kind: 'array', item: conditionShape }));
 const filterShape = (read: number): Shape => (read === version ? objectShape(filterColumns()) : objectShape(filterColumns(optional('period', textShape)), optional('search', searchShape), optional('where', groupShape)));
 const sortsShape: Shape = { kind: 'array', item: objectShape(required('column', textShape), required('direction', textShape)) };
+const columnMembers = [required('column', textShape), required('width', { kind: 'any' }), required('pinned', { kind: 'boolean' })] as const;
 const viewStateShape = (read: number): Shape => objectShape(
     required('version', { kind: 'int' }),
-    required('columns', { kind: 'array', item: objectShape(required('column', textShape), required('width', { kind: 'any' }), required('pinned', { kind: 'boolean' })) }),
+    required('columns', {
+        kind: 'array',
+        item: read === version ? objectShape(...columnMembers) : objectShape(...columnMembers, optional('pinnedTrailing', { kind: 'boolean' })),
+    }),
     required('sorts', sortsShape),
     optional('filter', filterShape(read)));
 const queryShape = (read: number): Shape => objectShape(
@@ -584,6 +591,7 @@ export function readGridViewStateJson(json: string, columns: Iterable<string> | 
     const read: ColumnViewState[] = [];
     const seen = new Set<string>();
     let leading = true;
+    let trailing = false;
     listOf(document, 'columns').forEach((item, i) => {
         if (item === null) throw refused(`The View State's column ${i + 1} is null.`);
         const column = objectOf(item);
@@ -593,7 +601,12 @@ export function readGridViewStateJson(json: string, columns: Iterable<string> | 
         const pinned = memberValue(column, 'pinned') === true;
         if (pinned && !leading) throw refused(`Column '${name}' is pinned after a column that is not; the pinned columns are the leading ones (ADR-0004).`);
         leading &&= pinned;
-        read.push({ column: name, width: readWidth(memberValue(column, 'width'), name), pinned });
+        const pinnedTrailing = presentOf(column, 'pinnedTrailing') === true;
+        if (pinned && pinnedTrailing) throw refused(`Column '${name}' is pinned at both edges; a column stands in one place (ADR-0857).`);
+        if (trailing && !pinnedTrailing) throw refused(`Column '${name}' is not pinned and stands after one pinned at the trailing edge; those are the last ones (ADR-0857).`);
+        trailing = pinnedTrailing;
+        const width = readWidth(memberValue(column, 'width'), name);
+        read.push(pinnedTrailing ? { column: name, width, pinned, pinnedTrailing } : { column: name, width, pinned });
     });
     const sorts = readSorts(listOf(document, 'sorts'), known);
     const filter = readFilter(presentOf(document, 'filter'), known);

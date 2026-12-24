@@ -64,6 +64,9 @@ export interface FilterRowPaint {
     readonly lead: string | undefined;
     /** The style of the space standing for the scrollable columns before the painted ones, where there are any. */
     readonly gap: string | undefined;
+    /** The first column pinned at the right edge, by its place among the columns, and the style of the space ahead of it for
+     * the scrollable columns not painted, where there are any (ADR-0857). */
+    readonly trailing: { readonly first: number; readonly gap: string | undefined };
     readonly fields: readonly FilterRowField[];
     /** Any column's field, for the one that holds the keyboard. */
     readonly fieldOf: (name: string) => FilterRowField | undefined;
@@ -87,6 +90,7 @@ export class FilterRow {
     readonly #fields = new Map<string, Field>();
     readonly #lead: HTMLElement;
     readonly #gap: HTMLElement;
+    readonly #trailingGap: HTMLElement;
     #words: (id: string) => string = id => id;
     // The one field typed in and not yet asked: another takes the keyboard only by a blur, which asks it.
     #rest: { readonly name: string; readonly cancel: () => void } | undefined;
@@ -104,7 +108,9 @@ export class FilterRow {
         this.#lead.className = 'ex-headings-corner';
         this.#gap = doc.createElement('div');
         this.#gap.className = 'ex-gap';
-        for (const space of [this.#lead, this.#gap]) space.setAttribute('aria-hidden', 'true');
+        this.#trailingGap = doc.createElement('div');
+        this.#trailingGap.className = 'ex-gap';
+        for (const space of [this.#lead, this.#gap, this.#trailingGap]) space.setAttribute('aria-hidden', 'true');
     }
 
     /** Whether something typed waits to be asked. */
@@ -151,11 +157,17 @@ export class FilterRow {
             cells.push(this.#lead);
         }
         let gap = paint.gap;
+        let trailingGap = paint.trailing.gap;
         for (const field of shown) {
             if (gap !== undefined && !field.pinned) {
                 writeStyle(this.#gap, gap);
                 cells.push(this.#gap);
                 gap = undefined;
+            }
+            if (trailingGap !== undefined && field.index >= paint.trailing.first) {
+                writeStyle(this.#trailingGap, trailingGap);
+                cells.push(this.#trailingGap);
+                trailingGap = undefined;
             }
             cells.push(this.#paintField(field));
         }

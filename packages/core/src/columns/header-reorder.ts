@@ -19,27 +19,35 @@ function checkUnit(unitFirst: number, unitCount: number, columnCount: number): v
 /**
  * The insertion boundaries a grabbed unit may drop at, as column indexes (0 to `columnCount`). A leaf inside
  * a group clamps at the group's edges; a group moves among its peer units; everything clamps at the pinned
- * boundary. The grabbed unit's own edges are included: dropping there is the drag that changes nothing.
+ * boundaries, at both edges (ADR-0857). The grabbed unit's own edges are included: dropping there is the drag that changes nothing.
  */
 export function allowedBoundaries(options: {
     readonly layout: HeaderGroupLayout;
     readonly columnCount: number;
     readonly pinnedCount: number;
+    readonly pinnedTrailingCount?: number;
     readonly unitFirst: number;
     readonly unitCount: number;
 }): number[] {
-    const { layout, columnCount, pinnedCount, unitFirst, unitCount } = options;
+    const { layout, columnCount, pinnedCount, pinnedTrailingCount = 0, unitFirst, unitCount } = options;
     checkUnit(unitFirst, unitCount, columnCount);
     // A pinned block past the columns would offer drops beyond the last one (ColumnGeometry refuses it too).
     if (!Number.isSafeInteger(pinnedCount) || pinnedCount < 0 || pinnedCount > columnCount) {
         throw new RangeError(`The pinned columns are some of the columns. (pinnedCount: ${pinnedCount}, columns: ${columnCount})`);
     }
+    if (!Number.isSafeInteger(pinnedTrailingCount) || pinnedTrailingCount < 0 || pinnedCount + pinnedTrailingCount > columnCount) {
+        throw new RangeError(`The trailing pinned columns are some of the columns past the leading ones (ADR-0857). (pinnedTrailingCount: ${pinnedTrailingCount}, `
+            + `pinnedCount: ${pinnedCount}, columns: ${columnCount})`);
+    }
     const unitEnd = unitFirst + unitCount;
 
     // The pinned boundary first (ADR-0011): position and pinned-ness are the same fact, so a drop across it
     // would change a column the user never touched.
-    let blockStart = unitFirst < pinnedCount ? 0 : pinnedCount;
-    let blockEnd = unitFirst < pinnedCount ? pinnedCount : columnCount;
+    const firstTrailing = columnCount - pinnedTrailingCount;
+    const edges = [0, pinnedCount, firstTrailing, columnCount];
+    // The block of the three the unit starts in (ADR-0857): the last edge at or before it, and the next one.
+    let blockStart = Math.max(...edges.filter(edge => edge <= unitFirst));
+    let blockEnd = Math.min(...edges.filter(edge => edge > unitFirst));
 
     // Then the smallest group strictly containing the unit: a leaf clamps at its group's edge, a group at its
     // container's (ADR-0032).

@@ -23,6 +23,7 @@ const words: ReadonlyMap<string, string> = new Map([
     [gridCommandIds.clearFilter, 'Clear filter'],
     [gridCommandIds.hide, 'Hide this column'],
     [gridCommandIds.pin, 'Pin up to this column'],
+    [gridCommandIds.pinTrailing, 'Pin from this column to the right'],
     [gridCommandIds.unpin, 'Unpin all columns'],
     [gridCommandIds.sizeToFit, 'Size to fit'],
     [gridCommandIds.moveLeft, 'Move left'],

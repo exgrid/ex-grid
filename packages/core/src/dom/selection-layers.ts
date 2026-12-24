@@ -6,9 +6,9 @@
 // Outlines of the open edit's text and the columns a Consumer asks to be outlined (ADR-0057). No row learns the
 // Selection: it is painted over them, so every row still skips its paint when the Selection moves (ADR-0003).
 
-import type { ColumnGeometry } from '../columns/column-geometry';
+import type { ColumnBand, ColumnGeometry } from '../columns/column-geometry';
 import {
-    box, buttonBesideCell, copied as copiedStyle, focusStyle, handle as handleStyle, pinned as pinnedPart, reaches, gripResizes, referenceGrips, referenceSquareMarginPx, scrollable as scrollablePart,
+    box, buttonBesideCell, copied as copiedStyle, focusStyle, handle as handleStyle, part, reaches, gripResizes, referenceGrips, referenceSquareMarginPx,
     selectionActions as selectionActionsStyle, selectionHandle as selectionHandleStyle, tint,
     tinted, whole, type OutlineCover, type ReadableEdge, type ReferenceGripKind,
 } from '../paint/selection-styles';
@@ -52,22 +52,28 @@ export interface SelectionLayers {
     readonly scrollable: readonly LayerPiece[];
 }
 
+// The bands the two layers held with the Pinned Columns paint (ADR-0857): the leading block always, so a pinned
+// layer with nothing pinned is asked and answers nothing as it did, and the trailing block only while there is one.
+const leadingAlone: readonly ColumnBand[] = Object.freeze(['leading']);
+const bothBlocks: readonly ColumnBand[] = Object.freeze(['leading', 'trailing']);
+const heldBands = (columns: ColumnGeometry): readonly ColumnBand[] => (columns.pinnedTrailingCount > 0 ? bothBlocks : leadingAlone);
+
 const pieceOf = (className: string, style: string | undefined): readonly LayerPiece[] =>
     (style === undefined ? [] : [{ className, style }]);
 
 // The Selection Handle's box in one layer, or nothing (ADR-0700).
-function selectionHandlePieces(fill: FillPaint, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, pinnedLayer: boolean): readonly LayerPiece[] {
+function selectionHandlePieces(fill: FillPaint, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, band: ColumnBand): readonly LayerPiece[] {
     const shown = fill.selectionHandle;
     const drawn = shown === undefined ? undefined
-        : selectionHandleStyle(shown.range, shown.corner, columns, rowHeightPx, painted, shown.grabPx, shown.dotPx, pinnedLayer, shown.readable);
+        : selectionHandleStyle(shown.range, shown.corner, columns, rowHeightPx, painted, shown.grabPx, shown.dotPx, band, shown.readable);
     return drawn === undefined ? [] : [{ className: 'ex-selection-handle', style: drawn.style, selectionHandle: { leftPx: drawn.leftPx, topPx: drawn.topPx } }];
 }
 
 // The Selection's actions button in one layer, or nothing (ADR-0700 section 14).
-function selectionActionsPieces(fill: FillPaint, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, pinnedLayer: boolean): readonly LayerPiece[] {
+function selectionActionsPieces(fill: FillPaint, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, band: ColumnBand): readonly LayerPiece[] {
     const shown = fill.selectionActions;
     const drawn = shown === undefined ? undefined
-        : selectionActionsStyle(shown.range, shown.corner, columns, rowHeightPx, painted, shown.grabPx, pinnedLayer, shown.readable);
+        : selectionActionsStyle(shown.range, shown.corner, columns, rowHeightPx, painted, shown.grabPx, band, shown.readable);
     return drawn === undefined ? [] : [{ className: 'ex-selection-actions', style: drawn.style, selectionActions: true }];
 }
 
@@ -172,38 +178,36 @@ export function selectionLayers(
 ): SelectionLayers {
     // The Copied Range's dashes (ADR-0170) come after the Focus, so they lie over the Selection's outline
     // that a copy usually shares.
-    const dashes = (pinnedLayer: boolean): readonly LayerPiece[] =>
-        copied.flatMap(range => pieceOf('ex-copied-range', copiedStyle(range, columns, rowHeightPx, painted, pinnedLayer, cover)));
+    const dashes = (band: ColumnBand): readonly LayerPiece[] =>
+        copied.flatMap(range => pieceOf('ex-copied-range', copiedStyle(range, columns, rowHeightPx, painted, band, cover)));
     // A band is a row across every column, one rectangle per layer, beneath every tint so each range stays
     // readable over it; no row learns of it (ADR-0008, ADR-0029).
     const bandOf = (row: number): SelectionRange => ({ topRow: row, leftColumn: 0, rowCount: 1, columnCount: columns.count });
     // The fill handle and its target outline, painted last so they stand over the ranges and the dashes; the
     // handle sits in whichever layer its corner does.
-    const fillPieces = (pinnedLayer: boolean): readonly LayerPiece[] => [
+    const fillPieces = (band: ColumnBand): readonly LayerPiece[] => [
         ...(fill.outline === undefined ? []
-            : pieceOf('ex-fill-target', pinnedLayer ? pinnedPart(fill.outline, columns, rowHeightPx, painted) : scrollablePart(fill.outline, columns, rowHeightPx, painted))),
+            : pieceOf('ex-fill-target', part(fill.outline, columns, rowHeightPx, painted, band))),
         ...(fill.handle === undefined ? []
-            : pieceOf('ex-fill-handle', handleStyle(fill.handle.range, fill.handle.corner, columns, rowHeightPx, painted, fill.handle.sizePx, pinnedLayer, fill.handle.readable))),
-        ...selectionHandlePieces(fill, columns, rowHeightPx, painted, pinnedLayer),
-        ...selectionActionsPieces(fill, columns, rowHeightPx, painted, pinnedLayer),
+            : pieceOf('ex-fill-handle', handleStyle(fill.handle.range, fill.handle.corner, columns, rowHeightPx, painted, fill.handle.sizePx, band, fill.handle.readable))),
+        ...selectionHandlePieces(fill, columns, rowHeightPx, painted, band),
+        ...selectionActionsPieces(fill, columns, rowHeightPx, painted, band),
     ];
     // A Reference Outline is drawn whole in each layer it reaches, as a range's box is, over the ranges; a column's
     // is cut at the boundary, as a whole-column range is. Selection or none, as a Linked Table's grid has none.
-    const outlinePieces = (pinnedLayer: boolean, withReferences: boolean): readonly LayerPiece[] => [
-        ...(withReferences ? outlines.references : []).flatMap(named => pieceOf(outlineClass(named), whole(named[0], columns, rowHeightPx, painted, pinnedLayer))),
+    const outlinePieces = (band: ColumnBand, withReferences: boolean): readonly LayerPiece[] => [
+        ...(withReferences ? outlines.references : []).flatMap(named => pieceOf(outlineClass(named), whole(named[0], columns, rowHeightPx, painted, band))),
         ...outlines.columns.flatMap(named => pieceOf(outlineClass(named),
-            pinnedLayer ? pinnedPart(named[0], columns, rowHeightPx, painted) : scrollablePart(named[0], columns, rowHeightPx, painted))),
+            part(named[0], columns, rowHeightPx, painted, band))),
         // Point's outline is one more rectangle over them; the Selection and the Focus beneath it do not move.
-        ...(withReferences && outlines.point !== undefined ? pieceOf(outlines.point.className, pinnedLayer
-            ? pinnedPart(outlines.point.range, columns, rowHeightPx, painted) : scrollablePart(outlines.point.range, columns, rowHeightPx, painted)) : []),
+        ...(withReferences && outlines.point !== undefined ? pieceOf(outlines.point.className, part(outlines.point.range, columns, rowHeightPx, painted, band)) : []),
         // What a press outside the grid wrote for is dashed, Selection or none, cut at the boundary as a column is.
-        ...(outlines.pointDashes === undefined ? [] : pieceOf('ex-point-dashes', pinnedLayer
-            ? pinnedPart(outlines.pointDashes, columns, rowHeightPx, painted) : scrollablePart(outlines.pointDashes, columns, rowHeightPx, painted))),
+        ...(outlines.pointDashes === undefined ? [] : pieceOf('ex-point-dashes', part(outlines.pointDashes, columns, rowHeightPx, painted, band))),
         // The grips last, over everything a layer holds, a later outline's over an earlier's (ADR-0480).
-        ...(withReferences && outlines.grips !== undefined ? gripPieces(outlines.grips, pinnedLayer) : []),
+        ...(withReferences && outlines.grips !== undefined ? gripPieces(outlines.grips, band) : []),
     ];
-    const gripPieces = (grips: GripPaint, pinnedLayer: boolean): readonly LayerPiece[] => grips.outlines.flatMap(({ outline, range, named, colour }) =>
-        referenceGrips(range, columns, rowHeightPx, painted, pinnedLayer, grips.gripPx, grips.squarePx, pinnedLayer ? grips.pinnedLeftPx : grips.scrollableLeftPx, named)
+    const gripPieces = (grips: GripPaint, band: ColumnBand): readonly LayerPiece[] => grips.outlines.flatMap(({ outline, range, named, colour }) =>
+        referenceGrips(range, columns, rowHeightPx, painted, band, grips.gripPx, grips.squarePx, band === 'scrollable' ? grips.scrollableLeftPx : grips.pinnedLeftPx, named)
             .map(({ kind, leftPx, topPx, widthPx, heightPx }): LayerPiece => ({
                 className: `ex-reference-grip ex-reference-grip-${kind}${gripResizes(kind) ? ' ex-reference-square' : ''} ex-reference-${String(colour)}`,
                 style: `left: ${String(leftPx)}px; top: ${String(topPx)}px; width: ${String(widthPx)}px; height: ${String(heightPx)}px${
@@ -226,21 +230,24 @@ export function selectionLayers(
         ...(bands.focusColumn && focus !== undefined && bands.rowCount > 0
             ? columnBandsOf(focus).map(range => ({ className: 'ex-focus-column', range })) : []),
     ];
-    const pinnedBands = rowBands.flatMap(({ className, range }) => pieceOf(className, pinnedPart(range, columns, rowHeightPx, painted)));
-    const scrollableBands = rowBands.flatMap(({ className, range }) => pieceOf(className, scrollablePart(range, columns, rowHeightPx, painted)));
-    const bandShade = columns.pinnedCount > 0 && rowBands.some(({ range }) => reaches(range, columns, painted, true));
+    const bandsIn = (band: ColumnBand): readonly LayerPiece[] =>
+        rowBands.flatMap(({ className, range }) => pieceOf(className, part(range, columns, rowHeightPx, painted, band)));
+    const held = heldBands(columns);
+    const pinnedBands = held.flatMap(bandsIn);
+    const scrollableBands = bandsIn('scrollable');
+    const bandShade = held.some(band => rowBands.some(({ range }) => reaches(range, columns, painted, band)));
     if (focus === undefined) {
         if (rowBands.length === 0 && copied.length === 0 && outlines.columns.length === 0 && outlines.pointDashes === undefined) return nothing;
         return {
             shade: bandShade ? pinnedBands : undefined,
-            pinned: [...dashes(true), ...outlinePieces(true, false)],
-            scrollable: [...scrollableBands, ...dashes(false), ...outlinePieces(false, false)],
+            pinned: held.flatMap(band => [...dashes(band), ...outlinePieces(band, false)]),
+            scrollable: [...scrollableBands, ...dashes('scrollable'), ...outlinePieces('scrollable', false)],
         };
     }
     // Over everything else in its layer, the Selection Handle's box included, so that a press on it is its own.
-    const buttonPieces = (pinnedLayer: boolean): readonly LayerPiece[] => {
+    const buttonPieces = (band: ColumnBand): readonly LayerPiece[] => {
         const style = cellButton === undefined ? undefined
-            : buttonBesideCell(focus, columns, rowHeightPx, painted, cellButton.sizePx, pinnedLayer, pinnedLayer ? cellButton.pinnedRightPx : cellButton.scrollableRightPx);
+            : buttonBesideCell(focus, columns, rowHeightPx, painted, cellButton.sizePx, band, band === 'scrollable' ? cellButton.scrollableRightPx : cellButton.pinnedRightPx);
         return style === undefined ? [] : [{ className: 'ex-cell-button ex-cell-button-at-focus', style, cellButton: cellButton?.declared }];
     };
     const { ranges } = selection;
@@ -248,27 +255,24 @@ export function selectionLayers(
     // outline (ADR-0008, 2026-09-29 and 2026-10-12). Decided by the Selection, not the layer.
     const rangeClass = ranges.length === 1 ? 'ex-range ex-range-single' : 'ex-range';
     const focusClass = ranges.length > 1 ? 'ex-focus ex-focus-among-ranges' : 'ex-focus';
-    const shadeHolds = bandShade || (columns.pinnedCount > 0 && ranges.some(range => tinted(range, focus, columns, painted, true)));
+    const shadeHolds = bandShade || held.some(band => ranges.some(range => tinted(range, focus, columns, painted, band)));
     const shade = shadeHolds
-        ? [...pinnedBands, ...ranges.flatMap(range => pieceOf('ex-range-tint', tint(range, focus, columns, rowHeightPx, painted, true)))]
+        ? [...pinnedBands, ...held.flatMap(band => ranges.flatMap(range => pieceOf('ex-range-tint', tint(range, focus, columns, rowHeightPx, painted, band))))]
         : undefined;
-    const pinned = [
-        ...ranges.flatMap(range => pieceOf(rangeClass, box(range, focus, columns, rowHeightPx, painted, true, cover))),
-        ...pieceOf(focusClass, focusStyle(focus, columns, rowHeightPx, painted, true, cover)),
-        ...dashes(true),
-        ...fillPieces(true),
-        ...outlinePieces(true, true),
-        ...buttonPieces(true),
+    // One layer's rectangles over its tints, for one band of the columns.
+    const over = (band: ColumnBand): readonly LayerPiece[] => [
+        ...ranges.flatMap(range => pieceOf(rangeClass, box(range, focus, columns, rowHeightPx, painted, band, cover))),
+        ...pieceOf(focusClass, focusStyle(focus, columns, rowHeightPx, painted, band, cover)),
+        ...dashes(band),
+        ...fillPieces(band),
+        ...outlinePieces(band, true),
+        ...buttonPieces(band),
     ];
+    const pinned = held.flatMap(over);
     const scrollable = [
         ...scrollableBands,
-        ...ranges.flatMap(range => pieceOf('ex-range-tint', tint(range, focus, columns, rowHeightPx, painted, false))),
-        ...ranges.flatMap(range => pieceOf(rangeClass, box(range, focus, columns, rowHeightPx, painted, false, cover))),
-        ...pieceOf(focusClass, focusStyle(focus, columns, rowHeightPx, painted, false, cover)),
-        ...dashes(false),
-        ...fillPieces(false),
-        ...outlinePieces(false, true),
-        ...buttonPieces(false),
+        ...ranges.flatMap(range => pieceOf('ex-range-tint', tint(range, focus, columns, rowHeightPx, painted, 'scrollable'))),
+        ...over('scrollable'),
     ];
     return { shade, pinned, scrollable };
 }

@@ -22,6 +22,9 @@ public static class ColumnPanelLabelIds
     /// <summary>The heading over the columns that scroll, while some are pinned.</summary>
     public const string Scrolling = "column-panel-scrolling";
 
+    /// <summary>The heading over the columns pinned at the right edge (ADR-0857).</summary>
+    public const string PinnedTrailing = "column-panel-pinned-trailing";
+
     /// <summary>The name of a row's button that moves it up, the column's header or the group's label at <c>{column}</c>.</summary>
     public const string MoveUp = "column-panel-move-up";
 

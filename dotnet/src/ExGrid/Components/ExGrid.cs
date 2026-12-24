@@ -74,6 +74,11 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     /// <summary>How many leading columns stay in place while the rest scroll (ADR-0007).</summary>
     [Parameter] public int PinnedColumnCount { get; set; }
 
+    /// <summary>How many of the last columns stay at the right edge while the rest scroll (ADR-0857); none unless set. In a
+    /// Viewport too narrow to leave the scrolling columns 40 pixels between the two pinned blocks, neither is held until it
+    /// widens. A <c>GridViewState</c> does not carry it: keep it beside one.</summary>
+    [Parameter] public int PinnedTrailingColumnCount { get; set; }
+
     /// <summary>How many of the result's first rows stay under the header while the rest scroll (ADR-0600): rows of
     /// the result, which a press, a drag, a copy and the keys reach as any other. The source must hand them wherever
     /// its Window stands (<see cref="IPinnedRowsSource{TRow}"/>), or they are refused by name, and so are they under a
@@ -305,6 +310,10 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
 
     /// <summary>Hears Pin or Unpin from the column menu: the Consumer sets <see cref="PinnedColumnCount"/>.</summary>
     [Parameter] public EventCallback<int> OnPinnedCountChanged { get; set; }
+
+    /// <summary>Hears how many of the last columns the column menu asks to pin at the right edge (ADR-0857): the Consumer sets
+    /// <see cref="PinnedTrailingColumnCount"/>. The command is left out of the menu without it.</summary>
+    [Parameter] public EventCallback<int> OnPinnedTrailingCountChanged { get; set; }
 
     /// <summary>Hears the Cell Editor open and close.</summary>
     [Parameter] public EventCallback<bool> OnEditingChanged { get; set; }
@@ -1285,6 +1294,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         if (ViewportWidth is { } width)
             WriteSize(json, "viewportWidth", width);
         json.WriteNumber("pinnedColumnCount", PinnedColumnCount);
+        json.WriteNumber("pinnedTrailingColumnCount", PinnedTrailingColumnCount);
         json.WriteNumber("pinnedRowCount", PinnedRowCount);
         json.WriteNumber("pinnedTrailingRowCount", PinnedTrailingRowCount);
         json.WriteBoolean("virtualiseColumns", VirtualiseColumns);
@@ -1491,6 +1501,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         yield return ("columnsChosen", OnColumnsChosen.HasDelegate);
         yield return ("columnHidden", OnColumnHidden.HasDelegate);
         yield return ("pinnedCountChanged", OnPinnedCountChanged.HasDelegate);
+        yield return ("pinnedTrailingCountChanged", OnPinnedTrailingCountChanged.HasDelegate);
         yield return ("headerGroupToggled", OnHeaderGroupToggled.HasDelegate);
         yield return ("rowToggled", OnRowToggled.HasDelegate);
         yield return ("editingChanged", OnEditingChanged.HasDelegate);
@@ -2570,7 +2581,8 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             case "columnsChosen":
             {
                 var chosen = new ColumnsChosen(
-                    ScriptJson.Texts(payload.GetProperty("columns")), ScriptJson.Texts(payload.GetProperty("order")), payload.GetProperty("pinnedCount").GetInt32());
+                    ScriptJson.Texts(payload.GetProperty("columns")), ScriptJson.Texts(payload.GetProperty("order")), payload.GetProperty("pinnedCount").GetInt32(),
+                    payload.TryGetProperty("pinnedTrailingCount", out var trailing) ? trailing.GetInt32() : 0);
                 return () => OnColumnsChosen.InvokeAsync(chosen);
             }
             case "columnHidden":
@@ -2582,6 +2594,11 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             {
                 var count = payload.GetInt32();
                 return () => OnPinnedCountChanged.InvokeAsync(count);
+            }
+            case "pinnedTrailingCountChanged":
+            {
+                var count = payload.GetInt32();
+                return () => OnPinnedTrailingCountChanged.InvokeAsync(count);
             }
             case "headerGroupToggled":
             {

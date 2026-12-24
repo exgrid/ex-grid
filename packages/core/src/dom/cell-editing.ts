@@ -4,7 +4,7 @@
 // Keyboard Field where an IME's composition is drawn.
 
 import type { ColumnGeometry } from '../columns/column-geometry';
-import { cellRange, pinned, scrollable } from '../paint/selection-styles';
+import { cellRange, part } from '../paint/selection-styles';
 import type { CellPosition } from '../selection/cell';
 import type { RowRange } from '../viewport/row-range';
 
@@ -30,13 +30,8 @@ export function opensAnEdit(key: string, ctrl: boolean, alt: boolean, meta: bool
 /** The cell's box in the layer its column belongs to: the pinned one over a Pinned Column, the scrollable one
  * otherwise. `undefined` while the cell lies outside the painted rows and the row beyond each end. */
 export function cellBox(at: CellPosition, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange): CellBox | undefined {
-    const range = cellRange(at);
-    if (at.column < columns.pinnedCount) {
-        const style = pinned(range, columns, rowHeightPx, painted);
-        return style === undefined ? undefined : { style, pinned: true };
-    }
-    const style = scrollable(range, columns, rowHeightPx, painted);
-    return style === undefined ? undefined : { style, pinned: false };
+    const style = part(cellRange(at), columns, rowHeightPx, painted, columns.bandOf(at.column));
+    return style === undefined ? undefined : { style, pinned: columns.isHeld(at.column) };
 }
 
 /**

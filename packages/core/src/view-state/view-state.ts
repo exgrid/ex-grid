@@ -25,6 +25,9 @@ export interface ColumnViewState {
     /** Whether the column is pinned: held against the Viewport's leading edge with the columns pinned before
      * it (ADR-0004). */
     readonly pinned: boolean;
+    /** Whether the column is pinned at the Viewport's trailing edge, with the columns pinned after it (ADR-0857). Never
+     * together with `pinned`. */
+    readonly pinnedTrailing?: boolean;
 }
 
 /** The kind a DateTime operand names, as .NET's DateTimeKind does. It is kept, and does not take part in
@@ -52,8 +55,8 @@ export type ViewStateOperand =
 
 /** What a View State is made of. */
 export interface GridViewStateOptions {
-    /** The columns shown, in display order, the pinned ones leading. A hidden column is one this leaves
-     * out. */
+    /** The columns shown, in display order: those pinned at the leading edge first, those pinned at the trailing one last. A
+     * hidden column is one this leaves out. */
     readonly columns: readonly ColumnViewState[];
     /** The sort, outermost first; empty for none (ADR-0001). */
     readonly sorts: readonly SortSpec[];
@@ -81,14 +84,16 @@ export class GridViewState {
     readonly #sorts: readonly SortSpec[];
     readonly #filter: GridFilter | undefined;
     readonly #pinned: number;
+    readonly #pinnedTrailing: number;
 
     /** A View State of the columns, in display order, under the sorts and the filter. The lists are copied.
      * A column or a sort level that is missing, a column with no name, a column named twice and a pinned
-     * column after one that is not are refused with a `TypeError`, and a width that is no width with a
+     * column after one that is not, or one pinned at the trailing edge before one that is not, are refused with a `TypeError`, and a width that is no width with a
      * `RangeError`. */
     constructor(options: GridViewStateOptions) {
         const named = new Set<string>();
         let pinned = 0;
+        let pinnedTrailing = 0;
         const columns = options.columns.map((given: ColumnViewState | null | undefined, i) => {
             if (given === null || given === undefined) throw new TypeError(`The View State's column ${i + 1} is null.`);
             const { column, width } = given;
@@ -100,7 +105,16 @@ export class GridViewState {
                 throw new TypeError(`Column '${column}' is pinned after a column that is not; the pinned columns are the leading ones (ADR-0004).`);
             }
             if (given.pinned) pinned++;
-            return Object.freeze({ column, width: widthOf(width, column), pinned: given.pinned });
+            const trailing: unknown = given.pinnedTrailing;
+            if (trailing !== undefined && typeof trailing !== 'boolean') throw new TypeError(`Column '${column}': pinnedTrailing is true or false.`);
+            if (trailing === true && given.pinned) throw new TypeError(`Column '${column}' is pinned at both edges; a column stands in one place (ADR-0857).`);
+            if (trailing !== true && pinnedTrailing > 0) {
+                throw new TypeError(`Column '${column}' is not pinned and stands after one pinned at the trailing edge; those are the last ones (ADR-0857).`);
+            }
+            if (trailing === true) pinnedTrailing++;
+            return Object.freeze({
+                column, width: widthOf(width, column), pinned: given.pinned, ...(trailing === true ? { pinnedTrailing: true } : {}),
+            });
         });
         options.sorts.forEach((sort: SortSpec | null | undefined, i) => {
             if (sort === null || sort === undefined) throw new TypeError(`The View State's sort level ${i + 1} is null.`);
@@ -109,6 +123,7 @@ export class GridViewState {
         this.#sorts = Object.freeze([...options.sorts]);
         this.#filter = options.filter;
         this.#pinned = pinned;
+        this.#pinnedTrailing = pinnedTrailing;
     }
 
     /**
@@ -131,7 +146,23 @@ export class GridViewState {
         return new GridViewState(filter === undefined ? { columns: shown, sorts } : { columns: shown, sorts, filter });
     }
 
-    /** The columns shown, in display order, the pinned ones leading. */
+    /**
+     * This View State with its last `count` columns pinned at the trailing edge, what the grid's
+     * `pinnedTrailingColumnCount` holds (ADR-0857), and no other. A count that reaches past the columns not pinned at
+     * the leading edge is refused with a `RangeError`, as the grid refuses it.
+     */
+    withPinnedTrailing(count: number): GridViewState {
+        const first = this.#columns.length - count;
+        if (!Number.isInteger(count) || count < 0 || first < this.#pinned) {
+            throw new RangeError(`The trailing Pinned Columns are the last N of the ${this.#columns.length} columns, past the ${this.#pinned} pinned at the leading `
+                + `edge; there are not that many (ADR-0857). (count: ${count})`);
+        }
+        const columns = this.#columns.map(({ column, width, pinned }, i): ColumnViewState => (i < first ? { column, width, pinned } : { column, width, pinned, pinnedTrailing: true }));
+        const sorts = this.#sorts;
+        return new GridViewState(this.#filter === undefined ? { columns, sorts } : { columns, sorts, filter: this.#filter });
+    }
+
+    /** The columns shown, in display order: those pinned at the leading edge first, those pinned at the trailing one last. */
     get columns(): readonly ColumnViewState[] {
         return this.#columns;
     }
@@ -149,6 +180,12 @@ export class GridViewState {
     /** How many leading columns are pinned: what the grid's pinned column count takes. */
     get pinnedColumnCount(): number {
         return this.#pinned;
+    }
+
+    /** How many of the last columns are pinned at the trailing edge: what the grid's `pinnedTrailingColumnCount`
+     * takes (ADR-0857). */
+    get pinnedTrailingColumnCount(): number {
+        return this.#pinnedTrailing;
     }
 
     /**
@@ -191,7 +228,7 @@ function declaredWidth(width: GridColumnWidth | undefined, column: string): Colu
 }
 
 function sameColumn(a: ColumnViewState, b: ColumnViewState): boolean {
-    return a.column === b.column && a.pinned === b.pinned && sameWidth(a.width, b.width);
+    return a.column === b.column && a.pinned === b.pinned && a.pinnedTrailing === b.pinnedTrailing && sameWidth(a.width, b.width);
 }
 
 function sameWidth(a: ColumnViewStateWidth, b: ColumnViewStateWidth): boolean {

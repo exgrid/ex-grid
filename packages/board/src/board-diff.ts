@@ -87,12 +87,14 @@ export class BoardGridChange {
     readonly groups: BoardGridGroups | undefined;
 
     /** A grid's part. A column both shown and hidden, and a column of `groups` whose kind `kinds` does not say, by which its
-     * values are read, are refused with a `TypeError`. */
+     * values are read, are refused with a `TypeError`, and so is one pinned at the trailing
+     * edge, which a Board's view does not hold (ADR-0857). */
     constructor(viewState: GridViewState, hidden: Iterable<string>, kinds: BoardColumnKinds = new Map(), groups?: BoardGridGroups) {
         this.viewState = viewState;
         this.hidden = Object.freeze(ordinal(new Set(hidden)));
         const both = this.hidden.find(column => viewState.columns.some(shown => shown.column === column));
         if (both !== undefined) throw new TypeError(`Column '${both}' is both shown and hidden.`);
+        if (viewState.pinnedTrailingColumnCount > 0) throw new TypeError("A Board's grid pins no column at the trailing edge (ADR-0857).");
         this.kinds = new Map(kinds);
         const unknown = groups?.by.find(column => !kinds.has(column));
         if (unknown !== undefined) throw new TypeError(`The groups are by column '${unknown}', whose kind is not given.`);

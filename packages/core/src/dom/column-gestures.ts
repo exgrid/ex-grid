@@ -62,20 +62,20 @@ export type ColumnGesture = ResizeGesture | ReorderGesture | GroupedGesture;
 /** Where the resize guide stands for `column` at `widthPx`, in content space: a pinned column's edge rides
  * the scroll, as the column does. */
 export function guideLeftPx(geometry: ColumnGeometry, column: number, widthPx: number, scrollLeftPx: number): number {
-    return (column < geometry.pinnedCount ? scrollLeftPx : 0) + geometry.offsetPxOf(column) + widthPx;
+    return geometry.heldShiftPx(column, scrollLeftPx) + geometry.offsetPxOf(column) + widthPx;
 }
 
 /** Where the drop indicator stands for `boundary`, in content space. */
 export function boundaryLeftPx(geometry: ColumnGeometry, boundary: number, unitFirst: number, scrollLeftPx: number): number {
-    const pinned = geometry.pinnedCount;
-    const rides = boundary <= pinned && pinned > 0 && unitFirst < pinned;
-    return (rides ? scrollLeftPx : 0) + (boundary >= geometry.count ? geometry.totalWidthPx : geometry.offsetPxOf(boundary));
+    // A unit of a pinned block drops inside its block, whose every boundary is held as its columns are.
+    return geometry.heldShiftPx(unitFirst, scrollLeftPx) + (boundary >= geometry.count ? geometry.totalWidthPx : geometry.offsetPxOf(boundary));
 }
 
-/** The boundaries the unit may drop at. The pinned boundary is the View State's, suspended or not: a drop
- * across it would change what is pinned once the box widens (ADR-0011, ADR-0045). */
+/** The boundaries the unit may drop at. Each pinned boundary is the View State's, suspended or not: a drop
+ * across one would change what is pinned once the box widens (ADR-0011, ADR-0045). */
 export function dropBoundaries(geometry: ColumnGeometry, layout: HeaderGroupLayout, unitFirst: number, unitCount: number): readonly number[] {
-    return allowedBoundaries({ layout, columnCount: geometry.count, pinnedCount: geometry.requestedPinnedCount, unitFirst, unitCount });
+    return allowedBoundaries({ layout, columnCount: geometry.count, pinnedCount: geometry.requestedPinnedCount,
+        pinnedTrailingCount: geometry.requestedPinnedTrailingCount, unitFirst, unitCount });
 }
 
 /** The boundary of `boundaries` nearest `contentX`. */

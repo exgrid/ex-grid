@@ -91,8 +91,37 @@
             <code>HeaderGroups</code> draws labelled rectangles above the header row. A <code>HeaderGroup</code>
             names its member columns, which must stand next to each other; <code>tier</code> stacks groups above
             groups. The grid refuses, naming the group, a member that does not exist, members that are not adjacent,
-            rectangles that overlap, and a group that straddles the pinned boundary.
+            rectangles that overlap, and a group that straddles a pinned boundary.
         </p>
+    </DocsSection>
+
+    <DocsSection Title="Pinned at both edges">
+        <p>
+            <code>PinnedTrailingColumnCount</code> (<code>pinnedTrailingColumnCount</code> in React) holds the last <em>n</em> columns
+            against the right edge, so a row's total or its state stays in sight wherever the rest has scrolled. Use it alone or beside
+            <code>PinnedColumnCount</code>. A column is pinned at one edge: the grid refuses two counts that together exceed its columns.
+        </p>
+        <ul>
+            <li>
+                <strong>From the column menu.</strong> Handle <code>OnPinnedTrailingCountChanged</code> and the menu gains
+                <em>Pin from this column to the right</em>, which asks for that column and all those after it. <em>Unpin all columns</em>
+                then releases both edges, raising each callback that has something to release.
+            </li>
+            <li>
+                <strong>Everything else follows.</strong> Selecting, editing, filling and the keys work on a column pinned here as on any
+                other, and the keys bring the columns between clear of both blocks. A header drag stays inside the block it starts in.
+            </li>
+            <li>
+                <strong>A narrow box.</strong> When the two blocks would leave less than 40 pixels between them, neither is held until the
+                box widens. Your counts do not change. Where every column fits, the last ones stand right after the others.
+            </li>
+            <li>
+                <strong>Keep it with the view.</strong> Add <code>.WithPinnedTrailing(count)</code> to
+                <code>GridViewState.Of(…)</code>, and set the count back from <code>PinnedTrailingColumnCount</code> on the view you read.
+            </li>
+        </ul>
+        <DocsExample Title="Pinned at both edges" Builtin="typeof(PinnedEdges)" Mud="typeof(PinnedEdgesMud)"
+                     Files="@(["Examples/Grid/Position.cs"])" />
     </DocsSection>
 
     <DocsSection Title="Groups that open and close">
@@ -234,7 +263,7 @@
         </p>
         <ul>
             <li><code>OnColumnWidthChanged</code> fires when a resize drag is released, or when a width is typed in the column menu's <em>Column width…</em>. The grips and the command appear only when it is wired.</li>
-            <li><code>OnColumnOrderChanged</code> hands over the whole new order after a header drag, or after the column menu's <em>Move left</em> or <em>Move right</em>. A move never splits a group or crosses the pinned boundary.</li>
+            <li><code>OnColumnOrderChanged</code> hands over the whole new order after a header drag, or after the column menu's <em>Move left</em> or <em>Move right</em>. A move never splits a group or crosses a pinned boundary.</li>
             <li><code>OnColumnHidden</code> and <code>OnPinnedCountChanged</code> back the column menu's <em>Hide</em> and <em>Pin</em> commands. <em>Hide</em> is offered only when <code>OnColumnHidden</code> is wired.</li>
         </ul>
         <p>
@@ -362,7 +391,8 @@
             <code>GridViewStateJson.Write</code> turns it into JSON to store. <code>GridViewStateJson.Read</code>
             reads it back, told every column you declare: hand it the <code>GridColumn</code> list itself, and it
             also holds each sort and condition to the column it is on (below). Apply it as you answer the gestures: build the
-            <code>Columns</code> list in its order at its widths, set <code>PinnedColumnCount</code>, and hand its
+            <code>Columns</code> list in its order at its widths, set <code>PinnedColumnCount</code> (and
+            <a href="exgrid/columns#pinned-at-both-edges"><code>PinnedTrailingColumnCount</code></a> where you use it), and hand its
             sort and filter on.
         </p>
         <p>

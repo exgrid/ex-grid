@@ -179,7 +179,10 @@ public class ViewStateJsonCaseTests
     private static GridViewState View(JsonElement built) => new(
         [.. built.GetProperty("columns").EnumerateArray().Select(column => column.ValueKind == JsonValueKind.Null
             ? null!
-            : new ColumnViewState(column.GetProperty("column").GetString()!, Width(column.GetProperty("width")), column.GetProperty("pinned").GetBoolean()))],
+            : new ColumnViewState(column.GetProperty("column").GetString()!, Width(column.GetProperty("width")), column.GetProperty("pinned").GetBoolean())
+            {
+                PinnedTrailing = column.TryGetProperty("pinnedTrailing", out var trailing) && trailing.GetBoolean(),
+            })],
         [.. built.GetProperty("sorts").EnumerateArray().Select(Sort)],
         built.TryGetProperty("filter", out var filter) ? Filter(filter) : null);
 

@@ -22,6 +22,9 @@ export interface ColumnsChosen {
     readonly order: readonly string[];
     /** How many of {@link ColumnsChosen.columns} are pinned: hand it back as `pinnedColumnCount`. */
     readonly pinnedCount: number;
+    /** How many of the last of {@link ColumnsChosen.columns} are pinned at the right edge (ADR-0857): hand it back as
+     * `pinnedTrailingColumnCount`. Absent for a grid that pins none there. */
+    readonly pinnedTrailingCount?: number;
 }
 
 /** The Column Panel's declaration in a grid's options (ADR-0856). */
@@ -30,8 +33,8 @@ export interface ColumnPanelOptions {
      * the Column Panel. Each of the grid's `columns` is one of them. Given together with
      * {@link ColumnPanelOptions.onColumnsChosen}. */
     readonly columnChoices?: readonly ColumnChoice[];
-    /** Hears the columns chosen in the Column Panel, once, when it is accepted (ADR-0856): show them by handing back `columns` and
-     * `pinnedColumnCount`. */
+    /** Hears the columns chosen in the Column Panel, once, when it is accepted (ADR-0856): show them by handing back `columns`,
+     * `pinnedColumnCount` and, where the last ones are pinned, `pinnedTrailingColumnCount`. */
     readonly onColumnsChosen?: (chosen: ColumnsChosen) => void;
 }
 

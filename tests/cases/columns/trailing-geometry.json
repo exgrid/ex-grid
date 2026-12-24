@@ -1,0 +1,104 @@
+{
+  "about": "The horizontal arithmetic with columns pinned at the Viewport's right edge too (ADR-0857), which the Script Core alone has: five 100px columns, the first and the last pinned in a 350px Viewport, unless a case says otherwise.",
+  "kind": "scriptCalls",
+  "subject": "ColumnGeometry",
+  "defaults": {"widthsPx": [100, 100, 100, 100, 100]},
+  "cases": [
+    {
+      "name": "ADR-0857: the last columns pinned cover the Viewport's right edge, and the content stays as wide",
+      "create": {"pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 350},
+      "expect": [
+        {"get": "totalWidthPx", "is": 500},
+        {"get": "firstTrailing", "is": 4},
+        {"get": "pinnedTrailingWidthPx", "is": 100},
+        {"get": "pinnedWidthPx", "is": 100},
+        {"get": "maxScrollLeftPx", "is": 150}
+      ]
+    },
+    {
+      "name": "ADR-0857: only the columns between the two pinned blocks are sliced",
+      "create": {"pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 350},
+      "expect": [
+        {"call": "scrollableSliceAt", "args": [0, true], "is": {"start": 1, "count": 2}},
+        {"call": "scrollableSliceAt", "args": [150, true], "is": {"start": 2, "count": 2}},
+        {"call": "scrollableSliceAt", "args": [0, false], "is": {"start": 1, "count": 3}}
+      ]
+    },
+    {
+      "name": "ADR-0857: a column is revealed clear of both blocks, and a trailing one never needs it",
+      "create": {"pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 350},
+      "expect": [
+        {"call": "scrollLeftToReveal", "args": [3, 0], "is": 150},
+        {"call": "scrollLeftToReveal", "args": [2, 0], "is": 50},
+        {"call": "scrollLeftToReveal", "args": [1, 150], "is": 0},
+        {"call": "scrollLeftToReveal", "args": [4, 20], "is": 20}
+      ]
+    },
+    {
+      "name": "ADR-0857: a pixel over the trailing block names the column drawn there, whatever lies beneath it",
+      "create": {"pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 350},
+      "expect": [
+        {"call": "columnAt", "args": [249, 0], "is": 2},
+        {"call": "columnAt", "args": [250, 0], "is": 4},
+        {"call": "columnAt", "args": [349, 0], "is": 4},
+        {"call": "columnAt", "args": [399, 150], "is": 3},
+        {"call": "columnAt", "args": [400, 150], "is": 4},
+        {"call": "columnAt", "args": [900, 0], "is": 4},
+        {"call": "columnAt", "args": [160, 150], "is": 0}
+      ]
+    },
+    {
+      "name": "ADR-0857: a held column stands from its content offset by the scroll, and a trailing one by what it has still to go",
+      "create": {"pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 350},
+      "expect": [
+        {"call": "heldShiftPx", "args": [0, 40], "is": 40},
+        {"call": "heldShiftPx", "args": [2, 40], "is": 0},
+        {"call": "heldShiftPx", "args": [4, 40], "is": -110},
+        {"call": "heldShiftPx", "args": [4, 150], "is": 0},
+        {"call": "bandOf", "args": [0], "is": "leading"},
+        {"call": "bandOf", "args": [2], "is": "scrollable"},
+        {"call": "bandOf", "args": [4], "is": "trailing"}
+      ]
+    },
+    {
+      "name": "ADR-0857: a trailing block over columns that all fit stands where they do",
+      "create": {"pinnedCount": 0, "pinnedTrailingCount": 2, "viewportWidthPx": 700},
+      "expect": [
+        {"get": "maxScrollLeftPx", "is": 0},
+        {"call": "heldShiftPx", "args": [4, 0], "is": 0},
+        {"call": "columnAt", "args": [310, 0], "is": 3},
+        {"call": "columnAt", "args": [290, 0], "is": 2},
+        {"call": "columnAt", "args": [650, 0], "is": 4}
+      ]
+    },
+    {
+      "name": "ADR-0857: every column pinned at one edge or the other leaves nothing to slice, and each pixel its column",
+      "create": {"pinnedCount": 2, "pinnedTrailingCount": 3, "viewportWidthPx": 700},
+      "expect": [
+        {"call": "scrollableSliceAt", "args": [0, true], "is": null},
+        {"call": "columnAt", "args": [150, 0], "is": 1},
+        {"call": "columnAt", "args": [250, 0], "is": 2}
+      ]
+    },
+    {
+      "name": "ADR-0045/ADR-0857: both blocks are held while they leave a column's floor between them",
+      "create": {"pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 240},
+      "expect": [
+        {"get": "isPinningSuspended", "is": false},
+        {"get": "pinnedCount", "is": 1},
+        {"get": "pinnedTrailingCount", "is": 1}
+      ]
+    },
+    {
+      "name": "ADR-0045/ADR-0857: a pixel less, and neither is, though the request stands",
+      "create": {"pinnedCount": 1, "pinnedTrailingCount": 1, "viewportWidthPx": 239},
+      "expect": [
+        {"get": "isPinningSuspended", "is": true},
+        {"get": "pinnedCount", "is": 0},
+        {"get": "pinnedTrailingCount", "is": 0},
+        {"get": "requestedPinnedTrailingCount", "is": 1},
+        {"call": "scrollableSliceAt", "args": [0, true], "is": {"start": 0, "count": 3}}
+      ]
+    }
+  ]
+}
