@@ -115,6 +115,13 @@ public sealed class FilterItem : ToolbarItemBase;
 /// </summary>
 public sealed class ConditionalFormatItem : ToolbarItemBase;
 
+/// <summary>
+/// Data Validation (ADR-0773 section 7): Excel's Data tab's menu, KeyTip V, holding Data Validation…, Circle Invalid Data
+/// and Clear Validation Circles. What its dialog sets are the Sheet's Data Validations: document data, undone with a step. It is
+/// not in <see cref="DefaultToolbarRow"/>; a Consumer places it.
+/// </summary>
+public sealed class DataValidationItem : ToolbarItemBase;
+
 /// <summary>A gap between groups of Toolbar Items. It is never a tab stop and does nothing.</summary>
 public sealed class ToolbarSeparator : ToolbarItemBase;
 

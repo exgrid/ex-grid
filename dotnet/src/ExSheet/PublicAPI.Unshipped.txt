@@ -29,6 +29,8 @@ ExSheet.Components.ExSheet.UnhideRowsAsync(int start, int count, string? sheet =
 ExSheet.Components.ExSheet.UnhideSheetAsync(string! sheet) -> System.Threading.Tasks.Task<bool>!
 ExSheet.ConditionalFormatItem
 ExSheet.ConditionalFormatItem.ConditionalFormatItem() -> void
+ExSheet.DataValidationItem
+ExSheet.DataValidationItem.DataValidationItem() -> void
 ExSheet.FilterItem
 ExSheet.FilterItem.FilterItem() -> void
 ExSheet.FreezePanesItem

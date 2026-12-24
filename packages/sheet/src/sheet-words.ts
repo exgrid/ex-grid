@@ -12,6 +12,7 @@ import type { CommitRefusalReason, CopyRefusalReason, EditDiscardReason, PasteRe
 import {
     SheetSize, type AutoFilterOperator, type BorderLineStyle, type CellAddress, type ConditionOperator, type ConditionPeriod, type ConditionTextOperator,
     type Culture, type DataBarAxis, type DataBarDirection, type DataBarEnd, type FormulaSyntaxError, type HorizontalAlignment, type IconSetName, type SheetRefusal,
+    type ValidationAlertStyle, type ValidationNumberKind,
 } from '@ex-grid/sheet-engine';
 import type {
     BorderEdge, BorderPreset, ColourTarget, DisabledNumberFormatCategory, FontStyle, FormatCellsTab, NumberFormatCategory,
@@ -54,7 +55,8 @@ export type SheetContextCommand = 'insertRows' | 'deleteRows' | 'insertColumns' 
 /** A command of the Sheet Toolbar's default row (ADR-0100), in Excel's Home tab order. */
 export type SheetToolbarCommand =
     | 'bold' | 'italic' | 'underline' | 'strikethrough' | 'fontColour' | 'fill' | 'borders' | 'alignLeft' | 'alignCenter'
-    | 'alignRight' | 'numberFormat' | 'percent' | 'comma' | 'formatCells' | 'freezePanes' | 'sort' | 'filter' | 'conditionalFormat';
+    | 'alignRight' | 'numberFormat' | 'percent' | 'comma' | 'formatCells' | 'freezePanes' | 'sort' | 'filter' | 'conditionalFormat'
+    | 'dataValidation';
 
 /** A choice of the Freeze Panes menu (ADR-0730 section 4), Excel's: Freeze Panes stands as Unfreeze Panes where a pane is frozen. */
 export type SheetFreezeChoice = 'freezePanes' | 'unfreezePanes' | 'freezeTopRow' | 'freezeFirstColumn';
@@ -138,6 +140,27 @@ export type SheetRuleSaying = ConditionOperator | ConditionTextOperator | 'date'
 /** Why the rule dialog's OK cannot take what it shows (ADR-0770 section 5), worded by {@link SheetWords.ruleRefused}. */
 export type SheetRuleRefusal = 'ranges' | 'missing' | 'rank' | 'number' | 'percent' | 'linkedTable';
 
+/** What the Data Validation dialog's Allow lists (ADR-0773): Excel's eight. */
+export type SheetValidationKind = 'any' | ValidationNumberKind | 'list' | 'custom';
+
+/** A choice of the Data Validation item's list (ADR-0773 section 7). */
+export type SheetValidationChoice = 'open' | 'circle' | 'clearCircles';
+
+/** A tab of the Data Validation dialog. */
+export type SheetValidationTab = 'settings' | 'input' | 'alert';
+
+/** A label of the Data Validation dialog. */
+export type SheetValidationLabel = 'allow' | 'data' | 'minimum' | 'maximum' | 'value' | 'length' | 'startDate' | 'endDate' | 'date' | 'startTime' | 'endTime' | 'time'
+    | 'source' | 'formula' | 'ignoreBlank' | 'dropDown' | 'alike' | 'clearAll' | 'showInput' | 'showAlert' | 'style' | 'title' | 'inputText' | 'alertText';
+
+/** A fixed word of data validation (ADR-0773), worded by {@link SheetWords.validation}: the dialog's, an Error Alert's own, and the
+ * question a Warning or an Information asks. */
+export type SheetValidationWord = 'title' | `tab.${SheetValidationTab}` | `label.${SheetValidationLabel}` | `kind.${SheetValidationKind}` | `style.${ValidationAlertStyle}`
+    | `menu.${SheetValidationChoice}` | 'mixed' | 'default' | 'continue' | 'yes' | 'no' | 'list' | 'listWaits' | 'listEmpty' | 'listMoved' | 'circled' | 'itemsHint';
+
+/** Why the Data Validation dialog's OK cannot take what it shows (ADR-0773 section 7), worded by {@link SheetWords.validationRefused}. */
+export type SheetValidationRefusal = 'order' | 'date' | 'time' | 'itemComma' | 'listTooLong';
+
 /** A preset of the Sheet Toolbar's Borders list (ADR-0100), in Excel's order. */
 export type SheetToolbarBorder = 'bottom' | 'top' | 'left' | 'right' | 'none' | 'all' | 'outside' | 'thickOutside';
 
@@ -159,6 +182,7 @@ export type SheetWordId =
     | `rulesMenu.${SheetRulesChoice}` | `rulePreset.${SheetRulePreset}` | `colourScale.${SheetColourScaleName}`
     | `dataBarFill.${SheetDataBarFill}` | `dataBar.${SheetDataBarName}` | `iconSetGroup.${SheetIconSetGroup}` | `iconSet.${IconSetName}` | `icon.${SheetIconName}`
     | `rule.${SheetRuleWord}` | `rule.says.${SheetRuleSaying}`
+    | `validation.${SheetValidationWord}` | `validation.refused.${SheetValidationRefusal}`
     | `rule.refused.${SheetRuleRefusal}` | 'rule.formulaFrom' | 'rulesNeedSelection' | 'rulesWhileEditing'
     | 'filterPasteRefused' | 'filterFillRefused' | `filterChoice.${SheetFilterChoice}` | 'filterChoiceUnavailable' | 'filterChoiceNothingToClear'
     | 'structureKeyNeedsWholeRowsOrColumns.insert' | 'structureKeyNeedsWholeRowsOrColumns.delete'
@@ -621,6 +645,21 @@ export class SheetWords {
     /** Why the rule dialog's OK takes nothing: `Type a value for {0}.` */
     ruleRefused(refusal: SheetRuleRefusal, argument: string): string {
         return this.#say(`rule.refused.${refusal}`, argument);
+    }
+
+    /** A fixed word of data validation (ADR-0773): `In-cell dropdown`, `Circle Invalid Data`. */
+    validation(word: SheetValidationWord): string {
+        return this.word(`validation.${word}`);
+    }
+
+    /** How a list's items are typed, beside their field, `separator` parting them: `Type the items with , between them, …`. */
+    validationItemsHint(separator: string): string {
+        return this.#say('validation.itemsHint', separator);
+    }
+
+    /** Why the Data Validation dialog's OK takes nothing: `{0} must not be above {1}.` */
+    validationRefused(refusal: SheetValidationRefusal, ...arguments_: readonly string[]): string {
+        return this.#say(`validation.refused.${refusal}`, ...arguments_);
     }
 
     /** Which cell a rule's Formula is written for, beside its field: `Write it for B2, …`. */
