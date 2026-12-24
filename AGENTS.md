@@ -303,8 +303,9 @@ nix develop .#browser -c bash -c 'npm ci && npm test'           # layers 1 and 2
     Mac (`EXGRID_HEADLESS=1`).
   - **The full run, every host and both browsers, is CI's.** A test runs on the hosts its title's
     tag names: `@behaviour` on the React host, `@blazor` on both Blazor hosts (ADR-0370 section 11,
-    `tests/browser/README.md`), and a new test names one. CI runs it sharded on Linux in
-    about twenty minutes. One host on a Mac takes about twenty-five, and the worktree cannot be
+    `tests/browser/README.md`), and a new test names one. CI runs it on Linux, four tests at once on
+    each runner ([ADR-0920](docs/adr/0920-layer-three-runs-in-lanes-and-a-tree-judged-green-is-not-judged-again.md)),
+    in about twelve minutes. One host on a Mac takes about twenty-five, and the worktree cannot be
     rebuilt meanwhile, because a rebuild under a running DemoHost breaks it.
   - **CI is also the judge of a failure seen only locally.** A Mac has failures of its own, so a
     local failure in a spec the change does not touch is left to CI, not settled by a full run
@@ -314,7 +315,9 @@ nix develop .#browser -c bash -c 'npm ci && npm test'           # layers 1 and 2
     ([ADR-0690](docs/adr/0690-ready-pull-requests-merge-together-on-a-train-that-ci-judges-once.md)'s
     rewrite of 2026-12-18): **Merge when ready** queues it, the queue judges it with what was queued
     beside it, and one taken out of the queue by a conflict merges `main` in, goes green and is queued
-    again. A release cut is still queued alone. A session queues a pull request, only on the user's word,
+    again. The queue waits for the whole run, and judges nothing where the tree it built is one a run has
+    already judged green, which is what a stack based on `main` as it stands meets (ADR-0920). A release
+    cut is still queued alone. A session queues a pull request, only on the user's word,
     by adding the label `merge-queue` (`.github/workflows/queue.yml`); a pull request green on its head may
     also be merged directly, squashed, through the bypass the ruleset gives a Repository admin for pull
     requests, which is for one ready alone.
@@ -376,7 +379,7 @@ author first, and the reviewer after, see that the screen is right.
 
 **Three layers, and all three gate in CI (`.github/workflows/ci.yml`, ADR-0041): layers 1 and
 2 on every push and pull request, layer 3 on Linux with the installed Chrome and Edge, headed
-under xvfb. Performance never gates, and neither does coverage — it is reported.**
+under xvfb. Performance never gates, and neither does coverage, which is measured on `main` and reported.**
 
 | Layer | Where | Tool | Covers |
 |---|---|---|---|
@@ -511,13 +514,15 @@ rules that make this safe:
   out afterwards — the ADR is the contract that makes parallel work possible.
 - **Only one agent at a time runs layer 3.** The DemoHost sits on a fixed port and an
   already-running host is reused, so a second runner would be testing the *other*
-  worktree's code and passing. The suite is also single-worker: the OS clipboard is one
-  per display, the records are read-modify-written, and on the Server host the latency
-  proxy and the host log belong to the whole process (ADR-0056).
+  worktree's code and passing. Tests run at once only in lanes, on Linux, where
+  `tests/browser/lanes.sh` gives each worker a display, a host and a demo API of its own (ADR-0920): the
+  OS clipboard is one per display, and on the Server host the latency proxy and the host log belong to
+  the whole process (ADR-0056).
 - **Numbers come from a reserved block.** An ADR, an ExSheet ticket, a Windows run and a Sheet
   Document version each take a number that another branch may be taking at the same time, and git
-  will not notice. Take them only from your branch's block in `docs/agents/numbering.md`, and
-  reserve a block there first.
+  will not notice. Take them only from your branch's block, and reserve it first, in a file of its
+  own in `docs/agents/numbering/`: a row in a table every branch writes to is a conflict for every
+  other branch each time one merges (`docs/agents/numbering.md`, ADR-0920).
 - **Remove a worktree when its agent is done.** `git worktree list` shows the leftovers; a
   stale one starts the next agent from an old tip.
 

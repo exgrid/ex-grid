@@ -124,6 +124,12 @@ CI once, and merged with a merge commit.
   `merge_group` too, but only the required check holds a group back, as it held a single pull request before;
   the train's rule that every job be green is not carried over. A red job that is not required is read and
   answered as on a pull request.
+  *(Replaced on 2026-12-24 by
+  [ADR-0920](./0920-layer-three-runs-in-lanes-and-a-tree-judged-green-is-not-judged-again.md): on the first stack the
+  queue took, seven pull requests, it merged while the two Blazor hosts' shards were still running, and it built and
+  judged, tree for tree, what each pull request's own run had just judged. The required check is now the verdict on
+  every job of the run, and a tree a run judged green is not judged again. The sixty minutes became 180 on 2026-12-19
+  and 360 on 2026-12-24.)*
 - **How a pull request goes in.** A thread has GitHub's REST API only, so it cannot press **Merge when
   ready** nor call GraphQL's `enqueuePullRequest`. It queues a pull request with the label `merge-queue`
   (`.github/workflows/queue.yml`, the note above). The user also gave the role Repository admin a bypass of the

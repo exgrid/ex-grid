@@ -137,6 +137,12 @@ first, and `popovers.spec.mjs` pins it under both Chromes.
   belong to the whole process. Running more at once is done across machines instead:
   [ADR-0041](./0041-ci-runs-every-layer-and-layer-three-gates-on-linux.md)'s shards. A shard
   boundary is a file boundary, so each shard boots each of its files once.
+  *(Replaced on 2026-12-24 by
+  [ADR-0920](./0920-layer-three-runs-in-lanes-and-a-tree-judged-green-is-not-judged-again.md). What was shared, the
+  display, the proxy, the host and its log, is now given to each worker alone, a **lane**. That the boot leaves no
+  core free was a prediction, and wrong: one worker keeps 0.7 to 0.9 of a runner's four cores busy, and four lanes
+  do 3.3 to 3.7 times the work. A spec file still boots once, in one lane, but for the two whose tests are dealt out
+  one by one.)*
 
 ## Consequences
 
@@ -168,7 +174,8 @@ first, and `popovers.spec.mjs` pins it under both Chromes.
 - **The suite stays on one worker, for the reasons that hold.** The OS clipboard, the records'
   read-modify-write and the Server host's proxy and log are all shared. The configuration used
   to give "the tests change each other's zoom" as the reason, and that was never one. The device
-  scale is emulated per page, and each worker has a browser of its own.
+  scale is emulated per page, and each worker has a browser of its own. *(Since 2026-12-24 one worker a lane,
+  ADR-0920; one lane where nothing started more.)*
 
 ## How a test waits, and where it reads pixels *(2026-10-02, decided with the user)*
 

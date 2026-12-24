@@ -91,6 +91,10 @@ Once a day, CI runs the whole of layer 3 with each test repeated (`--repeat-each
 with), on both hosts and in both browsers. It gates nothing. Every failure it finds enters (3)'s
 list, so failures one run in forty are found before they meet a pull request.
 
+*(Since 2026-12-24, [ADR-0920](./0920-layer-three-runs-in-lanes-and-a-tree-judged-green-is-not-judged-again.md): the
+hunt and (5)'s widened run drive four tests at once on a runner, in 31 jobs where they had 85, and leave most of the
+organization's runners to the pull requests. Each test runs as often as before.)*
+
 ### 5. Windows widened on purpose (D)
 
 The daily run, or a job of its own, also runs layer 3 with the latency proxy's round trip raised and
