@@ -33,6 +33,7 @@ function definition(s: WireSeries = series()): WireDefinition {
     return {
         axis: { values: 'numbers', title: '', scale: null, labels: [], groups: [], named: [], daysPerYear: 365, packed: false, down: false, formatCode: null, formatScript: null },
         series: [s],
+        referenceLines: [],
         notes: [],
     };
 }
@@ -120,6 +121,24 @@ describe('a definition .NET wrote', () => {
         expect(readDefinition(definition(series({ ...line, pointLabels: { at: ['last', 'highest'], text: ['series', 'value'] } }))).series[0]?.pointLabels)
             .toEqual({ at: ['last', 'highest'], text: ['series', 'value'] });
         expect(readDefinition(definition(series(line))).series[0]?.pointLabels).toBeUndefined();
+    });
+
+    it('ADR-0814: a Reference Line crosses with what it says, and keeps only what it gives', () => {
+        const line = { name: 'Limit', at: null, from: null, to: null, axis: 'left', panel: null, tone: null, reach: true, method: null } as const;
+        const wire = { ...definition(series({ kind: 'level', x: [0, 1], y: [1, 2], names: null, rows: null })) };
+        const read = readDefinition({
+            ...wire,
+            referenceLines: [
+                { ...line, at: 3, tone: 'negative', reach: false },
+                { ...line, name: 'Average', at: 1.5, method: 'the mean of the 2 values of A' },
+                { ...line, name: 'Holiday', from: 0, axis: 'positions' },
+            ],
+        });
+        expect(read.referenceLines).toEqual([
+            { name: 'Limit', axis: 'left', panel: '', at: 3, tone: 'negative', reach: false },
+            { name: 'Average', axis: 'left', panel: '', at: 1.5, reach: true, method: 'the mean of the 2 values of A' },
+            { name: 'Holiday', axis: 'positions', from: 0, reach: true },
+        ]);
     });
 
     it('ADR-0420: a series sampled from the family\'s own curve crosses as what it was made from, and is made again', () => {

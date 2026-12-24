@@ -11,7 +11,7 @@ import { forecastAt, forecastLineStyle, forecastNotes, forecastReaches, partLine
 import { grouped } from './invariant-text';
 import { resolveMetrics, type Box, type ChartMetrics, type ChartMetricsResolved, type ChartView } from './metrics';
 import type {
-    AppearanceKeys, AxisScale, AxisSide, CandlePeriod, ChartAxis, ChartSeries, PixelSummary, SeriesInterval, SeriesKind, SeriesLook,
+    AppearanceKeys, AxisScale, AxisSide, CandlePeriod, ChartAxis, ChartSeries, PixelSummary, ReferenceLine, SeriesInterval, SeriesKind, SeriesLook,
 } from './model';
 import { defined, elementAt, unreachable } from './must';
 import { greatest, least, roundToDigits } from './numbers';
@@ -20,6 +20,9 @@ import {
 } from './point-labels';
 import { keyColumnWidth, keyGap, maxRadius, pointKeys, pointScaleNotes, type ColourKey, type SizeKey } from './point-scales';
 import { candlePeriods, candlesOf, periodName, type DrawnCandle } from './price-ranges';
+import {
+    endsOf, placeReferences, referenceNotes, sayPosition, sayReference, unlabelled, writeReference, type PlacedReferenceLine, type ReferencePiece, type ReferenceStroke,
+} from './reference-lines';
 import { drawSeries, seriesDrawing, type Bounds, type DrawnMarker, type DrawnPoint, type DrawnWhisker, type SeriesDrawing } from './series-drawing';
 import { thin, thinnedThrough } from './thinning';
 import { digitsOfStep, digitsOfTick, sharedCode, writeTick, writeWithin } from './tick-writing';
@@ -301,6 +304,8 @@ export interface PanelScene {
     readonly totals: readonly PlacedTotal[];
     /** The labels written beside its series' points, over every line and mark (ADR-0813). */
     readonly labels: readonly PlacedLabel[];
+    /** The Reference Lines it shows, drawn under its series and labelled over them (ADR-0814). */
+    readonly referenceLines: readonly PlacedReferenceLine[];
 }
 
 /** A tick of the horizontal axis: its position, its pixel, and its label or `null`. */
@@ -519,7 +524,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     }
     let logY = view.yScale === 'logarithmic';
     if (logY) {
-        const refusal = logarithmicRefusal(visible, axis, from, to, framed.devicePixels);
+        const refusal = logarithmicRefusal(visible, axis, from, to, framed.devicePixels) ?? referenceBelowZero(definition.referenceLines, visible, axis.down);
         if (refusal !== undefined) {
             notes.push(refusal);
             logY = false;
@@ -635,6 +640,21 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     const marks: ChartMark[] = [];
     const edgeMarks: ChartEdgeMark[] = [];
     const labelCounts: LabelCount[] = [];
+    const outside: string[] = [];
+    const unnamed: string[] = [];
+    // What the Reference Lines the chart shows say of how they were made (ADR-0814).
+    const stated: ReferenceLine[] = [];
+    const onPositions = visible.length === 0 ? [] : definition.referenceLines.filter(l => l.axis === 'positions').flatMap((line): PositionLine[] => {
+        const says = sayPosition(line, definition.axis);
+        stated.push(line);
+        const reach = positionReach(line, from, to, map, categories ? [...slots.keys()].toSorted(byNumber) : undefined, plotWidth);
+        if (reach === undefined) {
+            outside.push(says);
+            return [];
+        }
+        return [{ line, says, ...reach }];
+    });
+    const labelled = new Set<ReferenceLine>();
     const atRight = rightRoom(visible, beside);
     let end = 0;
     let y = pad;
@@ -662,7 +682,8 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         const plot: Box = Object.freeze(lain === undefined ? { x: plotLeft, y: plotY, width: plotWidth, height: panelHeight }
             : { x: lain.left + pi * (lain.width + lain.gap), y: plotY, width: lain.width, height: lain.height });
         if (volumeOf !== null) {
-            panels.push(volumePanel(name, volumeOf, lookOf(volumeOf), mergedOf(volumeOf).candles, map, rowWidth, plot));
+            const across = onPositions.filter(u => u.line.panel === undefined).map(u => positionPiece(u, plot, false, axis.down));
+            panels.push(volumePanel(name, volumeOf, lookOf(volumeOf), mergedOf(volumeOf).candles, map, rowWidth, plot, across));
             continue;
         }
         const members = visible.filter(s => s.panel === name);
@@ -676,7 +697,8 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         const labelsOf = (s: ChartSeries, shown: (height: number) => boolean): LabelledPoint[] =>
             labelledPoints(s, definition.axis, s.kind === 'priceRange' ? mergedOf(s).candles : [], from, to, shown);
         const axes = (count: number): VerticalAxes => verticalAxes(members, drawingOf, from, to, plot, independentPanels.has(name), logY, view.yFrom, view.yTo,
-            axis.down, count, side => sharedCode(definition.series, name, side), s => labelsOf(s, () => true), s => labelReach(s, lh) + labelHeight(lh));
+            axis.down, count, side => sharedCode(definition.series, name, side), s => labelsOf(s, () => true), s => labelReach(s, lh) + labelHeight(lh),
+            side => definition.referenceLines.filter(l => l.axis === side && l.panel === name && l.reach !== false).flatMap(valuesOf));
         const { left, right, independent } = lain === undefined ? axes(usualSteps) : lyingAxes(axes, m.textWidth, lh);
         if (independent) {
             const apart = axis.down ? 'places' : 'heights';
@@ -706,9 +728,42 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         });
         const zero = left !== null && left.min <= 0 && left.max >= 0 ? yOf(left, 0, plot)
             : right !== null && right.min <= 0 && right.max >= 0 ? yOf(right, 0, plot) : null;
-        const drawn = toLabel.length === 0 ? [] : pieces;
+        const references = definition.referenceLines.filter(l => l.panel === name).flatMap((line): ReferencePiece[] => {
+            const own = line.axis === 'positions' ? null : line.axis === 'right' ? right : left;
+            if (own === null) {
+                return [];
+            }
+            stated.push(line);
+            const through = valuePiece(line, own, plot);
+            if (through.lines.length === 0 && through.band === null) {
+                outside.push(through.says);
+                return [];
+            }
+            return [through];
+        });
+        for (const u of onPositions.filter(o => o.line.panel === undefined || o.line.panel === name)) {
+            references.push(positionPiece(u, plot, !labelled.has(u.line), axis.down));
+            labelled.add(u.line);
+        }
+        const drawn = toLabel.length === 0 && references.length === 0 ? [] : pieces;
+        const columns = drawnColumns(drawn, plot, zero, axis.down);
+        for (const { x1, y1, x2, y2 } of references.flatMap(r => r.lines)) {
+            columns.line([{ x: x1, y: y1 }, { x: x2, y: y2 }]);
+        }
+        const covered = markColumns(drawn, plot, lh, axis.down);
+        // A point whose series draws no marker is kept clear as one that has it.
+        for (const l of toLabel.flatMap(a => a.labels)) {
+            covered.box(l.x - l.reach, l.y - l.reach, l.x + l.reach, l.y + l.reach);
+        }
+        let referenceLines: readonly PlacedReferenceLine[] = [];
         const placed = placeLabels(toLabel, {
-            plot, drawn: drawnColumns(drawn, plot, zero), marks: markColumns(drawn, plot, lh), end: right === null ? atRight : 0, beside: right !== null || (categories && !axis.packed), lineHeight: lh, textWidth: m.textWidth,
+            plot, drawn: columns, marks: covered, end: right === null ? atRight : 0, beside: right !== null || (categories && !axis.packed), lineHeight: lh, textWidth: m.textWidth,
+            between: taken => {
+                const found = placeReferences(references, { plot, drawn: columns, marks: covered, taken, lineHeight: lh, textWidth: m.textWidth });
+                referenceLines = found.placed;
+                unnamed.push(...found.left);
+                return found.boxes;
+            },
         } satisfies LabelRoom);
         labelCounts.push(...placed.counts);
         end = Math.max(end, placed.end);
@@ -739,7 +794,9 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
                 changeKey.push(Object.freeze({ role: item.role, name: item.name, look: item.series === undefined ? null : lookOf(item.series), box }));
             }
         }
-        panels.push(Object.freeze({ name, plot, left, right, zeroY: zero, series: Object.freeze(pieces), legend: Object.freeze(entries), changeKey: Object.freeze(changeKey), volumeOf: null, totals: Object.freeze(totals), labels: placed.labels }));
+        panels.push(Object.freeze({
+            name, plot, left, right, zeroY: zero, series: Object.freeze(pieces), legend: Object.freeze(entries), changeKey: Object.freeze(changeKey), volumeOf: null, totals: Object.freeze(totals), labels: placed.labels, referenceLines: Object.freeze(referenceLines),
+        }));
     }
 
     for (const s of visible) {
@@ -751,7 +808,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     for (const s of visible) {
         notes.push(...pointScaleNotes(s));
     }
-    notes.push(...labelNotes(labelCounts));
+    notes.push(...referenceNotes(outside, unnamed, stated), ...labelNotes(labelCounts));
     const plots = panels.filter(p => p.volumeOf === null);
     const firstPlot = plots[0];
     const lastPlot = plots[plots.length - 1];
@@ -845,7 +902,7 @@ function notLogarithmic(s: ChartSeries | undefined, which: string, notNumbers: b
 // A vertical log axis is refused, by name, by a series with a value at or below zero, or one that always
 // reaches zero (ADR-0290). A value is never dropped to make the axis fit.
 function logarithmicRefusal(visible: readonly ChartSeries[], axis: ChartAxis, from: number, to: number, devicePixels: number): string | undefined {
-    const upright = axis.down ? 'The values\' axis' : 'The vertical axis';
+    const upright = valuesAxis(axis.down);
     for (const s of visible) {
         if (s.kind === 'amountPerPeriod') {
             return `${upright} stays proportional: '${s.name}' is an Amount per period, which is drawn from zero.`;
@@ -1288,7 +1345,7 @@ function lyingAxes(axes: (count: number) => VerticalAxes, textWidth: (text: stri
 function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSeries) => SeriesDrawing, from: number, to: number, plot: Box,
     declaredIndependent: boolean, logarithmic: boolean, yFrom: number | undefined, yTo: number | undefined, lies: boolean, count: number,
     codeOf: (side: AxisSide) => string | undefined,
-    labelsOf: (s: ChartSeries) => readonly LabelledPoint[], labelRoom: (s: ChartSeries) => number): VerticalAxes {
+    labelsOf: (s: ChartSeries) => readonly LabelledPoint[], labelRoom: (s: ChartSeries) => number, reaching: (side: AxisSide) => readonly number[]): VerticalAxes {
     const inRange = (x: number): boolean => x >= from && x <= to;
     const range = (side: AxisSide): AxisRange | undefined => {
         const ss = members.filter(s => s.axis === side);
@@ -1306,6 +1363,8 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
                 ...[...d.whiskers, ...d.bands.flat()].filter(w => inRange(w.x)).flatMap(w => [w.lower, w.upper]),
             ];
         });
+        // A line the values are read against is on the chart however far from them it lies (ADR-0814).
+        ys.push(...reaching(side));
         let lo = ys.length > 0 ? least(ys) : logarithmic ? 1 : 0;
         let hi = ys.length > 0 ? greatest(ys) : logarithmic ? 10 : 1;
         // The left axis narrowed by a rectangle shows what was asked, unrounded (ADR-0290).
@@ -1401,32 +1460,139 @@ function onAxis(axis: VerticalAxis, height: number): boolean {
     return height >= axis.min - reach && height <= axis.max + reach;
 }
 
-// The panel's marks, by pixel column, which its labels never cover (ADR-0813).
-function markColumns(pieces: readonly SeriesPiece[], plot: Box, lineHeight: number): DrawnColumns {
+// The values a Reference Line's axis reaches to (ADR-0814).
+function valuesOf(line: ReferenceLine): number[] {
+    const { from, to } = endsOf(line);
+    return [from, to].filter(v => v !== undefined);
+}
+
+// The axis the values stand along, as a sentence names it.
+const valuesAxis = (down: boolean): string => (down ? 'The values\' axis' : 'The vertical axis');
+
+// A Reference Line at zero or below, which a logarithmic axis that must reach it cannot place.
+function referenceBelowZero(lines: readonly ReferenceLine[], visible: readonly ChartSeries[], down: boolean): string | undefined {
+    for (const line of lines.filter(l => l.axis !== 'positions' && l.reach !== false && visible.some(s => s.panel === l.panel && s.axis === l.axis))) {
+        const value = valuesOf(line).find(v => !(v > 0));
+        if (value !== undefined) {
+            return `${valuesAxis(down)} stays proportional: '${line.name}' stands at ${writeReference(line, value, Math.abs(value), undefined)}, which a logarithmic axis cannot place.`;
+        }
+    }
+    return undefined;
+}
+
+// The box between two places along an axis that runs across or, `standing`, up the plot, whichever of the two is the greater.
+const bandBox = (standing: boolean, a: number, b: number, plot: Box): Box => Object.freeze(standing
+    ? { x: Math.min(a, b), y: plot.y, width: Math.abs(b - a), height: plot.height }
+    : { x: plot.x, y: Math.min(a, b), width: plot.width, height: Math.abs(b - a) });
+
+// A line through the whole plot at `at`: from its head to its foot where it stands, or from side to side.
+const throughPlot = (standing: boolean, at: number, plot: Box): ReferenceStroke => Object.freeze(standing
+    ? { x1: at, y1: plot.y, x2: at, y2: plot.y + plot.height }
+    : { x1: plot.x, y1: at, x2: plot.x + plot.width, y2: at });
+
+// A Reference Line of a value axis on `plot`, which stands where the values run across (ADR-0753); with neither a line nor
+// a band where the axis shows none of it.
+function valuePiece(line: ReferenceLine, axis: VerticalAxis, plot: Box): ReferencePiece {
+    const { from, to } = endsOf(line);
+    const says = sayReference(line, v => writeReference(line, v, axis.max - axis.min, axis.formatCode));
+    const lines = [...new Set(valuesOf(line))].filter(v => onAxis(axis, v)).map(v => throughPlot(axis.lies, yOf(axis, v, plot), plot));
+    const away = lines.length === 0 && ((from !== undefined && from > axis.max) || (to !== undefined && to < axis.min));
+    const inside = (v: number): number => yOf(axis, Math.min(Math.max(v, axis.min), axis.max), plot);
+    return { line, says, text: says, standing: axis.lies, lines, band: line.at !== undefined || away ? null : bandBox(axis.lies, inside(to ?? axis.max), inside(from ?? axis.min), plot) };
+}
+
+/** A Reference Line on the axis of the positions, in pixels along it. */
+interface PositionLine {
+    readonly line: ReferenceLine;
+    readonly says: string;
+    // A band's reach along the axis, or `null` for a line at one position.
+    readonly band: readonly [first: number, last: number] | null;
+    // The line, or a band's ends the range shows.
+    readonly xs: readonly number[];
+}
+
+// Where a line stands along the positions' axis, or `undefined` where the range shows none of it: a position is a category's slot, the whole
+// of it for a band, on an axis of categories.
+function positionReach(line: ReferenceLine, first: number, last: number, map: Map1, categories: readonly number[] | undefined, plotWidth: number):
+    Pick<PositionLine, 'band' | 'xs'> | undefined {
+    const { from, to } = endsOf(line);
+    if (categories !== undefined) {
+        const own = categories.filter(x => (from === undefined || x >= from) && (to === undefined || x <= to));
+        const [a, b] = [own[0], own[own.length - 1]];
+        if (a === undefined || b === undefined) {
+            return undefined;
+        }
+        const half = plotWidth / categories.length / 2;
+        const band = [map(a) - half, map(b) + half] as const;
+        return line.at !== undefined ? { band: null, xs: [map(a)] } : { band, xs: shownEnds(from, to, first, last, band) };
+    }
+    if ((from !== undefined && from > last) || (to !== undefined && to < first)) {
+        return undefined;
+    }
+    const inside = (x: number): number => map(Math.min(Math.max(x, first), last));
+    const band = [inside(from ?? first), inside(to ?? last)] as const;
+    return line.at !== undefined ? { band: null, xs: [band[0]] } : { band, xs: shownEnds(from, to, first, last, band) };
+}
+
+const shownEnds = (from: number | undefined, to: number | undefined, first: number, last: number, band: readonly [number, number]): number[] =>
+    [...(from !== undefined && from >= first ? [band[0]] : []), ...(to !== undefined && to <= last ? [band[1]] : [])];
+
+// One on the axis of the positions, which stands but where they run down.
+function positionPiece({ line, says, band, xs }: PositionLine, plot: Box, labels: boolean, down: boolean): ReferencePiece {
+    return {
+        line, says, text: labels ? line.name : null, standing: !down,
+        lines: xs.map(x => throughPlot(!down, x, plot)),
+        band: band === null ? null : bandBox(!down, band[0], band[1], plot),
+    };
+}
+
+// The panel's marks, by pixel column, which its labels never cover (ADR-0813): its markers, and the end of each bar, which says
+// what the bar's value is.
+function markColumns(pieces: readonly SeriesPiece[], plot: Box, lineHeight: number, down: boolean): DrawnColumns {
     const columns = new DrawnColumns(plot);
-    for (const mk of pieces.flatMap(p => p.markers)) {
-        const r = mk.radius ?? lineHeight / 5;
-        columns.box(mk.x - r, mk.y - r, mk.x + r, mk.y + r);
+    const box = boxOn(columns, down);
+    for (const p of pieces) {
+        for (const mk of p.markers) {
+            const r = mk.radius ?? lineHeight / 5;
+            box(mk.x - r, mk.y - r, mk.x + r, mk.y + r);
+        }
+        for (const b of p.bars) {
+            box(b.x - b.halfWidth, b.endY - 1, b.x + b.halfWidth, b.endY + 1);
+        }
     }
     return columns;
 }
 
+// A box on the columns by its reach along the positions' axis and along the values', which change places on a down axis (ADR-0753).
+const boxOn = (columns: DrawnColumns, down: boolean) => (x0: number, y0: number, x1: number, y1: number): void => {
+    if (down) {
+        columns.box(Math.min(y0, y1), x0, Math.max(y0, y1), x1);
+    } else {
+        columns.box(x0, y0, x1, y1);
+    }
+};
+
 // What the panel's series draw and its line at zero, by pixel column, for its labels to cross the least of (ADR-0813).
-function drawnColumns(pieces: readonly SeriesPiece[], plot: Box, zeroY: number | null): DrawnColumns {
+function drawnColumns(pieces: readonly SeriesPiece[], plot: Box, zeroY: number | null, down: boolean): DrawnColumns {
     const columns = new DrawnColumns(plot);
+    const box = boxOn(columns, down);
     if (pieces.length > 0 && zeroY !== null) {
-        columns.line([{ x: plot.x, y: zeroY }, { x: plot.x + plot.width, y: zeroY }]);
+        const { x1, y1, x2, y2 } = throughPlot(down, zeroY, plot);
+        columns.line([{ x: x1, y: y1 }, { x: x2, y: y2 }]);
     }
     for (const p of pieces) {
         for (const l of [...p.lines, ...p.forecastLines]) {
-            columns.line(l);
+            columns.line(down ? l.map(({ x, y }) => ({ x: y, y: x })) : l);
+        }
+        for (const b of p.bars) {
+            box(b.x - b.halfWidth, b.baseY, b.x + b.halfWidth, b.endY);
         }
         for (const c of p.candles) {
             columns.box(c.x, c.highY, c.x, c.lowY);
             columns.box(c.x - c.halfWidth, c.openY ?? c.closeY, c.x + c.halfWidth, c.closeY);
         }
         for (const w of p.whiskers) {
-            columns.box(w.x, w.lower, w.x, w.upper);
+            box(w.x, w.lower, w.x, w.upper);
         }
         for (const e of p.edges) {
             columns.line([{ x: e.x1, y: e.y1 }, { x: e.x2, y: e.y2 }]);
@@ -1858,7 +2024,8 @@ function mergeCandles(s: ChartSeries, from: number, to: number, devicePixels: nu
     return { candles: [], period: 'year', unfit: `${s.name}: ${grouped(count)} yearly candles do not fit; narrow the range or widen the chart.` };
 }
 
-function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: readonly DrawnCandle[], map: Map1, rowWidth: number, plot: Box): PanelScene {
+function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: readonly DrawnCandle[], map: Map1, rowWidth: number, plot: Box,
+    across: readonly ReferencePiece[]): PanelScene {
     // A candle with no volume raises no bar, so it does not raise the axis either.
     const max = candles.length === 0 ? 1 : candles.reduce((most, c) => (c.volume === null ? most : Math.max(most, c.volume)), 0);
     const n = nice(0, max === 0 ? 1 : max);
@@ -1876,6 +2043,7 @@ function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: re
     const p = pieceOf(s, look, name, false, { volumes });
     return Object.freeze({
         name, plot, left: axis, right: null, zeroY: yOf(axis, 0, plot), series: Object.freeze([p]), legend: Object.freeze([]), changeKey: Object.freeze([]), volumeOf: s.id, totals: Object.freeze([]), labels: Object.freeze([]),
+        referenceLines: Object.freeze(across.map(unlabelled)),
     });
 }
 

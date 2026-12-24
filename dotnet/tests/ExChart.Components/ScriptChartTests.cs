@@ -384,6 +384,27 @@ public class ScriptChartTests : BunitContext
         Assert.Equal(JsonValueKind.Null, series[1].GetProperty("pointLabels").ValueKind);
     }
 
+    [Fact] // ADR-0814: a Reference Line crosses member for member, each end it does not give as null
+    public void Reference_lines_cross_member_for_member()
+    {
+        var line = ChartSeries.Of("v", "VaR", SeriesKind.Level, [P(0, 1), P(1, 2)]);
+        var lines = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Numbers(), [line])
+        {
+            ReferenceLines =
+            [
+                new("Limit") { At = 3.30m, Tone = ReferenceTone.Negative, Reach = false },
+                ReferenceLine.Mean(line),
+                new("Holiday") { From = 0, Axis = ReferenceAxis.Positions },
+            ],
+        }).Json).GetProperty("referenceLines");
+        Assert.Equal(
+            """
+            [{"name":"Limit","at":3.3,"from":null,"to":null,"axis":"left","panel":null,"tone":"negative","reach":false,"method":null},
+            {"name":"Average","at":1.5,"from":null,"to":null,"axis":"left","panel":"","tone":null,"reach":true,"method":"the mean of the 2 values of VaR"},
+            {"name":"Holiday","at":null,"from":0,"to":null,"axis":"positions","panel":null,"tone":null,"reach":true,"method":null}]
+            """.Replace("\r", "", StringComparison.Ordinal).Replace("\n", "", StringComparison.Ordinal), lines.GetRawText());
+    }
+
     [Fact] // ADR-0420: a format code crosses as itself, for the Script Core's reader to write every value by, so a candle's change is written by it too
     public void A_format_code_crosses_as_itself_in_place_of_texts()
     {

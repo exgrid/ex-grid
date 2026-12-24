@@ -5,12 +5,12 @@
 import { expect } from 'vitest';
 import { appearanceOf } from '../src/appearance';
 import { dayNumber } from '../src/day-numbers';
-import { ChartDefinition, chartAxis, chartSeries } from '../src/definition';
+import { ChartDefinition, chartAxis, chartSeries, meanLine, medianLine } from '../src/definition';
 import { grouped, roundTrip, threeSignificant, twoPlaces, upToPlaces } from '../src/invariant-text';
 import type { ChartMetrics, ChartView } from '../src/metrics';
 import type {
     AppearanceKeys, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, IntervalBound, PixelSummary, PointDetail, PriceBar,
-    AxisScale, ForecastPart, PointLabels, Segment, SeriesInterval, SeriesKind, SeriesSampler,
+    AxisScale, ForecastPart, PointLabels, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler,
 } from '../src/model';
 import { chartCsvLong, chartCsvWide, chartTable } from '../src/csv';
 import { fitLeastSquares, fitPolynomial, fitTheilSen, type FitSpace, type FittedCurve } from '../src/fitting';
@@ -479,10 +479,12 @@ export class ChartCase {
     }
 
     #definition(given: Json | undefined): ChartDefinition {
-        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes']);
+        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines']);
+        const series = list(d['series'], 'series').map(s => this.#series(s));
         return new ChartDefinition({
             axis: axis(d['axis']),
-            series: list(d['series'], 'series').map(s => this.#series(s)),
+            series,
+            ...optionalPart('referenceLines', optional(d, 'referenceLines', v => list(v, 'referenceLines').map(l => referenceLineOf(l, series)))),
             ...optionalPart('notes', optional(d, 'notes', v => list(v, 'notes').map(n => string(n, 'a note')))),
         });
     }
@@ -1030,6 +1032,30 @@ function segmentOf(given: Json): Segment {
 function forecastOf(given: Json): ForecastPart {
     const g = allow(given, 'a forecast part', ['from', 'to', 'meaning']);
     return { from: position(g['from']), ...optionalPart('to', optional(g, 'to', position)), meaning: string(g['meaning'], 'meaning') };
+}
+
+// A Reference Line (ADR-0814), or one a helper answers of the series at an index.
+function referenceLineOf(given: Json, series: readonly ChartSeriesOptions[]): ReferenceLine {
+    const g = allow(given, 'a reference line', ['name', 'at', 'from', 'to', 'axis', 'panel', 'tone', 'reach', 'method', 'meanOf', 'medianOf']);
+    for (const [key, make] of [['meanOf', meanLine], ['medianOf', medianLine]] as const) {
+        const index = g[key];
+        if (index !== undefined) {
+            const of = series[whole(index, key)];
+            if (of === undefined) {
+                throw new Error(`${key} names no series.`);
+            }
+            return make(of, string(g['name'], 'name'));
+        }
+    }
+    return {
+        name: string(g['name'], 'name'),
+        ...optionalPart('at', optional(g, 'at', position)), ...optionalPart('from', optional(g, 'from', position)), ...optionalPart('to', optional(g, 'to', position)),
+        ...optionalPart('axis', optional(g, 'axis', v => oneOf(v, ['left', 'right', 'positions'], 'ReferenceAxis'))),
+        ...optionalPart('panel', optional(g, 'panel', v => string(v, 'panel'))),
+        ...optionalPart('tone', optional(g, 'tone', v => oneOf(v, ['negative', 'positive'], 'ReferenceTone'))),
+        ...optionalPart('reach', optional(g, 'reach', v => boolean(v, 'reach'))),
+        ...optionalPart('method', optional(g, 'method', v => string(v, 'method'))),
+    };
 }
 
 function pointLabelsOf(given: Json): PointLabels {

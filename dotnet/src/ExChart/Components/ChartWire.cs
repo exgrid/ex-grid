@@ -75,6 +75,7 @@ internal static class ChartWire
             foreach (var s in definition.Series)
                 WriteSeries(w, s, rows);
             w.WriteEndArray();
+            WriteReferenceLines(w, definition.ReferenceLines);
             WriteStrings(w, "notes", definition.Notes);
             w.WriteEndObject();
         });
@@ -220,6 +221,29 @@ internal static class ChartWire
         WriteOptional(w, "formatCode", axis.FormatCode);
         WriteScript(w, "formatScript", axis.FormatScript);
         w.WriteEndObject();
+    }
+
+    private static void WriteReferenceLines(Utf8JsonWriter w, IReadOnlyList<ReferenceLine> lines)
+    {
+        w.WriteStartArray("referenceLines");
+        foreach (var l in lines)
+        {
+            w.WriteStartObject();
+            w.WriteString("name", l.Name);
+            w.WritePropertyName("at");
+            WriteValue(w, l.At);
+            w.WritePropertyName("from");
+            WriteValue(w, l.From);
+            w.WritePropertyName("to");
+            WriteValue(w, l.To);
+            w.WriteString("axis", Camel(l.Axis));
+            WriteOptional(w, "panel", l.Panel);
+            WriteOptional(w, "tone", l.Tone is { } tone ? Camel(tone) : null);
+            w.WriteBoolean("reach", l.Reach);
+            WriteOptional(w, "method", l.Method);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
     }
 
     private static void WriteSeries(Utf8JsonWriter w, ChartSeries s, RowKeys rows)

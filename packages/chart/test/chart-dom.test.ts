@@ -243,9 +243,39 @@ describe('createChart', () => {
         expect(groups.map(g => [...g.querySelectorAll('text.ex-chart-label')].map(l => l.textContent))).toEqual([['R&D: 4'], ['FX: 4']]);
         expect(groups.map(g => g.querySelectorAll('path.ex-chart-label-leader').length)).toEqual([0, 1]);
         expect(groups.map(g => [...g.children].map(c => c.getAttribute('class'))))
-            .toEqual([['ex-chart-label-back', 'ex-chart-label'], ['ex-chart-label-leader', 'ex-chart-label-back', 'ex-chart-label']]);
+            .toEqual([['ex-chart-label'], ['ex-chart-label-leader', 'ex-chart-label']]);
         const drawn = [...root.querySelectorAll('g.ex-chart-series, g.ex-chart-labels')].map(g => g.classList.contains('ex-chart-labels'));
         expect(drawn).toEqual([false, false, false, true, true]);
+    });
+
+    it('ADR-0814, ADR-0750: a Reference Line is drawn over the bars, which would hide it, and a band under them', () => {
+        const { root } = mount({ definition: new ChartDefinition({
+            axis: { values: 'numbers' },
+            series: [{ id: 'a', name: 'VaR', kind: 'level', points: points([1, 4, 2]) }, { id: 'b', name: 'P&L', kind: 'amount', points: points([1, 4, 2]) }],
+            referenceLines: [{ name: 'Limit', at: 3 }, { name: 'Target', from: 2 }],
+        }) });
+        const drawn = [...root.querySelectorAll('.ex-chart-reference-band, .ex-chart-reference-line, g.ex-chart-series')]
+            .map(e => e.getAttribute('data-series') ?? e.getAttribute('class'));
+        expect(drawn).toEqual(['ex-chart-reference-band', 'b', 'ex-chart-reference-line', 'ex-chart-reference-line ex-chart-reference-end', 'a']);
+    });
+
+    it('ADR-0814: a Reference Line is drawn under every line and mark and its label over them, each classed by its tone', () => {
+        const { root } = mount({ definition: new ChartDefinition({
+            axis: { values: 'numbers' },
+            series: [{ id: 'a', name: 'VaR', kind: 'level', points: points([1, 4, 2]) }],
+            referenceLines: [{ name: 'Limit <8>', at: 8, tone: 'negative' }, { name: 'Target', from: 2, to: 3 }],
+        }) });
+        const groups = [...root.querySelectorAll('g.ex-chart-reference, g.ex-chart-series')];
+        expect(groups.map(g => g.getAttribute('class')?.split(' ').filter(c => c.startsWith('ex-chart-reference') || c === 'ex-chart-series').join(' '))).toEqual([
+            'ex-chart-reference', 'ex-chart-reference ex-chart-reference-negative', 'ex-chart-reference', 'ex-chart-series', 'ex-chart-reference ex-chart-reference-negative', 'ex-chart-reference',
+        ]);
+        expect(groups.map(g => [...g.children].map(c => c.getAttribute('class'))).filter((_, i) => i !== 3)).toEqual([
+            ['ex-chart-reference-band'],
+            ['ex-chart-reference-line'],
+            ['ex-chart-reference-line ex-chart-reference-end', 'ex-chart-reference-line ex-chart-reference-end'],
+            ['ex-chart-label'], ['ex-chart-label'],
+        ]);
+        expect([...root.querySelectorAll('g.ex-chart-reference text')].map(t => t.textContent)).toEqual(['Limit <8>: 8', 'Target: 2 to 3']);
     });
 
     it('ADR-0270, ADR-0252: a pointer move reads its position and rewrites only the tooltip and the guide', () => {

@@ -2,7 +2,7 @@
 @using ExGrid.Docs.Examples.Chart
 
 <DocsPage Product="ExChart" Title="Charts from a Chart Spec"
-          Lead="An AI draws a chart by writing a Chart Spec: JSON that names the tables a capability already made and their columns, and never holds a number. The tool answers with the chart said in words, or refuses with the path and the reason, so the model can check what it drew or correct what it wrote.">
+          Lead="An AI draws a chart by writing a Chart Spec: JSON that names the tables a capability already made and their columns, and holds none of their values. The tool answers with the chart said in words, or refuses with the path and the reason, so the model can check what it drew or correct what it wrote.">
 
     <DocsSection Title="Data first, then the spec">
         <p>
@@ -63,7 +63,7 @@
         </p>
     </DocsSection>
 
-    <DocsSection Title="A dashed limit, a shape, another series' colour">
+    <DocsSection Title="A dashed plan, a shape, another series' colour">
         <p>
             A series says its <code>line</code> (<code>solid</code>, <code>dashed</code>, <code>dotted</code> or
             <code>dashDotted</code>), its <code>marker</code> (<code>circle</code>, <code>square</code>,
@@ -101,6 +101,25 @@
             all of a price range's candles is refused at its path, with the words it takes. The
             <a href="exchart/series#values-written-on-the-chart">series page</a> says where a label stands and when one is
             left out.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="A limit from the data, or from the conversation">
+        <p>
+            A limit, a target or a quarter is one of the spec's <code>referenceLines</code> (ADR-0814), each with its
+            <code>name</code> and where it stands: <code>at</code> for a line, <code>from</code> and <code>to</code> for a band. A
+            value is read from the table that holds it, <code>{"data": "targets", "column": "target", "where": {"column": "year",
+            "equals": "2026"}}</code>, whose rows must hold one value: a column of several is refused, saying how many, never drawn at
+            the first. An average is <code>{"mean": "pnl"}</code> or <code>{"median": "pnl"}</code>, the id of a series, on that
+            series' axis. On <code>"axis": "positions"</code> a line stands at a date, <code>"2026-06-30"</code>, or at a category's name.
+        </p>
+        <p>
+            A limit said in a conversation is in no table, so a spec may write one, <code>"at": 2500000</code>: the one number of
+            the chart's it takes. The Notes under the chart and the answer the model reads say that it was written and not read, as
+            the "A target and a floor" button above shows, so a reader who knows the limit sees a wrong one at once. A value the
+            data does not hold any more, or a category no point stands at, leaves its line out and is said in the same place, and
+            the chart is drawn. The <a href="exchart/series#limits--targets-and-averages">series page</a> says how a line is drawn
+            and labelled.
         </p>
     </DocsSection>
 
@@ -186,7 +205,8 @@
             thinned point cannot stand for: an observation's points, a price range's candles, a label, colour, size,
             key or edge per point, and a labels axis, each by its path. <code>pointLabels</code> are taken, since the thinned
             points keep the highest, the lowest, the first and the last; <code>all</code> of them are not drawn where rows
-            were thinned.
+            were thinned. A Reference Line's value read from a column, and an average, are refused, since a source answers no single
+            row; one the spec writes is taken.
         </p>
         <p>
             <code>ExChart</code> reads through the sources itself when it is given <code>Spec</code> and

@@ -33,6 +33,21 @@ public sealed record ChartDefinition
     /// <summary>The Consumer's Notes: plain lines shown under the chart and written into its drawing's files (ADR-0257).</summary>
     public IReadOnlyList<string> Notes { get; }
 
+    /// <summary>The lines its values are read against: a limit, a target, a quarter (ADR-0814); none by default.</summary>
+    /// <exception cref="ChartRefusedException">One of them cannot be drawn on this chart.</exception>
+    public IReadOnlyList<ReferenceLine> ReferenceLines
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            foreach (var line in value)
+                if (Engine.ReferenceLines.Refusal(line, Series) is { } refusal)
+                    throw new ChartRefusedException(refusal);
+            field = value;
+        }
+    } = [];
+
     /// <summary>
     /// Every function of the Consumer's own script the definition names (ADR-0420 section 3), the axis' first and then
     /// each series' format and sampler; empty for a definition a chart drawn in .NET can draw.

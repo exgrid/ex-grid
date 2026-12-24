@@ -178,6 +178,27 @@ public sealed class BoardLinkTests : BunitContext
         Assert.Equal(5, chart.Reading.Definition.Series[0].Points.Count);
     }
 
+    [Fact] // ADR-0814: a link narrows a chart's limit with its points, so one desk's limit is never read against another's
+    public void A_charts_limit_is_narrowed_with_its_points()
+    {
+        const string Limited = """
+            {"id": "curve", "chart": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "trades", "x": "day", "y": "pnl"}],
+             "referenceLines": [{"name": "Credit limit", "at": {"data": "limits", "column": "limit", "where": {"column": "desk", "equals": "Credit"}}}]}}
+            """;
+        var reading = BoardSpec.Read(Board("""{"from": "blotter", "to": ["curve"], "on": ["desk"]}""", $"{Blotter}, {Limited}"));
+        var board = BoundBoard.Bind(reading, Data(reading));
+        var chart = (BoundChartView)board["curve"];
+        Assert.Equal([2000.0], chart.Reading.Definition.ReferenceLines.Select(l => l.At!.Value.ToDouble()));
+
+        board.Narrow(reading.Links[0], new LinkCondition(["desk"], [["Credit"]]));
+        Assert.Equal([2000.0], chart.Reading.Definition.ReferenceLines.Select(l => l.At!.Value.ToDouble()));
+
+        board.Narrow(reading.Links[0], new LinkCondition(["desk"], [["Rates"]]));
+        Assert.Null(chart.Refusal);
+        Assert.Empty(chart.Reading.Definition.ReferenceLines);
+        Assert.Equal(["Credit limit is not shown: \"limit\" of \"limits\" holds no value where \"desk\" is \"Credit\"."], chart.Reading.Definition.Notes);
+    }
+
     [Fact] // ADR-0340 Q5: a selection that moves within the same values narrows nothing again
     public void A_selection_within_the_same_values_narrows_nothing_again()
     {

@@ -1080,11 +1080,11 @@
       },
       "refused": {
         "path": "series[0].values",
-        "message": "series[0].values is not part of a Chart Spec: a spec holds no numbers, only the columns they are read from; series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, label, panel, stack, total, sum, axis, fromZero, step, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels."
+        "message": "series[0].values is not part of a Chart Spec: a spec holds no values of the data, only the columns they are read from; series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, label, panel, stack, total, sum, axis, fromZero, step, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels."
       }
     },
     {
-      "name": "ADR-0320: a spec holds no numbers; values written beside the columns are refused before anything is read",
+      "name": "ADR-0320: a spec holds no values of the data; values written beside the columns are refused before anything is read",
       "spec": {
         "version": 1,
         "title": "Policy rate",
@@ -1114,7 +1114,7 @@
       },
       "refused": {
         "path": "series[0].values",
-        "message": "series[0].values is not part of a Chart Spec: a spec holds no numbers, only the columns they are read from; series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, label, panel, stack, total, sum, axis, fromZero, step, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels."
+        "message": "series[0].values is not part of a Chart Spec: a spec holds no values of the data, only the columns they are read from; series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, label, panel, stack, total, sum, axis, fromZero, step, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels."
       }
     },
     {
@@ -1144,7 +1144,7 @@
       },
       "refused": {
         "path": "colour",
-        "message": "colour is not part of a Chart Spec: a spec takes version, title, axis, series, surface, notes."
+        "message": "colour is not part of a Chart Spec: a spec takes version, title, axis, series, referenceLines, surface, notes."
       }
     },
     {

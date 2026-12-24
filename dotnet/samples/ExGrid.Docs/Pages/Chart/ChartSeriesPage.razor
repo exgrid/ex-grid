@@ -68,8 +68,8 @@
             The chart's height is yours to give: allow about 20 pixels a name, and more where several bars stand at each. In a
             chart too low for a line of text a name, some names are left out and a note counts them; the tooltip has every one.
             A name longer than two fifths of the chart's width is cut with "…". An axis that runs down takes Amounts and
-            Levels, the latter for a limit or an average over the bars, and refuses every other Series Kind by name: time and
-            intervals run across.
+            Levels, and refuses every other Series Kind by name: time and intervals run across. A
+            <a href="exchart/series#limits--targets-and-averages">limit</a> stands upright there, through the rows.
         </p>
         <DocsExample Builtin="typeof(AmountsDown)" Mud="typeof(AmountsDownMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
     </DocsSection>
@@ -178,6 +178,37 @@
             positions run down, take no labels yet.
         </p>
         <DocsExample Builtin="typeof(PointLabelsOnChart)" Mud="typeof(PointLabelsOnChartMud)" Files="@(["Examples/Chart/LabelledLines.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Limits, targets and averages">
+        <p>
+            "Is it over the limit?" is asked of a chart more often than anything else. A limit is a Reference Line of the definition,
+            not a series of equal points (ADR-0814): <code>ReferenceLines = [new("Limit") { At = 15 }]</code> on the
+            <code>ChartDefinition</code>. The name is required, and the chart writes the value after it with every digit it has, so
+            <code>Limit: 5.25M</code> stands on an axis written <code>5.0M</code> and stays true when the limit moves. A band gives
+            <code>From</code> and <code>To</code>, or one of them for everything above or below it. A line stands on the left axis
+            unless it names the right, in the panel it names, or with <code>ReferenceAxis.Positions</code> across: at a date, a
+            number or a category, through every panel.
+        </p>
+        <p>
+            It is never missing in silence. The axis reaches it, however far above the values it lies; with
+            <code>Reach = false</code> it stays where the series put it. A line outside the range drawn is said in the Notes with its value, as when
+            the chart is narrowed to a week. A label lies over no other label and no point's mark, and no
+            other line of its axis runs through it or as near it as its own; one that finds no place is said in the Notes too. It is in no legend, no tooltip
+            and no file, and the chart's summary says it, so a screen reader hears it.
+        </p>
+        <p>
+            <code>Tone</code> says what a line means, <code>Negative</code> for a limit not to pass and <code>Positive</code> for a
+            target, and the theme says what each looks like. <code>ReferenceLine.Mean(series)</code> and
+            <code>ReferenceLine.Median(series)</code> make the line at an average, and the Notes say how: "the mean of the 260
+            values of VaR". It is of every value the series holds and does not move as the chart is narrowed. A rate, an amount per
+            period, a candle, a sampled curve, a change or an amount in a stack has no such average, and is refused, as is a line on
+            an axis no series reads on or on an amount per period's, whose heights are amounts a year. Over bars a line is drawn in
+            front, where they would hide it, and a band behind. In TypeScript the definition takes
+            <code>referenceLines: [{ name: 'Limit', at: 15, tone: 'negative' }]</code>, and <code>meanLine</code> and
+            <code>medianLine</code> are the helpers.
+        </p>
+        <DocsExample Builtin="typeof(ReferenceLinesOnChart)" Mud="typeof(ReferenceLinesOnChartMud)" Files="@(["Examples/Chart/LimitedRisk.cs"])" />
     </DocsSection>
 
     <DocsSection Title="Axes">

@@ -5,12 +5,13 @@ import { edgeRefusal } from './edges';
 import { forecastRefusal } from './forecast';
 import { roundTrip } from './invariant-text';
 import type {
-    AppearanceKeys, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartValue, PointLabels, SeriesInterval,
+    AppearanceKeys, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartValue, PointLabels, ReferenceLine, SeriesInterval,
 } from './model';
 import { elementAt, unreachable } from './must';
 import { pointLabelsRefusal } from './point-labels';
 import { pointScaleRefusal } from './point-scales';
 import { disagreement, hasOpen, wholeBar } from './price-ranges';
+import { meanOfSeries, medianOfSeries, referenceRefusal } from './reference-lines';
 import { codeResolution } from './ticks';
 import { ChartRefusedError, readCode, toNumber, writeCodePosition, writePosition, writeValue } from './values';
 import { changeRefusal } from './walks';
@@ -124,6 +125,49 @@ function labelled(labels: PointLabels): Required<PointLabels> {
     return Object.freeze({ at: Object.freeze([...at]), text: Object.freeze([...text]) });
 }
 
+// A Reference Line with its defaults applied, its values checked (ADR-0814).
+function referenceLine(line: ReferenceLine): ReferenceLine {
+    const { axis = 'left', reach = true } = line;
+    const end = (value: ChartValue | undefined): ChartValue | undefined => {
+        const checked = value === undefined ? undefined : checkedValue(value, () => `'${line.name}'`);
+        if (checked === null) {
+            throw new TypeError(`'${line.name}' stands at null; a line stands at a value, and a band's end that is not there is left out.`);
+        }
+        return checked;
+    };
+    const [at, from, to] = [end(line.at), end(line.from), end(line.to)];
+    const panel = line.panel === undefined && axis !== 'positions' ? '' : line.panel;
+    return Object.freeze({
+        name: line.name, axis, reach,
+        ...(at === undefined ? {} : { at }), ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }),
+        ...(panel === undefined ? {} : { panel }),
+        ...(line.tone === undefined ? {} : { tone: line.tone }), ...(line.method === undefined ? {} : { method: line.method }),
+    });
+}
+
+/** A Reference Line with its defaults applied, refused where a chart of `series` cannot draw it (ADR-0814). */
+export function checkedReferenceLine(line: ReferenceLine, series: readonly ChartSeries[]): ReferenceLine {
+    const whole = referenceLine(line);
+    const refusal = referenceRefusal(whole, series);
+    if (refusal !== undefined) {
+        throw new ChartRefusedError(refusal);
+    }
+    return whole;
+}
+
+/**
+ * The line at the mean of every value a Level, an Amount or an Observation holds, which says in the Notes that it is (ADR-0814). It does not
+ * move as the viewer narrows the chart. A series whose values stand for intervals, a candle's, a function and a thinned one are refused.
+ */
+export function meanLine(series: ChartSeriesOptions, name = 'Average'): ReferenceLine {
+    return meanOfSeries(chartSeries(series), name);
+}
+
+/** The line at the median of every value a Level, an Amount or an Observation holds, as {@link meanLine} is at their mean. */
+export function medianLine(series: ChartSeriesOptions, name = 'Median'): ReferenceLine {
+    return medianOfSeries(chartSeries(series), name);
+}
+
 function checkedInterval(interval: SeriesInterval, where: string): SeriesInterval {
     return Object.freeze({
         ...interval,
@@ -143,6 +187,8 @@ export interface ChartDefinitionOptions {
     readonly series: readonly ChartSeriesOptions[];
     /** The Consumer's Notes: plain lines shown under the chart (ADR-0257). */
     readonly notes?: readonly string[];
+    /** The lines its values are read against: a limit, a target, a quarter (ADR-0814); none by default. */
+    readonly referenceLines?: readonly ReferenceLine[];
 }
 
 /**
@@ -154,16 +200,18 @@ export class ChartDefinition {
     readonly #axis: ChartAxis;
     readonly #series: readonly ChartSeries[];
     readonly #notes: readonly string[];
+    readonly #referenceLines: readonly ReferenceLine[];
 
     /** A chart of the given series on the given axis; refused when it cannot be drawn as asked. */
     constructor(options: ChartDefinitionOptions) {
-        const { notes = [] } = options;
+        const { notes = [], referenceLines = [] } = options;
         this.#axis = chartAxis(options.axis);
         this.#series = Object.freeze(options.series.map(chartSeries));
         this.#notes = Object.freeze([...notes]);
         validate(this.#axis, this.#series);
         validatePacked(this.#axis, this.#series);
         checkStacks(this.#series);
+        this.#referenceLines = Object.freeze(referenceLines.map(l => checkedReferenceLine(l, this.#series)));
     }
 
     /** The horizontal axis. */
@@ -179,6 +227,11 @@ export class ChartDefinition {
     /** The Consumer's Notes. */
     get notes(): readonly string[] {
         return this.#notes;
+    }
+
+    /** The lines its values are read against, each with the axis it stands on and, on a value axis, its panel (ADR-0814). */
+    get referenceLines(): readonly ReferenceLine[] {
+        return this.#referenceLines;
     }
 }
 

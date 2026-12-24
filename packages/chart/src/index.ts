@@ -16,10 +16,10 @@
 export type {
     AppearanceKeys, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxis, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeries,
     ChartSeriesOptions, ChartValue, ForecastPart, IntervalBound, IntervalStyle, LabelAt, LabelText, MarkerShape, NamedPosition, PixelSummary,
-    PointColour, PointDetail, PointLabels, PointSize, PriceBar, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, StepSide, WalkPart,
+    PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, StepSide, WalkPart,
 } from './model';
 export type { BarRole } from './bars';
-export { ChartDefinition } from './definition';
+export { ChartDefinition, meanLine, medianLine } from './definition';
 export type { ChartDefinitionOptions } from './definition';
 export { ChartRefusedError } from './values';
 export type { Box, ChartMetrics, ChartView } from './metrics';
@@ -28,6 +28,7 @@ export type { AxisStyle, DateLabel, TickPlacement } from './ticks';
 export type { Bounds, DrawnMarker, DrawnPoint, DrawnWhisker } from './series-drawing';
 export type { DrawnEdge } from './edges';
 export type { LabelLeader, PlacedLabel } from './point-labels';
+export type { PlacedReferenceLine, ReferenceLabel, ReferenceStroke } from './reference-lines';
 export type { ColourKey, KeyTick, SizeEntry, SizeKey } from './point-scales';
 export { buildScene, legendMembers, positionAt, valueAt, yOf } from './scene';
 export type {

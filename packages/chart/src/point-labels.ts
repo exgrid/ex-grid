@@ -220,8 +220,6 @@ export interface PlacedLabel {
     readonly y: number;
     /** Which part of the text stands at `x`. */
     readonly anchor: 'start' | 'middle' | 'end';
-    /** The text's estimated width, over which no line shows through it. */
-    readonly width: number;
     /** The line from its point, where it had to stand away from it, or `null`. */
     readonly leader: LabelLeader | null;
 }
@@ -240,8 +238,10 @@ export interface LabelRoom {
     readonly plot: Box;
     /** Everything its series draw, which a label crosses as little of as it can. */
     readonly drawn: DrawnColumns;
-    /** Its series' marks, which no label covers. */
+    /** Its series' marks and the points labelled, which no label covers. */
     readonly marks: DrawnColumns;
+    /** Places other labels among those at the points a series names, before any series' `all`, and answers their boxes. */
+    readonly between: (taken: readonly Rect[]) => readonly Rect[];
     /** The width at the plot's right that a last value may take; 0 where an axis or nothing stands there. */
     readonly end: number;
     /** Whether a last value stands beside its point even at the plot's right, as on categories. */
@@ -293,7 +293,8 @@ export function labelNotes(counts: readonly LabelCount[]): string[] {
     return notes;
 }
 
-interface Rect {
+/** A box by its edges, in pixels. */
+export interface Rect {
     readonly left: number;
     readonly top: number;
     readonly right: number;
@@ -418,6 +419,9 @@ const sides: Readonly<Record<LabelSide, readonly LabelSide[]>> = {
 // The most the last values may take at the plot's right, of the width they share with it.
 const widestEnd = 0.5;
 
+/** Whether two labels' boxes lie over one another, or closer than `gap` beside one another. */
+export const overlaps = (a: Rect, b: Rect, gap: number): boolean => a.right + gap > b.left && b.right + gap > a.left && a.bottom > b.top && b.bottom > a.top;
+
 /** The height a label keeps free of others: a line of text without the space between lines. */
 export const labelHeight = (lineHeight: number): number => lineHeight * 0.8;
 
@@ -428,10 +432,6 @@ export const labelHeight = (lineHeight: number): number => lineHeight * 0.8;
  */
 export function placeLabels(asked: readonly SeriesLabels[], room: LabelRoom): PlacedLabels {
     const { plot, drawn, lineHeight: lh, textWidth } = room;
-    // A point whose series draws no marker is kept clear as one that has it.
-    for (const l of asked.flatMap(a => a.labels)) {
-        room.marks.box(l.x - l.reach, l.y - l.reach, l.x + l.reach, l.y + l.reach);
-    }
     const gap = lh / 4;
     const right = plot.x + plot.width;
     const rects: Rect[] = [];
@@ -448,16 +448,16 @@ export function placeLabels(asked: readonly SeriesLabels[], room: LabelRoom): Pl
     // Room for a leader's slope, where one is drawn.
     const x = right + (ends.some((e, i) => away(e.l, elementAt(heights, i))) ? lh : lh / 2);
     heights.forEach((y, i) => {
-        const { series, l, width } = elementAt(ends, i);
+        const { series, l } = elementAt(ends, i);
         const start = l.x + l.across;
         const leader = away(l, y) || x - start > lh ? Object.freeze({ x1: start, y1: l.y, x2: x - lh / 8, y2: y }) : null;
-        labels.set(l, Object.freeze({ seriesId: series.id, point: l.label.point, text: l.label.text, x, y, anchor: 'start', width, leader }));
+        labels.set(l, Object.freeze({ seriesId: series.id, point: l.label.point, text: l.label.text, x, y, anchor: 'start', leader }));
     });
 
     const place = (series: ChartSeries, l: LabelToPlace, width: number): boolean => {
         const best = sides[l.label.side].map(side => besidePoint(l, side, width, plot, labelHeight(lh), gap))
             .filter(c => c !== undefined)
-            .filter(c => room.marks.crossed(cleared(c), 0) === 0 && rects.every(r => c.rect.right + gap <= r.left || r.right + gap <= c.rect.left || c.rect.bottom <= r.top || r.bottom <= c.rect.top))
+            .filter(c => room.marks.crossed(cleared(c), 0) === 0 && !rects.some(r => overlaps(r, c.rect, gap)))
             .map(c => ({ ...c, crossed: drawn.crossed(c.rect, lh / 8) }));
         const [first] = best;
         if (first === undefined) {
@@ -465,7 +465,7 @@ export function placeLabels(asked: readonly SeriesLabels[], room: LabelRoom): Pl
         }
         const chosen = best.reduce((a, b) => (b.crossed < a.crossed ? b : a), first);
         rects.push(chosen.rect);
-        labels.set(l, Object.freeze({ seriesId: series.id, point: l.label.point, text: l.label.text, x: chosen.x, y: chosen.y, anchor: chosen.anchor, width, leader: null }));
+        labels.set(l, Object.freeze({ seriesId: series.id, point: l.label.point, text: l.label.text, x: chosen.x, y: chosen.y, anchor: chosen.anchor, leader: null }));
         return true;
     };
     const counts: LabelCount[] = [];
@@ -476,6 +476,7 @@ export function placeLabels(asked: readonly SeriesLabels[], room: LabelRoom): Pl
             place(series, l, width);
         }
     }
+    rects.push(...room.between(rects));
     for (const { series, labels: own } of asked) {
         const every = all.filter(e => e.series === series && e.l.label.at === 'all');
         // More labels than the plot could hold of one digit each are not tried one by one.

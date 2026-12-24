@@ -32,7 +32,7 @@ internal static class PointLabelling
     /// <summary>What a panel's labels are placed in.</summary>
     /// <param name="Plot">The panel's plot.</param>
     /// <param name="Drawn">Everything its series draw, which a label crosses as little of as it can.</param>
-    /// <param name="Marks">Its series' marks, which no label covers.</param>
+    /// <param name="Marks">Its series' marks and the points labelled, which no label covers.</param>
     /// <param name="End">The width at the plot's right that a last value may take; 0 where an axis or nothing stands there.</param>
     /// <param name="Beside">Whether a last value stands beside its point even at the plot's right, as on categories.</param>
     /// <param name="LineHeight">A label's height.</param>
@@ -190,7 +190,11 @@ internal static class PointLabelling
             yield return $"{string.Join(", ", amounts.Select(c => c.Series.Name))}: a label is the amount, and its height the amount a year.";
     }
 
-    private readonly record struct Rect(double Left, double Top, double Right, double Bottom);
+    /// <summary>A box by its edges, in pixels.</summary>
+    public readonly record struct Rect(double Left, double Top, double Right, double Bottom);
+
+    /// <summary>Whether two labels' boxes lie over one another, or closer than <paramref name="gap"/> beside one another.</summary>
+    public static bool Overlaps(Rect a, Rect b, double gap) => a.Right + gap > b.Left && b.Right + gap > a.Left && a.Bottom > b.Top && b.Bottom > a.Top;
 
     // `Clear` is how far it stands from its own point's mark.
     private readonly record struct Place(Rect Rect, double Clear, double X, double Y, LabelAnchor Anchor);
@@ -301,15 +305,14 @@ internal static class PointLabelling
     /// Places a panel's labels: the last values at the plot's right where there is room for them, and every other one on the side
     /// of its point where it covers no mark and no label already placed, and crosses the fewest lines. A label that finds no place
     /// is left out and counted; less than half of an All is none of it. <c>End</c> is the width the last values would take at the
-    /// plot's right, which the next layout gives them; 0 where none asks.
+    /// plot's right, which the next layout gives them; 0 where none asks. <paramref name="between"/> places other labels among those
+    /// at the points a series names, before any series' All, and answers their boxes.
     /// </summary>
-    public static (List<PlacedLabel> Labels, double End, List<Count> Counts) PlaceAll(IReadOnlyList<(ChartSeries Series, List<ToPlace> Labels)> asked, Room room)
+    public static (List<PlacedLabel> Labels, double End, List<Count> Counts) PlaceAll(IReadOnlyList<(ChartSeries Series, List<ToPlace> Labels)> asked, Room room,
+        Func<IReadOnlyList<Rect>, IReadOnlyList<Rect>> between)
     {
         var plot = room.Plot;
         var lh = room.LineHeight;
-        // A point whose series draws no marker is kept clear as one that has it.
-        foreach (var l in asked.SelectMany(a => a.Labels))
-            room.Marks.Box(l.X - l.Reach, l.Y - l.Reach, l.X + l.Reach, l.Y + l.Reach);
         var gap = lh / 4;
         var right = plot.X + plot.Width;
         var rects = new List<Rect>();
@@ -328,9 +331,9 @@ internal static class PointLabelling
         var x = right + (ends.Where((e, k) => Away(all[e].Label, heights[k])).Any() ? lh : lh / 2);
         for (var k = 0; k < ends.Count; k++)
         {
-            var (series, l, width) = all[ends[k]];
+            var (series, l, _) = all[ends[k]];
             var start = l.X + l.Across;
-            placed[ends[k]] = new PlacedLabel(series.Id, l.Label.Point, l.Label.Text, x, heights[k], LabelAnchor.Start, width,
+            placed[ends[k]] = new PlacedLabel(series.Id, l.Label.Point, l.Label.Text, x, heights[k], LabelAnchor.Start,
                 Away(l, heights[k]) || x - start > lh ? new LabelLeader(start, l.Y, x - lh / 8, heights[k]) : null);
         }
 
@@ -341,7 +344,7 @@ internal static class PointLabelling
             foreach (var side in Sides(l.Label.Side))
             {
                 if (Beside(l, side, width, plot, LabelHeight(lh), gap) is not { } c || !Clear(room.Marks, c)
-                    || !rects.All(r => c.Rect.Right + gap <= r.Left || r.Right + gap <= c.Rect.Left || c.Rect.Bottom <= r.Top || r.Bottom <= c.Rect.Top))
+                    || rects.Any(r => Overlaps(r, c.Rect, gap)))
                     continue;
                 // Its top and its bottom drawn in, where a line of text has no ink.
                 var crossed = room.Drawn.Crossed(c.Rect.Left, c.Rect.Top + lh / 8, c.Rect.Right, c.Rect.Bottom - lh / 8);
@@ -351,7 +354,7 @@ internal static class PointLabelling
             if (chosen is not { } found)
                 return false;
             rects.Add(found.Place.Rect);
-            placed[i] = new PlacedLabel(series.Id, l.Label.Point, l.Label.Text, found.Place.X, found.Place.Y, found.Place.Anchor, width, null);
+            placed[i] = new PlacedLabel(series.Id, l.Label.Point, l.Label.Text, found.Place.X, found.Place.Y, found.Place.Anchor, null);
             return true;
         }
 
@@ -361,6 +364,7 @@ internal static class PointLabelling
         foreach (var at in Placing)
             foreach (var i in named.Where(i => all[i].Label.Label.At == at))
                 TryPlace(i);
+        rects.AddRange(between(rects));
         var counts = new List<Count>();
         var first = 0;
         foreach (var (series, own) in asked)

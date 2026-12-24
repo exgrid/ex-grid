@@ -22,12 +22,16 @@ public static class ChartSummary
         var parts = new List<string>();
         if (!string.IsNullOrWhiteSpace(title)) parts.Add(title.Trim().TrimEnd('.') + ".");
         parts.Add($"{ChartCsv.Title(axis)}, {axis.Write(scene.XFrom)} to {axis.Write(scene.XTo)}.");
+        // What stands on the axis of the positions, once however many panels it runs through (ADR-0814).
+        parts.AddRange(scene.Panels.SelectMany(p => p.ReferenceLines).Where(l => l.Axis == ReferenceAxis.Positions).Select(l => $"{l.Says}.").Distinct());
         var byId = definition.Series.ToDictionary(s => s.Id);
         foreach (var panel in scene.Panels)
         {
             var named = scene.Panels.Count > 1 && panel.Name.Length > 0 ? panel.Name + ": " : "";
             foreach (var v in new[] { panel.Left, panel.Right }.OfType<VerticalAxis>())
                 parts.Add($"{named}{(v.Side == AxisSide.Left ? "Left" : "Right")} axis, {TickWriting.Range(v.Min, v.Max, v.FormatCode)}.");
+            foreach (var line in panel.ReferenceLines.Where(l => l.Axis != ReferenceAxis.Positions))
+                parts.Add($"{named}{line.Says}.");
             foreach (var piece in panel.Series)
                 parts.Add(panel.VolumeOf is null ? Series(byId[piece.Id], axis, scene) : Volume(byId[piece.Id], axis, scene));
             if (panel.VolumeOf is null)

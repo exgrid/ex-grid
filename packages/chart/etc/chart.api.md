@@ -148,6 +148,7 @@ export class ChartDefinition {
     constructor(options: ChartDefinitionOptions);
     get axis(): ChartAxis;
     get notes(): readonly string[];
+    get referenceLines(): readonly ReferenceLine[];
     get series(): readonly ChartSeries[];
 }
 
@@ -155,6 +156,7 @@ export class ChartDefinition {
 export interface ChartDefinitionOptions {
     readonly axis: ChartAxisOptions;
     readonly notes?: readonly string[];
+    readonly referenceLines?: readonly ReferenceLine[];
     readonly series: readonly ChartSeriesOptions[];
 }
 
@@ -876,6 +878,12 @@ export type LegendPosition =
 export type MarkerShape = 'circle' | 'square' | 'diamond' | 'triangle';
 
 // @public
+export function meanLine(series: ChartSeriesOptions, name?: string): ReferenceLine;
+
+// @public
+export function medianLine(series: ChartSeriesOptions, name?: string): ReferenceLine;
+
+// @public
 export interface MeshPoint {
     readonly x: number;
     readonly y: number;
@@ -893,6 +901,7 @@ export interface PanelScene {
     readonly legend: readonly LegendEntry[];
     readonly name: string;
     readonly plot: Box;
+    readonly referenceLines: readonly PlacedReferenceLine[];
     readonly right: VerticalAxis | null;
     readonly series: readonly SeriesPiece[];
     readonly totals: readonly PlacedTotal[];
@@ -961,9 +970,18 @@ export interface PlacedLabel {
     readonly point: number;
     readonly seriesId: string;
     readonly text: string;
-    readonly width: number;
     readonly x: number;
     readonly y: number;
+}
+
+// @public
+export interface PlacedReferenceLine {
+    readonly axis: ReferenceAxis;
+    readonly band: Box | null;
+    readonly label: ReferenceLabel | null;
+    readonly lines: readonly ReferenceStroke[];
+    readonly says: string;
+    readonly tone: ReferenceTone | null;
 }
 
 // @public
@@ -1065,6 +1083,41 @@ export interface ReadingTotal {
     readonly note: string | null;
     readonly value: string | null;
 }
+
+// @public
+export type ReferenceAxis = 'left' | 'right' | 'positions';
+
+// @public
+export interface ReferenceLabel {
+    readonly anchor: 'start' | 'end';
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface ReferenceLine {
+    readonly at?: ChartValue;
+    readonly axis?: ReferenceAxis;
+    readonly from?: ChartValue;
+    readonly method?: string;
+    readonly name: string;
+    readonly panel?: string;
+    readonly reach?: boolean;
+    readonly to?: ChartValue;
+    readonly tone?: ReferenceTone;
+}
+
+// @public
+export interface ReferenceStroke {
+    readonly x1: number;
+    readonly x2: number;
+    readonly y1: number;
+    readonly y2: number;
+}
+
+// @public
+export type ReferenceTone = 'negative' | 'positive';
 
 // @public
 export interface RowSeries {

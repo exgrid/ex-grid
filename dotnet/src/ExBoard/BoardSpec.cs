@@ -713,7 +713,7 @@ public static partial class BoardSpec
         // A Board draws a chart of series; a spec of a 3D surface is drawn by ExSurface on its own.
         if (spec.TryGetProperty("surface", out _))
             throw new BoardRefusedException($"{path}.surface", SurfaceRefusal);
-        // The inputs its series name are checked first, so that one the Board does not declare is said
+        // The inputs its series and its lines name are checked first, so that one the Board does not declare is said
         // in the Board's words; the rest is the Chart Spec's reader's, below.
         var data = new List<string>();
         if (spec.TryGetProperty("series", out var series) && series.ValueKind == JsonValueKind.Array)
@@ -727,6 +727,17 @@ public static partial class BoardSpec
                 CheckChartData(one, at, shape, data);
                 if (one.TryGetProperty("edges", out var edges) && edges.ValueKind == JsonValueKind.Object)
                     CheckChartData(edges, $"{at}.edges", shape, data);
+            }
+        }
+        if (spec.TryGetProperty("referenceLines", out var lines) && lines.ValueKind == JsonValueKind.Array)
+        {
+            var i = 0;
+            foreach (var line in lines.EnumerateArray())
+            {
+                var at = $"{path}.referenceLines[{i++}]";
+                foreach (var end in line.ValueKind == JsonValueKind.Object ? new[] { "at", "from", "to" } : [])
+                    if (line.TryGetProperty(end, out var value) && value.ValueKind == JsonValueKind.Object)
+                        CheckChartData(value, $"{at}.{end}", shape, data);
             }
         }
         // Read once against the declarations alone, with no rows, so that a series naming a column its
