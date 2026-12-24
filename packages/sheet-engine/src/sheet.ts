@@ -1323,7 +1323,7 @@ export class Sheet {
         return this.#conditionalFormats.some(rule => rule.formulas.some(node => [...node.calls()].some(call => volatileFunctions.has(call.name))));
     }
 
-    /** {@inheritDoc JudgedSheet.valuesIn} @internal */
+    /** The Values of the cells in `ranges` that are not blank, each cell once, in row-major order. @internal */
     valuesIn(ranges: readonly CellRange[]): Value[] {
         const keys = new Set<number>();
         for (const range of ranges) {
@@ -1332,7 +1332,12 @@ export class Sheet {
         return [...keys].toSorted((a, b) => a - b).map(key => this.#cells.get(key)?.value).filter(value => value !== undefined);
     }
 
-    /** {@inheritDoc JudgedSheet.ruleAnswer} @internal */
+    /**
+     * What a rule's Formula answers for the cell at `at`, its relative References moved `rows` down and `columns` across
+     * from where they are written; `undefined` where it waits for data, meets a cycle or is refused.
+     *
+     * @internal
+     */
     ruleAnswer(formula: Node, at: CellAddress, rows: number, columns: number): Value | undefined {
         const readers = this.workbook.settledReaders();
         const { evaluator } = defined(readers.bySheet.get(this), 'a Sheet\'s reader');
