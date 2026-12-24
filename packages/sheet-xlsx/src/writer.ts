@@ -13,6 +13,7 @@ import { annotationsToFile, CommentIdsGiven } from './annotation-file';
 import { dataValidationsToFile } from './data-validation-file';
 import { FormatParts } from './format-parts';
 import { grouped, roundTrip } from './invariant';
+import { layoutOf, type LinkedTableLayout } from './linked-table-layout';
 import { defined, elementAt, unreachable } from './must';
 import { XlsxSaveError, type XlsxSaveOptions } from './save-error';
 import { SavePacer } from './save-pacer';
@@ -71,7 +72,7 @@ export async function saveXlsxWorkbook(workbook: Workbook, options: XlsxSaveOpti
     const pacer = new SavePacer(options);
     let writer: XlsxWriter | undefined;
     try {
-        writer = await build(snapshot, maxCells, maxBytes, pacer);
+        writer = await build(snapshot, maxCells, maxBytes, options.linkedTableFormat, pacer);
         // The parts written last are written here; a write cancelled meanwhile returns nothing.
         const file = await writer.complete();
         options.signal?.throwIfAborted();
@@ -177,7 +178,7 @@ interface PlannedTable {
  * The snapshot written into a package held in memory, every part but those written on completion: first every element
  * counted against the limit, then written, yielding between slices.
  */
-async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, pacer: SavePacer): Promise<XlsxWriter> {
+async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, formatOf: XlsxSaveOptions['linkedTableFormat'], pacer: SavePacer): Promise<XlsxWriter> {
     pacer.sheets = snapshot.sheets.length + snapshot.tables.length;
     const tables = await tablesOf(snapshot, pacer);
     const planned: Planned[] = [];
@@ -226,6 +227,7 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, pac
         sheets.push({ sheet, plan, cells: recorded, spills: spillsOf(sheet) });
     }
 
+    const laid = tables.map(({ table, columns }) => ({ table, columns, layout: layoutOf(table, columns, formatOf, styles, snapshot.culture) }));
     pacer.total = cells;
     pacer.sheet = 0;
     const writer = createXlsxWriter({
@@ -264,8 +266,8 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, pac
             }
             pacer.sheet++;
         }
-        for (const table of tables) {
-            await writeTable(new Paced(writer.addSheet(table.table.name), pacer), table);
+        for (const table of laid) {
+            await writeTable(new Paced(writer.addSheet(table.table.name, table.layout.columns), pacer), table);
             pacer.sheet++;
         }
         pacer.sheet = Math.max(0, pacer.sheets - 1);
@@ -389,7 +391,7 @@ function checkTableText(table: string, text: string, row: number, column: number
 }
 
 /** A Linked Table's worksheet: its header at A1, each column's name, and its rows below as they stand, as an Excel Table of its name. */
-async function writeTable(out: Paced, { table, columns }: PlannedTable): Promise<void> {
+async function writeTable(out: Paced, { table, columns, layout }: PlannedTable & { readonly layout: LinkedTableLayout }): Promise<void> {
     out.sheet.addTable({ name: table.name, headerRow: 0, firstColumn: 0, columns: table.columns, dataRows: table.rowCount });
     for (let c = 0; c < table.columns.length; c++) {
         await out.cell({ row: 0, column: c, type: 'sharedString', text: elementAt(table.columns, c) });
@@ -401,7 +403,7 @@ async function writeTable(out: Paced, { table, columns }: PlannedTable): Promise
             const row = r + 1;
             switch (value.kind) {
                 case 'number':
-                    await out.cell({ row, column: c, type: 'number', value: roundTrip(value.number) });
+                    await out.cell({ row, column: c, type: 'number', styleIndex: elementAt(layout.styles, c), value: roundTrip(value.number) });
                     break;
                 case 'text':
                     await out.cell({ row, column: c, type: 'sharedString', text: value.text });

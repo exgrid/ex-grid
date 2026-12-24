@@ -2,11 +2,13 @@
 // by name as Linked Tables take them, and the Workbook as the user has changed it. C#'s BoundSheetView.
 
 import { BoardRefusedError, type BoardInput, type Snapshot } from '@ex-grid/data';
-import { Culture, Workbook, type WorkbookDocument } from '@ex-grid/sheet-engine';
+import { Culture, NumberFormat, Workbook, type SheetMoment, type WorkbookDocument } from '@ex-grid/sheet-engine';
 import { BoardSheetChange } from './board-diff';
 import type { BoardSheetView } from './board-spec';
 import { narrowedPositions, type LinkCondition } from './link-condition';
 import { defined } from './must';
+import { dateFormat, dateTimeFormat } from './shaped-grid';
+import { fitColumns } from './sheet-fit';
 import { sameWorkbook, tableRowsOf, writtenBy, type SheetTableRows } from './sheet-workbook';
 
 /** A sheet view, its inputs' rows held as Linked Tables take them, and the Workbook as the user last left it. */
@@ -90,6 +92,35 @@ export class BoundSheetView {
         }
         return this.#workbook;
     }
+
+    /**
+     * The sheet as a Workbook of its own, computed over the rows shown and with its columns as wide as what they show, for
+     * where nothing draws it (ADR-0891): `saveXlsxWorkbook` of `@ex-grid/sheet-xlsx` writes it as an Excel file, on a server too. It
+     * is made anew at each call and is the caller's.
+     *
+     * @param now - The date and time `TODAY` and `NOW` answer: the engine reads no clock. Left out, a cell that reads one
+     * waits as `#GETTING_DATA`, which a file cannot hold, and saving it is refused by its address.
+     */
+    toWorkbook(now?: SheetMoment): Workbook {
+        const workbook = Workbook.open(this.#document);
+        if (now !== undefined) {
+            workbook.nowSource = () => now;
+            workbook.setToday(now);
+        }
+        for (const [name, rows] of this.tables) workbook.pushLinkedTable(name, rows);
+        fitColumns(workbook);
+        return workbook;
+    }
+
+    /** The Number Format the dates of `column` of `table` are read in, or `undefined` for a column of anything else: what
+     * `saveXlsxWorkbook` takes as its `linkedTableFormat`, since the rows a sheet reads hold a date as its serial. */
+    readonly linkedTableFormat = (table: string, column: string): NumberFormat | undefined => {
+        const rows = this.tables.get(table);
+        if (rows === undefined) return undefined;
+        const at = this.#input(table).shape.columns.findIndex(({ name }) => name === column);
+        if (this.#input(table).shape.columns[at]?.kind !== 'date') return undefined;
+        return NumberFormat.parse(rows.some(row => row[at]?.kind === 'number' && !Number.isInteger(row[at].number)) ? dateTimeFormat : dateFormat);
+    };
 
     /** The columns of the inputs that hold a value no sheet number is, shown as `#NUM!`, each with how many: an integer
      * of more than fifteen digits, a double that is not finite, a date before 1900 (ADR-0800). */

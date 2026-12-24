@@ -163,6 +163,33 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="An Excel file, with no screen">
+        <p>
+            "Send me that as an Excel file" needs no page. The same call draws a sheet or writes a file: the model calls
+            <code>draw_board</code> as before, and where nothing is drawn, on a server, in a scheduled job or in a chat that takes files,
+            the application writes the bound sheet as an <code>.xlsx</code> instead. The formulas are formulas in it, each with
+            its value beside it, and each input is an Excel table on a worksheet of its own, which
+            <code>=SUMIFS(results[pnl],…)</code> goes on reading.
+        </p>
+        <ul>
+            <li><code>ToWorkbook(now)</code> of a bound sheet (<code>toWorkbook</code> in TypeScript) answers a workbook computed over
+                the rows, and <a href="exsheet/xlsx"><code>ExSheet.Xlsx</code></a> (<code>@@ex-grid/sheet-xlsx</code>) writes it.
+                <code>now</code> is what <code>TODAY</code> and <code>NOW</code> answer: the sheet reads no clock, and one that needs it
+                and is given none is refused by its cell when it is saved.</li>
+            <li>A column the Board gave no width is as wide as what it shows, so an amount never opens as <code>####</code>. A width
+                the Board gave is kept.</li>
+            <li><code>LinkedTableFormat</code>, handed to the writer's option of that name, writes a date of an input as a date.
+                Without it the table's worksheet shows <code>46380</code>.</li>
+            <li>What a file cannot hold is refused by name and nothing is written: a formula that goes round in a circle, a
+                table with no rows, a formula reading a column whose name Excel writes another way, such as <code>P&amp;L</code>. The message
+                can go back to the model as it is.</li>
+        </ul>
+        <DocsExample Builtin="typeof(FileBoardBuiltin)" Mud="typeof(FileBoardMud)" Files="@(["Examples/Board/FileBoard.cs"])">
+            Write the file, open it in Excel and change a growth rate: the totals follow. In the call, make <code>"D5"</code>
+            <code>=SUM(D2:D5)</code>, a sum of itself, and write it again to read the refusal.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Links narrow by values">
         <p>
             A link names a grid or a pivot, the views it narrows and the columns it compares:

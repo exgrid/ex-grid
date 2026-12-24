@@ -123,6 +123,9 @@ nothing; the application decides how to tell the user, and the Docs Site's Examp
   wrote with a Linked Table in it opens in Excel, and opens in ExSheet only once Excel Tables are
   supported**, by an ADR of their own. *(Recommended against, and chosen: a hidden declaration read
   back as the Linked Table.)*
+- *(2026-12-24, [ADR-0891](0891-a-boards-sheet-is-written-as-an-excel-file-where-nothing-draws-it.md).)* **That worksheet's columns
+  are as wide as what they hold**, and the caller may name the Number Format of a column, since a Linked Table holds a date
+  as its serial and says of no column that it is one.
 
 ### 7. The culture is the application's (X2)
 

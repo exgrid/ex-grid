@@ -227,6 +227,14 @@
                 ExSheet reads Excel Tables. A Linked Table that has not answered (<code>#GETTING_DATA</code>), or whose
                 name is already a Sheet's, refuses the save.
             </li>
+            <li>
+                <b>A Linked Table's worksheet has columns as wide as what they hold</b>, up to 60 characters, so an amount is
+                shown whole. A Linked Table holds a date as its number and says of no column that it is one:
+                <code>XlsxSaveOptions.LinkedTableFormat</code> (<code>linkedTableFormat</code> in TypeScript) is asked for each
+                column's Number Format by the table's name and the column's,
+                <code>(table, column) =&gt; column == "Day" ? NumberFormat.Parse("yyyy-mm-dd") : null</code>, and without it such a
+                column is written as numbers such as <code>46380</code>.
+            </li>
         </ul>
     </DocsSection>
 

@@ -123,7 +123,10 @@ an ASP.NET response body accepts.
   made. A Formula that reads it is written as it is (`SUM(Positions[PV])`), so it reads the table in
   Excel. **The file opens in Excel, and opens in ExSheet only once ExSheet reads Excel Tables**:
   nothing in a file can say that a table is the application's data, so the worksheet is not read
-  back as a Linked Table, and a Formula that reads an Excel Table is refused on opening.
+  back as a Linked Table, and a Formula that reads an Excel Table is refused on opening. Its columns are as
+  wide as what they hold, up to 60 characters. A Linked Table holds a date as its serial:
+  `XlsxSaveOptions.LinkedTableFormat` names a column's Number Format, by the table's name and the column's, and
+  without it such a column is written as numbers such as `46380`.
 - **Refused by name, with nothing written:** a Linked Table that has not answered (its Formulas
   show `#GETTING_DATA`), one that holds no rows (an Excel Table holds at least one, and its Formulas
   would answer otherwise), more rows than a worksheet holds under its header (1,048,575) or more

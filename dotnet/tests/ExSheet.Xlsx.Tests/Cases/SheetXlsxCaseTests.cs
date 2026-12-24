@@ -306,11 +306,13 @@ public class SheetXlsxCaseTests
     private static async Task<(JsonNode Answer, byte[]? Saved)> Save(JsonObject step, Workbook workbook, byte[]? saved)
     {
         var given = step["save"]?.AsObject() ?? [];
-        Known(given, "maxUncompressedBytes", "maxCells");
+        Known(given, "maxUncompressedBytes", "maxCells", "linkedTableFormats");
+        var formats = given["linkedTableFormats"]?.AsObject();
         var options = new XlsxSaveOptions
         {
             MaxUncompressedBytes = given["maxUncompressedBytes"] is { } limit ? (long)limit : XlsxReadOptions.DefaultMaxUncompressedBytes,
             MaxCells = given["maxCells"] is { } cells ? (long)cells : XlsxReadOptions.DefaultMaxCells,
+            LinkedTableFormat = (table, column) => (string?)formats?[$"{table}[{column}]"] is { } code ? NumberFormat.Parse(code) : null,
         };
         using var stream = new MemoryStream();
         try

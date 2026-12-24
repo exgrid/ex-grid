@@ -1447,6 +1447,41 @@ public sealed class BoundSheetView : BoundView
         }
     }
 
+    /// <summary>The sheet as a Workbook of its own, computed over the rows shown and with its columns as wide as what they show,
+    /// for where nothing draws it (ADR-0891): <c>ExSheet.Xlsx</c>'s <c>XlsxWorkbookWriter</c> writes it as an Excel file, on a
+    /// server too. It is made anew at each call and is the caller's.</summary>
+    /// <param name="now">The date and time <c>TODAY</c> and <c>NOW</c> answer: the engine reads no clock. Null leaves a cell that
+    /// reads one waiting as <c>#GETTING_DATA</c>, which a file cannot hold, and saving it is refused by its address.</param>
+    public Workbook ToWorkbook(DateTime? now = null)
+    {
+        var workbook = Workbook.Open(Document);
+        if (now is { } moment)
+        {
+            workbook.NowSource = () => moment;
+            workbook.SetToday(DateOnly.FromDateTime(moment));
+        }
+        foreach (var (name, rows) in Tables)
+            workbook.PushLinkedTable(name, rows);
+        SheetFit.FitColumns(workbook);
+        return workbook;
+    }
+
+    /// <summary>The Number Format the dates of <paramref name="column"/> of <paramref name="table"/> are read in, or null for a
+    /// column of anything else: what <c>XlsxSaveOptions.LinkedTableFormat</c> takes, since the rows a sheet reads hold a date as its
+    /// serial.</summary>
+    public NumberFormat? LinkedTableFormat(string table, string column)
+    {
+        if (!Tables.TryGetValue(table, out var rows))
+            return null;
+        var columns = _inputs[table].Shape.Columns;
+        var at = 0;
+        while (at < columns.Count && columns[at].Name != column)
+            at++;
+        if (at == columns.Count || columns[at].Kind != SnapshotKind.Date)
+            return null;
+        return NumberFormat.Parse(rows.Any(row => row[at] is { Kind: ValueKind.Number } value && !double.IsInteger(value.Number)) ? "yyyy-mm-dd hh:mm:ss" : "yyyy-mm-dd");
+    }
+
     /// <summary>The columns of the inputs that hold a value no sheet number is, shown as <c>#NUM!</c>, each with how many:
     /// an integer of more than fifteen digits, a double that is not finite, a date before 1900 (ADR-0800).</summary>
     internal IReadOnlyList<(string Column, int Count)> Unheld =>
