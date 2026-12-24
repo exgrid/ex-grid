@@ -105,6 +105,23 @@ Refused, and asked: `CEILING` and `FLOOR` with a significance of 0; a boolean or
 `MULTINOMIAL` read; `FACTDOUBLE(-1)`; `COMBINA` of fewer items than are chosen; `ARABIC` of numerals `ROMAN` writes in
 none of its forms; `DECIMAL` where its page says "`#NUM!` or `#VALUE!`"; `SERIESSUM` at 0; and places past 10.
 
+## The fourth group: the database functions and the regressions
+
+`DAVERAGE`, `DCOUNT`, `DCOUNTA`, `DGET`, `DMAX`, `DMIN`, `DPRODUCT`, `DSTDEV`, `DSTDEVP`, `DSUM`, `DVAR`, `DVARP`;
+`LINEST`, `LOGEST`, `TREND`, `GROWTH`.
+
+- **A database function's criterion is read as `COUNTIF` reads one**, with the one difference Excel's advanced filter
+  has: a text with no operator finds the texts that begin with it, and `="=text"` those that equal it. The criteria of
+  one row must all hold, the rows are alternatives, and a blank cell asks nothing.
+- **A regression is solved exactly**: the normal equations in whole numbers, from the doubles in the cells, and each
+  answer rounded once. Excel solves in rounded arithmetic, so its last digits can differ; Microsoft's own examples agree
+  to every digit printed. Where one variable follows from the others Excel leaves one out by a tolerance of its own;
+  the question then has no one answer, and it is refused.
+
+Refused, and asked: a criterion under a label that is not the list's, which is Excel's computed criterion; `<>text`
+where a record only begins with the text; a number's criterion against a text that reads as it; `DGET` of a blank; the
+statistics of a regression that leaves nothing over, or has no more observations than coefficients.
+
 ## Considered options
 
 - **Observe each function first, as before.** Kept for what documentation cannot settle (the financial functions'

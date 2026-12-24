@@ -49,6 +49,13 @@ const kinds = {
     square: (r: Draw) => r.pick(['A1:A1', 'A1:B2', 'B3:C4', 'A2:C4', 'C1:E3', 'A5:D8', 'A1:E5', 'A1:B3']),
     phrase: (r: Draw) => r.pick(['"ＡＢＣ　１２"', '"ｶﾞｷﾞﾊﾟｳﾞｱ"', '"ガパヴー"', '"a b/c?d=é漢😀"', '"tab"&CHAR(9)&"x"', '"say ""hi"""', '"~"', '"plain"', '""']),
     decimals: (r: Draw) => r.pick(['', '0', '2', '-2', '10', '31', '128', '1.9']),
+    /** A list under labels, a field of it, and criteria. */
+    list: (r: Draw) => `K1:M${String(2 + r.int(rows - 1))}`,
+    field: (r: Draw) => r.pick(['"Fruit"', '"height"', '"Yield"', '1', '2', '3', '3.5', '4', '"none"']),
+    criteria: (r: Draw) => r.pick(['N1:N2', 'O1:O2', 'N1:O2', 'N1:O3', 'N1:P3', 'O1:P2']),
+    /** Observations and what they are fitted to. */
+    known: (r: Draw) => r.pick(['A1:A12', 'D1:D12', 'E1:E12', 'D1:D3', 'A1:C1']),
+    variables: (r: Draw) => r.pick(['A1:A12', 'C1:C12', 'A1:C12', 'B1:E12', 'D1:D3', 'A2:C2', '']),
     table: (r: Draw) => r.pick(['A1:C12', 'A1:E3', 'C1:D12', 'E1:E12']),
 } as const;
 type Kind = keyof typeof kinds;
@@ -81,6 +88,9 @@ const calls: readonly (readonly [string, ...Kind[]])[] = [
     ['CHAR', 'count'], ['UNICHAR', 'signed'], ...['CODE', 'UNICODE', 'CLEAN', 'ENCODEURL', 'ASC', 'DBCS'].map(name => [name, 'phrase'] as const),
     ['FIXED', 'number', 'decimals'], ['FIXED', 'number', 'decimals', 'flag'], ['DOLLAR', 'number', 'decimals'],
     ['VALUETOTEXT', 'anything', 'flag'], ['ARRAYTOTEXT', 'table', 'flag'], ['ARRAYTOTEXT', 'xs'],
+    ...['DSUM', 'DAVERAGE', 'DCOUNT', 'DCOUNTA', 'DGET', 'DMAX', 'DMIN', 'DPRODUCT', 'DSTDEV', 'DVARP'].map(name => [name, 'list', 'field', 'criteria'] as const),
+    ...['LINEST', 'LOGEST'].flatMap(name => [[name, 'known', 'variables'], [name, 'known', 'variables', 'flag', 'flag']] as const),
+    ...['TREND', 'GROWTH'].flatMap(name => [[name, 'known', 'variables'], [name, 'known', 'variables', 'variables', 'flag']] as const),
     ['FORECAST', 'number', 'x', 'y'], ['FREQUENCY', 'positive', 'bins'], ['STANDARDIZE', 'number', 'number', 'number'], ['PROB', 'ties', 'ties', 'small', 'small'],
 ];
 
@@ -104,6 +114,16 @@ function request(r: Draw): SheetRequest {
         entries.push([`C${at}`, String(row * 3)]);
         cell(`D${at}`, () => `${String(1 + r.int(4000))}/${r.pick(['1', '7', '100', '64'])}`);
         cell(`E${at}`, () => String(r.int(6)));
+    }
+    for (const [column, label] of [['K', 'Fruit'], ['L', 'Height'], ['M', 'Yield'], ['N', 'fruit'], ['O', 'Height'], ['P', 'Yield']] as const) entries.push([`${column}1`, label]);
+    for (let row = 2; row <= rows; row++) {
+        entries.push([`K${String(row)}`, r.pick(['Apple', 'Apple pie', 'Pear', 'pear', '12'])], [`L${String(row)}`, String(r.int(20))]);
+        if (r.chance(0.9)) entries.push([`M${String(row)}`, r.chance(0.05) ? '=1/0' : String(r.int(100) / 8)]);
+    }
+    for (const row of ['2', '3']) {
+        if (r.chance(0.8)) entries.push([`N${row}`, r.pick(['Apple', '="=Apple"', 'p', '*e', '<>Pear', '="="', '12', '<>'])]);
+        if (r.chance(0.8)) entries.push([`O${row}`, r.pick(['>10', '<=12', String(r.int(20)), '<>5', '>=x'])]);
+        if (r.chance(0.3)) entries.push([`P${row}`, r.pick(['>5', '<>', '="="'])]);
     }
     const read: string[] = [];
     for (let i = 0; i < 40; i++) {

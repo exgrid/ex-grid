@@ -67,6 +67,11 @@
             computes <code>MDETERM</code> and <code>MINVERSE</code> exactly and rounds once, so a matrix of whole numbers with
             no inverse is always <code>#NUM!</code>, where Excel's rounding can leave a very large number.
         </DocsExample>
+        <DocsExample Title="Database functions and regression" Builtin="typeof(CriteriaAndTrend)" Mud="typeof(CriteriaAndTrendMud)" Files="@(["Examples/Sheet/VisitRecords.cs"])">
+            Change the criteria in A2 to B3: the two of one row must both hold, and the rows are alternatives. A region is
+            found by how it begins, so <code>N</code> finds North as well. <code>LINEST</code> gives the slope and the
+            constant of the line through visits and sales, and <code>TREND</code> what it expects at 70 visits.
+        </DocsExample>
     </DocsSection>
 
     @if (FunctionCatalogue.Pending.Count > 0)

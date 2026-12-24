@@ -12,6 +12,7 @@ import * as calendar from './functions/calendar';
 import * as characters from './functions/characters';
 import * as core from './functions/core';
 import * as criteria from './functions/criteria';
+import * as database from './functions/database';
 import * as dates from './functions/dates';
 import * as financial from './functions/financial';
 import * as information from './functions/information';
@@ -19,6 +20,7 @@ import * as logic from './functions/logic';
 import * as lookup from './functions/lookup';
 import * as math from './functions/math';
 import * as matrices from './functions/matrices';
+import * as regression from './functions/regression';
 import * as statistics from './functions/statistics';
 import * as subtotal from './functions/subtotal';
 import * as text from './functions/text';
@@ -512,6 +514,23 @@ function declare(): FunctionDefinition[] {
         new FunctionDefinition('ENCODEURL', 1, 1, 'text', 'Returns a URL-encoded string.', characters.encodeUrl, { threeD: unasked }),
         new FunctionDefinition('ASC', 1, 1, 'text', 'Changes full-width letters or katakana within a character string to half-width characters.', characters.asc, { threeD: unasked }),
         new FunctionDefinition('DBCS', 1, 1, 'text', 'Changes half-width letters or katakana within a character string to full-width characters.', characters.dbcs, { threeD: unasked }),
+        // ADR-0840: the database functions and the regressions.
+        new FunctionDefinition('DAVERAGE', 3, 3, 'database, field, criteria', 'Averages the values in a column of a list or database that match conditions you specify.', database.dAverage, { threeD: unasked }),
+        new FunctionDefinition('DCOUNT', 3, 3, 'database, field, criteria', 'Counts the cells that contain numbers in a column of a list or database that match conditions you specify.', database.dCount, { threeD: unasked }),
+        new FunctionDefinition('DCOUNTA', 3, 3, 'database, field, criteria', 'Counts the nonblank cells in a column of a list or database that match conditions you specify.', database.dCountA, { threeD: unasked }),
+        new FunctionDefinition('DGET', 3, 3, 'database, field, criteria', 'Extracts a single value from a column of a list or database that matches conditions you specify.', database.dGet, { threeD: unasked }),
+        new FunctionDefinition('DMAX', 3, 3, 'database, field, criteria', 'Returns the largest number in a column of a list or database that matches conditions you specify.', database.dMax, { threeD: unasked }),
+        new FunctionDefinition('DMIN', 3, 3, 'database, field, criteria', 'Returns the smallest number in a column of a list or database that matches conditions you specify.', database.dMin, { threeD: unasked }),
+        new FunctionDefinition('DPRODUCT', 3, 3, 'database, field, criteria', 'Multiplies the values in a column of a list or database that match conditions you specify.', database.dProduct, { threeD: unasked }),
+        new FunctionDefinition('DSTDEV', 3, 3, 'database, field, criteria', 'Estimates the standard deviation from the selected database entries as a sample.', database.dStDev, { threeD: unasked }),
+        new FunctionDefinition('DSTDEVP', 3, 3, 'database, field, criteria', 'Calculates the standard deviation of the selected database entries as the entire population.', database.dStDevP, { threeD: unasked }),
+        new FunctionDefinition('DSUM', 3, 3, 'database, field, criteria', 'Adds the numbers in a column of a list or database that match conditions you specify.', database.dSum, { threeD: unasked }),
+        new FunctionDefinition('DVAR', 3, 3, 'database, field, criteria', 'Estimates the variance from the selected database entries as a sample.', database.dVar, { threeD: unasked }),
+        new FunctionDefinition('DVARP', 3, 3, 'database, field, criteria', 'Calculates the variance of the selected database entries as the entire population.', database.dVarP, { threeD: unasked }),
+        new FunctionDefinition('LINEST', 1, 4, 'known_y\'s, [known_x\'s], [const], [stats]', 'Returns the statistics of the straight line that best fits the data, by least squares.', regression.linest, { threeD: unasked }),
+        new FunctionDefinition('LOGEST', 1, 4, 'known_y\'s, [known_x\'s], [const], [stats]', 'Returns the statistics of the exponential curve that best fits the data.', regression.logest, { threeD: unasked }),
+        new FunctionDefinition('TREND', 1, 4, 'known_y\'s, [known_x\'s], [new_x\'s], [const]', 'Returns values along the straight line that best fits the data.', regression.trend, { threeD: unasked }),
+        new FunctionDefinition('GROWTH', 1, 4, 'known_y\'s, [known_x\'s], [new_x\'s], [const]', 'Returns values along the exponential curve that best fits the data.', regression.growth, { threeD: unasked }),
     ];
 }
 

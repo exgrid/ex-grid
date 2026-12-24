@@ -14,13 +14,13 @@ import { numberArgument, numberResult } from './shared';
 const mostRows = 64;
 
 /** A matrix's numbers, row by row; a blank, a text or a boolean among them is `#VALUE!`. */
-interface Matrix {
+export interface Matrix {
     readonly rows: number;
     readonly columns: number;
     readonly numbers: readonly number[];
 }
 
-function matrixArgument(call: FunctionCall, index: number): Matrix | Operand {
+export function matrixArgument(call: FunctionCall, index: number): Matrix | Operand {
     const array = arrayArgument(call, index);
     if (array instanceof Operand) return array;
     const numbers: number[] = [];
@@ -77,7 +77,7 @@ function wholeMatrix(call: FunctionCall): { readonly size: number; readonly rows
  * matrix becomes its determinant times the unit matrix, and the columns beside it the adjugate times what they
  * were. Gives the determinant, 0 where there is no inverse.
  */
-function eliminate(rows: bigint[][], size: number): bigint {
+export function eliminate(rows: bigint[][], size: number): bigint {
     let divisor = 1n;
     let sign = 1n;
     for (let k = 0; k < size; k++) {

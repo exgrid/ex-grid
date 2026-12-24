@@ -247,6 +247,9 @@ them:
 | `DOLLAR` | `number, [decimals]` |
 | `VALUETOTEXT` | `value, [format]` |
 | `ARRAYTOTEXT` | `array, [format]` |
+| `DAVERAGE`, `DCOUNT`, `DCOUNTA`, `DGET`, `DMAX`, `DMIN`, `DPRODUCT`, `DSTDEV`, `DSTDEVP`, `DSUM`, `DVAR`, `DVARP` | `database, field, criteria` |
+| `LINEST`, `LOGEST` | `known_y's, [known_x's], [const], [stats]` |
+| `TREND`, `GROWTH` | `known_y's, [known_x's], [new_x's], [const]` |
 
 A Formula whose result is an array of more than one Value **spills** (ADR-0125): its cell, the
 Anchor, shows the first Value, and the cells below and to the right show the rest, holding no
