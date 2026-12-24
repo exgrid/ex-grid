@@ -31,7 +31,7 @@ a text, and forty of them would fill the plot with names.
 - **The strip is as wide as the plots and as high as its names need**, up to three lines of text and never more than a quarter of the
   chart's height. A chart with no Event Mark has none.
 - **Each mark is a dot in the strip with its name beside it, and a line down through every panel** at its position. One that names a series has a
-  line that ends at that series' point, with a ring around the point. A value's label ([ADR-0813](0813-a-series-writes-its-values-beside-the-points-it-names-and-says-what-it-could-not.md))
+  line that ends at that series' point, with a ring around the point, or at its bar, with a frame around the bar (section 8). A value's label ([ADR-0813](0813-a-series-writes-its-values-beside-the-points-it-names-and-says-what-it-could-not.md))
   stands clear of the ring.
 - **A dot whose name is not written draws no line**: thirty lines without a word would only hide the values. Its ring is drawn all the same, since the ring says
   which point is meant.
@@ -96,6 +96,19 @@ Through a Chart Source ([ADR-0344](0344-a-chart-source-answers-thinned-points-an
 a line; one the spec writes is taken, unless it is about a series: whether the source thinned the points is known only once it answered, and a spec is not accepted one day and refused the next. On a Board the events' table is one of its chart's inputs, so a link narrows it with the points: with one desk selected, only that desk's events
 stand on the chart ([ADR-0340](0340-an-ai-composes-a-board-once-and-a-workflow-reuses-it-without-ai.md), Q5).
 
+### 8. A mark about a bar frames it
+
+*Added 2026-12-24, with the bars of [ADR-0750](0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md) and
+[ADR-0751](0751-a-change-is-a-step-of-a-walk-from-one-total-to-the-next.md). Until then a mark whose `series` is an Amount or a
+Change was refused.*
+
+- **The whole bar is framed**, two pixels clear of it, in a halo of the background that ends at the bar: a ring at its end would lie half over the bar and half over the one beside it, and in a Stack a part's end is the
+  next one's beginning. The halo hides what the frame crosses, since the bars of a group and the parts of a Stack touch.
+- **The dot, its name and its line stand over the bar itself**, which in a group is beside the position: two marks at one month, one about the plan and one about the
+  actual, are two dots. In a Stack the line runs behind the parts above the one it is about.
+- **A position with no bar, or a step of a walk with none, is a series that holds no value there** (section 4): the Notes say so. Where the bars share pixels, the column drawn is framed.
+- A bar's label (ADR-0817) stands past the frame.
+
 ## Considered and rejected
 
 - **Boxes on the line itself**, as Highcharts' flags on a series: over the data, or over the line of another series.
@@ -111,5 +124,3 @@ stand on the chart ([ADR-0340](0340-an-ai-composes-a-board-once-and-a-workflow-r
 - **A click on an event**, which would tell the Consumer which one, is with the clicks of the third stage of the list.
 - **A span with a text**, such as an outage of three days, is a band's (ADR-0814), which has a name and no text.
 - **Bars whose positions run down** ([ADR-0753](0753-a-charts-positions-run-down-its-side-and-its-bars-lie-across.md)): the strip would stand at the side. Until then an Event Mark on such a chart is refused, in a sentence that says so.
-- **An event about a bar** ([ADR-0750](0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md)): in a group or a Stack a bar's end is neither at its position's middle nor at its value, where the ring would stand.
-  Until a bar is marked at its own end, a mark whose `series` is an Amount or a Change is refused, and one about no series is taken: its line runs down behind the bars.

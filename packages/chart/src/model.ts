@@ -322,7 +322,7 @@ export interface EventMark {
     readonly name: string;
     /** The sentence or two behind the name, read under the pointer. */
     readonly text?: string;
-    /** The identity of the series whose point it is about; every panel's, and no point's, by default. */
+    /** The identity of the series whose point or bar it is about; every panel's, and no point's, by default. */
     readonly series?: string;
     /** Its tone, if any. */
     readonly tone?: ReferenceTone;

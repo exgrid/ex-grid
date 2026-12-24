@@ -30,7 +30,7 @@ export type { Bounds, DrawnMarker, DrawnPoint, DrawnWhisker } from './series-dra
 export type { DrawnEdge } from './edges';
 export type { LabelLeader, PlacedLabel } from './point-labels';
 export type { PlacedReferenceLine, ReferenceLabel, ReferenceStroke } from './reference-lines';
-export type { EventRing, EventStem, EventStrip, PlacedEventMark, ShownEvent } from './event-marks';
+export type { EventFrame, EventRing, EventStem, EventStrip, PlacedEventMark, ShownEvent } from './event-marks';
 export type { ColourKey, KeyTick, SizeEntry, SizeKey } from './point-scales';
 export { buildScene, legendMembers, positionAt, valueAt, yOf } from './scene';
 export type {

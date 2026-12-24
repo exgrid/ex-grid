@@ -1259,7 +1259,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
       "type": "object",
       "additionalProperties": false,
       "required": ["column", "values"],
-      "description": "The rows of a level, a rateOverInterval or an amountPerPeriod that are expected and not measured: its line changes its pattern there, and the chart says so. One series holds both, never two.",
+      "description": "The rows of a level, a rateOverInterval, an amountPerPeriod, an amount or a change that are expected and not measured: its line changes its pattern there, its bars are paler, and the chart says so. One series holds both, never two.",
       "properties": {
         "column": { "type": "string", "description": "The column that says which rows they are, such as scenario." },
         "values": {
@@ -1354,7 +1354,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
             "label": { "type": "string", "description": "The column that says what happened, in a few words." },
             "text": { "type": "string", "description": "A column with the sentence behind it, read under the pointer." },
             "where": { "$ref": "#/$defs/where" },
-            "series": { "type": "string", "description": "The id of the series whose points they are about; left out, they are about no figure." },
+            "series": { "type": "string", "description": "The id of the series whose points or bars they are about; left out, they are about no figure." },
             "tone": { "enum": ["negative", "positive"] }
           }
         },
@@ -1367,7 +1367,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
             "at": { "type": ["number", "string"], "description": "A date as \"2026-07-01\" or \"2026-07-01 09:30\", a category's name, or a number." },
             "name": { "type": "string", "description": "What happened, in a few words: Rate cut, Limit raised." },
             "text": { "type": "string", "description": "The sentence behind it, read under the pointer." },
-            "series": { "type": "string", "description": "The id of the series whose point it is about." },
+            "series": { "type": "string", "description": "The id of the series whose point or bar it is about." },
             "tone": { "enum": ["negative", "positive"] }
           }
         }

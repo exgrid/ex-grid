@@ -24,7 +24,8 @@ public readonly record struct DrawnBar(double X, double Base, double End, int Po
 /// <param name="From">The first position it stands for.</param>
 /// <param name="To">The last.</param>
 /// <param name="Role">What it stands for.</param>
-public readonly record struct PlacedBar(double X, double HalfWidth, double BaseY, double EndY, int Point, int Rows, double From, double To, BarRole Role);
+/// <param name="Forecast">Whether its value is a forecast (ADR-0812), or one of those it stands for is.</param>
+public readonly record struct PlacedBar(double X, double HalfWidth, double BaseY, double EndY, int Point, int Rows, double From, double To, BarRole Role, bool Forecast);
 
 /// <summary>The line across a Stack that holds values of both signs, at the height of their total (ADR-0750).</summary>
 /// <param name="Stack">The Stack's name.</param>

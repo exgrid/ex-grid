@@ -632,6 +632,12 @@ export interface DrawnWhisker {
 }
 
 // @public
+export interface EventFrame {
+    readonly box: Box;
+    readonly tone: ReferenceTone | null;
+}
+
+// @public
 export interface EventMark {
     readonly at: number;
     readonly name: string;
@@ -946,6 +952,7 @@ export type NamedPosition = readonly [position: number, label: string];
 // @public
 export interface PanelScene {
     readonly changeKey: readonly ChangeKeyEntry[];
+    readonly eventFrames: readonly EventFrame[];
     readonly eventRings: readonly EventRing[];
     readonly eventStems: readonly EventStem[];
     readonly labels: readonly PlacedLabel[];
@@ -974,6 +981,7 @@ export interface PixelSummary {
 export interface PlacedBar {
     readonly baseY: number;
     readonly endY: number;
+    readonly forecast: boolean;
     readonly from: number;
     readonly halfWidth: number;
     readonly point: number;

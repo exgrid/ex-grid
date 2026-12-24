@@ -1099,10 +1099,7 @@ class Reader {
     // holds is a remark and no refusal: a saved chart is drawn again over rows that may hold no forecast any more.
     #expected(f: JsonValue, path: string, kind: SeriesKind, kindText: string, handle: string, table: ChartData): readonly (string | undefined)[] {
         if (kind === 'observation' || kind === 'priceRange') {
-            throw refuse(path, `${path} belongs to a series a line or a step runs through, a level, a rateOverInterval or an amountPerPeriod; a ${kindText} says nothing of which rows are expected.`);
-        }
-        if (kind === 'amount' || kind === 'change') {
-            throw refuse(path, `${path} belongs to a series a line or a step runs through, a level, a rateOverInterval or an amountPerPeriod; kind "${kindText}" is drawn as bars, which are not drawn as a forecast yet.`);
+            throw refuse(path, `${path} belongs to a series with one value at a position, a level, a rateOverInterval, an amountPerPeriod, an amount or a change; kind "${kindText}" is none of these.`);
         }
         if (!isJsonObject(f)) {
             throw refuse(path, `${path} is a JSON object: the column that says which rows are a forecast, and the values it holds there.`);
@@ -1317,11 +1314,12 @@ function whereText(value: unknown): string {
     return momentText(position, clockOf(position));
 }
 
-// The Forecast Parts of a series drawn from these rows (ADR-0812): the rows after one another whose values are one thing.
+// The Forecast Parts of a series drawn from these rows (ADR-0812): those after one another along the axis whose values are one thing.
+// Bars take their rows in any order.
 function forecastParts(positions: readonly number[], rows: Iterable<number>, expected: readonly (string | undefined)[]): readonly ForecastPart[] {
     const parts: ForecastPart[] = [];
     let before: string | undefined;
-    for (const r of rows) {
+    for (const r of [...rows].toSorted((a, b) => elementAt(positions, a) - elementAt(positions, b))) {
         const meaning = expected[r];
         const x = elementAt(positions, r);
         if (meaning !== undefined) {

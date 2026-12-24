@@ -1,14 +1,72 @@
-// The parts of a series whose values the Consumer expects rather than measured (ADR-0812): which join of its line is
-// drawn as forecast, in which pattern, and what the chart says of it. ExChart forecasts nothing. The port of the C#
+// The parts of a series whose values the Consumer expects rather than measured (ADR-0812): which join of its line, or which
+// of its bars, is drawn as forecast, in which pattern, and what the chart says of it. ExChart forecasts nothing. The port of the C#
 // engine's `Forecasts`, held to it by the shared cases under tests/cases/chart/.
 import { linePatterns } from './appearance';
 import type { ChartSeries, ForecastPart, SeriesLook } from './model';
 import { elementAt } from './must';
 import type { DrawnPoint } from './series-drawing';
+import { walkOf } from './walks';
 
 /** The part a series' point at `x` lies in, or `undefined` where the value is not a forecast. */
 export function forecastAt(s: ChartSeries, x: number): ForecastPart | undefined {
+    const own = ownPart(s, x);
+    return own === undefined ? expectedWalk(s).sums.get(x) : own;
+}
+
+/** The part of the last change that is a forecast in where a Change's walk stands at `x`, or `undefined` where every change in it was measured. */
+export function standForecastAt(s: ChartSeries, x: number): ForecastPart | undefined {
+    return expectedWalk(s).stands.get(x);
+}
+
+/** What the sum of `members` at `x` is, or `null` where none of the values in it is a forecast: each meaning once, in the members' order. */
+export function sumMeaning(members: readonly ChartSeries[], x: number): string | null {
+    const meanings = new Set(members.flatMap(s => {
+        const part = forecastAt(s, x);
+        return part === undefined ? [] : [part.meaning];
+    }));
+    return meanings.size === 0 ? null : [...meanings].join(', ');
+}
+
+function ownPart(s: ChartSeries, x: number): ForecastPart | undefined {
     return s.forecasts.find(f => f.from <= x && x <= f.to);
+}
+
+interface ExpectedWalk {
+    readonly stands: ReadonlyMap<number, ForecastPart>;
+    readonly sums: ReadonlyMap<number, ForecastPart>;
+}
+
+const nothingExpected: ExpectedWalk = { stands: new Map(), sums: new Map() };
+const walks = new WeakMap<ChartSeries, ExpectedWalk>();
+
+// Where a walk stands on a change that is a forecast, by position, each with the last such change's part, and the sums among them: what the chart
+// makes of a value expected is expected too (ADR-0812). A total is handed in, and is what the Consumer says it is.
+function expectedWalk(s: ChartSeries): ExpectedWalk {
+    if (s.kind !== 'change' || s.forecasts.length === 0) {
+        return nothingExpected;
+    }
+    const known = walks.get(s);
+    if (known !== undefined) {
+        return known;
+    }
+    const stands = new Map<number, ForecastPart>();
+    const sums = new Map<number, ForecastPart>();
+    let added: ForecastPart | undefined;
+    for (const { x, part, value } of walkOf(s)) {
+        if (part !== 'sum' && value !== null) {
+            const own = ownPart(s, x);
+            added = part === 'total' || own !== undefined ? own : added;
+        }
+        if (added !== undefined) {
+            stands.set(x, added);
+            if (part === 'sum') {
+                sums.set(x, added);
+            }
+        }
+    }
+    const found = { stands, sums };
+    walks.set(s, found);
+    return found;
 }
 
 /** Why a series cannot carry its Forecast Parts, or `undefined`. */
@@ -17,10 +75,7 @@ export function forecastRefusal(s: ChartSeries, write: (x: number) => string): s
         return undefined;
     }
     if (s.kind === 'observation' || s.kind === 'priceRange') {
-        return `'${s.name}' has a Forecast Part, which belongs to a series whose points a line or a step runs through: a Level, a rate over an interval or an amount per period.`;
-    }
-    if (s.kind === 'amount' || s.kind === 'change') {
-        return `'${s.name}' has a Forecast Part, and is drawn as bars, which are not drawn as a forecast yet: a series whose points a line or a step runs through takes one.`;
+        return `'${s.name}' has a Forecast Part, which belongs to a series with one value at a position: a Level, a rate over an interval, an amount per period, an Amount or a Change.`;
     }
     if (s.interpolated || s.sampler !== undefined) {
         return `'${s.name}' has a Forecast Part, but its values are a function's or interpolated: a Segment says which of them are extrapolated.`;
@@ -117,20 +172,38 @@ export function forecastLineStyle(s: ChartSeries, all: readonly ChartSeries[], l
 // A pattern as the Notes say it.
 const patternWords = ['solid', 'dashed', 'dotted', 'dash-dotted'];
 
-/** What the Notes say of the forecasts shown: a line for the series that share a part and its pattern, naming them unless every series of the chart is one. */
-export function forecastNotes(visible: readonly ChartSeries[], styleOf: (s: ChartSeries) => number, write: (x: number) => string): string[] {
+// How a series' forecast is drawn, as the Notes say it: a Change's bars keep their fill, which says a rise from a fall.
+function drawnAs(s: ChartSeries, style: number): string {
+    const pattern = elementAt(patternWords, style);
+    return s.kind === 'amount' ? (style === 0 ? 'paler' : `paler with a ${pattern} outline`) : s.kind === 'change' ? `with a ${pattern} outline` : pattern;
+}
+
+/** The narrowest an Amount's bar is outlined, in pixels: a pattern around a narrower one is a pattern of its own. */
+export const narrowestOutlined = 4;
+
+/**
+ * What the Notes say of the forecasts shown: a line for the series that share a part and its pattern, naming them unless every series of the
+ * chart is one. `styleOf` answers the pattern a series' forecast is drawn in, or `undefined` where the series is not drawn.
+ */
+export function forecastNotes(visible: readonly ChartSeries[], styleOf: (s: ChartSeries) => number | undefined, write: (x: number) => string): string[] {
     const said = new Map<string, string[]>();
     for (const s of visible) {
-        const valued = s.points.filter(p => p.y !== null).map(p => p.x);
+        const style = styleOf(s);
+        if (style === undefined) {
+            continue;
+        }
+        // A Change's sums have their value from the walk (ADR-0751), and its points any order.
+        const valued = (s.kind === 'change' ? walkOf(s).map(step => ({ x: step.x, y: step.value })) : s.points)
+            .filter(p => p.y !== null).map(p => p.x).toSorted((a, b) => a - b);
         for (const f of s.forecasts) {
-            const inside = valued.filter(x => f.from <= x && x <= f.to);
+            const inside = valued.filter(x => forecastAt(s, x) === f);
             const [from] = inside;
             const to = inside[inside.length - 1];
             if (from === undefined || to === undefined) {
                 continue;
             }
             const reach = to === valued[valued.length - 1] ? `from ${write(from)}` : from === to ? `at ${write(from)}` : `from ${write(from)} to ${write(to)}`;
-            const line = `${f.meaning} ${reach}, drawn ${elementAt(patternWords, styleOf(s))}`;
+            const line = `${f.meaning} ${reach}, drawn ${drawnAs(s, style)}`;
             const names = said.get(line);
             if (names === undefined) {
                 said.set(line, [s.name]);

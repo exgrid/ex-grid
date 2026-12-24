@@ -396,7 +396,7 @@ public static class ChartSpec
               "type": "object",
               "additionalProperties": false,
               "required": ["column", "values"],
-              "description": "The rows of a level, a rateOverInterval or an amountPerPeriod that are expected and not measured: its line changes its pattern there, and the chart says so. One series holds both, never two.",
+              "description": "The rows of a level, a rateOverInterval, an amountPerPeriod, an amount or a change that are expected and not measured: its line changes its pattern there, its bars are paler, and the chart says so. One series holds both, never two.",
               "properties": {
                 "column": { "type": "string", "description": "The column that says which rows they are, such as scenario." },
                 "values": {
@@ -485,7 +485,7 @@ public static class ChartSpec
                     "label": { "type": "string", "description": "The column that says what happened, in a few words." },
                     "text": { "type": "string", "description": "A column with the sentence behind it, read under the pointer." },
                     "where": { "$ref": "#/$defs/where" },
-                    "series": { "type": "string", "description": "The id of the series whose points they are about; left out, they are about no figure." },
+                    "series": { "type": "string", "description": "The id of the series whose points or bars they are about; left out, they are about no figure." },
                     "tone": { "enum": ["negative", "positive"] }
                   }
                 },
@@ -498,7 +498,7 @@ public static class ChartSpec
                     "at": { "type": ["number", "string"], "description": "A date as \"2026-07-01\" or \"2026-07-01 09:30\", a category's name, or a number." },
                     "name": { "type": "string", "description": "What happened, in a few words: Rate cut, Limit raised." },
                     "text": { "type": "string", "description": "The sentence behind it, read under the pointer." },
-                    "series": { "type": "string", "description": "The id of the series whose point it is about." },
+                    "series": { "type": "string", "description": "The id of the series whose point or bar it is about." },
                     "tone": { "enum": ["negative", "positive"] }
                   }
                 }
@@ -1067,9 +1067,7 @@ public static class ChartSpec
         private string?[] Expected(JsonElement f, string path, SeriesKind kind, string kindText, string handle, IChartData table)
         {
             if (kind is SeriesKind.Observation or SeriesKind.PriceRange)
-                throw Refuse(path, $"{path} belongs to a series a line or a step runs through, a level, a rateOverInterval or an amountPerPeriod; a {kindText} says nothing of which rows are expected.");
-            if (kind is SeriesKind.Amount or SeriesKind.Change)
-                throw Refuse(path, $"{path} belongs to a series a line or a step runs through, a level, a rateOverInterval or an amountPerPeriod; kind \"{kindText}\" is drawn as bars, which are not drawn as a forecast yet.");
+                throw Refuse(path, $"{path} belongs to a series with one value at a position, a level, a rateOverInterval, an amountPerPeriod, an amount or a change; kind \"{kindText}\" is none of these.");
             if (f.ValueKind != JsonValueKind.Object)
                 throw Refuse(path, $"{path} is a JSON object: the column that says which rows are a forecast, and the values it holds there.");
             Known(f, path, ForecastKeys);
@@ -1108,12 +1106,13 @@ public static class ChartSpec
             return expected;
         }
 
-        // The Forecast Parts of a series drawn from these rows (ADR-0812): the rows after one another whose values are one thing.
+        // The Forecast Parts of a series drawn from these rows (ADR-0812): those after one another along the axis whose values are one
+        // thing. Bars take their rows in any order.
         private static List<ForecastPart> ForecastParts(double[] positions, IEnumerable<int> rows, string?[] expected)
         {
             var parts = new List<ForecastPart>();
             string? before = null;
-            foreach (var r in rows)
+            foreach (var r in rows.OrderBy(r => positions[r]))
             {
                 if (expected[r] is { } meaning)
                 {

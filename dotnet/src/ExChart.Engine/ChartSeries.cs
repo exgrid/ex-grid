@@ -78,7 +78,7 @@ public sealed record ChartSeries
     /// <summary>The ranges of an Interpolated series and each one's method (ADR-0257).</summary>
     public IReadOnlyList<Segment> Segments { get; init; } = [];
 
-    /// <summary>The parts of a Level, a rate or an amount per period whose values are expected and not measured (ADR-0812).</summary>
+    /// <summary>The parts of a Level, a rate, an amount per period, an Amount or a Change whose values are expected and not measured (ADR-0812).</summary>
     public IReadOnlyList<ForecastPart> Forecasts { get; init; } = [];
 
     /// <summary>The labels written on the chart beside its points (ADR-0813), or null for none.</summary>

@@ -1,8 +1,10 @@
+using System.Runtime.CompilerServices;
+
 namespace ExChart.Engine;
 
 /// <summary>
-/// The parts of a series whose values the Consumer expects rather than measured (ADR-0812): which join of its line is drawn
-/// as forecast, in which pattern, and what the chart says of it. ExChart forecasts nothing.
+/// The parts of a series whose values the Consumer expects rather than measured (ADR-0812): which join of its line, or which of
+/// its bars, is drawn as forecast, in which pattern, and what the chart says of it. ExChart forecasts nothing.
 /// </summary>
 internal static class Forecasts
 {
@@ -10,7 +12,57 @@ internal static class Forecasts
     private static readonly string[] PatternWords = ["solid", "dashed", "dotted", "dash-dotted"];
 
     /// <summary>The part the series' point at <paramref name="x"/> lies in, or null where the value is not a forecast.</summary>
-    public static ForecastPart? At(ChartSeries s, double x) => s.Forecasts.FirstOrDefault(f => f.From <= x && x <= f.To);
+    public static ForecastPart? At(ChartSeries s, double x) => Own(s, x) ?? WalkOf(s).Sums.GetValueOrDefault(x);
+
+    /// <summary>The part of the last change that is a forecast in where a Change's walk stands at <paramref name="x"/>, or null where every change in it was measured.</summary>
+    public static ForecastPart? StandAt(ChartSeries s, double x) => WalkOf(s).Stands.GetValueOrDefault(x);
+
+    /// <summary>What the sum of <paramref name="members"/> at <paramref name="x"/> is, or null where none of the values in it is a forecast: each meaning once, in the members' order.</summary>
+    public static string? SumMeaning(IEnumerable<ChartSeries> members, double x)
+    {
+        var meanings = members.Select(s => At(s, x)?.Meaning).OfType<string>().Distinct().ToList();
+        return meanings.Count == 0 ? null : string.Join(", ", meanings);
+    }
+
+    private static ForecastPart? Own(ChartSeries s, double x) => s.Forecasts.FirstOrDefault(f => f.From <= x && x <= f.To);
+
+    private sealed record ExpectedWalk(Dictionary<double, ForecastPart> Stands, Dictionary<double, ForecastPart> Sums);
+
+    private static readonly ExpectedWalk Measured = new([], []);
+    private static readonly ConditionalWeakTable<ChartSeries, ExpectedWalk> ExpectedWalks = [];
+
+    private static ExpectedWalk WalkOf(ChartSeries s) => s.Kind == SeriesKind.Change && s.Forecasts.Count > 0 ? ExpectedWalks.GetValue(s, Walk) : Measured;
+
+    // Where a walk stands on a change that is a forecast, by position, each with the last such change's part, and the sums among them: what
+    // the chart makes of a value expected is expected too (ADR-0812). A total is handed in, and is what the Consumer says it is.
+    private static ExpectedWalk Walk(ChartSeries s)
+    {
+        var found = new ExpectedWalk([], []);
+        ForecastPart? added = null;
+        foreach (var step in Walks.Of(s))
+        {
+            if (step.Part != WalkPart.Sum && step.Value is not null)
+            {
+                var own = Own(s, step.X);
+                added = step.Part == WalkPart.Total ? own : own ?? added;
+            }
+            if (added is null) continue;
+            found.Stands[step.X] = added;
+            if (step.Part == WalkPart.Sum) found.Sums[step.X] = added;
+        }
+        return found;
+    }
+
+    /// <summary>The narrowest an Amount's bar is outlined, in pixels: a pattern around a narrower one is a pattern of its own.</summary>
+    public const double NarrowestOutlined = 4;
+
+    // How a series' forecast is drawn, as the Notes say it: a Change's bars keep their fill, which says a rise from a fall.
+    private static string DrawnAs(ChartSeries s, int style) => s.Kind switch
+    {
+        SeriesKind.Amount => style == 0 ? "paler" : $"paler with a {PatternWords[style]} outline",
+        SeriesKind.Change => $"with a {PatternWords[style]} outline",
+        _ => PatternWords[style],
+    };
 
     /// <summary>Why a series cannot carry its Forecast Parts, or null.</summary>
     public static string? Refusal(ChartSeries s, Func<double, string> write)
@@ -18,9 +70,7 @@ internal static class Forecasts
         if (s.Forecasts.Count == 0)
             return null;
         if (s.Kind is SeriesKind.Observation or SeriesKind.PriceRange)
-            return $"'{s.Name}' has a Forecast Part, which belongs to a series whose points a line or a step runs through: a Level, a rate over an interval or an amount per period.";
-        if (s.Kind is SeriesKind.Amount or SeriesKind.Change)
-            return $"'{s.Name}' has a Forecast Part, and is drawn as bars, which are not drawn as a forecast yet: a series whose points a line or a step runs through takes one.";
+            return $"'{s.Name}' has a Forecast Part, which belongs to a series with one value at a position: a Level, a rate over an interval, an amount per period, an Amount or a Change.";
         if (s.Interpolated || s.Sampler is not null)
             return $"'{s.Name}' has a Forecast Part, but its values are a function's or interpolated: a Segment says which of them are extrapolated.";
         foreach (var f in s.Forecasts)
@@ -116,22 +166,26 @@ internal static class Forecasts
 
     /// <summary>
     /// What the Notes say of the forecasts shown: a line for the series that share a part and its pattern, naming them unless
-    /// every series of the chart is one.
+    /// every series of the chart is one. <paramref name="styleOf"/> answers the pattern a series' forecast is drawn in, or null where
+    /// the series is not drawn.
     /// </summary>
-    public static IEnumerable<string> Notes(IReadOnlyList<ChartSeries> visible, Func<ChartSeries, int> styleOf, Func<double, string> write)
+    public static IEnumerable<string> Notes(IReadOnlyList<ChartSeries> visible, Func<ChartSeries, int?> styleOf, Func<double, string> write)
     {
         var said = new List<(string Line, List<string> Names)>();
         foreach (var s in visible.Where(s => s.Forecasts.Count > 0))
         {
-            var valued = s.Points.Where(p => p.Y is not null).Select(p => p.X).ToList();
+            if (styleOf(s) is not { } style)
+                continue;
+            // A Change's sums have their value from the walk (ADR-0751), and its points any order.
+            var valued = (s.Kind == SeriesKind.Change ? Walks.Of(s).Where(step => step.Value is not null).Select(step => step.X) : s.Points.Where(p => p.Y is not null).Select(p => p.X)).Order().ToList();
             foreach (var f in s.Forecasts)
             {
-                var inside = valued.Where(x => f.From <= x && x <= f.To).ToList();
+                var inside = valued.Where(x => At(s, x) == f).ToList();
                 if (inside.Count == 0)
                     continue;
                 var (from, to) = (inside[0], inside[^1]);
                 var reach = to == valued[^1] ? $"from {write(from)}" : from == to ? $"at {write(from)}" : $"from {write(from)} to {write(to)}";
-                var line = $"{f.Meaning} {reach}, drawn {PatternWords[styleOf(s)]}";
+                var line = $"{f.Meaning} {reach}, drawn {DrawnAs(s, style)}";
                 var known = said.FindIndex(l => l.Line == line);
                 if (known < 0)
                     said.Add((line, [s.Name]));

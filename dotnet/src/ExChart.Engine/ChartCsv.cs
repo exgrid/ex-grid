@@ -65,7 +65,7 @@ public static partial class ChartCsv
             }
             foreach (var p in points)
             {
-                var (kind, method) = s.Kind == SeriesKind.Change ? (PartName(p.Part), "") : KindOf(s, p.X);
+                var (kind, method) = s.Kind == SeriesKind.Change ? (PartName(p.Part), Forecasts.At(s, p.X)?.Meaning ?? "") : KindOf(s, p.X);
                 string[] tail = [X(definition.Axis, p.X), p.Y?.ToInvariantString() ?? "", kind, method];
                 Row(sb, named ? [s.Name, p.Name ?? "", .. tail] : [s.Name, .. tail], sanitizeFormulas);
             }
@@ -163,13 +163,21 @@ public static partial class ChartCsv
             : s.Points.Where(p => p.X >= from && p.X <= to).ToList()))).ToList();
     }
 
-    // A walk's changes, and where it stands after each position (ADR-0751).
+    // A walk's changes, and where it stands after each position (ADR-0751), and the same again for each thing its forecasts are (ADR-0812).
     private static IEnumerable<(string Header, Dictionary<double, string> Values)> WalkColumns(ChartSeries s, IReadOnlyList<ChartPoint> points)
     {
         var xs = points.Select(p => p.X).ToHashSet();
         var steps = Walks.Of(s).Where(step => xs.Contains(step.X)).ToList();
-        yield return ($"{s.Name} change", steps.Where(step => step.Part == WalkPart.Change).ToDictionary(step => step.X, step => step.Value?.ToInvariantString() ?? ""));
-        yield return (s.Name, steps.ToDictionary(step => step.X, step => step.Stands?.ToInvariantString() ?? ""));
+        foreach (var meaning in s.Forecasts.Select(f => f.Meaning).Distinct().Prepend(null))
+        {
+            var changes = steps.Where(step => step.Part == WalkPart.Change && Forecasts.At(s, step.X)?.Meaning == meaning).ToList();
+            var stands = steps.Where(step => Forecasts.StandAt(s, step.X)?.Meaning == meaning).ToList();
+            if (changes.Count + stands.Count == 0 && meaning is not null)
+                continue;
+            var says = meaning is null ? "" : $" ({meaning})";
+            yield return ($"{s.Name} change{says}", changes.ToDictionary(step => step.X, step => step.Value?.ToInvariantString() ?? ""));
+            yield return (s.Name + says, stands.ToDictionary(step => step.X, step => step.Stands?.ToInvariantString() ?? ""));
+        }
     }
 
     private static string PartName(WalkPart part) => part switch { WalkPart.Total => "total", WalkPart.Sum => "sum", _ => "change" };

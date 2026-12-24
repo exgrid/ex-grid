@@ -5,7 +5,7 @@
 import { clockOf, finerClock, momentText, wholeDay } from './day-numbers';
 import type { ChartDefinition } from './definition';
 import { writeEvent } from './event-marks';
-import { forecastAt } from './forecast';
+import { forecastAt, standForecastAt } from './forecast';
 import { roundTrip } from './invariant-text';
 import type { ChartMetrics, ChartView } from './metrics';
 import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, EventMark, PriceBar, SeriesInterval } from './model';
@@ -40,7 +40,7 @@ export interface ChartCsvOptions {
 /**
  * A row per point, after a byte-order mark: Series, the axis' title, Value, Kind (quoted, interpolated,
  * extrapolated, forecast; a Price Range's columns are "price range", an Interval's bounds "interval"; a Change's are change,
- * total and sum) and Method (the Segment's, or what a forecast is). Its empty Value is only ever a missing one, but in the rows after the points: one per
+ * total and sum, a forecast's too) and Method (the Segment's, or what a forecast is). Its empty Value is only ever a missing one, but in the rows after the points: one per
  * Event Mark in the range (ADR-0815), its name as the Series, of the Kind "event", which has no value.
  */
 export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView = {}, options: ChartCsvOptions = {}): string {
@@ -81,7 +81,7 @@ export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics,
             continue;
         }
         for (const p of points) {
-            const [kind, method] = s.kind === 'change' ? [partOf(p), ''] : kindOf(s, p.x);
+            const [kind, method] = s.kind === 'change' ? partKind(s, p) : kindOf(s, p.x);
             const tail = [position(axis, p.x), text(p.y), kind, method];
             csv += row(named ? [s.name, nameOf(p), ...tail] : [s.name, ...tail]);
         }
@@ -273,14 +273,19 @@ function observed(s: ChartSeries, points: readonly ChartPoint[]): (readonly [poi
     return s.points.flatMap((p, i) => (kept.has(p) ? [[p, i] as const] : []));
 }
 
-// A walk's changes, and where it stands after each position (ADR-0751).
+// A walk's changes, and where it stands after each position (ADR-0751), and the same again for each thing its forecasts are (ADR-0812).
 function walkColumns(s: ChartSeries, points: readonly ChartPoint[]): Column[] {
     const xs = new Set(points.map(p => p.x));
     const steps = walkOf(s).filter(step => xs.has(step.x));
-    return [
-        [`${s.name} change`, new Map(steps.filter(step => step.part === 'change').map(step => [step.x, text(step.value)] as const))],
-        [s.name, new Map(steps.map(step => [step.x, text(step.stands)] as const))],
-    ];
+    return [undefined, ...distinct(s.forecasts.map(f => f.meaning))].flatMap((meaning): Column[] => {
+        const changes = steps.filter(step => step.part === 'change' && forecastAt(s, step.x)?.meaning === meaning);
+        const stands = steps.filter(step => standForecastAt(s, step.x)?.meaning === meaning);
+        const says = meaning === undefined ? '' : ` (${meaning})`;
+        return changes.length + stands.length === 0 && meaning !== undefined ? [] : [
+            [`${s.name} change${says}`, new Map(changes.map(step => [step.x, text(step.value)] as const))],
+            [`${s.name}${says}`, new Map(stands.map(step => [step.x, text(step.stands)] as const))],
+        ];
+    });
 }
 
 // The columns a series carries beyond its points: a Price Range's open, high, low, close and volume, and an
@@ -317,6 +322,12 @@ function extra(s: ChartSeries, points: readonly ChartPoint[]): Column[] {
         ]);
     }
     return [];
+}
+
+// A step of a walk is the part of it that it is (ADR-0751), and a forecast one says what it is as its method (ADR-0812).
+function partKind(s: ChartSeries, p: ChartPoint): readonly [kind: string, method: string] {
+    const part = forecastAt(s, p.x);
+    return [partOf(p), part === undefined ? '' : part.meaning];
 }
 
 function kindOf(s: ChartSeries, x: number): readonly [kind: string, method: string] {

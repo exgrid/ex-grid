@@ -28,8 +28,6 @@ internal static class EventMarks
             return $"'{mark.Name}' stands on the series '{mark.Series}', which the chart does not have.";
         if (of.Kind == SeriesKind.Observation)
             return $"'{mark.Name}' stands on '{of.Name}', an Observation, whose points share positions: label the point by its own name, or leave the series out.";
-        if (of.Kind is SeriesKind.Amount or SeriesKind.Change)
-            return $"'{mark.Name}' stands on '{of.Name}', which is drawn as bars, and no bar is marked yet: leave the series out, and a line runs down through the position.";
         return of.Thinned.Count == 0 ? null
             : $"'{mark.Name}' stands on '{of.Name}', of which its Chart Source kept only some points: the one it is about may not be among them. Leave the series out.";
     }
@@ -39,6 +37,9 @@ internal static class EventMarks
 
     /// <summary>The radius of the ring around the point a mark is about, clear of the point's own marker.</summary>
     public static double RingRadius(double lineHeight) => lineHeight / 3;
+
+    /// <summary>How far the frame around the bar a mark is about stands from the bar.</summary>
+    public const double FrameGap = 2;
 
     /// <summary>How wide an Event Mark's text is in the tooltip before it is wrapped: never past the half of the chart the tooltip opens over.</summary>
     public static double TextWidth(double lineHeight, double chartWidth) => Math.Max(lineHeight, Math.Min(lineHeight * 18, chartWidth / 2 - 2 * lineHeight));
@@ -170,25 +171,27 @@ internal static class EventMarks
     /// A line to draw down from the strip: through every panel, or to the height a series holds there. One whose dot has no name is
     /// not drawn, so the lines are as few as the names.
     /// </summary>
-    public sealed record Stem(double X, ReferenceTone? Tone, ChartSeries? Of, double Height, bool Named);
+    public sealed record Stem(double X, ReferenceTone? Tone, ChartSeries? Of, double At, double Height, bool Named);
 
     /// <summary>
     /// What a strip's dots draw: a line for the marks of a dot that are about no series, and a point for each the others are about. A
     /// mark whose series holds no value there is drawn as one about none, and is answered in <c>Afloat</c>.
     /// </summary>
-    public static (List<Stem> Stems, List<int> Afloat) Asked(IReadOnlyList<LaidMark> dots, ChartDefinition definition, Func<ChartSeries, double, double?> heightOf)
+    public static (List<Stem> Stems, List<int> Afloat) Asked(IReadOnlyList<LaidMark> dots, ChartDefinition definition,
+        Func<double, double> placeOf, Func<ChartSeries, double, double?> heightOf)
     {
         var stems = new List<Stem>();
         var afloat = new List<int>();
         foreach (var dot in dots)
         {
             var through = new List<ShownEvent>();
-            var points = new List<((string, double) Key, double X, List<EventMark> Own, ChartSeries Of, double Height)>();
+            var points = new List<((string, double) Key, double X, List<EventMark> Own, ChartSeries Of, double At, double Height)>();
             foreach (var e in dot.Events)
             {
                 var mark = definition.EventMarks[e.Event];
                 var of = definition.Series.FirstOrDefault(s => s.Id == mark.Series);
-                if (of is null || heightOf(of, mark.At) is not { } height)
+                var at = placeOf(mark.At);
+                if (of is null || heightOf(of, at) is not { } height)
                 {
                     through.Add(e);
                     if (of is not null)
@@ -199,14 +202,14 @@ internal static class EventMarks
                 var key = (of.Id, Math.Floor(e.X * 2));
                 var known = points.FindIndex(p => p.Key == key);
                 if (known < 0)
-                    points.Add((key, e.X, [mark], of, height));
+                    points.Add((key, e.X, [mark], of, at, height));
                 else
                     points[known].Own.Add(mark);
             }
             var named = dot.Text is not null;
             if (through.Count > 0)
-                stems.Add(new(through[0].X, ToneOf(through.Select(e => definition.EventMarks[e.Event])), null, 0, named));
-            stems.AddRange(points.Select(p => new Stem(p.X, ToneOf(p.Own), p.Of, p.Height, named)));
+                stems.Add(new(through[0].X, ToneOf(through.Select(e => definition.EventMarks[e.Event])), null, 0, 0, named));
+            stems.AddRange(points.Select(p => new Stem(p.X, ToneOf(p.Own), p.Of, p.At, p.Height, named)));
         }
         return (stems, afloat);
     }
@@ -216,6 +219,11 @@ internal static class EventMarks
     {
         if (s.Kind == SeriesKind.PriceRange)
             return candles.Where(c => c.From <= x && x <= c.To).Select(c => (double?)c.High).FirstOrDefault();
+        // Its bars' points may be handed in any order (ADR-0750), and one of a walk with no bar holds none (ADR-0751).
+        if (s.Kind == SeriesKind.Amount)
+            return s.Points.Where(p => p.X == x).Select(p => p.Y).FirstOrDefault()?.ToDouble();
+        if (s.Kind == SeriesKind.Change)
+            return Walks.Of(s).FirstOrDefault(step => step.X == x && step.Base is not null)?.Stands?.ToDouble();
         if (s.Sampler is { } f)
             return x < f.From || x > f.To ? null : f.ValueAt(x)?.ToDouble();
         var points = s.Points;

@@ -164,6 +164,14 @@
 .ex-chart-change-key { color: var(--_ex-chart-text); }
 .ex-chart-bars-rise { fill: var(--_ex-chart-background); stroke: var(--_ex-chart-rise); stroke-width: 1.25; }
 .ex-chart-bars-fall { fill: color-mix(in srgb, var(--_ex-chart-fall) 50%, var(--_ex-chart-background)); stroke: var(--_ex-chart-fall); stroke-width: 1.25; }
+/* Bars whose values are a forecast (ADR-0812): paler than the series' own, in an outline of their own pattern. A Change's keep
+   the fill that says a rise from a fall, and take the pattern alone. */
+.ex-chart-bars-forecast:not(.ex-chart-bars-rise, .ex-chart-bars-fall) { fill-opacity: 0.35; stroke: currentColor; stroke-width: 1; }
+:is(.ex-chart-line-1, .ex-chart-line-2, .ex-chart-line-3) .ex-chart-bars-forecast { fill-opacity: 0.12; }
+.ex-chart-series .ex-chart-bars.ex-chart-forecast-0 { stroke: none; }
+.ex-chart-series .ex-chart-bars.ex-chart-forecast-1 { stroke-dasharray: var(--_ex-chart-dash-1); }
+.ex-chart-series .ex-chart-bars.ex-chart-forecast-2 { stroke-dasharray: var(--_ex-chart-dash-2); }
+.ex-chart-series .ex-chart-bars.ex-chart-forecast-3 { stroke-dasharray: var(--_ex-chart-dash-3); }
 .ex-chart-joins { fill: none; stroke: currentColor; stroke-width: 1; }
 /* A stack's total where its bars do not end at it: the text's colour, in a halo of the background's. */
 .ex-chart-total { fill: none; stroke: var(--_ex-chart-text); stroke-width: 2; }
@@ -196,6 +204,8 @@
 .ex-chart-event-dot { fill: currentColor; }
 .ex-chart-event-stem { stroke: currentColor; stroke-width: 1; stroke-opacity: 0.4; }
 .ex-chart-event-ring { fill: none; stroke: currentColor; stroke-width: 1.5; }
+/* A frame around a bar crosses the bars beside it, so its line stands in a halo of the background's, twice the frame's gap wide: it ends at the bar, and nothing of a neighbour shows in between. */
+.ex-chart-event-halo { stroke: var(--_ex-chart-background); stroke-width: 4; }
 .ex-chart-event-name { fill: var(--_ex-chart-text); }
 
 /* A label beside a point (ADR-0813): text over lines, which its halo parts from it, wide enough to close the space between two words. */

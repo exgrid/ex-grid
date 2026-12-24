@@ -5,9 +5,9 @@
 import { stackAt, stacksOf } from './bars';
 import type { ChartDefinition } from './definition';
 import { eventPosition, eventTextWidth } from './event-marks';
-import { forecastAt } from './forecast';
+import { forecastAt, standForecastAt, sumMeaning } from './forecast';
 import { resolveMetrics, type ChartMetrics, type ChartMetricsResolved } from './metrics';
-import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, ReferenceTone, SeriesInterval, SeriesKind, SeriesLook, StepSide } from './model';
+import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, ForecastPart, ReferenceTone, SeriesInterval, SeriesKind, SeriesLook, StepSide } from './model';
 import { defined, elementAt, unreachable } from './must';
 import { firstBy } from './numbers';
 import { pointName } from './point-labels';
@@ -252,7 +252,7 @@ function totalsAt(definition: ChartDefinition, panel: PanelScene, visible: reado
         return [Object.freeze({
             name: `${stack.name} total`,
             value: at.total === null ? null : writeValue(elementAt(stack.members, 0), at.total),
-            note: join(lacks, shown),
+            note: join(join(lacks, shown), at.total === null ? null : sumMeaning(stack.members, x)),
         })];
     });
 }
@@ -266,7 +266,7 @@ function standsAt(s: ChartSeries, axis: ChartAxis, x: number): ReadingTotal[] {
     return [Object.freeze({
         name: `${s.name} so far`,
         value: step.stands === null ? null : writeValue(s, step.stands),
-        note: step.stands === null ? lacking(axis, step.missing) : null,
+        note: step.stands === null ? lacking(axis, step.missing) : meaningOf(standForecastAt(s, x)),
     })];
 }
 
@@ -353,7 +353,7 @@ function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: Chart
             return make(null, 'no amount here', null);
         }
         const bar = piece.bars.find(b => b.from <= x && x <= b.to);
-        return own.y === null ? make(null, 'missing', null) : make(writeValue(s, own.y), null, bar === undefined ? null : bar.endY);
+        return own.y === null ? make(null, 'missing', null) : make(writeValue(s, own.y), forecast(s, x), bar === undefined ? null : bar.endY);
     }
     if (s.kind === 'change') {
         const step = stepAt(s, x);
@@ -361,7 +361,7 @@ function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: Chart
             return make(null, 'no change here', null);
         }
         const bar = piece.bars.find(b => b.from === x);
-        return make(step.value === null ? null : writeValue(s, step.value), stepNote(s, axis, step), bar === undefined ? null : bar.endY);
+        return make(step.value === null ? null : writeValue(s, step.value), join(stepNote(s, axis, step), forecast(s, x)), bar === undefined ? null : bar.endY);
     }
     if (s.kind === 'level') {
         const point = points.find(q => q.x === x);
@@ -474,7 +474,10 @@ function intervalAt(points: readonly ChartPoint[], x: number, side: StepSide): r
 
 // A forecast value says what it is (ADR-0812).
 function forecast(s: ChartSeries, x: number): string | null {
-    const part = forecastAt(s, x);
+    return meaningOf(forecastAt(s, x));
+}
+
+function meaningOf(part: ForecastPart | undefined): string | null {
     return part === undefined ? null : part.meaning;
 }
 

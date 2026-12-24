@@ -1,8 +1,9 @@
+using System.Globalization;
 using ExChart.Engine;
 
 namespace ExGrid.Docs.Examples.Chart;
 
-/// <summary>A desk's year: measured to September and expected after it, in one column, beside its budget and its costs a month.</summary>
+/// <summary>A desk's year: measured to September and expected after it, as lines, as a month's bars and as the walk to its end.</summary>
 public static class Outlook
 {
     /// <summary>Each month's end: the P&amp;L to date, its budget, the month's costs, and which of the two the row is.</summary>
@@ -29,6 +30,32 @@ public static class Outlook
         },
         ChartSeries.Of("cost", "Costs", SeriesKind.AmountPerPeriod, CostPoints()) with { Panel = "Costs a year", FormatCode = "$#,##0,\"K\"", Forecasts = [Expected] },
     ]);
+
+    /// <summary>What each of two books made or lost in a month, whatever order the bars are handed in: October on is expected, so those parts are paler.</summary>
+    public static readonly ChartDefinition Books = new(ChartAxis.Categories([.. Months.Select(m => m.Date.ToString("MMM", CultureInfo.InvariantCulture))], "Month"),
+    [
+        Book("rates", "Rates", [1.4, 0.9, -0.6, 1.1, 1.2, 0.8, 1.3, 0.7, 1.0, 1.1, 1.2, 1.4]),
+        Book("credit", "Credit", [-0.2, 0.8, 1.1, 0.6, 0.5, -0.5, 0.5, 0.6, 0.4, 0.6, 0.7, 0.8]),
+    ])
+    {
+        StackLabels = new([LabelAt.All]),
+    };
+
+    /// <summary>From the budget to where the year is expected to end: how far each book is from its own to September, how far it is expected to be after it, and the sum the chart adds up, which is expected with them.</summary>
+    public static readonly ChartDefinition YearEnd = new(ChartAxis.Categories(["Budget", "Rates to Sep", "Credit to Sep", "Rates Q4", "Credit Q4", "Year end"], "Step"),
+    [
+        ChartSeries.Of("pnl", "P&L", SeriesKind.Change,
+        [
+            new(0, ChartValue.Of(18.0)) { Part = WalkPart.Total }, new(1, ChartValue.Of(-3.3)), new(2, ChartValue.Of(1.4)),
+            new(3, ChartValue.Of(1.8)), new(4, ChartValue.Of(-0.5)), new(5, null) { Part = WalkPart.Sum },
+        ]) with { FormatCode = "#,##0.0;-#,##0.0", PointLabels = new([LabelAt.All]), Forecasts = [new ForecastPart(3, "Forecast")] },
+    ]);
+
+    private static ChartSeries Book(string id, string name, double[] millions) =>
+        ChartSeries.Of(id, name, SeriesKind.Amount, [.. millions.Select((v, i) => new ChartPoint(i, ChartValue.Of(v)))]) with
+        {
+            Stack = "Desk", FormatCode = "0.0;-0.0", Forecasts = [new ForecastPart(9, "Forecast")],
+        };
 
     /// <summary>The same rows as a table a capability made: month, pnl, budget, scenario.</summary>
     public static readonly IChartData Table = global::ExChart.Engine.ChartData.Of(

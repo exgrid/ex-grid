@@ -63,16 +63,19 @@ public static class ChartSummary
         var valued = SeenAlong(s, scene);
         if (valued.Count == 0) return $"{s.Name}: no value in range.";
         var max = valued.MaxBy(p => p.Y!.Value.ToDouble());
+        string At(ChartPoint p) => $"{s.Write(p.Y!.Value)} at {axis.Write(p.X)}{Expected(Forecasts.At(s, p.X)?.Meaning)}";
         if (s.Kind == SeriesKind.Amount)
         {
             // An Amount below zero is as much of the picture as the highest (ADR-0750).
             var min = valued.MinBy(p => p.Y!.Value.ToDouble());
-            var lowest = min.Y!.Value.ToDouble() < 0 ? $", minimum {s.Write(min.Y!.Value)} at {axis.Write(min.X)}" : "";
-            return $"{s.Name}{(s.Stack is { } stack ? $" (stacked in {stack})" : "")}: maximum {s.Write(max.Y!.Value)} at {axis.Write(max.X)}{lowest}.";
+            var lowest = min.Y!.Value.ToDouble() < 0 ? $", minimum {At(min)}" : "";
+            return $"{s.Name}{(s.Stack is { } stack ? $" (stacked in {stack})" : "")}: maximum {At(max)}{lowest}.";
         }
-        var forecast = Forecasts.At(s, max.X) is { } part ? $" ({part.Meaning})" : "";
-        return $"{s.Name}: maximum {s.Write(max.Y!.Value)} at {axis.Write(max.X)}{forecast}.";
+        return $"{s.Name}: maximum {At(max)}.";
     }
+
+    // What a value that is a forecast is said to be (ADR-0812).
+    private static string Expected(string? meaning) => meaning is null ? "" : $" ({meaning})";
 
     // A Change's walk (ADR-0751): where it starts and ends in range, its largest rise and its largest fall, and what it
     // must say of itself.
@@ -80,19 +83,19 @@ public static class ChartSummary
     {
         var steps = Walks.Of(s).Where(step => step.X >= scene.XFrom && step.X <= scene.XTo).ToList();
         var changes = steps.Where(step => step.Part == WalkPart.Change && step.Value is not null).ToList();
-        string Said(string which, ChartValue value, double x) => $"{which} {s.Write(value)} at {axis.Write(x)}";
+        string Said(string which, ChartValue value, double x, ForecastPart? part) => $"{which} {s.Write(value)} at {axis.Write(x)}{Expected(part?.Meaning)}";
         var ends = new List<string>();
-        if (steps is [{ Part: not WalkPart.Change, Stands: { } start } first, ..]) ends.Add(Said("from", start, first.X));
+        if (steps is [{ Part: not WalkPart.Change, Stands: { } start } first, ..]) ends.Add(Said("from", start, first.X, Forecasts.StandAt(s, first.X)));
         if (steps.LastOrDefault(step => step.Stands is not null) is { Stands: { } end } last && last != steps[0])
-            ends.Add(Said(ends.Count == 0 ? "comes to" : "to", end, last.X));
+            ends.Add(Said(ends.Count == 0 ? "comes to" : "to", end, last.X, Forecasts.StandAt(s, last.X)));
         var words = new List<string>();
         if (ends.Count > 0) words.Add(string.Join(" ", ends));
         if (changes.Count > 0)
         {
             var rise = changes.MaxBy(step => step.Value!.Value.ToDouble())!;
             var fall = changes.MinBy(step => step.Value!.Value.ToDouble())!;
-            if (rise.Value!.Value.ToDouble() > 0) words.Add(Said("largest rise", rise.Value.Value, rise.X));
-            if (fall.Value!.Value.ToDouble() < 0) words.Add(Said("largest fall", fall.Value.Value, fall.X));
+            if (rise.Value!.Value.ToDouble() > 0) words.Add(Said("largest rise", rise.Value.Value, rise.X, Forecasts.At(s, rise.X)));
+            if (fall.Value!.Value.ToDouble() < 0) words.Add(Said("largest fall", fall.Value.Value, fall.X, Forecasts.At(s, fall.X)));
         }
         return string.Join(" ", new[] { $"{s.Name}: {(words.Count == 0 ? "no value in range" : string.Join(", ", words))}." }.Concat(Walks.Notes(s, axis, scene.XFrom, scene.XTo)));
     }
@@ -108,7 +111,7 @@ public static class ChartSummary
             var at = Bars.Along(whole with { Members = shown }).Where(a => a.X >= scene.XFrom && a.X <= scene.XTo).ToList();
             var valued = at.Where(a => a.Total is not null).ToList();
             var lacking = at.Where(a => a.Total is null).ToList();
-            string Said(string which, StackAt a) => $"{which} {shown[0].Write(a.Total!.Value)} at {axis.Write(a.X)}";
+            string Said(string which, StackAt a) => $"{which} {shown[0].Write(a.Total!.Value)} at {axis.Write(a.X)}{Expected(Forecasts.SumMeaning(shown, a.X))}";
             var parts = new List<string>();
             if (valued.Count > 0)
             {
