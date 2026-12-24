@@ -1365,12 +1365,6 @@
                   "description": "'Trades' has pictures, charts, shapes or controls, which are not carried."
                 },
                 {
-                  "kind": "notesAndComments",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "'Trades' has notes or comments, which are not carried."
-                },
-                {
                   "kind": "excelTable",
                   "sheet": "Trades",
                   "detail": null,

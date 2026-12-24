@@ -1581,10 +1581,10 @@
                   "reference": "A1:A9",
                   "type": "containsText",
                   "priority": 9,
-                  "text": "a & b",
                   "formulas": [
                     "NOT(ISERROR(SEARCH(\"a & b\",A1)))"
                   ],
+                  "text": "a & b",
                   "format": {
                     "fill": {
                       "pattern": "solid",
@@ -1603,20 +1603,20 @@
                   "reference": "A1:A9",
                   "type": "notContainsText",
                   "priority": 8,
-                  "text": "x",
                   "formulas": [
                     "ISERROR(SEARCH(\"x\",A1))"
                   ],
+                  "text": "x",
                   "format": {}
                 },
                 {
                   "reference": "A1:A9",
                   "type": "beginsWith",
                   "priority": 7,
-                  "text": "N",
                   "formulas": [
                     "LEFT(A1,LEN(\"N\"))=\"N\""
                   ],
+                  "text": "N",
                   "format": {
                     "font": {
                       "color": {
@@ -1660,10 +1660,10 @@
                   "reference": "A1:A9",
                   "type": "timePeriod",
                   "priority": 5,
-                  "timePeriod": "last7Days",
                   "formulas": [
                     "AND(TODAY()-FLOOR(A1,1)<=6,FLOOR(A1,1)<=TODAY())"
                   ],
+                  "timePeriod": "last7Days",
                   "format": {
                     "font": {
                       "color": {
@@ -2111,7 +2111,6 @@
                   "type": "cellIs",
                   "priority": 2,
                   "operator": "lessThan",
-                  "isExtension": true,
                   "formulas": [
                     "Limits!$A$1"
                   ],
@@ -2130,13 +2129,13 @@
                         "value": "FFC6EFCE"
                       }
                     }
-                  }
+                  },
+                  "isExtension": true
                 },
                 {
                   "reference": "C1:C9",
                   "type": "colorScale",
                   "priority": 1,
-                  "isExtension": true,
                   "colorScale": [
                     {
                       "type": "min",
@@ -2153,7 +2152,8 @@
                         "value": "FF63BE7B"
                       }
                     }
-                  ]
+                  ],
+                  "isExtension": true
                 }
               ],
               "notRead": []
@@ -2407,7 +2407,6 @@
                   "reference": "A1:A9 C1",
                   "type": "dataBar",
                   "priority": 1,
-                  "isExtension": true,
                   "dataBar": {
                     "min": {
                       "type": "min"
@@ -2426,7 +2425,8 @@
                       "kind": "rgb",
                       "value": "FF808080"
                     }
-                  }
+                  },
+                  "isExtension": true
                 }
               ],
               "notRead": []
@@ -2606,7 +2606,6 @@
                   "reference": "B1:B9",
                   "type": "iconSet",
                   "priority": 3,
-                  "isExtension": true,
                   "iconSet": {
                     "set": "3Stars",
                     "values": [
@@ -2623,13 +2622,13 @@
                         "value": "67"
                       }
                     ]
-                  }
+                  },
+                  "isExtension": true
                 },
                 {
                   "reference": "C1:C9",
                   "type": "iconSet",
                   "priority": 4,
-                  "isExtension": true,
                   "iconSet": {
                     "set": "3Arrows",
                     "values": [
@@ -2659,7 +2658,8 @@
                         "index": 4
                       }
                     ]
-                  }
+                  },
+                  "isExtension": true
                 }
               ],
               "notRead": []
@@ -2754,63 +2754,63 @@
                 {
                   "reference": "B2:B9 D4",
                   "type": "whole",
+                  "formulas": [
+                    "1",
+                    "$F$1"
+                  ],
                   "allowBlank": true,
                   "showsInputMessage": true,
                   "showsErrorMessage": true,
                   "errorTitle": "Nights",
                   "error": "1 to 10.\nAsk first.",
                   "promptTitle": "Nights",
-                  "prompt": "A whole\nnumber.",
-                  "formulas": [
-                    "1",
-                    "$F$1"
-                  ]
+                  "prompt": "A whole\nnumber."
                 },
                 {
                   "reference": "C2",
                   "type": "decimal",
                   "operator": "lessThanOrEqual",
-                  "showsErrorMessage": true,
-                  "errorStyle": "warning",
                   "formulas": [
                     "0.5"
-                  ]
+                  ],
+                  "showsErrorMessage": true,
+                  "errorStyle": "warning"
                 },
                 {
                   "reference": "C3",
                   "type": "date",
                   "operator": "greaterThan",
-                  "errorStyle": "information",
                   "formulas": [
                     "TODAY()"
-                  ]
+                  ],
+                  "errorStyle": "information"
                 },
                 {
                   "reference": "A2:A1048576",
                   "type": "list",
-                  "allowBlank": true,
-                  "showsInputMessage": true,
-                  "showsErrorMessage": true,
                   "formulas": [
                     "\"open,held,closed\""
-                  ]
+                  ],
+                  "allowBlank": true,
+                  "showsInputMessage": true,
+                  "showsErrorMessage": true
                 },
                 {
                   "reference": "A1",
                   "type": "list",
-                  "allowBlank": true,
-                  "hidesDropDown": true,
                   "formulas": [
                     "$F$1:$F$3"
-                  ]
+                  ],
+                  "allowBlank": true,
+                  "hidesDropDown": true
                 },
                 {
                   "reference": "E1",
                   "type": "custom",
-                  "imeMode": "hiragana",
                   "formulas": [
                     "LEN(E1)<5"
-                  ]
+                  ],
+                  "imeMode": "hiragana"
                 },
                 {
                   "reference": "E2",
@@ -2913,23 +2913,23 @@
                 {
                   "reference": "A2:A9 C2",
                   "type": "list",
+                  "formulas": [
+                    "Lists!$A$1:$A$3"
+                  ],
                   "allowBlank": true,
                   "showsInputMessage": true,
                   "showsErrorMessage": true,
-                  "isExtension": true,
-                  "formulas": [
-                    "Lists!$A$1:$A$3"
-                  ]
+                  "isExtension": true
                 },
                 {
                   "reference": "B2",
                   "type": "whole",
-                  "showsErrorMessage": true,
-                  "isExtension": true,
                   "formulas": [
                     "1",
                     "Lists!$B$1"
-                  ]
+                  ],
+                  "showsErrorMessage": true,
+                  "isExtension": true
                 }
               ],
               "notRead": []
@@ -2967,12 +2967,12 @@
                 {
                   "reference": "A1",
                   "type": "list",
-                  "allowBlank": true,
-                  "showsInputMessage": true,
-                  "showsErrorMessage": true,
                   "formulas": [
                     "\"1\"\",2\"\"\""
-                  ]
+                  ],
+                  "allowBlank": true,
+                  "showsInputMessage": true,
+                  "showsErrorMessage": true
                 }
               ],
               "notRead": [
@@ -3021,6 +3021,675 @@
                 "dataValidation"
               ]
             }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0776 §6: a worksheet's Notes are read from the comments part it names, each with its author and its text whole, and one kept open is told by the drawing",
+      "file": {
+        "zip": [
+          [
+            "[Content_Types].xml",
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"vml\" ContentType=\"application/vnd.openxmlformats-officedocument.vmlDrawing\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>"
+          ],
+          [
+            "_rels/.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<workbook xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>"
+          ],
+          [
+            "xl/worksheets/sheet1.xml",
+            "<worksheet xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><legacyDrawing r:id=\"rId1\"/></worksheet>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing\" Target=\"../drawings/vmlDrawing1.vml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"../comments1.xml\"/></Relationships>"
+          ],
+          [
+            "xl/comments1.xml",
+            "<comments xmlns=\"{Main}\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"xr\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\"><authors><author>Mai</author><author></author><author>R&amp;D</author></authors><commentList><comment ref=\"B2\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><b/><sz val=\"9\"/><color indexed=\"81\"/><rFont val=\"Tahoma\"/><family val=\"2\"/></rPr><t xml:space=\"preserve\">Mai:</t></r><r><rPr><sz val=\"9\"/><color indexed=\"81\"/><rFont val=\"Tahoma\"/><family val=\"2\"/></rPr><t xml:space=\"preserve\">\nAsk the desk _x000D_first &lt;today&gt;</t></r></text></comment><comment ref=\"C3\" authorId=\"0\" shapeId=\"0\"><text><t>Plain</t></text></comment><comment ref=\"D4\" authorId=\"1\" shapeId=\"0\"><text><r><rPr><sz val=\"9\"/><color indexed=\"81\"/><rFont val=\"Tahoma\"/><family val=\"2\"/></rPr><t xml:space=\"preserve\">Nobody signed this</t></r></text></comment><comment ref=\"E5\" authorId=\"2\" shapeId=\"0\"><text><t xml:space=\"preserve\"> 確認済み </t><rPh sb=\"0\" eb=\"2\"><t>カクニン</t></rPh></text></comment><comment ref=\"F6\" authorId=\"9\" shapeId=\"0\"><text><r><t>No such</t></r><r><t xml:space=\"preserve\"> author</t></r></text></comment><comment ref=\"G7\" authorId=\"0\" shapeId=\"0\"><text></text></comment></commentList></comments>"
+          ],
+          [
+            "xl/drawings/vmlDrawing1.vml",
+            "<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><o:shapelayout v:ext=\"edit\"><o:idmap v:ext=\"edit\" data=\"1\"/></o:shapelayout><v:shape id=\"_x0000_s1036\" type=\"#_x0000_t202\" style='position:absolute;visibility:hidden' fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\"/><v:textbox style='mso-direction-alt:auto'><div style='text-align:left'></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>1, 15, 0, 2, 3, 31, 4, 1</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>1</x:Row><x:Column>1</x:Column></x:ClientData></v:shape><v:shape id=\"_x0000_s1047\" type=\"#_x0000_t202\" style='position:absolute;visibility:visible' fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\"/><v:textbox style='mso-direction-alt:auto'><div style='text-align:left'></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>1, 15, 0, 2, 3, 31, 4, 1</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>2</x:Row><x:Column>2</x:Column><x:Visible/></x:ClientData></v:shape><v:shape id=\"_x0000_s1058\" type=\"#_x0000_t202\" style='position:absolute;visibility:hidden' fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\"/><v:textbox style='mso-direction-alt:auto'><div style='text-align:left'></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>1, 15, 0, 2, 3, 31, 4, 1</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>3</x:Row><x:Column>3</x:Column></x:ClientData></v:shape></xml>"
+          ]
+        ]
+      },
+      "holds": [
+        "comments"
+      ],
+      "expect": {
+        "comments": [
+          {
+            "notes": [
+              {
+                "at": "B2",
+                "author": "Mai",
+                "text": "Mai:\nAsk the desk \rfirst <today>"
+              },
+              {
+                "at": "C3",
+                "author": "Mai",
+                "text": "Plain",
+                "isOpen": true
+              },
+              {
+                "at": "D4",
+                "author": "",
+                "text": "Nobody signed this"
+              },
+              {
+                "at": "E5",
+                "author": "R&D",
+                "text": " 確認済み "
+              },
+              {
+                "at": "F6",
+                "author": "",
+                "text": "No such author"
+              },
+              {
+                "at": "G7",
+                "author": "Mai",
+                "text": ""
+              }
+            ],
+            "threads": [],
+            "notRead": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0776 §6: a Note's look is told where its text has more than Excel gives a new one: its author's name in bold, and a font and a size, are none",
+      "file": {
+        "zip": [
+          [
+            "[Content_Types].xml",
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"vml\" ContentType=\"application/vnd.openxmlformats-officedocument.vmlDrawing\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>"
+          ],
+          [
+            "_rels/.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<workbook xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>"
+          ],
+          [
+            "xl/worksheets/sheet1.xml",
+            "<worksheet xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><legacyDrawing r:id=\"rId1\"/></worksheet>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"/xl/comments1.xml\"/></Relationships>"
+          ],
+          [
+            "xl/comments1.xml",
+            "<comments xmlns=\"{Main}\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"xr\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\"><authors><author>Mai</author></authors><commentList><comment ref=\"A1\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><b/><sz val=\"9\"/><color indexed=\"81\"/><rFont val=\"Tahoma\"/><family val=\"2\"/></rPr><t xml:space=\"preserve\">Mai:</t></r><r><rPr><sz val=\"9\"/><color indexed=\"81\"/><rFont val=\"Tahoma\"/><family val=\"2\"/></rPr><t xml:space=\"preserve\">\nplain</t></r></text></comment><comment ref=\"A2\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><b/><sz val=\"9\"/><color indexed=\"81\"/><rFont val=\"Tahoma\"/><family val=\"2\"/></rPr><t xml:space=\"preserve\">Mai:\nall bold</t></r></text></comment><comment ref=\"A3\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><b/><sz val=\"9\"/><color indexed=\"81\"/><rFont val=\"Tahoma\"/><family val=\"2\"/></rPr><t xml:space=\"preserve\">One bold line</t></r></text></comment><comment ref=\"A4\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><color rgb=\"FFFF0000\"/></rPr><t xml:space=\"preserve\">red</t></r></text></comment><comment ref=\"A5\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><color rgb=\"FF000000\"/><color theme=\"1\"/></rPr><t xml:space=\"preserve\">black</t></r></text></comment><comment ref=\"A6\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><color theme=\"4\"/></rPr><t xml:space=\"preserve\">theme</t></r></text></comment><comment ref=\"A7\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><i/></rPr><t xml:space=\"preserve\">slanted</t></r></text></comment><comment ref=\"A8\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><i val=\"0\"/><u val=\"none\"/><b val=\"false\"/><vertAlign val=\"baseline\"/></rPr><t xml:space=\"preserve\">not slanted</t></r></text></comment><comment ref=\"A9\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><u/></rPr><t xml:space=\"preserve\">under</t></r></text></comment><comment ref=\"A10\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><strike val=\"1\"/></rPr><t xml:space=\"preserve\">struck</t></r></text></comment><comment ref=\"A11\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><vertAlign val=\"superscript\"/></rPr><t xml:space=\"preserve\">raised</t></r></text></comment><comment ref=\"A12\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><sz val=\"24\"/><rFont val=\"Meiryo\"/></rPr><t xml:space=\"preserve\">big</t></r></text></comment><comment ref=\"A13\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><b/></rPr><t xml:space=\"preserve\">Mai:</t></r><r><rPr><b/><i/></rPr><t xml:space=\"preserve\">\n </t></r></text></comment><comment ref=\"A14\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><b/></rPr><t xml:space=\"preserve\">舞：</t></r><r><rPr><sz val=\"9\"/><color indexed=\"81\"/><rFont val=\"Tahoma\"/><family val=\"2\"/></rPr><t xml:space=\"preserve\">\n見て</t></r></text></comment></commentList></comments>"
+          ]
+        ]
+      },
+      "holds": [
+        "comments"
+      ],
+      "expect": {
+        "comments": [
+          {
+            "notes": [
+              {
+                "at": "A1",
+                "author": "Mai",
+                "text": "Mai:\nplain"
+              },
+              {
+                "at": "A2",
+                "author": "Mai",
+                "text": "Mai:\nall bold",
+                "isRich": true
+              },
+              {
+                "at": "A3",
+                "author": "Mai",
+                "text": "One bold line",
+                "isRich": true
+              },
+              {
+                "at": "A4",
+                "author": "Mai",
+                "text": "red",
+                "isRich": true
+              },
+              {
+                "at": "A5",
+                "author": "Mai",
+                "text": "black"
+              },
+              {
+                "at": "A6",
+                "author": "Mai",
+                "text": "theme",
+                "isRich": true
+              },
+              {
+                "at": "A7",
+                "author": "Mai",
+                "text": "slanted",
+                "isRich": true
+              },
+              {
+                "at": "A8",
+                "author": "Mai",
+                "text": "not slanted"
+              },
+              {
+                "at": "A9",
+                "author": "Mai",
+                "text": "under",
+                "isRich": true
+              },
+              {
+                "at": "A10",
+                "author": "Mai",
+                "text": "struck",
+                "isRich": true
+              },
+              {
+                "at": "A11",
+                "author": "Mai",
+                "text": "raised",
+                "isRich": true
+              },
+              {
+                "at": "A12",
+                "author": "Mai",
+                "text": "big"
+              },
+              {
+                "at": "A13",
+                "author": "Mai",
+                "text": "Mai:\n "
+              },
+              {
+                "at": "A14",
+                "author": "Mai",
+                "text": "舞：\n見て"
+              }
+            ],
+            "threads": [],
+            "notRead": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0776 §6: a worksheet's threads are read from their own part, each reply under the comment it answers wherever the file writes it, by the persons of the workbook; what Excel leaves beside a thread for versions that know none is no Note",
+      "file": {
+        "zip": [
+          [
+            "[Content_Types].xml",
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"vml\" ContentType=\"application/vnd.openxmlformats-officedocument.vmlDrawing\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>"
+          ],
+          [
+            "_rels/.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<workbook xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"Sheet2\" sheetId=\"2\" r:id=\"rId2\"/></sheets></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.microsoft.com/office/2017/10/relationships/person\" Target=\"persons/person.xml\"/></Relationships>"
+          ],
+          [
+            "xl/worksheets/sheet1.xml",
+            "<worksheet xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><legacyDrawing r:id=\"rId1\"/></worksheet>"
+          ],
+          [
+            "xl/worksheets/sheet2.xml",
+            "<worksheet xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData></worksheet>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing\" Target=\"../drawings/vmlDrawing1.vml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"../comments1.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.microsoft.com/office/2017/10/relationships/threadedComment\" Target=\"../threadedComments/threadedComment1.xml\"/></Relationships>"
+          ],
+          [
+            "xl/comments1.xml",
+            "<comments xmlns=\"{Main}\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"xr\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\"><authors><author>tc={5A7F1C3E-0B2D-4E6F-8A91-000000000001}</author><author>tc={5A7F1C3E-0B2D-4E6F-8A91-000000000003}</author><author>Mai</author><author>tc={5A7F1C3E-0B2D-4E6F-8A91-000000000007}</author></authors><commentList><comment ref=\"C3\" authorId=\"0\" shapeId=\"0\" xr:uid=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text><t>[Threaded comment]\n\nYour version of Excel allows you to read this threaded comment; however, any edits to it will get removed if the file is opened in a newer version of Excel. Learn more: https://go.microsoft.com/fwlink/?linkid=870924\n\nComment:\n    Is this rate right?\nReply:\n    Yes.</t></text></comment><comment ref=\"D4\" authorId=\"1\" shapeId=\"0\" xr:uid=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000003}\"><text><t>[Threaded comment]</t></text></comment><comment ref=\"B2\" authorId=\"2\" shapeId=\"0\"><text><t>A Note</t></text></comment><comment ref=\"H8\" authorId=\"3\" shapeId=\"0\"><text><t>[Threaded comment]\n\nComment:\n    Gone</t></text></comment></commentList></comments>"
+          ],
+          [
+            "xl/threadedComments/threadedComment1.xml",
+            "<ThreadedComments xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments\" xmlns:x=\"{Main}\"><threadedComment ref=\"C3\" dT=\"2026-12-24T10:31:05.10\" personId=\"{0C2D4E6F-1111-4222-8333-000000000002}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000002}\" parentId=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text>Yes.</text></threadedComment><threadedComment ref=\"C3\" dT=\"2026-12-24T10:30:00.00\" personId=\"{0C2D4E6F-1111-4222-8333-000000000001}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text>Is this rate right?</text></threadedComment><threadedComment ref=\"D4\" dT=\"2026-12-20T00:00:00\" personId=\"{0c2d4e6f-1111-4222-8333-000000000001}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000003}\" done=\"1\"><text>@Ken Sato see\n&lt;this&gt;</text><mentions><mention mentionpersonId=\"{0C2D4E6F-1111-4222-8333-000000000002}\" mentionId=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000009}\" startIndex=\"0\" length=\"9\"/></mentions></threadedComment><threadedComment ref=\"E5\" personId=\"{0C2D4E6F-1111-4222-8333-000000000008}\"><text/></threadedComment></ThreadedComments>"
+          ],
+          [
+            "xl/persons/person.xml",
+            "<personList xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments\" xmlns:x=\"{Main}\"><person displayName=\"Mai Ito\" id=\"{0C2D4E6F-1111-4222-8333-000000000001}\" userId=\"S::mai@example.com::1f0c\" providerId=\"AD\"/><person displayName=\"Ken Sato\" id=\"{0C2D4E6F-1111-4222-8333-000000000002}\" userId=\"Ken Sato\" providerId=\"None\"/><person id=\"{0C2D4E6F-1111-4222-8333-000000000003}\"/></personList>"
+          ],
+          [
+            "xl/drawings/vmlDrawing1.vml",
+            "<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><o:shapelayout v:ext=\"edit\"><o:idmap v:ext=\"edit\" data=\"1\"/></o:shapelayout><v:shape id=\"_x0000_s1047\" type=\"#_x0000_t202\" style='position:absolute;visibility:hidden' fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\"/><v:textbox style='mso-direction-alt:auto'><div style='text-align:left'></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>1, 15, 0, 2, 3, 31, 4, 1</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>2</x:Row><x:Column>2</x:Column></x:ClientData></v:shape></xml>"
+          ]
+        ]
+      },
+      "holds": [
+        "comments"
+      ],
+      "expect": {
+        "comments": [
+          {
+            "notes": [
+              {
+                "at": "B2",
+                "author": "Mai",
+                "text": "A Note"
+              },
+              {
+                "at": "H8",
+                "author": "tc={5A7F1C3E-0B2D-4E6F-8A91-000000000007}",
+                "text": "[Threaded comment]\n\nComment:\n    Gone"
+              }
+            ],
+            "threads": [
+              {
+                "at": "C3",
+                "comments": [
+                  {
+                    "author": {
+                      "name": "Mai Ito",
+                      "userId": "S::mai@example.com::1f0c",
+                      "providerId": "AD"
+                    },
+                    "posted": "2026-12-24T10:30:00.00",
+                    "text": "Is this rate right?",
+                    "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000001}"
+                  },
+                  {
+                    "author": {
+                      "name": "Ken Sato",
+                      "userId": "Ken Sato",
+                      "providerId": "None"
+                    },
+                    "posted": "2026-12-24T10:31:05.10",
+                    "text": "Yes.",
+                    "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000002}"
+                  }
+                ]
+              },
+              {
+                "at": "D4",
+                "comments": [
+                  {
+                    "author": {
+                      "name": "Mai Ito",
+                      "userId": "S::mai@example.com::1f0c",
+                      "providerId": "AD"
+                    },
+                    "posted": "2026-12-20T00:00:00",
+                    "text": "@Ken Sato see\n<this>",
+                    "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000003}",
+                    "hasMentions": true
+                  }
+                ],
+                "isResolved": true
+              },
+              {
+                "at": "E5",
+                "comments": [
+                  {
+                    "text": ""
+                  }
+                ]
+              }
+            ],
+            "notRead": []
+          },
+          {
+            "notes": [],
+            "threads": [],
+            "notRead": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0776 §6: a comment on no cell, or one that answers a comment that is not there, is named once and left out, and the rest are read",
+      "file": {
+        "zip": [
+          [
+            "[Content_Types].xml",
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"vml\" ContentType=\"application/vnd.openxmlformats-officedocument.vmlDrawing\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>"
+          ],
+          [
+            "_rels/.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<workbook xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.microsoft.com/office/2017/10/relationships/person\" Target=\"persons/person.xml\"/></Relationships>"
+          ],
+          [
+            "xl/worksheets/sheet1.xml",
+            "<worksheet xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><legacyDrawing r:id=\"rId1\"/></worksheet>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing\" Target=\"../drawings/vmlDrawing1.vml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"../comments1.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.microsoft.com/office/2017/10/relationships/threadedComment\" Target=\"../threadedComments/threadedComment1.xml\"/></Relationships>"
+          ],
+          [
+            "xl/comments1.xml",
+            "<comments xmlns=\"{Main}\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"xr\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\"><authors><author>Mai</author></authors><commentList><comment ref=\"0\" authorId=\"0\" shapeId=\"0\"><text><t>x</t></text></comment><comment ref=\"A1\" authorId=\"0\" shapeId=\"0\"><text><t>Read</t></text></comment><comment authorId=\"0\"><text><t>y</t></text></comment></commentList></comments>"
+          ],
+          [
+            "xl/threadedComments/threadedComment1.xml",
+            "<ThreadedComments xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments\"><threadedComment ref=\"ZZZ1\" dT=\"2026-12-24T10:30:00\" personId=\"{0C2D4E6F-1111-4222-8333-000000000001}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text>On no cell</text></threadedComment><threadedComment ref=\"B2\" dT=\"2026-12-24T10:30:00\" personId=\"{0C2D4E6F-1111-4222-8333-000000000001}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000002}\" parentId=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000005}\"><text>Answers nothing</text></threadedComment><threadedComment ref=\"B2\" dT=\"2026-12-24T10:30:00\" personId=\"{0C2D4E6F-1111-4222-8333-000000000001}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000003}\"><text>Read</text></threadedComment></ThreadedComments>"
+          ],
+          [
+            "xl/persons/person.xml",
+            "<personList xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments\" xmlns:x=\"{Main}\"><person displayName=\"Mai Ito\" id=\"{0C2D4E6F-1111-4222-8333-000000000001}\" userId=\"S::mai@example.com::1f0c\" providerId=\"AD\"/><person displayName=\"Ken Sato\" id=\"{0C2D4E6F-1111-4222-8333-000000000002}\" userId=\"Ken Sato\" providerId=\"None\"/><person id=\"{0C2D4E6F-1111-4222-8333-000000000003}\"/></personList>"
+          ],
+          [
+            "xl/drawings/vmlDrawing1.vml",
+            "<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><o:shapelayout v:ext=\"edit\"><o:idmap v:ext=\"edit\" data=\"1\"/></o:shapelayout></xml>"
+          ]
+        ]
+      },
+      "holds": [
+        "comments"
+      ],
+      "expect": {
+        "comments": [
+          {
+            "notes": [
+              {
+                "at": "A1",
+                "author": "Mai",
+                "text": "Read"
+              }
+            ],
+            "threads": [
+              {
+                "at": "B2",
+                "comments": [
+                  {
+                    "author": {
+                      "name": "Mai Ito",
+                      "userId": "S::mai@example.com::1f0c",
+                      "providerId": "AD"
+                    },
+                    "posted": "2026-12-24T10:30:00",
+                    "text": "Read",
+                    "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000003}"
+                  }
+                ]
+              }
+            ],
+            "notRead": [
+              "comment"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0776 §6: a part that is not well-formed, or that the package does not hold, is named and refuses nothing: the threads unread, what Excel leaves beside them is a Note",
+      "file": {
+        "zip": [
+          [
+            "[Content_Types].xml",
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"vml\" ContentType=\"application/vnd.openxmlformats-officedocument.vmlDrawing\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>"
+          ],
+          [
+            "_rels/.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<workbook xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>"
+          ],
+          [
+            "xl/worksheets/sheet1.xml",
+            "<worksheet xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><legacyDrawing r:id=\"rId1\"/></worksheet>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing\" Target=\"../drawings/vmlDrawing1.vml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"../comments1.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.microsoft.com/office/2017/10/relationships/threadedComment\" Target=\"../threadedComments/threadedComment1.xml\"/></Relationships>"
+          ],
+          [
+            "xl/comments1.xml",
+            "<comments xmlns=\"{Main}\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"xr\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\"><authors><author>tc={5A7F1C3E-0B2D-4E6F-8A91-000000000001}</author><author>tc={5A7F1C3E-0B2D-4E6F-8A91-000000000003}</author><author>Mai</author><author>tc={5A7F1C3E-0B2D-4E6F-8A91-000000000007}</author></authors><commentList><comment ref=\"C3\" authorId=\"0\" shapeId=\"0\" xr:uid=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text><t>[Threaded comment]\n\nYour version of Excel allows you to read this threaded comment; however, any edits to it will get removed if the file is opened in a newer version of Excel. Learn more: https://go.microsoft.com/fwlink/?linkid=870924\n\nComment:\n    Is this rate right?\nReply:\n    Yes.</t></text></comment><comment ref=\"D4\" authorId=\"1\" shapeId=\"0\" xr:uid=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000003}\"><text><t>[Threaded comment]</t></text></comment><comment ref=\"B2\" authorId=\"2\" shapeId=\"0\"><text><t>A Note</t></text></comment><comment ref=\"H8\" authorId=\"3\" shapeId=\"0\"><text><t>[Threaded comment]\n\nComment:\n    Gone</t></text></comment></commentList></comments>"
+          ],
+          [
+            "xl/threadedComments/threadedComment1.xml",
+            "<ThreadedComments xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments\" xmlns:x=\"{Main}\"><threadedComment ref=\"C3\" dT=\"2026-12-24T10:31:05.10\" personId=\"{0C2D4E6F-1111-4222-8333-000000000002}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000002}\" parentId=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text>Yes.</text></threadedComment><threadedComment ref=\"C3\" dT=\"2026-12-24T10:30:00.00\" personId=\"{0C2D4E6F-1111-4222-8333-000000000001}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text>Is this rate right?</text></threadedComment><threadedComment ref=\"D4\" dT=\"2026-12-20T00:00:00\" personId=\"{0c2d4e6f-1111-4222-8333-000000000001}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000003}\" done=\"1\"><text>@Ken Sato see\n&lt;this&gt;</text><mentions><mention mentionpersonId=\"{0C2D4E6F-1111-4222-8333-000000000002}\" mentionId=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000009}\" startIndex=\"0\" length=\"9\"/></mentions></threadedComment><threadedComment ref=\"E5\" personId=\"{0C2D4E6F-1111-4222-8333-000000000008}\"><text/></threa"
+          ],
+          [
+            "xl/drawings/vmlDrawing1.vml",
+            "<xml><div>one<br>two</div></xml>"
+          ]
+        ]
+      },
+      "holds": [
+        "comments"
+      ],
+      "expect": {
+        "comments": [
+          {
+            "notes": [
+              {
+                "at": "C3",
+                "author": "tc={5A7F1C3E-0B2D-4E6F-8A91-000000000001}",
+                "text": "[Threaded comment]\n\nYour version of Excel allows you to read this threaded comment; however, any edits to it will get removed if the file is opened in a newer version of Excel. Learn more: https://go.microsoft.com/fwlink/?linkid=870924\n\nComment:\n    Is this rate right?\nReply:\n    Yes."
+              },
+              {
+                "at": "D4",
+                "author": "tc={5A7F1C3E-0B2D-4E6F-8A91-000000000003}",
+                "text": "[Threaded comment]"
+              },
+              {
+                "at": "B2",
+                "author": "Mai",
+                "text": "A Note"
+              },
+              {
+                "at": "H8",
+                "author": "tc={5A7F1C3E-0B2D-4E6F-8A91-000000000007}",
+                "text": "[Threaded comment]\n\nComment:\n    Gone"
+              }
+            ],
+            "threads": [],
+            "notRead": [
+              "threadedComments",
+              "drawing"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0776 §6: threads whose persons cannot be read have no author, and a comments part that declares a document type is not read",
+      "file": {
+        "zip": [
+          [
+            "[Content_Types].xml",
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"vml\" ContentType=\"application/vnd.openxmlformats-officedocument.vmlDrawing\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>"
+          ],
+          [
+            "_rels/.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<workbook xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.microsoft.com/office/2017/10/relationships/person\" Target=\"persons/person.xml\"/></Relationships>"
+          ],
+          [
+            "xl/worksheets/sheet1.xml",
+            "<worksheet xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><legacyDrawing r:id=\"rId1\"/></worksheet>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing\" Target=\"../drawings/vmlDrawing1.vml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"../comments1.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.microsoft.com/office/2017/10/relationships/threadedComment\" Target=\"../threadedComments/threadedComment1.xml\"/></Relationships>"
+          ],
+          [
+            "xl/comments1.xml",
+            "<!DOCTYPE comments [<!ENTITY a \"b\">]><comments xmlns=\"{Main}\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"xr\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\"><authors><author>tc={5A7F1C3E-0B2D-4E6F-8A91-000000000001}</author><author>tc={5A7F1C3E-0B2D-4E6F-8A91-000000000003}</author><author>Mai</author><author>tc={5A7F1C3E-0B2D-4E6F-8A91-000000000007}</author></authors><commentList><comment ref=\"C3\" authorId=\"0\" shapeId=\"0\" xr:uid=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text><t>[Threaded comment]\n\nYour version of Excel allows you to read this threaded comment; however, any edits to it will get removed if the file is opened in a newer version of Excel. Learn more: https://go.microsoft.com/fwlink/?linkid=870924\n\nComment:\n    Is this rate right?\nReply:\n    Yes.</t></text></comment><comment ref=\"D4\" authorId=\"1\" shapeId=\"0\" xr:uid=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000003}\"><text><t>[Threaded comment]</t></text></comment><comment ref=\"B2\" authorId=\"2\" shapeId=\"0\"><text><t>A Note</t></text></comment><comment ref=\"H8\" authorId=\"3\" shapeId=\"0\"><text><t>[Threaded comment]\n\nComment:\n    Gone</t></text></comment></commentList></comments>"
+          ],
+          [
+            "xl/threadedComments/threadedComment1.xml",
+            "<ThreadedComments xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments\" xmlns:x=\"{Main}\"><threadedComment ref=\"C3\" dT=\"2026-12-24T10:31:05.10\" personId=\"{0C2D4E6F-1111-4222-8333-000000000002}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000002}\" parentId=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text>Yes.</text></threadedComment><threadedComment ref=\"C3\" dT=\"2026-12-24T10:30:00.00\" personId=\"{0C2D4E6F-1111-4222-8333-000000000001}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text>Is this rate right?</text></threadedComment><threadedComment ref=\"D4\" dT=\"2026-12-20T00:00:00\" personId=\"{0c2d4e6f-1111-4222-8333-000000000001}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000003}\" done=\"1\"><text>@Ken Sato see\n&lt;this&gt;</text><mentions><mention mentionpersonId=\"{0C2D4E6F-1111-4222-8333-000000000002}\" mentionId=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000009}\" startIndex=\"0\" length=\"9\"/></mentions></threadedComment><threadedComment ref=\"E5\" personId=\"{0C2D4E6F-1111-4222-8333-000000000008}\"><text/></threadedComment></ThreadedComments>"
+          ],
+          [
+            "xl/persons/person.xml",
+            "<personList>"
+          ],
+          [
+            "xl/drawings/vmlDrawing1.vml",
+            "<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><o:shapelayout v:ext=\"edit\"><o:idmap v:ext=\"edit\" data=\"1\"/></o:shapelayout></xml>"
+          ]
+        ]
+      },
+      "holds": [
+        "comments"
+      ],
+      "expect": {
+        "comments": [
+          {
+            "notes": [],
+            "threads": [
+              {
+                "at": "C3",
+                "comments": [
+                  {
+                    "posted": "2026-12-24T10:30:00.00",
+                    "text": "Is this rate right?",
+                    "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000001}"
+                  },
+                  {
+                    "posted": "2026-12-24T10:31:05.10",
+                    "text": "Yes.",
+                    "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000002}"
+                  }
+                ]
+              },
+              {
+                "at": "D4",
+                "comments": [
+                  {
+                    "posted": "2026-12-20T00:00:00",
+                    "text": "@Ken Sato see\n<this>",
+                    "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000003}",
+                    "hasMentions": true
+                  }
+                ],
+                "isResolved": true
+              },
+              {
+                "at": "E5",
+                "comments": [
+                  {
+                    "text": ""
+                  }
+                ]
+              }
+            ],
+            "notRead": [
+              "persons",
+              "comments"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0776 §6: a worksheet whose relationships are not well-formed is read, and what it says about its cells is not",
+      "file": {
+        "zip": [
+          [
+            "[Content_Types].xml",
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"vml\" ContentType=\"application/vnd.openxmlformats-officedocument.vmlDrawing\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>"
+          ],
+          [
+            "_rels/.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<workbook xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>"
+          ],
+          [
+            "xl/worksheets/sheet1.xml",
+            "<worksheet xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><legacyDrawing r:id=\"rId1\"/></worksheet>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            "<Relationships><Relationship"
+          ]
+        ]
+      },
+      "holds": [
+        "sheets",
+        "comments"
+      ],
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "legacyDrawing",
+                "attributes": {
+                  "id": "rId1"
+                }
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false
+          }
+        ],
+        "comments": [
+          {
+            "notes": [],
+            "threads": [],
+            "notRead": [
+              "relationships"
+            ]
           }
         ]
       }

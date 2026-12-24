@@ -15,7 +15,7 @@ namespace ExGrid.Data.Xlsx.Tests.Cases;
 /// </summary>
 public partial class XlsxCaseTests
 {
-    internal static readonly string[] AllAspects = ["workbook", "sharedStrings", "styles", "theme", "sheets", "batches"];
+    internal static readonly string[] AllAspects = ["workbook", "sharedStrings", "styles", "theme", "sheets", "batches", "comments"];
 
     /// <summary>Takes one step of a write case; true when the step completed the workbook.</summary>
     internal static async Task<bool> Step(XlsxWriter writer, JsonObject step)
@@ -56,6 +56,12 @@ public partial class XlsxCaseTests
                 return false;
             case "dataValidation":
                 Last(writer).AddDataValidation(DataValidationInput(argument!.AsObject()));
+                return false;
+            case "note":
+                Last(writer).AddNote(NoteInput(argument!.AsObject()));
+                return false;
+            case "commentThread":
+                Last(writer).AddCommentThread(ThreadInput(argument!.AsObject()));
                 return false;
             case "flush":
                 await Last(writer).FlushAsync(Token);
@@ -374,6 +380,99 @@ public partial class XlsxCaseTests
             shown["border"] = parts;
         }
         return shown;
+    }
+
+    /// <summary>What a worksheet says about its cells as read, as a case expects it: the model's shape, each cell by its place, what one
+    /// leaves at its default left out.</summary>
+    private static JsonObject CommentsAnswer(XlsxCommentsRead read) => new()
+    {
+        ["notes"] = new JsonArray([.. read.Notes.Select(NoteAnswer)]),
+        ["threads"] = new JsonArray([.. read.Threads.Select(ThreadAnswer)]),
+        ["notRead"] = new JsonArray([.. read.NotRead.Select(name => (JsonNode)name)]),
+    };
+
+    private static JsonNode NoteAnswer(XlsxNote note)
+    {
+        var shown = new JsonObject { ["at"] = XlsxCellReference.Format(note.Row, note.Column), ["author"] = note.Author, ["text"] = note.Text };
+        if (note.IsOpen)
+            shown["isOpen"] = true;
+        if (note.IsRich)
+            shown["isRich"] = true;
+        return shown;
+    }
+
+    private static JsonNode ThreadAnswer(XlsxCommentThread thread)
+    {
+        var shown = new JsonObject
+        {
+            ["at"] = XlsxCellReference.Format(thread.Row, thread.Column),
+            ["comments"] = new JsonArray([.. thread.Comments.Select(CommentAnswer)]),
+        };
+        if (thread.IsResolved)
+            shown["isResolved"] = true;
+        return shown;
+    }
+
+    private static JsonNode CommentAnswer(XlsxComment comment)
+    {
+        var shown = new JsonObject();
+        if (comment.Author is { } author)
+        {
+            var person = new JsonObject { ["name"] = author.Name };
+            if (author.UserId is { } userId)
+                person["userId"] = userId;
+            if (author.ProviderId is { } providerId)
+                person["providerId"] = providerId;
+            shown["author"] = person;
+        }
+        if (comment.Posted is { } posted)
+            shown["posted"] = posted;
+        shown["text"] = comment.Text;
+        if (comment.Id is { } id)
+            shown["id"] = id;
+        if (comment.HasMentions)
+            shown["hasMentions"] = true;
+        return shown;
+    }
+
+    /// <summary>A Note as a case writes it, the shape <see cref="NoteAnswer"/> writes.</summary>
+    internal static XlsxNote NoteInput(JsonObject note)
+    {
+        Known(note, "at", "author", "text", "isOpen");
+        var (row, column) = CommentPlace(note);
+        return new XlsxNote(row, column, Text(Must(note, "author")), Text(Must(note, "text"))) { IsOpen = (bool?)note["isOpen"] ?? false };
+    }
+
+    /// <summary>A thread as a case writes it, the shape <see cref="ThreadAnswer"/> writes.</summary>
+    internal static XlsxCommentThread ThreadInput(JsonObject thread)
+    {
+        Known(thread, "at", "comments", "isResolved");
+        var (row, column) = CommentPlace(thread);
+        return new XlsxCommentThread(row, column, [.. Must(thread, "comments").AsArray().Select(c => CommentInput(c!.AsObject()))])
+        {
+            IsResolved = (bool?)thread["isResolved"] ?? false,
+        };
+    }
+
+    private static XlsxComment CommentInput(JsonObject comment)
+    {
+        Known(comment, "author", "posted", "text", "id");
+        XlsxPerson? author = null;
+        if (comment["author"] is JsonObject person)
+        {
+            Known(person, "name", "userId", "providerId");
+            author = new XlsxPerson(Text(Must(person, "name")), OptionalText(person["userId"]), OptionalText(person["providerId"]));
+        }
+        return new XlsxComment(author, (string?)comment["posted"], Text(Must(comment, "text"))) { Id = (string?)comment["id"] };
+    }
+
+    /// <summary>The cell a Note or a thread is on: its <c>at</c>, or a <c>[row, column]</c> no sheet has.</summary>
+    private static (int Row, int Column) CommentPlace(JsonObject on)
+    {
+        if (Must(on, "at") is JsonArray place)
+            return ((int)place[0]!, (int)place[1]!);
+        Assert.True(XlsxCellReference.TryParse((string)on["at"]!, out var row, out var column), $"'{on["at"]}' is no cell.");
+        return (row, column);
     }
 
     /// <summary>A worksheet's data validations as read, as a case expects them: the model's shape, what one leaves at its default left out.</summary>
@@ -765,6 +864,8 @@ public partial class XlsxCaseTests
                 if (holds.Contains("batches"))
                     answer["batches"] = everyBatch;
             }
+            if (holds.Contains("comments"))
+                answer["comments"] = new JsonArray([.. Enumerable.Range(0, reader.Sheets.Count).Select(i => reader.Sheets[i].Part is null ? null : CommentsAnswer(reader.ReadComments(i)))]);
             if (saying is not null)
                 throw new InvalidOperationException($"The case expects a refusal saying \"{saying}\", and the file was read.");
             return answer;

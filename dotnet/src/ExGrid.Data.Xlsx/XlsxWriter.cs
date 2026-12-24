@@ -62,6 +62,8 @@ public sealed class XlsxWriter : IAsyncDisposable
     private readonly Dictionary<string, int> sharedIndex = new(StringComparer.Ordinal);
     private readonly List<string> shared = [];
     private readonly List<(int Sheet, XlsxTable Table)> tables = [];
+    private readonly List<SheetComments> comments = [];
+    private readonly HashSet<string> commentIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly SortedDictionary<int, XlsxAutoFilter> autoFilters = [];
     private readonly List<XlsxDifferentialFormat> differential = [];
     private readonly Dictionary<string, int> differentialAt = new(StringComparer.Ordinal);
@@ -236,7 +238,8 @@ public sealed class XlsxWriter : IAsyncDisposable
             var id = i + 1;
             Part($"xl/tables/table{id}.xml", w => WriteTable(w, table, id));
         }
-        foreach (var sheet in tables.Select(t => t.Sheet).Distinct())
+        WriteComments();
+        foreach (var sheet in tables.Select(t => t.Sheet).Concat(comments.Select(c => c.Sheet)).Distinct())
             Part($"xl/worksheets/_rels/sheet{sheet + 1}.xml.rels", w => WriteSheetRelationships(w, sheet));
         Part("xl/workbook.xml", WriteWorkbook);
         Part("xl/_rels/workbook.xml.rels", w => WriteWorkbookRelationships(w, dynamic));
@@ -304,6 +307,24 @@ public sealed class XlsxWriter : IAsyncDisposable
             throw new ArgumentException($"The table '{table.Name}' ({table.Reference}) overlaps the table '{other.Name}' ({other.Reference}).", nameof(table));
         tables.Add((sheet, table));
         return "rId" + (own.Count + 1).ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Keeps the ids of a thread's comments, or refuses one that another comment of the workbook has, keeping none.</summary>
+    internal void TakeCommentIds(IReadOnlyList<string> ids, string at)
+    {
+        for (var i = 0; i < ids.Count; i++)
+        {
+            if (commentIds.Contains(ids[i]) || ids.Take(i).Contains(ids[i], StringComparer.OrdinalIgnoreCase))
+                throw new ArgumentException($"A comment on {at} has the id {ids[i]}, which another comment of the workbook has.", nameof(ids));
+        }
+        commentIds.UnionWith(ids);
+    }
+
+    /// <summary>Records what a sheet says about its cells, once it ends: the id of the relationship its <c>legacyDrawing</c> names.</summary>
+    internal string AddComments(SheetComments said)
+    {
+        comments.Add(said);
+        return "rId" + (tables.Count(t => t.Sheet == said.Sheet) + 1).ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>Records the AutoFilter of the sheet <paramref name="sheet"/>, whose <c>_xlnm._FilterDatabase</c> the workbook part names.</summary>
@@ -377,10 +398,40 @@ public sealed class XlsxWriter : IAsyncDisposable
 
     // ---- the parts -----------------------------------------------------------------------------
 
-    private void Part(string name, Action<XmlWriter> write)
+    /// <summary>The parts of the sheets' Notes and threads, numbered in the order of the sheets that have any.</summary>
+    private void WriteComments()
+    {
+        if (comments.Count == 0)
+            return;
+        var parts = new CommentsWrite(comments);
+        var block = 1;
+        var threads = 0;
+        for (var i = 0; i < comments.Count; i++)
+        {
+            var said = comments[i];
+            var first = block;
+            block += CommentsWrite.ShapeBlocks(said.Placed.Count);
+            Part($"xl/comments{i + 1}.xml", w => parts.WriteComments(w, said));
+            // The drawing is the one part Excel writes with no declaration, as it is no part of the format's own.
+            Part($"xl/drawings/vmlDrawing{i + 1}.vml", w => parts.WriteDrawing(w, said, first), declared: false);
+            if (said.HasThreads)
+                Part($"xl/threadedComments/threadedComment{++threads}.xml", w => parts.WriteThreads(w, said));
+        }
+        if (threads > 0)
+            Part("xl/persons/person.xml", parts.WritePersons);
+    }
+
+    private static readonly XmlWriterSettings Undeclared = new()
+    {
+        Encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+        CloseOutput = true,
+        OmitXmlDeclaration = true,
+    };
+
+    private void Part(string name, Action<XmlWriter> write, bool declared = true)
     {
         var entry = zip.CreateEntry(name, CompressionLevel.Optimal);
-        using var writer = XmlWriter.Create(new CountedPart(this, entry.Open(), name, null), Settings);
+        using var writer = XmlWriter.Create(new CountedPart(this, entry.Open(), name, null), declared ? Settings : Undeclared);
         writer.WriteStartDocument(standalone: true);
         write(writer);
         writer.WriteEndDocument();
@@ -490,20 +541,32 @@ public sealed class XlsxWriter : IAsyncDisposable
         w.WriteEndElement();
     }
 
-    /// <summary>A worksheet's relationships: one to each of its tables, in the order they were added.</summary>
+    /// <summary>A worksheet's relationships: one to each of its tables, in the order they were added, and to the parts of its Notes and
+    /// threads, the drawing first, which the worksheet names by the id after its tables'.</summary>
     private void WriteSheetRelationships(XmlWriter w, int sheet)
     {
         w.WriteStartElement("Relationships", Names.PackageRelationships);
         var id = 1;
-        for (var i = 0; i < tables.Count; i++)
+        void Relationship(string type, string target)
         {
-            if (tables[i].Sheet != sheet)
-                continue;
             w.WriteStartElement("Relationship");
             w.WriteAttributeString("Id", "rId" + id++.ToString(CultureInfo.InvariantCulture));
-            w.WriteAttributeString("Type", Names.TableType);
-            w.WriteAttributeString("Target", $"../tables/table{i + 1}.xml");
+            w.WriteAttributeString("Type", type);
+            w.WriteAttributeString("Target", target);
             w.WriteEndElement();
+        }
+        for (var i = 0; i < tables.Count; i++)
+        {
+            if (tables[i].Sheet == sheet)
+                Relationship(Names.TableType, $"../tables/table{i + 1}.xml");
+        }
+        var at = comments.FindIndex(said => said.Sheet == sheet);
+        if (at >= 0)
+        {
+            Relationship(Names.VmlDrawingType, $"../drawings/vmlDrawing{at + 1}.vml");
+            Relationship(Names.CommentsType, $"../comments{at + 1}.xml");
+            if (comments[at].HasThreads)
+                Relationship(Names.ThreadedCommentType, $"../threadedComments/threadedComment{comments.Take(at + 1).Count(said => said.HasThreads)}.xml");
         }
         w.WriteEndElement();
     }
@@ -585,6 +648,8 @@ public sealed class XlsxWriter : IAsyncDisposable
             Relationship(Names.SharedStringsType, "sharedStrings.xml");
         if (dynamic)
             Relationship(Names.SheetMetadataType, "metadata.xml");
+        if (comments.Exists(said => said.HasThreads))
+            Relationship(Names.PersonType, "persons/person.xml");
         w.WriteEndElement();
     }
 
@@ -618,6 +683,8 @@ public sealed class XlsxWriter : IAsyncDisposable
         }
         Default("rels", Names.RelationshipsContent);
         Default("xml", "application/xml");
+        if (comments.Count > 0)
+            Default("vml", Names.VmlDrawingContent);
         Override("/xl/workbook.xml", Names.WorkbookContent);
         for (var i = 0; i < sheets.Count; i++)
             Override($"/xl/worksheets/sheet{i + 1}.xml", Names.WorksheetContent);
@@ -628,6 +695,13 @@ public sealed class XlsxWriter : IAsyncDisposable
             Override("/xl/metadata.xml", Names.SheetMetadataContent);
         for (var i = 0; i < tables.Count; i++)
             Override($"/xl/tables/table{i + 1}.xml", Names.TableContent);
+        for (var i = 0; i < comments.Count; i++)
+            Override($"/xl/comments{i + 1}.xml", Names.CommentsContent);
+        var threads = comments.Count(said => said.HasThreads);
+        for (var i = 0; i < threads; i++)
+            Override($"/xl/threadedComments/threadedComment{i + 1}.xml", Names.ThreadedCommentsContent);
+        if (threads > 0)
+            Override("/xl/persons/person.xml", Names.PersonContent);
         w.WriteEndElement();
     }
 
@@ -736,6 +810,9 @@ public sealed class XlsxSheetWriter
     private XlsxAutoFilter? autoFilter;
     private readonly List<(XlsxConditionalFormat Format, int? Differential)> conditional = [];
     private readonly List<XlsxDataValidation> validations = [];
+    private readonly IReadOnlyList<XlsxColumn> columns;
+    private readonly List<object> comments = [];
+    private readonly HashSet<(int Row, int Column)> commented = [];
     private bool rowOpen;
     private bool ended;
     private int row = -1;
@@ -750,6 +827,7 @@ public sealed class XlsxSheetWriter
         XlsxFrozenPanes? frozen, XlsxRowRun[] hidden, XlsxColor? tabColor)
     {
         this.owner = owner;
+        this.columns = columns ?? [];
         this.hidden = hidden;
         var hiddenCount = hidden.Sum(run => (long)run.Last - run.First + 1);
         zeroHeight = hiddenCount > XlsxCellReference.MaxRows - hiddenCount;
@@ -934,6 +1012,51 @@ public sealed class XlsxSheetWriter
         if (ended)
             throw new InvalidOperationException($"The sheet '{Name}' is ended: another sheet was begun, or the workbook completed.");
         validations.Add(DataValidationWrite.Checked(validation, Name));
+    }
+
+    /// <summary>
+    /// Adds a Note to a cell, at any time before the sheet ends (ECMA-376 Part 1, §18.7.3): a comment in the sheet's comments part, and in
+    /// its drawing a box beside the cell, as high as the text needs, hidden unless <see cref="XlsxNote.IsOpen"/>. Where the text begins
+    /// with the author's name and a colon on a line of their own, that line is in bold, as Excel begins one. A cell has one Note or one
+    /// thread.
+    /// </summary>
+    /// <param name="note">The Note.</param>
+    /// <exception cref="InvalidOperationException">The sheet is ended.</exception>
+    /// <exception cref="ArgumentException">A second on its cell, a cell outside the sheet, or text the file cannot carry.</exception>
+    public void AddNote(XlsxNote note)
+    {
+        if (ended)
+            throw new InvalidOperationException($"The sheet '{Name}' is ended: another sheet was begun, or the workbook completed.");
+        Place(CommentsWrite.Checked(note, Name), [], nameof(note));
+    }
+
+    /// <summary>
+    /// Adds a thread of comments to a cell, at any time before the sheet ends ([MS-XLSX] 2.6.204): in a part of its own, its authors in the
+    /// workbook's list of persons, and in the comments part what Excel leaves there for versions that know no threads. A comment with no
+    /// <see cref="XlsxComment.Id"/> is given one made from its place.
+    /// </summary>
+    /// <param name="thread">The thread.</param>
+    /// <exception cref="InvalidOperationException">The sheet is ended.</exception>
+    /// <exception cref="ArgumentException">A thread with no comment, a comment with no author or no moment, an id that is no GUID in braces or
+    /// is another comment's in the workbook, or what <see cref="AddNote"/> refuses.</exception>
+    public void AddCommentThread(XlsxCommentThread thread)
+    {
+        if (ended)
+            throw new InvalidOperationException($"The sheet '{Name}' is ended: another sheet was begun, or the workbook completed.");
+        var copy = CommentsWrite.Checked(thread, Name);
+        Place(copy, [.. copy.Comments.Select(comment => comment.Id).OfType<string>()], nameof(thread));
+    }
+
+    /// <summary>Puts a Note or a thread on its cell, which has one at most, and keeps the ids it was given.</summary>
+    private void Place(object placed, string[] ids, string parameter)
+    {
+        var place = CommentsWrite.PlaceOf(placed);
+        var at = XlsxCellReference.Format(place.Row, place.Column);
+        if (commented.Contains(place))
+            throw new ArgumentException($"The cell {at} of the sheet '{Name}' already has a Note or a thread; a cell has one.", parameter);
+        owner.TakeCommentIds(ids, $"{at} of the sheet '{Name}'");
+        commented.Add(place);
+        comments.Add(placed);
     }
 
     private static void CheckAutoFilter(XlsxAutoFilter filter)
@@ -1314,6 +1437,12 @@ public sealed class XlsxSheetWriter
             WriteAutoFilter(xml, autoFilter);
         ConditionalFormatWrite.Write(xml, index, conditional);
         DataValidationWrite.Write(xml, validations);
+        if (comments.Count > 0)
+        {
+            xml.WriteStartElement("legacyDrawing");
+            xml.WriteAttributeString("id", Names.Relationships, owner.AddComments(new SheetComments(index, comments, columns, hidden)));
+            xml.WriteEndElement();
+        }
         if (tables.Count > 0)
         {
             xml.WriteStartElement("tableParts");

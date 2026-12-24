@@ -9,6 +9,7 @@ import {
 } from '@ex-grid/data-xlsx';
 import { autoFilterFromFile, splitHidden, type FileAutoFilter } from './auto-filter-file';
 import { conditionalFormatsFromFile, type FileConditionalFormats } from './conditional-format-file';
+import { annotationsFromFile, type AnnotationNotCarried } from './annotation-file';
 import { dataValidationsFromFile, type DataValidationNotCarried } from './data-validation-file';
 import { readWidth } from './column-width-unit';
 import { days1904, showsDate } from './date-formats';
@@ -279,7 +280,8 @@ class Mapping {
             const conditional = conditionalFormatsFromFile(sheet.conditionalFormats, color => this.#styles.rgb(color), entry => this.#reads(entry));
             this.#namesTheme ||= conditional.namesTheme;
             const validations = dataValidationsFromFile(sheet.dataValidations, this.#reader.date1904, entry => this.#reads(entry));
-            this.#sheetElements(name, sheet, hiddenLines, autoFilter, conditional, validations.notCarried, richCells, firstRich, printNames, formats);
+            const { annotations, notCarried: comments } = annotationsFromFile(await this.#reader.readComments(index));
+            this.#sheetElements(name, sheet, hiddenLines, autoFilter, conditional, validations.notCarried, comments, richCells, firstRich, printNames, formats);
             const frozen = frozenPanesOf(sheet.otherElements);
             const rows = splitHidden(hiddenLines.rows, autoFilter.filter);
             const tab = this.#tabColour(name, sheet.otherElements);
@@ -287,7 +289,7 @@ class Mapping {
                 columns: columns.runs, rows: rowRuns, columnWidths: widths(sheet.columns), isProtected: protectsSheet(sheet.otherElements),
                 frozenRows: frozen.rows, frozenColumns: frozen.columns, hiddenRows: rows.hidden, hiddenColumns: hiddenLines.columns,
                 autoFilter: autoFilter.filter, filteredRows: rows.filtered, tabColour: tab, isHidden: hidden,
-                conditionalFormats: conditional.formats, dataValidations: validations.validations,
+                conditionalFormats: conditional.formats, dataValidations: validations.validations, annotations,
             });
         } finally {
             await sheet.close();
@@ -522,7 +524,7 @@ class Mapping {
     }
 
     /** What else a worksheet held, as the file layer reports it, said once per Sheet and kind. */
-    #sheetElements(sheet: string, read: XlsxSheetReader, hidden: FileHidden, autoFilter: FileAutoFilter, conditional: FileConditionalFormats, validations: readonly DataValidationNotCarried[], richCells: number, firstRich: string | undefined, printNames: boolean, formats: readonly FormatNotCarried[]): void {
+    #sheetElements(sheet: string, read: XlsxSheetReader, hidden: FileHidden, autoFilter: FileAutoFilter, conditional: FileConditionalFormats, validations: readonly DataValidationNotCarried[], comments: readonly AnnotationNotCarried[], richCells: number, firstRich: string | undefined, printNames: boolean, formats: readonly FormatNotCarried[]): void {
         const kinds: { readonly kind: NotCarriedKind; readonly detail: string | undefined }[] = [];
         const add = (kind: NotCarriedKind, detail?: string): void => {
             if (!kinds.some(k => k.kind === kind && k.detail === detail)) kinds.push({ kind, detail });
@@ -541,6 +543,7 @@ class Mapping {
         for (const { kind, detail } of autoFilter.notCarried) add(kind, detail);
         for (const detail of conditional.notCarried) add('conditionalFormatting', detail);
         for (const detail of validations) add('dataValidation', detail);
+        for (const detail of comments) add('notesAndComments', detail);
         if (printNames) add('printSettings');
         if (richCells > 0) add('richText', firstRich);
         for (const { kind, detail } of formats) add(kind, detail);
@@ -675,6 +678,19 @@ function describeValidation(sheet: string, detail: string | undefined): string {
     }
 }
 
+/** What of a worksheet's notes and comments is not carried (ADR-0776 section 6); the others are. */
+function describeAnnotations(sheet: string, detail: string | undefined): string {
+    switch (detail) {
+        case 'look': return `Notes of '${sheet}' have text with a look of its own (a colour, bold, a slant or the like), which is not carried; they open as plain text.`;
+        case 'shown': return `Notes of '${sheet}' are kept open over it in the file, which is not carried; each opens shown when its cell is rested on.`;
+        case 'mention': return `Comments of '${sheet}' name people by an @; the names stay in the text, and who they were is not carried.`;
+        case 'author': return `Comments of '${sheet}' are by people the file does not name; they open as written by "Author".`;
+        case 'unread': return `'${sheet}' has notes or comments that could not be read (on no cell, a second on one cell, a reply to nothing, with no date, longer than a cell's text may be, or in a part of the file that is damaged), which are not carried.`;
+        case undefined:
+        default: throw new Error('Internal: what of the notes and comments is not carried is always named.');
+    }
+}
+
 /** What an AutoFilter's criterion that is not carried filters by, as the Open Report names it (ADR-0733 §1). */
 function criterionName(detail: string | undefined): string {
     switch (detail) {
@@ -703,7 +719,7 @@ function describe(kind: NotCarriedKind, sheet: string, detail: string | undefine
         case 'mergedCells': return `'${sheet}' has merged cells; each cell is carried on its own.`;
         case 'conditionalFormatting': return describeConditional(sheet, detail);
         case 'dataValidation': return describeValidation(sheet, detail);
-        case 'notesAndComments': return `'${sheet}' has notes or comments, which are not carried.`;
+        case 'notesAndComments': return describeAnnotations(sheet, detail);
         case 'hyperlinks': return `'${sheet}' has hyperlinks; their cells' text is carried, the links are not.`;
         case 'picturesAndCharts': return `'${sheet}' has pictures, charts, shapes or controls, which are not carried.`;
         case 'protection':

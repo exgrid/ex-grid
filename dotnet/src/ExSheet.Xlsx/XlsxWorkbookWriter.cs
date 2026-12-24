@@ -216,6 +216,7 @@ public static class XlsxWorkbookWriter
         });
         var declared = snapshot.Tables.ToDictionary(t => t.Table.Name, t => t.Table.Columns, StringComparer.OrdinalIgnoreCase);
         IReadOnlyList<string>? ColumnsOf(string name) => declared.GetValueOrDefault(name);
+        var commentIds = new AnnotationFile.IdsGiven();
         try
         {
             foreach (var (sheet, plan, recorded, spills) in sheets)
@@ -243,6 +244,7 @@ public static class XlsxWorkbookWriter
                 {
                     added.AddDataValidation(validation);
                 }
+                AnnotationFile.Write(document.Annotations, sheet.Name, commentIds, added);
                 pacer.Sheet++;
             }
             foreach (var table in tables)

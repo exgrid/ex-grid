@@ -124,6 +124,8 @@ export function elementNotCarried(element: XlsxElement): ElementNotCarried[] {
         // (ADR-0770 section 6, ADR-0773 section 8).
         case 'conditionalFormattings':
         case 'dataValidations':
+        // The drawing of the notes, which the file layer reads with the notes themselves (ADR-0776 section 6).
+        case 'legacyDrawing':
             break;
         case 'sheetFormatPr': {
             // Rows hidden by default (zeroHeight) are carried as hidden rows, read by the file layer (ADR-0731 §1).
@@ -167,7 +169,6 @@ export function elementNotCarried(element: XlsxElement): ElementNotCarried[] {
             }
             break;
         case 'mergeCells': add('mergedCells'); break;
-        case 'legacyDrawing': add('notesAndComments'); break;
         case 'hyperlinks': add('hyperlinks'); break;
         case 'drawing':
         case 'picture':

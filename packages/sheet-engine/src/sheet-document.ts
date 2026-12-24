@@ -6,7 +6,7 @@ import { colourText, readColour, readSide, writeSide } from './cell-format-json'
 import { CellRange } from './cell-range';
 import type { ConditionalFormat } from './conditional-format';
 import { readConditionalFormats, writeConditionalFormats } from './conditional-format-json';
-import { Annotations, type AnnotatedCell } from './annotation';
+import { Annotations, checkedAnnotation, type AnnotatedCell } from './annotation';
 import { readAnnotations, writeAnnotations } from './annotation-json';
 import { withoutOverlaps, type DataValidation } from './data-validation';
 import { readDataValidations, writeDataValidations } from './data-validation-json';
@@ -161,7 +161,7 @@ export class SheetDocument {
         this.isHidden = layout.isHidden === true;
         this.conditionalFormats = layout.conditionalFormats ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- none recorded is none
         this.dataValidations = withoutOverlaps(layout.dataValidations ?? []); // oxlint-disable-line ex-grid/no-stand-in-default -- none recorded is none
-        this.annotations = Annotations.of(layout.annotations ?? []).list; // oxlint-disable-line ex-grid/no-stand-in-default -- none recorded is none
+        this.annotations = Annotations.of((layout.annotations ?? []).map(({ address, annotation }) => ({ address, annotation: checkedAnnotation(annotation) }))).list; // oxlint-disable-line ex-grid/no-stand-in-default -- none recorded is none
     }
 
     /**

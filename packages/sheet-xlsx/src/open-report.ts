@@ -36,7 +36,10 @@ export type NotCarriedKind =
      * `message` (a title or a text longer than Excel allows: the rule is carried without it), or `imeMode` (the input method
      * a rule turns on or off, which no browser lets a page set: the rule is carried without it). */
     | 'dataValidation'
-    /** Notes and comments. */
+    /** What of the Sheet's Notes and Comments is not carried; they themselves are (ADR-0776). `detail` says which: `look` (a Note's
+     * text with a colour, a slant or the like, which opens plain), `shown` (a Note kept open over the Sheet, which opens shown
+     * when rested on), `mention` (whom an `@` names; the name stays in the text), `author` (a Comment whose writer the file
+     * does not name, who opens as "Author"), or `unread` (one that could not be read, which is left out). */
     | 'notesAndComments'
     /** Hyperlinks: the cells' text is carried. */
     | 'hyperlinks'
