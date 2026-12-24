@@ -145,10 +145,13 @@ the ratio, the history and the reversed tone for later; it was replaced before a
   value and no fields, so a host that answers a pivot answers a figure with no code of its own. The lists of `where` are
   handed on as the narrowing a link makes.
 - `per` and each comparison are asked as the figure is, each of the source that holds its input.
-- **A range is refused there, by its path**: the narrowing a host executes today is of values, and a host given a condition
-  it does not know would leave it out and answer with a number for other rows. `where` over a server names values, such as
-  a quarter's name, until the narrowing itself carries ranges. **A `trend` is refused there too**: a month of a date is
-  computed over the rows, which the source holds.
+- ***Replaced the same day by [ADR-0762](0762-a-figure-over-a-server-is-merged-from-the-leaves-the-server-answers.md), after the user
+  asked whether refusing was right.*** As first decided, a range was refused there by its path, because the narrowing a host
+  executes is of values, and a host given a condition it does not know would leave it out and answer with a number for
+  other rows; and so was a `trend`, because a month of a date is computed over the rows, which the source holds. The first
+  reason stands, and ADR-0762 keeps to it: a range is never put in the narrowing. The second was wrong. The Leaf Aggregates
+  every Pivot Source answers, asked by the date, merge to a range or a month exactly. Only a `trend` along text is still
+  refused, whose order the source does not answer.
 - The Board waits for a figure's first answer as it waits for a chart's. While it asks again under a new narrowing the old
   number is not shown as the current one. Only the newest question's answer is drawn (spine rule 6), and a source that
   fails says so in the figure's place.
@@ -159,5 +162,5 @@ the ratio, the history and the reversed tone for later; it was replaced before a
   refuses `figure` by its path rather than leaving it out.
 - `BoardView` and `BoundView` gain a member, which a host that switches over the kinds must handle: a Change Note
   ([ADR-0190](0190-release-notes-are-written-with-each-change-and-published-from-the-repository.md)).
-- **Left for later, each when someone asks**: `where`'s ranges and a `trend` over a server; a week in `every`, whose first
+- **Left for later, each when someone asks**: a week in `every`, whose first
   day differs by country; and a gauge of how far a target is reached, which `per` and `compare` already say in numbers.
