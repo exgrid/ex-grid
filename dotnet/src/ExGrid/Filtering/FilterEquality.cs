@@ -62,6 +62,9 @@ internal static class FilterEquality
     {
         if (a is null || b is null)
             return a is null && b is null;
+        // One period is one condition, whatever day its bounds were written on (ADR-0854).
+        if (a.Period is not null || b.Period is not null)
+            return a.Period == b.Period;
         return a.Combinator == b.Combinator && SameList(a.Clauses, b.Clauses, SameClause);
     }
 

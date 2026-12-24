@@ -512,6 +512,12 @@ The row of fields under the header, one for each column that can be filtered, ea
 ([ADR-0853](./docs/adr/0853-the-filter-row-holds-each-columns-condition-as-a-line-of-text.md)).
 _Avoid_: floating filter, header filter, quick filter
 
+**Period**:
+A run of days named by where today stands in it, "this month" or "the last 30 days", as a condition on a column of dates
+([ADR-0854](./docs/adr/0854-a-period-is-a-name-for-bounds-the-grid-writes.md)). The condition is its first and last days; the name is what
+keeps them today's.
+_Avoid_: relative date, dynamic filter, date range
+
 **Opaque Filter**:
 A condition only the Consumer understands. The grid renders no UI for it and passes it straight
 through.

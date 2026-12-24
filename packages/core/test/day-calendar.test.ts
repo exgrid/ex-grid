@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { calendarCulture, dayAfter, dayByKey, dayNamed, dayText, dayWithin, monthAfter, weekdayOf } from '../src/dom/day-calendar';
+import { calendarCulture, dayByKey, dayNamed, dayText, dayWithin } from '../src/dom/day-calendar';
+import { dayAfter, monthAfter, weekdayOf } from '../src/query/iso-days';
 import { defined } from '../src/must';
 
 const day = (text: string): ReturnType<typeof dayWithin> => defined(dayNamed(text), text);

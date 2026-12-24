@@ -2,20 +2,23 @@
 // and written from a condition made anywhere else. What the text cannot say is never approximated: it writes as nothing,
 // and the field shows a sentence in its place.
 
-import { dayAfter, dayNamed, dayText } from '../dom/day-calendar';
+import { dayNamed, dayText } from '../dom/day-calendar';
+import { dayAfter } from '../query/iso-days';
 import type { ColumnType, DateType } from '../query/columns';
 import type { FilterClause, FilterOperator, FilterSpec } from '../query/filter';
 import { specsEqual } from '../source/filters';
 import type { GridCulture } from './grid-culture';
-import { filterPanelLabelIds, operatorLabelId } from './filter-panel-words';
+import { filterPanelLabelIds, operatorLabelId, periodLabelId } from './filter-panel-words';
+import { periodCondition, periodNamed } from './period-condition';
 import { operandText, readOperand, type OperandReading, type TemporalLike } from './operand-reading';
 
-/** What reads a column's text: its type, its culture, and what makes its dates. */
+/** What reads a column's text: its type, its culture, what makes its dates, and the grid's words, which name a period. */
 export interface FilterTextColumn {
     readonly type: ColumnType;
     readonly dateType: DateType | undefined;
     readonly culture: GridCulture;
     readonly temporal: TemporalLike | undefined;
+    readonly words: (id: string) => string;
 }
 
 /** What a text reads as: a condition, none, or the reading that refuses it, with the part of the text refused. */
@@ -38,11 +41,14 @@ const spec = (...clauses: readonly FilterClause[]): FilterSpec => ({ clauses });
 /**
  * Reads `text` for a column (ADR-0853). A bare text is looked for inside a text column's cells, and is the value of any
  * other, and a star at one end of it says where it stands, as in Excel: `UST*` begins with it, `*10Y` ends with it, `<>*UST*` holds none. `=`, `<>`, `>`, `>=`, `<` and `<=` before it compare, on a text column the first two alone; `=` and `<>` with nothing after them are Excel's
- * for the Blanks and everything else. A day with no time, on a column of dates and times, is the whole of that day.
+ * for the Blanks and everything else. A day with no time, on a column of dates and times, is the whole of that day, and a
+ * period's name is the period (ADR-0854).
  */
 export function readFilterText(text: string, column: FilterTextColumn): FilterTextReading {
     const typed = text.trim();
     if (typed === '') return { spec: undefined };
+    const period = column.type === 'date' ? periodNamed(typed, column.words) : undefined;
+    if (period !== undefined) return { spec: periodCondition(period, column) };
     const signed = signs.find(([sign, operator]) => typed.startsWith(sign) && (column.type !== 'text' || operator === 'equals' || operator === 'notEquals'));
     const operand = signed === undefined ? typed : typed.slice(signed[0].length).trim();
     if (operand === '') {
@@ -92,6 +98,7 @@ function wholeDay(operator: FilterOperator, start: unknown, end: unknown): Filte
  * conditions, a text that begins with one of the signs. */
 export function filterTextOf(condition: FilterSpec | undefined, column: FilterTextColumn): string | undefined {
     if (condition === undefined) return '';
+    if (condition.period !== undefined) return column.words(periodLabelId(condition.period));
     const [first] = condition.clauses;
     if (first === undefined) return undefined;
     const value = operandText(first.value, column.culture);
@@ -107,7 +114,8 @@ export function filterTextOf(condition: FilterSpec | undefined, column: FilterTe
 
 /** What a field says of a condition no text it reads can say: the values of a list, or each condition as its own text, joined by
  * the panel's words. `textOf` is a value as the column shows it. */
-export function filterSummaryOf(condition: FilterSpec, column: FilterTextColumn, words: (id: string) => string, textOf: (value: unknown) => string): string {
+export function filterSummaryOf(condition: FilterSpec, column: FilterTextColumn, textOf: (value: unknown) => string): string {
+    const { words } = column;
     return condition.clauses.map(clause => {
         if (clause.operator === 'in' && clause.values !== undefined) {
             return clause.values.map(value => (value === null || value === undefined ? words(filterPanelLabelIds.blanks) : textOf(value))).join(', ');

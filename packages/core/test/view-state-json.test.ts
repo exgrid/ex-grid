@@ -104,7 +104,11 @@ function filter(built: Built): GridFilter {
 function specOf(built: Built): FilterSpec {
     const clauses = member(built, 'clauses');
     const read = clauses === null ? null : (clauses as readonly unknown[]).map(clauseOf);
-    return (Object.hasOwn(built, 'combinator') ? { clauses: read, combinator: named(member(built, 'combinator')) } : { clauses: read }) as FilterSpec;
+    const spec: unknown = {
+        clauses: read, ...(Object.hasOwn(built, 'combinator') ? { combinator: named(member(built, 'combinator')) } : {}),
+        ...(Object.hasOwn(built, 'period') ? { period: named(member(built, 'period')) } : {}),
+    };
+    return spec as FilterSpec;
 }
 
 function clauseOf(built: unknown): FilterClause {

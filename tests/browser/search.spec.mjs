@@ -97,3 +97,20 @@ test('@behaviour FL-17 / ADR-0852: Tab comes to the box before the grid, and the
     const scroller = await page.locator('.ex-grid .ex-scroller').first().boundingBox();
     expect(band.height + scroller.height, 'the band comes off the declared height').toBe(360);
 });
+
+test('@blazor FL-34 / ADR-0854: a period chosen in MudBlazor\'s panel filters .NET\'s source and reopens as chosen', async ({ page }) => {
+    await page.goto('/mud');
+    const mud = page.locator('.ex-grid').first();
+    await expect(mud.locator('.ex-row').first()).toBeVisible();
+    const menu = mud.locator('.ex-header-cell', { hasText: 'TradeDate' }).locator('.ex-menu-button');
+    const period = page.locator('[data-ex-filter-period]');
+    await menu.click();
+    await period.selectOption('nextYear');
+    await expect(page.locator('[data-ex-filter-operator]'), 'the period is the whole condition').toHaveCount(0);
+    await page.locator('.mud-ex-grid-filter-apply').click();
+    await settled(mud);
+    // The page's trades are of one year, and next year is never it.
+    await expect(mud.locator('.ex-table')).toHaveAttribute('aria-rowcount', '1');
+    await menu.click();
+    await expect(period).toHaveValue('nextYear');
+});

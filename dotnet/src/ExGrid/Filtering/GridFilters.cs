@@ -30,7 +30,7 @@ internal static class GridFilters
                 var clause = spec.Clauses[i];
                 clauses[i] = clause.Values is null ? clause : clause with { Values = clause.Values.ToArray() };
             }
-            columns[name] = new FilterSpec(clauses, spec.Combinator);
+            columns[name] = new FilterSpec(clauses, spec.Combinator) { Period = spec.Period };
         }
 
         return filter with { Columns = columns, Search = filter.Search is { } search ? search with { Columns = [.. search.Columns] } : null };
@@ -68,7 +68,7 @@ internal static class GridFilters
             // Filter in force: a change, which the engine then refuses and says why.
             if (spec.Clauses is null || other.Clauses is null)
                 return false;
-            if (spec.Combinator != other.Combinator || spec.Clauses.Count != other.Clauses.Count)
+            if (spec.Combinator != other.Combinator || spec.Period != other.Period || spec.Clauses.Count != other.Clauses.Count)
                 return false;
             for (var i = 0; i < spec.Clauses.Count; i++)
             {

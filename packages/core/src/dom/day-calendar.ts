@@ -7,12 +7,7 @@ import { invariantLocale } from '../chrome/grid-culture';
 import { isA } from './any-window';
 import { elementAt } from '../must';
 import type { IsoDay } from '../query/dates';
-
-/** A month, January being 1. */
-export interface CalendarMonth {
-    readonly year: number;
-    readonly month: number;
-}
+import { dayAfter, monthAfter, utc, weekdayOf, type CalendarMonth } from '../query/iso-days';
 
 /** The days a calendar may choose from, `yyyy-MM-dd` each; open where one is not given. */
 export interface DayBounds {
@@ -37,32 +32,6 @@ export function dayNamed(text: string): IsoDay | undefined {
 
 function daysIn({ year, month }: CalendarMonth): number {
     return month === 2 ? (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28) : [4, 6, 9, 11].includes(month) ? 30 : 31;
-}
-
-// A Date's UTC fields are the proleptic Gregorian calendar's, which is ISO's; setUTCFullYear takes a year below 100 as it is.
-function utc({ year, month, day }: IsoDay): Date {
-    const at = new Date(0);
-    at.setUTCFullYear(year, month - 1, day);
-    return at;
-}
-
-/** The day `days` after another; `undefined` outside the years 1 to 9999, which are all a date here can hold. */
-export function dayAfter(day: IsoDay, days: number): IsoDay | undefined {
-    const at = utc({ ...day, day: day.day + days });
-    const year = at.getUTCFullYear();
-    return year < 1 || year > 9999 ? undefined : { year, month: at.getUTCMonth() + 1, day: at.getUTCDate() };
-}
-
-/** The month `months` after another; `undefined` outside the years 1 to 9999. */
-export function monthAfter({ year, month }: CalendarMonth, months: number): CalendarMonth | undefined {
-    const at = (year * 12) + (month - 1) + months;
-    const to = { year: Math.floor(at / 12), month: (((at % 12) + 12) % 12) + 1 };
-    return to.year < 1 || to.year > 9999 ? undefined : to;
-}
-
-/** The day of the week, Sunday being 0. */
-export function weekdayOf(day: IsoDay): number {
-    return utc(day).getUTCDay();
 }
 
 /** The day held within the bounds. */

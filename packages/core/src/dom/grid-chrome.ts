@@ -18,6 +18,7 @@ import { letterOf, menuKeyNothing, type MenuKey } from '../chrome/menu-keys';
 import type { CellState } from '../paint/cell-classes';
 import type { ColumnType, DateType } from '../query/columns';
 import type { FilterCombinator, FilterOperator, FilterSpec } from '../query/filter';
+import type { FilterPeriod } from '../query/filter-periods';
 import type { SelectionRange } from '../selection/range';
 import type { SelectionSummaryStatus, SummaryFigureShown } from './selection-summary';
 import { filterSentinel, type FilterPanelAnswers, type FilterPlace } from './filter-panel';
@@ -145,6 +146,8 @@ export interface GridFilterPanelSlotContext {
     readonly setChecked: (value: unknown, checked: boolean) => void;
     /** "(Select All)" pressed: toggles the values the search shows. */
     readonly toggleAll: () => void;
+    /** The period the column is filtered by (ADR-0854), one of the view's `periods`, or `undefined` for "(none)". */
+    readonly setPeriod: (period: FilterPeriod | undefined) => void;
     /** The first condition's operator, one of the view's `allowed` (FN-18). */
     readonly setOperator: (operator: FilterOperator) => void;
     /** The text typed for the first condition's value. */
@@ -888,6 +891,7 @@ export class SlottedFilterPanel implements FilterPlace {
             setAddToCurrent: set((on: boolean) => { model.setAddToCurrent(on); }),
             setChecked: set((value: unknown, checked: boolean) => { model.setChecked(value, checked); }),
             toggleAll: set(() => { model.toggleAll(); }),
+            setPeriod: set((period: FilterPeriod | undefined) => { model.setPeriod(period); }),
             setOperator: set((operator: FilterOperator) => { model.setOperator(operator); }),
             setOperand: set((text: string) => { model.setOperand(text); }),
             setCombinator: set((combinator: FilterCombinator) => { model.setCombinator(combinator); }),

@@ -686,6 +686,7 @@ export const filterPanelAttributes: Readonly<{
     readonly values: 'data-ex-filter-values';
     readonly selectAll: 'data-ex-filter-all';
     readonly value: 'data-ex-filter-value';
+    readonly period: 'data-ex-filter-period';
     readonly operator: 'data-ex-filter-operator';
     readonly operand: 'data-ex-filter-operand';
     readonly join: 'data-ex-filter-join';
@@ -707,6 +708,8 @@ export interface FilterPanelConditions {
     readonly combinator: FilterCombinator;
     readonly first: FilterPanelCondition;
     readonly kind: 'conditions';
+    readonly period: FilterPeriod | undefined;
+    readonly periods: readonly FilterPeriod[];
     readonly second: FilterPanelCondition | undefined;
 }
 
@@ -730,6 +733,7 @@ export const filterPanelLabelIds: Readonly<{
     readonly and: 'filter-and';
     readonly or: 'filter-or';
     readonly none: 'filter-none';
+    readonly period: 'filter-period';
     readonly readsTwoDates: 'filter-reads-two-dates';
     readonly readsTwoNumbers: 'filter-reads-two-numbers';
     readonly notReadable: 'filter-not-readable';
@@ -755,10 +759,28 @@ export type FilterPanelView = (FilterPanelValueList | FilterPanelConditions) & {
     readonly fetching: boolean;
 };
 
+// Warning: (ae-forgotten-export) The symbol "filterPeriodList" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type FilterPeriod = (typeof filterPeriodList)[number];
+
+// @public
+export interface FilterPeriodDays {
+    readonly before: IsoDay;
+    readonly from: IsoDay;
+}
+
+// @public
+export function filterPeriodDays(period: FilterPeriod, today: IsoDay, weekStart: number): FilterPeriodDays | undefined;
+
+// @public
+export const filterPeriods: readonly FilterPeriod[];
+
 // @public
 export interface FilterSpec {
     readonly clauses: readonly FilterClause[];
     readonly combinator?: FilterCombinator;
+    readonly period?: FilterPeriod;
 }
 
 // @public
@@ -1273,6 +1295,7 @@ export interface GridFilterPanelSlotContext {
     readonly setCombinator: (combinator: FilterCombinator) => void;
     readonly setOperand: (text: string) => void;
     readonly setOperator: (operator: FilterOperator) => void;
+    readonly setPeriod: (period: FilterPeriod | undefined) => void;
     readonly setSearch: (text: string) => void;
     readonly setSecond: (operator: FilterOperator | undefined) => void;
     readonly setSecondOperand: (text: string) => void;
@@ -2330,6 +2353,13 @@ export function instantOf(ticks: bigint, offsetMinutes: number): object;
 export const invariantMarker = "data-ex-grid=\"invariant\"";
 
 // @public
+export interface IsoDay {
+    readonly day: number;
+    readonly month: number;
+    readonly year: number;
+}
+
+// @public
 export const japaneseGridWords: (id: string) => string | undefined;
 
 // @public
@@ -2433,6 +2463,9 @@ export interface PasteShape {
     readonly columns: number;
     readonly rows: number;
 }
+
+// @public
+export function periodLabelId(period: FilterPeriod): string;
 
 // @public
 export type PlacementRefusalReason = 'orderMoved' | 'sourceChanged' | 'columnsMoved';

@@ -18,9 +18,10 @@ export function snapshotFilter(filter: GridFilter | undefined): GridFilter | und
 }
 
 function snapshotSpec(spec: FilterSpec): FilterSpec {
-    const { combinator, clauses } = spec;
-    const copied = Object.freeze(clauses.map(snapshotClause));
-    return Object.freeze(isBlank(combinator) ? { clauses: copied } : { clauses: copied, combinator });
+    const { combinator, clauses, period } = spec;
+    return Object.freeze({
+        clauses: Object.freeze(clauses.map(snapshotClause)), ...(isBlank(combinator) ? {} : { combinator }), ...(isBlank(period) ? {} : { period }),
+    });
 }
 
 function snapshotClause(clause: FilterClause): FilterClause {
@@ -53,12 +54,13 @@ export function searchesEqual(a: GridSearch | null | undefined, b: GridSearch | 
     return named.size === other.size && [...other].every(name => named.has(name));
 }
 
-/** Whether two columns' conditions are the same: their clauses in order, and how they combine. */
+/** Whether two columns' conditions are the same: their clauses in order, how they combine, and the period
+ * they are the bounds of. */
 export function specsEqual(x: FilterSpec, y: FilterSpec): boolean {
     // A spec the engine refuses is never the one in force, so it is a change, and the engine says why.
     if (isBlank(x.clauses) || isBlank(y.clauses)) return false;
     const other = y.clauses;
-    return combinatorOf(x) === combinatorOf(y) && x.clauses.length === other.length
+    return combinatorOf(x) === combinatorOf(y) && operandOf(x.period) === operandOf(y.period) && x.clauses.length === other.length
         && x.clauses.every((clause, index) => {
             const that = other[index];
             return that !== undefined && clausesEqual(clause, that);

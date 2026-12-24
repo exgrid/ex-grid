@@ -218,7 +218,10 @@ public class ViewStateJsonCaseTests
         var clauses = built.GetProperty("clauses");
         return new FilterSpec(
             clauses.ValueKind == JsonValueKind.Null ? null! : [.. clauses.EnumerateArray().Select(Clause)],
-            built.TryGetProperty("combinator", out var combinator) ? Named<FilterCombinator>(combinator) : FilterCombinator.And);
+            built.TryGetProperty("combinator", out var combinator) ? Named<FilterCombinator>(combinator) : FilterCombinator.And)
+        {
+            Period = built.TryGetProperty("period", out var period) ? Named<FilterPeriod>(period) : null,
+        };
     }
 
     private static FilterClause Clause(JsonElement built) => built.ValueKind == JsonValueKind.Null

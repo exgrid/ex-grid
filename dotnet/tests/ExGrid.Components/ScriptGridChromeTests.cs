@@ -147,6 +147,7 @@ public class ScriptGridChromeTests : BunitContext
         public RenderFragment? FilterPanel(GridFilterView view) => builder => builder.AddContent(0, view.Conditions is { } form
             ? $"{view.Column} {view.Type}: {form.First.Operator} '{form.First.Operand}' ({form.First.Refusal}) {form.Combinator} {form.Second?.Operator ?? "none"}; "
                 + $"{string.Join(",", form.Allowed.Select(op => $"{op.Id}={op.Label}"))}; OK {(view.CanApply ? "on" : "off")}; {view.Words.None}"
+                + $"{(form.Periods.Count == 0 ? "" : $"; {form.PeriodLabel}: {form.Period ?? "none"} of {string.Join(",", form.Periods.Select(period => $"{period.Id}={period.Label}"))}")}"
             : $"{view.Column}: {view.ValueList!.SelectAll} {string.Join(",", view.ValueList.Entries.Select(e => $"{e.Text}{(e.Blank ? "*" : "")}{(e.Checked ? "+" : "-")}"))}");
     }
 
@@ -165,9 +166,19 @@ public class ScriptGridChromeTests : BunitContext
         await cut.InvokeAsync(() => Bridge().UpdateSlot(1, 2,
             "{\"column\":\"Book\",\"columnType\":\"text\",\"canApply\":false,\"fetching\":false," + words + ",\"conditions\":{"
             + "\"allowed\":[{\"id\":\"equals\",\"label\":\"Equals\"},{\"id\":\"contains\",\"label\":\"Contains\"}],"
-            + "\"first\":{\"operator\":\"contains\",\"operand\":\"x\",\"takesOperand\":true,\"refusal\":\"no\"},\"combinator\":\"or\",\"second\":null}}"));
+            + "\"first\":{\"operator\":\"contains\",\"operand\":\"x\",\"takesOperand\":true,\"refusal\":\"no\"},\"combinator\":\"or\",\"second\":null,"
+            + "\"periodLabel\":\"Period\",\"period\":null,\"periods\":[]}}"));
         Assert.Equal("Book Text: contains 'x' (no) Or none; equals=Equals,contains=Contains; OK off; (none)", cut.Find(".ex-razor-slot").TextContent);
         Assert.Equal("2", cut.Find(".ex-razor-slot").GetAttribute("data-ex-version"));
+
+        // A Date column offers periods beside its operators (ADR-0854).
+        await cut.InvokeAsync(() => Bridge().UpdateSlot(1, 3,
+            "{\"column\":\"TradeDate\",\"columnType\":\"date\",\"canApply\":true,\"fetching\":false," + words + ",\"conditions\":{"
+            + "\"allowed\":[{\"id\":\"equals\",\"label\":\"Equals\"}],"
+            + "\"first\":{\"operator\":\"equals\",\"operand\":\"\",\"takesOperand\":true,\"refusal\":null},\"combinator\":\"and\",\"second\":null,"
+            + "\"periodLabel\":\"Period\",\"period\":\"thisMonth\",\"periods\":[{\"id\":\"today\",\"label\":\"Today\"},{\"id\":\"thisMonth\",\"label\":\"This month\"}]}}"));
+        Assert.Equal("TradeDate Date: equals '' () And none; equals=Equals; OK on; (none); Period: thisMonth of today=Today,thisMonth=This month",
+            cut.Find(".ex-razor-slot").TextContent);
     }
 
     private sealed class FindChrome : IGridChrome

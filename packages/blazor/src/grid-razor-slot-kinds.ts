@@ -4,7 +4,7 @@
 // so every product that draws a grid fills its slots alike: ExGrid's own, and a pivot's report grid.
 
 import {
-    filterPanelLabelIds, findPanelLabelIds, operatorLabelId, wireCellEditor, wireEditorCompletion, wireFilterPanel, wireFindPanel, wireFormulaBarText, wireMenuItems, wireNameBox,
+    filterPanelLabelIds, findPanelLabelIds, operatorLabelId, periodLabelId, wireCellEditor, wireEditorCompletion, wireFilterPanel, wireFindPanel, wireFormulaBarText, wireMenuItems, wireNameBox,
     type FilterPanelCondition, type FilterPanelView, type FindPanelView, type GridCellEditorSlotContext, type GridColumnMenuSlotContext,
     type GridContextMenuSlotContext, type GridEditorCompletionSlotContext, type GridFilterPanelSlotContext, type GridFormulaBarTextSlotContext, type GridNameBoxSlotContext,
     type GridFindPanelSlotContext, type GridLoadingIndicatorSlotContext,
@@ -168,6 +168,8 @@ function filterJson(panel: GridFilterPanelSlotContext, view: FilterPanelView): s
         : {
             conditions: {
                 allowed: view.allowed.map(operator => ({ id: operator, label: panel.label(operatorLabelId(operator)) })),
+                periodLabel: panel.label(filterPanelLabelIds.period), period: view.period === undefined ? null : view.period,
+                periods: view.periods.map(period => ({ id: period, label: panel.label(periodLabelId(period)) })),
                 first: conditionJson(view.first), combinator: view.combinator, second: view.second === undefined ? null : conditionJson(view.second),
             },
         };

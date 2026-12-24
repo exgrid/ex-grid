@@ -35,7 +35,7 @@ import { canApply } from '../chrome/filter-panel-choices';
 import { FilterPanelModel } from '../chrome/filter-panel-model';
 import { gridCulture, invariantLocale, type GridCulture } from '../chrome/grid-culture';
 import type { TemporalLike } from '../chrome/operand-reading';
-import { filterOperatorsFor, searchWords, type FilterSpec } from '../query/filter';
+import { filterOperatorsFor, searchWords, type FilterSpec, type GridFilter } from '../query/filter';
 import { parseClipboardBlock, type ClipboardBlock } from '../clipboard/clipboard-parse';
 import { GridPasteIntent } from '../clipboard/paste-intent';
 import { ColumnGeometry, type ColumnRange } from '../columns/column-geometry';
@@ -83,7 +83,7 @@ import { gripCursor, gripResizes, type ReferenceGripKind } from '../paint/select
 import { Selection, type EdgeAnswer, type GridSelection } from '../selection/selection';
 import { nextSort } from '../query/sort';
 import type { GridSource, GridSourceState } from '../source/grid-source';
-import { filterSearching, filterWith, filterWithout, searchesEqual } from '../source/filters';
+import { filterSearching, filtersEqual, filterWith, filterWithout, searchesEqual, specsEqual } from '../source/filters';
 import { InMemoryGridSource } from '../source/in-memory-source';
 import type { GridSummaryRequest, GridSummaryResult } from '../summary/grid-summary';
 import { isSummaryFigure, summaryFigureOrder, defaultSummaryFigures, type SummaryFigure } from '../summary/summary-accumulator';
@@ -151,7 +151,10 @@ import {
     checkedChoices, choiceNamed, choicesFor, choicesOf, dayOfEntry, entryOfDay, mostChoicesListed, openingEntry, readEntry, steppedText, type EntryContext, type EntryReading,
 } from './column-editor';
 import type { IsoDay } from '../query/dates';
-import { calendarCulture, CalendarBox, dayAllowed, dayByKey, dayWithin, monthAfter, type CalendarMonth } from './day-calendar';
+import { calendarCulture, CalendarBox, dayAllowed, dayByKey, dayWithin } from './day-calendar';
+import { monthAfter, type CalendarMonth } from '../query/iso-days';
+import { isBlank } from '../query/query-engine';
+import { browserDay, periodCondition } from '../chrome/period-condition';
 import { checkedCompleteEditorText, checkedCompletion, CompletionBox, completionKey, completionPlace, type CompleteEditorText, type CompletionPlace } from './completion';
 import { checkedRewrite, pointArrowOf, pointOptions, pointStep, type GridEditorRewrite, type GridPointState, type PointOptions } from './point-mode';
 import { GridPointedAt, type GridPointArrow, type GridPointedPress, type GridPointedStep, type PointedAtGrid } from './pointed-at';
@@ -1162,11 +1165,9 @@ const editorModeLabelIds: Readonly<Record<OpenEdit<unknown>['mode'], string>> = 
 // drawn on at 100%; Excel's own Column Width stops at 255 characters, about 1,790 px.
 const typedWidthCeilingPx = 4096;
 
-/** The day it is where the browser stands (ADR-0851). */
-function browserDay(): IsoDay {
-    const now = new Date();
-    return { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
-}
+// How often a grid filtered by a period looks whether the day has turned, at the longest: a timer for the midnight alone
+// is late by as long as the machine slept (ADR-0854).
+const dayTurnCheckMs = 600_000;
 
 function setAttribute(element: Element, name: string, value: string | undefined): void {
     if (name === 'style') {
@@ -2429,6 +2430,9 @@ export class GridView<Row> {
     #onDeclaredKey: ((press: GridDeclaredKeyPress) => void | PromiseLike<void>) | undefined;
     #cancelMessage: (() => void) | undefined;
     #cancelRest: (() => void) | undefined;
+    // The next look at whether the day has turned under a period, and the Filter whose bounds were last asked for again.
+    #cancelDayTurn: (() => void) | undefined;
+    #staleFilter: GridFilter | undefined;
     #restAt: { readonly x: number; readonly y: number; readonly movedAt: number } | undefined;
     #pasteByteCap = defaultPasteByteCap;
     #editHeard: ((intent: GridEditIntent<Row>) => void | PromiseLike<void>) | undefined;
@@ -3395,6 +3399,7 @@ export class GridView<Row> {
         this.#cancelFollow?.();
         this.#cancelMessage?.();
         this.#cancelRest?.();
+        this.#cancelDayTurn?.();
         this.#repaint?.cancel();
         this.#stopEdgeTimer();
         this.#stopHighlightTimer();
@@ -4223,6 +4228,7 @@ export class GridView<Row> {
             popover.panel.showReplace(false);
             if (held) popover.panel.focusField();
         }
+        this.#renewPeriods();
     }
 
     // The order the grid's own gestures are judged under: the source's Row Sequence Version, carried past every
@@ -4248,7 +4254,38 @@ export class GridView<Row> {
         this.#noteRowsForSummary(previous);
         this.#userWritesTakenIn(window, windowStart);
         this.#invalidate();
+        this.#renewPeriods();
     };
+
+    // Holds each period in the Filter to its bounds as they are today (ADR-0854): asked for again where the source's are
+    // another day's, as in a view saved last month or as midnight passes. One the source answers with the same bounds is
+    // not asked for twice.
+    #renewPeriods(): void {
+        this.#cancelDayTurn?.();
+        this.#cancelDayTurn = undefined;
+        const { filter } = this.#state;
+        if (filter === undefined || Object.values(filter.columns).every(spec => isBlank(spec.period))) {
+            this.#staleFilter = undefined;
+            return;
+        }
+        const now = new Date();
+        const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+        this.#cancelDayTurn = this.#reports.clock.setTimer(() => { this.#renewPeriods(); }, Math.min(dayTurnCheckMs, Math.max(1, midnight - now.getTime())));
+        const columns = Object.fromEntries(Object.entries(filter.columns).map(([name, spec]) => {
+            const declared = this.#columns.find(({ column }) => column.name === name)?.column;
+            if (isBlank(spec.period) || declared?.type !== 'date') return [name, spec];
+            const today = periodCondition(spec.period, { dateType: declared.dateType, culture: this.#culture, temporal: this.#temporal });
+            return [name, specsEqual(spec, today) ? spec : today];
+        }));
+        const next = { ...filter, columns };
+        if (filtersEqual(filter, next)) {
+            this.#staleFilter = undefined;
+        } else if (!filtersEqual(filter, this.#staleFilter)) {
+            this.#staleFilter = filter;
+            this.#source.setFilter(next);
+            this.#invalidate();
+        }
+    }
 
     // Notes whether the rows moved under the figures (ADR-0130). Walked only while a question stands, of this source
     // and under this order; with none, nothing on screen can be wrong, and the stamp moves so that the next question
@@ -9866,7 +9903,7 @@ export class GridView<Row> {
             return {
                 name: column.name, index: c, pinned, style: pinned ? this.#styles.pinnedCell(c) : this.#styles.cell(c),
                 awayStyle: `position: absolute; left: ${geometry.offsetPxOf(c)}px; width: ${geometry.widthPxOf(c)}px`,
-                column: column.queryable === false ? undefined : { type: column.type, dateType: column.dateType, culture: this.#culture, temporal: this.#temporal },
+                column: column.queryable === false ? undefined : { type: column.type, dateType: column.dateType, culture: this.#culture, temporal: this.#temporal, words: id => this.#labelOf(id) },
                 spec: this.#filterOf(column.name),
                 label: filledWords(this.#labelOf(gridLabelIds.filterRowField), { label: header }),
                 textOf: value => textFor(column, value),

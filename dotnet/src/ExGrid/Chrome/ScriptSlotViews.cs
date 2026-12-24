@@ -82,6 +82,10 @@ public static class ScriptSlotAttributes
     /// the script ticks the value of the entry the checkbox was drawn for.</summary>
     public const string FilterValue = "data-ex-filter-value";
 
+    /// <summary>On the choice of a period (ADR-0854): a native <c>select</c> whose options' values are the
+    /// <see cref="GridFilterPeriodView.Id"/>s, with an empty option for "(none)", read in the browser as the operators are.</summary>
+    public const string FilterPeriod = "data-ex-filter-period";
+
     /// <summary>On a condition's operator, <c>first</c> or <c>second</c>: a native <c>select</c> whose
     /// options' values are the <see cref="GridFilterOperatorView.Id"/>s, with an empty option for the
     /// second's "(none)". A component that answers its choice in .NET would reach the core a round trip
@@ -266,7 +270,24 @@ public sealed record GridFilterConditionsView(
     IReadOnlyList<GridFilterOperatorView> Allowed,
     GridFilterConditionView First,
     FilterCombinator Combinator,
-    GridFilterConditionView? Second);
+    GridFilterConditionView? Second)
+{
+    /// <summary>The periods a Date column may be filtered by (ADR-0854), in the order they are offered; empty for any
+    /// other column.</summary>
+    public IReadOnlyList<GridFilterPeriodView> Periods { get; init; } = [];
+
+    /// <summary>The <see cref="GridFilterPeriodView.Id"/> of the period chosen, or null for "(none)". It is the whole
+    /// condition: while one is chosen, draw neither the operators nor their values.</summary>
+    public string? Period { get; init; }
+
+    /// <summary>The words that name the choice of a period.</summary>
+    public string PeriodLabel { get; init; } = "";
+}
+
+/// <summary>A period the condition form offers (ADR-0854).</summary>
+/// <param name="Id">The script's name for it: the value of its option.</param>
+/// <param name="Label">Its words.</param>
+public sealed record GridFilterPeriodView(string Id, string Label);
 
 /// <summary>An operator the condition form offers.</summary>
 /// <param name="Id">The script's name for it: the value of its option.</param>

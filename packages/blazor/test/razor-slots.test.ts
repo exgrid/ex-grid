@@ -253,7 +253,7 @@ function filter(): { readonly context: GridFilterPanelSlotContext; move(view: Fi
         subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
         setSearch: () => undefined, setAddToCurrent: () => undefined,
         setChecked: (value, checked) => { ticked.push([value, checked]); },
-        toggleAll: () => undefined, setOperator: () => undefined, setOperand: () => undefined, setCombinator: () => undefined,
+        toggleAll: () => undefined, setPeriod: () => undefined, setOperator: () => undefined, setOperand: () => undefined, setCombinator: () => undefined,
         setSecond: () => undefined, setSecondOperand: () => undefined, apply: () => undefined, cancel: () => undefined,
         valueListKey: () => false, focusRequest: 0, focusTarget: undefined, innerPopupChanged: () => undefined, takeFocus: () => undefined,
     };
@@ -355,7 +355,7 @@ describe('a filter panel whose value list is on its way', () => {
         const { slots, slot, order } = made();
         const panel = filter();
         const conditions: FilterPanelView = {
-            kind: 'conditions', allowed: ['equals', 'contains'], first: { operator: 'equals', operand: '', takesOperand: true, refusal: undefined },
+            kind: 'conditions', allowed: ['equals', 'contains'], periods: [], period: undefined, first: { operator: 'equals', operand: '', takesOperand: true, refusal: undefined },
             combinator: 'and', second: undefined, canApply: true, fetching: true,
         };
         panel.move(conditions);

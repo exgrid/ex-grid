@@ -68,8 +68,11 @@ function dayKey(date: object): number | string {
 
 /** A day as ISO's calendar names it. */
 export interface IsoDay {
+    /** The year, 1 to 9999. */
     readonly year: number;
+    /** The month, January being 1. */
     readonly month: number;
+    /** The day of the month, from 1. */
     readonly day: number;
 }
 

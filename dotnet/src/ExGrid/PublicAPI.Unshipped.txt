@@ -241,17 +241,59 @@ const ExGrid.Chrome.ColumnEditorLabelIds.TextPlaceholder = "{text}" -> string!
 const ExGrid.Chrome.GridLabelIds.FilterRowField = "filter-row-field" -> string!
 const ExGrid.Chrome.GridLabelIds.SearchBox = "search-box" -> string!
 const ExGrid.Chrome.GridLabelIds.SearchBoxClear = "search-box-clear" -> string!
+const ExGrid.Chrome.ScriptSlotAttributes.FilterPeriod = "data-ex-filter-period" -> string!
 ExGrid.Cells.GridEditIntent<TRow>.IsRead.get -> bool
 ExGrid.Cells.GridEditIntent<TRow>.IsRead.init -> void
 ExGrid.Cells.GridEditIntent<TRow>.Read.get -> object?
 ExGrid.Cells.GridEditIntent<TRow>.Read.init -> void
 ExGrid.Chrome.ColumnEditorLabelIds
+ExGrid.Chrome.GridFilterConditionsView.Period.get -> string?
+ExGrid.Chrome.GridFilterConditionsView.Period.init -> void
+ExGrid.Chrome.GridFilterConditionsView.PeriodLabel.get -> string!
+ExGrid.Chrome.GridFilterConditionsView.PeriodLabel.init -> void
+ExGrid.Chrome.GridFilterConditionsView.Periods.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Chrome.GridFilterPeriodView!>!
+ExGrid.Chrome.GridFilterConditionsView.Periods.init -> void
+ExGrid.Chrome.GridFilterPeriodView
+ExGrid.Chrome.GridFilterPeriodView.<Clone>$() -> ExGrid.Chrome.GridFilterPeriodView!
+ExGrid.Chrome.GridFilterPeriodView.Deconstruct(out string! Id, out string! Label) -> void
+ExGrid.Chrome.GridFilterPeriodView.Equals(ExGrid.Chrome.GridFilterPeriodView? other) -> bool
+ExGrid.Chrome.GridFilterPeriodView.GridFilterPeriodView(string! Id, string! Label) -> void
+ExGrid.Chrome.GridFilterPeriodView.Id.get -> string!
+ExGrid.Chrome.GridFilterPeriodView.Id.init -> void
+ExGrid.Chrome.GridFilterPeriodView.Label.get -> string!
+ExGrid.Chrome.GridFilterPeriodView.Label.init -> void
 ExGrid.ColumnEditor<TRow>
 ExGrid.Components.ExGrid<TRow>.SearchAsync(string! text) -> System.Threading.Tasks.Task!
 ExGrid.Components.ExGrid<TRow>.ShowFilterRow.get -> bool
 ExGrid.Components.ExGrid<TRow>.ShowFilterRow.set -> void
 ExGrid.Components.ExGrid<TRow>.ShowSearchBox.get -> bool
 ExGrid.Components.ExGrid<TRow>.ShowSearchBox.set -> void
+ExGrid.FilterPeriod
+ExGrid.FilterPeriod.Last12Months = 20 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.Last24Months = 21 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.Last30Days = 17 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.Last6Months = 19 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.Last7Days = 16 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.Last90Days = 18 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.LastMonth = 7 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.LastQuarter = 10 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.LastWeek = 4 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.LastYear = 13 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.NextMonth = 8 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.NextQuarter = 11 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.NextWeek = 5 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.NextYear = 14 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.ThisMonth = 6 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.ThisQuarter = 9 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.ThisWeek = 3 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.ThisYear = 12 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.Today = 0 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.Tomorrow = 2 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.YearToDate = 15 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriod.Yesterday = 1 -> ExGrid.FilterPeriod
+ExGrid.FilterPeriods
+ExGrid.FilterSpec.Period.get -> ExGrid.FilterPeriod?
+ExGrid.FilterSpec.Period.init -> void
 ExGrid.GridColumn<TRow>.Editor.get -> ExGrid.ColumnEditor<TRow>?
 ExGrid.GridColumn<TRow>.Editor.init -> void
 ExGrid.GridFilter.Search.get -> ExGrid.GridSearch?
@@ -357,14 +399,20 @@ static ExGrid.ComputedColumnRemoved.operator !=(ExGrid.ComputedColumnRemoved? le
 static ExGrid.ComputedColumnRemoved.operator ==(ExGrid.ComputedColumnRemoved? left, ExGrid.ComputedColumnRemoved? right) -> bool
 static ExGrid.ComputedColumns.After(System.Collections.Generic.IReadOnlyList<ExGrid.ComputedColumnDefinition!>! definitions, ExGrid.ComputedColumnChange! change) -> System.Collections.Generic.IReadOnlyList<ExGrid.ComputedColumnDefinition!>!
 static ExGrid.ComputedColumns.With<TRow>(System.Collections.Generic.IReadOnlyList<ExGrid.GridColumn<TRow>!>! columns, System.Collections.Generic.IReadOnlyList<ExGrid.ComputedColumnDefinition!>! definitions, bool queryable = true, System.Globalization.CultureInfo? culture = null, ExGrid.Columns.ColumnWidthSpec? width = null) -> ExGrid.ColumnsWithComputed<TRow>!
+override ExGrid.Chrome.GridFilterPeriodView.Equals(object? obj) -> bool
+override ExGrid.Chrome.GridFilterPeriodView.GetHashCode() -> int
+override ExGrid.Chrome.GridFilterPeriodView.ToString() -> string!
 override ExGrid.GridSearch.Equals(object? obj) -> bool
 override ExGrid.GridSearch.GetHashCode() -> int
 override ExGrid.GridSearch.ToString() -> string!
+static ExGrid.Chrome.GridFilterPeriodView.operator !=(ExGrid.Chrome.GridFilterPeriodView? left, ExGrid.Chrome.GridFilterPeriodView? right) -> bool
+static ExGrid.Chrome.GridFilterPeriodView.operator ==(ExGrid.Chrome.GridFilterPeriodView? left, ExGrid.Chrome.GridFilterPeriodView? right) -> bool
 static ExGrid.ColumnEditor<TRow>.Checkbox.get -> ExGrid.ColumnEditor<TRow>!
 static ExGrid.ColumnEditor<TRow>.Choice(System.Collections.Generic.IReadOnlyList<string!>! choices, bool allowOther = false) -> ExGrid.ColumnEditor<TRow>!
 static ExGrid.ColumnEditor<TRow>.Choice(System.Func<TRow, System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>!>>! choices, bool allowOther = false) -> ExGrid.ColumnEditor<TRow>!
 static ExGrid.ColumnEditor<TRow>.Date(System.DateOnly? min = null, System.DateOnly? max = null) -> ExGrid.ColumnEditor<TRow>!
 static ExGrid.ColumnEditor<TRow>.Number(decimal? min = null, decimal? max = null, decimal? step = null) -> ExGrid.ColumnEditor<TRow>!
+static ExGrid.FilterPeriods.Days(ExGrid.FilterPeriod period, System.DateOnly today, System.DayOfWeek weekStart) -> (System.DateOnly From, System.DateOnly Before)
 static ExGrid.GridSearch.operator !=(ExGrid.GridSearch? left, ExGrid.GridSearch? right) -> bool
 static ExGrid.GridSearch.operator ==(ExGrid.GridSearch? left, ExGrid.GridSearch? right) -> bool
 static ExGrid.GridViewStateJson.Read<TRow>(string! json, System.Collections.Generic.IEnumerable<ExGrid.GridColumn<TRow>!>! columns) -> ExGrid.GridViewState!

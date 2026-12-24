@@ -7,7 +7,7 @@
 import { createContext, createElement, useCallback, useContext, type ReactElement } from 'react';
 import { Button, Checkbox, Loader, NativeSelect, Radio, Text, TextInput, type MantineSize } from '@mantine/core';
 import {
-    filterPanelLabelIds, findPanelLabelIds, operatorLabelId, summaryLabelIds, type FilterOperator, type FilterPanelCondition,
+    filterPanelLabelIds, findPanelLabelIds, operatorLabelId, periodLabelId, summaryLabelIds, type FilterOperator, type FilterPanelCondition, type FilterPanelConditions,
     type GridCellEditorSlotContext, type GridCellMessageSlotContext, type GridEditorCompletionSlotContext, type GridFilterPanelSlotContext,
     type GridFindPanelSlotContext, type GridFormulaBarTextSlotContext, type GridLoadingIndicatorSlotContext, type GridMenuSlotContext, type GridNameBoxSlotContext,
     type GridSelectionSummarySlotContext,
@@ -37,6 +37,8 @@ function MantineMenu({ context }: { readonly context: GridMenuSlotContext }): Re
 /** One condition of the condition form: its operator, and its value where the operator takes one. */
 function conditionControls(context: GridFilterPanelSlotContext, condition: FilterPanelCondition | undefined, allowed: readonly FilterOperator[],
     second: boolean, size: MantineSize, handles: FilterPanelHandles): ReactElement[] {
+    // A Date column's first control is the choice of its period (ADR-0854).
+    const dated = context.columnType === 'date';
     const choices = allowed.map(operator => ({ value: operator, label: context.label(operatorLabelId(operator)) }));
     const operator = createElement(NativeSelect, {
         key: second ? 'second-operator' : 'operator', size,
@@ -48,7 +50,7 @@ function conditionControls(context: GridFilterPanelSlotContext, condition: Filte
             else if (second) context.setSecond(operatorOf(value, allowed));
             else context.setOperator(operatorOf(value, allowed));
         },
-        ...(second ? {} : { ref: handles.first }),
+        ...(second || dated ? {} : { ref: handles.first }),
     });
     if (condition === undefined || !condition.takesOperand) return [operator];
     const operand = createElement(TextInput, {
@@ -58,6 +60,22 @@ function conditionControls(context: GridFilterPanelSlotContext, condition: Filte
         ...(second ? {} : { ref: handles.search }),
     });
     return [operator, operand];
+}
+
+/** The choice of a period (ADR-0854), "(none)" first: the whole condition while one is chosen. */
+function periodControl(context: GridFilterPanelSlotContext, view: FilterPanelConditions, size: MantineSize, handles: FilterPanelHandles): ReactElement {
+    const none = { value: '', label: `${context.label(filterPanelLabelIds.period)}: ${context.label(filterPanelLabelIds.none)}` };
+    const choose = (value: string): void => {
+        const period = view.periods.find(each => each === value);
+        if (period === undefined && value !== '') throw new RangeError(`'${value}' is not a period this column's filter offers.`);
+        context.setPeriod(period);
+    };
+    return createElement(NativeSelect, {
+        key: 'period', size, 'aria-label': context.label(filterPanelLabelIds.period), ref: handles.first,
+        data: [none, ...view.periods.map(period => ({ value: period, label: context.label(periodLabelId(period)) }))],
+        value: view.period === undefined ? '' : view.period,
+        onChange: event => { choose(event.currentTarget.value); },
+    });
 }
 
 /** The operator an option names: one the core offered, never one a changed option claims (ADR-0009, FN-18). */
@@ -102,7 +120,8 @@ function MantineFilterPanel({ context }: { readonly context: GridFilterPanelSlot
                     onChange: event => { context.setChecked(each.value, event.currentTarget.checked); },
                 }))),
         ]
-        : [
+        : view.period !== undefined ? [periodControl(context, view, size, handles)] : [
+            ...(view.periods.length === 0 ? [] : [periodControl(context, view, size, handles)]),
             ...conditionControls(context, view.first, view.allowed, false, size, handles),
             createElement(Radio.Group, {
                 key: 'join', value: view.combinator, size,

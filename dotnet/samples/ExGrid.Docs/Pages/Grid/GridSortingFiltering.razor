@@ -106,6 +106,40 @@
                      Files="@(["Examples/Data/Trade.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="This month, last 30 days">
+        <p>
+            A column of dates offers periods in its menu: today, yesterday and tomorrow; this, last and next week, month,
+            quarter and year; the year to date; and the last 7, 30 or 90 days and 6, 12 or 24 months. In the Filter Row the
+            name is typed, <code>last 30 days</code> say.
+        </p>
+        <ul>
+            <li>
+                <strong>A period stays what it says.</strong> The grid keeps its name beside its two dates and writes the
+                dates again as the day turns, so a view saved in November with "this month" shows December in December, and
+                a grid left open overnight moves on at midnight.
+            </li>
+            <li>
+                <strong>Your source needs to know nothing new.</strong> A period reaches it as two ordinary clauses, from the
+                first day and before the day after the last. The name beside them, <code>FilterSpec.Period</code>, is for the grid.
+            </li>
+            <li>
+                <strong>The day is the user's</strong>, not the server's: it is read in the browser, with the offset their
+                midnight has on a column of instants. The week begins on the culture's day, Sunday in <code>en-US</code> and
+                Monday in <code>de-DE</code>.
+            </li>
+            <li>
+                <strong>Today is in.</strong> "Last 7 days" are seven days and today is the last. "This month" is the whole
+                month, and "Year to date" ends with today.
+            </li>
+        </ul>
+        <DocsExample Title="This month, last 30 days" Builtin="typeof(PeriodFilter)" Mud="typeof(PeriodFilterMud)"
+                     Files="@(["Examples/Data/Trade.cs"])" />
+        <p>
+            To set one from code, give the clauses and the name: <code>FilterPeriods.Days</code> in C# and
+            <code>filterPeriodDays</code> in TypeScript answer a period's first day and the day after its last.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="Search every column">
         <p>
             <code>ShowSearchBox</code> (<code>showSearchBox</code> in React) puts one field above the header. What is

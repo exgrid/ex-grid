@@ -1,0 +1,23 @@
+@using ExGrid.Chrome
+@using ExGrid.Docs.Examples.Data
+
+@* The trades run from five months ago to a month from now, whatever day you read this. *@
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExGrid TRow="Trade" Source="_source" Columns="_columns" ShowFilterRow="true" Chrome="_chrome"
+            ViewportHeight="360" ViewportWidth="ViewportSize.Stretch" />
+</MudExGridPaper>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+    private readonly InMemoryGridSource<Trade> _source = GridSource.From(Trade.Sample(200).Select((trade, i) =>
+        trade with { TradeDate = DateOnly.FromDateTime(DateTime.Today).AddDays(30 - i) }).ToArray());
+
+    private readonly GridColumn<Trade>[] _columns =
+    [
+        new("Id", ColumnType.Number, t => t.Id),
+        new("TradeDate", ColumnType.Date, t => t.TradeDate, header: "Trade date", dateType: DateType.DateOnly),
+        new("Book", ColumnType.Text, t => t.Book, filterUi: FilterUiMode.ValueList),
+        new("Instrument", ColumnType.Text, t => t.Instrument, filterUi: FilterUiMode.Both),
+        new("Notional", ColumnType.Number, t => t.Notional, format: v => ((decimal)v).ToString("N0")),
+    ];
+}

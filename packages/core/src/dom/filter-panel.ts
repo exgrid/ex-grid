@@ -10,7 +10,7 @@
 
 import type { FilterOperator, FilterSpec } from '../query/filter';
 import type { FilterPanelCondition, FilterPanelModel, FilterPanelValueList } from '../chrome/filter-panel-model';
-import { filterPanelLabelIds, operatorLabelId } from '../chrome/filter-panel-words';
+import { filterPanelLabelIds, operatorLabelId, periodLabelId } from '../chrome/filter-panel-words';
 
 export type { FilterPanelColumn, FilterUi } from '../chrome/filter-panel-model';
 
@@ -265,7 +265,25 @@ export class FilterPanel implements FilterPlace {
         };
         const view = model.view;
         if (view.kind !== 'conditions') throw new Error('Internal: the condition form was drawn over the value list.');
-        const { allowed } = view;
+        const { allowed, periods, period } = view;
+        // A period is the whole condition (ADR-0854), so its choice draws the form again, with the operators or without.
+        if (periods.length > 0) {
+            const chosen = doc.createElement('select');
+            chosen.className = 'ex-popover-period';
+            chosen.setAttribute('aria-label', model.label(filterPanelLabelIds.period));
+            chosen.append(option(doc, '', `${model.label(filterPanelLabelIds.period)}: ${model.label(filterPanelLabelIds.none)}`),
+                ...periods.map(each => option(doc, each, model.label(periodLabelId(each)))));
+            chosen.value = period === undefined ? '' : period;
+            chosen.addEventListener('change', () => {
+                this.#answers.answered();
+                model.setPeriod(periods.find(each => each === chosen.value));
+                this.#build();
+                this.focusFirst();
+            });
+            this.#form.append(chosen);
+            this.#first = chosen;
+            if (period !== undefined) return;
+        }
         const first = operatorSelect(doc, allowed, false, view.first.operator, model.label);
         first.addEventListener('change', () => {
             this.#answers.answered();
@@ -328,7 +346,7 @@ export class FilterPanel implements FilterPlace {
         this.#form.append(first, operand, join, second);
         showRefusal(refusal, operand, view.first);
         showSecond();
-        this.#first = first;
+        if (periods.length === 0) this.#first = first;
         this.#operandField = operand;
     }
 
