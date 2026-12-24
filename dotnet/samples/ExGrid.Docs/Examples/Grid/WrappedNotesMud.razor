@@ -1,9 +1,10 @@
+@using ExGrid.Cells
 @using ExGrid.Columns
 
 @* Notes on trades, wrapped in their column, each row as tall as its text (ADR-0872). The source counts the lines of every row,
    painted or not, from the widths of the font the grid paints in. *@
 <MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
-    <ExGrid TRow="DeskNote" Source="_source" Columns="_columns" Chrome="_chrome" OnColumnWidthChanged="Widen" ViewportHeight="420"
+    <ExGrid TRow="DeskNote" Source="_source" Columns="_columns" Chrome="_chrome" OnColumnWidthChanged="Widen" OnEdit="Write" ViewportHeight="420"
             ViewportWidth="ViewportSize.Stretch" />
 </MudExGridPaper>
 
@@ -26,12 +27,15 @@
         _columns = Columns();
     }
 
+    // What was typed, its line breaks with it: another row, never the same one changed, so the source fits it anew.
+    private void Write(GridEditIntent<DeskNote> edit) => _source.ReplaceRow(edit.Row, edit.Row with { Text = edit.Value });
+
     private GridColumn<DeskNote>[] Columns() =>
     [
         new("Id", ColumnType.Number, n => n.Id, width: Width("Id")),
         new("Desk", ColumnType.Text, n => n.Desk, width: Width("Desk")),
         new("Author", ColumnType.Text, n => n.Author, width: Width("Author")),
-        new("Text", ColumnType.Text, n => n.Text, header: "Note", width: Width("Text")) { Wrap = new() },
+        new("Text", ColumnType.Text, n => n.Text, header: "Note", width: Width("Text"), editable: true) { Wrap = new() },
         new("Next", ColumnType.Text, n => n.Next, header: "Next step", width: Width("Next")) { Wrap = new(maxLines: 2) },
     ];
 

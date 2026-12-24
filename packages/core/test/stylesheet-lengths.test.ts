@@ -279,6 +279,8 @@ const bareLengths = new Map<string, string>([
     ['.ex-calendar-name | font-size | 0.8em', calendar],
     ['.ex-calendar-day[aria-current="date"] | outline | 1px', calendar],
     ['.ex-calendar-day[aria-current="date"] | outline-offset | -3px', calendar],
+    ['.ex-edit-dialog .ex-editor.ex-editor-framed.ex-editor-lines | height | 7.5em', touchFrame],
+    ['.ex-edit-dialog .ex-editor.ex-editor-framed.ex-editor-lines | padding-block | 8px', touchFrame],
     ['.ex-edit-dialog-actions | gap | 8px', touchFrame],
     ['.ex-edit-dialog-button | min-height | 44px', touchFrame],
     ['.ex-edit-dialog-button | min-width | 88px', touchFrame],

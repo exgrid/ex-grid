@@ -411,6 +411,8 @@ is added to the stable table, so what a Consumer may style does not grow:
   `ex-value-list`, `ex-mark-result`, `ex-editor-away`, `ex-point-on-reference`;
 - a wrapped cell's `ex-wrapped`, with the `--ex-line-pitch` and `--ex-lines-top` its lines stand by, which are arithmetic
   ([ADR-0872](./0872-text-wraps-in-its-column-and-its-row-is-as-tall-as-the-lines-counted-from-the-fonts-widths.md), entered here on 2026-12-24);
+- an editor of lines' `ex-editor-lines`, whose lines stand by the same two
+  ([ADR-0879](./0879-the-cell-editor-holds-the-lines-of-its-text-and-alt-enter-breaks-one.md), entered here on 2026-12-24);
 - the Keyboard Field's `ex-key-field`, `ex-key-field-layer`, `ex-key-field-held`,
   `ex-key-field-composing`;
 - the popovers' parts: every class that begins `ex-popover-` and is not named above (`-body`,

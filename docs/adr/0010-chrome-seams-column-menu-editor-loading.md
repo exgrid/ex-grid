@@ -552,3 +552,9 @@ built-in Chrome could do so only with `showModal()`, which is not on ADR-0021's 
 - It holds nothing of the grid's state, and decides nothing.
 
 Every other seam keeps the core's frame.
+
+## An editor may hold lines — 2026-12-24
+
+*(With [ADR-0879](./0879-the-cell-editor-holds-the-lines-of-its-text-and-alt-enter-breaks-one.md).)* The Cell Editor above is one line. Over a cell of a Wrapped Column
+([ADR-0872](./0872-text-wraps-in-its-column-and-its-row-is-as-tall-as-the-lines-counted-from-the-fonts-widths.md)), and over a text that has
+line breaks of its own, it is a `textarea` as tall as its text, and Alt+Enter breaks a line. The keys above keep their meanings there.

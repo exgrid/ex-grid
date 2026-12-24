@@ -1,3 +1,5 @@
+import { isA } from './any-window';
+
 // A caret placed from script at either end of a field's text, brought into view as the field brings the user's own:
 // setting the value or the selection from script moves no view (tickets 32 and 75, the C# core's showCaret). At the
 // start the field shows its start; at the end the offset is set past the far end, and the browser clamps it, so the
@@ -11,6 +13,8 @@
 const pastTheEnd = 2 ** 31 - 1;
 
 export function showCaret(field: HTMLInputElement | HTMLTextAreaElement, at: number): void {
-    if (at <= 0) field.scrollLeft = 0;
-    else if (at >= field.value.length) field.scrollLeft = pastTheEnd;
+    // A text area wraps its lines to its width, so its caret is only ever out of view above or below (ADR-0879).
+    const axis = isA(field, 'HTMLTextAreaElement') ? 'scrollTop' : 'scrollLeft';
+    if (at <= 0) field[axis] = 0;
+    else if (at >= field.value.length) field[axis] = pastTheEnd;
 }

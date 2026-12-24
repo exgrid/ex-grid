@@ -197,6 +197,8 @@ start. A double tap opens it (section 4); a mouse, a key and a typed character k
 - **The Chrome's field fills the framed box**, a Blazor Chrome's through the `display: contents` holder its slot is
   drawn in, and the buttons are drawn whole by the core's stylesheet, so a page's reset of its own buttons does
   not leave two bare words.
+- **A text of lines has a field a few lines tall, and Enter breaks one there** *(2026-12-24,
+  [ADR-0879](./0879-the-cell-editor-holds-the-lines-of-its-text-and-alt-enter-breaks-one.md))*: a software keyboard has no Alt+Enter, and OK commits.
 - **Nothing stands over the cell while the dialog is open.** The Selection and the Focus are painted as for an
   inline edit, and the cell scrolls with the rows as usual; the dialog does not follow it.
 

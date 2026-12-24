@@ -77,7 +77,7 @@ const editorKind: RazorSlotKind<GridCellEditorSlotContext> = {
         return {
             json: JSON.stringify({
                 column: editor.column, columnType: editor.columnType, initialText: editor.initialText,
-                mode: view.mode, error: view.error === undefined ? null : view.error, pending: view.pending,
+                mode: view.mode, error: view.error === undefined ? null : view.error, pending: view.pending, lines: view.lines,
             }),
             drawn: undefined,
             memo: undefined,

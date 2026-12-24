@@ -415,3 +415,8 @@ the run's case. It was F2.)*
     chose (Q46) that F2 there move only between Caret and Point, so that the bar was never in
     Overwrite and `Home` there never committed. The tenth run showed that Excel's bar does go to
     Enter, and the user chose Excel's behaviour (Q47).
+
+## A text of lines in the bar *(2026-12-24)*
+
+*(With [ADR-0879](./0879-the-cell-editor-holds-the-lines-of-its-text-and-alt-enter-breaks-one.md).)* The bar stays one line high and holds the line breaks of
+its text, in a `textarea`: it shows the first line, and Alt+Enter breaks one where the cell is edited on lines.

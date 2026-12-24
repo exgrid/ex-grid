@@ -122,10 +122,17 @@
             told what to count by through <code>IRowFitSource</code> (<code>setRowFit</code> in script).
             Counting a million notes takes about a second, once, when they arrive and when the column's width changes.
         </p>
+        <p>
+            An editable cell of such a column is edited on its lines, and so is any text that has line breaks, in the
+            cell and in the Formula Bar. <kbd>Alt</kbd>+<kbd>Enter</kbd> breaks a line, as in Excel, and <kbd>Enter</kbd>
+            commits; in the dialog a touch opens, <kbd>Enter</kbd> breaks a line and OK commits. The editor grows with what is typed, and
+            the row follows once it is committed. A cell editor of your own is told by <code>Lines</code> (<code>lines</code> in script)
+            to draw a <code>textarea</code>.
+        </p>
         <DocsExample Title="Notes as tall as their text" Builtin="typeof(WrappedNotes)" Mud="typeof(WrappedNotesMud)"
                      Files="@(["Examples/Grid/DeskNote.cs"])">
             Drag the right edge of Note, or double-click it: the lines break again and the rows follow. Next step asks its
-            row for two lines at most.
+            row for two lines at most. Double-click a note to edit it, and press Alt+Enter for another line.
         </DocsExample>
     </DocsSection>
 

@@ -213,7 +213,7 @@ public class ScriptGridChromeTests : BunitContext
         public ScriptSlots ScriptSlots => ScriptSlots.CellEditor;
 
         public RenderFragment? CellEditor(GridCellEditorView view) => builder => builder.AddContent(0,
-            $"{view.Column} {view.Type} '{view.InitialText}' {view.Mode} error '{view.Error}' pending {view.IsPending}");
+            $"{view.Column} {view.Type} '{view.InitialText}' {view.Mode} error '{view.Error}' pending {view.IsPending} lines {view.Lines}");
     }
 
     [Fact] // ADR-0410 section 3: the Cell Editor's view crosses as data, drawn again as its mode, its error and its pending commit change
@@ -221,12 +221,12 @@ public class ScriptGridChromeTests : BunitContext
     {
         var cut = Grid(new EditorChrome());
         await cut.InvokeAsync(() => Bridge().MountSlot(1, 1, "cellEditor",
-            "{\"column\":\"Book\",\"columnType\":\"text\",\"initialText\":\"a\",\"mode\":\"overwrite\",\"error\":null,\"pending\":false}"));
-        Assert.Equal("Book Text 'a' Overwrite error '' pending False", cut.Find(".ex-razor-slot").TextContent);
+            "{\"column\":\"Book\",\"columnType\":\"text\",\"initialText\":\"a\",\"mode\":\"overwrite\",\"error\":null,\"pending\":false,\"lines\":false}"));
+        Assert.Equal("Book Text 'a' Overwrite error '' pending False lines False", cut.Find(".ex-razor-slot").TextContent);
 
         await cut.InvokeAsync(() => Bridge().UpdateSlot(1, 2,
-            "{\"column\":\"Book\",\"columnType\":\"text\",\"initialText\":\"a\",\"mode\":\"point\",\"error\":\"Not a book\",\"pending\":true}"));
-        Assert.Equal("Book Text 'a' Point error 'Not a book' pending True", cut.Find(".ex-razor-slot").TextContent);
+            "{\"column\":\"Book\",\"columnType\":\"text\",\"initialText\":\"a\",\"mode\":\"point\",\"error\":\"Not a book\",\"pending\":true,\"lines\":true}"));
+        Assert.Equal("Book Text 'a' Point error 'Not a book' pending True lines True", cut.Find(".ex-razor-slot").TextContent);
     }
 
     private sealed class BarChrome : IGridChrome

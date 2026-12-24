@@ -189,16 +189,18 @@ function MuiFindPanel({ context }: { readonly context: GridFindPanelSlotContext 
         }, view.outcome));
 }
 
-/** The Cell Editor's field, uncontrolled as the hook asks: the core reads it at the commit and marks a Reject on it. */
+/** The Cell Editor's field, uncontrolled as the hook asks: the core reads it at the commit and marks a Reject on it.
+ * A text area where the text stands on lines (ADR-0879). */
 function MuiCellEditor({ context }: { readonly context: GridCellEditorSlotContext }): ReactElement {
-    const { field, defaultValue } = useCellEditor(context);
-    return createElement('input', { ref: field, defaultValue, className: 'mui-ex-editor' });
+    const { view, field, defaultValue } = useCellEditor(context);
+    return createElement(view.lines ? 'textarea' : 'input', { ref: field, defaultValue, className: 'mui-ex-editor' });
 }
 
-/** The Formula Bar's text field, uncontrolled, dimmed where its text is borrowed. */
+/** The Formula Bar's text field, uncontrolled, dimmed where its text is borrowed. A text area, one line high, for every
+ * text, so one of lines keeps them (ADR-0879). */
 function MuiBarText({ context }: { readonly context: GridFormulaBarTextSlotContext }): ReactElement {
     const { view, field } = useFormulaBarText(context);
-    return createElement('input', { ref: field, className: 'mui-ex-formula-bar-text', 'data-borrowed': view.borrowed ? '' : undefined });
+    return createElement('textarea', { ref: field, className: 'mui-ex-formula-bar-text', 'data-borrowed': view.borrowed ? '' : undefined });
 }
 
 /** The Name Box's field. */

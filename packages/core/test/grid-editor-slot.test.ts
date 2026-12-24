@@ -143,12 +143,12 @@ describe('the Cell Editor\'s slot', () => {
         await painted();
         key('a');
         const context = defined(drawn.contexts[0], 'the editor drawn');
-        expect(context.view()).toEqual({ mode: 'overwrite', error: undefined, pending: false });
+        expect(context.view()).toEqual({ mode: 'overwrite', error: undefined, pending: false, lines: false });
         key('Enter');
         await painted();
         expect([field(root).getAttribute('aria-invalid'), field(root).getAttribute('aria-describedby'), document.activeElement])
             .toEqual(['true', q(root, '.ex-message').id, field(root)]);
-        expect(drawn.views.at(-1)).toEqual({ mode: 'overwrite', error: '\'a\' is not a number', pending: false });
+        expect(drawn.views.at(-1)).toEqual({ mode: 'overwrite', error: '\'a\' is not a number', pending: false, lines: false });
         key('F2');
         expect(context.view().mode).toBe('caret');
         // The Chrome's field carries the core's name and mode as the core's own does (ADR-0580).

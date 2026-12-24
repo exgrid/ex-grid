@@ -11,6 +11,7 @@
 // as `@ex-grid/react`'s portals do, keeps its component and that component's state across the two.
 
 import { isA } from './any-window';
+import { type EditorField, fieldText, writeField } from './editor-lines';
 import type { CompletionCandidate, EditorHint } from '../cells/editor-text';
 import type { FilterPanelModel, FilterPanelView, FilterUi } from '../chrome/filter-panel-model';
 import { findPanelLabelIds } from '../chrome/find-panel-labels';
@@ -287,6 +288,10 @@ export interface CellEditorView {
     readonly error: string | undefined;
     /** Whether the commit is pending (ADR-0380 section 3): the core has made the field read only, and the box busy. */
     readonly pending: boolean;
+    /** Whether the text stands on lines (ADR-0879): its column wraps, or it has a line break of its own. Draw a
+     * `textarea` then, and an `input` otherwise: an `input` drops line breaks, so it shows the text in one line, and
+     * loses its breaks once the user types. */
+    readonly lines: boolean;
 }
 
 /**
@@ -1128,9 +1133,6 @@ export class SlottedFindPanel implements FindPlace {
     }
 }
 
-/** A text field the core reads and writes. */
-export type EditorField = HTMLInputElement | HTMLTextAreaElement;
-
 /**
  * The Cell Editor, drawn by a Chrome slot (ADR-0390): the box is the core's, standing over the cell as the built-in
  * editor does, and the contents draw the field inside it and hand it over through `takeFocus`, as they draw it and
@@ -1174,7 +1176,7 @@ export class SlottedEditor {
                 if (!this.#slot.live) return;
                 if (field !== this.#field) {
                     this.#field = field;
-                    if (field.value !== this.#text) field.value = this.#text;
+                    writeField(field, this.#text);
                     this.#taken(field);
                 }
                 this.#slot.takeFocus(field, options);
@@ -1197,28 +1199,29 @@ export class SlottedEditor {
      * show is then not what would be written (the spine's first rule). */
     get text(): string {
         // Before a field is handed over, the text is the one the core holds (ADR-0010).
-        return this.field()?.value ?? this.#text;
+        const field = this.field();
+        return field === undefined ? this.#text : fieldText(field, this.#text);
     }
 
     /** Writes the editor's text, as the core writes its own editor's: the field's, where one stands. */
     set text(text: string) {
         this.#text = text;
         const field = this.field();
-        if (field !== undefined && field.value !== text) field.value = text;
+        if (field !== undefined) writeField(field, text);
     }
 
     /** The text to commit: the field's, which must stand. */
     committed(): string {
         const field = this.field();
         if (field === undefined) throw new Error('The cell editor\'s contents drew no text field to commit: hand the field to takeFocus once drawn (ADR-0390).');
-        return field.value;
+        return fieldText(field, this.#text);
     }
 
     /** Tells the contents the view, where it changed since they last heard it. */
     review(): void {
         const view = this.#view();
         const shown = this.#shown;
-        if (shown !== undefined && shown.mode === view.mode && shown.error === view.error && shown.pending === view.pending) return;
+        if (shown !== undefined && shown.mode === view.mode && shown.error === view.error && shown.pending === view.pending && shown.lines === view.lines) return;
         this.#shown = Object.freeze(view);
         if (shown === undefined) return;
         this.#listeners.tell();
@@ -1306,9 +1309,9 @@ export class BarField<Context> {
         });
     }
 
-    /** The built-in field, `input`, which is its own box. */
-    static builtIn<Context>(input: HTMLInputElement): BarField<Context> {
-        return new BarField<Context>(input, input, undefined);
+    /** The built-in field, which is its own box. */
+    static builtIn<Context>(field: EditorField): BarField<Context> {
+        return new BarField<Context>(field, field, undefined);
     }
 
     /** A field `chrome[name]` draws in `box` by `mount`, with the context `context` makes around its `takeField`; a text

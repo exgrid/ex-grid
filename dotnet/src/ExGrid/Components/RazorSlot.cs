@@ -77,7 +77,10 @@ internal static class RazorSlot
                     var other => throw new InvalidOperationException($"Internal: the script sent '{other}' as the editor's mode."),
                 },
                 ScriptJson.Present(json, "error", out var error) ? error.GetString() : null,
-                json.GetProperty("pending").GetBoolean()),
+                json.GetProperty("pending").GetBoolean())
+            {
+                Lines = json.GetProperty("lines").GetBoolean(),
+            },
             ScriptSlots.FormulaBarText => new GridFormulaBarTextView(),
             ScriptSlots.NameBox => new GridNameBoxView(),
             ScriptSlots.EditorCompletion => new GridEditorCompletionView(

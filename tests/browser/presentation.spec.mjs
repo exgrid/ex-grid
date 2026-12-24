@@ -697,7 +697,7 @@ const INTERNAL_CLASSES = [
     'ex-pointed-at', 'ex-point-dashes',
     'ex-copied-range',
     // ADR-0029, "The classes UX-4's walk found unnamed" (2026-10-11): internal, every one.
-    'ex-ceiling-probe', 'ex-focus-wrap', 'ex-hashes', 'ex-hover-row', 'ex-message', 'ex-select-all', 'ex-wrapped',
+    'ex-ceiling-probe', 'ex-focus-wrap', 'ex-hashes', 'ex-hover-row', 'ex-message', 'ex-select-all', 'ex-wrapped', 'ex-editor-lines',
     'ex-value-list', 'ex-mark-result', 'ex-editor-away', 'ex-point-on-reference',
     'ex-key-field', 'ex-key-field-layer', 'ex-key-field-held', 'ex-key-field-composing',
     // The same section: the selection's tint and the pinned shade layer (ADR-0206).
