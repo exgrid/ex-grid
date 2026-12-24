@@ -79,6 +79,12 @@ helper that says the width and the rule it came from
 ([ADR-0903](./docs/adr/0903-a-numbers-axis-may-be-divided-into-bins-and-a-histogram-counts-what-each-holds.md)).
 _Avoid_: bucket (an Amount per period's interval, which may be longer than its neighbour), class, group
 
+**Heat Map**:
+A chart whose series are read by colour and not by height: each is a row, and each of its values a cell at its position. The colours are nine
+bands from the lowest value to the highest, or on both sides of a centre, on one scale the viewer never moves. No Series Kind: its values are
+Levels or Amounts ([ADR-0906](./docs/adr/0906-a-heat-map-reads-each-series-as-a-row-of-colours-and-says-where-a-cell-has-no-value.md)).
+_Avoid_: heat (a surface's colour tokens), matrix (one with the same names both ways), colour scale (a sheet's conditional format)
+
 **Ranking**:
 Names in the order of a value, the largest or the smallest first, and which of them are kept: made by the Consumer, with a helper that says how
 many are left out and what they come to, and never by the chart. A Pareto chart is one with its Cumulative Share

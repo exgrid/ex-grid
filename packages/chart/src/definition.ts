@@ -8,13 +8,14 @@ import { eventRefusal } from './event-marks';
 import { forecastRefusal } from './forecast';
 import { roundTrip } from './invariant-text';
 import type {
-    AppearanceKeys, AxisClock, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartValue, EventMark, PointLabels, ReferenceLine, RoundShape, SeriesInterval,
+    AppearanceKeys, AxisClock, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartValue, EventMark, HeatMap, PointLabels, ReferenceLine, RoundShape, SeriesInterval,
 } from './model';
 import { elementAt, unreachable } from './must';
 import { pointLabelsRefusal, stackLabelsRefusal } from './point-labels';
 import { pointScaleRefusal } from './point-scales';
 import { disagreement, hasOpen, wholeBar } from './price-ranges';
 import { meanOfSeries, medianOfSeries, referenceRefusal } from './reference-lines';
+import { heatRefusal } from './heat-map';
 import { roundRefusal } from './round';
 import { partsWritten, writesDate } from './ticks';
 import { stackedLevelRefusal } from './stacked-areas';
@@ -270,6 +271,8 @@ export interface ChartDefinitionOptions {
     readonly stackLabels?: PointLabels;
     /** Whether its Stack of shares is drawn round, a circle at each name of its labels axis (ADR-0902); as bars or areas by default. */
     readonly round?: RoundShape;
+    /** That its series are rows and their values cells, read by colour (ADR-0906); by height by default. */
+    readonly heatMap?: HeatMap;
 }
 
 /**
@@ -285,6 +288,7 @@ export class ChartDefinition {
     readonly #eventMarks: readonly EventMark[];
     readonly #stackLabels: Required<PointLabels> | undefined;
     readonly #round: RoundShape | undefined;
+    readonly #heatMap: HeatMap | undefined;
 
     /** A chart of the given series on the given axis; refused when it cannot be drawn as asked. */
     constructor(options: ChartDefinitionOptions) {
@@ -308,6 +312,13 @@ export class ChartDefinition {
             throw new ChartRefusedError(roundProblem);
         }
         this.#round = options.round;
+        const heat = options.heatMap;
+        const heatProblem = heat === undefined ? undefined
+            : heatRefusal(heat, this.#axis, this.#series, this.#referenceLines, this.#eventMarks, options.round);
+        if (heatProblem !== undefined) {
+            throw new ChartRefusedError(heatProblem);
+        }
+        this.#heatMap = heat === undefined ? undefined : Object.freeze({ ...heat });
     }
 
     /** The horizontal axis. */
@@ -343,6 +354,11 @@ export class ChartDefinition {
     /** The circle its Stack of shares is drawn as, or `undefined` for bars or areas (ADR-0902). */
     get round(): RoundShape | undefined {
         return this.#round;
+    }
+
+    /** How its series are read by colour, or `undefined` for a chart read by height (ADR-0906). */
+    get heatMap(): HeatMap | undefined {
+        return this.#heatMap;
     }
 }
 

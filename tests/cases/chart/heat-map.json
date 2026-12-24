@@ -1,0 +1,1696 @@
+{
+  "about": "Series read as rows of colours (ADR-0906): where the rows, the columns and the cells stand on every kind of axis, the one scale their colours are read on and its bar, what is written in a cell, what is left out and said, what the pointer finds, what is read and summed up, and what is refused.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0906: each series is a row, the first at the top, and each position a column",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, -1], [1, 0], [2, 3]]}
+        ],
+        "heatMap": {"centre": 0, "title": "P&L"}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.rows", "map": "seriesId", "is": ["r", "c"]},
+        {"at": "heatMap.rows", "map": "name", "is": ["Rates", "Credit"]},
+        {"at": "heatMap.rows", "map": "y", "is": [29, 150], "near": 1e-06},
+        {"at": "heatMap.rows", "map": "height", "is": [121, 121], "near": 1e-06},
+        {"at": "heatMap.columns", "map": "from", "is": [0, 1, 2]},
+        {"at": "heatMap.columns", "map": "to", "is": [0, 1, 2]},
+        {"at": "heatMap.columns", "map": "x", "is": [65, 225, 385], "near": 1e-06},
+        {"at": "heatMap.columns", "map": "width", "is": [160, 160, 160], "near": 1e-06},
+        {"at": "xTicks", "near": 1e-06, "is": [[0, 145.255555556, "Q1"], [1, 304.966666667, "Q2"], [2, 464.677777778, "Q3"]]},
+        {"at": "notes", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0906: a cell stands at its row's place and its column's",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, -1], [1, 0], [2, 3]]}
+        ],
+        "heatMap": {"centre": 0, "title": "P&L"}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.cells", "map": "point", "is": [0, 1, 2, 0, 1, 2]},
+        {"at": "heatMap.cells", "map": "band", "is": [6, 3, 8, 3, 4, 6], "near": 1e-06},
+        {"at": "heatMap.cells", "map": "count", "is": [1, 1, 1, 1, 1, 1]},
+        {"at": "heatMap.cells", "map": "label", "is": [null, null, null, null, null, null]}
+      ]
+    },
+    {
+      "name": "ADR-0906: a chart read by height has none",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, -1], [1, 0], [2, 3]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "heatMap", "is": null}]
+    },
+    {
+      "name": "ADR-0906: it has one panel with no vertical axis and no legend",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, -1], [1, 0], [2, 3]]}
+        ],
+        "heatMap": {"centre": 0, "title": "P&L"}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels", "count": true, "is": 1},
+        {"at": "panels.0.left", "is": null},
+        {"at": "panels.0.right", "is": null},
+        {"at": "panels.0.legend", "empty": true},
+        {"at": "panels.0.plot", "near": 1e-06, "is": {"x": 65.4, "y": 29, "width": 479.133333333, "height": 242}},
+        {"at": "panels.0.series", "map": "id", "is": ["r", "c"]}
+      ]
+    },
+    {
+      "name": "ADR-0906: with a centre both sides reach alike, as far as the farthest value",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, -1], [1, 0], [2, 3]]}
+        ],
+        "heatMap": {"centre": 0, "title": "P&L"}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.key.from", "is": -8},
+        {"at": "heatMap.key.to", "is": 8},
+        {"at": "heatMap.diverging", "is": true},
+        {"at": "heatMap.key.ticks", "map": "label", "is": ["-5", "0", "5"]},
+        {"at": "heatMap.key.box", "near": 1e-06, "is": {"x": 558.533333333, "y": 29, "width": 12, "height": 140}}
+      ]
+    },
+    {
+      "name": "ADR-0906: without one the bands run from the lowest value to the highest",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "level", "points": [[0, 1], [1, 4], [2, 9]]},
+          {"id": "c", "name": "Credit", "kind": "level", "points": [[0, 2], [1, 5], [2, 10]]}
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.key.from", "is": 1},
+        {"at": "heatMap.key.to", "is": 10},
+        {"at": "heatMap.diverging", "is": false},
+        {"at": "heatMap.cells", "map": "band", "is": [0, 3, 8, 1, 4, 8], "near": 1e-06},
+        {"at": "heatMap.key.ticks", "map": "value", "is": [2, 4, 6, 8, 10], "near": 1e-06},
+        {"at": "heatMap.key.bands", "is": 9}
+      ]
+    },
+    {
+      "name": "ADR-0906: a centre is among the ticks whatever it is",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]]}],
+        "heatMap": {"centre": 1.3}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.key.ticks", "map": "label", "is": ["-5", "0", "1.3", "5"], "near": 1e-06},
+        {"at": "heatMap.key.from", "is": -5.4},
+        {"at": "heatMap.key.to", "is": 8}
+      ]
+    },
+    {
+      "name": "ADR-0906: a centre no value reaches is the middle still",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, 2], [2, 8]]}],
+        "heatMap": {"centre": 100}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.key.from", "is": 2},
+        {"at": "heatMap.key.to", "is": 198},
+        {"at": "heatMap.cells", "map": "band", "is": [0, 0, 0], "near": 1e-06}
+      ]
+    },
+    {
+      "name": "ADR-0906: one value alone has a scale around it",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 5]]}],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.key.from", "is": 4.5},
+        {"at": "heatMap.key.to", "is": 5.5},
+        {"at": "heatMap.cells", "map": "band", "is": [4], "near": 1e-06}
+      ]
+    },
+    {
+      "name": "ADR-0906: hiding a row closes the others up and changes no colour",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, -1], [1, 0], [2, 3]]}
+        ],
+        "heatMap": {"centre": 0, "title": "P&L"}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"hidden": ["r"]}},
+      "expect": [
+        {"at": "heatMap.rows", "map": "seriesId", "is": ["c"]},
+        {"at": "heatMap.rows", "map": "height", "is": [242], "near": 1e-06},
+        {"at": "heatMap.cells", "map": "band", "is": [3, 4, 6], "near": 1e-06},
+        {"at": "heatMap.key.from", "is": -8},
+        {"at": "heatMap.key.to", "is": 8}
+      ]
+    },
+    {
+      "name": "ADR-0906: a narrowed range changes no colour",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, -1], [1, 0], [2, 3]]}
+        ],
+        "heatMap": {"centre": 0, "title": "P&L"}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"from": 0, "to": 1}},
+      "expect": [
+        {"at": "heatMap.columns", "map": "from", "is": [0, 1]},
+        {"at": "heatMap.cells", "map": "band", "is": [6, 3, 3, 4], "near": 1e-06},
+        {"at": "heatMap.key.to", "is": 8},
+        {"at": "heatMap.columns", "map": "width", "is": [240, 240], "near": 1e-06}
+      ]
+    },
+    {
+      "name": "ADR-0906: a missing value has no band, and so has a position the row has no point at",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, null], [2, 8]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, -1], [2, 3]]}
+        ],
+        "heatMap": {"centre": 0}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.cells", "map": "point", "is": [0, -1, 2, 0, -1, 1]},
+        {"at": "heatMap.cells", "map": "band", "is": [6, null, 8, 3, null, 6], "near": 1e-06},
+        {"at": "heatMap.cells", "map": "count", "is": [1, 0, 1, 1, 0, 1]},
+        {"at": "heatMap.parted", "is": true},
+        {"at": "notes", "is": ["2 cells have no value, crossed by a thin line."]}
+      ]
+    },
+    {
+      "name": "ADR-0906: one cell with no value is said as one",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, null], [2, 8]]}],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "notes", "is": ["1 cell has no value, crossed by a thin line."]}]
+    },
+    {
+      "name": "ADR-0906: in cells too small for a line the notes say there is no colour",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Hour"},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "points": [
+              {"generate": {"count": 100, "x": {"from": 0, "step": 1}, "y": {"mod": 7}}},
+              {"generate": {"count": 100, "x": {"from": 101, "step": 1}, "y": {"mod": 7}}}
+            ]
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "amount",
+            "points": [{"generate": {"count": 201, "x": {"from": 0, "step": 1}, "y": {"mod": 7}}}]
+          }
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "heatMap.parted", "is": false}, {"at": "notes", "is": ["1 cell has no value and no colour."], "near": 1e-06}]
+    },
+    {
+      "name": "ADR-0906: a name no row has a value at is a column of its own",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [2, 8]]}],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "heatMap.columns", "map": "from", "is": [0, 1, 2]}, {"at": "heatMap.cells", "map": "point", "is": [0, -1, 1]}]
+    },
+    {
+      "name": "ADR-0906: an Amount's points stand in any order",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[2, 8], [0, 4], [1, -2]]}],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "heatMap.cells", "map": "point", "is": [1, 2, 0]}]
+    },
+    {
+      "name": "ADR-0906: a chart whose values are all missing has no colour bar",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, null], [1, null], [2, null]]}],
+        "heatMap": {"title": "P&L"}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.key", "is": null},
+        {"at": "panels.0.plot", "near": 1e-06, "is": {"x": 57, "y": 8, "width": 535, "height": 263}},
+        {"at": "notes", "is": ["3 cells have no value, crossed by a thin line."]}
+      ]
+    },
+    {
+      "name": "ADR-0906: with every row hidden the scale and the positions stay",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, -1], [1, 0], [2, 3]]}
+        ],
+        "heatMap": {"centre": 0, "title": "P&L"}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"hidden": ["r", "c"]}},
+      "expect": [
+        {"at": "heatMap.rows", "empty": true},
+        {"at": "heatMap.cells", "empty": true},
+        {"at": "heatMap.key.from", "is": -8},
+        {"at": "heatMap.columns", "count": true, "is": 3},
+        {"at": "notes", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0906: a chart with no series is laid out",
+      "definition": {"axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]}, "series": [], "heatMap": {}},
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "heatMap.rows", "empty": true}, {"at": "panels", "empty": true}, {"at": "heatMap.key", "is": null}]
+    },
+    {
+      "name": "ADR-0906: the days of a week stand a day wide each, and the weekend is a gap",
+      "definition": {
+        "axis": {"values": "dates"},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "points": [[{"date": "2026-01-08"}, 1], [{"date": "2026-01-09"}, 2], [{"date": "2026-01-12"}, 3], [{"date": "2026-01-13"}, 4]]
+          }
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.columns", "map": "x", "is": [57, 140, 388, 470], "near": 1e-06},
+        {"at": "heatMap.columns", "map": "width", "is": [83, 82, 82, 83], "near": 1e-06},
+        {
+          "at": "xTicks",
+          "near": 1e-06,
+          "is": [
+            [739623, 98.327777778, "2026-01-08"],
+            [739624, 180.983333333, null],
+            [739627, 428.95, "2026-01-12"],
+            [739628, 511.605555556, null]
+          ]
+        },
+        {"at": "xInset", "near": 1e-06, "is": 41.327777778},
+        {"at": "notes", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0906: months of 28 and of 31 days leave nothing between them, and each is named by its own",
+      "definition": {
+        "axis": {"values": "dates"},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "points": [[{"date": "2026-01-31"}, 1], [{"date": "2026-02-28"}, 2], [{"date": "2026-03-31"}, 3], [{"date": "2026-04-30"}, 4]]
+          }
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.columns", "map": "x", "is": [57, 176, 301, 430], "near": 1e-06},
+        {"at": "heatMap.columns", "map": "width", "is": [119, 125, 129, 123], "near": 1e-06},
+        {
+          "at": "xTicks",
+          "near": 1e-06,
+          "is": [
+            [739646, 116.342450142, "2026-01-31"],
+            [739674, 235.027350427, "2026-02-28"],
+            [739705, 366.428490028, "2026-03-31"],
+            [739735, 493.590883191, "2026-04-30"]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0906: numbers name each column where it is as wide as a line of text",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Hour"},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[2021, 1], [2022, 2], [2023, 3], [2024, 4], [2025, 5]]}],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "xTicks", "map": "2", "is": ["2021", "2022", "2023", "2024", "2025"], "near": 1e-06},
+        {"at": "heatMap.columns", "map": "width", "is": [99, 99, 100, 99, 99], "near": 1e-06}
+      ]
+    },
+    {
+      "name": "ADR-0906: narrower columns are ticked as any axis of numbers",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Hour"},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "points": [{"generate": {"count": 96, "x": {"from": 0, "step": 1}, "y": {"mod": 7}}}]
+          }
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "xTicks", "map": "2", "is": ["0", "20", "40", "60", "80"], "near": 1e-06}]
+    },
+    {
+      "name": "ADR-0906: a style that asks for its own ticks has them",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Hour"},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[2021, 1], [2022, 2], [2023, 3], [2024, 4], [2025, 5]]}],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "style": {"placement": "calendar"}},
+      "expect": [{"at": "xTicks", "map": "2", "is": ["2021", "2022", "2023", "2024", "2025"], "near": 1e-06}]
+    },
+    {
+      "name": "ADR-0906: named positions of an axis are its ticks",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Hour", "named": [[0, "Low"], [2, "High"]]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 1], [1, 2], [2, 3]]}],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "xTicks", "near": 1e-06, "is": [[0, 136.855555556, "Low"], [2, 456.277777778, "High"]]}]
+    },
+    {
+      "name": "ADR-0906: bins are columns from edge to edge",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Hour", "binWidth": 10},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[5, 2], [15, 0], [25, 4]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[5, 1], [15, 3], [25, 0]]}
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.columns", "map": "from", "is": [5, 15, 25]},
+        {"at": "heatMap.columns", "map": "x", "is": [65, 228, 390], "near": 1e-06},
+        {"at": "heatMap.columns", "map": "width", "is": [163, 162, 163], "near": 1e-06},
+        {
+          "at": "xTicks",
+          "near": 1e-06,
+          "is": [
+            [0, 65.4, "0"],
+            [5, 146.655555556, "5"],
+            [10, 227.911111111, "10"],
+            [15, 309.166666667, "15"],
+            [20, 390.422222222, "20"],
+            [25, 471.677777778, "25"],
+            [30, 552.933333333, "30"]
+          ]
+        },
+        {"at": "xInset", "is": 0}
+      ]
+    },
+    {
+      "name": "ADR-0906: one position alone is as wide as the plot",
+      "definition": {
+        "axis": {"values": "dates"},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[{"date": "2026-01-08"}, 4]]}],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "heatMap.columns.0.width", "near": 1, "sameAs": "panels.0.plot.width"}]
+    },
+    {
+      "name": "ADR-0906: a range with no position says so",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Hour"},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 1], [10, 2]]}],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"from": 3, "to": 6}},
+      "expect": [
+        {"at": "heatMap.columns", "empty": true},
+        {"at": "heatMap.rows", "count": true, "is": 1},
+        {"at": "notes", "near": 1e-06, "is": ["No series has a point between 3 and 6."]}
+      ]
+    },
+    {
+      "name": "ADR-0906: drawn as categories the weekend is closed up",
+      "definition": {
+        "axis": {"values": "dates"},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "points": [[{"date": "2026-01-08"}, 1], [{"date": "2026-01-09"}, 2], [{"date": "2026-01-12"}, 3], [{"date": "2026-01-13"}, 4]]
+          }
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"scale": "categories"}},
+      "expect": [
+        {"at": "heatMap.columns", "map": "x", "is": [57, 181, 305, 429], "near": 1e-06},
+        {"at": "heatMap.columns", "map": "width", "is": [124, 124, 124, 124], "near": 1e-06}
+      ]
+    },
+    {
+      "name": "ADR-0906: groups stand under the names",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Swaps", "Bonds", "Swaps"], "groups": [["EMEA"], ["EMEA"], ["Asia"]]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 1], [1, 2], [2, 3]]}],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {
+          "at": "xGroups",
+          "near": 1e-06,
+          "is": [
+            {"level": 0, "name": "EMEA", "label": "EMEA", "start": 57, "end": 376.422222222, "away": 21},
+            {"level": 0, "name": "Asia", "label": "Asia", "start": 376.422222222, "end": 536.133333333, "away": 21}
+          ]
+        },
+        {"at": "panels.0.plot", "near": 1e-06, "is": {"x": 57, "y": 8, "width": 479.133333333, "height": 242}}
+      ]
+    },
+    {
+      "name": "ADR-0906: names that do not fit under the plot are counted",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Counterparty 0",
+            "Counterparty 1",
+            "Counterparty 2",
+            "Counterparty 3",
+            "Counterparty 4",
+            "Counterparty 5",
+            "Counterparty 6",
+            "Counterparty 7",
+            "Counterparty 8",
+            "Counterparty 9",
+            "Counterparty 10",
+            "Counterparty 11",
+            "Counterparty 12",
+            "Counterparty 13",
+            "Counterparty 14",
+            "Counterparty 15",
+            "Counterparty 16",
+            "Counterparty 17",
+            "Counterparty 18",
+            "Counterparty 19",
+            "Counterparty 20",
+            "Counterparty 21",
+            "Counterparty 22",
+            "Counterparty 23",
+            "Counterparty 24",
+            "Counterparty 25",
+            "Counterparty 26",
+            "Counterparty 27",
+            "Counterparty 28",
+            "Counterparty 29",
+            "Counterparty 30",
+            "Counterparty 31",
+            "Counterparty 32",
+            "Counterparty 33",
+            "Counterparty 34",
+            "Counterparty 35",
+            "Counterparty 36",
+            "Counterparty 37",
+            "Counterparty 38",
+            "Counterparty 39",
+            "Counterparty 40",
+            "Counterparty 41",
+            "Counterparty 42",
+            "Counterparty 43",
+            "Counterparty 44",
+            "Counterparty 45",
+            "Counterparty 46",
+            "Counterparty 47",
+            "Counterparty 48",
+            "Counterparty 49",
+            "Counterparty 50",
+            "Counterparty 51",
+            "Counterparty 52",
+            "Counterparty 53",
+            "Counterparty 54",
+            "Counterparty 55",
+            "Counterparty 56",
+            "Counterparty 57",
+            "Counterparty 58",
+            "Counterparty 59"
+          ]
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "points": [{"generate": {"count": 60, "x": {"from": 0, "step": 1}, "y": {"mod": 7}}}]
+          }
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "notes", "is": ["30 of 60 names do not fit under the plot; the tooltip says each."], "near": 1e-06}]
+    },
+    {
+      "name": "ADR-0906: edges stand on the device's pixels",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, -1], [1, 0], [2, 3]]}
+        ],
+        "heatMap": {"centre": 0, "title": "P&L"}
+      },
+      "scene": {"metrics": {"width": 601, "height": 301, "devicePixelRatio": 2}},
+      "expect": [
+        {"at": "heatMap.columns", "map": "x", "is": [65.5, 225.5, 385.5], "near": 1e-06},
+        {"at": "heatMap.columns", "map": "width", "is": [160, 160, 160], "near": 1e-06},
+        {"at": "heatMap.rows", "map": "y", "is": [29, 150.5], "near": 1e-06},
+        {"at": "heatMap.rows", "map": "height", "is": [121.5, 121.5], "near": 1e-06}
+      ]
+    },
+    {
+      "name": "ADR-0906: rows of two pixels are drawn, and their names left out are counted",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "s0", "name": "Desk 0", "kind": "level", "points": [[0, 0], [1, 1], [2, 2]]},
+          {"id": "s1", "name": "Desk 1", "kind": "level", "points": [[0, 1], [1, 1], [2, 2]]},
+          {"id": "s2", "name": "Desk 2", "kind": "level", "points": [[0, 2], [1, 1], [2, 2]]},
+          {"id": "s3", "name": "Desk 3", "kind": "level", "points": [[0, 3], [1, 1], [2, 2]]},
+          {"id": "s4", "name": "Desk 4", "kind": "level", "points": [[0, 4], [1, 1], [2, 2]]},
+          {"id": "s5", "name": "Desk 5", "kind": "level", "points": [[0, 5], [1, 1], [2, 2]]},
+          {"id": "s6", "name": "Desk 6", "kind": "level", "points": [[0, 6], [1, 1], [2, 2]]},
+          {"id": "s7", "name": "Desk 7", "kind": "level", "points": [[0, 7], [1, 1], [2, 2]]},
+          {"id": "s8", "name": "Desk 8", "kind": "level", "points": [[0, 8], [1, 1], [2, 2]]},
+          {"id": "s9", "name": "Desk 9", "kind": "level", "points": [[0, 9], [1, 1], [2, 2]]},
+          {"id": "s10", "name": "Desk 10", "kind": "level", "points": [[0, 10], [1, 1], [2, 2]]},
+          {"id": "s11", "name": "Desk 11", "kind": "level", "points": [[0, 11], [1, 1], [2, 2]]},
+          {"id": "s12", "name": "Desk 12", "kind": "level", "points": [[0, 12], [1, 1], [2, 2]]},
+          {"id": "s13", "name": "Desk 13", "kind": "level", "points": [[0, 13], [1, 1], [2, 2]]},
+          {"id": "s14", "name": "Desk 14", "kind": "level", "points": [[0, 14], [1, 1], [2, 2]]},
+          {"id": "s15", "name": "Desk 15", "kind": "level", "points": [[0, 15], [1, 1], [2, 2]]},
+          {"id": "s16", "name": "Desk 16", "kind": "level", "points": [[0, 16], [1, 1], [2, 2]]},
+          {"id": "s17", "name": "Desk 17", "kind": "level", "points": [[0, 17], [1, 1], [2, 2]]},
+          {"id": "s18", "name": "Desk 18", "kind": "level", "points": [[0, 18], [1, 1], [2, 2]]},
+          {"id": "s19", "name": "Desk 19", "kind": "level", "points": [[0, 19], [1, 1], [2, 2]]},
+          {"id": "s20", "name": "Desk 20", "kind": "level", "points": [[0, 20], [1, 1], [2, 2]]},
+          {"id": "s21", "name": "Desk 21", "kind": "level", "points": [[0, 21], [1, 1], [2, 2]]},
+          {"id": "s22", "name": "Desk 22", "kind": "level", "points": [[0, 22], [1, 1], [2, 2]]},
+          {"id": "s23", "name": "Desk 23", "kind": "level", "points": [[0, 23], [1, 1], [2, 2]]},
+          {"id": "s24", "name": "Desk 24", "kind": "level", "points": [[0, 24], [1, 1], [2, 2]]},
+          {"id": "s25", "name": "Desk 25", "kind": "level", "points": [[0, 25], [1, 1], [2, 2]]},
+          {"id": "s26", "name": "Desk 26", "kind": "level", "points": [[0, 26], [1, 1], [2, 2]]},
+          {"id": "s27", "name": "Desk 27", "kind": "level", "points": [[0, 27], [1, 1], [2, 2]]},
+          {"id": "s28", "name": "Desk 28", "kind": "level", "points": [[0, 28], [1, 1], [2, 2]]},
+          {"id": "s29", "name": "Desk 29", "kind": "level", "points": [[0, 29], [1, 1], [2, 2]]},
+          {"id": "s30", "name": "Desk 30", "kind": "level", "points": [[0, 30], [1, 1], [2, 2]]},
+          {"id": "s31", "name": "Desk 31", "kind": "level", "points": [[0, 31], [1, 1], [2, 2]]},
+          {"id": "s32", "name": "Desk 32", "kind": "level", "points": [[0, 32], [1, 1], [2, 2]]},
+          {"id": "s33", "name": "Desk 33", "kind": "level", "points": [[0, 33], [1, 1], [2, 2]]},
+          {"id": "s34", "name": "Desk 34", "kind": "level", "points": [[0, 34], [1, 1], [2, 2]]},
+          {"id": "s35", "name": "Desk 35", "kind": "level", "points": [[0, 35], [1, 1], [2, 2]]},
+          {"id": "s36", "name": "Desk 36", "kind": "level", "points": [[0, 36], [1, 1], [2, 2]]},
+          {"id": "s37", "name": "Desk 37", "kind": "level", "points": [[0, 37], [1, 1], [2, 2]]},
+          {"id": "s38", "name": "Desk 38", "kind": "level", "points": [[0, 38], [1, 1], [2, 2]]},
+          {"id": "s39", "name": "Desk 39", "kind": "level", "points": [[0, 39], [1, 1], [2, 2]]},
+          {"id": "s40", "name": "Desk 40", "kind": "level", "points": [[0, 40], [1, 1], [2, 2]]},
+          {"id": "s41", "name": "Desk 41", "kind": "level", "points": [[0, 41], [1, 1], [2, 2]]},
+          {"id": "s42", "name": "Desk 42", "kind": "level", "points": [[0, 42], [1, 1], [2, 2]]},
+          {"id": "s43", "name": "Desk 43", "kind": "level", "points": [[0, 43], [1, 1], [2, 2]]},
+          {"id": "s44", "name": "Desk 44", "kind": "level", "points": [[0, 44], [1, 1], [2, 2]]},
+          {"id": "s45", "name": "Desk 45", "kind": "level", "points": [[0, 45], [1, 1], [2, 2]]},
+          {"id": "s46", "name": "Desk 46", "kind": "level", "points": [[0, 46], [1, 1], [2, 2]]},
+          {"id": "s47", "name": "Desk 47", "kind": "level", "points": [[0, 47], [1, 1], [2, 2]]},
+          {"id": "s48", "name": "Desk 48", "kind": "level", "points": [[0, 48], [1, 1], [2, 2]]},
+          {"id": "s49", "name": "Desk 49", "kind": "level", "points": [[0, 49], [1, 1], [2, 2]]},
+          {"id": "s50", "name": "Desk 50", "kind": "level", "points": [[0, 50], [1, 1], [2, 2]]},
+          {"id": "s51", "name": "Desk 51", "kind": "level", "points": [[0, 51], [1, 1], [2, 2]]},
+          {"id": "s52", "name": "Desk 52", "kind": "level", "points": [[0, 52], [1, 1], [2, 2]]},
+          {"id": "s53", "name": "Desk 53", "kind": "level", "points": [[0, 53], [1, 1], [2, 2]]},
+          {"id": "s54", "name": "Desk 54", "kind": "level", "points": [[0, 54], [1, 1], [2, 2]]},
+          {"id": "s55", "name": "Desk 55", "kind": "level", "points": [[0, 55], [1, 1], [2, 2]]},
+          {"id": "s56", "name": "Desk 56", "kind": "level", "points": [[0, 56], [1, 1], [2, 2]]},
+          {"id": "s57", "name": "Desk 57", "kind": "level", "points": [[0, 57], [1, 1], [2, 2]]},
+          {"id": "s58", "name": "Desk 58", "kind": "level", "points": [[0, 58], [1, 1], [2, 2]]},
+          {"id": "s59", "name": "Desk 59", "kind": "level", "points": [[0, 59], [1, 1], [2, 2]]},
+          {"id": "s60", "name": "Desk 60", "kind": "level", "points": [[0, 60], [1, 1], [2, 2]]},
+          {"id": "s61", "name": "Desk 61", "kind": "level", "points": [[0, 61], [1, 1], [2, 2]]},
+          {"id": "s62", "name": "Desk 62", "kind": "level", "points": [[0, 62], [1, 1], [2, 2]]},
+          {"id": "s63", "name": "Desk 63", "kind": "level", "points": [[0, 63], [1, 1], [2, 2]]},
+          {"id": "s64", "name": "Desk 64", "kind": "level", "points": [[0, 64], [1, 1], [2, 2]]},
+          {"id": "s65", "name": "Desk 65", "kind": "level", "points": [[0, 65], [1, 1], [2, 2]]},
+          {"id": "s66", "name": "Desk 66", "kind": "level", "points": [[0, 66], [1, 1], [2, 2]]},
+          {"id": "s67", "name": "Desk 67", "kind": "level", "points": [[0, 67], [1, 1], [2, 2]]},
+          {"id": "s68", "name": "Desk 68", "kind": "level", "points": [[0, 68], [1, 1], [2, 2]]},
+          {"id": "s69", "name": "Desk 69", "kind": "level", "points": [[0, 69], [1, 1], [2, 2]]},
+          {"id": "s70", "name": "Desk 70", "kind": "level", "points": [[0, 70], [1, 1], [2, 2]]},
+          {"id": "s71", "name": "Desk 71", "kind": "level", "points": [[0, 71], [1, 1], [2, 2]]},
+          {"id": "s72", "name": "Desk 72", "kind": "level", "points": [[0, 72], [1, 1], [2, 2]]},
+          {"id": "s73", "name": "Desk 73", "kind": "level", "points": [[0, 73], [1, 1], [2, 2]]},
+          {"id": "s74", "name": "Desk 74", "kind": "level", "points": [[0, 74], [1, 1], [2, 2]]},
+          {"id": "s75", "name": "Desk 75", "kind": "level", "points": [[0, 75], [1, 1], [2, 2]]},
+          {"id": "s76", "name": "Desk 76", "kind": "level", "points": [[0, 76], [1, 1], [2, 2]]},
+          {"id": "s77", "name": "Desk 77", "kind": "level", "points": [[0, 77], [1, 1], [2, 2]]},
+          {"id": "s78", "name": "Desk 78", "kind": "level", "points": [[0, 78], [1, 1], [2, 2]]},
+          {"id": "s79", "name": "Desk 79", "kind": "level", "points": [[0, 79], [1, 1], [2, 2]]},
+          {"id": "s80", "name": "Desk 80", "kind": "level", "points": [[0, 80], [1, 1], [2, 2]]},
+          {"id": "s81", "name": "Desk 81", "kind": "level", "points": [[0, 81], [1, 1], [2, 2]]},
+          {"id": "s82", "name": "Desk 82", "kind": "level", "points": [[0, 82], [1, 1], [2, 2]]},
+          {"id": "s83", "name": "Desk 83", "kind": "level", "points": [[0, 83], [1, 1], [2, 2]]},
+          {"id": "s84", "name": "Desk 84", "kind": "level", "points": [[0, 84], [1, 1], [2, 2]]},
+          {"id": "s85", "name": "Desk 85", "kind": "level", "points": [[0, 85], [1, 1], [2, 2]]},
+          {"id": "s86", "name": "Desk 86", "kind": "level", "points": [[0, 86], [1, 1], [2, 2]]},
+          {"id": "s87", "name": "Desk 87", "kind": "level", "points": [[0, 87], [1, 1], [2, 2]]},
+          {"id": "s88", "name": "Desk 88", "kind": "level", "points": [[0, 88], [1, 1], [2, 2]]},
+          {"id": "s89", "name": "Desk 89", "kind": "level", "points": [[0, 89], [1, 1], [2, 2]]},
+          {"id": "s90", "name": "Desk 90", "kind": "level", "points": [[0, 90], [1, 1], [2, 2]]},
+          {"id": "s91", "name": "Desk 91", "kind": "level", "points": [[0, 91], [1, 1], [2, 2]]},
+          {"id": "s92", "name": "Desk 92", "kind": "level", "points": [[0, 92], [1, 1], [2, 2]]},
+          {"id": "s93", "name": "Desk 93", "kind": "level", "points": [[0, 93], [1, 1], [2, 2]]},
+          {"id": "s94", "name": "Desk 94", "kind": "level", "points": [[0, 94], [1, 1], [2, 2]]},
+          {"id": "s95", "name": "Desk 95", "kind": "level", "points": [[0, 95], [1, 1], [2, 2]]},
+          {"id": "s96", "name": "Desk 96", "kind": "level", "points": [[0, 96], [1, 1], [2, 2]]},
+          {"id": "s97", "name": "Desk 97", "kind": "level", "points": [[0, 97], [1, 1], [2, 2]]},
+          {"id": "s98", "name": "Desk 98", "kind": "level", "points": [[0, 98], [1, 1], [2, 2]]},
+          {"id": "s99", "name": "Desk 99", "kind": "level", "points": [[0, 99], [1, 1], [2, 2]]}
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.rows", "count": true, "is": 100},
+        {"at": "heatMap.rows", "map": "name", "has": "Desk 0"},
+        {"at": "heatMap.rows", "map": "name", "has": null},
+        {"at": "heatMap.parted", "is": false},
+        {"at": "notes", "near": 1e-06, "is": ["83 of 100 names do not fit beside the plot; the tooltip says each."]}
+      ]
+    },
+    {
+      "name": "ADR-0906: rows under two pixels are not, and a note says so",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "s0", "name": "Desk 0", "kind": "level", "points": [[0, 0], [1, 1], [2, 2]]},
+          {"id": "s1", "name": "Desk 1", "kind": "level", "points": [[0, 1], [1, 1], [2, 2]]},
+          {"id": "s2", "name": "Desk 2", "kind": "level", "points": [[0, 2], [1, 1], [2, 2]]},
+          {"id": "s3", "name": "Desk 3", "kind": "level", "points": [[0, 3], [1, 1], [2, 2]]},
+          {"id": "s4", "name": "Desk 4", "kind": "level", "points": [[0, 4], [1, 1], [2, 2]]},
+          {"id": "s5", "name": "Desk 5", "kind": "level", "points": [[0, 5], [1, 1], [2, 2]]},
+          {"id": "s6", "name": "Desk 6", "kind": "level", "points": [[0, 6], [1, 1], [2, 2]]},
+          {"id": "s7", "name": "Desk 7", "kind": "level", "points": [[0, 7], [1, 1], [2, 2]]},
+          {"id": "s8", "name": "Desk 8", "kind": "level", "points": [[0, 8], [1, 1], [2, 2]]},
+          {"id": "s9", "name": "Desk 9", "kind": "level", "points": [[0, 9], [1, 1], [2, 2]]},
+          {"id": "s10", "name": "Desk 10", "kind": "level", "points": [[0, 10], [1, 1], [2, 2]]},
+          {"id": "s11", "name": "Desk 11", "kind": "level", "points": [[0, 11], [1, 1], [2, 2]]},
+          {"id": "s12", "name": "Desk 12", "kind": "level", "points": [[0, 12], [1, 1], [2, 2]]},
+          {"id": "s13", "name": "Desk 13", "kind": "level", "points": [[0, 13], [1, 1], [2, 2]]},
+          {"id": "s14", "name": "Desk 14", "kind": "level", "points": [[0, 14], [1, 1], [2, 2]]},
+          {"id": "s15", "name": "Desk 15", "kind": "level", "points": [[0, 15], [1, 1], [2, 2]]},
+          {"id": "s16", "name": "Desk 16", "kind": "level", "points": [[0, 16], [1, 1], [2, 2]]},
+          {"id": "s17", "name": "Desk 17", "kind": "level", "points": [[0, 17], [1, 1], [2, 2]]},
+          {"id": "s18", "name": "Desk 18", "kind": "level", "points": [[0, 18], [1, 1], [2, 2]]},
+          {"id": "s19", "name": "Desk 19", "kind": "level", "points": [[0, 19], [1, 1], [2, 2]]},
+          {"id": "s20", "name": "Desk 20", "kind": "level", "points": [[0, 20], [1, 1], [2, 2]]},
+          {"id": "s21", "name": "Desk 21", "kind": "level", "points": [[0, 21], [1, 1], [2, 2]]},
+          {"id": "s22", "name": "Desk 22", "kind": "level", "points": [[0, 22], [1, 1], [2, 2]]},
+          {"id": "s23", "name": "Desk 23", "kind": "level", "points": [[0, 23], [1, 1], [2, 2]]},
+          {"id": "s24", "name": "Desk 24", "kind": "level", "points": [[0, 24], [1, 1], [2, 2]]},
+          {"id": "s25", "name": "Desk 25", "kind": "level", "points": [[0, 25], [1, 1], [2, 2]]},
+          {"id": "s26", "name": "Desk 26", "kind": "level", "points": [[0, 26], [1, 1], [2, 2]]},
+          {"id": "s27", "name": "Desk 27", "kind": "level", "points": [[0, 27], [1, 1], [2, 2]]},
+          {"id": "s28", "name": "Desk 28", "kind": "level", "points": [[0, 28], [1, 1], [2, 2]]},
+          {"id": "s29", "name": "Desk 29", "kind": "level", "points": [[0, 29], [1, 1], [2, 2]]},
+          {"id": "s30", "name": "Desk 30", "kind": "level", "points": [[0, 30], [1, 1], [2, 2]]},
+          {"id": "s31", "name": "Desk 31", "kind": "level", "points": [[0, 31], [1, 1], [2, 2]]},
+          {"id": "s32", "name": "Desk 32", "kind": "level", "points": [[0, 32], [1, 1], [2, 2]]},
+          {"id": "s33", "name": "Desk 33", "kind": "level", "points": [[0, 33], [1, 1], [2, 2]]},
+          {"id": "s34", "name": "Desk 34", "kind": "level", "points": [[0, 34], [1, 1], [2, 2]]},
+          {"id": "s35", "name": "Desk 35", "kind": "level", "points": [[0, 35], [1, 1], [2, 2]]},
+          {"id": "s36", "name": "Desk 36", "kind": "level", "points": [[0, 36], [1, 1], [2, 2]]},
+          {"id": "s37", "name": "Desk 37", "kind": "level", "points": [[0, 37], [1, 1], [2, 2]]},
+          {"id": "s38", "name": "Desk 38", "kind": "level", "points": [[0, 38], [1, 1], [2, 2]]},
+          {"id": "s39", "name": "Desk 39", "kind": "level", "points": [[0, 39], [1, 1], [2, 2]]},
+          {"id": "s40", "name": "Desk 40", "kind": "level", "points": [[0, 40], [1, 1], [2, 2]]},
+          {"id": "s41", "name": "Desk 41", "kind": "level", "points": [[0, 41], [1, 1], [2, 2]]},
+          {"id": "s42", "name": "Desk 42", "kind": "level", "points": [[0, 42], [1, 1], [2, 2]]},
+          {"id": "s43", "name": "Desk 43", "kind": "level", "points": [[0, 43], [1, 1], [2, 2]]},
+          {"id": "s44", "name": "Desk 44", "kind": "level", "points": [[0, 44], [1, 1], [2, 2]]},
+          {"id": "s45", "name": "Desk 45", "kind": "level", "points": [[0, 45], [1, 1], [2, 2]]},
+          {"id": "s46", "name": "Desk 46", "kind": "level", "points": [[0, 46], [1, 1], [2, 2]]},
+          {"id": "s47", "name": "Desk 47", "kind": "level", "points": [[0, 47], [1, 1], [2, 2]]},
+          {"id": "s48", "name": "Desk 48", "kind": "level", "points": [[0, 48], [1, 1], [2, 2]]},
+          {"id": "s49", "name": "Desk 49", "kind": "level", "points": [[0, 49], [1, 1], [2, 2]]},
+          {"id": "s50", "name": "Desk 50", "kind": "level", "points": [[0, 50], [1, 1], [2, 2]]},
+          {"id": "s51", "name": "Desk 51", "kind": "level", "points": [[0, 51], [1, 1], [2, 2]]},
+          {"id": "s52", "name": "Desk 52", "kind": "level", "points": [[0, 52], [1, 1], [2, 2]]},
+          {"id": "s53", "name": "Desk 53", "kind": "level", "points": [[0, 53], [1, 1], [2, 2]]},
+          {"id": "s54", "name": "Desk 54", "kind": "level", "points": [[0, 54], [1, 1], [2, 2]]},
+          {"id": "s55", "name": "Desk 55", "kind": "level", "points": [[0, 55], [1, 1], [2, 2]]},
+          {"id": "s56", "name": "Desk 56", "kind": "level", "points": [[0, 56], [1, 1], [2, 2]]},
+          {"id": "s57", "name": "Desk 57", "kind": "level", "points": [[0, 57], [1, 1], [2, 2]]},
+          {"id": "s58", "name": "Desk 58", "kind": "level", "points": [[0, 58], [1, 1], [2, 2]]},
+          {"id": "s59", "name": "Desk 59", "kind": "level", "points": [[0, 59], [1, 1], [2, 2]]},
+          {"id": "s60", "name": "Desk 60", "kind": "level", "points": [[0, 60], [1, 1], [2, 2]]},
+          {"id": "s61", "name": "Desk 61", "kind": "level", "points": [[0, 61], [1, 1], [2, 2]]},
+          {"id": "s62", "name": "Desk 62", "kind": "level", "points": [[0, 62], [1, 1], [2, 2]]},
+          {"id": "s63", "name": "Desk 63", "kind": "level", "points": [[0, 63], [1, 1], [2, 2]]},
+          {"id": "s64", "name": "Desk 64", "kind": "level", "points": [[0, 64], [1, 1], [2, 2]]},
+          {"id": "s65", "name": "Desk 65", "kind": "level", "points": [[0, 65], [1, 1], [2, 2]]},
+          {"id": "s66", "name": "Desk 66", "kind": "level", "points": [[0, 66], [1, 1], [2, 2]]},
+          {"id": "s67", "name": "Desk 67", "kind": "level", "points": [[0, 67], [1, 1], [2, 2]]},
+          {"id": "s68", "name": "Desk 68", "kind": "level", "points": [[0, 68], [1, 1], [2, 2]]},
+          {"id": "s69", "name": "Desk 69", "kind": "level", "points": [[0, 69], [1, 1], [2, 2]]},
+          {"id": "s70", "name": "Desk 70", "kind": "level", "points": [[0, 70], [1, 1], [2, 2]]},
+          {"id": "s71", "name": "Desk 71", "kind": "level", "points": [[0, 71], [1, 1], [2, 2]]},
+          {"id": "s72", "name": "Desk 72", "kind": "level", "points": [[0, 72], [1, 1], [2, 2]]},
+          {"id": "s73", "name": "Desk 73", "kind": "level", "points": [[0, 73], [1, 1], [2, 2]]},
+          {"id": "s74", "name": "Desk 74", "kind": "level", "points": [[0, 74], [1, 1], [2, 2]]},
+          {"id": "s75", "name": "Desk 75", "kind": "level", "points": [[0, 75], [1, 1], [2, 2]]},
+          {"id": "s76", "name": "Desk 76", "kind": "level", "points": [[0, 76], [1, 1], [2, 2]]},
+          {"id": "s77", "name": "Desk 77", "kind": "level", "points": [[0, 77], [1, 1], [2, 2]]},
+          {"id": "s78", "name": "Desk 78", "kind": "level", "points": [[0, 78], [1, 1], [2, 2]]},
+          {"id": "s79", "name": "Desk 79", "kind": "level", "points": [[0, 79], [1, 1], [2, 2]]},
+          {"id": "s80", "name": "Desk 80", "kind": "level", "points": [[0, 80], [1, 1], [2, 2]]},
+          {"id": "s81", "name": "Desk 81", "kind": "level", "points": [[0, 81], [1, 1], [2, 2]]},
+          {"id": "s82", "name": "Desk 82", "kind": "level", "points": [[0, 82], [1, 1], [2, 2]]},
+          {"id": "s83", "name": "Desk 83", "kind": "level", "points": [[0, 83], [1, 1], [2, 2]]},
+          {"id": "s84", "name": "Desk 84", "kind": "level", "points": [[0, 84], [1, 1], [2, 2]]},
+          {"id": "s85", "name": "Desk 85", "kind": "level", "points": [[0, 85], [1, 1], [2, 2]]},
+          {"id": "s86", "name": "Desk 86", "kind": "level", "points": [[0, 86], [1, 1], [2, 2]]},
+          {"id": "s87", "name": "Desk 87", "kind": "level", "points": [[0, 87], [1, 1], [2, 2]]},
+          {"id": "s88", "name": "Desk 88", "kind": "level", "points": [[0, 88], [1, 1], [2, 2]]},
+          {"id": "s89", "name": "Desk 89", "kind": "level", "points": [[0, 89], [1, 1], [2, 2]]},
+          {"id": "s90", "name": "Desk 90", "kind": "level", "points": [[0, 90], [1, 1], [2, 2]]},
+          {"id": "s91", "name": "Desk 91", "kind": "level", "points": [[0, 91], [1, 1], [2, 2]]},
+          {"id": "s92", "name": "Desk 92", "kind": "level", "points": [[0, 92], [1, 1], [2, 2]]},
+          {"id": "s93", "name": "Desk 93", "kind": "level", "points": [[0, 93], [1, 1], [2, 2]]},
+          {"id": "s94", "name": "Desk 94", "kind": "level", "points": [[0, 94], [1, 1], [2, 2]]},
+          {"id": "s95", "name": "Desk 95", "kind": "level", "points": [[0, 95], [1, 1], [2, 2]]},
+          {"id": "s96", "name": "Desk 96", "kind": "level", "points": [[0, 96], [1, 1], [2, 2]]},
+          {"id": "s97", "name": "Desk 97", "kind": "level", "points": [[0, 97], [1, 1], [2, 2]]},
+          {"id": "s98", "name": "Desk 98", "kind": "level", "points": [[0, 98], [1, 1], [2, 2]]},
+          {"id": "s99", "name": "Desk 99", "kind": "level", "points": [[0, 99], [1, 1], [2, 2]]},
+          {"id": "s100", "name": "Desk 100", "kind": "level", "points": [[0, 100], [1, 1], [2, 2]]},
+          {"id": "s101", "name": "Desk 101", "kind": "level", "points": [[0, 101], [1, 1], [2, 2]]},
+          {"id": "s102", "name": "Desk 102", "kind": "level", "points": [[0, 102], [1, 1], [2, 2]]},
+          {"id": "s103", "name": "Desk 103", "kind": "level", "points": [[0, 103], [1, 1], [2, 2]]},
+          {"id": "s104", "name": "Desk 104", "kind": "level", "points": [[0, 104], [1, 1], [2, 2]]},
+          {"id": "s105", "name": "Desk 105", "kind": "level", "points": [[0, 105], [1, 1], [2, 2]]},
+          {"id": "s106", "name": "Desk 106", "kind": "level", "points": [[0, 106], [1, 1], [2, 2]]},
+          {"id": "s107", "name": "Desk 107", "kind": "level", "points": [[0, 107], [1, 1], [2, 2]]},
+          {"id": "s108", "name": "Desk 108", "kind": "level", "points": [[0, 108], [1, 1], [2, 2]]},
+          {"id": "s109", "name": "Desk 109", "kind": "level", "points": [[0, 109], [1, 1], [2, 2]]},
+          {"id": "s110", "name": "Desk 110", "kind": "level", "points": [[0, 110], [1, 1], [2, 2]]},
+          {"id": "s111", "name": "Desk 111", "kind": "level", "points": [[0, 111], [1, 1], [2, 2]]},
+          {"id": "s112", "name": "Desk 112", "kind": "level", "points": [[0, 112], [1, 1], [2, 2]]},
+          {"id": "s113", "name": "Desk 113", "kind": "level", "points": [[0, 113], [1, 1], [2, 2]]},
+          {"id": "s114", "name": "Desk 114", "kind": "level", "points": [[0, 114], [1, 1], [2, 2]]},
+          {"id": "s115", "name": "Desk 115", "kind": "level", "points": [[0, 115], [1, 1], [2, 2]]},
+          {"id": "s116", "name": "Desk 116", "kind": "level", "points": [[0, 116], [1, 1], [2, 2]]},
+          {"id": "s117", "name": "Desk 117", "kind": "level", "points": [[0, 117], [1, 1], [2, 2]]},
+          {"id": "s118", "name": "Desk 118", "kind": "level", "points": [[0, 118], [1, 1], [2, 2]]},
+          {"id": "s119", "name": "Desk 119", "kind": "level", "points": [[0, 119], [1, 1], [2, 2]]},
+          {"id": "s120", "name": "Desk 120", "kind": "level", "points": [[0, 120], [1, 1], [2, 2]]},
+          {"id": "s121", "name": "Desk 121", "kind": "level", "points": [[0, 121], [1, 1], [2, 2]]},
+          {"id": "s122", "name": "Desk 122", "kind": "level", "points": [[0, 122], [1, 1], [2, 2]]},
+          {"id": "s123", "name": "Desk 123", "kind": "level", "points": [[0, 123], [1, 1], [2, 2]]},
+          {"id": "s124", "name": "Desk 124", "kind": "level", "points": [[0, 124], [1, 1], [2, 2]]},
+          {"id": "s125", "name": "Desk 125", "kind": "level", "points": [[0, 125], [1, 1], [2, 2]]},
+          {"id": "s126", "name": "Desk 126", "kind": "level", "points": [[0, 126], [1, 1], [2, 2]]},
+          {"id": "s127", "name": "Desk 127", "kind": "level", "points": [[0, 127], [1, 1], [2, 2]]},
+          {"id": "s128", "name": "Desk 128", "kind": "level", "points": [[0, 128], [1, 1], [2, 2]]},
+          {"id": "s129", "name": "Desk 129", "kind": "level", "points": [[0, 129], [1, 1], [2, 2]]},
+          {"id": "s130", "name": "Desk 130", "kind": "level", "points": [[0, 130], [1, 1], [2, 2]]},
+          {"id": "s131", "name": "Desk 131", "kind": "level", "points": [[0, 131], [1, 1], [2, 2]]},
+          {"id": "s132", "name": "Desk 132", "kind": "level", "points": [[0, 132], [1, 1], [2, 2]]},
+          {"id": "s133", "name": "Desk 133", "kind": "level", "points": [[0, 133], [1, 1], [2, 2]]},
+          {"id": "s134", "name": "Desk 134", "kind": "level", "points": [[0, 134], [1, 1], [2, 2]]},
+          {"id": "s135", "name": "Desk 135", "kind": "level", "points": [[0, 135], [1, 1], [2, 2]]},
+          {"id": "s136", "name": "Desk 136", "kind": "level", "points": [[0, 136], [1, 1], [2, 2]]},
+          {"id": "s137", "name": "Desk 137", "kind": "level", "points": [[0, 137], [1, 1], [2, 2]]},
+          {"id": "s138", "name": "Desk 138", "kind": "level", "points": [[0, 138], [1, 1], [2, 2]]},
+          {"id": "s139", "name": "Desk 139", "kind": "level", "points": [[0, 139], [1, 1], [2, 2]]},
+          {"id": "s140", "name": "Desk 140", "kind": "level", "points": [[0, 140], [1, 1], [2, 2]]},
+          {"id": "s141", "name": "Desk 141", "kind": "level", "points": [[0, 141], [1, 1], [2, 2]]},
+          {"id": "s142", "name": "Desk 142", "kind": "level", "points": [[0, 142], [1, 1], [2, 2]]},
+          {"id": "s143", "name": "Desk 143", "kind": "level", "points": [[0, 143], [1, 1], [2, 2]]},
+          {"id": "s144", "name": "Desk 144", "kind": "level", "points": [[0, 144], [1, 1], [2, 2]]},
+          {"id": "s145", "name": "Desk 145", "kind": "level", "points": [[0, 145], [1, 1], [2, 2]]},
+          {"id": "s146", "name": "Desk 146", "kind": "level", "points": [[0, 146], [1, 1], [2, 2]]},
+          {"id": "s147", "name": "Desk 147", "kind": "level", "points": [[0, 147], [1, 1], [2, 2]]},
+          {"id": "s148", "name": "Desk 148", "kind": "level", "points": [[0, 148], [1, 1], [2, 2]]},
+          {"id": "s149", "name": "Desk 149", "kind": "level", "points": [[0, 149], [1, 1], [2, 2]]},
+          {"id": "s150", "name": "Desk 150", "kind": "level", "points": [[0, 150], [1, 1], [2, 2]]},
+          {"id": "s151", "name": "Desk 151", "kind": "level", "points": [[0, 151], [1, 1], [2, 2]]},
+          {"id": "s152", "name": "Desk 152", "kind": "level", "points": [[0, 152], [1, 1], [2, 2]]},
+          {"id": "s153", "name": "Desk 153", "kind": "level", "points": [[0, 153], [1, 1], [2, 2]]},
+          {"id": "s154", "name": "Desk 154", "kind": "level", "points": [[0, 154], [1, 1], [2, 2]]},
+          {"id": "s155", "name": "Desk 155", "kind": "level", "points": [[0, 155], [1, 1], [2, 2]]},
+          {"id": "s156", "name": "Desk 156", "kind": "level", "points": [[0, 156], [1, 1], [2, 2]]},
+          {"id": "s157", "name": "Desk 157", "kind": "level", "points": [[0, 157], [1, 1], [2, 2]]},
+          {"id": "s158", "name": "Desk 158", "kind": "level", "points": [[0, 158], [1, 1], [2, 2]]},
+          {"id": "s159", "name": "Desk 159", "kind": "level", "points": [[0, 159], [1, 1], [2, 2]]},
+          {"id": "s160", "name": "Desk 160", "kind": "level", "points": [[0, 160], [1, 1], [2, 2]]},
+          {"id": "s161", "name": "Desk 161", "kind": "level", "points": [[0, 161], [1, 1], [2, 2]]},
+          {"id": "s162", "name": "Desk 162", "kind": "level", "points": [[0, 162], [1, 1], [2, 2]]},
+          {"id": "s163", "name": "Desk 163", "kind": "level", "points": [[0, 163], [1, 1], [2, 2]]},
+          {"id": "s164", "name": "Desk 164", "kind": "level", "points": [[0, 164], [1, 1], [2, 2]]},
+          {"id": "s165", "name": "Desk 165", "kind": "level", "points": [[0, 165], [1, 1], [2, 2]]},
+          {"id": "s166", "name": "Desk 166", "kind": "level", "points": [[0, 166], [1, 1], [2, 2]]},
+          {"id": "s167", "name": "Desk 167", "kind": "level", "points": [[0, 167], [1, 1], [2, 2]]},
+          {"id": "s168", "name": "Desk 168", "kind": "level", "points": [[0, 168], [1, 1], [2, 2]]},
+          {"id": "s169", "name": "Desk 169", "kind": "level", "points": [[0, 169], [1, 1], [2, 2]]},
+          {"id": "s170", "name": "Desk 170", "kind": "level", "points": [[0, 170], [1, 1], [2, 2]]},
+          {"id": "s171", "name": "Desk 171", "kind": "level", "points": [[0, 171], [1, 1], [2, 2]]},
+          {"id": "s172", "name": "Desk 172", "kind": "level", "points": [[0, 172], [1, 1], [2, 2]]},
+          {"id": "s173", "name": "Desk 173", "kind": "level", "points": [[0, 173], [1, 1], [2, 2]]},
+          {"id": "s174", "name": "Desk 174", "kind": "level", "points": [[0, 174], [1, 1], [2, 2]]},
+          {"id": "s175", "name": "Desk 175", "kind": "level", "points": [[0, 175], [1, 1], [2, 2]]},
+          {"id": "s176", "name": "Desk 176", "kind": "level", "points": [[0, 176], [1, 1], [2, 2]]},
+          {"id": "s177", "name": "Desk 177", "kind": "level", "points": [[0, 177], [1, 1], [2, 2]]},
+          {"id": "s178", "name": "Desk 178", "kind": "level", "points": [[0, 178], [1, 1], [2, 2]]},
+          {"id": "s179", "name": "Desk 179", "kind": "level", "points": [[0, 179], [1, 1], [2, 2]]},
+          {"id": "s180", "name": "Desk 180", "kind": "level", "points": [[0, 180], [1, 1], [2, 2]]},
+          {"id": "s181", "name": "Desk 181", "kind": "level", "points": [[0, 181], [1, 1], [2, 2]]},
+          {"id": "s182", "name": "Desk 182", "kind": "level", "points": [[0, 182], [1, 1], [2, 2]]},
+          {"id": "s183", "name": "Desk 183", "kind": "level", "points": [[0, 183], [1, 1], [2, 2]]},
+          {"id": "s184", "name": "Desk 184", "kind": "level", "points": [[0, 184], [1, 1], [2, 2]]},
+          {"id": "s185", "name": "Desk 185", "kind": "level", "points": [[0, 185], [1, 1], [2, 2]]},
+          {"id": "s186", "name": "Desk 186", "kind": "level", "points": [[0, 186], [1, 1], [2, 2]]},
+          {"id": "s187", "name": "Desk 187", "kind": "level", "points": [[0, 187], [1, 1], [2, 2]]},
+          {"id": "s188", "name": "Desk 188", "kind": "level", "points": [[0, 188], [1, 1], [2, 2]]},
+          {"id": "s189", "name": "Desk 189", "kind": "level", "points": [[0, 189], [1, 1], [2, 2]]},
+          {"id": "s190", "name": "Desk 190", "kind": "level", "points": [[0, 190], [1, 1], [2, 2]]},
+          {"id": "s191", "name": "Desk 191", "kind": "level", "points": [[0, 191], [1, 1], [2, 2]]},
+          {"id": "s192", "name": "Desk 192", "kind": "level", "points": [[0, 192], [1, 1], [2, 2]]},
+          {"id": "s193", "name": "Desk 193", "kind": "level", "points": [[0, 193], [1, 1], [2, 2]]},
+          {"id": "s194", "name": "Desk 194", "kind": "level", "points": [[0, 194], [1, 1], [2, 2]]},
+          {"id": "s195", "name": "Desk 195", "kind": "level", "points": [[0, 195], [1, 1], [2, 2]]},
+          {"id": "s196", "name": "Desk 196", "kind": "level", "points": [[0, 196], [1, 1], [2, 2]]},
+          {"id": "s197", "name": "Desk 197", "kind": "level", "points": [[0, 197], [1, 1], [2, 2]]},
+          {"id": "s198", "name": "Desk 198", "kind": "level", "points": [[0, 198], [1, 1], [2, 2]]},
+          {"id": "s199", "name": "Desk 199", "kind": "level", "points": [[0, 199], [1, 1], [2, 2]]}
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.rows", "empty": true},
+        {"at": "heatMap.columns", "empty": true},
+        {"at": "notes", "near": 1e-06, "is": ["The 200 rows do not fit; hide some or make the chart taller."]}
+      ]
+    },
+    {
+      "name": "ADR-0906: a long name is cut at 40% of the chart",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates of the United Kingdom, the Euro area and the United States of America",
+            "kind": "amount",
+            "points": [[0, 1], [1, 2], [2, 3]]
+          }
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.rows", "map": "name", "is": ["Rates of the United Kingdom…"], "near": 1e-06},
+        {"at": "panels.0.plot", "near": 1e-06, "is": {"x": 250.2, "y": 8, "width": 285.933333333, "height": 263}}
+      ]
+    },
+    {
+      "name": "ADR-0906: columns narrower than a pixel each show the highest value they hold",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Hour"},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "points": [{"generate": {"count": 3000, "x": {"from": 0, "step": 1}, "y": {"mod": 97}}}]
+          }
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.columns.0", "near": 1e-06, "is": {"from": 0, "to": 5, "x": 57, "width": 1}},
+        {"at": "heatMap.cells.0", "near": 1e-06, "is": {"point": 5, "band": 0, "count": 6, "label": null}},
+        {"at": "heatMap.cells.20", "near": 1e-06, "is": {"point": 128, "band": 2, "count": 6, "label": null}},
+        {"at": "heatMap.columns.20", "near": 1e-06, "is": {"from": 123, "to": 128, "x": 77, "width": 1}},
+        {"at": "heatMap.columns", "count": true, "is": 488, "near": 1e-06},
+        {"at": "notes", "is": ["The columns are narrower than a pixel: of the values that share one, the highest is shown."]}
+      ]
+    },
+    {
+      "name": "ADR-0906: with a centre they show the value the farthest from it",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Hour"},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "points": [{"generate": {"count": 3000, "x": {"from": 0, "step": 1}, "y": {"mod": 97}}}]
+          }
+        ],
+        "heatMap": {"centre": 60}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.cells.20", "near": 1e-06, "is": {"point": 125, "band": 2, "count": 6, "label": null}},
+        {"at": "heatMap.cells", "count": true, "is": 480, "near": 1e-06},
+        {
+          "at": "notes",
+          "near": 1e-06,
+          "is": ["The columns are narrower than a pixel: of the values that share one, the farthest from 60 is shown."]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0906: a gap in columns narrower than a pixel has no colour",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Hour"},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "points": [
+              {"generate": {"count": 1500, "x": {"from": 0, "step": 1}, "y": {"mod": 97}}},
+              {"generate": {"count": 1500, "x": {"from": 2000, "step": 1}, "y": {"mod": 97}}}
+            ]
+          }
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.columns", "count": true, "is": 419, "near": 1e-06},
+        {"at": "positions.200", "near": 1e-06, "is": [1436, 257.5]},
+        {"at": "notes", "is": ["The columns are narrower than a pixel: of the values that share one, the highest is shown."]}
+      ]
+    },
+    {
+      "name": "ADR-0906: a value is written in its cell where the whole of it fits",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]], "pointLabels": {"at": ["all"]}}],
+        "heatMap": {"centre": 0}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "heatMap.cells", "map": "label", "is": ["4", "-2", "8"]}, {"at": "notes", "empty": true}]
+    },
+    {
+      "name": "ADR-0906: values that do not fit are left out and counted",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8000000]], "pointLabels": {"at": ["all"]}}],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 220, "height": 200}},
+      "expect": [
+        {"at": "heatMap.cells", "map": "label", "is": ["4", "-2", null]},
+        {"at": "notes", "is": ["1 of 3 values do not fit in their cells; the tooltip says each."]}
+      ]
+    },
+    {
+      "name": "ADR-0906: a row too low for a line of text holds no value",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "s0", "name": "Desk 0", "kind": "amount", "points": [[0, 0], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s1", "name": "Desk 1", "kind": "amount", "points": [[0, 1], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s2", "name": "Desk 2", "kind": "amount", "points": [[0, 2], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s3", "name": "Desk 3", "kind": "amount", "points": [[0, 3], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s4", "name": "Desk 4", "kind": "amount", "points": [[0, 4], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s5", "name": "Desk 5", "kind": "amount", "points": [[0, 5], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s6", "name": "Desk 6", "kind": "amount", "points": [[0, 6], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s7", "name": "Desk 7", "kind": "amount", "points": [[0, 7], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s8", "name": "Desk 8", "kind": "amount", "points": [[0, 8], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s9", "name": "Desk 9", "kind": "amount", "points": [[0, 9], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s10", "name": "Desk 10", "kind": "amount", "points": [[0, 10], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s11", "name": "Desk 11", "kind": "amount", "points": [[0, 11], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s12", "name": "Desk 12", "kind": "amount", "points": [[0, 12], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s13", "name": "Desk 13", "kind": "amount", "points": [[0, 13], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s14", "name": "Desk 14", "kind": "amount", "points": [[0, 14], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s15", "name": "Desk 15", "kind": "amount", "points": [[0, 15], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s16", "name": "Desk 16", "kind": "amount", "points": [[0, 16], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s17", "name": "Desk 17", "kind": "amount", "points": [[0, 17], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s18", "name": "Desk 18", "kind": "amount", "points": [[0, 18], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s19", "name": "Desk 19", "kind": "amount", "points": [[0, 19], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s20", "name": "Desk 20", "kind": "amount", "points": [[0, 20], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s21", "name": "Desk 21", "kind": "amount", "points": [[0, 21], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s22", "name": "Desk 22", "kind": "amount", "points": [[0, 22], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s23", "name": "Desk 23", "kind": "amount", "points": [[0, 23], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s24", "name": "Desk 24", "kind": "amount", "points": [[0, 24], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s25", "name": "Desk 25", "kind": "amount", "points": [[0, 25], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s26", "name": "Desk 26", "kind": "amount", "points": [[0, 26], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s27", "name": "Desk 27", "kind": "amount", "points": [[0, 27], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s28", "name": "Desk 28", "kind": "amount", "points": [[0, 28], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}},
+          {"id": "s29", "name": "Desk 29", "kind": "amount", "points": [[0, 29], [1, 1], [2, 2]], "pointLabels": {"at": ["all"]}}
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.cells", "where": {"label": null}, "count": true, "is": 90, "near": 1e-06},
+        {"at": "heatMap.cells", "count": true, "is": 90, "near": 1e-06},
+        {
+          "at": "notes",
+          "near": 1e-06,
+          "is": [
+            "15 of 30 names do not fit beside the plot; the tooltip says each.",
+            "90 of 90 values do not fit in their cells; the tooltip says each."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0906: a row may write its highest value alone",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]], "pointLabels": {"at": ["highest"]}},
+          {"id": "c", "name": "Credit", "kind": "level", "points": [[0, 1], [1, 2], [2, 3]]}
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "heatMap.cells", "map": "label", "is": [null, null, "8", null, null, null]}]
+    },
+    {
+      "name": "ADR-0906: a cell of several values writes none, and they are counted",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Hour"},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "points": [{"generate": {"count": 3000, "x": {"from": 0, "step": 1}, "y": {"mod": 97}}}],
+            "pointLabels": {"at": ["highest"]}
+          }
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.cells", "where": {"label": null}, "count": true, "is": 488, "near": 1e-06},
+        {"at": "heatMap.cells", "count": true, "is": 488, "near": 1e-06},
+        {
+          "at": "notes",
+          "near": 1e-06,
+          "is": [
+            "1 of 1 values do not fit in their cells; the tooltip says each.",
+            "The columns are narrower than a pixel: of the values that share one, the highest is shown."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0906: the colour bar is written as the series' values are",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 0.012], [1, 0.034], [2, 0.051]], "formatCode": "0.0%"},
+          {"id": "c", "name": "Credit", "kind": "level", "points": [[0, 0.02], [1, 0.03], [2, 0.04]], "formatCode": "0.0%"}
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "heatMap.key.ticks", "map": "label", "is": ["2.0%", "3.0%", "4.0%", "5.0%"], "near": 1e-06}]
+    },
+    {
+      "name": "ADR-0906: two codes leave it to plain numbers",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 1], [1, 2], [2, 3]], "formatCode": "0.0"},
+          {"id": "c", "name": "Credit", "kind": "level", "points": [[0, 2], [1, 3], [2, 4]], "formatCode": "0.00"}
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "heatMap.key.ticks", "map": "label", "is": ["1", "2", "3", "4"], "near": 1e-06}]
+    },
+    {
+      "name": "ADR-0906: a low chart has fewer ticks on its bar",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "level", "points": [[0, 1], [1, 4], [2, 9]]},
+          {"id": "c", "name": "Credit", "kind": "level", "points": [[0, 2], [1, 5], [2, 10]]}
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 90}},
+      "expect": [
+        {"at": "heatMap.key.ticks", "map": "label", "is": ["5", "10"], "near": 1e-06},
+        {"at": "heatMap.key.box", "near": 1e-06, "is": {"x": 550.133333333, "y": 8, "width": 12, "height": 53}}
+      ]
+    },
+    {
+      "name": "ADR-0906: a short title starts over the bar",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4000], [1, -2000], [2, 8000]]}],
+        "heatMap": {"title": "P&L"}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "heatMap.key.title", "is": "P&L"},
+        {"at": "heatMap.key.titleAnchor", "is": "start"},
+        {"at": "heatMap.key.titleX", "sameAs": "heatMap.key.box.x"},
+        {"at": "panels.0.plot.y", "near": 1e-06, "is": 29}
+      ]
+    },
+    {
+      "name": "ADR-0906: a long one ends at the chart's edge",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]]}],
+        "heatMap": {"title": "P&L of the day (USD m)"}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "heatMap.key.titleAnchor", "is": "end"}, {"at": "heatMap.key.titleX", "near": 1e-06, "is": 592}]
+    },
+    {
+      "name": "ADR-0906: one longer than the chart is cut",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]]}],
+        "heatMap": {"title": "P&L of the day in millions of US dollars"}
+      },
+      "scene": {"metrics": {"width": 160, "height": 200}},
+      "expect": [{"at": "heatMap.key.title", "is": "P&L of the day i…"}]
+    },
+    {
+      "name": "ADR-0906: with no title the plot starts at the top",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "level", "points": [[0, 1], [1, 4], [2, 9]]},
+          {"id": "c", "name": "Credit", "kind": "level", "points": [[0, 2], [1, 5], [2, 10]]}
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "heatMap.key.title", "is": null}, {"at": "panels.0.plot.y", "near": 1e-06, "is": 8}]
+    },
+    {
+      "name": "ADR-0906: logarithms asked for are not drawn, and the notes say why",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Hour"},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[1, 4], [2, 5]]}],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"scale": "logarithmic", "yScale": "logarithmic"}},
+      "expect": [
+        {"at": "logarithmicX", "is": false},
+        {
+          "at": "notes",
+          "is": [
+            "The axis across stays proportional: each column of a heat map is a step of its own units.",
+            "A heat map has no vertical axis to be logarithmic."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0906: a hidden key that matches nothing is said",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, -1], [1, 0], [2, 3]]}
+        ],
+        "heatMap": {"centre": 0, "title": "P&L"}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"hidden": ["fx"]}},
+      "expect": [{"at": "notes", "is": ["\"fx\" is hidden, but no series has that key."]}]
+    },
+    {
+      "name": "ADR-0906: the pointer finds the cell it is in, and nothing outside the cells",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, -1], [1, 0], [2, 3]]}
+        ],
+        "heatMap": {"centre": 0, "title": "P&L"}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"cellAt": [100, 60], "is": 0},
+        {"cellAt": [300, 60], "is": 1},
+        {"cellAt": [500, 60], "is": 2},
+        {"cellAt": [100, 200], "is": 3},
+        {"cellAt": [500, 200], "is": 5},
+        {"cellAt": [10, 60], "is": -1},
+        {"cellAt": [300, 2], "is": -1},
+        {"cellAt": [300, 295], "is": -1},
+        {"cellAt": [598, 60], "is": -1}
+      ]
+    },
+    {
+      "name": "ADR-0906: a drag reaches the nearest column, across a gap and past the plot",
+      "definition": {
+        "axis": {"values": "dates"},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "points": [[{"date": "2026-01-08"}, 1], [{"date": "2026-01-09"}, 2], [{"date": "2026-01-19"}, 3]]
+          }
+        ],
+        "heatMap": {}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"cellAt": [300, 100], "is": -1},
+        {"cellAt": [200, 100, "nearest"], "is": 1},
+        {"cellAt": [420, 100, "nearest"], "is": 2},
+        {"cellAt": [0, 0, "nearest"], "is": 0},
+        {"cellAt": [599, 299, "nearest"], "is": 2}
+      ]
+    },
+    {
+      "name": "ADR-0906: where there are no rows the pointer finds none",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, -1], [1, 0], [2, 3]]}
+        ],
+        "heatMap": {"centre": 0, "title": "P&L"}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"hidden": ["r", "c"]}},
+      "expect": [{"cellAt": [300, 100], "is": -1}, {"cellAt": [300, 100, "nearest"], "is": -1}]
+    },
+    {
+      "name": "ADR-0906: the tooltip says a cell's position, its row, its value and its colour",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, -1], [1, 0], [2, 3]]}
+        ],
+        "heatMap": {"centre": 0, "title": "P&L"}
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"cell": 2}},
+      "expect": [
+        {"at": "position", "is": "Q3"},
+        {"at": "lines", "count": true, "is": 1},
+        {"at": "lines.0.name", "is": "Rates"},
+        {"at": "lines.0.value", "is": "8"},
+        {"at": "lines.0.note", "is": null},
+        {"at": "lines.0.cell.band", "is": 8},
+        {"at": "lines.0.cell.diverging", "is": true}
+      ]
+    },
+    {
+      "name": "ADR-0906: the tooltip of the second row's cell says that row's",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, -1], [1, 0], [2, 3]]}
+        ],
+        "heatMap": {"centre": 0, "title": "P&L"}
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"cell": 3}},
+      "expect": [{"at": "position", "is": "Q1"}, {"at": "lines.0.id", "is": "c"}, {"at": "lines.0.value", "is": "-1"}]
+    },
+    {
+      "name": "ADR-0906: the tooltip of a cell with no value says so",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, null], [2, 8]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, -1], [2, 3]]}
+        ],
+        "heatMap": {"centre": 0}
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"cell": 4}},
+      "expect": [
+        {"at": "position", "is": "Q2"},
+        {"at": "lines.0.value", "is": null},
+        {"at": "lines.0.note", "is": "missing"},
+        {"at": "lines.0.cell.band", "is": null}
+      ]
+    },
+    {
+      "name": "ADR-0906: the tooltip of a cell of several values says which it shows",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Hour"},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "points": [{"generate": {"count": 3000, "x": {"from": 0, "step": 1}, "y": {"mod": 97}}}]
+          }
+        ],
+        "heatMap": {}
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"cell": 20}},
+      "expect": [
+        {"at": "position", "is": "123 – 128"},
+        {"at": "lines.0.value", "is": "31"},
+        {"at": "lines.0.note", "is": "the highest of 6 values, at 128"}
+      ]
+    },
+    {
+      "name": "ADR-0906: with a centre it says the farthest from it",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Hour"},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "points": [{"generate": {"count": 3000, "x": {"from": 0, "step": 1}, "y": {"mod": 97}}}]
+          }
+        ],
+        "heatMap": {"centre": 60}
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"cell": 20}},
+      "expect": [{"at": "lines.0.value", "is": "28"}, {"at": "lines.0.note", "is": "the farthest from 60 of 6 values, at 125"}]
+    },
+    {
+      "name": "ADR-0906: the tooltip of a bin says its edges",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Hour", "binWidth": 10},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[5, 2], [15, 0]]}],
+        "heatMap": {}
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"cell": 1}},
+      "expect": [{"at": "position", "is": "10 – 20"}]
+    },
+    {
+      "name": "ADR-0906: a line of a chart read by height has no cell",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "level", "points": [[0, 1], [1, 2], [2, 3]]}]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 1, "panel": 0, "pointerY": 100}},
+      "expect": [{"at": "lines.0.cell", "is": null}]
+    },
+    {
+      "name": "ADR-0906: the summary says the rows, the colours, the ends and what is missing",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, null], [2, 8]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, -1], [2, 3]]}
+        ],
+        "heatMap": {"centre": 0}
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {}, "title": "P&L by desk"},
+      "expect": [
+        {
+          "at": "$",
+          "is": "P&L by desk. Quarter, Q1 to Q3. A heat map of 2 rows, Rates to Credit. The colour is the value, -8 to 8, on either side of 0. Maximum 8, Rates at Q3; minimum -1, Credit at Q1. 2 cells have no value."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0906: the summary says what the colours are by their title and the codes",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]], "formatCode": "0.0"},
+          {"id": "c", "name": "Credit", "kind": "level", "points": [[0, 1], [1, 2], [2, 3]], "formatCode": "0.0"}
+        ],
+        "heatMap": {"centre": 0, "title": "P&L (USD m)"}
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {}, "description": "Month to date."},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Quarter, Q1 to Q3. A heat map of 2 rows, Rates to Credit. The colour is P&L (USD m), -8.0 to 8.0, on either side of 0.0. Maximum 8.0, Rates at Q3; minimum -2.0, Rates at Q2. Month to date."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0906: the summary of one row names it",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]]}],
+        "heatMap": {}
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Quarter, Q1 to Q3. A heat map of 1 row, Rates. The colour is the value, -2 to 8. Maximum 8, Rates at Q3; minimum -2, Rates at Q2."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0906: the summary with a row hidden is of those shown, on the whole scale",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, -1], [1, 0], [2, 3]]}
+        ],
+        "heatMap": {"centre": 0, "title": "P&L"}
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {"hidden": ["r"]}},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Quarter, Q1 to Q3. A heat map of 1 row, Credit. The colour is P&L, -8 to 8, on either side of 0. Maximum 3, Credit at Q3; minimum -1, Credit at Q1."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0906: the summary with every row hidden says there is none",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, -2], [2, 8]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, -1], [1, 0], [2, 3]]}
+        ],
+        "heatMap": {"centre": 0, "title": "P&L"}
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {"hidden": ["r", "c"]}},
+      "expect": [{"at": "$", "is": "Quarter, Q1 to Q3. A heat map with no row."}]
+    },
+    {
+      "name": "ADR-0906: the summary of values all missing says so",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, null], [1, null], [2, null]]}],
+        "heatMap": {}
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [{"at": "$", "is": "Quarter, Q1 to Q3. A heat map of 1 row, Rates. No value in range."}]
+    },
+    {
+      "name": "ADR-0906: a Rate over an interval is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Hour"},
+        "series": [{"id": "e", "name": "Forwards", "kind": "rateOverInterval", "step": "following", "points": [[1, 1], [2, 2]]}],
+        "heatMap": {}
+      },
+      "throws": "chartRefused",
+      "saying": ["'Forwards' is neither a Level nor an Amount: a cell of a heat map holds one value at one position."]
+    },
+    {
+      "name": "ADR-0906: an Observation is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Hour"},
+        "series": [{"id": "e", "name": "Trades", "kind": "observation", "points": [[5, 1]]}],
+        "heatMap": {}
+      },
+      "throws": "chartRefused",
+      "saying": ["'Trades' is neither a Level nor an Amount: a cell of a heat map holds one value at one position."]
+    },
+    {
+      "name": "ADR-0906: a Change is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [{"id": "e", "name": "Walk", "kind": "change", "points": [[0, 1], [1, 2]]}],
+        "heatMap": {}
+      },
+      "throws": "chartRefused",
+      "saying": ["'Walk' is neither a Level nor an Amount: a cell of a heat map holds one value at one position."]
+    },
+    {
+      "name": "ADR-0906: a series in a stack is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 1], [1, 2]], "stack": "Desks"}],
+        "heatMap": {}
+      },
+      "throws": "chartRefused",
+      "saying": ["'Rates' is in the stack 'Desks', and colours do not add up: a heat map takes its series without one."]
+    },
+    {
+      "name": "ADR-0906: a series on the right axis is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 1], [1, 2]], "axis": "right"}],
+        "heatMap": {}
+      },
+      "throws": "chartRefused",
+      "saying": ["'Rates' reads on the right axis, and a heat map has one scale, its colours'."]
+    },
+    {
+      "name": "ADR-0906: a series with an interval is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Hour"},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "level",
+            "points": [[0, 1], [1, 2]],
+            "interval": {"meaning": "95%", "bounds": [[0, 0, 2], [1, 1, 3]]}
+          }
+        ],
+        "heatMap": {}
+      },
+      "throws": "chartRefused",
+      "saying": ["'Rates' has an interval, which a colour cannot show."]
+    },
+    {
+      "name": "ADR-0906: a function is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Hour"},
+        "series": [{"id": "c", "name": "Curve", "kind": "level", "sampler": {"from": 0, "to": 5, "value": {"line": [0, 0.1]}}}],
+        "heatMap": {}
+      },
+      "throws": "chartRefused",
+      "saying": ["'Curve' is a function: the cells of a heat map are values handed in as points."]
+    },
+    {
+      "name": "ADR-0906: a series with a forecast is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 1], [1, 2]], "forecasts": [{"from": 1, "meaning": "Budget"}]}],
+        "heatMap": {}
+      },
+      "throws": "chartRefused",
+      "saying": ["'Rates' has a Forecast Part, which a heat map does not tell apart from a value."]
+    },
+    {
+      "name": "ADR-0906: a second panel is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 1], [1, 2]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, 1], [1, 2]], "panel": "Lower"}
+        ],
+        "heatMap": {}
+      },
+      "throws": "chartRefused",
+      "saying": ["A heat map is one panel's, and 'Credit' is in another than 'Rates'."]
+    },
+    {
+      "name": "ADR-0906: a down axis is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"], "down": true},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 1], [1, 2], [2, 3]]}],
+        "heatMap": {}
+      },
+      "throws": "chartRefused",
+      "saying": ["A heat map's rows are its series, so its positions run across."]
+    },
+    {
+      "name": "ADR-0906: a logarithmic axis is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Hour", "scale": "logarithmic"},
+        "series": [{"id": "r", "name": "Rates", "kind": "level", "points": [[1, 1], [2, 2]]}],
+        "heatMap": {}
+      },
+      "throws": "chartRefused",
+      "saying": ["A heat map's columns are each a step of the axis' own units, which a logarithmic axis draws ever narrower."]
+    },
+    {
+      "name": "ADR-0906: a Reference Line is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 1], [1, 2], [2, 3]]}],
+        "heatMap": {},
+        "referenceLines": [{"name": "Limit", "at": 2}]
+      },
+      "throws": "chartRefused",
+      "saying": ["A heat map has no height for 'Limit' to stand at."]
+    },
+    {
+      "name": "ADR-0906: an Event Mark is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 1], [1, 2], [2, 3]]}],
+        "heatMap": {},
+        "eventMarks": [{"name": "Close", "at": 1}]
+      },
+      "throws": "chartRefused",
+      "saying": ["A heat map draws no Event Marks, and this chart has 'Close'."]
+    },
+    {
+      "name": "ADR-0906: a pie beside it is refused",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 1], [1, 2]], "stack": "Desks", "share": true}],
+        "heatMap": {},
+        "round": "pie"
+      },
+      "throws": "chartRefused",
+      "saying": ["A heat map and a pie are two ways to draw one chart: ask for one."]
+    }
+  ]
+}

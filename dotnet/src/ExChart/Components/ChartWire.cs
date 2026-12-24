@@ -82,6 +82,7 @@ internal static class ChartWire
                 w.WriteString("round", Camel(round));
             else
                 w.WriteNull("round");
+            WriteHeatMap(w, definition.HeatMap);
             WriteStrings(w, "notes", definition.Notes);
             w.WriteEndObject();
         });
@@ -249,6 +250,27 @@ internal static class ChartWire
         foreach (var text in labels.Text)
             w.WriteStringValue(Camel(text));
         w.WriteEndArray();
+        w.WriteEndObject();
+    }
+
+    private static void WriteHeatMap(Utf8JsonWriter w, HeatMap? heat)
+    {
+        if (heat is null)
+        {
+            w.WriteNull("heatMap");
+            return;
+        }
+        w.WriteStartObject("heatMap");
+        if (heat.Centre is { } centre)
+        {
+            w.WritePropertyName("centre");
+            WriteNumber(w, centre);
+        }
+        else
+        {
+            w.WriteNull("centre");
+        }
+        WriteOptional(w, "title", heat.Title);
         w.WriteEndObject();
     }
 

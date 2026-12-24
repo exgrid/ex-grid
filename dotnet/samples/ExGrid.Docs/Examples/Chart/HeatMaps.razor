@@ -1,0 +1,14 @@
+@using ExChart
+@using ExChart.Components
+
+<ExChart Definition="DeskHeat.Correlations" Title="Daily moves of the risk factors, one year" Width="640" Height="320" />
+<ExChart Definition="DeskHeat.Earned" Title="P&L by desk and month" Width="800" Height="320" OnPointClick="Clicked" />
+<p role="status">@_clicked</p>
+<ExChart Definition="DeskHeat.Fills" Title="Fills by weekday and hour" Width="640" Height="240" />
+
+@code {
+    private string _clicked = "Click a cell.";
+
+    // The row is the series, and the position the cell's own: a day number on an axis of dates.
+    private void Clicked(ChartPointClick click) => _clicked = $"Clicked: {click.SeriesId}, {DateOnly.FromDayNumber((int)click.Position):yyyy-MM-dd}";
+}

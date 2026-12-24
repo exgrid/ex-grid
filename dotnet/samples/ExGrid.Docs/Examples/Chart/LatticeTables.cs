@@ -40,6 +40,7 @@ public static class LatticeTables
         "days" => PnlSpread.Table,
         "fails" => SettlementFails.Table,
         "exposures" => SettlementFails.ExposureTable,
+        "earned" => DeskHeat.Table,
         _ => null,
     };
 
@@ -378,6 +379,20 @@ public static class LatticeTables
             { "at": "2026-07-31", "name": "Desk moved to London", "series": "pnl",
               "text": "Three days without quotes, while the desk moved." }
           ]
+        }
+        """;
+
+    /// <summary>Eight desks over a year, which lines would tangle: a row a desk and a cell a month, parted at zero.</summary>
+    public const string HeatSpec = """
+        {
+          "version": 1,
+          "title": "P&L by desk and month",
+          "axis": { "values": "dates", "title": "Month end", "format": "mmm yyyy" },
+          "series": [
+            { "id": "pnl", "name": "P&L", "kind": "amount", "data": "earned", "x": "month", "y": "pnl",
+              "split": "desk", "format": "$#,##0,\"K\"" }
+          ],
+          "heatMap": { "centre": 0 }
         }
         """;
 

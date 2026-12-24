@@ -45,7 +45,7 @@ public sealed record ChartDefinition
                 if (Engine.ReferenceLines.Refusal(line, Series) is { } refusal)
                     throw new ChartRefusedException(refusal);
             field = value;
-            CheckRound();
+            CheckDrawnAs();
         }
     } = [];
 
@@ -61,7 +61,7 @@ public sealed record ChartDefinition
                 if (Engine.EventMarks.Refusal(mark, Axis, Series) is { } refusal)
                     throw new ChartRefusedException(refusal);
             field = value;
-            CheckRound();
+            CheckDrawnAs();
         }
     } = [];
 
@@ -86,14 +86,28 @@ public sealed record ChartDefinition
         init
         {
             field = value;
-            CheckRound();
+            CheckDrawnAs();
         }
     }
 
-    // Held whichever of the three is said last (ADR-0902).
-    private void CheckRound()
+    /// <summary>That its series are rows and their values cells, read by colour (ADR-0906); null, the default, reads them by height.</summary>
+    /// <exception cref="ChartRefusedException">A series has no one value a position to colour, or something of the chart needs a height to stand at.</exception>
+    public HeatMap? HeatMap
     {
-        if (Round is { } shape && Engine.Round.Refusal(shape, Axis, Series, ReferenceLines, EventMarks) is { } refusal)
+        get;
+        init
+        {
+            field = value;
+            CheckDrawnAs();
+        }
+    }
+
+    // Held whichever of the four is said last (ADR-0902, ADR-0906).
+    private void CheckDrawnAs()
+    {
+        if (Round is { } shape && Engine.Round.Refusal(shape, Axis, Series, ReferenceLines, EventMarks) is { } unround)
+            throw new ChartRefusedException(unround);
+        if (HeatMap is { } heat && HeatMaps.Refusal(heat, Axis, Series, ReferenceLines, EventMarks, Round) is { } refusal)
             throw new ChartRefusedException(refusal);
     }
 

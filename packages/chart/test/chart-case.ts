@@ -10,7 +10,7 @@ import { grouped, roundTrip, threeSignificant, twoPlaces, upToPlaces } from '../
 import type { ChartMetrics, ChartView } from '../src/metrics';
 import type {
     AppearanceKeys, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, IntervalBound, PixelSummary, PointDetail, PriceBar,
-    AxisScale, EventMark, ForecastPart, PointLabels, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler,
+    AxisScale, EventMark, ForecastPart, HeatMap, PointLabels, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler,
 } from '../src/model';
 import { chartCsvLong, chartCsvWide, chartTable } from '../src/csv';
 import { binsOf } from '../src/bins';
@@ -20,7 +20,8 @@ import {
 } from '../src/interpolation';
 import { candlePeriods, candlesOf } from '../src/price-ranges';
 import { cumulativeOf, rankingOf } from '../src/ranking';
-import { readingAt, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice } from '../src/reading';
+import { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice } from '../src/reading';
+import { cellAt } from '../src/heat-map';
 import { sliceAt } from '../src/round';
 import { chartFigures, chartSummary } from '../src/summary';
 import { buildScene, legendMembers, positionAt, yOf, type ChartScene, type LegendPlacement } from '../src/scene';
@@ -71,7 +72,7 @@ type Operation = (typeof operations)[number];
 const caseKeys = ['name', 'build', 'definition', 'surface', 'throws', 'saying', 'expect', ...operations];
 
 const checkKeys = [
-    'at', 'yOf', 'positionAt', 'sliceAt', 'asked', 'of', 'where', 'sortBy', 'map', 'differences', 'sum', 'count',
+    'at', 'yOf', 'positionAt', 'sliceAt', 'cellAt', 'asked', 'of', 'where', 'sortBy', 'map', 'differences', 'sum', 'count',
     'is', 'isNot', 'near', 'above', 'below', 'atLeast', 'atMost', 'sameAs', 'differsFrom', 'has', 'lacks', 'mentions', 'empty', 'evenlySpaced',
     'startsWith', 'each', 'then',
 ];
@@ -327,6 +328,9 @@ export class ChartCase {
                 if (isObject(at) && at['slice'] !== undefined) {
                     return readingOfSlice(d, laid, whole(allow(at, 'at', ['slice'])['slice'], 'slice'));
                 }
+                if (isObject(at) && at['cell'] !== undefined) {
+                    return readingOfCell(d, laid, whole(allow(at, 'at', ['cell'])['cell'], 'cell'));
+                }
                 const p = allow(at, 'at', ['position', 'panel', 'pointerY']);
                 return readingAt(d, laid, metrics(a['metrics']), position(p['position']), whole(p['panel'], 'panel'), number(p['pointerY']));
             }
@@ -511,7 +515,7 @@ export class ChartCase {
     }
 
     #definition(given: Json | undefined): ChartDefinition {
-        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'eventMarks', 'stackLabels', 'round']);
+        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'eventMarks', 'stackLabels', 'round', 'heatMap']);
         const series = list(d['series'], 'series').map(s => this.#series(s));
         return new ChartDefinition({
             axis: axis(d['axis']),
@@ -520,6 +524,7 @@ export class ChartCase {
             ...optionalPart('eventMarks', optional(d, 'eventMarks', v => list(v, 'eventMarks').map(eventMarkOf))),
             ...optionalPart('stackLabels', optional(d, 'stackLabels', pointLabelsOf)),
             ...optionalPart('round', optional(d, 'round', v => oneOf(v, ['pie', 'donut'], 'RoundShape'))),
+            ...optionalPart('heatMap', optional(d, 'heatMap', heatMapOf)),
             ...optionalPart('notes', optional(d, 'notes', v => list(v, 'notes').map(n => string(n, 'a note')))),
         });
     }
@@ -803,7 +808,7 @@ export class ChartCase {
     // What a check reads: a path, a vertical axis' height of a value, the position at a pixel across, or the
     // positions a sampled series was asked at.
     #subject(root: Json, scope: Json, check: JsonObject, where: string): Json {
-        const forms = ['at', 'yOf', 'positionAt', 'sliceAt', 'asked'].filter(k => check[k] !== undefined);
+        const forms = ['at', 'yOf', 'positionAt', 'sliceAt', 'cellAt', 'asked'].filter(k => check[k] !== undefined);
         const [form] = forms;
         if (form === undefined || forms.length > 1) {
             throw new Error(`${where} reads ${String(forms.length)} things; a check reads one.`);
@@ -833,6 +838,13 @@ export class ChartCase {
         if (form === 'sliceAt') {
             const [x, y] = list(e['sliceAt'], 'sliceAt').map(v => this.#reference(root, scope, v, where));
             return sliceAt(scene.circles, number(x), number(y));
+        }
+        if (form === 'cellAt') {
+            const [x, y, how] = list(e['cellAt'], 'cellAt');
+            if (scene.heatMap === null) {
+                throw new Error(`${where}: the scene is no heat map.`);
+            }
+            return cellAt(scene.heatMap, number(this.#reference(root, scope, x, where)), number(this.#reference(root, scope, y, where)), how === 'nearest');
         }
         const args = list(e['yOf'], 'yOf');
         const panel = scene.panels[whole(args[0], 'a panel')];
@@ -1107,6 +1119,11 @@ function eventMarkOf(given: Json): EventMark {
         ...optionalPart('text', optional(g, 'text', v => string(v, 'text'))), ...optionalPart('series', optional(g, 'series', v => string(v, 'series'))),
         ...optionalPart('tone', optional(g, 'tone', v => oneOf(v, ['negative', 'positive'], 'ReferenceTone'))),
     };
+}
+
+function heatMapOf(given: Json): HeatMap {
+    const g = allow(given, 'a heat map', ['centre', 'title']);
+    return { ...optionalPart('centre', optional(g, 'centre', number)), ...optionalPart('title', optional(g, 'title', v => string(v, 'a title'))) };
 }
 
 function pointLabelsOf(given: Json): PointLabels {

@@ -136,6 +136,20 @@ function onRing(root: HTMLElement, circle: number, across: number, down: number)
     return { target: layer, offsetX: cx + across * r - parseFloat(layer.style.left), offsetY: cy + down * r - parseFloat(layer.style.top), bubbles: true, pointerId: 1 };
 }
 
+// Two desks over three quarters read by colour, the second desk's second quarter missing (ADR-0906).
+function heat(options: Partial<ChartDefinitionOptions> = {}): ChartDefinition {
+    return new ChartDefinition({
+        axis: { values: 'labels', title: 'Quarter', labels: ['Q1', 'Q2', 'Q3'] }, heatMap: { centre: 0, title: 'P&L' },
+        series: ([['rates', 'Rates', [4, -2, 8]], ['credit', 'Credit', [-8, null, 4]]] as const).map(([id, name, ys]) =>
+            ({ id, name, kind: 'amount', pointLabels: { at: ['all'] }, points: ys.map((y, x) => ({ x, y })) })),
+        ...options,
+    });
+}
+
+// The paths of a heat map's cells in their svg, by their class.
+const cellPaths = (root: HTMLElement): (readonly [name: string | null, boxes: number | undefined])[] =>
+    [...root.querySelectorAll('.ex-chart-svg .ex-chart-cells path')].map(e => [e.getAttribute('class'), e.getAttribute('d')?.match(/M/g)?.length] as const);
+
 function drag(root: HTMLElement, from: number, to: number): void {
     pointer('pointermove', at(root, from));
     pointer('pointerdown', at(root, from));
@@ -840,6 +854,59 @@ describe('createChart', () => {
         expect(clicks).toEqual(['swaps 0', 'futures 0']);
         expect(ranges).toEqual([]);
         expect(root.querySelector('.ex-chart-band')).toBeNull();
+    });
+
+    it('ADR-0906, CH-55: a heat map is a path for each band, however many cells hold it, a line through each cell with no value, and names beside its rows', () => {
+        const { root } = mount({ definition: heat() });
+        expect(cellPaths(root)).toEqual([
+            ['ex-chart-cell ex-chart-diverge-0', 1], ['ex-chart-cell ex-chart-diverge-3', 1], ['ex-chart-cell ex-chart-diverge-6', 2], ['ex-chart-cell ex-chart-diverge-8', 1], ['ex-chart-cell-missing', 1]]);
+        expect([...root.querySelectorAll('.ex-chart-tick-row')].map(t => t.textContent)).toEqual(['Rates', 'Credit']);
+        expect([...root.querySelectorAll('.ex-chart-svg .ex-chart-cell-labels')].map(g => [g.classList.contains('ex-chart-cell-labels-turned'), [...g.children].map(t => t.textContent)]))
+            .toEqual([[false, ['4', '-2', '4']], [true, ['8', '-8']]]);
+        expect(root.querySelectorAll('.ex-chart-legend-entry, .ex-chart-grid, .ex-chart-series')).toHaveLength(0);
+        expect(q(root, '.ex-chart-colour-key').textContent).toBe('P&L-505');
+        // Six thousand cells of nine bands are nine paths.
+        const many = mount({ definition: heat({ axis: { values: 'numbers' }, heatMap: {}, series: Array.from({ length: 20 }, (_, r) =>
+            ({ id: `r${String(r)}`, name: `R${String(r)}`, kind: 'level', points: Array.from({ length: 300 }, (_x, i) => ({ x: i, y: (i * 7 + r) % 100 })) })) }) }).root;
+        expect(cellPaths(many)).toHaveLength(9);
+    });
+
+    it('ADR-0906, CH-55: the tooltip says the cell under the pointer, which is outlined, a click names its row and position, and a drag narrows the positions', () => {
+        const clicks: string[] = [];
+        const ranges: unknown[] = [];
+        const { root } = mount({ definition: heat(), onPointClick: c => { clicks.push(`${c.seriesId} ${String(c.position)}`); }, onRangeChanged: r => { ranges.push(r); } });
+        const go = (from: Told, to: Told): void => { ['pointermove', 'pointerdown'].forEach(type => { pointer(type, from); }); ['pointermove', 'pointerup'].forEach(type => { pointer(type, to); }); };
+        pointer('pointermove', at(root, 0.5, 0.25));
+        expect(q(root, '.ex-chart-tooltip').textContent).toBe('Q2Rates-2');
+        expect(root.querySelectorAll('.ex-chart-tooltip .ex-chart-diverge-3')).toHaveLength(1);
+        expect(root.querySelectorAll('.ex-chart-svg .ex-chart-cell-over')).toHaveLength(2);
+        pointer('pointermove', at(root, 0.5, 0.75));
+        expect(q(root, '.ex-chart-tooltip').textContent).toBe('Q2Credit–missing');
+        expect(root.querySelectorAll('.ex-chart-tooltip .ex-chart-cell-missing')).toHaveLength(1);
+        // A cell with no value names no point, and one let go on another row is no click.
+        go(at(root, 0.5, 0.75), at(root, 0.5, 0.75));
+        go(at(root, 0.2, 0.25), at(root, 0.2, 0.75));
+        expect([clicks, ranges]).toEqual([[], []]);
+        go(at(root, 0.9, 0.75), at(root, 0.9, 0.75));
+        expect(clicks).toEqual(['credit 2']);
+        go(at(root, 0.1, 0.25), at(root, 0.5, 0.75));
+        expect(ranges).toEqual([{ from: 0, to: 1 }]);
+        expect([...root.querySelectorAll('.ex-chart-tick-x')].map(t => t.textContent)).toEqual(['Q1', 'Q2']);
+    });
+
+    it('ADR-0906: a click on a cell of several positions narrows to them, and names no point', () => {
+        const clicks: unknown[] = [];
+        const ranges: (ChartRange | null)[] = [];
+        const { root } = mount({ definition: heat({ axis: { values: 'numbers' }, series: [{ id: 'a', name: 'A', kind: 'level', points: points(Array.from({ length: 6000 }, (_, i) => i % 97)) }] }),
+            onPointClick: c => { clicks.push(c); }, onRangeChanged: r => { ranges.push(r); } });
+        for (const type of ['pointermove', 'pointerdown', 'pointerup']) {
+            pointer(type, at(root, 0.5));
+        }
+        expect(clicks).toEqual([]);
+        const [range] = ranges;
+        expect(ranges).toHaveLength(1);
+        expect(Number(range?.to) - Number(range?.from)).toBeGreaterThan(1);
+        expect(Number(range?.to) - Number(range?.from)).toBeLessThan(20);
     });
 
     it('ADR-0753: on a down axis the bars lie across, first at the top, with each name beside its bars and the values along the foot', () => {

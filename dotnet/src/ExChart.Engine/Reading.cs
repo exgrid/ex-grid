@@ -16,7 +16,15 @@ public sealed record ReadingLine(string Id, string Name, SeriesLook Look, string
 
     /// <summary>Whether it is a Level that stands in a Stack, whose swatch is an area's (ADR-0900).</summary>
     public bool Stacked { get; init; }
+
+    /// <summary>The colour of its cell, which its swatch is filled with, where the chart is read by colour (ADR-0906); null on any other.</summary>
+    public ReadingCell? Cell { get; init; }
 }
+
+/// <summary>The colour of a heat map's cell in the tooltip (ADR-0906).</summary>
+/// <param name="Band">The band of the scale, low to high, or null where the cell has no value.</param>
+/// <param name="Diverging">Whether the scale diverges from a centre.</param>
+public sealed record ReadingCell(int? Band, bool Diverging);
 
 /// <summary>What a Stack adds up to at the position, under the tooltip's lines (ADR-0750).</summary>
 /// <param name="Name">What it is: the Stack's name, and that it is the total.</param>
@@ -118,6 +126,35 @@ public static class ChartReadings
         // A slice is filled as a bar is, whichever kind its series is of.
         return new ChartReading(string.IsNullOrWhiteSpace(written) ? definition.Series[0].Stack! : written,
             lines.Where(l => own is null || l.Id == own).Select(l => l with { Kind = SeriesKind.Amount, Stacked = false }).ToEquatableList(), 0) { Totals = totals };
+    }
+
+    /// <summary>
+    /// What the tooltip says over a cell of a heat map (ADR-0906): its position, its row and its value, or of the values one narrower than a pixel
+    /// holds the one it shows.
+    /// </summary>
+    /// <param name="definition">The chart.</param>
+    /// <param name="scene">The scene it was laid out as.</param>
+    /// <param name="cell">The cell, as an index into <see cref="PlacedHeatMap.Cells"/>.</param>
+    public static ChartReading OfCell(ChartDefinition definition, ChartScene scene, int cell)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(scene);
+        var heat = scene.HeatMap ?? throw new ArgumentException("The scene is no heat map.", nameof(scene));
+        if (cell < 0 || cell >= heat.Cells.Count)
+            throw new ArgumentOutOfRangeException(nameof(cell), $"The scene has no cell {cell}; it has {heat.Cells.Count}.");
+        var held = heat.Cells[cell];
+        var (from, to, _, _) = heat.Columns[cell % heat.Columns.Count];
+        var s = definition.Series.First(o => o.Id == heat.Rows[cell / heat.Columns.Count].SeriesId);
+        var axis = definition.Axis;
+        var chosen = definition.HeatMap?.Centre is { } centre ? $"the farthest from {TickWriting.Within(centre, 0, s.FormatCode)}" : "the highest";
+        var note = held.Point < 0 ? "missing" : held.Count > 1 ? $"{chosen} of {held.Count} values, at {axis.Write(s.Points[held.Point].X)}" : null;
+        var line = new ReadingLine(s.Id, s.Name, scene.Panels[0].Series.First(piece => piece.Id == s.Id).Look, held.Point < 0 ? null : s.Write(s.Points[held.Point].Y!.Value), note, null)
+        {
+            Kind = s.Kind,
+            Stacked = false,
+            Cell = new ReadingCell(held.Band, heat.Diverging),
+        };
+        return new ChartReading(from == to ? axis.Write(from) : axis.WriteSpan(from, to), new[] { line }.ToEquatableList(), 0);
     }
 
     /// <summary>What the tooltip says over a dot of the strip (ADR-0815): each of its Event Marks with its text, as many as fit the first plot's height.</summary>

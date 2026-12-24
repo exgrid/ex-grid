@@ -895,6 +895,15 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
                         "enum": ["pie", "donut"],
                         "description": "Draws a stack of shares as circles, for the few parts of a whole: every series gives stack and share, split names the column whose values are the slices, and x the column whose values are a circle each, left out for one circle. Bars compare parts better."
                       },
+                      "heatMap": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "Reads the chart by colour: each series a row, first at the top, and each value a cell at its x, as P&L by desk and month or a correlation matrix. One series of kind amount or level whose split names the column of the rows. {} runs from low to high in one hue; give centre where the values part at one, as 0 for a P&L or a correlation. pointLabels at all writes the values in the cells.",
+                        "properties": {
+                          "centre": { "type": "number" },
+                          "title": { "type": "string", "description": "What the colours are; the split series' name where left out." }
+                        }
+                      },
                       "notes": {
                         "type": "array",
                         "items": { "type": "string" },

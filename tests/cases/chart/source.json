@@ -978,6 +978,37 @@
       }
     },
     {
+      "name": "ADR-0906: a heat map needs every row, and is refused before any source is asked",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "level",
+            "data": "steps",
+            "x": "x",
+            "y": "y"
+          }
+        ],
+        "heatMap": {}
+      },
+      "sources": {
+        "pixels": 3,
+        "versions": {
+          "steps": []
+        }
+      },
+      "refused": {
+        "path": "heatMap",
+        "message": "heatMap draws a cell for each row, and a Chart Source leaves rows out; a chart read from one draws lines.",
+        "asked": 0
+      }
+    },
+    {
       "name": "ADR-0344: a Data Handle no source answers for is refused at its series",
       "spec": {
         "version": 1,

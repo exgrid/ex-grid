@@ -62,7 +62,8 @@ export interface SizeKey {
 /** How many bands a colour is drawn in; the stylesheet's heat and diverge tokens, as the surface's (ADR-0310). */
 export const bandCount = 9;
 
-const barWidth = 12;
+/** A colour bar's width. */
+export const barWidth = 12;
 
 /** The largest marker's radius, against a line's height. */
 export const maxRadius = (lineHeight: number): number => lineHeight * 0.6;
@@ -124,6 +125,18 @@ export function colourBand(c: PointColour, run: readonly [number, number], value
 /** A value's radius as a share of the largest: its area in proportion to the value. */
 export const sizeShare = (max: number, value: number): number => (max > 0 ? Math.sqrt(value / max) : 1);
 
+/** The ticks of a colour bar in `box` over `run`, about `count` of them and the centre always among them, written through `code` where the values have one. */
+export function barTicks([from, to]: readonly [from: number, to: number], centre: number | undefined, box: Box, count: number, code?: string): readonly KeyTick[] {
+    const n = nice(from, to, count);
+    const values = steps(n.min, n.max, n.step).filter(v => v >= from - 1e-9 * (to - from) && v <= to + 1e-9 * (to - from));
+    if (centre !== undefined && !values.includes(centre)) {
+        values.push(centre);
+    }
+    const digits = digitsOfStep(n.step, from, to);
+    const label = (v: number): string => (v === centre ? writeWithin(v, to - from, code) : writeTick(v, digits, code));
+    return Object.freeze(values.toSorted((a, b) => a - b).map(v => Object.freeze({ value: v, y: box.y + box.height * (to - v) / (to - from), label: label(v) })));
+}
+
 /** The keys of the visible series, stacked down the column at `x`. */
 export function pointKeys(visible: readonly ChartSeries[], x: number, top: number, height: number, m: ChartMetricsResolved):
     readonly [colours: ColourKey[], sizes: SizeKey[]] {
@@ -138,17 +151,8 @@ export function pointKeys(visible: readonly ChartSeries[], x: number, top: numbe
             const barTop = y + lh;
             const barHeight = Math.max(4 * lh, Math.min(10 * lh, height - (barTop - top) - lh));
             const box: Box = Object.freeze({ x, y: barTop, width: barWidth, height: barHeight });
-            const n = nice(from, to, 4);
-            const values = steps(n.min, n.max, n.step).filter(v => v >= from - 1e-9 * (to - from) && v <= to + 1e-9 * (to - from));
-            if (c.centre !== undefined && !values.includes(c.centre)) {
-                values.push(c.centre);
-            }
-            const digits = digitsOfStep(n.step, from, to);
-            const label = (v: number): string => (v === c.centre ? writeWithin(v, to - from) : writeTick(v, digits));
-            const ticks = values.toSorted((a, b) => a - b)
-                .map(v => Object.freeze({ value: v, y: box.y + box.height * (to - v) / (to - from), label: label(v) }));
             colours.push(Object.freeze({
-                seriesId: s.id, title: c.title, from, to, ticks: Object.freeze(ticks), diverging: c.centre !== undefined, box, bands: bandCount,
+                seriesId: s.id, title: c.title, from, to, ticks: barTicks([from, to], c.centre, box, 4), diverging: c.centre !== undefined, box, bands: bandCount,
             }));
             y = barTop + barHeight + lh;
         }

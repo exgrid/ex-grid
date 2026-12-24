@@ -1,0 +1,446 @@
+{
+  "about": "A Chart Spec whose series are read by colour (ADR-0906): what its rows and its columns may be, what the colours are called, and what is refused, each in the data's words.",
+  "kind": "chart",
+  "tables": {
+    "pnl": {
+      "desk": ["Rates", "Rates", "Credit", "Credit", "FX"],
+      "quarter": ["Q1", "Q2", "Q1", "Q2", "Q1"],
+      "month": [{"date": "2026-01-31"}, {"date": "2026-02-28"}, {"date": "2026-01-31"}, {"date": "2026-02-28"}, {"date": "2026-01-31"}],
+      "usd": [4, -2, 1, null, 7],
+      "var": [1, 2, 3, 4, 5],
+      "lo": [0, 1, 2, 3, 4],
+      "hi": [2, 3, 4, 5, 6],
+      "state": ["Actual", "Expected", "Actual", "Expected", "Actual"]
+    },
+    "wide": {"quarter": ["Q1", "Q2"], "rates": [4, -2], "credit": [1, 3]},
+    "corr": {
+      "a": ["Rates", "Rates", "Credit", "Credit"],
+      "b": ["Rates", "Credit", "Rates", "Credit"],
+      "rho": [1, {"decimal": "-0.4"}, {"decimal": "-0.4"}, 1]
+    },
+    "trades": {"desk": ["Rates", "Rates", "Rates", "Credit"], "hour": ["09", "09", "10", "10"], "n": [3, 2, 1, 4]}
+  },
+  "cases": [
+    {
+      "name": "ADR-0906: one series split into rows takes its colours' name from the series",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "quarter", "y": "usd", "split": "desk"}],
+        "heatMap": {"centre": 0}
+      },
+      "expect": [
+        {"at": "definition.series", "count": true, "is": 3},
+        {"at": "definition.heatMap.centre", "is": 0},
+        {"at": "definition.heatMap.title", "is": "P&L"},
+        {"at": "definition.series.0.points", "map": "y", "is": [4, -2]},
+        {"at": "definition.series.1.points", "map": "y", "is": [1, null]},
+        {"at": "definition.series.2.points", "map": "y", "is": [7]}
+      ]
+    },
+    {
+      "name": "ADR-0906: a title given is the colours'",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "quarter", "y": "usd", "split": "desk"}],
+        "heatMap": {"title": "P&L (USD m)"}
+      },
+      "expect": [{"at": "definition.heatMap.title", "is": "P&L (USD m)"}]
+    },
+    {
+      "name": "ADR-0906: the rows may be columns, a series each, and nothing says what the colours are",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "data": "wide", "x": "quarter", "y": "rates"},
+          {"id": "c", "name": "Credit", "kind": "amount", "data": "wide", "x": "quarter", "y": "credit"}
+        ],
+        "heatMap": {}
+      },
+      "expect": [{"at": "definition.series", "map": "name", "is": ["Rates", "Credit"]}, {"at": "definition.heatMap", "isNot": null}]
+    },
+    {
+      "name": "ADR-0906: a spec that says none is read by height",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "quarter", "y": "usd", "split": "desk"}]
+      },
+      "expect": [{"at": "definition.heatMap", "is": null}]
+    },
+    {
+      "name": "ADR-0906: a correlation matrix is one series, its values in the cells",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "r",
+            "name": "Correlation",
+            "kind": "level",
+            "data": "corr",
+            "x": "b",
+            "y": "rho",
+            "split": "a",
+            "format": "0.00",
+            "pointLabels": {"at": ["all"]}
+          }
+        ],
+        "heatMap": {"centre": 0}
+      },
+      "expect": [
+        {"at": "definition.series", "map": "name", "is": ["Rates", "Credit"]},
+        {"at": "definition.heatMap.title", "is": "Correlation"},
+        {"at": "definition.series.0.pointLabels", "isNot": null}
+      ]
+    },
+    {
+      "name": "ADR-0906: the columns may be dates",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "dates"},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "month", "y": "usd", "split": "desk"}],
+        "heatMap": {}
+      },
+      "expect": [{"at": "definition.series", "count": true, "is": 3}, {"at": "definition.heatMap", "isNot": null}]
+    },
+    {
+      "name": "ADR-0906: the columns may stand in an order, the largest of a stack-less chart's one series first",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels", "order": {"first": "smallest"}},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "data": "wide", "x": "quarter", "y": "rates"}],
+        "heatMap": {}
+      },
+      "expect": [{"at": "definition.axis.labels", "is": ["Q2", "Q1"]}]
+    },
+    {
+      "name": "ADR-0906: the columns of one amount may be bins, and the row counts",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "numbers", "bins": {"width": 5}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "pnl", "x": "usd"}],
+        "heatMap": {}
+      },
+      "expect": [{"at": "definition.axis.binWidth", "is": 5}, {"at": "definition.heatMap", "isNot": null}]
+    },
+    {
+      "name": "ADR-0906: no row may mean zero in a cell too",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "quarter", "y": "usd", "split": "desk", "noRow": "zero"}],
+        "heatMap": {}
+      },
+      "expect": [
+        {"at": "definition.series.0.points", "map": "y", "is": [4, -2]},
+        {"at": "definition.series.2.points", "map": "y", "is": [7, 0]},
+        {"at": "definition.series.1.points", "map": "y", "is": [1, null]}
+      ]
+    },
+    {
+      "name": "ADR-0906: a word is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "quarter", "y": "usd", "split": "desk"}],
+        "heatMap": "diverging"
+      },
+      "refused": {
+        "path": "heatMap",
+        "message": "heatMap is a JSON object: {} reads every series as a row of colours, and \"centre\" is the value they part at, such as 0."
+      }
+    },
+    {
+      "name": "ADR-0906: a key it does not take is refused with those it does",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "quarter", "y": "usd", "split": "desk"}],
+        "heatMap": {"colours": ["red"]}
+      },
+      "refused": {
+        "path": "heatMap.colours",
+        "message": "heatMap.colours is not part of a Chart Spec: a spec holds no values of the data, only the columns they are read from; heatMap takes centre, title."
+      }
+    },
+    {
+      "name": "ADR-0906: a centre in words is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "quarter", "y": "usd", "split": "desk"}],
+        "heatMap": {"centre": "zero"}
+      },
+      "refused": {"path": "heatMap.centre", "message": "heatMap.centre is the number the colours diverge from, such as 0."}
+    },
+    {
+      "name": "ADR-0906: a title that is no text is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "quarter", "y": "usd", "split": "desk"}],
+        "heatMap": {"title": 5}
+      },
+      "refused": {"path": "heatMap.title", "message": "heatMap.title is text, not number."}
+    },
+    {
+      "name": "ADR-0906: a pie beside it is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "pnl",
+            "x": "quarter",
+            "y": "usd",
+            "split": "desk",
+            "stack": "Desks",
+            "share": true
+          }
+        ],
+        "heatMap": {},
+        "round": "pie"
+      },
+      "refused": {"path": "round", "message": "round is not said beside heatMap: they are two ways to draw one chart."}
+    },
+    {
+      "name": "ADR-0906: a down axis is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels", "down": true},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "quarter", "y": "usd", "split": "desk"}],
+        "heatMap": {}
+      },
+      "refused": {
+        "path": "axis.down",
+        "message": "axis.down runs the positions down, where a heat map has its series: leave it out, or let split name the other column."
+      }
+    },
+    {
+      "name": "ADR-0906: a logarithmic axis is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "numbers", "scale": "logarithmic"},
+        "series": [{"id": "p", "name": "P&L", "kind": "level", "data": "pnl", "x": "var", "y": "usd", "split": "desk"}],
+        "heatMap": {}
+      },
+      "refused": {
+        "path": "axis.scale",
+        "message": "axis.scale \"logarithmic\" makes every column narrower than the last, and the columns of a heat map are each a step of the axis' own units."
+      }
+    },
+    {
+      "name": "ADR-0906: reference lines are refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "quarter", "y": "usd", "split": "desk"}],
+        "heatMap": {},
+        "referenceLines": [{"name": "Limit", "at": 5}]
+      },
+      "refused": {"path": "referenceLines", "message": "referenceLines is not said beside heatMap, which has no heights: its values are colours."}
+    },
+    {
+      "name": "ADR-0906: event marks are refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "quarter", "y": "usd", "split": "desk"}],
+        "heatMap": {},
+        "eventMarks": [{"name": "Close", "at": "Q1"}]
+      },
+      "refused": {"path": "eventMarks", "message": "eventMarks is not said beside heatMap, which has no heights: its values are colours."}
+    },
+    {
+      "name": "ADR-0906: a stack's labels are refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "quarter", "y": "usd", "split": "desk"}],
+        "heatMap": {},
+        "stackLabels": {"at": ["all"]}
+      },
+      "refused": {"path": "stackLabels", "message": "stackLabels is not said beside heatMap, which has no heights: its values are colours."}
+    },
+    {
+      "name": "ADR-0906: another kind is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "P&L", "kind": "change", "data": "pnl", "x": "quarter", "y": "usd", "split": "desk"}],
+        "heatMap": {}
+      },
+      "refused": {
+        "path": "series[0].kind",
+        "message": "series[0].kind \"change\" is no value a cell: the rows of a heat map are of kind amount or level."
+      }
+    },
+    {
+      "name": "ADR-0906: a stack is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "quarter", "y": "usd", "split": "desk", "stack": "Desks"}],
+        "heatMap": {}
+      },
+      "refused": {"path": "series[0].stack", "message": "series[0].stack is not said beside heatMap: colours do not add up to one."}
+    },
+    {
+      "name": "ADR-0906: a line of shares is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "wide", "x": "quarter", "y": "credit", "cumulative": "Share"}],
+        "heatMap": {}
+      },
+      "refused": {"path": "series[0].cumulative", "message": "series[0].cumulative is not said beside heatMap: its line would need a height."}
+    },
+    {
+      "name": "ADR-0906: an interval is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "level",
+            "data": "pnl",
+            "x": "quarter",
+            "y": "usd",
+            "split": "desk",
+            "interval": {"lower": "lo", "upper": "hi", "meaning": "95%"}
+          }
+        ],
+        "heatMap": {}
+      },
+      "refused": {
+        "path": "series[0].interval",
+        "message": "series[0].interval is not said beside heatMap: a colour shows one value and no bounds around it."
+      }
+    },
+    {
+      "name": "ADR-0906: a forecast is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "pnl",
+            "x": "quarter",
+            "y": "usd",
+            "split": "desk",
+            "forecast": {"column": "state", "values": ["Expected"]}
+          }
+        ],
+        "heatMap": {}
+      },
+      "refused": {
+        "path": "series[0].forecast",
+        "message": "series[0].forecast is not said beside heatMap: a colour does not tell an expected value from an actual one."
+      }
+    },
+    {
+      "name": "ADR-0906: an axis that starts at zero is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "P&L", "kind": "level", "data": "pnl", "x": "quarter", "y": "usd", "split": "desk", "fromZero": true}],
+        "heatMap": {}
+      },
+      "refused": {
+        "path": "series[0].fromZero",
+        "message": "series[0].fromZero is not said beside heatMap: its colours run over the values, and part at \"centre\" where that is given."
+      }
+    },
+    {
+      "name": "ADR-0906: a line's look is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "P&L", "kind": "level", "data": "pnl", "x": "quarter", "y": "usd", "split": "desk", "line": "dashed"}],
+        "heatMap": {}
+      },
+      "refused": {"path": "series[0].line", "message": "series[0].line is not said beside heatMap: a cell has no line."}
+    },
+    {
+      "name": "ADR-0906: a marker is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "P&L", "kind": "level", "data": "pnl", "x": "quarter", "y": "usd", "split": "desk", "marker": "square"}],
+        "heatMap": {}
+      },
+      "refused": {"path": "series[0].marker", "message": "series[0].marker is not said beside heatMap: a cell has no marker."}
+    },
+    {
+      "name": "ADR-0906: another series' colour is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "data": "wide", "x": "quarter", "y": "rates"},
+          {"id": "c", "name": "Credit", "kind": "amount", "data": "wide", "x": "quarter", "y": "credit", "colourAs": "r"}
+        ],
+        "heatMap": {}
+      },
+      "refused": {"path": "series[1].colourAs", "message": "series[1].colourAs is not said beside heatMap: the colour is the value's."}
+    },
+    {
+      "name": "ADR-0906: a right axis is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "data": "wide", "x": "quarter", "y": "rates", "axis": "right"}],
+        "heatMap": {}
+      },
+      "refused": {"path": "heatMap", "message": "heatMap: 'Rates' reads on the right axis, and a heat map has one scale, its colours'."}
+    },
+    {
+      "name": "ADR-0906: it is no part of a surface",
+      "spec": {"version": 1, "surface": {}, "heatMap": {}},
+      "refused": {
+        "path": "heatMap",
+        "message": "heatMap belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z."
+      }
+    }
+  ]
+}

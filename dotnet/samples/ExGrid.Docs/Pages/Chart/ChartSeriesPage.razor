@@ -212,6 +212,37 @@
         <DocsExample Builtin="typeof(Pareto)" Mud="typeof(ParetoMud)" Files="@(["Examples/Chart/SettlementFails.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Heat maps">
+        <p>
+            Which desk earned when, what moves with what, at which hour the fills come: twenty series over a year are twenty lines nobody can follow,
+            and a table of figures nobody sees a pattern in. <code>HeatMap = new HeatMap()</code> on the definition (<code>heatMap: {}</code> in
+            TypeScript, ADR-0906) reads the same Levels or <a href="exchart/series#amounts-as-bars">Amounts</a> by colour and not by height:
+            <strong>each series is a row</strong>, the first at the top, and each of its values a cell at its position. The colour bar at the right
+            says which colour is which value, and <code>Title</code> what they are.
+        </p>
+        <p>
+            Without a <code>Centre</code> the colours are one hue, the deeper the higher, mixed from the theme's own colour and background. With one, as
+            <code>Centre = 0</code> for a P&amp;L or a correlation, they part there, red below and blue above and as deep on either side, so a small
+            loss is never as alarming as a large one. They are nine bands and no smooth gradient: a shade nobody can tell from the next one cannot be read
+            back to a figure. The Visual Tokens are <code>--ex-chart-ramp-0</code> to <code>--ex-chart-ramp-8</code> and
+            <code>--ex-chart-diverge-0</code> to <code>--ex-chart-diverge-8</code>.
+        </p>
+        <p>
+            <strong>No colour ever changes its value.</strong> The scale is made of every value of every series, those hidden and those out of range included, so
+            hiding a desk or narrowing to a quarter leaves every other cell as it was. And <strong>a cell with no value has no colour</strong>: it shows the
+            background with a thin line across, as the Digital assets desk does below before it opened, the Notes count such cells, and the tooltip says that the value
+            is missing. Two months a day or two longer or shorter than one another meet in the middle; a gap of days, such as a weekend, stays a gap.
+        </p>
+        <p>
+            <a href="exchart/series#values-written-on-the-chart">Point Labels</a> write the values in the cells they fit in, dark or light by the colour under them.
+            The pointer outlines one cell and says it, a click names its row and position, a drag narrows the columns, and Chart Filters hide and
+            show rows. Where there are more positions than pixels, a column of pixels shows the highest of the values it holds, or the one farthest from
+            the centre, never one painted over by its neighbour: the Notes say so, the tooltip says how many there are, and a click narrows to them.
+            What needs a height is refused by name: a limit, an event, a stack, a forecast, an interval, a logarithmic axis.
+        </p>
+        <DocsExample Builtin="typeof(HeatMaps)" Mud="typeof(HeatMapsMud)" Files="@(["Examples/Chart/DeskHeat.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Horizontal bars">
         <p>
             Where the names are long, or many, run the positions down the chart's side: <code>Down = true</code> on the axis

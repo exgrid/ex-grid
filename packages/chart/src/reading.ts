@@ -17,7 +17,7 @@ import { pointedSlices } from './round';
 import { segmentAt } from './series-drawing';
 import { withoutShares, writeShare, type Shares } from './shares';
 import { isStackedLevel, standingAt } from './stacked-areas';
-import { writeComputed } from './tick-writing';
+import { writeComputed, writeWithin } from './tick-writing';
 import { invariantText, toNumber, writeObject, writePosition, writeSpan, writeValue, yearsBetween } from './values';
 import { lacking, walkOf, type WalkStep } from './walks';
 
@@ -33,12 +33,22 @@ export interface ReadingLine {
     readonly kind: SeriesKind;
     /** Whether it is a Level that stands in a Stack, whose swatch is an area's (ADR-0900). */
     readonly stacked: boolean;
+    /** The colour of its cell, which its swatch is filled with, where the chart is read by colour (ADR-0906); `null` on any other. */
+    readonly cell: ReadingCell | null;
     /** Its value at the position, written through the series' format; `null` when it has none there. */
     readonly value: string | null;
     /** What the value is: a step's interval, a thinned pixel's count, interpolated or extrapolated, or why there is no value. */
     readonly note: string | null;
     /** The value's height in pixels, or how far across it stands where the positions run down (ADR-0753), which the nearest lines are chosen by; `null` when it has none there. */
     readonly y: number | null;
+}
+
+/** The colour of a heat map's cell in the tooltip (ADR-0906). */
+export interface ReadingCell {
+    /** The band of the scale, low to high, or `null` where the cell has no value. */
+    readonly band: number | null;
+    /** Whether the scale diverges from a centre. */
+    readonly diverging: boolean;
 }
 
 /** What a Stack adds up to at the position, or where a walk stands after it, under the tooltip's lines (ADR-0750, ADR-0751). */
@@ -162,6 +172,24 @@ export function readingOfSlice(definition: ChartDefinition, scene: ChartScene, i
         lines.filter(l => slice === null || l.id === elementAt(slices, slice).seriesId).map(l => Object.freeze({ ...l, kind: 'amount', stacked: false })), 0, totals, [], 0);
 }
 
+/** What the tooltip says over a cell of a heat map (ADR-0906): its position, its row and its value, or of the values one narrower than a pixel holds the one it shows. */
+export function readingOfCell(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading {
+    const heat = scene.heatMap;
+    if (heat === null) {
+        throw new RangeError('The scene is no heat map.');
+    }
+    const cell = defined(heat.cells[index], `the cell ${String(index)}`);
+    const { from, to } = elementAt(heat.columns, index % heat.columns.length);
+    const s = seriesOf(definition, elementAt(heat.rows, Math.floor(index / heat.columns.length)).seriesId);
+    const { axis } = definition;
+    const point = cell.point < 0 ? undefined : elementAt(s.points, cell.point);
+    const chosen = definition.heatMap?.centre === undefined ? 'the highest' : `the farthest from ${writeWithin(definition.heatMap.centre, 0, s.formatCode)}`;
+    const note = point === undefined ? 'missing' : cell.count > 1 ? `${chosen} of ${String(cell.count)} values, at ${writePosition(axis, point.x)}` : null;
+    const held = readingLine(s, s.name, lookOf(scene, 0, s.id), point === undefined || point.y === null ? null : writeValue(s, point.y), note, null);
+    return reading(from === to ? writePosition(axis, from) : writeSpan(axis, from, to),
+        [Object.freeze({ ...held, cell: Object.freeze({ band: cell.band, diverging: heat.diverging }) })], 0);
+}
+
 // The Event Marks nearest to a position of the pointer, by index: each is read at one position, however few the series have (ADR-0815).
 function eventsNear(scene: ChartScene, position: number): number[] {
     if (scene.eventStrip === null) {
@@ -260,7 +288,7 @@ function reading(position: string, lines: readonly ReadingLine[], more: number, 
 }
 
 function readingLine(s: ChartSeries, name: string, look: SeriesLook, value: string | null, note: string | null, y: number | null): ReadingLine {
-    return Object.freeze({ id: s.id, name, look, kind: s.kind, stacked: isStackedLevel(s), value, note, y });
+    return Object.freeze({ id: s.id, name, look, kind: s.kind, stacked: isStackedLevel(s), cell: null, value, note, y });
 }
 
 // What each Stack of two visible series or more adds up to at `x`. A total of what is shown says how many of the

@@ -17,7 +17,7 @@ import { clockOf, dateOf, finerThanMillisecond, isoDate, momentText, positionOfT
 import { ChartDefinition, checkAxisCode, checkSeriesCode, checkedEventMark, checkedReferenceLine, clockOfSeries, meanLine, medianLine } from './definition';
 import { grouped, roundTrip } from './invariant-text';
 import type {
-    AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, EventMark, ForecastPart, IntervalBound,
+    AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, EventMark, ForecastPart, HeatMap, IntervalBound,
     IntervalStyle, LabelAt, LabelText, PointColour, PointDetail, PointLabels, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, SeriesInterval, SeriesKind,
     StepSide,
 } from './model';
@@ -117,7 +117,8 @@ export class ChartSpecReading {
 /** The version of the Chart Spec this reader reads. */
 export const chartSpecVersion = 1;
 
-const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'eventMarks', 'stackLabels', 'round', 'surface', 'notes'];
+const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'surface', 'notes'];
+const heatMapKeys = ['centre', 'title'];
 const surfaceKeys = [
     'data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'method', 'interpolated', 'key', 'triangles',
     'xFormat', 'yFormat', 'zFormat',
@@ -272,6 +273,9 @@ function askedOf(root: JsonValue): { readonly values: AxisValues; readonly serie
     if (isJsonObject(root) && jsonMember(root, 'surface') !== undefined) {
         throw refuse('surface', 'surface needs every point of its grid or its mesh, which a Chart Source does not thin; a chart read from one draws series.');
     }
+    if (isJsonObject(root) && jsonMember(root, 'heatMap') !== undefined) {
+        throw refuse('heatMap', 'heatMap draws a cell for each row, and a Chart Source leaves rows out; a chart read from one draws lines.');
+    }
     const axis = isJsonObject(root) ? jsonMember(root, 'axis') : undefined;
     const series = isJsonObject(root) ? jsonMember(root, 'series') : undefined;
     if (!isJsonObject(axis) || !isJsonArray(series)) return { values: 'numbers', series: [] };
@@ -424,7 +428,7 @@ class Reader {
         const title = optionalString(root, 'title', '');
         const surfaceElement = jsonMember(root, 'surface');
         if (surfaceElement !== undefined) {
-            for (const other of ['axis', 'series', 'referenceLines', 'eventMarks', 'stackLabels', 'round']) {
+            for (const other of ['axis', 'series', 'referenceLines', 'eventMarks', 'stackLabels', 'round', 'heatMap']) {
                 if (jsonMember(root, other) !== undefined) {
                     throw refuse(other, `${other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.`);
                 }
@@ -447,6 +451,8 @@ class Reader {
         if (round !== undefined) {
             checkRound(round, root, axisElement, values, seriesArray);
         }
+        const heatElement = jsonMember(root, 'heatMap');
+        const heatMap = heatElement === undefined ? undefined : heatMapOf(heatElement, root, axisElement, scale, seriesArray);
         this.#groupColumns = groupColumnsOf(axisElement, values);
         const rule = binsOfAxis(axisElement, values, scale, seriesArray);
         const order = orderOfAxis(axisElement, values, seriesArray);
@@ -488,9 +494,12 @@ class Reader {
             defined(path, () => new ChartDefinition({ axis: uncoded, series: [own] }));
         }
         const series = placed.map(p => p.series);
-        const shaped = round === undefined ? {} : { round };
+        const shaped = { ...(round === undefined ? {} : { round }), ...(heatMap === undefined ? {} : { heatMap }) };
         if (round !== undefined) {
             defined('round', () => new ChartDefinition({ axis, series, round }));
+        }
+        if (heatMap !== undefined) {
+            defined('heatMap', () => new ChartDefinition({ axis, series, heatMap }));
         }
         const linesElement = jsonMember(root, 'referenceLines');
         const referenceLines = linesElement === undefined ? [] : this.#referenceLines(linesElement, values, read, whole.map(p => p.series), defined('', () => new ChartDefinition({ axis, series })));
@@ -1649,6 +1658,61 @@ function checkRound(round: RoundShape, root: JsonObject, axis: JsonObject, value
     if (unplaced !== undefined && jsonMember(axis, 'groups') !== undefined) {
         throw refuse('axis.groups', 'axis.groups says which groups the names in x stand in, and no series names x.');
     }
+}
+
+// What a series of a heat map does not say, and why (ADR-0906).
+const heatRefuses: readonly (readonly [key: string, why: string])[] = [
+    ['stack', 'colours do not add up to one'],
+    ['cumulative', 'its line would need a height'],
+    ['interval', 'a colour shows one value and no bounds around it'],
+    ['forecast', 'a colour does not tell an expected value from an actual one'],
+    ['fromZero', 'its colours run over the values, and part at "centre" where that is given'],
+    ['line', 'a cell has no line'],
+    ['marker', 'a cell has no marker'],
+    ['colourAs', 'the colour is the value\'s'],
+];
+
+// How a spec's series are read by colour (ADR-0906), and what they cannot be read with, refused by the path that says it before its rows are read.
+function heatMapOf(heat: JsonValue, root: JsonObject, axis: JsonObject, scale: AxisScale | undefined, series: readonly JsonValue[]): HeatMap {
+    if (!isJsonObject(heat)) {
+        throw refuse('heatMap', 'heatMap is a JSON object: {} reads every series as a row of colours, and "centre" is the value they part at, such as 0.');
+    }
+    known(heat, 'heatMap', heatMapKeys);
+    const centre = jsonMember(heat, 'centre');
+    if (centre !== undefined && (!(centre instanceof JsonNumber) || !Number.isFinite(centre.double))) {
+        throw refuse('heatMap.centre', 'heatMap.centre is the number the colours diverge from, such as 0.');
+    }
+    if (jsonMember(root, 'round') !== undefined) {
+        throw refuse('round', 'round is not said beside heatMap: they are two ways to draw one chart.');
+    }
+    if (optionalBool(axis, 'down', 'axis') === true) {
+        throw refuse('axis.down', 'axis.down runs the positions down, where a heat map has its series: leave it out, or let split name the other column.');
+    }
+    if (scale === 'logarithmic') {
+        throw refuse('axis.scale', 'axis.scale "logarithmic" makes every column narrower than the last, and the columns of a heat map are each a step of the axis\' own units.');
+    }
+    for (const key of ['referenceLines', 'eventMarks', 'stackLabels']) {
+        if (jsonMember(root, key) !== undefined) {
+            throw refuse(key, `${key} is not said beside heatMap, which has no heights: its values are colours.`);
+        }
+    }
+    const own = series.map((s, i) => ({ s, path: `series[${String(i)}]` })).filter((o): o is { readonly s: JsonObject; readonly path: string } => isJsonObject(o.s));
+    for (const { s, path } of own) {
+        const kind = jsonMember(s, 'kind');
+        if (typeof kind === 'string' && kinds.has(kind) && kind !== 'amount' && kind !== 'level') {
+            throw refuse(`${path}.kind`, `${path}.kind "${kind}" is no value a cell: the rows of a heat map are of kind amount or level.`);
+        }
+        for (const [key, why] of heatRefuses) {
+            if (jsonMember(s, key) !== undefined) {
+                throw refuse(`${path}.${key}`, `${path}.${key} is not said beside heatMap: ${why}.`);
+            }
+        }
+    }
+    const [only] = own;
+    // The rows of one split series are named by the column's values, so its own name says what they are.
+    const title = optionalString(heat, 'title', 'heatMap')
+        ?? (series.length === 1 && only !== undefined && jsonMember(only.s, 'split') !== undefined ? optionalString(only.s, 'name', only.path) : undefined);
+    return { ...(centre === undefined ? {} : { centre: centre.double }), ...(title === undefined ? {} : { title }) };
 }
 
 // The columns that say which groups a labels axis' positions stand in, outermost first (ADR-0755).
