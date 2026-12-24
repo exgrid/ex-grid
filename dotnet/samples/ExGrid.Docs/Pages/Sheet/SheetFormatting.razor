@@ -2,11 +2,11 @@
 @using ExGrid.Docs.Examples.Sheet
 
 <DocsPage Product="ExSheet" Title="Formatting"
-          Lead="Cell Formats as Excel records them — Number Format, Alignment, Font, Fill and Borders — set from the keyboard, from Format Cells, from the Sheet Toolbar or from your own code, and saved in the Sheet Document.">
+          Lead="Cell Formats as Excel records them — Number Format, Alignment, Font, Fill, Borders and where text stands in its row — set from the keyboard, from Format Cells, from the Sheet Toolbar or from your own code, and saved in the Sheet Document.">
 
     <DocsSection Title="Cell Formats">
         <p>
-            A Cell Format has six parts, and each is recorded in the Sheet Document beside the Entries:
+            A Cell Format has seven parts, and each is recorded in the Sheet Document beside the Entries:
         </p>
         <ul>
             <li>
@@ -18,6 +18,10 @@
                 book under en-US.
             </li>
             <li><b>Alignment</b>: General (numbers right, text left), left, centre or right.</li>
+            <li>
+                <b>Text Placement</b>: top, middle or bottom of the row, wrapped or on one line, and an indent of 0 to 250
+                steps (<a href="exsheet/formatting#row-heights-and-wrapped-text">Row heights and wrapped text</a>).
+            </li>
             <li><b>Font</b>: a colour, bold, italic, underline and strikethrough.</li>
             <li><b>Fill</b>: one solid colour.</li>
             <li><b>Borders</b>: a line on each side, in any of Excel's thirteen styles and a colour.</li>
@@ -92,6 +96,59 @@
             Refused by name, and never shown some other way: an indexed colour (<code>[Color10]</code>), and a locale
             whose names, calendar or digits the Sheet does not hold where the code needs them.
         </p>
+    </DocsSection>
+
+    <DocsSection Title="Row heights and wrapped text">
+        <p>
+            <b>A row is as tall as the wrapped text in it.</b> Turn on Wrap Text for a cell, a column or a row, and its text stands on
+            as many lines as the column's width asks for, the row growing to show all of them. It follows the text: typed in,
+            recalculated by a Formula, or broken anew by a column made narrower, where Excel leaves the row as it was until
+            you fit it. Only text wraps. A number, a date or an Error Value over two lines would read as two, so it stays on one, and
+            shows <code>####</code> where it does not fit.
+        </p>
+        <ul>
+            <li>
+                <b>Alt+Enter breaks a line</b> as you type, in the cell or in the Formula Bar, and the cell wraps from then on, in the same undo step,
+                as in Excel. A Formula may be broken over lines too, and its References keep their colours.
+            </li>
+            <li>
+                <b>A height of your own.</b> Drag the lower edge of a Row Heading, or choose <b>Row height…</b> in the Context Menu over
+                whole rows and type it in points, up to Excel's 409.5; with several rows selected each takes it. The row
+                keeps it whatever its text, and text with no room is read from its first line. A double click on the edge, or
+                <b>Fit row height</b>, gives the row back to its text.
+            </li>
+            <li>
+                <b>Where the text stands.</b> Format Cells' Alignment tab has Vertical, Indent and Wrap text. A cell stands at the
+                bottom of its row unless you say otherwise, as Excel's does. An indent moves text aligned left or right
+                by three spaces a step; set on a cell aligned neither way, it aligns it left.
+            </li>
+            <li>
+                <b>On the Sheet Toolbar</b>, <code>AlignTopItem</code>, <code>AlignMiddleItem</code>, <code>AlignBottomItem</code>,
+                <code>DecreaseIndentItem</code>, <code>IncreaseIndentItem</code> and <code>WrapTextItem</code>
+                (<code>'alignTop'</code>, <code>'alignMiddle'</code>, <code>'alignBottom'</code>, <code>'decreaseIndent'</code>,
+                <code>'increaseIndent'</code> and <code>'wrapText'</code> under React) are for a row of your own: the default row has no room for
+                them on a narrow Sheet. The indent buttons move every selected cell by one step from its own indent, so an outline keeps its
+                shape.
+            </li>
+            <li>
+                <b>From code</b>, <code>SheetEdit.SetRowHeight(rows, points)</code> through <code>DoAsync</code> sets a height and
+                <code>null</code> takes it away (<code>SheetEdit.setRowHeight</code>, <code>do</code> and <code>undefined</code> under
+                React), and a <code>CellFormatChange</code> has <code>VerticalAlignment</code>, <code>Wrap</code>, <code>Indent</code> and
+                <code>IndentBy</code>.
+            </li>
+            <li>
+                <b>What is recorded</b> is what you set: which cells wrap, and the heights given by hand
+                (<code>SheetDocument.RowHeights</code>). A height that follows the text is worked out each time the Sheet is shown, in the font it is shown in, and
+                is written nowhere. An <code>.xlsx</code> carries both (<a href="exsheet/xlsx">.xlsx files</a>). A Protected Sheet's
+                rows keep their heights.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(TallRows)" Mud="typeof(TallRowsMud)" CodeOpen="true" Files="@(["Examples/Sheet/DeskCommentary.cs"])">
+            The title's row is 36 points tall by hand; the rows under it are as tall as their text, and the line above the Sheet reads that only the
+            title's height is recorded. Drag column C narrower and the rows grow. Double-click C5, press Alt+Enter and type another line.
+            Select A4:A5 and press Increase Indent, or select C4 and press Bottom Align then Top Align. The two buttons
+            set row 8's height from code and give it back to its text.
+        </DocsExample>
     </DocsSection>
 
     <DocsSection Title="The Paper and the Ink">
@@ -397,9 +454,11 @@
             <code>BordersItem</code>, <code>AlignLeftItem</code>, <code>AlignCenterItem</code>,
             <code>AlignRightItem</code>, <code>NumberFormatItem</code>, <code>PercentItem</code>,
             <code>CommaItem</code>, <code>FormatCellsItem</code> and <code>ToolbarSeparator</code>, so a row of
-            your own can hold any of them too. One more is not on Excel's Home tab, so the default row leaves it out:
+            your own can hold any of them too. One is not on Excel's Home tab, so the default row leaves it out:
             <code>FreezePanesItem</code> (<code>'freezePanes'</code>), Excel's View tab's Freeze Panes, for a row of
-            your own keyed W (<a href="exsheet/workbook#frozen-panes">Frozen Panes</a>).
+            your own keyed W (<a href="exsheet/workbook#frozen-panes">Frozen Panes</a>). The Home tab's vertical alignments, indents and
+            Wrap Text are items too, left out of the default row for its width
+            (<a href="exsheet/formatting#row-heights-and-wrapped-text">Row heights and wrapped text</a>).
             <code>ConditionalFormatItem</code> (<code>'conditionalFormat'</code>) is on Excel's Home tab, KeyTip L,
             and the default row leaves it out too, because its rules are kept with the Sheet: you place it where you
             offer them (<a href="exsheet/formatting#conditional-formatting">Conditional formatting</a>).

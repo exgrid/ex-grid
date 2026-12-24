@@ -63,4 +63,22 @@ public enum ToolbarIcon
 
     /// <summary>Format Cells.</summary>
     FormatCells,
+
+    /// <summary>Alignment to the top of the row (ADR-0873).</summary>
+    AlignTop,
+
+    /// <summary>Alignment to the middle of the row's height.</summary>
+    AlignMiddle,
+
+    /// <summary>Alignment to the bottom of the row.</summary>
+    AlignBottom,
+
+    /// <summary>Decrease Indent.</summary>
+    DecreaseIndent,
+
+    /// <summary>Increase Indent.</summary>
+    IncreaseIndent,
+
+    /// <summary>Wrap Text.</summary>
+    WrapText,
 }

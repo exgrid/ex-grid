@@ -78,6 +78,8 @@ export async function read(file: Uint8Array | Blob, holds: readonly string[], op
                     ...(sheet.hiddenRowRuns.length > 0 ? { hiddenRowRuns: sheet.hiddenRowRuns.map(run => [run.first, run.last]) } : {}),
                     // The runs of grouped rows, only where a row is grouped, for the same reason.
                     ...(sheet.rowOutlineRuns.length > 0 ? { rowOutlineRuns: sheet.rowOutlineRuns.map(run => [run.first, run.last, run.level, run.collapsed]) } : {}),
+                    // The runs of rows of a height set by hand, only where a row has one, for the same reason.
+                    ...(sheet.rowHeights.length > 0 ? { rowHeights: sheet.rowHeights.map(run => [run.first, run.last, run.height]) } : {}),
                     // The AutoFilter, only where the sheet has one, for the same reason.
                     ...(sheet.autoFilter === null ? {} : { autoFilter: autoFilterAnswer(sheet.autoFilter) }),
                     // The conditional formats, only where the sheet has some.

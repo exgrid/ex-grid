@@ -170,7 +170,19 @@
 
     // ---- Alignment ----
 
-    private RenderFragment AlignmentTab => Select("alignment", View.Labels.Horizontal, View.Alignments);
+    // The horizontal alignment, and the cell's Text Placement (ADR-0873).
+    private RenderFragment AlignmentTab => __builder =>
+    {
+        <div class="mud-ex-sheet-format-cells-options">
+            @Select("alignment", View.Labels.Horizontal, View.Alignments)
+            @Select("verticalAlignment", View.Labels.Vertical, View.VerticalAlignments)
+            <label class="mud-ex-sheet-script-field">
+                <MudText Typo="Typo.caption">@View.Labels.Indent</MudText>
+                <input type="number" min="0" max="@(global::ExSheet.Engine.TextPlacement.MaxIndent)" required class="mud-ex-sheet-script-input mud-ex-sheet-format-cells-indent" data-ex-format-set="indent" />
+            </label>
+            @Checkbox("wrap", View.Labels.Wrap)
+        </div>
+    };
 
     // ---- Font ----
 

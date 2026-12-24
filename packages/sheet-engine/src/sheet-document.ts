@@ -1,7 +1,7 @@
 // The serialisable form of a Sheet (C#'s SheetDocument.cs; CONTEXT.md, ADR-0048), read and written as the C#
 // engine reads and writes it, so a document written by either opens in the other.
 import { CellAddress } from './cell-address';
-import { CellBorders, CellColour, CellFill, CellFont, type HorizontalAlignment } from './cell-format';
+import { CellBorders, CellColour, CellFill, CellFont, maxIndent, TextPlacement, type HorizontalAlignment } from './cell-format';
 import { colourText, readColour, readSide, writeSide } from './cell-format-json';
 import { CellRange } from './cell-range';
 import type { ConditionalFormat } from './conditional-format';
@@ -22,6 +22,7 @@ import { Sheet } from './sheet';
 import { checkFrozenPanes, SheetSize } from './sheet-size';
 import { HiddenPositions, type HiddenRun } from './hidden-positions';
 import { OutlineLevels, type OutlineRun } from './outline-levels';
+import { maxRowHeight, SheetRowHeights, type SheetRowHeightRun } from './row-heights';
 import { autoFilterOperators, SheetAutoFilter, type AutoFilterCondition, type AutoFilterCriterion, type AutoFilterOperator } from './auto-filter';
 import type { SheetColumnWidthKind } from './sheet-change';
 import { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetDocumentError, SheetDocumentTable } from './sheet-document-parts';
@@ -70,6 +71,8 @@ export interface SheetDocumentLayout {
     readonly names?: readonly DefinedName[];
     /** The Sheet's tables (ADR-0833); none unless given. */
     readonly tables?: readonly SheetTable[];
+    /** The heights set by hand on rows, in points (ADR-0873); none unless given. */
+    readonly rowHeights?: SheetRowHeights;
 }
 
 /**
@@ -78,16 +81,16 @@ export interface SheetDocumentLayout {
  * and cells (ADR-0047, ADR-0071), the widths set on its columns (ADR-0046), whether it is protected (ADR-0650), its
  * Frozen Panes (ADR-0730), its hidden rows and columns (ADR-0731), the groups of its rows and columns (ADR-0820), its
  * AutoFilter (ADR-0733), its tab colour and whether it is hidden (ADR-0735), its Conditional Formats (ADR-0770), its Data
- * Validations (ADR-0773), its Annotations (ADR-0776) and the Defined Names its Formulas read (ADR-0832), and never a Value:
+ * Validations (ADR-0773), its Annotations (ADR-0776), the heights set on its rows (ADR-0873) and the Defined Names its Formulas read (ADR-0832), and never a Value:
  * opening one computes every Value again. The Consumer persists it; ExSheet never does.
  *
  * The document is a format with a version. A reader meeting a version it does not know refuses the document rather
- * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 19
- * and reads versions 1 to 19, each as the C# engine's remarks on SheetDocument describe.
+ * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 20
+ * and reads versions 1 to 20, each as the C# engine's remarks on SheetDocument describe.
  */
 export class SheetDocument {
     /** The version this engine writes. */
-    static readonly currentVersion = 19;
+    static readonly currentVersion = 20;
 
     /** The oldest version this engine reads. */
     static readonly oldestReadableVersion = 1;
@@ -160,6 +163,9 @@ export class SheetDocument {
     /** The Sheet's tables (ADR-0833), in the order they were defined: none for a document read from versions 1 to 18. */
     readonly tables: readonly SheetTable[];
 
+    /** The heights set by hand on rows, in points (ADR-0873): none, and none for a document read from versions 1 to 19. */
+    readonly rowHeights: SheetRowHeights;
+
     /** @internal */
     constructor(
         culture: string,
@@ -192,6 +198,7 @@ export class SheetDocument {
         this.annotations = Annotations.of((layout.annotations ?? []).map(({ address, annotation }) => ({ address, annotation: checkedAnnotation(annotation) }))).list; // oxlint-disable-line ex-grid/no-stand-in-default -- none recorded is none
         this.names = layout.names ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- none defined is none
         this.tables = layout.tables ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- none defined is none
+        this.rowHeights = checkHeights(layout.rowHeights);
     }
 
     /**
@@ -320,6 +327,17 @@ export class SheetDocument {
                 json.string('at', `${CellAddress.columnName(run.first)}:${CellAddress.columnName(run.last)}`);
                 json.number('width', run.width);
                 json.string('kind', run.kind);
+                json.endObject();
+            }
+            json.endArray();
+        }
+        // Written only where a height is set by hand (version 20; ADR-0873).
+        if (!this.rowHeights.isEmpty) {
+            json.startArray('rowHeights');
+            for (const run of this.rowHeights.runs) {
+                json.startObject();
+                json.string('at', `${String(run.first + 1)}:${String(run.last + 1)}`);
+                json.number('height', run.height);
                 json.endObject();
             }
             json.endArray();
@@ -473,7 +491,7 @@ export function sheetDocumentOf(sheet: Sheet, tables: readonly SheetDocumentTabl
         { ...parts, isProtected: sheet.isProtected, frozenRows: sheet.frozenRows, frozenColumns: sheet.frozenColumns,
           hiddenRows: sheet.hiddenRows, hiddenColumns: sheet.hiddenColumns, rowOutline: sheet.rowOutline, columnOutline: sheet.columnOutline,
           ...(sheet.autoFilter === undefined ? {} : { autoFilter: sheet.autoFilter, filteredRows: sheet.filteredRows }),
-          tabColour: sheet.tabColour, isHidden: sheet.isHidden, conditionalFormats: sheet.conditionalFormats, dataValidations: sheet.dataValidations, annotations: sheet.annotations, names, tables: sheet.tables });
+          tabColour: sheet.tabColour, isHidden: sheet.isHidden, conditionalFormats: sheet.conditionalFormats, dataValidations: sheet.dataValidations, annotations: sheet.annotations, rowHeights: sheet.rowHeights, names, tables: sheet.tables });
 }
 
 /** A cell as a Sheet Document records it, one object of its `"cells"`. */
@@ -491,7 +509,7 @@ function writeCell(json: JsonWriter, cell: SheetDocumentCell): void {
             writeConstant(json, constant);
         }
     }
-    writeCellFormat(json, cell.numberFormat, cell.alignment, cell.font, cell.fill, cell.borders, cell.locked);
+    writeCellFormat(json, cell.numberFormat, cell.alignment, cell.font, cell.fill, cell.borders, cell.locked, cell.placement);
     json.endObject();
 }
 
@@ -531,7 +549,7 @@ function writeAxis(json: JsonWriter, name: string, runs: readonly SheetDocumentA
     for (const run of runs) {
         json.startObject();
         json.string('at', at(run));
-        writeCellFormat(json, run.numberFormat, run.alignment, run.font, run.fill, run.borders, run.locked);
+        writeCellFormat(json, run.numberFormat, run.alignment, run.font, run.fill, run.borders, run.locked, run.placement);
         json.endObject();
     }
     json.endArray();
@@ -540,12 +558,13 @@ function writeAxis(json: JsonWriter, name: string, runs: readonly SheetDocumentA
 /**
  * The parts of a Cell Format a cell, row or column records, each only where it records one: `"format"`, `"align"`,
  * `"font"` (only what differs from the default Font), `"fill"` (`"none"` or `"#RRGGBB"`), `"borders"` (each side
- * that has a line, as `"style"` in Excel's file's name for it and `"color"`) and `"locked"` (`true` or `false`,
- * version 10; ADR-0650). An Automatic colour is not written.
+ * that has a line, as `"style"` in Excel's file's name for it and `"color"`), `"locked"` (`true` or `false`,
+ * version 10; ADR-0650) and `"placement"` (what differs from the default: `"vertical"`, `"wrap"` and `"indent"`, version 20;
+ * ADR-0873). An Automatic colour is not written.
  */
 function writeCellFormat(
     json: JsonWriter, format: NumberFormat | undefined, alignment: HorizontalAlignment | undefined, font: CellFont | undefined,
-    fill: CellFill | undefined, borders: CellBorders | undefined, locked: boolean | undefined,
+    fill: CellFill | undefined, borders: CellBorders | undefined, locked: boolean | undefined, placement: TextPlacement | undefined,
 ): void {
     if (format !== undefined) json.string(format.isUnread ? 'unreadFormat' : 'format', format.code);
     if (alignment !== undefined) json.string('align', alignment);
@@ -568,6 +587,13 @@ function writeCellFormat(
         json.endObject();
     }
     if (locked !== undefined) json.boolean('locked', locked);
+    if (placement !== undefined) {
+        json.startObject('placement');
+        if (placement.verticalAlignment !== 'bottom') json.string('vertical', placement.verticalAlignment);
+        if (placement.wrap) json.boolean('wrap', true);
+        if (placement.indent > 0) json.number('indent', placement.indent);
+        json.endObject();
+    }
 }
 
 /** Reads a Sheet Document's object, or with `workbookCulture` one Sheet of a Workbook Document. */
@@ -592,6 +618,7 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     let dataValidations: readonly DataValidation[] = [];
     let annotations: readonly AnnotatedCell[] = [];
     let sheetTables: SheetTable[] = [];
+    let rowHeights = SheetRowHeights.none;
     for (const [key, value] of root.properties) {
         if (key === 'version' && workbookCulture === undefined) continue;
         if (key === 'culture' && workbookCulture === undefined) {
@@ -644,6 +671,8 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
             });
         } else if (key === 'columnWidths' && number >= 4) {
             widths = readWidths(value, number);
+        } else if (key === 'rowHeights' && number >= 20) {
+            rowHeights = readHeights(value);
         } else if (key === 'cells') {
             if (value.kind !== 'array') throw new SheetDocumentError('The cells are not an array.');
             for (const element of value.items) {
@@ -669,7 +698,7 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
         { columns, rows, columnWidths: widths, isProtected, frozenRows: frozen[0], frozenColumns: frozen[1],
           hiddenRows: hidden[0], hiddenColumns: hidden[1], rowOutline: outline[0], columnOutline: outline[1],
           ...(autoFilter === undefined ? {} : { autoFilter: autoFilter.filter, filteredRows: autoFilter.filtered }),
-          tabColour, isHidden, conditionalFormats, dataValidations, annotations, names, tables: sheetTables });
+          tabColour, isHidden, conditionalFormats, dataValidations, annotations, rowHeights, names, tables: sheetTables });
     checkTables([document], names, tables, message => new SheetDocumentError(message));
     return document;
 }
@@ -807,6 +836,14 @@ function checkHidden(hidden: HiddenPositions | undefined, edge: number, axis: st
     if (last !== undefined && last.last >= edge) throw new SheetDocumentError(`A Sheet has ${String(edge)} ${axis}, and the hidden ${axis} run past them.`);
     if (hidden.hasAll(0, edge - 1)) throw new SheetDocumentError(`Every one of the Sheet's ${axis} is hidden; a Sheet shows at least one.`);
     return hidden;
+}
+
+/** The heights a document gives its rows, checked inside Excel's extent (ADR-0873). */
+function checkHeights(heights: SheetRowHeights | undefined): SheetRowHeights {
+    if (heights === undefined) return SheetRowHeights.none;
+    const last = heights.runs.at(-1);
+    if (last !== undefined && last.last >= SheetSize.excel.rows) throw new SheetDocumentError(`A Sheet has ${String(SheetSize.excel.rows)} rows, and the row heights run past them.`);
+    return heights;
 }
 
 /** The rows an AutoFilter leaves out, checked inside its range below its header row (ADR-0733). */
@@ -1102,6 +1139,7 @@ function readAxis(
         let fill: CellFill | undefined;
         let borders: CellBorders | undefined;
         let locked: boolean | undefined;
+        let placement: TextPlacement | undefined;
         for (const [key, value] of element.properties) {
             if (key === 'at') {
                 at = value.kind === 'string' ? parse(value.value) : undefined;
@@ -1120,17 +1158,20 @@ function readAxis(
                 borders = readBorders(value);
             } else if (key === 'locked' && version >= 10) {
                 locked = readLocked(value);
+            } else if (key === 'placement' && version >= 20) {
+                placement = readPlacement(value);
             } else {
                 throw new SheetDocumentError(`'${key}' is not part of a version ${String(version)} ${what} format.`);
             }
         }
         if (at === undefined) throw new SheetDocumentError(`A ${what} format says no ${what}.`);
         const [first, last] = at;
-        if (format === undefined && alignment === undefined && font === undefined && fill === undefined && borders === undefined && locked === undefined) {
+        if (format === undefined && alignment === undefined && font === undefined && fill === undefined && borders === undefined && locked === undefined
+            && placement === undefined) {
             throw new SheetDocumentError(`The ${what} format at ${String(first)} sets nothing.`);
         }
         if (runs.some(r => r.first <= last && first <= r.last)) throw new SheetDocumentError(`A ${what} is formatted twice.`);
-        runs.push(new SheetDocumentAxisFormat(first, last, format, alignment, font, fill, borders, locked));
+        runs.push(new SheetDocumentAxisFormat(first, last, format, alignment, font, fill, borders, locked, placement));
     }
     runs.sort((a, b) => a.first - b.first);
     return runs;
@@ -1246,6 +1287,36 @@ function readConstant(kind: string, value: JsonElement): Value {
     return Value.fromError(error);
 }
 
+/** A Sheet's `"rowHeights"` (version 20; ADR-0873): runs such as `"3:5"`, each with its height in points. */
+function readHeights(array: JsonElement): SheetRowHeights {
+    if (array.kind !== 'array') throw new SheetDocumentError('The row heights are not an array.');
+    const runs: SheetRowHeightRun[] = [];
+    for (const element of array.items) {
+        if (element.kind !== 'object') throw new SheetDocumentError('A row height is not a JSON object.');
+        let at: CellRange | undefined;
+        let height: number | undefined;
+        for (const [key, value] of element.properties) {
+            if (key === 'at') {
+                at = value.kind === 'string' ? CellRange.tryParse(value.value) : undefined;
+                if (at?.isWholeRows !== true) throw new SheetDocumentError(`'${jsonText(value)}' is not a row or a run of them.`);
+            } else if (key === 'height') {
+                height = jsonDouble(value);
+                if (height === undefined || !(height > 0 && height <= maxRowHeight)) {
+                    throw new SheetDocumentError(`'${jsonText(value)}' is not a row's height: more than 0 and at most ${String(maxRowHeight)} points.`);
+                }
+            } else {
+                throw new SheetDocumentError(`'${key}' is not part of a row height.`);
+            }
+        }
+        if (at === undefined) throw new SheetDocumentError('A row height says no row.');
+        if (height === undefined) throw new SheetDocumentError(`The row height at ${String(at.first.row + 1)} gives no height.`);
+        const { first, last } = at;
+        if (runs.some(r => r.first <= last.row && first.row <= r.last)) throw new SheetDocumentError('A row is given a height twice.');
+        runs.push({ first: first.row, last: last.row, height });
+    }
+    return SheetRowHeights.of(runs);
+}
+
 function readFormat(value: JsonElement): NumberFormat {
     const reading = value.kind === 'string' ? NumberFormat.tryParse(value.value) : undefined;
     if (reading?.format === undefined) throw new SheetDocumentError(`'${jsonText(value)}' is not a number format this version reads.`);
@@ -1288,6 +1359,28 @@ function readLocked(value: JsonElement): boolean {
     if (value.kind === 'true') return true;
     if (value.kind === 'false') return false;
     throw new SheetDocumentError(`'${jsonText(value)}' does not say whether a cell is locked.`);
+}
+
+/** A Text Placement as version 20 records it: what differs from the default (ADR-0873). */
+function readPlacement(value: JsonElement): TextPlacement {
+    if (value.kind !== 'object') throw new SheetDocumentError(`'${jsonText(value)}' is not a cell's text placement.`);
+    let placement = TextPlacement.default;
+    for (const [key, element] of value.properties) {
+        if (key === 'vertical' && element.kind === 'string' && (element.value === 'top' || element.value === 'center' || element.value === 'bottom')) {
+            placement = placement.with({ verticalAlignment: element.value });
+        } else if (key === 'wrap' && (element.kind === 'true' || element.kind === 'false')) {
+            placement = placement.with({ wrap: element.kind === 'true' });
+        } else if (key === 'indent') {
+            const indent = jsonInt32(element);
+            if (indent === undefined || indent < 0 || indent > maxIndent) {
+                throw new SheetDocumentError(`'${jsonText(element)}' is not an indent: a whole number from 0 to ${String(maxIndent)}.`);
+            }
+            placement = placement.with({ indent });
+        } else {
+            throw new SheetDocumentError(`'${key}' is not part of a text placement, or not as written: its vertical alignment, whether it wraps and its indent.`);
+        }
+    }
+    return placement;
 }
 
 function readBorders(value: JsonElement): CellBorders {
@@ -1370,6 +1463,7 @@ function readCell(element: JsonElement, version: number): SheetDocumentCell {
     let fill: CellFill | undefined;
     let borders: CellBorders | undefined;
     let locked: boolean | undefined;
+    let placement: TextPlacement | undefined;
     const single = (next: Entry): Entry => {
         if (entry !== undefined) throw new SheetDocumentError('A cell holds more than one Entry.');
         return next;
@@ -1420,12 +1514,14 @@ function readCell(element: JsonElement, version: number): SheetDocumentCell {
                 else if (key === 'locked' && version >= 10) locked = readLocked(value);
                 else if (key === 'unreadFormat' && version >= 19) format = readUnreadFormat(value);
                 else if (key === 'unread' && version >= 19 && property(element, 'formula') !== undefined) continue; // Read with its Formula.
+                else if (key === 'placement' && version >= 20) placement = readPlacement(value);
                 else throw new SheetDocumentError(`'${key}' is not part of a version ${String(version)} cell.`);
         }
     }
     if (address === undefined) throw new SheetDocumentError('A cell has no address.');
-    if (entry === undefined && format === undefined && alignment === undefined && font === undefined && fill === undefined && borders === undefined && locked === undefined) {
+    if (entry === undefined && format === undefined && alignment === undefined && font === undefined && fill === undefined && borders === undefined && locked === undefined
+        && placement === undefined) {
         throw new SheetDocumentError(`The cell ${address.toString()} holds nothing.`);
     }
-    return new SheetDocumentCell(address, entry, format, alignment, font, fill, borders, locked);
+    return new SheetDocumentCell(address, entry, format, alignment, font, fill, borders, locked, placement);
 }

@@ -172,6 +172,10 @@
     flex: 1 1 auto;
     min-width: 0;
 }
+/* Fields one over another: MUI's label stands on a field's upper edge, so each is given its room. */
+.mui-ex-sheet .mui-ex-sheet-format-cells-placement {
+    gap: 14px;
+}
 .mui-ex-sheet .mui-ex-sheet-legend {
     margin-bottom: 4px;
     font: var(--mui-font-body2);
@@ -194,6 +198,7 @@
     flex-wrap: nowrap;
 }
 .mui-ex-sheet .mui-ex-sheet-format-cells-dropdown,
+.mui-ex-sheet .mui-ex-sheet-format-cells-indent,
 .mui-ex-sheet .mui-ex-sheet-more-colours {
     max-width: 16em;
 }

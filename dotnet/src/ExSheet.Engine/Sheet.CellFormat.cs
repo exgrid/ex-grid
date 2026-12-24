@@ -6,13 +6,13 @@ namespace ExSheet.Engine;
 /// The parts of a Cell Format recorded on a whole row or a whole column (ADR-0047, ADR-0071):
 /// <see langword="null"/> where that level records nothing.
 /// </summary>
-internal readonly record struct AxisFormat(NumberFormat? NumberFormat, HorizontalAlignment? Alignment, CellFont? Font, CellFill? Fill, CellBorders? Borders, bool? Locked)
+internal readonly record struct AxisFormat(NumberFormat? NumberFormat, HorizontalAlignment? Alignment, CellFont? Font, CellFill? Fill, CellBorders? Borders, bool? Locked, TextPlacement? Placement)
 {
-    public bool IsEmpty => NumberFormat is null && Alignment is null && Font is null && Fill is null && Borders is null && Locked is null;
+    public bool IsEmpty => NumberFormat is null && Alignment is null && Font is null && Fill is null && Borders is null && Locked is null && Placement is null;
 
     /// <summary>What the level shows over <paramref name="under"/>: each part it records, else <paramref name="under"/>'s.</summary>
     public CellFormat Over(CellFormat under) =>
-        new(NumberFormat ?? under.NumberFormat, Alignment ?? under.Alignment, Font ?? under.Font, Fill ?? under.Fill, Borders ?? under.Borders) { Locked = Locked ?? under.Locked };
+        new(NumberFormat ?? under.NumberFormat, Alignment ?? under.Alignment, Font ?? under.Font, Fill ?? under.Fill, Borders ?? under.Borders) { Locked = Locked ?? under.Locked, Placement = Placement ?? under.Placement };
 
     /// <summary>
     /// The level with each part <paramref name="change"/> sets taken from <paramref name="next"/>,
@@ -20,11 +20,12 @@ internal readonly record struct AxisFormat(NumberFormat? NumberFormat, Horizonta
     /// </summary>
     public AxisFormat With(CellFormatChange change, CellFormat next, CellFormat under) => new(
         change.NumberFormat is null ? NumberFormat : next.NumberFormat.Equals(under.NumberFormat) ? null : next.NumberFormat,
-        change.Alignment is null ? Alignment : Sheet.Own(next.Alignment, under.Alignment),
+        change.SetsAlignment ? Sheet.Own(next.Alignment, under.Alignment) : Alignment,
         change.SetsFont ? Sheet.Own(next.Font, under.Font) : Font,
         change.Fill is null ? Fill : Sheet.Own(next.Fill, under.Fill),
         change.SetsBorders ? Sheet.Own(next.Borders, under.Borders) : Borders,
-        change.Locked is null ? Locked : Sheet.Own(next.Locked, under.Locked));
+        change.Locked is null ? Locked : Sheet.Own(next.Locked, under.Locked),
+        change.SetsPlacement ? Sheet.Own(next.Placement, under.Placement) : Placement);
 }
 
 public sealed partial class Sheet
@@ -264,7 +265,7 @@ public sealed partial class Sheet
     /// <summary>
     /// A change set on the range alone. Whole columns record it on the column level; whole rows on
     /// the row level. The whole Sheet is whole columns: the rows' own Number Format, Alignment and
-    /// Fill are cleared, and a Font or Borders a row records is patched. A cell a level alone would
+    /// Fill are cleared, and a Font, Borders or Text Placement a row records is patched. A cell a level alone would
     /// not show what it should is given it as its own (<see cref="CellsGivenTheirOwn"/>). Any other
     /// range sets its cells.
     /// </summary>
@@ -299,7 +300,7 @@ public sealed partial class Sheet
         {
             // General, General alignment or no Fill on a row is recorded only where a column's would otherwise show through.
             var formatted = change.NumberFormat is not null && _columnFormats.Values.Any(f => f.NumberFormat is not null);
-            var aligned = change.Alignment is not null && _columnFormats.Values.Any(f => f.Alignment is not null);
+            var aligned = change.SetsAlignment && _columnFormats.Values.Any(f => f.Alignment is not null);
             var filled = change.Fill is not null && _columnFormats.Values.Any(f => f.Fill is not null);
             var locks = change.Locked is not null && _columnFormats.Values.Any(f => f.Locked is not null);
             for (var row = range.First.Row; row <= range.Last.Row; row++)
@@ -326,7 +327,7 @@ public sealed partial class Sheet
     /// <item>every cell inside that holds anything;</item>
     /// <item>on whole columns short of the whole Sheet, the cells of a row that records a part the
     /// change sets, since a row's hides the column's;</item>
-    /// <item>on whole rows, the cells of a column that records a Font or Borders, since the row's is
+    /// <item>on whole rows, the cells of a column that records a Font, Borders or a Text Placement, since the row's is
     /// patched from its own and would hide the column's the cell showed;</item>
     /// <item>on whole rows, each row's cell in column A where the left of column A takes another
     /// line than the inner sides, since an outline over whole rows sets it (the twelfth Windows run,
@@ -355,7 +356,8 @@ public sealed partial class Sheet
             touched.AddRange(_cells.Keys.Where(a => a.Row >= range.First.Row && a.Row <= range.Last.Row));
             foreach (var (column, level) in _columnFormats)
             {
-                if (!(change.SetsFont && level.Font is not null) && !(borders is not null && level.Borders is not null)) continue;
+                if (!(change.SetsFont && level.Font is not null) && !(borders is not null && level.Borders is not null)
+                    && !(change.SetsPlacement && level.Placement is not null) && !(change.TurnsLeft && level.Alignment is not null)) continue;
                 for (var row = range.First.Row; row <= range.Last.Row; row++) touched.Add(new CellAddress(row, column));
             }
             if (borders is not null && borders.Left != borders.InsideVertical)
@@ -368,18 +370,19 @@ public sealed partial class Sheet
 
     /// <summary>
     /// A row's level when a change is set on the whole Sheet: the Number Format, Alignment and Fill
-    /// it sets are now every column's, so the row's own are cleared; a Font or Borders the row
+    /// it sets are now every column's, so the row's own are cleared; a Font, Borders or Text Placement the row
     /// records hides the columns' from its cells, so it is patched as they take the change. Every
     /// side of its cells is inside the Sheet, which has no outer edge (the twelfth Windows run, case
     /// 15).
     /// </summary>
     private static AxisFormat UnderWholeSheet(AxisFormat level, CellFormatChange change) => new(
         change.NumberFormat is null ? level.NumberFormat : null,
-        change.Alignment is null ? level.Alignment : null,
+        change.Alignment is null && level.Alignment is { } alignment ? change.ApplyTo(alignment) : null,
         change.SetsFont && level.Font is { } font ? change.ApplyTo(font) : level.Font,
         change.Fill is null ? level.Fill : null,
         change.SetsBorders && level.Borders is { } borders ? change.Borders!.ApplyTo(borders, PlaceInRange.Inside) : level.Borders,
-        change.Locked is null ? level.Locked : null);
+        change.Locked is null ? level.Locked : null,
+        change.SetsPlacement && level.Placement is { } placement ? change.ApplyTo(placement) : level.Placement);
 
     private static void SetAxis(Dictionary<int, AxisFormat> levels, int index, AxisFormat level)
     {
@@ -502,6 +505,6 @@ public sealed partial class Sheet
             if (runs.Count > 0 && runs[^1] is var last && last.Last == index - 1 && last.Level == level) runs[^1] = last with { Last = index };
             else runs.Add((index, index, level));
         }
-        return [.. runs.Select(r => new SheetDocumentAxisFormat(r.First, r.Last, r.Level.NumberFormat, r.Level.Alignment, r.Level.Font, r.Level.Fill, r.Level.Borders) { Locked = r.Level.Locked })];
+        return [.. runs.Select(r => new SheetDocumentAxisFormat(r.First, r.Last, r.Level.NumberFormat, r.Level.Alignment, r.Level.Font, r.Level.Fill, r.Level.Borders) { Locked = r.Level.Locked, Placement = r.Level.Placement })];
     }
 }

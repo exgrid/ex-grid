@@ -266,7 +266,9 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, for
             const added = writer.addSheet(sheet.name, plan.columns, sheet.document.isHidden ? 'hidden' : 'visible',
                 rows > 0 || columns > 0 ? { rows, columns } : undefined, hidden.runs,
                 tab === undefined ? undefined : rgbColor((0xFF000000 | Number.parseInt(tab.slice(1), 16)) >>> 0),
-                { rows: marksInFile(rowOutline, hidden).runs, summaryAbove: rowOutline.summaryBefore, summaryLeft: columnOutline.summaryBefore });
+                { rows: marksInFile(rowOutline, hidden).runs, summaryAbove: rowOutline.summaryBefore, summaryLeft: columnOutline.summaryBefore },
+                // The heights set by hand; a row with none is Excel's to fit as it opens the file (ADR-0873 §6).
+                sheet.document.rowHeights.runs);
             if (sheet.document.isProtected) added.protect();
             const filter = sheet.document.autoFilter;
             const excelTables = sheetTablesOf(sheet, snapshot.culture, spills, hasSheet, written);
@@ -548,7 +550,7 @@ function ownCells(sheet: SheetSnapshot): OwnCell[] {
     const cells = new Map<number, OwnCell>();
     for (const cell of sheet.document.cells) {
         cells.set(cell.address.key, {
-            at: cell.address, entry: cell.entry, own: new FormatParts(cell.numberFormat, cell.alignment, cell.font, cell.fill, cell.borders, cell.locked),
+            at: cell.address, entry: cell.entry, own: new FormatParts(cell.numberFormat, cell.alignment, cell.font, cell.fill, cell.borders, cell.locked, cell.placement),
         });
     }
     for (const [key, { at }] of sheet.spilledFrom) {

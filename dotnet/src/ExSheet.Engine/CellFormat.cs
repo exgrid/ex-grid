@@ -4,7 +4,8 @@ namespace ExSheet.Engine;
 /// A cell's Cell Format as it shows (<c>CONTEXT.md</c>; ADR-0047, ADR-0071): each part from the
 /// level that records it, cell over row over column, and the part's default where no level does.
 /// Its sixth part, <see cref="Locked"/>, is no part of how the cell shows: it decides what a
-/// Protected Sheet refuses (ADR-0650).
+/// Protected Sheet refuses (ADR-0650). Its seventh, <see cref="Placement"/>, is where the text stands in
+/// its row (ADR-0873).
 /// </summary>
 /// <param name="NumberFormat">The Number Format; <see cref="Engine.NumberFormat.General"/> where no level records one.</param>
 /// <param name="Alignment">The horizontal alignment setting; <see cref="HorizontalAlignment.General"/> where no level records one.</param>
@@ -13,7 +14,7 @@ namespace ExSheet.Engine;
 /// <param name="Borders">The four sides; <see cref="CellBorders.None"/> where no level records them.</param>
 public sealed record CellFormat(NumberFormat NumberFormat, HorizontalAlignment Alignment, CellFont Font, CellFill Fill, CellBorders Borders)
 {
-    /// <summary>What a cell shows where no level records anything: General, General alignment, the default Font, no Fill and no Borders, and Locked.</summary>
+    /// <summary>What a cell shows where no level records anything: General, General alignment, the default Font, no Fill and no Borders, Locked, and text on one line at the bottom, not indented.</summary>
     public static CellFormat Default { get; } = new(NumberFormat.General, HorizontalAlignment.General, CellFont.Default, CellFill.None, CellBorders.None);
 
     /// <summary>
@@ -21,11 +22,14 @@ public sealed record CellFormat(NumberFormat NumberFormat, HorizontalAlignment A
     /// records it, as in Excel. It changes nothing until the cell's Sheet is protected.
     /// </summary>
     public bool Locked { get; init; } = true;
+
+    /// <summary>Where the cell's text stands in its row's height, whether it wraps, and its indent (ADR-0873).</summary>
+    public TextPlacement Placement { get; init; }
 }
 
 /// <summary>
 /// A cell's Font (<c>CONTEXT.md</c>; ADR-0071): the colour and emphasis of its text. Not its size
-/// or typeface: every row has one height, and one digit width decides what fits. The default value
+/// or typeface: one digit width decides what fits. The default value
 /// is <see cref="Default"/>.
 /// </summary>
 /// <param name="Colour">The text's colour; <see cref="CellColour.Automatic"/> is the Ink.</param>

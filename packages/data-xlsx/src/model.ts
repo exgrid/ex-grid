@@ -218,6 +218,12 @@ export interface XlsxRowRun {
     readonly last: number;
 }
 
+/** A run of rows of one height set by hand, in points, from `first` to `last`, both from zero and both inside it. */
+export interface XlsxRowHeightRun extends XlsxRowRun {
+    /** The height, in points (`ht`, beside `customHeight`). */
+    readonly height: number;
+}
+
 /** A Custom AutoFilter's comparison (ECMA-376 Part 1, §18.18.31, ST_FilterOperator); `equal` when the file names none. */
 export type XlsxFilterOperator = 'equal' | 'notEqual' | 'greaterThan' | 'greaterThanOrEqual' | 'lessThan' | 'lessThanOrEqual';
 

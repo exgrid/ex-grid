@@ -552,7 +552,7 @@ public class ScriptSheetTests : BunitContext
             .SetResult(Parsed("""{"thrown":{"kind":"formulaSyntax","message":"m","formula":"=1+","position":3,"reason":"An operand is missing."}}"""));
         // A refused snapshot as the bridge writes it (writeRepeatedKey; packages/sheet-blazor/test/bridge.test.ts reads the same).
         _sheet.Setup<JsonElement>("pushLinkedTable", call => (string?)call.Arguments[0] == "Rates").SetResult(Parsed("""
-            {"thrown":{"kind":"repeatedKey","message":"m","repeatedKey":"{\"table\":\"Rates\",\"keyColumns\":[\"Code\"],\"keys\":[\"USD\"],\"firstRow\":0,\"repeats\":[\"usd\"],\"secondRow\":1,\"change\":{\"valueChanges\":[\"B2\"],\"recalculated\":[],\"rows\":[1],\"columns\":[],\"reformatsUnnamedRows\":false}}"}}
+            {"thrown":{"kind":"repeatedKey","message":"m","repeatedKey":"{\"table\":\"Rates\",\"keyColumns\":[\"Code\"],\"keys\":[\"USD\"],\"firstRow\":0,\"repeats\":[\"usd\"],\"secondRow\":1,\"change\":{\"valueChanges\":[\"B2\"],\"recalculated\":[],\"rows\":[1],\"columns\":[],\"reformatsUnnamedRows\":false,\"resizesRows\":false}}"}}
             """));
         _sheet.Setup<JsonElement>("pushLinkedTable", call => (string?)call.Arguments[0] == "Nothing")
             .SetResult(Parsed("""{"thrown":{"kind":"invalidOperation","message":"No Linked Table named 'Nothing' is declared."}}"""));
@@ -583,13 +583,13 @@ public class ScriptSheetTests : BunitContext
         var cut = Sheet();
         // A Cell Format as the bridge writes it (writeCellFormat; packages/sheet-blazor/test/bridge.test.ts expects the same text).
         _sheet.Setup<JsonElement>("cellFormatAt", _ => true).SetResult(Parsed("""
-            {"done":"{\"numberFormat\":\"0.00\",\"alignment\":\"general\",\"font\":{\"colour\":\"Automatic\",\"bold\":true,\"italic\":false,\"underline\":false,\"strikethrough\":false},\"fill\":\"none\",\"borders\":{\"top\":\"none\",\"bottom\":\"none\",\"left\":\"none\",\"right\":\"none\"},\"locked\":true}"}
+            {"done":"{\"numberFormat\":\"0.00\",\"alignment\":\"general\",\"font\":{\"colour\":\"Automatic\",\"bold\":true,\"italic\":false,\"underline\":false,\"strikethrough\":false},\"fill\":\"none\",\"borders\":{\"top\":\"none\",\"bottom\":\"none\",\"left\":\"none\",\"right\":\"none\"},\"locked\":true,\"placement\":{\"verticalAlignment\":\"top\",\"wrap\":true,\"indent\":2}}"}
             """));
         _sheet.Setup<JsonElement>("linkedTables").SetResult(Parsed("""[{"name":"Rates","columns":["Code","Region","Rate"],"keyColumns":["Code","Region"],"isWaiting":false,"rowCount":2}]"""));
         _sheet.Setup<JsonElement>("setCellFormat", _ => true).SetResult(Parsed("""{"done":true}"""));
 
         var format = await cut.InvokeAsync(() => cut.Instance.CellFormatAtAsync(CellAddress.Parse("B2")));
-        Assert.Equal(new CellFormat(NumberFormat.Parse("0.00"), HorizontalAlignment.General, new CellFont(Bold: true), CellFill.None, CellBorders.None), format);
+        Assert.Equal(new CellFormat(NumberFormat.Parse("0.00"), HorizontalAlignment.General, new CellFont(Bold: true), CellFill.None, CellBorders.None) { Placement = new(VerticalAlignment.Top, Wrap: true, Indent: 2) }, format);
         Assert.Equal([null, "B2"], Assert.Single(_sheet.Invocations["cellFormatAt"]).Arguments);
 
         var table = Assert.Single(await cut.InvokeAsync(() => cut.Instance.LinkedTablesAsync()));
@@ -607,7 +607,7 @@ public class ScriptSheetTests : BunitContext
     {
         var cut = Sheet();
         _sheet.Setup<JsonElement>("readFocusFormat").SetResult(Parsed("""
-            {"done":{"reading":7,"format":"{\"numberFormat\":\"General\",\"alignment\":\"general\",\"font\":{\"colour\":\"Automatic\",\"bold\":true,\"italic\":false,\"underline\":false,\"strikethrough\":false},\"fill\":\"none\",\"borders\":{\"top\":\"none\",\"bottom\":\"none\",\"left\":\"none\",\"right\":\"none\"},\"locked\":true}"}}
+            {"done":{"reading":7,"format":"{\"numberFormat\":\"General\",\"alignment\":\"general\",\"font\":{\"colour\":\"Automatic\",\"bold\":true,\"italic\":false,\"underline\":false,\"strikethrough\":false},\"fill\":\"none\",\"borders\":{\"top\":\"none\",\"bottom\":\"none\",\"left\":\"none\",\"right\":\"none\"},\"locked\":true,\"placement\":{\"verticalAlignment\":\"top\",\"wrap\":true,\"indent\":2}}"}}
             """));
         _sheet.Setup<JsonElement>("setCellFormatFrom", _ => true).SetResult(Parsed("""{"done":true}"""));
         _sheet.SetupVoid("forgetFocusFormat", _ => true).SetVoidResult();
@@ -923,7 +923,8 @@ public class ScriptSheetTests : BunitContext
             string.Join(",", view.Fill.Rows.SelectMany(row => row).Select(swatch => $"{view.Fill.ValueOf(swatch)}={swatch.Name}{(swatch.Selected ? "*" : "")}")),
             view.Font.Palette.FirstValue,
             // The Protection tab (ADR-0650 section 9).
-            $"{view.Labels.Locked}:{view.Locked}:{view.Labels.LockedHint}"));
+            $"{view.Labels.Locked}:{view.Locked}:{view.Labels.LockedHint}",
+            $"{view.Labels.Vertical}:{string.Join(",", view.VerticalAlignments.Select(each => each.Value + (each.Selected ? "*" : "")))} {view.Labels.Indent}:{view.Indent} {view.Labels.Wrap}:{view.Wrap?.ToString() ?? "differs"}"));
     }
 
     [Fact] // ADR-0410, ADR-0071: an ISheetChrome draws Format Cells from the view the script sends, its choices' values as the script reads them
@@ -933,11 +934,12 @@ public class ScriptSheetTests : BunitContext
         var cut = Sheet(ps => ps.Add(p => p.Chrome, new FormatCellsChrome()));
         Assert.Equal("""["formatCells"]""", Attach().GetProperty("options").GetProperty("razorSlots").GetRawText());
 
-        await cut.InvokeAsync(() => Bridge().Value.MountSlot(1, 1, "formatCells", """{"title":"Format Cells","labels":{"tabs":"Format Cells","category":"Category","generalHint":"General cells have no specific number format.","textHint":"Text cells show what is typed, as typed.","decimalPlaces":"Decimal places","thousandsSeparator":"Use 1000 Separator (,)","negativeNumbers":"Negative numbers","type":"Type","codes":"Codes","horizontal":"Horizontal","fontStyle":"Font style","underline":"Underline","underlineNone":"None","underlineSingle":"Single","strikethrough":"Strikethrough","normalFont":"Normal font","colour":"Colour","lineStyle":"Style","presets":"Presets","border":"Border","preview":"Preview","backgroundColour":"Background Colour","automatic":"Automatic","noColour":"No Colour","moreColours":"More Colours","locked":"Locked","lockedHint":"Locked changes nothing until the Sheet is protected.","ok":"OK","cancel":"Cancel"},"tabs":[{"value":"number","label":"Number"},{"value":"alignment","label":"Alignment"},{"value":"font","label":"Font"},{"value":"border","label":"Border"},{"value":"fill","label":"Fill"},{"value":"protection","label":"Protection"}],"refusal":null,"swatches":[[{"index":0,"name":"White, Background 1","paint":"#FFFFFF"}]],"number":{"categories":[{"value":"general","label":"General","selected":true,"enabled":true,"note":null},{"value":"number","label":"Number","selected":false,"enabled":true,"note":null},{"value":"special","label":"Special","selected":false,"enabled":false,"note":"Special's formats depend on the locale, and ExSheet does not list them yet. Type a code under Custom."}],"hint":"General cells have no specific number format.","takesDecimalPlaces":false,"thousandsSeparator":null,"currencySymbol":null,"negativeNumbers":[],"takesCode":false,"codeRefusal":null,"typesLegend":null,"types":[]},"alignments":[{"value":"general","label":"General","selected":true,"enabled":true,"note":null},{"value":"left","label":"Left","selected":false,"enabled":true,"note":null}],"font":{"styles":[{"value":"regular","label":"Regular","selected":true,"enabled":true,"note":null},{"value":"italic","label":"Italic","selected":false,"enabled":true,"note":null}],"underline":false,"strikethrough":false,"normalFont":true,"palette":{"target":"font","legend":"Colour","first":"Automatic","firstSelected":true,"selected":null}},"border":{"lineStyles":[[{"value":"none","label":"None","selected":false,"width":"1","dashes":null},{"value":"hair","label":"Hair","selected":false,"width":"1","dashes":"1 1"}]],"presets":[{"value":"none","label":"None","selected":false,"enabled":true,"note":null}],"edges":[{"value":"top","label":"Top","pressed":"mixed","enabled":true,"inPreview":true,"line":null},{"value":"insideHorizontal","label":"Horizontal","pressed":"false","enabled":false,"inPreview":false,"line":{"none":true,"paint":"currentColor","width":"1","dashes":null}}],"palette":{"target":"border","legend":"Colour","first":"Automatic","firstSelected":true,"selected":null}},"fill":{"target":"fill","legend":"Background Colour","first":"No Colour","firstSelected":false,"selected":0},"locked":false}"""));
+        await cut.InvokeAsync(() => Bridge().Value.MountSlot(1, 1, "formatCells", """{"title":"Format Cells","labels":{"tabs":"Format Cells","category":"Category","generalHint":"General cells have no specific number format.","textHint":"Text cells show what is typed, as typed.","decimalPlaces":"Decimal places","thousandsSeparator":"Use 1000 Separator (,)","negativeNumbers":"Negative numbers","type":"Type","codes":"Codes","horizontal":"Horizontal","vertical":"Vertical","indent":"Indent","wrap":"Wrap text","fontStyle":"Font style","underline":"Underline","underlineNone":"None","underlineSingle":"Single","strikethrough":"Strikethrough","normalFont":"Normal font","colour":"Colour","lineStyle":"Style","presets":"Presets","border":"Border","preview":"Preview","backgroundColour":"Background Colour","automatic":"Automatic","noColour":"No Colour","moreColours":"More Colours","locked":"Locked","lockedHint":"Locked changes nothing until the Sheet is protected.","ok":"OK","cancel":"Cancel"},"tabs":[{"value":"number","label":"Number"},{"value":"alignment","label":"Alignment"},{"value":"font","label":"Font"},{"value":"border","label":"Border"},{"value":"fill","label":"Fill"},{"value":"protection","label":"Protection"}],"refusal":null,"swatches":[[{"index":0,"name":"White, Background 1","paint":"#FFFFFF"}]],"number":{"categories":[{"value":"general","label":"General","selected":true,"enabled":true,"note":null},{"value":"number","label":"Number","selected":false,"enabled":true,"note":null},{"value":"special","label":"Special","selected":false,"enabled":false,"note":"Special's formats depend on the locale, and ExSheet does not list them yet. Type a code under Custom."}],"hint":"General cells have no specific number format.","takesDecimalPlaces":false,"thousandsSeparator":null,"currencySymbol":null,"negativeNumbers":[],"takesCode":false,"codeRefusal":null,"typesLegend":null,"types":[]},"alignments":[{"value":"general","label":"General","selected":true,"enabled":true,"note":null},{"value":"left","label":"Left","selected":false,"enabled":true,"note":null}],"verticalAlignments":[{"value":"top","label":"Top","selected":false,"enabled":true,"note":null},{"value":"bottom","label":"Bottom","selected":true,"enabled":true,"note":null}],"indent":0,"wrap":null,"font":{"styles":[{"value":"regular","label":"Regular","selected":true,"enabled":true,"note":null},{"value":"italic","label":"Italic","selected":false,"enabled":true,"note":null}],"underline":false,"strikethrough":false,"normalFont":true,"palette":{"target":"font","legend":"Colour","first":"Automatic","firstSelected":true,"selected":null}},"border":{"lineStyles":[[{"value":"none","label":"None","selected":false,"width":"1","dashes":null},{"value":"hair","label":"Hair","selected":false,"width":"1","dashes":"1 1"}]],"presets":[{"value":"none","label":"None","selected":false,"enabled":true,"note":null}],"edges":[{"value":"top","label":"Top","pressed":"mixed","enabled":true,"inPreview":true,"line":null},{"value":"insideHorizontal","label":"Horizontal","pressed":"false","enabled":false,"inPreview":false,"line":{"none":true,"paint":"currentColor","width":"1","dashes":null}}],"palette":{"target":"border","legend":"Colour","first":"Automatic","firstSelected":true,"selected":null}},"fill":{"target":"fill","legend":"Background Colour","first":"No Colour","firstSelected":false,"selected":0},"locked":false}"""));
         Assert.Equal(
             "Format Cells | OK | number,alignment,font,border,fill,protection | general*,number,special! | "
             + "Special's formats depend on the locale, and ExSheet does not list them yet. Type a code under Custom. | "
-            + "top:mixed:differs,insideHorizontal:false:line | fill:0=White, Background 1* | font:none | Locked:False:Locked changes nothing until the Sheet is protected.",
+            + "top:mixed:differs,insideHorizontal:false:line | fill:0=White, Background 1* | font:none | Locked:False:Locked changes nothing until the Sheet is protected. | "
+            + "Vertical:top,bottom* Indent:0 Wrap text:differs",
             cut.Find("div[hidden] > .ex-razor-slot").TextContent);
     }
 
@@ -967,6 +969,14 @@ public class ScriptSheetTests : BunitContext
         Assert.Equal("""{"name":"Bo","userId":"bo@example.com","providerId":"AD"}""", Updates()[^1].GetProperty("options").GetProperty("commentAuthor").GetRawText());
 
         Assert.Throws<ArgumentException>(() => Sheet(ps => ps.Add(p => p.CommentAuthor, new global::ExSheet.Engine.CommentAuthor(" "))));
+    }
+    [Fact] // ADR-0100, ADR-0873: the items of a cell's Text Placement cross under the Script Core's names
+    public void ADR0873_the_text_placement_items_cross_by_name()
+    {
+        Render<ScriptSheetSupport.ScriptSheetWithPlacementItems>();
+        Assert.Equal(
+            """[{"label":"Alignment","items":["alignTop","alignMiddle","alignBottom","decreaseIndent","increaseIndent","wrapText"]}]""",
+            Attach().GetProperty("options").GetProperty("toolbar").GetRawText());
     }
 
     [Fact] // ADR-0100: a button inside a component of the Consumer's that renders on its own reaches the browser, as it renders on its own

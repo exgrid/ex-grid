@@ -152,6 +152,17 @@ and Border to a Sheet's Cell Format.
   `claude/exsheet-pointing-scope`. *(2026-10-01: version 8. Version 7 is a Linked Table's key, which
   reached the base branch first.)*
 
+## The Sheet Document records row heights and Text Placement, and each is a step *(2026-12-24)*
+
+[ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md) gives a Sheet's rows heights of their own and a Cell Format its Text Placement.
+- **The Sheet Document is at version 20**: `"rowHeights": [{"at": "2:3", "height": 30.75}]` on a Sheet with a height set by hand, in points and as runs in
+  order, and `"placement": {"vertical": "top", "wrap": true, "indent": 2}` beside the other parts of each recorded Cell Format, each of the three written only
+  where it is not Excel's default. A document of an earlier version reads with neither, and one of an earlier version that says either is refused.
+  Versions 15 to 19 are other work's of the same weeks.
+- **Setting a row's height is a step**, as a column's width is, and so is a Text Placement, as any part of a Cell Format is. A step that inserts or deletes rows
+  moves the heights with their rows, and its undo puts them back.
+- **An automatic height is recorded nowhere**, so no step holds one.
+
 ## The Sheet Document records Frozen Panes, and freezing is no step *(2026-12-22)*
 
 [ADR-0730](./0730-a-sheets-frozen-panes-are-document-data-shown-as-its-pinned-rows-and-columns.md) adds a Sheet's Frozen Panes.

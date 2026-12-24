@@ -210,6 +210,38 @@ export function formatCellsSlotContract(name: string, chrome: ExSheetChrome, hos
             expect([element.querySelector('.ex-popover-consumer'), sheet.cellFormatAt(a1).font.bold, sheet.canUndo, grid.contains(active())]).toEqual([null, true, true, true]);
         });
 
+        it('ADR-0873: the Alignment tab sets the vertical alignment, the indent, with Left, and Wrap text, as one step', async () => {
+            const { element, sheet } = await mounted(chrome, host);
+            await pressA1(element);
+            key('1', { ctrlKey: true });
+            await settled();
+            const frame = (): HTMLElement => {
+                const found = element.querySelector<HTMLElement>('.ex-popover-consumer');
+                if (found === null) throw new Error('Format Cells is not open.');
+                return found;
+            };
+            fireEvent.click(within(frame()).getByRole('tab', { name: 'Alignment' }));
+            await settled();
+            const vertical = within(frame()).getByRole<HTMLSelectElement>('combobox', { name: 'Vertical' });
+            expect([[...vertical.options].map(option => option.textContent), vertical.value]).toEqual([['Top', 'Centre', 'Bottom'], 'bottom']);
+            fireEvent.change(vertical, { target: { value: 'top' } });
+            await settled();
+            const indent = within(frame()).getByRole<HTMLInputElement>('spinbutton', { name: 'Indent' });
+            expect(indent.value).toBe('0');
+            fireEvent.focus(indent);
+            fireEvent.change(indent, { target: { value: '2' } });
+            await settled();
+            expect(within(frame()).getByRole<HTMLSelectElement>('combobox', { name: 'Horizontal' }).value).toBe('left');
+            fireEvent.click(within(frame()).getByRole('checkbox', { name: 'Wrap text' }));
+            await settled();
+            fireEvent.click(within(frame()).getByRole('button', { name: 'OK' }));
+            await settled();
+            const { alignment, placement } = sheet.cellFormatAt(a1);
+            expect([alignment, placement.verticalAlignment, placement.indent, placement.wrap]).toEqual(['left', 'top', 2, true]);
+            sheet.undo();
+            expect(sheet.cellFormatAt(a1).placement.wrap).toBe(false);
+        });
+
         it('ADR-0071: an OK the draft refuses leaves Format Cells open, saying why in the Sheet\'s words; Cancel sets nothing', async () => {
             const { element, grid, sheet } = await mounted(chrome, host);
             await pressA1(element);

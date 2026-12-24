@@ -116,8 +116,8 @@ import { cellBox, editorAway, keyFieldBox, opensAnEdit } from './cell-editing';
 import {
     boundaryLeftPx, columnsResizedWith, dragThresholdPx, dropBoundaries, grabbedAt, guideLeftPx, nearestBoundary, type ColumnGesture, type GridColumnWidthChange,
 } from './column-gestures';
-import { type EditorField, fieldLines, fieldText, hasLines, oneLine, writeField } from './editor-lines';
-import { edgePx, RowFitting } from './row-fitting';
+import { type EditorField, fieldLines, fieldText, handOver, hasLines, oneLine, writeField } from './editor-lines';
+import { edgePx, LineMetrics, RowFitting, textShiftPx } from './row-fitting';
 import { lineCount, WrapGeometry } from '../columns/wrapped-text';
 import { draggedRowHeightPx, leastRowHeightPx, rowsResizedWith, type GridRowHeightChange, type RowResizeGesture } from './row-gestures';
 import { CopiedRange } from './copied-range';
@@ -147,7 +147,7 @@ import { SummaryMenu, toggledFigures } from './summary-menu';
 import { rowsMovedUnder, selectsTwoCells, summaryFiguresShown, SummaryBox, SummaryQuestions, type SelectionSummary, type SummaryAnswerer } from './selection-summary';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { barElements, iconElement, markElement } from './cell-drawing';
-import { CellPaint, type CellPaintOptions, type GridCellButton } from './cell-paint';
+import { CellPaint, type CellLayout, type CellPaintOptions, type GridCellButton } from './cell-paint';
 import { GroupPanel, groupPanelDeclarations, groupedWith, type GroupPanelDeclarations, type GroupPanelOptions } from './group-panel';
 import { checkedHeaderButton, type GridHeaderBox, type GridHeaderButton, type GridHeaderButtonPress, type GridHeaderPlace } from './header-button';
 import { EmptyMessage } from './empty-message';
@@ -609,6 +609,15 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
      * top-left, and once accepted the block becomes the Selection. Off unless given, and a block onto one
      * cell is then refused (ADR-0014). Declared by a Consumer that holds every cell, such as a Sheet. */
     readonly pasteMaySpill?: boolean;
+    /** Whether Alt+Enter breaks the line in a cell whose text is edited on one (ADR-0873), as in Excel: its editor becomes
+     * one of lines, and the committed text holds the break. Off unless given, and the key then does nothing there
+     * (ADR-0879). Declared by a Consumer that wraps the cell as it takes the text: in a cell that does not wrap, a break
+     * is painted as a space, which its author cannot tell from one. */
+    readonly breaksLines?: boolean;
+    /** What the Row height… form counts in (ADR-0873): `'px'`, whole CSS pixels, unless given, or `'pt'`, points as Excel
+     * counts a row, 72 to the inch of 96 CSS pixels, with parts of one and up to 409.5. `onRowHeightChanged` is told CSS
+     * pixels either way. */
+    readonly rowHeightUnit?: 'px' | 'pt';
     /** The fill handle (ADR-0050, item 5): painted at the corner of the Selection's one range while no edit is
      * open, and dragged along one axis to raise one Fill Intent through `onFill`. Off unless given. */
     readonly showFillHandle?: boolean;
@@ -1251,6 +1260,14 @@ const dayTurnCheckMs = 600_000;
 // points, 546 px, which a Consumer that wants it holds to itself.
 const typedHeightCeilingPx = 4096;
 
+// What the Row height… form counts in, and the heights it takes (ADR-0871, ADR-0873). Points are Excel's, 72 to the inch
+// of 96 CSS pixels: any part of one, up to Excel's 409.5, and at least one pixel, so a row typed low is still a row.
+const pixelHeights = Object.freeze({ labels: rowHeightLabelIds, pxPerUnit: 1, min: leastRowHeightPx, max: typedHeightCeilingPx, fractional: false });
+const pointHeights = Object.freeze({
+    labels: Object.freeze({ ...rowHeightLabelIds, field: rowHeightLabelIds.fieldInPoints, outOfRange: rowHeightLabelIds.outOfRangeInPoints }),
+    pxPerUnit: 4 / 3, min: 0.75, max: 409.5, fractional: true,
+});
+
 function setAttribute(element: Element, name: string, value: string | undefined): void {
     if (name === 'style') {
         writeStyle(styledElement(element), value);
@@ -1316,6 +1333,8 @@ interface CellFit {
     readonly numeric: boolean;
     readonly toggles: boolean;
     readonly button: GridCellButton | undefined;
+    readonly layout: CellLayout;
+    readonly indentPx: number;
     readonly metrics: CellTextMetrics;
     readonly widthPx: number;
     readonly decision: OverflowDecision;
@@ -1365,7 +1384,8 @@ interface PaintedRow<Row> {
     /** The wrapped columns' lines it was painted by, and the height it had where it paints a cell of one (ADR-0872): its
      * text is broken for the room it has. */
     readonly fitting: RowFitting<Row> | undefined;
-    readonly wrappedAtPx: number | undefined;
+    /** The height it had, where what it paints is placed by it. */
+    readonly laidOutAtPx: number | undefined;
     /** The earliest end among the Change Highlights it painted, or none (ADR-0068): the time that paints it again. */
     readonly highlightEnd: number | undefined;
 }
@@ -1482,6 +1502,8 @@ interface Taken<Row> {
     readonly marks: RowMarks<Row> | undefined;
     readonly onPaste: ((intent: GridPasteIntent) => void | PromiseLike<void>) | undefined;
     readonly pasteMaySpill: boolean;
+    readonly breaksLines: boolean;
+    readonly rowHeightUnit: 'px' | 'pt';
     readonly showFillHandle: boolean;
     readonly onFill: ((intent: GridFillIntent) => void | PromiseLike<void>) | undefined;
     readonly highlightFocusRow: boolean;
@@ -1531,7 +1553,7 @@ interface Taken<Row> {
     readonly fontKey: FontKey | undefined;
     /** What the wrapped columns' text is broken by where the grid was given no font (ADR-0872): the font it paints in,
      * measured, and its widths. */
-    readonly lineFont: { readonly key: FontKey; readonly metrics: CellTextMetrics } | undefined;
+    readonly lineFont: { readonly key: FontKey; readonly metrics: LineMetrics } | undefined;
     readonly onFontProblem: ((problem: FontProblem) => void) | undefined;
     readonly culture: GridCulture;
     readonly temporal: TemporalLike | undefined;
@@ -1761,9 +1783,10 @@ interface RowPaint<Row> {
      * and the earliest end among the marks its cells painted, gathered as they are. */
     readonly now: number | undefined;
     highlightEnd: number | undefined;
-    /** Its height, and whether a cell of it is of a wrapped column, noted as it is painted (ADR-0872). */
+    /** Its height, and whether what its cells paint is placed by it, lines or a text at its bottom, noted as they are
+     * painted (ADR-0872, ADR-0873). */
     readonly heightPx: number;
-    wraps: boolean;
+    followsHeight: boolean;
 }
 
 /** A reveal's repaint under way (ADR-0012, 2026-10-08): where the reveal left the scroller, and what stops
@@ -1829,12 +1852,12 @@ interface OpenEdit<Row> {
      * where they move the pointing outline (ADR-0051). */
     mode: 'overwrite' | 'caret' | 'point';
     /** The editor's box over the cell: the core's own field, or the box a Chrome's cellEditor slot draws its field in
-     * (ADR-0390). */
-    readonly element: HTMLElement;
+     * (ADR-0390). Another field of the core's own from the moment the text takes its first line break (ADR-0873). */
+    element: HTMLElement;
     /** The Chrome's contents, where its cellEditor slot draws the field. */
     readonly slot: SlottedEditor | undefined;
     /** Whether its text stands on lines, in a text area as wide as its cell (ADR-0879). */
-    readonly lines: boolean;
+    lines: boolean;
     /** Opened by touch: the editing dialog the field stands in, placed against the visual viewport instead of over the
      * cell, with its OK and Cancel, for the whole of the edit (ADR-0045 Q11, ADR-0700 section 9). */
     readonly dialog?: EditDialog | undefined;
@@ -2506,6 +2529,8 @@ export class GridView<Row> {
     #summaryRowsStamp = 0;
     #pasteHeard: ((intent: GridPasteIntent) => void | PromiseLike<void>) | undefined;
     #pasteMaySpill = false;
+    #breaksLines = false;
+    #rowHeightUnit: 'px' | 'pt' = 'px';
     #showFillHandle = false;
     #fillHeard: ((intent: GridFillIntent) => void | PromiseLike<void>) | undefined;
     // A fill-handle drag (ADR-0050, item 5): the range it started from, and the order and the source it was taken
@@ -2893,7 +2918,9 @@ export class GridView<Row> {
     #rowFitting: RowFitting<Row> | undefined;
     #rowFitToldTo: GridSource<Row> | undefined;
     // The widths a text is broken over lines by, a wrapped cell's and an editor's (ADR-0872, ADR-0879).
-    #lineMetrics: CellTextMetrics | undefined;
+    #lineMetrics: LineMetrics | undefined;
+    // The font they are measured in, where the grid was given none.
+    #lineKey: FontKey | undefined;
     #cappedHeights: { readonly named: RowHeights; readonly fitting: RowFitting<Row>; readonly total: number; readonly bandPx: number; readonly heights: RowHeights } | undefined;
     #appearanceStyle: OwnStyleSheet | undefined;
     #appearanceVersion = -1;
@@ -3035,7 +3062,7 @@ export class GridView<Row> {
     // and the Formula Bar's field, made the first time a References function is declared.
     #referenceText: ReferenceTextLayers | undefined;
     // The editor surface an IME composes in, which its layer never shows over.
-    #composingIn: HTMLInputElement | undefined;
+    #composingIn: EditorField | undefined;
     #pointDashesAsked: { readonly asked: PointDashesAsked; readonly range: SelectionRange | undefined } | undefined;
     #outlinedColumnsAsked: { readonly own: readonly GridOutlinedColumn[] | undefined; readonly declared: readonly GridOutlinedColumn[] | undefined;
         readonly both: readonly GridOutlinedColumn[] | undefined; } | undefined;
@@ -3416,6 +3443,22 @@ export class GridView<Row> {
         return report === undefined ? ledger.measured(key, read, settled) : ledger.measuredAfter(key, report.cause, read, settled);
     }
 
+    // The font wrapped text is broken by, heard from the moment it is read: at once where the grid's options are taken
+    // already, and as they are where it was read to take them.
+    #measuredLineFont(key: FontKey): MeasuredFont {
+        const font = this.#measuredFont(key);
+        if (key === this.#lineKey) this.#watchFonts(key);
+        return font;
+    }
+
+    // The font to hear: the one the grid was given, or the one its wrapped text was broken by, now or before these options.
+    #heardFont({ fontKey, lineFont }: Taken<Row>): FontKey | undefined {
+        if (fontKey !== undefined || lineFont === undefined) return fontKey;
+        const { key, metrics } = lineFont;
+        const heard = this.#fontWatch?.key;
+        return metrics.isRead || (heard !== undefined && fontKeyText(heard) === fontKeyText(key)) ? key : undefined;
+    }
+
     // Hears the document's fonts while the grid has a font, and only then; another font hears afresh (ADR-0630 section 4,
     // ADR-0018).
     #watchFonts(key: FontKey | undefined): void {
@@ -3771,11 +3814,17 @@ export class GridView<Row> {
             });
         }
         // A line is broken by each letter's own width, which the recorded widths of a preset do not hold for text: a grid
-        // whose columns wrap has the font it paints in measured as one given a `font` does, for its lines alone (ADR-0872).
-        const lineKey = fontKey === undefined && cellMetrics === undefined && columns.some(({ wrap }) => wrap !== undefined)
+        // whose text wraps has the font it paints in measured as one given a `font` does, for its lines alone (ADR-0872).
+        // One whose cells may each wrap has it measured when the first that does is laid out, so none is where none does (ADR-0873).
+        const wraps = columns.some(({ wrap }) => wrap !== undefined);
+        const lineKey = fontKey === undefined && cellMetrics === undefined && (options.cellLayout !== undefined || wraps)
             ? gridFontKey({}, density, defaults) : undefined;
-        const lineFont = lineKey === undefined ? undefined
-            : { key: lineKey, metrics: this.#measuredFont(lineKey).cellMetrics(metrics.cellPaddingXPx).withFullWidthAtLeast(metrics.fontSizePx) };
+        const lineFont = lineKey === undefined ? undefined : {
+            key: lineKey, metrics: LineMetrics.measured(JSON.stringify([fontKeyText(lineKey), metrics.cellPaddingXPx, metrics.fontSizePx]),
+                () => this.#measuredLineFont(lineKey).cellMetrics(metrics.cellPaddingXPx).withFullWidthAtLeast(metrics.fontSizePx)),
+        };
+        // A font no line can be broken by is refused with the options, before anything changes.
+        if (wraps) lineFont?.metrics.read();
         const width = sizeOf(options.viewportWidth, defaultViewportWidthPx, 'viewportWidth');
         const height = sizeOf(options.viewportHeight, defaultViewportHeightPx, 'viewportHeight');
         if (!Number.isSafeInteger(pinnedColumnCount) || pinnedColumnCount < 0) {
@@ -3789,12 +3838,12 @@ export class GridView<Row> {
                 + `${options.columns.length} columns there are, and a column is pinned at one edge (ADR-0857).`);
         }
         const {
-            onSelectionChanged, onRefused, onAction, onCellButtonPress, headerButton, onHeaderButtonPress, onPaste, pasteMaySpill, onClear, onUndo, onRedo, onEdit, onEditingChanged,
+            onSelectionChanged, onRefused, onAction, onCellButtonPress, headerButton, onHeaderButtonPress, onPaste, pasteMaySpill, breaksLines, rowHeightUnit, onClear, onUndo, onRedo, onEdit, onEditingChanged,
             onEditDiscarded, onEditNotOpened, onOverwriteNotice, onCellDoubleClick, onLeave, onColumnWidthChanged, onComputedColumnChanged, onRowHeightChanged, onColumnOrderChanged, contextCommands, commandLabel, hideCopyWithHeaders,
             hideColumnMenu, onColumnHidden, onPinnedCountChanged, onPinnedTrailingCountChanged, onParentWithoutHeight,
         }: {
             readonly onSelectionChanged?: unknown; readonly onRefused?: unknown; readonly onAction?: unknown; readonly onCellButtonPress?: unknown; readonly onPaste?: unknown; readonly headerButton?: unknown; readonly onHeaderButtonPress?: unknown;
-            readonly pasteMaySpill?: unknown;
+            readonly pasteMaySpill?: unknown; readonly breaksLines?: unknown; readonly rowHeightUnit?: unknown;
             readonly onClear?: unknown; readonly onUndo?: unknown; readonly onRedo?: unknown;
             readonly onEdit?: unknown; readonly onEditingChanged?: unknown; readonly onEditDiscarded?: unknown; readonly onEditNotOpened?: unknown;
             readonly onOverwriteNotice?: unknown; readonly onCellDoubleClick?: unknown; readonly onLeave?: unknown;
@@ -3827,6 +3876,8 @@ export class GridView<Row> {
         if (pasteMaySpill !== undefined && typeof pasteMaySpill !== 'boolean') {
             throw new TypeError('pasteMaySpill is true or false.');
         }
+        if (breaksLines !== undefined && typeof breaksLines !== 'boolean') throw new TypeError('breaksLines is true or false (ADR-0873).');
+        if (rowHeightUnit !== undefined && rowHeightUnit !== 'px' && rowHeightUnit !== 'pt') throw new TypeError("rowHeightUnit is 'px' or 'pt' (ADR-0873).");
         const { showFillHandle, onFill }: { readonly showFillHandle?: unknown; readonly onFill?: unknown } = options;
         if (showFillHandle !== undefined && typeof showFillHandle !== 'boolean') throw new TypeError('showFillHandle is true or false.');
         if (onFill !== undefined && typeof onFill !== 'function') throw new TypeError('onFill is a function of the fill\'s intent.');
@@ -4085,7 +4136,7 @@ export class GridView<Row> {
             onSelectionChanged: options.onSelectionChanged, copyCellCap, copyAnswer: options.copyAnswer, copyAnswerAsync: options.copyAnswerAsync, onRefused: options.onRefused, onAction: options.onAction,
             onCellButtonPress: options.onCellButtonPress, headerButton: options.headerButton, onHeaderButtonPress: options.onHeaderButtonPress,
             marks,
-            onPaste: options.onPaste, pasteMaySpill: options.pasteMaySpill === true, pasteByteCap, onClear: options.onClear, onInsertRows: options.onInsertRows, onDeleteRows: options.onDeleteRows,
+            onPaste: options.onPaste, pasteMaySpill: options.pasteMaySpill === true, breaksLines: options.breaksLines === true, rowHeightUnit: rowHeightUnit === 'pt' ? 'pt' : 'px', pasteByteCap, onClear: options.onClear, onInsertRows: options.onInsertRows, onDeleteRows: options.onDeleteRows,
             showFillHandle: options.showFillHandle === true, onFill: options.onFill,
             highlightFocusRow: options.highlightFocusRow === true,
             highlightFocusColumn: options.highlightFocusColumn === true,
@@ -4341,6 +4392,8 @@ export class GridView<Row> {
         this.#rowKind = taken.rowKind;
         this.#pasteHeard = taken.onPaste;
         this.#pasteMaySpill = taken.pasteMaySpill;
+        this.#breaksLines = taken.breaksLines;
+        this.#rowHeightUnit = taken.rowHeightUnit;
         this.#showFillHandle = taken.showFillHandle;
         this.#fillHeard = taken.onFill;
         // A handle taken away takes its drag with it: nothing it reached is raised, and the rest of the gesture is
@@ -4434,7 +4487,8 @@ export class GridView<Row> {
         this.#onParentWithoutHeight = taken.onParentWithoutHeight;
         this.#onHeaderGroupToggled = taken.onHeaderGroupToggled;
         this.#onFontProblem = taken.onFontProblem;
-        this.#watchFonts(taken.fontKey ?? taken.lineFont?.key);
+        this.#lineKey = taken.lineFont?.key;
+        this.#watchFonts(this.#heardFont(taken));
         // A toggle or a move no longer heard remembers no Focus for an answer that will not come.
         const kept = this.#toggleFocus;
         if (kept !== undefined && ('moved' in kept.toggle ? taken.onColumnOrderChanged : taken.onHeaderGroupToggled) === undefined) {
@@ -4502,11 +4556,11 @@ export class GridView<Row> {
     // where something it answers by moved: a source asks every row again for a new fit.
     #fitRows(source: GridSource<Row>, taken: Taken<Row>): void {
         const toggles = this.#rowToggle;
-        this.#lineMetrics = taken.lineFont?.metrics ?? taken.metrics.cellMetrics;
+        this.#lineMetrics = taken.lineFont?.metrics ?? LineMetrics.known(taken.metrics.cellMetrics);
         const fitting = RowFitting.of({
             rowHeightPx: taken.metrics.rowHeightPx, fontSizePx: taken.metrics.fontSizePx,
-            metrics: this.#lineMetrics,
-            columns: this.#columns.map((resolved, c) => ({ resolved, widthPx: resolved.spec.resolveWidthPx(itemAt(this.#autoWidths, c)) })),
+            cellMetrics: taken.metrics.cellMetrics, metrics: this.#lineMetrics,
+            columns: this.#columns,
             toggle: toggles === undefined ? undefined
                 : { column: toggles.column, levelPx: this.#metrics.headerGroupToggleWidthPx, depthOf: row => depthOf(toggles, row), from: toggles.depth },
             cellPaint: this.#cellPaint, buttonPx: this.#metrics.menuButtonBandPx, iconPx: this.#metrics.cellIconRoomPx,
@@ -4926,8 +4980,7 @@ export class GridView<Row> {
                 // column at MinWidth, below the estimate it already carries (ADR-0016, ADR-0020).
                 if (!spec.width.isAuto || !paintsValue) return;
                 const text = textFor(column, column.value(row));
-                widths[c] = itemAt(widths, c).observe(this.#metrics.cellMetrics.for(column.type).estimatePx(text) + this.#toggleRoomPx(column.name, row)
-                    + this.#cellButtonRoomPx(row, itemAt(this.#columns, c)) + this.#cellIconRoomPx(row, column));
+                widths[c] = itemAt(widths, c).observe(this.#metrics.cellMetrics.for(column.type).estimatePx(text) + this.#besideTextPx(row, itemAt(this.#columns, c)));
             });
         }
         this.#autoWidths = widths;
@@ -4937,6 +4990,14 @@ export class GridView<Row> {
     // Group's, and as much again for each level its row stands in (ADR-0860).
     #toggleRoomPx(column: string, row: Row): number {
         return this.#rowToggle?.column === column ? this.#metrics.headerGroupToggleWidthPx * (1 + depthOf(this.#rowToggle, row)) : 0;
+    }
+
+    // The room a cell keeps beside its text: a toggle's, a Cell Button's, a Cell Icon's and its indent's (ADR-0710, ADR-0734,
+    // ADR-0771, ADR-0873).
+    #besideTextPx(row: Row, resolved: ResolvedColumn<Row>): number {
+        const { column } = resolved;
+        return this.#toggleRoomPx(column.name, row) + this.#cellButtonRoomPx(row, resolved) + this.#cellIconRoomPx(row, column)
+            + this.#cellPaint.indentPxOf(row, column, this.#cellPaint.layoutOf(row, column));
     }
 
     // What the header of the column at `index` needs now (ADR-0016): its label and what stands beside it under the
@@ -7254,20 +7315,7 @@ export class GridView<Row> {
         // The software keyboard of digits where the platform has one. iOS's has no minus sign, so a column that takes a
         // negative number keeps the whole keyboard (ADR-0850).
         if (slot === undefined && editor?.kind === 'number' && editor.min !== undefined && editor.min >= 0) element.inputMode = 'decimal';
-        // One uncommitted text in two places: what is typed in the cell is shown in the bar (ADR-0051), and a
-        // press back into the cell types there again. Heard on the box a Chrome draws in, as its field's events rise.
-        element.addEventListener('input', this.#onEditorTyped);
-        // An undo or a redo asked of its field is the edit's own history's (ADR-0380 section 3's note of 2026-11-07).
-        element.addEventListener('beforeinput', this.#onEditorInputAsked);
-        element.addEventListener('focusin', this.#onEditorFocused);
-        // A caret moved by the field's own keys or a press inside its text (ADR-0051), heard as they rise from a
-        // Chrome's field too.
-        element.addEventListener('keyup', this.#onEditorCaret);
-        element.addEventListener('mouseup', this.#onEditorCaret);
-        // A composition ended in either surface is a step of the edit's history of its own.
-        element.addEventListener('compositionend', this.#onEditComposed);
-        // The coloured text is laid over the core's own field only, whose text it is measured to match (ADR-0057).
-        if (slot === undefined) this.#hearSurface(builtInEditor(element));
+        this.#hearEditor(element, slot);
         const rowKey = this.#source.rowKey;
         const dialog = framed ? this.#editDialog(at) : undefined;
         const opened: OpenEdit<Row> = {
@@ -7318,6 +7366,63 @@ export class GridView<Row> {
             this.#completionSeen = { text, caret: surface === 'bar' ? -1 : text.length };
         }
         this.#tellPointState();
+    }
+
+    // The editor's own events, heard on the core's field or on the box a Chrome draws its field in.
+    #hearEditor(element: HTMLElement, slot: SlottedEditor | undefined): void {
+        // One uncommitted text in two places: what is typed in the cell is shown in the bar (ADR-0051), and a
+        // press back into the cell types there again. Heard on the box a Chrome draws in, as its field's events rise.
+        element.addEventListener('input', this.#onEditorTyped);
+        // An undo or a redo asked of its field is the edit's own history's (ADR-0380 section 3's note of 2026-11-07).
+        element.addEventListener('beforeinput', this.#onEditorInputAsked);
+        element.addEventListener('focusin', this.#onEditorFocused);
+        // A caret moved by the field's own keys or a press inside its text (ADR-0051), heard as they rise from a
+        // Chrome's field too.
+        element.addEventListener('keyup', this.#onEditorCaret);
+        element.addEventListener('mouseup', this.#onEditorCaret);
+        // A composition ended in either surface is a step of the edit's history of its own.
+        element.addEventListener('compositionend', this.#onEditComposed);
+        // The coloured text is laid over the core's own field only, whose text it is measured to match (ADR-0057).
+        if (slot === undefined) this.#hearSurface(builtInEditor(element));
+    }
+
+    // Alt+Enter in an edit (ADR-0879): a line break where its text stands on lines, and where the Consumer wraps the cell
+    // that takes one (ADR-0873), the edit then becoming one of lines. It is asked for by the key alone, so no composition
+    // stands in the field that goes.
+    #breakLine(edit: OpenEdit<Row>): void {
+        if (!edit.lines) {
+            edit.lines = true;
+            if (edit.slot === undefined) this.#takeLines(edit);
+            this.#bar.takeLines();
+        }
+        const field = this.#surfaceOf(edit);
+        if (isA(field, 'HTMLTextAreaElement')) {
+            typeText(field, '\n', 'insertLineBreak');
+            return;
+        }
+        // A Chrome that has drawn an `input` shows the break as a space until it draws a text area, if it does: the text is
+        // the core's, and holds the break whatever is typed meanwhile.
+        const { text, start, end } = this.#editState(edit);
+        this.#writeEditText(edit, `${text.slice(0, start)}\n${text.slice(end)}`, start + 1, start + 1);
+        edit.slot?.review();
+        this.#afterTyping(edit);
+        this.#invalidate();
+    }
+
+    // The core's own field for an edit, an input, replaced by a text area holding the same text, selection and keyboard.
+    #takeLines(edit: OpenEdit<Row>): void {
+        const was = builtInEditor(edit.element);
+        const made = this.#root.ownerDocument.createElement('textarea');
+        made.className = was.className;
+        made.value = was.value;
+        made.readOnly = was.readOnly;
+        this.#hearEditor(made, undefined);
+        edit.element = made;
+        // Beside the old one first, so that the keyboard goes from field to field and never leaves the grid.
+        was.after(made);
+        this.#paintEditor();
+        handOver(was, made);
+        was.remove();
     }
 
     // The editing dialog for an edit opened by touch on `at` (ADR-0045 Q11, ADR-0700 section 9): named as the field is,
@@ -7436,10 +7541,10 @@ export class GridView<Row> {
         const overPoint = listed && this.#completionOverPoint(edit);
         // Alt+Enter breaks the line, as in Excel; in the editing dialog, whose OK commits and whose software keyboard has
         // no Alt, Enter does (ADR-0879).
-        if (edit.lines && isA(event.target, 'HTMLTextAreaElement')
-            && (canonical === 'Alt+Enter' || (canonical === 'Enter' && edit.dialog !== undefined && !listed))) {
+        if ((canonical === 'Alt+Enter' && (this.#breaksLines || (edit.lines && isA(event.target, 'HTMLTextAreaElement'))))
+            || (canonical === 'Enter' && edit.lines && edit.dialog !== undefined && !listed && isA(event.target, 'HTMLTextAreaElement'))) {
             this.#taken(event);
-            typeText(event.target, '\n', 'insertLineBreak');
+            this.#breakLine(edit);
             return;
         }
         const keys = listed ? overPoint ? 'completionOverPoint' : 'completion'
@@ -9801,24 +9906,25 @@ export class GridView<Row> {
         const text = edit === undefined ? '' : this.#editorText(edit);
         const stretches = edit === undefined || outlines.askedFor !== text ? [] : layers.highlights.coloursOf(outlines.asked, this.#pointedSpan(edit));
         // The core's own field only: a Chrome's field is drawn in a look the layer is not measured against (ADR-0057).
-        // An editor of lines is not coloured: the layer is one line (ADR-0879).
-        const cellField = edit === undefined || edit.slot !== undefined || !isA(edit.element, 'HTMLInputElement') ? undefined : edit.element;
+        const cellField = edit === undefined || edit.slot !== undefined ? undefined : builtInEditor(edit.element);
         this.#gateReferenceText(layers, layers.cell, cellField, text, stretches);
         const barShown = edit !== undefined && this.#formulaBarDeclared.shown;
         setAttribute(layers.bar.element, 'style', `left: ${this.#metrics.nameBoxWidthPx}px`);
         this.#gateReferenceText(layers, layers.bar, this.#bar.builtInText, barShown ? text : '', barShown ? stretches : []);
     }
 
-    #gateReferenceText(layers: ReferenceTextLayers, layer: ReferenceTextLayer, field: HTMLInputElement | undefined, text: string,
+    #gateReferenceText(layers: ReferenceTextLayers, layer: ReferenceTextLayer, field: EditorField | undefined, text: string,
         stretches: readonly ColouredStretch[]): void {
         const written = layer.write(text, stretches);
+        // Beneath a text area the text breaks where the field breaks it (ADR-0879).
+        layer.element.classList.toggle('ex-reference-text-lines', isA(field, 'HTMLTextAreaElement'));
         const shown = field !== undefined && this.#edit !== undefined && field.ownerDocument.activeElement === field
             && this.#composingIn !== field && field.value === text;
         if (field !== undefined) {
             const was = field.classList.contains('ex-reference-text-shown');
             if (shown !== was) field.classList.toggle('ex-reference-text-shown', shown);
             // Read only when the text or the look changed: the field's own scroll is heard as it happens.
-            if (shown && (written || !was)) layer.scrollTo(field.scrollLeft);
+            if (shown && (written || !was)) layer.scrollTo(field.scrollLeft, field.scrollTop);
         }
         if (shown) layer.colour(layers.highlights);
         else layer.uncolour();
@@ -9847,7 +9953,7 @@ export class GridView<Row> {
     };
 
     readonly #onCompositionStarted = (event: Event): void => {
-        if (isA(event.target, 'HTMLInputElement')) this.#composingIn = event.target;
+        if (isA(event.target, 'HTMLInputElement') || isA(event.target, 'HTMLTextAreaElement')) this.#composingIn = event.target;
         this.#gateReferenceTexts();
     };
 
@@ -9859,9 +9965,9 @@ export class GridView<Row> {
     readonly #onSurfaceScrolled = (event: Event): void => {
         const field = event.target;
         const layers = this.#referenceText;
-        if (layers === undefined || !isA(field, 'HTMLInputElement')) return;
-        if (field === this.#bar.builtInText) layers.bar.scrollTo(field.scrollLeft);
-        else if (field === this.#edit?.element) layers.cell.scrollTo(field.scrollLeft);
+        if (layers === undefined || (!isA(field, 'HTMLInputElement') && !isA(field, 'HTMLTextAreaElement'))) return;
+        if (field === this.#bar.builtInText) layers.bar.scrollTo(field.scrollLeft, field.scrollTop);
+        else if (field === this.#edit?.element) layers.cell.scrollTo(field.scrollLeft, field.scrollTop);
     };
 
     // ---- Pointed at from outside (ADR-0058) ---------------------------------------------------------------------
@@ -10331,8 +10437,9 @@ export class GridView<Row> {
             return;
         }
         // A paste of lines, which a text area takes, is typed in one line where the cell's own field takes one (ADR-0879).
-        const text = edit.lines ? typed : oneLine(typed);
+        // A Chrome's `input` shows its breaks as spaces, and they are kept.
         const field = this.#bar.text;
+        const text = !edit.lines ? oneLine(typed) : field === undefined ? typed : fieldText(field, this.#editorText(edit));
         if (text !== typed && field !== undefined) {
             const { selectionStart, selectionEnd } = field;
             this.#bar.showText(text);
@@ -12287,8 +12394,8 @@ export class GridView<Row> {
         if (column === undefined) return;
         const { header, spec } = itemAt(this.#columns, column);
         const form = new SizeForm(this.#root.ownerDocument, {
-            id: `${this.#ids}width`, labels: columnWidthLabelIds, sizePx: this.#styles.geometry.declaredWidthPxOf(column),
-            minPx: spec.minWidthPx, maxPx: Math.max(spec.maxWidthPx, typedWidthCeilingPx),
+            id: `${this.#ids}width`, labels: columnWidthLabelIds, size: this.#styles.geometry.declaredWidthPxOf(column),
+            min: Math.ceil(spec.minWidthPx), max: Math.floor(Math.max(spec.maxWidthPx, typedWidthCeilingPx)), fractional: false,
             words: id => this.#labelOf(id),
             apply: widthPx => {
                 this.#closePopover(true);
@@ -12355,12 +12462,13 @@ export class GridView<Row> {
     #openRowHeight(row: number, against: OrderTaken): void {
         const geometry = this.#geometry;
         if (geometry === undefined || !this.#stillUnder(against)) return;
+        const { pxPerUnit, ...unit } = this.#rowHeightUnit === 'pt' ? pointHeights : pixelHeights;
         const form = new SizeForm(this.#root.ownerDocument, {
-            id: `${this.#ids}height`, labels: rowHeightLabelIds, sizePx: geometry.heightPxOf(row), minPx: leastRowHeightPx, maxPx: typedHeightCeilingPx,
+            id: `${this.#ids}height`, ...unit, size: geometry.heightPxOf(row) / pxPerUnit,
             words: id => this.#labelOf(id),
-            apply: heightPx => {
+            apply: height => {
                 this.#closePopover(true);
-                this.#hearRowHeight(row, heightPx, against);
+                this.#hearRowHeight(row, height * pxPerUnit, against);
             },
             cancel: () => { this.#closePopover(true); },
             refused: words => { this.#sayRefusal(words); },
@@ -14680,14 +14788,13 @@ export class GridView<Row> {
     };
 
     #fittedPx(index: number): number {
-        const { column, spec, wrap } = itemAt(this.#columns, index);
+        const { column, spec } = itemAt(this.#columns, index);
         const metrics = this.#metrics.cellMetrics.for(column.type);
         // The header as it stands, its funnel's box included where it takes one for a Filter (ADR-0502).
         let required = this.#headerNeedPx(index);
-        const fitting = wrap === undefined ? undefined : this.#rowFitting;
         for (const row of this.#state.window) {
-            required = Math.max(required, (fitting?.widthPxFor(row, column.name) ?? metrics.estimatePx(textFor(column, column.value(row)))) + this.#toggleRoomPx(column.name, row)
-                + this.#cellButtonRoomPx(row, itemAt(this.#columns, index)) + this.#cellIconRoomPx(row, column));
+            required = Math.max(required, (this.#rowFitting?.widthPxFor(row, column.name) ?? metrics.estimatePx(textFor(column, column.value(row))))
+                + this.#besideTextPx(row, itemAt(this.#columns, index)));
         }
         return spec.sizeToFit(required).fixedPx;
     }
@@ -15939,9 +16046,8 @@ export class GridView<Row> {
             + `--ex-resize-grip-width: ${metrics.resizeGripWidthPx}px; --ex-column-guide-width: ${metrics.columnGuideWidthPx}px; `
             + `--ex-header-group-toggle-width: ${metrics.headerGroupToggleWidthPx}px; `
             + `--ex-cell-icon-size: ${metrics.cellIconSizePx}px; --ex-cell-icon-room: ${metrics.cellIconRoomPx}px`
-            // A wrapped column's lines stand this far apart, and are painted as the font was read (ADR-0872, ADR-0630).
+            // Wrapped lines stand this far apart (ADR-0872).
             + (this.#rowFitting === undefined ? '' : `; --ex-line-pitch: ${this.#rowFitting.linePitchPx}px`)
-            + (this.#rowFitting === undefined || metrics.fontFamily !== undefined ? '' : `; ${measuredTextStyle}`)
             + stretchRootStyle(this.#width, this.#height)
             // The room at the root's top the bands stand in: the scroller starts below it (ADR-0051).
             + (this.#barPx === 0 ? '' : `; padding-top: ${this.#barPx}px; box-sizing: border-box`)
@@ -17044,7 +17150,7 @@ export class GridView<Row> {
                     && was.columns === this.#columns && was.placeholder === this.#placeholderMode && sameRange(was.scrollable, scrollable)
                     && paint.paintsRowsAs(was.paint) && was.appearance === appearance && was.chosen === chosen && was.marked === marked && was.open === open
                     && was.toggleColumn === toggle?.column && was.toggleName === toggleName && was.depth === depth
-                    && was.fitting === this.#rowFitting && (was.wrappedAtPx === undefined || was.wrappedAtPx === heightPx)
+                    && was.fitting === this.#rowFitting && (was.laidOutAtPx === undefined || was.laidOutAtPx === heightPx)
                     && (was.highlightEnd === undefined || (now !== undefined && now < was.highlightEnd))) {
                     // A row whose height alone changed is made taller or shorter as it stands: no cell of it paints again
                     // (ADR-0870, ADR-0003).
@@ -17069,7 +17175,7 @@ export class GridView<Row> {
                     }
                 }
                 const kind = this.#rowKind === undefined ? 'detail' : this.#rowKind(row);
-                const rowPaint: RowPaint<Row> = { key, chosen: chosenHere, marked, open, toggleName, depth, used, slots: [], appearance, kind, heading, headingGap, now, highlightEnd: undefined, heightPx, wraps: false };
+                const rowPaint: RowPaint<Row> = { key, chosen: chosenHere, marked, open, toggleName, depth, used, slots: [], appearance, kind, heading, headingGap, now, highlightEnd: undefined, heightPx, followsHeight: false };
                 const { element, matched } = this.#rowElement(row, index, scrollable, marks, current, rowPaint, stripe);
                 this.#sizeRow(element, heightPx);
                 ended(rowPaint.highlightEnd);
@@ -17078,7 +17184,7 @@ export class GridView<Row> {
                 next.set(key, {
                     element, row, index, styles: this.#styles, columns: this.#columns, placeholder: this.#placeholderMode, scrollable,
                     marks, current, matched, paint, appearance, chosen, slots: rowPaint.slots, marked, open, depth, toggleColumn: toggle?.column, toggleName, rowKind: this.#rowKind, stripe,
-                    heading, headingGap, headingStyle, headingGrip, fitting: this.#rowFitting, wrappedAtPx: rowPaint.wraps ? heightPx : undefined,
+                    heading, headingGap, headingStyle, headingGrip, fitting: this.#rowFitting, laidOutAtPx: rowPaint.followsHeight ? heightPx : undefined,
                     highlightEnd: rowPaint.highlightEnd,
                 });
                 into.push(element);
@@ -17311,7 +17417,8 @@ export class GridView<Row> {
         // Its scroll margin is what covers the scroller's box (#scrollClearance): the browser, scrolling the field
         // into view as it takes the keyboard, brings the Focus in clear of the band and the Pinned Columns. Not
         // while an edit is open, when the scroller's padding says it: the two together would clear them twice.
-        this.#write(this.#keyField, 'keyField', 'style', this.#edit === undefined ? `${box.style}; scroll-margin: ${this.#scrollClearance(over, box.pinned)}` : box.style);
+        const style = over === undefined ? box.style : box.style + this.#textPlaceStyle(over);
+        this.#write(this.#keyField, 'keyField', 'style', this.#edit === undefined ? `${style}; scroll-margin: ${this.#scrollClearance(over, box.pinned)}` : style);
         this.#write(this.#keyField, 'keyField', 'readonly', focus !== undefined && !(this.#isEditableCell(focus) && this.#typesInto(focus)) ? '' : undefined);
         return this.#keyFieldLayer;
     }
@@ -17338,7 +17445,7 @@ export class GridView<Row> {
         // The coloured text stands under the core's own field only: a Chrome's field is drawn in a look the layer is not
         // measured against (ADR-0057, ADR-0390).
         const layers = this.#referenceTextLayers();
-        const layer = edit.slot === undefined && !edit.lines ? layers?.cell.element : undefined;
+        const layer = edit.slot === undefined ? layers?.cell.element : undefined;
         // Over a Pinned Row the editor stands in its band, laid out against the rows the band holds (ADR-0600).
         const band = edit.dialog !== undefined || this.#away(edit) ? undefined : this.#bandOf(edit.cell.row);
         this.#editorBand = band;
@@ -17362,13 +17469,14 @@ export class GridView<Row> {
             const shown = element.classList.contains('ex-reference-text-shown') ? ' ex-reference-text-shown' : '';
             const base = (away ? 'ex-editor ex-editor-away' : 'ex-editor') + (edit.lines ? ' ex-editor-lines' : '');
             setAttribute(element, 'class', `${look === undefined ? base : `${base} ${look}`}${shown}`);
-            setAttribute(element, 'style', away || !edit.lines ? box.style : box.style + this.#editorLinesStyle(edit, band === undefined));
+            const style = away ? box.style : box.style + (edit.lines ? this.#editorLinesStyle(edit, band === undefined) : this.#textPlaceStyle(at));
+            setAttribute(element, 'style', style);
             setAttribute(element, 'data-ex-cell', `${at.row} ${at.column}`);
             if (layer !== undefined) {
                 // The coloured text takes the editor's box and look, so its characters stand where the field's do.
-                const under = away ? 'ex-reference-text ex-reference-text-cell ex-editor-away' : 'ex-reference-text ex-reference-text-cell';
+                const under = `ex-reference-text ex-reference-text-cell${edit.lines ? ' ex-reference-text-lines' : ''}${away ? ' ex-editor-away' : ''}`;
                 setAttribute(layer, 'class', look === undefined ? under : `${under} ${look}`);
-                setAttribute(layer, 'style', box.style);
+                setAttribute(layer, 'style', style);
             }
         }
         // A checkbox's write shows no field unless it is held: its text is the grid's own words for a boolean (ADR-0850).
@@ -17395,24 +17503,57 @@ export class GridView<Row> {
         return layer === undefined ? [element] : [layer, element];
     }
 
+    // What the place of a cell's text adds to the box of a field laid over it (ADR-0873), so that its one line stands where
+    // the cell's does: how far down it is in a row taller than the others, and its indent. A field's text is aligned to
+    // the left whatever its cell's is, so an indent from the right moves nothing in it.
+    #textPlaceStyle(at: CellPosition): string {
+        if (this.#cellPaint.cellLayout === undefined) return '';
+        const row = this.#rowAt(at.row)?.row;
+        if (row === undefined) return '';
+        const { column } = itemAt(this.#columns, at.column);
+        const layout = this.#cellPaint.layoutOf(row, column);
+        const { rowHeightPx, cellPaddingXPx } = this.#metrics;
+        const heightPx = this.#placement.spanPx(at.row, at.row + 1);
+        const shiftPx = textShiftPx(layout.vertical, heightPx, rowHeightPx);
+        const indentPx = this.#editorIndentPx(row, column, layout);
+        return (shiftPx === 0 ? '' : `; padding-top: ${shiftPx}px; padding-bottom: ${heightPx - rowHeightPx - shiftPx}px`)
+            + (indentPx === 0 ? '' : `; padding-left: ${cellPaddingXPx + indentPx}px`);
+    }
+
+    // The indent a field over a cell keeps at its left: its cell's, where the cell's text is aligned there.
+    #editorIndentPx(row: Row, column: GridColumn<Row>, layout: CellLayout): number {
+        const { cellType } = this.#cellPaint;
+        const align = this.#cellPaint.alignOf(row, column);
+        const numeric = hashesWhenOverflowing(cellType === undefined ? column.type : cellType(row, column));
+        return align === 'left' || (align === 'auto' && !numeric) ? this.#cellPaint.indentPxOf(row, column, layout) : 0;
+    }
+
     // What an editor of lines adds to its cell's box (ADR-0879): its lines a pitch apart from where the cell's first stands,
     // and room for all of them, grown down over the rows below and, past the Viewport's bottom edge, up. It is counted, as
     // a row's height is, never measured. In a band of Pinned Rows, which clips, it keeps its cell's height and scrolls.
     #editorLinesStyle(edit: OpenEdit<Row>, grows: boolean): string {
-        const { rowHeightPx, fontSizePx } = this.#metrics;
+        const { rowHeightPx, fontSizePx, cellPaddingXPx } = this.#metrics;
         const wrapping = new WrapGeometry(rowHeightPx, fontSizePx);
-        const metrics = defined(this.#lineMetrics, 'the widths a text is broken by');
-        const widthPx = itemAt(this.#columns, edit.cell.column).spec.resolveWidthPx(itemAt(this.#autoWidths, edit.cell.column));
-        const count = lineCount(this.#editorText(edit), metrics.contentWidthPx(widthPx) - edgePx, metrics, Number.POSITIVE_INFINITY);
-        const style = `; --ex-line-pitch: ${wrapping.linePitchPx}px; --ex-lines-top: ${wrapping.topPxFor(count)}px; padding-bottom: 0px`;
+        const metrics = defined(this.#lineMetrics, 'the widths a text is broken by').value;
+        const { column, spec } = itemAt(this.#columns, edit.cell.column);
+        const widthPx = spec.resolveWidthPx(itemAt(this.#autoWidths, edit.cell.column));
+        const row = this.#rowAt(edit.cell.row)?.row ?? edit.openedOn;
+        const layout = this.#cellPaint.layoutOf(row, column);
+        const indentPx = this.#editorIndentPx(row, column, layout);
+        const count = lineCount(this.#editorText(edit), metrics.contentWidthPx(widthPx) - indentPx - edgePx, metrics, Number.POSITIVE_INFINITY);
+        const cellPx = this.#placement.spanPx(edit.cell.row, edit.cell.row + 1);
+        // Where its cell's lines stand (ADR-0873), and at the top where there is no room for all of them.
+        const topPx = (heightPx: number): number =>
+            wrapping.topPxFor(count, heightPx, wrapping.heightPxFor(count) > heightPx ? 'top' : layout.vertical);
+        const style = (heightPx: number): string => `; --ex-line-pitch: ${wrapping.linePitchPx}px; --ex-lines-top: ${topPx(heightPx)}px; padding-bottom: 0px`
+            + (indentPx === 0 ? '' : `; padding-left: ${cellPaddingXPx + indentPx}px`);
         const geometry = this.#geometry;
-        if (!grows || geometry === undefined) return style;
-        const cellPx = geometry.heightPxOf(edit.cell.row);
-        const topPx = geometry.viewportTopPxOf(edit.cell.row, this.#scrollTopPx);
+        if (!grows || geometry === undefined) return style(cellPx);
+        const cellTopPx = geometry.viewportTopPxOf(edit.cell.row, this.#scrollTopPx);
         const roomPx = this.#visibleHeightPx - this.#bandHeightPx;
         const heightPx = Math.max(cellPx, Math.min(wrapping.heightPxFor(count), roomPx));
-        const raisedPx = Math.max(0, Math.min(topPx + heightPx - roomPx, topPx));
-        return `${style}; height: ${heightPx}px${raisedPx > 0 && heightPx > cellPx ? `; margin-top: ${-raisedPx}px` : ''}`;
+        const raisedPx = Math.max(0, Math.min(cellTopPx + heightPx - roomPx, cellTopPx));
+        return `${style(heightPx)}; height: ${heightPx}px${raisedPx > 0 && heightPx > cellPx ? `; margin-top: ${-raisedPx}px` : ''}`;
     }
 
     // Whether the editor, or a message, is away from the rows painted (ADR-0011), or under a pager from the page: the
@@ -17806,12 +17947,15 @@ export class GridView<Row> {
         // Less the band a Cell Button stands in (ADR-0734 section 2), and the room a Cell Icon takes (ADR-0771 section 3).
         const drawing = appearance?.drawingOf(c);
         const button = this.#cellButtonOf(row, itemAt(this.#columns, c));
+        // Less its indent (ADR-0873).
+        const layout = cellPaint.layoutOf(row, column);
+        const indentPx = cellPaint.indentPxOf(row, column, layout);
         const widthPx = this.#styles.geometry.declaredWidthPxOf(c) - (toggles ? this.#toggleRoomPx(column.name, row) : 0)
-            - (button === undefined || button.atFocus === true ? 0 : this.#metrics.menuButtonBandPx) - (drawing?.icon === undefined ? 0 : this.#metrics.cellIconRoomPx);
+            - (button === undefined || button.atFocus === true ? 0 : this.#metrics.menuButtonBandPx) - (drawing?.icon === undefined ? 0 : this.#metrics.cellIconRoomPx) - indentPx;
         const given = cellPaint.paintedText?.(row, column, metrics.contentWidthPx(widthPx), metrics) ?? text;
         const filled = typeof given === 'string' ? undefined : given;
         const painted = typeof given === 'string' ? given : given.before + given.after;
-        return { value, text, painted, filled, numeric, toggles, button, metrics, widthPx, decision: decideOverflow(type, painted, widthPx, metrics) };
+        return { value, text, painted, filled, numeric, toggles, button, layout, indentPx, metrics, widthPx, decision: decideOverflow(type, painted, widthPx, metrics) };
     }
 
     #cell(row: Row, index: number, c: number, pinned: boolean, marks: MatchMarks<Row> | undefined,
@@ -17823,11 +17967,11 @@ export class GridView<Row> {
         }
         const cellPaint = this.#cellPaint;
         const { appearance } = paint;
-        const { value, text, filled, numeric, toggles, button, metrics, widthPx, decision } = this.#fitOf(row, c, appearance);
+        const { value, text, filled, numeric, toggles, button, layout, indentPx, metrics, widthPx, decision } = this.#fitOf(row, c, appearance);
         const drawing = appearance?.drawingOf(c);
         const mark = this.#markOf(row, c, marks, current, text);
         const cell = this.#root.ownerDocument.createElement('div');
-        const align = cellPaint.cellAlign === undefined ? column.align ?? 'auto' : cellPaint.cellAlign(row, column); // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0006: a column that declares no alignment aligns by its type
+        const align = cellPaint.alignOf(row, column);
         const state = cellPaint.cellState === undefined ? 'normal' : cellPaint.cellState(row, column);
         // A null value means nothing, and its rule is not asked (ADR-0006).
         const tone = column.tone === undefined || value === null || value === undefined ? 'none' : toneOf(column, value);
@@ -17839,16 +17983,28 @@ export class GridView<Row> {
         cell.setAttribute('role', 'gridcell');
         cell.setAttribute('id', `${this.#ids}r${index}c${c}`);
         cell.setAttribute('aria-colindex', String(c + 1));
-        // A wrapped cell paints the lines its row has room for, broken by the arithmetic its row was fitted by (ADR-0872). A text
-        // that fills its cell from edge to edge is one line (ADR-0830).
-        if (this.#rowFitting?.wraps(column.name) === true) paint.wraps = true;
+        // A wrapped cell paints the lines its row has room for, broken by the arithmetic its row was fitted by (ADR-0872).
         const wrapped = this.#rowFitting?.linesOf(row, column.name, paint.heightPx);
+        // Lines, and text placed anywhere but at the top, follow the row's height, so a row holding either paints again
+        // when that alone changes. One lower than the others may hold lines it shows one of.
+        if (wrapped !== undefined || layout.vertical !== 'top' || (this.#rowFitting !== undefined && paint.heightPx < this.#metrics.rowHeightPx)) paint.followsHeight = true;
         const shown = wrapped === undefined ? decision.displayText : wrapped.lines.join('\n');
         // The accessible name is the value wherever what is painted is not (ADR-0016, ADR-0033).
         if (decision.isHashed || shown !== text || filled !== undefined) cell.setAttribute('aria-label', text);
         if (wrapped !== undefined) {
             cell.classList.add('ex-wrapped');
             cell.style.setProperty('--ex-lines-top', `${String(wrapped.topPx)}px`);
+        }
+        // How far below its place in a row of the grid's height the text's line stands, its button with it (ADR-0873). A
+        // wrapped cell's lines are placed already, and its button stands by the first of them.
+        const shiftPx = wrapped === undefined ? textShiftPx(layout.vertical, paint.heightPx, this.#metrics.rowHeightPx) : wrapped.shiftPx;
+        if (shiftPx !== 0) {
+            cell.classList.add('ex-placed');
+            cell.style.setProperty('--ex-cell-shift', `${String(shiftPx)}px`);
+        }
+        if (indentPx > 0) {
+            const right = align === 'right' || (align === 'auto' && numeric);
+            cell.style.setProperty(right ? '--ex-indent-right' : '--ex-indent-left', `${String(indentPx)}px`);
         }
         if (decision.isHashed) {
             const hashes = this.#root.ownerDocument.createElement('span');

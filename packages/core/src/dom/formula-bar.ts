@@ -6,7 +6,8 @@
 // both cores' bars.
 
 import { isA } from './any-window';
-import { writeField, type EditorField } from './editor-lines';
+import { defined } from '../must';
+import { handOver, writeField, type EditorField } from './editor-lines';
 import { writeStyle } from './own-styles';
 import { GridMetrics, type GridDensity } from '../grid-metrics';
 import type { CellPosition } from '../selection/cell';
@@ -221,9 +222,8 @@ export class FormulaBar {
 
     /** The core's own text field, where no Chrome's slot draws it: the field the coloured text is measured against
      * (ADR-0057). */
-    get builtInText(): HTMLInputElement | undefined {
-        const text = this.#text.field();
-        return this.#text.mount === undefined && isA(text, 'HTMLInputElement') ? text : undefined;
+    get builtInText(): EditorField | undefined {
+        return this.#text.mount === undefined ? this.#text.field() : undefined;
     }
 
     /** The text field's box: the built-in field itself, or the box a Chrome's slot draws in. */
@@ -338,6 +338,23 @@ export class FormulaBar {
             fieldTraits(handed);
             this.#showText(handed);
         });
+    }
+
+    /** Makes the core's own text field one of lines, in place, for an edit whose text takes a line break (ADR-0873): the
+     * keyboard, where the field held it, and the selection go to the field that takes its place. */
+    takeLines(): void {
+        const old = this.#text;
+        const was = old.field();
+        if (old.mount !== undefined || was === undefined || isA(was, 'HTMLTextAreaElement')) return;
+        this.#text = this.#makeText(undefined, true);
+        // Beside the old one first, so that the keyboard goes from field to field and never leaves the band.
+        old.box.after(this.#text.box);
+        const made = defined(this.#text.field(), 'the built-in text field, which stands in the band');
+        made.readOnly = was.readOnly;
+        this.#showText(made);
+        handOver(was, made);
+        old.box.remove();
+        old.dispose();
     }
 
     // The core's own text field is a text area while the text stands on lines, and an input otherwise (ADR-0879). One that

@@ -15,7 +15,7 @@ import { checkedDataValidation, writeDataValidations, writeExtensionDataValidati
 import { equalsIgnoreCase, grouped, roundTrip } from './invariant';
 import {
     autoFilterReference, isValidTableName, tableLastDataRow, tableLastRow, tableReference,
-    type XlsxAutoFilter, type XlsxCellInput, type XlsxColumnInput, type XlsxFormulaInput, type XlsxFrozenPanes, type XlsxOutline, type XlsxOutlineRun, type XlsxPivotTable, type XlsxRow, type XlsxRowRun, type XlsxSheetVisibility, type XlsxTable, type XlsxTableStyle,
+    type XlsxAutoFilter, type XlsxCellInput, type XlsxColumnInput, type XlsxFormulaInput, type XlsxFrozenPanes, type XlsxOutline, type XlsxOutlineRun, type XlsxPivotTable, type XlsxRow, type XlsxRowHeightRun, type XlsxRowRun, type XlsxSheetVisibility, type XlsxTable, type XlsxTableStyle,
 } from './model';
 import {
     commentsContent, commentsType, contentTypesNamespace, dynamicArrayExtension, mainNamespace, officeDocumentType, packageRelationshipsNamespace,
@@ -130,9 +130,14 @@ export interface XlsxWriter {
      * @param tabColor - The colour of the sheet's tab (`<sheetPr><tabColor>`); none when left out.
      * @param outline - The groups of the sheet's rows, and on which side of a group its summary stands; none when left out. A
      * grouped row is written whether or not it holds a cell.
+     * @param rowHeights - The rows whose height is set by hand, as runs in order that do not overlap, each with its height
+     * in points, more than 0 and at most 409.5; none when left out. Each is written whether or not it holds a cell; where
+     * they are more than the rest, the height most of them have is written as every row's (`sheetFormatPr`'s
+     * `customHeight`), as Excel writes a sheet whose rows are all given one, and a row given none is listed at 15 points
+     * without `customHeight`, one Excel fits to its text again.
      */
     addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes,
-        hiddenRows?: readonly XlsxRowRun[], tabColor?: XlsxColor, outline?: XlsxOutline): XlsxSheetWriter;
+        hiddenRows?: readonly XlsxRowRun[], tabColor?: XlsxColor, outline?: XlsxOutline, rowHeights?: readonly XlsxRowHeightRun[]): XlsxSheetWriter;
     /** Ends the last worksheet, writes the parts that need every sheet, and returns the package. The workbook needs a sheet,
      * and the options' active sheet must name one of them. */
     complete(): Promise<Blob>;
@@ -343,9 +348,15 @@ class WorkbookWriter implements XlsxWriter {
      * @param tabColor - The colour of the sheet's tab (`<sheetPr><tabColor>`); none when left out.
      * @param outline - The groups of the sheet's rows, and on which side of a group its summary stands; none when left out. A
      * grouped row is written whether or not it holds a cell.
+     * @param rowHeights - The rows whose height is set by hand, as runs in order that do not overlap, each with its height
+     * in points, more than 0 and at most 409.5; none when left out. Each is written whether or not it holds a cell; where
+     * they are more than the rest, the height most of them have is written as every row's (`sheetFormatPr`'s
+     * `customHeight`), as Excel writes a sheet whose rows are all given one, and a row given none is listed at 15 points
+     * without `customHeight`, one Excel fits to its text again.
      */
     addSheet(name: string, columns: readonly XlsxColumnInput[] = [], visibility: XlsxSheetVisibility = 'visible', frozen?: XlsxFrozenPanes,
-        hiddenRows: readonly XlsxRowRun[] = [], tabColor?: XlsxColor, outline?: XlsxOutline): XlsxSheetWriter {
+        hiddenRows: readonly XlsxRowRun[] = [], tabColor?: XlsxColor, outline?: XlsxOutline,
+        rowHeights: readonly XlsxRowHeightRun[] = []): XlsxSheetWriter {
         this.#checkOpen();
         this.#checkName(name);
         if (frozen !== undefined) {
@@ -355,15 +366,12 @@ class WorkbookWriter implements XlsxWriter {
             }
             if (frozen.rows === 0 && frozen.columns === 0) throw new TypeError('Frozen panes freeze at least one row or one column.');
         }
-        let hiddenLast = -1;
-        for (const run of hiddenRows) {
-            if (!Number.isInteger(run.first) || !Number.isInteger(run.last) || run.first < 0 || run.last < run.first || run.last >= maxRows) {
-                throw new TypeError(`The hidden rows ${String(run.first)} to ${String(run.last)} lie outside the sheet's rows.`);
+        checkRuns(hiddenRows, 'hidden rows');
+        checkRuns(rowHeights, 'rows given a height');
+        for (const run of rowHeights) {
+            if (!(run.height > 0 && run.height <= maxRowHeight)) {
+                throw new TypeError(`The rows ${String(run.first)} to ${String(run.last)} are given the height ${String(run.height)}; a row's is more than 0 and at most ${String(maxRowHeight)} points.`);
             }
-            if (run.first <= hiddenLast) {
-                throw new TypeError(`The hidden rows ${String(run.first)} to ${String(run.last)} come before or overlap others, which end at ${String(hiddenLast)}.`);
-            }
-            hiddenLast = run.last;
         }
         // A copy, so that a list the caller changes afterwards cannot change what is written.
         const rowOutline = outline?.rows === undefined ? [] : outline.rows.map(run => Object.freeze({ ...run }));
@@ -397,7 +405,7 @@ class WorkbookWriter implements XlsxWriter {
         this.#sheets.push({ name, visibility });
         const part = `xl/worksheets/sheet${String(index + 1)}.xml`;
         this.#current = new SheetWriter(this.#side, index, name, part, this.#zip.entry(part), sorted, index === this.#activeSheet, frozen,
-            Object.freeze([...hiddenRows]), tabColor, { rows: rowOutline, summaryAbove: outline?.summaryAbove === true, summaryLeft: outline?.summaryLeft === true }, closing => this.#closing.push(closing));
+            Object.freeze([...hiddenRows]), Object.freeze([...rowHeights]), tabColor, { rows: rowOutline, summaryAbove: outline?.summaryAbove === true, summaryLeft: outline?.summaryLeft === true }, closing => this.#closing.push(closing));
         return this.#current;
     }
 
@@ -946,6 +954,42 @@ function checkLevel(level: number, what: string): void {
     }
 }
 
+/** The most points a row's height takes, as Excel's. */
+const maxRowHeight = 409.5;
+
+/** The height written of a row fitted to its text, which the application that opens the file fits again: Calibri 11's line. */
+const fittedHeight = '15';
+
+/** Refuses runs of rows that lie outside the sheet, or out of order. */
+function checkRuns(runs: readonly XlsxRowRun[], what: string): void {
+    let last = -1;
+    for (const run of runs) {
+        if (!Number.isInteger(run.first) || !Number.isInteger(run.last) || run.first < 0 || run.last < run.first || run.last >= maxRows) {
+            throw new TypeError(`The ${what} ${String(run.first)} to ${String(run.last)} lie outside the sheet's rows.`);
+        }
+        if (run.first <= last) {
+            throw new TypeError(`The ${what} ${String(run.first)} to ${String(run.last)} come before or overlap others, which end at ${String(last)}.`);
+        }
+        last = run.last;
+    }
+}
+
+function rowsIn(runs: readonly XlsxRowRun[]): number {
+    return runs.reduce((sum, run) => sum + run.last - run.first + 1, 0);
+}
+
+/** The height the most rows have; the first met of several alike. */
+function commonest(runs: readonly XlsxRowHeightRun[]): number | undefined {
+    const rows = new Map<number, number>();
+    for (const run of runs) {
+        const met = rows.get(run.height);
+        rows.set(run.height, (met === undefined ? 0 : met) + run.last - run.first + 1);
+    }
+    let most: readonly [number, number] | undefined;
+    for (const entry of rows) if (most === undefined || entry[1] > most[1]) most = entry;
+    return most?.[0];
+}
+
 class SheetWriter implements XlsxSheetWriter {
     readonly #owner: WorkbookSide;
     readonly #index: number;
@@ -968,8 +1012,13 @@ class SheetWriter implements XlsxSheetWriter {
     /** The rows hidden, as runs in order; where more are hidden than shown, the sheet hides rows by default and lists the rest. */
     readonly #hidden: readonly XlsxRowRun[];
     readonly #zeroHeight: boolean;
-    /** The first run that does not end before the row being begun: rows are begun in order, so it only moves on. */
+    /** The rows whose height is set by hand, as runs in order. */
+    readonly #heights: readonly XlsxRowHeightRun[];
+    /** The height written as every row's, where more rows are given one than not; undefined for none. */
+    readonly #defaultHeight: number | undefined;
+    /** The first run of each that does not end before the row being begun: rows are begun in order, so they only move on. */
     #runAt = 0;
+    #heightAt = 0;
     /** The rows grouped, or that mark a group collapsed, as runs in order. */
     readonly #outline: readonly XlsxOutlineRun[];
     /** The first of them that does not end before the row being begun. */
@@ -979,14 +1028,17 @@ class SheetWriter implements XlsxSheetWriter {
     readonly name: string;
 
     constructor(owner: WorkbookSide, index: number, name: string, part: string, entry: ZipEntryWriter, columns: readonly XlsxColumnInput[],
-        active: boolean, frozen: XlsxFrozenPanes | undefined, hidden: readonly XlsxRowRun[], tabColor: XlsxColor | undefined,
+        active: boolean, frozen: XlsxFrozenPanes | undefined, hidden: readonly XlsxRowRun[], heights: readonly XlsxRowHeightRun[], tabColor: XlsxColor | undefined,
         outline: Required<XlsxOutline>, closed: (closing: Promise<void>) => void) {
         this.#owner = owner;
         this.#columns = columns;
         this.#hidden = hidden;
         this.#outline = outline.rows;
-        const hiddenCount = hidden.reduce((sum, run) => sum + run.last - run.first + 1, 0);
+        const hiddenCount = rowsIn(hidden);
         this.#zeroHeight = hiddenCount > maxRows - hiddenCount;
+        this.#heights = heights;
+        const heightCount = rowsIn(heights);
+        this.#defaultHeight = heightCount > maxRows - heightCount ? commonest(heights) : undefined;
         this.#index = index;
         this.name = name;
         this.#part = part;
@@ -1030,7 +1082,8 @@ class SheetWriter implements XlsxSheetWriter {
         xml.end();
         xml.end();
         xml.start('sheetFormatPr');
-        xml.attribute('defaultRowHeight', '15');
+        xml.attribute('defaultRowHeight', this.#defaultHeight === undefined ? fittedHeight : roundTrip(this.#defaultHeight));
+        if (this.#defaultHeight !== undefined) xml.attribute('customHeight', '1');
         if (this.#zeroHeight) xml.attribute('zeroHeight', '1');
         // The deepest levels, which size the margins Excel draws the outline in.
         const deepestRow = outline.rows.reduce((most, run) => Math.max(most, run.level), 0);
@@ -1327,11 +1380,27 @@ class SheetWriter implements XlsxSheetWriter {
         return this.#outline.at(this.#outlineAt);
     }
 
-    /** Writes on the row element open what of `row` is the sheet's and no cell's: whether it is hidden, and how it is grouped. */
+    /** The first run of rows of a height set by hand that does not end before `row`, which is not before any row asked of it before. */
+    #heightFrom(row: number): XlsxRowHeightRun | undefined {
+        while (this.#heightAt < this.#heights.length && elementAt(this.#heights, this.#heightAt).last < row) this.#heightAt++;
+        return this.#heights.at(this.#heightAt);
+    }
+
+    /**
+     * Writes on the row element open what of `row` is the sheet's and no cell's: whether it is hidden, its height, one set by
+     * hand or, where the sheet gives every row one, that this row's is fitted, and how it is grouped.
+     */
     #rowState(row: number): void {
         const xml = this.#xml;
         const hidden = this.#runFrom(row);
         if (hidden !== undefined && hidden.first <= row) xml.attribute('hidden', '1');
+        const given = this.#heightFrom(row);
+        if (given !== undefined && given.first <= row) {
+            xml.attribute('ht', roundTrip(given.height));
+            xml.attribute('customHeight', '1');
+        } else if (this.#defaultHeight !== undefined) {
+            xml.attribute('ht', fittedHeight);
+        }
         const outline = this.#outlineFrom(row);
         if (outline === undefined || outline.first > row) return;
         if (outline.level > 0) xml.attribute('outlineLevel', String(outline.level));
@@ -1340,7 +1409,9 @@ class SheetWriter implements XlsxSheetWriter {
 
     /**
      * Ends the row open, and writes the rows after the last one begun and before `end` that hold no cell but must be
-     * listed: the hidden ones, marked so, or, where the sheet hides rows by default, the shown ones; and those grouped.
+     * listed, each being other than what the sheet says of every row: the hidden ones, or, where the sheet hides rows by
+     * default, the shown ones; those of a height set by hand, or, where the sheet gives every row one, those of another or
+     * of none; and those grouped.
      */
     #fillTo(end: number): void {
         const xml = this.#xml;
@@ -1350,12 +1421,15 @@ class SheetWriter implements XlsxSheetWriter {
         while (row < end) {
             // The rows from here to where a run begins or ends are all listed, or none of them is.
             const hidden = this.#runFrom(row);
+            const heightRun = this.#heightFrom(row);
             const outline = this.#outlineFrom(row);
             const inHidden = hidden !== undefined && hidden.first <= row;
+            const height = heightRun !== undefined && heightRun.first <= row ? heightRun.height : undefined;
             const inGrouped = outline !== undefined && outline.first <= row;
             const until = Math.min(end, hidden === undefined ? maxRows : inHidden ? hidden.last + 1 : hidden.first,
+                heightRun === undefined ? maxRows : height === undefined ? heightRun.first : heightRun.last + 1,
                 outline === undefined ? maxRows : inGrouped ? outline.last + 1 : outline.first);
-            if (inHidden !== this.#zeroHeight || inGrouped) for (; row < until; row++) this.#listRow(row);
+            if (inHidden !== this.#zeroHeight || height !== this.#defaultHeight || inGrouped) for (; row < until; row++) this.#listRow(row);
             row = until;
         }
     }

@@ -7,11 +7,11 @@
 
 import { drawnVersionAttribute, type RazorSlotKind } from '@ex-grid/blazor-shared';
 import {
-    formatCellsLineStroke, formatCellsOffer, isDisabledCategory, type BorderEdge, type BorderPreset, type ColourTarget, type FontStyle,
+    formatCellsLineStroke, formatCellsOffer, formatCellsWholeNumber, isDisabledCategory, type BorderEdge, type BorderPreset, type ColourTarget, type FontStyle,
     type FormatCellsDraft, type FormatCellsLabel, type FormatCellsTab, type NumberFormatCategory, type PaletteSwatch, type SheetFormatCellsSlotContext,
     type SheetWords,
 } from '@ex-grid/sheet';
-import type { BorderLineStyle, CellColour, HorizontalAlignment } from '@ex-grid/sheet-engine';
+import { maxIndent, type BorderLineStyle, type CellColour, type HorizontalAlignment, type VerticalAlignment } from '@ex-grid/sheet-engine';
 import { crossed, marked } from './slot-markup';
 
 /** The attributes Format Cells' Razor writes on its controls (ADR-0410 section 2), as `SheetScriptSlotAttributes` names
@@ -33,14 +33,14 @@ export const formatCellsAttributes = Object.freeze({
 
 /** What a control marked {@link formatCellsAttributes.set} sets, and how it is read. */
 const formatCellsSets = [
-    'category', 'places', 'separator', 'negative', 'code', 'type', 'alignment', 'fontStyle', 'underline', 'strikethrough', 'normalFont',
+    'category', 'places', 'separator', 'negative', 'code', 'type', 'alignment', 'verticalAlignment', 'indent', 'wrap', 'fontStyle', 'underline', 'strikethrough', 'normalFont',
     'lineStyle', 'preset', 'edge', 'colour', 'colourText', 'locked',
 ] as const;
 type FormatCellsSet = typeof formatCellsSets[number];
 
 /** The labels Format Cells' contents are drawn with, every one of them, as .NET is handed them. */
 const formatCellsLabels: readonly FormatCellsLabel[] = [
-    'tabs', 'category', 'generalHint', 'textHint', 'decimalPlaces', 'thousandsSeparator', 'negativeNumbers', 'type', 'codes', 'horizontal',
+    'tabs', 'category', 'generalHint', 'textHint', 'decimalPlaces', 'thousandsSeparator', 'negativeNumbers', 'type', 'codes', 'horizontal', 'vertical', 'indent', 'wrap',
     'fontStyle', 'underline', 'underlineNone', 'underlineSingle', 'strikethrough', 'normalFont', 'colour', 'lineStyle', 'presets', 'border',
     'preview', 'backgroundColour', 'automatic', 'noColour', 'moreColours', 'locked', 'lockedHint', 'ok', 'cancel',
 ];
@@ -147,6 +147,10 @@ function viewOf(context: SheetFormatCellsSlotContext, opening: Opening): object 
             types: draft.types.map(code => choice(code, code, draft.typeCode === code)),
         },
         alignments: formatCellsOffer.alignments.map(alignment => choice(alignment, words.alignmentName(alignment), draft.alignment === alignment)),
+        // The Alignment tab's Text Placement (ADR-0873).
+        verticalAlignments: formatCellsOffer.verticalAlignments.map(alignment => choice(alignment, words.verticalAlignmentName(alignment), draft.verticalAlignment === alignment)),
+        indent: draft.indent,
+        wrap: draft.wrap ?? null, // oxlint-disable-line ex-grid/no-stand-in-default -- null is the wire's word for wrapping that differs across the Selection (ADR-0873 section 5), which .NET reads as bool?
         font: {
             styles: formatCellsOffer.fontStyles.map(style => choice(style, words.fontStyleName(style), draft.fontStyle === style)),
             underline: draft.underline,
@@ -252,13 +256,14 @@ function isChosen(draft: FormatCellsDraft, control: Control): boolean {
         case 'strikethrough': return draft.strikethrough;
         case 'normalFont': return draft.isNormalFont;
         case 'locked': return draft.locked === true;
+        case 'wrap': return draft.wrap === true;
         case 'colour': {
             const { target, colour } = colourOf(control);
             const has = draft.colourOf(target);
             if (colour === undefined) return target === 'fill' ? has === undefined : has?.isAutomatic === true;
             return has !== undefined && !has.isAutomatic && has.equals(colour);
         }
-        case 'places': case 'code': case 'alignment': case 'underline': case 'preset': case 'edge': case 'colourText':
+        case 'places': case 'code': case 'alignment': case 'verticalAlignment': case 'indent': case 'underline': case 'preset': case 'edge': case 'colourText':
             throw new Error(`Format Cells' control marked ${formatCellsAttributes.set}="${control.set}" is drawn as a radio or a checkbox, which that choice is not.`);
         default: throw new Error(`Internal: '${String(control.set satisfies never)}' is no choice of Format Cells.`);
     }
@@ -268,12 +273,26 @@ function isChosen(draft: FormatCellsDraft, control: Control): boolean {
 function fieldText(draft: FormatCellsDraft, control: Control): string {
     switch (control.set) {
         case 'places': return String(draft.decimalPlaces);
+        case 'indent': return String(draft.indent);
         case 'code': return draft.typeCode;
         case 'colourText': return draft.colourText(colourOf(control).target);
-        case 'category': case 'separator': case 'negative': case 'type': case 'alignment': case 'fontStyle': case 'underline': case 'strikethrough':
-        case 'normalFont': case 'lineStyle': case 'preset': case 'edge': case 'colour': case 'locked':
+        case 'category': case 'separator': case 'negative': case 'type': case 'alignment': case 'verticalAlignment': case 'wrap': case 'fontStyle': case 'underline':
+        case 'strikethrough': case 'normalFont': case 'lineStyle': case 'preset': case 'edge': case 'colour': case 'locked':
             throw new Error(`Format Cells' control marked ${formatCellsAttributes.set}="${control.set}" is drawn as a text field, which that choice is not.`);
         default: throw new Error(`Internal: '${String(control.set satisfies never)}' is no field of Format Cells.`);
+    }
+}
+
+/** The value a select shows: the draft's. */
+function shownBySelect(draft: FormatCellsDraft, control: Control): string {
+    switch (control.set) {
+        case 'alignment': return draft.alignment;
+        case 'verticalAlignment': return draft.verticalAlignment;
+        case 'underline': return draft.underline ? 'single' : 'none';
+        case 'category': case 'places': case 'separator': case 'negative': case 'code': case 'type': case 'indent': case 'wrap': case 'fontStyle':
+        case 'strikethrough': case 'normalFont': case 'lineStyle': case 'preset': case 'edge': case 'colour': case 'colourText': case 'locked':
+            throw new Error(`Format Cells' control marked ${formatCellsAttributes.set}="${control.set}" is drawn as a select, which that choice is not.`);
+        default: throw new Error(`Internal: '${String(control.set satisfies never)}' is no choice of Format Cells.`);
     }
 }
 
@@ -292,13 +311,15 @@ function syncControls(contents: HTMLElement, draft: FormatCellsDraft, controls: 
     const active = contents.ownerDocument.activeElement;
     for (const control of controls) {
         const { element } = control;
-        if (element instanceof HTMLSelectElement) element.value = control.set === 'alignment' ? draft.alignment : draft.underline ? 'single' : 'none';
+        if (element instanceof HTMLSelectElement) element.value = shownBySelect(draft, control);
         else if (isField(element)) {
             if (element !== active && !kept.has(element)) element.value = fieldText(draft, control);
         } else if (element instanceof HTMLInputElement) {
             element.checked = isChosen(draft, control);
             // Locked that differs across the Selection is a mixed box, as Excel's is (ADR-0650 section 9).
             if (control.set === 'locked') element.indeterminate = draft.locked === undefined;
+            // Wrapping that does, too (ADR-0873 section 5).
+            if (control.set === 'wrap') element.indeterminate = draft.wrap === undefined;
         }
         else if (control.set === 'edge') {
             const line = draft.edgeLine(oneOf(formatCellsOffer.edges, valueOf(control), 'edge'));
@@ -315,9 +336,8 @@ function makeChoice(draft: FormatCellsDraft, control: Control): boolean {
     switch (control.set) {
         case 'category': draft.selectCategory(oneOf<NumberFormatCategory>(formatCellsOffer.categories.map(offer => offer.category), valueOf(control), 'category')); return true;
         case 'places': {
-            const value = Number(text);
-            // Only a whole number of places Excel takes is set; anything else leaves the field invalid, which OK refuses.
-            if (text.trim() === '' || !Number.isInteger(value) || value < 0 || value > 30) return false;
+            const value = formatCellsWholeNumber(text, 30);
+            if (value === undefined) return false;
             draft.setDecimalPlaces(value);
             return true;
         }
@@ -326,6 +346,14 @@ function makeChoice(draft: FormatCellsDraft, control: Control): boolean {
         case 'code': draft.setType(text); return true;
         case 'type': draft.setType(valueOf(control)); return true;
         case 'alignment': draft.setAlignment(oneOf<HorizontalAlignment>(formatCellsOffer.alignments, text, 'alignment')); return true;
+        case 'verticalAlignment': draft.setVerticalAlignment(oneOf<VerticalAlignment>(formatCellsOffer.verticalAlignments, text, 'vertical alignment')); return true;
+        case 'indent': {
+            const value = formatCellsWholeNumber(text, maxIndent);
+            if (value === undefined) return false;
+            draft.setIndent(value);
+            return true;
+        }
+        case 'wrap': draft.setWrap(checked); return true;
         case 'fontStyle': draft.setFontStyle(oneOf<FontStyle>(formatCellsOffer.fontStyles, valueOf(control), 'font style')); return true;
         case 'underline': draft.setUnderline(oneOf(['none', 'single'], text, 'underline') === 'single'); return true;
         case 'strikethrough': draft.setStrikethrough(checked); return true;

@@ -22,6 +22,9 @@ public static class RowHeightLabelIds
     /// <summary>The height field's label.</summary>
     public const string Field = "row-height-field";
 
+    /// <summary>The height field's label where the heights are typed in points, as an ExSheet's are (ADR-0873).</summary>
+    public const string FieldInPoints = "row-height-field-in-points";
+
     /// <summary>The button that applies the typed height.</summary>
     public const string Apply = "row-height-apply";
 
@@ -31,4 +34,8 @@ public static class RowHeightLabelIds
     /// <summary>The refusal of a height that is not a whole number between <see cref="MinPlaceholder"/> and
     /// <see cref="MaxPlaceholder"/>, shown under the field and announced.</summary>
     public const string OutOfRange = "row-height-out-of-range";
+
+    /// <summary>The refusal of a height in points that is not a number between <see cref="MinPlaceholder"/> and
+    /// <see cref="MaxPlaceholder"/>, shown and announced as <see cref="OutOfRange"/> is (ADR-0873).</summary>
+    public const string OutOfRangeInPoints = "row-height-out-of-range-in-points";
 }

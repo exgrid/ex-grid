@@ -9,17 +9,21 @@ public sealed class SheetChange
 {
     internal SheetChange(
         IReadOnlyList<CellAddress> valueChanges, IReadOnlyList<CellAddress> recalculated, IReadOnlyList<int> rows,
-        IReadOnlyList<int>? columns = null, bool reformatsUnnamedRows = false)
+        IReadOnlyList<int>? columns = null, bool reformatsUnnamedRows = false, bool resizesRows = false)
     {
         ValueChanges = valueChanges;
         Recalculated = recalculated;
         Rows = rows;
         Columns = columns ?? [];
         ReformatsUnnamedRows = reformatsUnnamedRows;
+        ResizesRows = resizesRows;
     }
 
     /// <summary>A change that changed nothing.</summary>
     internal static SheetChange None { get; } = new([], [], []);
+
+    /// <summary>A change of nothing but heights set by hand (ADR-0873).</summary>
+    internal static SheetChange RowsResized { get; } = new([], [], [], resizesRows: true);
 
     /// <summary>The cells whose Value changed (a cell becoming blank included), in row-major order.</summary>
     public IReadOnlyList<CellAddress> ValueChanges { get; }
@@ -58,9 +62,12 @@ public sealed class SheetChange
     /// </summary>
     public bool ReformatsUnnamedRows { get; }
 
+    /// <summary>Whether a height set by hand changed on any row (ADR-0873): set, taken away, or moved by an insertion or deletion.</summary>
+    public bool ResizesRows { get; }
+
     /// <summary>This change, also reporting that it may have reformatted rows it does not name.</summary>
     internal SheetChange ReformattingUnnamedRows() =>
-        ReformatsUnnamedRows ? this : new SheetChange(ValueChanges, Recalculated, Rows, Columns, reformatsUnnamedRows: true);
+        ReformatsUnnamedRows ? this : new SheetChange(ValueChanges, Recalculated, Rows, Columns, reformatsUnnamedRows: true, ResizesRows);
 
     /// <summary>Several changes made as one, such as the parts of one step.</summary>
     internal static SheetChange Merge(IEnumerable<SheetChange> changes)
@@ -71,8 +78,9 @@ public sealed class SheetChange
         var rows = list.SelectMany(c => c.Rows).Distinct().Order().ToList();
         var columns = list.SelectMany(c => c.Columns).Distinct().Order().ToList();
         var reformats = list.Any(c => c.ReformatsUnnamedRows);
-        return valueChanges.Count == 0 && recalculated.Count == 0 && rows.Count == 0 && columns.Count == 0 && !reformats
+        var resizes = list.Any(c => c.ResizesRows);
+        return valueChanges.Count == 0 && recalculated.Count == 0 && rows.Count == 0 && columns.Count == 0 && !reformats && !resizes
             ? None
-            : new SheetChange(valueChanges, recalculated, rows, columns, reformats);
+            : new SheetChange(valueChanges, recalculated, rows, columns, reformats, resizes);
     }
 }

@@ -385,3 +385,8 @@ configurations drew the same.
     as a selected range is ([ADR-0008](./0008-selection-is-painted-by-an-overlay.md)). DC-46 said
     "one element per Reference". It now says one per layer the Reference crosses, never per cell
     *(decided with the user)*.
+
+## References are coloured on every line of a Formula *(2026-12-24)*
+
+A Formula may hold line breaks, and [ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md) makes the Cell Editor over one a `textarea` (ADR-0879). Its References are coloured there as in an `input`: the layer beneath the field breaks its lines where
+the field does, having its width, its pitch and its font, and scrolls with it, down as well as sideways. A Formula of one line is edited in an `input`, as before.

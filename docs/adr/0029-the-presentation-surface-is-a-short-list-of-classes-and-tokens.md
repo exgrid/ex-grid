@@ -422,6 +422,8 @@ is added to the stable table, so what a Consumer may style does not grow:
   `-outcome`, `-whole-cell`, …);
 - the edge between two Row Headings that sets a height, `ex-row-resize-grip`, and its guide, `ex-row-resize-guide`
   ([ADR-0871](./0871-a-row-is-made-taller-by-its-headings-edge-and-the-consumer-keeps-the-height.md), entered here on 2026-12-24);
+- a cell whose text is placed at its top, middle or foot, `ex-placed`, and a Reference Text on the lines of its editor,
+  `ex-reference-text-lines` ([ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md), entered here on 2026-12-24);
 - the Sheet's appearance families, generated from document data: `ex-lined`, `ex-fill-<rgb>`,
   `ex-font-xb`, `ex-font-xi`, and the Border sides `ex-lt-…`, `ex-lr-…`, `ex-lb-…`, `ex-ll-…` (a side,
   a style and a colour); and beside them a Split Fill's `ex-fill-<rgb>-<rgb>`, its upper-left colour

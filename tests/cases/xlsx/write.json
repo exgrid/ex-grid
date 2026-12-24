@@ -8532,6 +8532,360 @@
           }
         ]
       }
+    },
+    {
+      "name": "ADR-0873 §6, ADR-0330 §4: heights set by hand are written in points on their rows, listed whether or not they hold a cell, and read back as runs; where more rows are given one than not, the commonest is every row's and a row given none is listed without customHeight",
+      "steps": [
+        {
+          "addSheet": "Tall",
+          "rowHeights": [
+            [
+              0,
+              0,
+              30
+            ],
+            [
+              2,
+              3,
+              22.5
+            ],
+            [
+              5,
+              5,
+              409.5
+            ]
+          ],
+          "hiddenRows": [
+            [
+              3,
+              4
+            ]
+          ]
+        },
+        {
+          "write": {
+            "at": "A1",
+            "type": "number",
+            "value": "1"
+          }
+        },
+        {
+          "write": {
+            "at": "A3",
+            "type": "number",
+            "value": "3"
+          }
+        },
+        {
+          "writeRow": [
+            5,
+            0
+          ]
+        },
+        {
+          "write": {
+            "at": "A7",
+            "type": "number",
+            "value": "7"
+          }
+        },
+        {
+          "addSheet": "Every",
+          "rowHeights": [
+            [
+              0,
+              1,
+              30
+            ],
+            [
+              3,
+              4,
+              40
+            ],
+            [
+              5,
+              1048575,
+              30
+            ]
+          ]
+        },
+        {
+          "write": {
+            "at": "A1",
+            "type": "number",
+            "value": "1"
+          }
+        },
+        {
+          "write": {
+            "at": "A6",
+            "type": "number",
+            "value": "6"
+          }
+        },
+        {
+          "complete": true
+        }
+      ],
+      "parts": true,
+      "read": [
+        "sheets"
+      ],
+      "expect": {
+        "create": null,
+        "outcomes": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\" ht=\"30\" customHeight=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"3\" ht=\"22.5\" customHeight=\"1\"><c r=\"A3\"><v>3</v></c></row><row r=\"4\" hidden=\"1\" ht=\"22.5\" customHeight=\"1\" /><row r=\"5\" hidden=\"1\" /><row r=\"6\" s=\"0\" customFormat=\"1\" ht=\"409.5\" customHeight=\"1\" /><row r=\"7\"><c r=\"A7\"><v>7</v></c></row></sheetData></worksheet>"
+          ],
+          [
+            "xl/worksheets/sheet2.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"30\" customHeight=\"1\" /><sheetData><row r=\"1\" ht=\"30\" customHeight=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"3\" ht=\"15\" /><row r=\"4\" ht=\"40\" customHeight=\"1\" /><row r=\"5\" ht=\"40\" customHeight=\"1\" /><row r=\"6\" ht=\"30\" customHeight=\"1\"><c r=\"A6\"><v>6</v></c></row></sheetData></worksheet>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"1\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><bookViews><workbookView /></bookViews><sheets><sheet name=\"Tall\" sheetId=\"1\" r:id=\"rId1\" /><sheet name=\"Every\" sheetId=\"2\" r:id=\"rId2\" /></sheets><calcPr calcId=\"191029\" /></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\" /><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\" /><Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\" /></Relationships>"
+          ],
+          [
+            "_rels/.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\" /></Relationships>"
+          ],
+          [
+            "[Content_Types].xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\" /><Default Extension=\"xml\" ContentType=\"application/xml\" /><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\" /><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/worksheets/sheet2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\" /></Types>"
+          ]
+        ],
+        "read": {
+          "sheets": [
+            {
+              "columns": [],
+              "rows": [
+                [
+                  5,
+                  0
+                ]
+              ],
+              "cells": [
+                {
+                  "at": "A1",
+                  "type": "number",
+                  "value": "1"
+                },
+                {
+                  "at": "A3",
+                  "type": "number",
+                  "value": "3"
+                },
+                {
+                  "at": "A7",
+                  "type": "number",
+                  "value": "7"
+                }
+              ],
+              "otherElements": [
+                {
+                  "name": "sheetViews",
+                  "children": [
+                    {
+                      "name": "sheetView",
+                      "attributes": {
+                        "tabSelected": "1",
+                        "workbookViewId": "0"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "sheetFormatPr",
+                  "attributes": {
+                    "defaultRowHeight": "15"
+                  }
+                }
+              ],
+              "customRowHeights": true,
+              "hiddenRows": true,
+              "frozenPanes": false,
+              "hiddenRowRuns": [
+                [
+                  3,
+                  4
+                ]
+              ],
+              "rowHeights": [
+                [
+                  0,
+                  0,
+                  30
+                ],
+                [
+                  2,
+                  3,
+                  22.5
+                ],
+                [
+                  5,
+                  5,
+                  409.5
+                ]
+              ]
+            },
+            {
+              "columns": [],
+              "rows": [],
+              "cells": [
+                {
+                  "at": "A1",
+                  "type": "number",
+                  "value": "1"
+                },
+                {
+                  "at": "A6",
+                  "type": "number",
+                  "value": "6"
+                }
+              ],
+              "otherElements": [
+                {
+                  "name": "sheetViews",
+                  "children": [
+                    {
+                      "name": "sheetView",
+                      "attributes": {
+                        "workbookViewId": "0"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "sheetFormatPr",
+                  "attributes": {
+                    "defaultRowHeight": "30",
+                    "customHeight": "1"
+                  }
+                }
+              ],
+              "customRowHeights": true,
+              "hiddenRows": false,
+              "frozenPanes": false,
+              "rowHeights": [
+                [
+                  0,
+                  1,
+                  30
+                ],
+                [
+                  3,
+                  4,
+                  40
+                ],
+                [
+                  5,
+                  1048575,
+                  30
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ADR-0873 §6: rows given a height outside the sheet, out of order, or of no height or of more than Excel's most are refused, and leave nothing begun",
+      "steps": [
+        {
+          "addSheet": "A",
+          "rowHeights": [
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "addSheet": "A",
+          "rowHeights": [
+            [
+              0,
+              1,
+              410
+            ]
+          ]
+        },
+        {
+          "addSheet": "A",
+          "rowHeights": [
+            [
+              3,
+              4,
+              20
+            ],
+            [
+              4,
+              5,
+              30
+            ]
+          ]
+        },
+        {
+          "addSheet": "A",
+          "rowHeights": [
+            [
+              0,
+              1048576,
+              20
+            ]
+          ]
+        },
+        {
+          "addSheet": "A"
+        },
+        {
+          "complete": true
+        }
+      ],
+      "expect": {
+        "create": null,
+        "outcomes": [
+          {
+            "kind": "argument",
+            "message": "The rows 0 to 0 are given the height 0; a row's is more than 0 and at most 409.5 points."
+          },
+          {
+            "kind": "argument",
+            "message": "The rows 0 to 1 are given the height 410; a row's is more than 0 and at most 409.5 points."
+          },
+          {
+            "kind": "argument",
+            "message": "The rows given a height 4 to 5 come before or overlap others, which end at 4."
+          },
+          {
+            "kind": "argument",
+            "message": "The rows given a height 0 to 1048576 lie outside the sheet's rows."
+          },
+          null,
+          null
+        ]
+      }
     }
   ]
 }

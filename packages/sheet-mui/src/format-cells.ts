@@ -11,11 +11,11 @@ import { createElement, useContext, useState, type ReactElement, type ReactNode 
 import { Button, Checkbox, FormControl, FormControlLabel, FormHelperText, FormLabel, Radio, Tab, Tabs, TextField, Typography } from '@mui/material';
 import { MuiSizeContext } from '@ex-grid/mui';
 import {
-    formatCellsLineStroke, formatCellsOffer, isDisabledCategory, type ColourTarget, type FormatCellsDraft, type FormatCellsTab, type PaletteSwatch,
+    formatCellsLineStroke, formatCellsOffer, formatCellsWholeNumber, isDisabledCategory, type ColourTarget, type FormatCellsDraft, type FormatCellsTab, type PaletteSwatch,
     type SheetFormatCellsSlotContext, type SheetWords,
 } from '@ex-grid/sheet';
 import { useFormatCells } from '@ex-grid/sheet-react';
-import type { BorderLineStyle, CellColour } from '@ex-grid/sheet-engine';
+import { maxIndent, type BorderLineStyle, type CellColour } from '@ex-grid/sheet-engine';
 
 /** The `size` MUI's controls take. */
 type Size = 'small' | 'medium';
@@ -57,11 +57,11 @@ function radio(key: string | number, label: ReactNode, size: Size, input: {
     });
 }
 
-/** A checkbox with its label. */
-function checkbox(label: string, size: Size, checked: boolean, onChange: (checked: boolean) => void): ReactElement {
+/** A checkbox with its label, mixed where what it shows is `undefined`: it differs across the Selection. */
+function checkbox(label: string, size: Size, checked: boolean | undefined, onChange: (checked: boolean) => void): ReactElement {
     return createElement(FormControlLabel, {
         label, className: 'mui-ex-sheet-label', slotProps: { typography: { variant: textVariant(size) } },
-        control: createElement(Checkbox, { size, checked, onChange: event => { onChange(event.target.checked); } }),
+        control: createElement(Checkbox, { size, checked: checked === true, indeterminate: checked === undefined, onChange: event => { onChange(event.target.checked); } }),
     });
 }
 
@@ -117,9 +117,8 @@ function NumberTab({ draft, words, size, set, id }: TabProps & { readonly id: st
             key: `places-${category}`, label: words.formatCellsLabel('decimalPlaces'), size, type: 'number', input: { min: 0, max: 30, required: true },
             className: 'mui-ex-sheet-format-cells-places', value: () => String(draft.decimalPlaces),
             typed: (text: string) => {
-                const value = Number(text);
-                // Only a whole number of places Excel takes is set; anything else leaves the field invalid, which OK refuses.
-                if (text.trim() !== '' && Number.isInteger(value) && value >= 0 && value <= 30) set(each => { each.setDecimalPlaces(value); });
+                const value = formatCellsWholeNumber(text, 30);
+                if (value !== undefined) set(each => { each.setDecimalPlaces(value); });
             },
         }));
     }
@@ -160,14 +159,32 @@ function NumberTab({ draft, words, size, set, id }: TabProps & { readonly id: st
         createElement('div', { className: 'mui-ex-sheet-format-cells-options' }, ...options));
 }
 
+/** A list to choose one of what Format Cells offers from. */
+function dropdown<T extends string>(label: string, size: Size, value: T, offered: readonly { readonly value: T; readonly label: string }[],
+    choose: (value: T) => void): ReactElement {
+    return nativeSelect(label, size, value, offered, text => {
+        const chosen = offered.find(each => each.value === text);
+        if (chosen === undefined) throw new RangeError(`'${text}' is not one of what Format Cells offers under ${label} (ADR-0071).`);
+        choose(chosen.value);
+    });
+}
+
+// The Alignment tab: the horizontal alignment, and the cell's Text Placement (ADR-0873).
 function AlignmentTab({ draft, words, size, set }: TabProps): ReactElement {
-    return nativeSelect(words.formatCellsLabel('horizontal'), size, draft.alignment,
-        formatCellsOffer.alignments.map(alignment => ({ value: alignment, label: words.alignmentName(alignment) })),
-        value => {
-            const alignment = formatCellsOffer.alignments.find(each => each === value);
-            if (alignment === undefined) throw new RangeError(`'${value}' is not an alignment Format Cells offers (ADR-0071).`);
-            set(each => { each.setAlignment(alignment); });
-        });
+    return createElement('div', { className: 'mui-ex-sheet-format-cells-options mui-ex-sheet-format-cells-placement' },
+        dropdown(words.formatCellsLabel('horizontal'), size, draft.alignment,
+            formatCellsOffer.alignments.map(value => ({ value, label: words.alignmentName(value) })), value => { set(each => { each.setAlignment(value); }); }),
+        dropdown(words.formatCellsLabel('vertical'), size, draft.verticalAlignment,
+            formatCellsOffer.verticalAlignments.map(value => ({ value, label: words.verticalAlignmentName(value) })), value => { set(each => { each.setVerticalAlignment(value); }); }),
+        createElement(DraftField, {
+            label: words.formatCellsLabel('indent'), size, type: 'number', input: { min: 0, max: maxIndent, required: true },
+            className: 'mui-ex-sheet-format-cells-indent', value: () => String(draft.indent),
+            typed: (text: string) => {
+                const value = formatCellsWholeNumber(text, maxIndent);
+                if (value !== undefined) set(each => { each.setIndent(value); });
+            },
+        }),
+        checkbox(words.formatCellsLabel('wrap'), size, draft.wrap, checked => { set(each => { each.setWrap(checked); }); }));
 }
 
 /** Case 23's palette as one group of radio buttons: Automatic or No Colour first, the theme's sixty and the ten

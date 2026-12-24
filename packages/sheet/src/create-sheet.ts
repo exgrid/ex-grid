@@ -9,7 +9,7 @@
 
 import {
     createGrid, formulaBarHeight, gridCellMetrics, GridPresentationDefaults, type CellTextMetrics, gridChromeSlotNames, refusedCells, summaryFigureOrder, replacedCells, type CellPosition, type PasteRefusalReason, type GridChrome, type GridDirection,
-    type GridClearIntent, type GridCopyAnswer, type GridCopyRequest, type GridColumn, type GridColumnWidthChange, type GridDensity, type GridEditIntent, type GridFindPattern, type GridHandle, type GridOptions,
+    type GridClearIntent, type GridCopyAnswer, type GridCopyRequest, type GridColumn, type GridColumnWidthChange, type GridDensity, type GridEditIntent, type GridFindPattern, type GridHandle, type GridOptions, type GridRowHeightChange,
     type GridReplaceRequest, type GridReplaceResult, type GridFindRequest, type GridFindResult, type GridFindPanelSlotContext, type GridFindAllList, type FindOutcome, type FindPanelRefusedCell, type GridDeclaredKeyPress, findOutcomeText,
     type GridFillIntent, type GridOverwriteNotice, type GridPasteIntent, type GridRefusal, type GridSelection, type GridViewRead, type EditDiscardReason, type SelectionRange,
     type ViewportSize, type GridCommand, type GridContextMenuContext, type GridEditorReference, type ReferenceKeyColour, type GridPointArrow, type GridPointState, type EditorCompletion,
@@ -20,14 +20,15 @@ import {
     BorderChange, BorderLine, CellAddress, checkCustomFunctions, CellFill, CellFormatChange, CellRange, ConditionalFormat, Culture, type DataValidation, Entry, NumberFormat, FormulaSyntaxError, IconSet, RepeatedKeyError, SheetEdit, SheetRefusedError, SheetSize, Value, whyNotADefinedName, Workbook,
     Sheet, SheetRefusal, WorkbookDocument, referenceText, type LinkedTable, type CellColour, type SheetDay, type CellFormat, type FillDirection, type HorizontalAlignment, type SheetChange, type SheetDocument, type SheetRefusalReason, type WorkbookChange, type WorkbookStep,
     type FormatCondition, type ValidationChoice, type SortLevel, type SortOptions, type AutoFilterCriterion, type SheetAutoFilter, type CustomFunction, type CustomFunctionFailure,
-    sameAnnotation, sameCommentAuthor, type AnnotatedCell, type CellAnnotation, type CellComment, type CellNote, type CommentAuthor, type CommentThread,
+    sameAnnotation, sameCommentAuthor, type AnnotatedCell, type CellAnnotation, type CellComment, type CellNote, type CommentAuthor, type CommentThread, type VerticalAlignment,
 } from '@ex-grid/sheet-engine';
 import { elementAt, unreachable } from './must';
 import { browserTimeZone, checkTimeZone, dayOf, momentIn, sameDay, untilTheDayIsReadAgainMs, untilTheMinuteTurnsMs } from './sheet-moment';
 import { exactNumberFor, isTooNarrowToShow, refusedIn, typedFor } from './sheet-clipboard';
 import { sheetCopyAnswer, type SheetOwnCopy } from './sheet-copy';
-import { appearanceLookup, charactersOfColumn, indexOf, SheetColumns, sheetCellPaint, unreadMessage, unreadState } from './sheet-columns';
+import { appearanceLookup, charactersOfColumn, indexOf, layoutLookup, SheetColumns, sheetCellPaint, unreadMessage, unreadState } from './sheet-columns';
 import { SheetHistory, type SheetOperationStepped } from './sheet-history';
+import { brokenTextsIn, pointsOf, sheetRowsOf } from './sheet-heights';
 import { SheetRow, shownTextOf } from './sheet-row';
 import { planSheetReplace, planWorkbookReplace, positionsOf, sheetCellMatches, sheetFindStep, sheetFindStepWorkbook, SheetWorkbookMatches } from './sheet-find';
 import { sheetFindPanelSlot, type SheetFindWithin } from './sheet-find-panel';
@@ -911,6 +912,8 @@ class SheetView {
     #annotationMarks: SheetMarks;
     // The cells a Board marks (ADR-0890), and none, which asks no cell.
     #marks: CellMarks | undefined;
+    // Where each cell's text stands (ADR-0873), by the metrics the columns are sized by.
+    #layout: ReturnType<typeof layoutLookup>;
     #grid: GridHandle<SheetRow> | undefined;
     // Whether the notice stands through the move that completes the gesture that told it (a commit's Enter).
     #noticeOutlivesMove = false;
@@ -1034,6 +1037,7 @@ class SheetView {
         this.#icons = new SheetIcons(this.#words);
         this.#annotationMarks = new SheetMarks(this.#words);
         this.#appearance = this.#appearanceFor(this.#reading);
+        this.#layout = layoutLookup(this.#columnMetrics);
         // Everything a refusal could come from is asked before the element is touched, so a refused Sheet leaves it as
         // it was.
         const gridOptions = this.#gridOptions();
@@ -1142,6 +1146,7 @@ class SheetView {
         const resized = reopening || size.equals(before) ? undefined : this.#workbook.resize(size);
         if (!metrics.equals(this.#columnMetrics)) {
             this.#columnMetrics = metrics;
+            this.#layout = layoutLookup(metrics);
             this.#columns = new SheetColumns(metrics, this.#judge);
             this.#columns.read(this.#source.sheet);
         }
@@ -2158,6 +2163,7 @@ class SheetView {
         const metrics = SheetView.#metricsOf(this.#options, this.#element.ownerDocument);
         if (metrics.equals(this.#columnMetrics)) return;
         this.#columnMetrics = metrics;
+        this.#layout = layoutLookup(metrics);
         this.#columns = new SheetColumns(metrics, this.#judge);
         this.#columns.read(this.#source.sheet);
         this.#grid?.update(this.#gridOptions());
@@ -2189,6 +2195,11 @@ class SheetView {
             ...(viewportHeight === undefined ? {} : { viewportHeight }),
             ...sheetCellPaint,
             cellAppearance: this.#appearance,
+            // Text Placement (ADR-0873): Alt+Enter makes an editor of one line one of lines, since a text committed with a
+            // break wraps its cell; and a row's height is said in points, as Excel says it.
+            cellLayout: this.#layout,
+            breaksLines: true,
+            rowHeightUnit: 'pt',
             headerClickSelects: true,
             // The Sheet's Frozen Panes, or the Consumer's counts (ADR-0730 section 3).
             ...this.#pinnedCounts(),
@@ -2229,8 +2240,9 @@ class SheetView {
             onClear: this.#onClear,
             onUndo: this.#onUndo,
             onRedo: this.#onRedo,
-            // A Protected Sheet's widths stay as they are (ADR-0650 section 4): without the handler no column has a grip.
-            ...(this.#source.sheet.isProtected ? {} : { onColumnWidthChanged: this.#onColumnWidthChanged }),
+            // A Protected Sheet's widths and heights stay as they are (ADR-0650 section 4): without the handlers no column
+            // and no row has a grip.
+            ...(this.#source.sheet.isProtected ? {} : { onColumnWidthChanged: this.#onColumnWidthChanged, onRowHeightChanged: this.#onRowHeightChanged }),
             onSelectionChanged: this.#onSelectionChanged,
             onEditingChanged: this.#onEditingChanged,
             // The References in the Formula being edited are coloured and outlined (ADR-0057): on the Sheet the
@@ -2331,7 +2343,8 @@ class SheetView {
         }
         const address = new CellAddress(intent.row.index, column);
         try {
-            this.#perform(SheetEdit.enter(address, intent.value), undefined, [new CellRange(address)]);
+            const cell = [new CellRange(address)];
+            this.#perform(SheetEdit.enter(address, intent.value), undefined, cell, undefined, cell);
         } catch (error) { // oxlint-disable-line ex-grid/no-catch -- the engine's refusal and an unreadable Formula are answers told to the user; anything else is rethrown
             // Refused, so the grid holds the edit with the reason, or a Replace names the cell, rather than taking a
             // write that did not happen as made. The column's verdict rejects an unreadable Formula before the intent
@@ -2404,8 +2417,8 @@ class SheetView {
         if (intent.enteredAt !== undefined) {
             const at = intent.enteredAt;
             // Into the shown cells only, as Excel's Ctrl+Enter writes a filtered range (ADR-0733 section 5).
-            this.#performRefusing(intent, () => SheetEdit.enterInto(intent.plan.targets.map(this.#rangeOf).flatMap(range => this.#writtenRunsOf(range)),
-                this.#source.places.address(at), intent.valueFor(at)));
+            const targets = intent.plan.targets.map(this.#rangeOf).flatMap(range => this.#writtenRunsOf(range));
+            this.#performRefusing(intent, () => SheetEdit.enterInto(targets, this.#source.places.address(at), intent.valueFor(at)), undefined, targets);
             return;
         }
         const targets = this.#pasteTargets(intent);
@@ -2639,6 +2652,21 @@ class SheetView {
         this.#structureCommand(SheetEdit.defineName(name, `=${absoluteText(this.#rangeOf(only))}`));
         return 'answered';
     }
+
+    // The rows the user made taller or shorter, by their edge or by the Row height… form, or fitted to their text again
+    // (ADR-0871, ADR-0873): one step of the undo stack over the rows the grid shows among them.
+    readonly #onRowHeightChanged = (change: GridRowHeightChange): void => {
+        const snapshot = this.#source.snapshot();
+        // Positions read under another order name other rows (ADR-0011).
+        if (change.rowSequenceVersion !== snapshot.rowSequenceVersion) return;
+        // A gesture taken before the Sheet was protected and heard after it: the height stays (ADR-0650 section 4).
+        if (this.#refusedByProtection()) return;
+        if (change.heightPx !== undefined && this.#source.pastWhatScrollsWith(change.rows, change.heightPx)) {
+            this.#tell(this.#words.rowsTooTall);
+            return;
+        }
+        this.#perform(SheetEdit.setRowHeights(sheetRowsOf(this.#source.places, change.rows), change.heightPx === undefined ? undefined : pointsOf(change.heightPx)));
+    };
 
     // What was typed into the Name Box, read as a place: a range of the Sheet shown, or of the Sheet named before it,
     // which is shown with the place selected (ADR-0051; ADR-0331 §5).
@@ -3109,9 +3137,16 @@ class SheetView {
                     this.#formatByUser(() => new CellFormatChange({ borders: borderPresets[preset] }), widensAsAHomeTabButtonDoes);
                 })),
             }),
+            alignTop: item('alignTop', 'alignTop', alignVertically('top'), { pressed: format?.placement.verticalAlignment === 'top' }),
+            alignMiddle: item('alignMiddle', 'alignMiddle', alignVertically('center'), { pressed: format?.placement.verticalAlignment === 'center' }),
+            alignBottom: item('alignBottom', 'alignBottom', alignVertically('bottom'), { pressed: format?.placement.verticalAlignment === 'bottom' }),
             alignLeft: item('alignLeft', 'alignLeft', align('left'), { pressed: format?.alignment === 'left' }),
             alignCenter: item('alignCenter', 'alignCenter', align('center'), { pressed: format?.alignment === 'center' }),
             alignRight: item('alignRight', 'alignRight', align('right'), { pressed: format?.alignment === 'right' }),
+            // Each cell steps from its own indent (ADR-0873), and a step up sets Left where neither Left nor Right is.
+            decreaseIndent: item('decreaseIndent', 'decreaseIndent', () => new CellFormatChange({ indentBy: -1 })),
+            increaseIndent: item('increaseIndent', 'increaseIndent', () => new CellFormatChange({ indentBy: 1 })),
+            wrapText: item('wrapText', 'wrapText', focused => new CellFormatChange({ wrap: !focused.placement.wrap }), { pressed: format?.placement.wrap === true }),
             numberFormat: item('numberFormat', undefined, undefined, {
                 text: words.categoryName(shown),
                 list: () => this.#numberFormatChoices(shown),
@@ -5049,9 +5084,10 @@ class SheetView {
 
     /** `edit` on `sheet`, the Sheet shown unless named, as one operation on the undo stack; its undo selects `selects`
      * where given. The columns a number entered over `widenOver` no longer fits are widened in the same operation, so
-     * one undo puts back both (ADR-0048; ADR-0071, case 17). */
-    #perform(edit: SheetEdit, selects?: readonly CellRange[], widenOver?: readonly CellRange[], sheet: Sheet = this.#source.sheet): void {
-        this.#performStep(() => this.#workbook.do(sheet.name, edit), selects, widenOver, sheet);
+     * one undo puts back both (ADR-0048; ADR-0071, case 17); and so are the cells of `typedInto` that a text with a line
+     * break was typed into wrapped, as Excel wraps them (ADR-0873 section 3). */
+    #perform(edit: SheetEdit, selects?: readonly CellRange[], widenOver?: readonly CellRange[], sheet: Sheet = this.#source.sheet, typedInto?: readonly CellRange[]): void {
+        this.#performStep(() => this.#workbook.do(sheet.name, edit), selects, widenOver, sheet, typedInto);
     }
 
     // `edits` on `sheet` in their order, as one operation, as #perform's one is; none of them an operation on Sheets.
@@ -5059,7 +5095,7 @@ class SheetView {
         this.#performStep(() => this.#workbook.doAll(edits.map(edit => [sheet.name, edit])), undefined, widenOver, sheet);
     }
 
-    #performStep(done: () => WorkbookStep, selects: readonly CellRange[] | undefined, widenOver: readonly CellRange[] | undefined, sheet: Sheet): void {
+    #performStep(done: () => WorkbookStep, selects: readonly CellRange[] | undefined, widenOver: readonly CellRange[] | undefined, sheet: Sheet, typedInto?: readonly CellRange[]): void {
         this.#resizing = undefined;
         const steps: WorkbookStep[] = [done()];
         // An entry does not widen its column on a Protected Sheet: a width is refused there (ADR-0650 section 4).
@@ -5068,6 +5104,9 @@ class SheetView {
                 steps.push(this.#workbook.do(sheet.name, SheetEdit.setAutomaticColumnWidth(CellRange.wholeColumns(column, column), characters)));
             }
         }
+        // Nor does it wrap its cell there: a format is refused too.
+        const broken = typedInto === undefined || sheet.isProtected ? [] : brokenTextsIn(sheet, typedInto);
+        if (broken.length > 0) steps.push(this.#workbook.do(sheet.name, SheetEdit.setCellFormat(broken, new CellFormatChange({ wrap: true }))));
         this.#history.record(steps, sheet, selects);
         this.#changed(steps.map(step => step.change));
     }
@@ -5086,9 +5125,9 @@ class SheetView {
 
     /** The edit `make` builds, done; one the engine refuses, or a Formula it cannot read, is told to the grid
      * and to the user, and nothing is written. */
-    #performRefusing(intent: GridPasteIntent, make: () => SheetEdit, selects?: readonly CellRange[]): void {
+    #performRefusing(intent: GridPasteIntent, make: () => SheetEdit, selects?: readonly CellRange[], typedInto?: readonly CellRange[]): void {
         try {
-            this.#perform(make(), selects);
+            this.#perform(make(), selects, undefined, undefined, typedInto);
         } catch (error) { // oxlint-disable-line ex-grid/no-catch -- the engine's refusal and an unreadable Formula are answers told to the user; anything else is rethrown
             if (error instanceof FormulaSyntaxError) {
                 intent.refuse();
@@ -5547,7 +5586,8 @@ const hasDropDown = (validation: DataValidation | undefined): boolean =>
 // Format menu, O, then E: ExSheet has no such menu, so its letters are both, O narrowing to it and E running it.
 const toolbarKeyTips: Readonly<Record<SheetToolbarCommand, string>> = {
     bold: '1', italic: '2', underline: '3', strikethrough: '4', fontColour: 'FC', fill: 'H', borders: 'B',
-    alignLeft: 'AL', alignCenter: 'AC', alignRight: 'AR', numberFormat: 'N', percent: 'P', comma: 'K', formatCells: 'OE',
+    alignTop: 'AT', alignMiddle: 'AM', alignBottom: 'AB', alignLeft: 'AL', alignCenter: 'AC', alignRight: 'AR',
+    decreaseIndent: '5', increaseIndent: '6', wrapText: 'W', numberFormat: 'N', percent: 'P', comma: 'K', formatCells: 'OE',
     // Excel's View tab's, reached by Alt, W, F (ADR-0730 section 4): a row of the Consumer's keyed W holds it.
     freezePanes: 'F',
     // Excel's Home tab's Sort & Filter, Alt, H, S (ADR-0732 section 5).
@@ -5579,6 +5619,11 @@ const borderPresets: Readonly<Record<SheetToolbarBorder, BorderChange>> = {
 // An alignment item's change: the alignment, or General where the Focus cell has it, as Excel's buttons do (ADR-0100).
 const align = (alignment: HorizontalAlignment) => (focused: CellFormat): CellFormatChange =>
     new CellFormatChange({ alignment: focused.alignment === alignment ? 'general' : alignment });
+
+// A vertical alignment item's change (ADR-0873): the alignment, or Bottom, the default, where the Focus cell has it, as
+// the horizontal ones go back to General.
+const alignVertically = (verticalAlignment: VerticalAlignment) => (focused: CellFormat): CellFormatChange =>
+    new CellFormatChange({ verticalAlignment: focused.placement.verticalAlignment === verticalAlignment ? 'bottom' : verticalAlignment });
 
 // The default row: Excel's Home tab's commands in its order (ADR-0100).
 const defaultToolbarRow: readonly (SheetToolbarCommand | 'separator')[] = [

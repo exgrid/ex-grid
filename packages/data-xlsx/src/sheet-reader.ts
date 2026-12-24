@@ -8,7 +8,7 @@ import { parseDigits } from './invariant';
 import { elementAt, unreachable } from './must';
 import {
     elementMaxChildren, elementMaxDepth, elementMaxText,
-    type XlsxCell, type XlsxCellType, type XlsxColumn, type XlsxElement, type XlsxFormula, type XlsxFormulaKind, type XlsxRow,
+    type XlsxCell, type XlsxCellType, type XlsxColumn, type XlsxElement, type XlsxFormula, type XlsxFormulaKind, type XlsxRow, type XlsxRowHeightRun,
     type XlsxAutoFilterRead, type XlsxOutlineRun, type XlsxRowRun, type XlsxSheetInfo,
 } from './model';
 import { autoFilterRead } from './auto-filter-read';
@@ -82,6 +82,11 @@ export interface XlsxSheetReader {
      * that touch differing in one or the other. On which side of a group its summary stands is `sheetPr`'s `outlinePr`,
      * among `otherElements`. */
     readonly rowOutlineRuns: readonly XlsxOutlineRun[];
+    /** The runs of rows whose height is set by hand (`customHeight`), read so far, in order, each with its height in points:
+     * the rows that set one, and, where the sheet gives every row a height by default (`sheetFormatPr`'s `customHeight`),
+     * every row that says none of its own. A height the file only notes, fitted to the row's text by the application that
+     * wrote it (`ht` without `customHeight`), is not one. Complete once `read` has returned false. */
+    readonly rowHeights: readonly XlsxRowHeightRun[];
     /** Whether the sheet's view freezes panes; known once the first `read` has returned. */
     readonly frozenPanes: boolean;
     /** The worksheet's AutoFilter, read whole, or null where it has none; complete once `read` has returned false. Its
@@ -111,6 +116,9 @@ export class SheetReader implements XlsxSheetReader {
     readonly #other: XlsxElement[] = [];
     readonly #hiddenRuns: XlsxRowRun[] = [];
     readonly #outlineRuns: XlsxOutlineRun[] = [];
+    readonly #heightRuns: XlsxRowHeightRun[] = [];
+    /** The height every row takes that says none of its own; undefined where such a row is fitted to its text. */
+    #defaultHeight: number | undefined;
     #zeroHeight = false;
     #state: State = 'start';
     #row = -1;
@@ -185,6 +193,14 @@ export class SheetReader implements XlsxSheetReader {
      * among `otherElements`. */
     get rowOutlineRuns(): readonly XlsxOutlineRun[] {
         return this.#outlineRuns;
+    }
+
+    /** The runs of rows whose height is set by hand (`customHeight`), read so far, in order, each with its height in points:
+     * the rows that set one, and, where the sheet gives every row a height by default (`sheetFormatPr`'s `customHeight`),
+     * every row that says none of its own. A height the file only notes, fitted to the row's text by the application that
+     * wrote it (`ht` without `customHeight`), is not one. Complete once `read` has returned false. */
+    get rowHeights(): readonly XlsxRowHeightRun[] {
+        return this.#heightRuns;
     }
 
     /** The worksheet's AutoFilter, read whole, or null where it has none; complete once `read` has returned false. Its
@@ -268,6 +284,9 @@ export class SheetReader implements XlsxSheetReader {
         const lastHidden = this.#hiddenRuns.at(-1);
         const outline = this.#outlineRuns.length;
         const lastOutline = this.#outlineRuns.at(-1);
+        const heights = this.#heightRuns.length;
+        const lastHeight = this.#heightRuns.at(-1);
+        const defaultHeight = this.#defaultHeight;
         const flags = [this.#customRowHeights, this.#hiddenRows, this.#frozenPanes, this.#zeroHeight] as const;
         const autoFilter = this.#autoFilter;
         const conditional = this.#conditional.mark;
@@ -285,6 +304,9 @@ export class SheetReader implements XlsxSheetReader {
             if (lastHidden !== undefined) this.#hiddenRuns[hidden - 1] = lastHidden;
             this.#outlineRuns.length = outline;
             if (lastOutline !== undefined) this.#outlineRuns[outline - 1] = lastOutline;
+            this.#heightRuns.length = heights;
+            if (lastHeight !== undefined) this.#heightRuns[heights - 1] = lastHeight;
+            this.#defaultHeight = defaultHeight;
             [this.#customRowHeights, this.#hiddenRows, this.#frozenPanes, this.#zeroHeight] = flags;
             this.#autoFilter = autoFilter;
             this.#conditional.rewind(conditional);
@@ -356,6 +378,11 @@ export class SheetReader implements XlsxSheetReader {
                     this.#other.push(format);
                     // Rows hidden by default: every row the sheet does not list is hidden (ECMA-376 Part 1, §18.3.1.81).
                     this.#zeroHeight = bool(format.attributes.get('zeroHeight'));
+                    // A height set on every row of the sheet: a row that says none of its own takes it.
+                    if (bool(format.attributes.get('customHeight'))) {
+                        const height = format.attributes.get('defaultRowHeight');
+                        this.#defaultHeight = height === undefined ? undefined : double(height, this.#part);
+                    }
                     break;
                 }
                 default:
@@ -397,9 +424,28 @@ export class SheetReader implements XlsxSheetReader {
         }
     }
 
-    /** Ends the rows: a sheet that hides its rows by default hides those after the last it lists. */
+    /** Gives the rows from `first` to `last` a height set by hand, joining the run before where they touch it at the same height. */
+    #heighten(first: number, last: number, height: number): void {
+        const before = this.#heightRuns.at(-1);
+        if (before !== undefined && before.last + 1 === first && before.height === height) {
+            this.#heightRuns[this.#heightRuns.length - 1] = Object.freeze({ first: before.first, last, height });
+        } else {
+            this.#heightRuns.push(Object.freeze({ first, last, height }));
+        }
+    }
+
+    /** Takes the rows after the last one listed and before `end`, which the sheet does not list: hidden, and of a height set by
+     * hand, where it says so of every row. */
+    #skipRows(end: number): void {
+        const first = this.#row + 1;
+        if (first >= end) return;
+        if (this.#zeroHeight) this.#hide(first, end - 1);
+        if (this.#defaultHeight !== undefined) this.#heighten(first, end - 1, this.#defaultHeight);
+    }
+
+    /** Ends the rows: what the sheet says of every row it says of those after the last it lists. */
     #endRows(): void {
-        if (this.#zeroHeight && this.#row < maxRows - 1) this.#hide(this.#row + 1, maxRows - 1);
+        this.#skipRows(maxRows);
     }
 
     #readColumns(): void {
@@ -547,13 +593,18 @@ export class SheetReader implements XlsxSheetReader {
         let hidden = false;
         let outlineLevel: string | undefined;
         let collapsed = false;
+        let customHeight = false;
+        let height: string | undefined;
         for (const attribute of xml.attributes()) {
             switch (attribute.localName) {
                 case 'r':
                     r = int(attribute.value, where) - 1;
                     break;
                 case 'customHeight':
-                    if (bool(attribute.value)) this.#customRowHeights = true;
+                    customHeight = bool(attribute.value);
+                    break;
+                case 'ht':
+                    height = attribute.value;
                     break;
                 case 'hidden':
                     hidden = bool(attribute.value);
@@ -579,9 +630,13 @@ export class SheetReader implements XlsxSheetReader {
             throw new XlsxError('malformed', `Row ${String(r + 1)} comes after row ${String(this.#row + 1)}: a worksheet's rows are in order, each once.`, where);
         }
         // Where rows are hidden by default, those the sheet skips are; a row it lists is hidden where it says so.
-        if (this.#zeroHeight && r > this.#row + 1) this.#hide(this.#row + 1, r - 1);
+        this.#skipRows(r);
         if (hidden) this.#hide(r, r);
         this.#group(r, this.#levelOf(outlineLevel, `Row ${String(r + 1)} is`), collapsed);
+        if (customHeight) this.#customRowHeights = true;
+        // A height without customHeight is one the application that wrote the file fitted to the row's text, for its own font.
+        const set = height === undefined ? this.#defaultHeight : customHeight ? double(height, this.#part) : undefined;
+        if (set !== undefined) this.#heighten(r, r, set);
         this.#row = r;
         this.#column = -1;
         if (!customFormat) return;

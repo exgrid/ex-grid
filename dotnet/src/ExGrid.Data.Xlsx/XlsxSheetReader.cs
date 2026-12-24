@@ -27,6 +27,9 @@ public sealed class XlsxSheetReader : IDisposable
     private readonly List<XlsxOutlineRun> outlineRuns = [];
     private readonly ConditionalFormatRead conditional;
     private readonly DataValidationRead validations = new();
+    private readonly List<XlsxRowHeightRun> heightRuns = [];
+    /// <summary>The height every row takes that says none of its own; null where such a row is fitted to its text.</summary>
+    private double? defaultHeight;
     private bool zeroHeight;
     private State state;
     private int row = -1;
@@ -91,6 +94,15 @@ public sealed class XlsxSheetReader : IDisposable
     /// <c>outlinePr</c>, among <see cref="OtherElements"/>.
     /// </summary>
     public IReadOnlyList<XlsxOutlineRun> RowOutlineRuns => outlineRuns;
+
+    /// <summary>
+    /// The runs of rows whose height is set by hand (<c>customHeight</c>), read so far, in order, each with its height in
+    /// points: the rows that set one, and, where the sheet gives every row a height by default (<c>sheetFormatPr</c>'s
+    /// <c>customHeight</c>), every row that says none of its own. A height the file only notes, fitted to the row's text by
+    /// the application that wrote it (<c>ht</c> without <c>customHeight</c>), is not one. Complete once
+    /// <see cref="ReadAsync"/> has returned false.
+    /// </summary>
+    public IReadOnlyList<XlsxRowHeightRun> RowHeights => heightRuns;
 
     /// <summary>Whether the sheet's view freezes panes; known once the first <see cref="ReadAsync"/> has returned.</summary>
     public bool FrozenPanes { get; private set; }
@@ -199,6 +211,9 @@ public sealed class XlsxSheetReader : IDisposable
                     other.Add(format);
                     // Rows hidden by default: every row the sheet does not list is hidden (ECMA-376 Part 1, §18.3.1.81).
                     zeroHeight = XlsxReader.Bool(format.Attribute("zeroHeight"));
+                    // A height set on every row of the sheet: a row that says none of its own takes it.
+                    if (XlsxReader.Bool(format.Attribute("customHeight")) && format.Attribute("defaultRowHeight") is { } everyHeight)
+                        defaultHeight = XlsxReader.Double(everyHeight, part);
                     break;
                 default:
                     other.Add(ReadElement(0));
@@ -244,12 +259,28 @@ public sealed class XlsxSheetReader : IDisposable
             outlineRuns.Add(new XlsxOutlineRun(row, row, level, collapsed));
     }
 
-    /// <summary>Ends the rows: a sheet that hides its rows by default hides those after the last it lists.</summary>
-    private void EndRows()
+    /// <summary>Gives the rows from <paramref name="first"/> to <paramref name="last"/> a height set by hand, joining the run before where they touch it at the same height.</summary>
+    private void Heighten(int first, int last, double height)
     {
-        if (zeroHeight && row < XlsxCellReference.MaxRows - 1)
-            Hide(row + 1, XlsxCellReference.MaxRows - 1);
+        if (heightRuns.Count > 0 && heightRuns[^1].Last + 1 == first && heightRuns[^1].Height == height)
+            heightRuns[^1] = heightRuns[^1] with { Last = last };
+        else
+            heightRuns.Add(new XlsxRowHeightRun(first, last, height));
     }
+
+    /// <summary>Takes the rows after the last one listed and before <paramref name="end"/>, which the sheet does not list: hidden, and of a height set by hand, where it says so of every row.</summary>
+    private void SkipRows(int end)
+    {
+        if (row + 1 >= end)
+            return;
+        if (zeroHeight)
+            Hide(row + 1, end - 1);
+        if (defaultHeight is { } height)
+            Heighten(row + 1, end - 1, height);
+    }
+
+    /// <summary>Ends the rows: what the sheet says of every row it says of those after the last it lists.</summary>
+    private void EndRows() => SkipRows(XlsxCellReference.MaxRows);
 
     private void ReadColumns()
     {
@@ -388,6 +419,8 @@ public sealed class XlsxSheetReader : IDisposable
         var hidden = false;
         string? outlineLevel = null;
         var collapsed = false;
+        var customHeight = false;
+        string? height = null;
         if (xml.MoveToFirstAttribute())
         {
             do
@@ -397,8 +430,11 @@ public sealed class XlsxSheetReader : IDisposable
                     case "r":
                         r = XlsxReader.Int(xml.Value, part, Sheet.Name) - 1;
                         break;
-                    case "customHeight" when XlsxReader.Bool(xml.Value):
-                        CustomRowHeights = true;
+                    case "customHeight":
+                        customHeight = XlsxReader.Bool(xml.Value);
+                        break;
+                    case "ht":
+                        height = xml.Value;
                         break;
                     case "hidden":
                         hidden = XlsxReader.Bool(xml.Value);
@@ -428,11 +464,16 @@ public sealed class XlsxSheetReader : IDisposable
                 $"Row {r + 1} comes after row {row + 1}: a worksheet's rows are in order, each once."), part, Sheet.Name);
         }
         // Where rows are hidden by default, those the sheet skips are; a row it lists is hidden where it says so.
-        if (zeroHeight && r > row + 1)
-            Hide(row + 1, r - 1);
+        SkipRows(r);
         if (hidden)
             Hide(r, r);
         Group(r, LevelOf(outlineLevel, string.Create(CultureInfo.InvariantCulture, $"Row {r + 1} is")), collapsed);
+        if (customHeight)
+            CustomRowHeights = true;
+        // A height without customHeight is one the application that wrote the file fitted to the row's text, for its own font.
+        var set = height is null ? defaultHeight : customHeight ? XlsxReader.Double(height, part) : (double?)null;
+        if (set is { } given)
+            Heighten(r, r, given);
         row = r;
         column = -1;
         if (!customFormat)

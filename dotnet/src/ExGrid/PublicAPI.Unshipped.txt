@@ -553,9 +553,11 @@ const ExGrid.Chrome.GridCommandIds.RowHeight = "row-height" -> string!
 const ExGrid.Chrome.RowHeightLabelIds.Apply = "row-height-apply" -> string!
 const ExGrid.Chrome.RowHeightLabelIds.Cancel = "row-height-cancel" -> string!
 const ExGrid.Chrome.RowHeightLabelIds.Field = "row-height-field" -> string!
+const ExGrid.Chrome.RowHeightLabelIds.FieldInPoints = "row-height-field-in-points" -> string!
 const ExGrid.Chrome.RowHeightLabelIds.MaxPlaceholder = "{max}" -> string!
 const ExGrid.Chrome.RowHeightLabelIds.MinPlaceholder = "{min}" -> string!
 const ExGrid.Chrome.RowHeightLabelIds.OutOfRange = "row-height-out-of-range" -> string!
+const ExGrid.Chrome.RowHeightLabelIds.OutOfRangeInPoints = "row-height-out-of-range-in-points" -> string!
 const ExGrid.Chrome.RowHeightLabelIds.RowPlaceholder = "{row}" -> string!
 const ExGrid.Chrome.RowHeightLabelIds.Title = "row-height-title" -> string!
 ExGrid.Chrome.GridCellEditorView.Lines.get -> bool

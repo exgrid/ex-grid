@@ -1,7 +1,7 @@
 // The parts a Sheet Document records (C#'s SheetDocumentCell, SheetDocumentAxisFormat, SheetDocumentColumnWidth and
 // SheetDocumentTable in SheetDocument.cs; ADR-0046, ADR-0047, ADR-0048, ADR-0049, ADR-0071).
 import type { CellAddress } from './cell-address';
-import type { CellBorders, CellFill, CellFont, HorizontalAlignment } from './cell-format';
+import type { CellBorders, CellFill, CellFont, HorizontalAlignment, TextPlacement } from './cell-format';
 import { AxisFormat } from './cell-format-change';
 import type { Entry } from './entry';
 import type { NumberFormat } from './number-format';
@@ -33,6 +33,9 @@ export class SheetDocumentCell {
     /** Locked as the cell records it itself; `undefined` when it takes its row's or column's (version 10; ADR-0650). */
     readonly locked: boolean | undefined;
 
+    /** The Text Placement the cell records itself; `undefined` when it takes its row's or column's (version 20; ADR-0873). */
+    readonly placement: TextPlacement | undefined;
+
     constructor(
         address: CellAddress,
         entry: Entry | undefined,
@@ -42,6 +45,7 @@ export class SheetDocumentCell {
         fill?: CellFill,
         borders?: CellBorders,
         locked?: boolean,
+        placement?: TextPlacement,
     ) {
         this.address = address;
         this.entry = entry;
@@ -51,6 +55,7 @@ export class SheetDocumentCell {
         this.fill = fill;
         this.borders = borders;
         this.locked = locked;
+        this.placement = placement;
     }
 }
 
@@ -83,6 +88,9 @@ export class SheetDocumentAxisFormat {
     /** Locked as the run records it; `undefined` for none (version 10; ADR-0650). */
     readonly locked: boolean | undefined;
 
+    /** The Text Placement the run records; `undefined` for none (version 20; ADR-0873). */
+    readonly placement: TextPlacement | undefined;
+
     constructor(
         first: number,
         last: number,
@@ -92,6 +100,7 @@ export class SheetDocumentAxisFormat {
         fill: CellFill | undefined,
         borders: CellBorders | undefined,
         locked?: boolean,
+        placement?: TextPlacement,
     ) {
         this.first = first;
         this.last = last;
@@ -101,11 +110,12 @@ export class SheetDocumentAxisFormat {
         this.fill = fill;
         this.borders = borders;
         this.locked = locked;
+        this.placement = placement;
     }
 
     /** The level each row (column) of the run records. @internal */
     get level(): AxisFormat {
-        return new AxisFormat(this.numberFormat, this.alignment, this.font, this.fill, this.borders, this.locked);
+        return new AxisFormat(this.numberFormat, this.alignment, this.font, this.fill, this.borders, this.locked, this.placement);
     }
 }
 

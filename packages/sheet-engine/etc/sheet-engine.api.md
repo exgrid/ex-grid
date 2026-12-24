@@ -226,7 +226,7 @@ export class CellFont {
 
 // @public
 export class CellFormat {
-    constructor(numberFormat: NumberFormat, alignment: HorizontalAlignment, font: CellFont, fill: CellFill, borders: CellBorders, locked?: boolean);
+    constructor(numberFormat: NumberFormat, alignment: HorizontalAlignment, font: CellFont, fill: CellFill, borders: CellBorders, locked?: boolean, placement?: TextPlacement);
     readonly alignment: HorizontalAlignment;
     readonly borders: CellBorders;
     equals(other: CellFormat): boolean;
@@ -236,6 +236,7 @@ export class CellFormat {
     get key(): string;
     readonly locked: boolean;
     readonly numberFormat: NumberFormat;
+    readonly placement: TextPlacement;
 }
 
 // @public
@@ -245,27 +246,41 @@ export class CellFormatChange implements CellFormatChangeParts {
     // @internal
     applyTo(shown: CellFormat, place: PlaceInRange): CellFormat;
     // @internal
+    applyToAlignment(alignment: HorizontalAlignment): HorizontalAlignment;
+    // @internal
     applyToFont(font: CellFont): CellFont;
+    // @internal
+    applyToPlacement(placement: TextPlacement): TextPlacement;
     readonly bold: boolean | undefined;
     readonly borders: BorderChange | undefined;
     readonly fill: CellFill | undefined;
     readonly fontColour: CellColour | undefined;
+    readonly indent: number | undefined;
+    readonly indentBy: number | undefined;
     get isEmpty(): boolean;
     readonly italic: boolean | undefined;
     readonly locked: boolean | undefined;
     readonly numberFormat: NumberFormat | undefined;
     // @internal
+    get setsAlignment(): boolean;
+    // @internal
     get setsBorders(): boolean;
     // @internal
     get setsFont(): boolean;
+    // @internal
+    get setsPlacement(): boolean;
     readonly strikethrough: boolean | undefined;
     // Warning: (ae-forgotten-export) The symbol "AxisFormat" needs to be exported by the entry point index.d.ts
     //
     // @internal
     touches(level: AxisFormat): boolean;
+    // @internal
+    get turnsLeft(): boolean;
     readonly underline: boolean | undefined;
+    readonly verticalAlignment: VerticalAlignment | undefined;
     // @internal
     withBorders(borders: BorderChange): CellFormatChange;
+    readonly wrap: boolean | undefined;
 }
 
 // @public
@@ -275,11 +290,15 @@ export interface CellFormatChangeParts {
     readonly borders?: BorderChange | undefined;
     readonly fill?: CellFill | undefined;
     readonly fontColour?: CellColour | undefined;
+    readonly indent?: number | undefined;
+    readonly indentBy?: number | undefined;
     readonly italic?: boolean | undefined;
     readonly locked?: boolean | undefined;
     readonly numberFormat?: NumberFormat | undefined;
     readonly strikethrough?: boolean | undefined;
     readonly underline?: boolean | undefined;
+    readonly verticalAlignment?: VerticalAlignment | undefined;
+    readonly wrap?: boolean | undefined;
 }
 
 // @public
@@ -921,6 +940,12 @@ export function lookupText(table: string, keyColumn: string, key: Value, column:
 export function lookupText(table: string, keyColumns: readonly string[], keys: readonly Value[], column: string): string;
 
 // @public
+export const maxIndent = 250;
+
+// @public
+export const maxRowHeight = 409.5;
+
+// @public
 export function moveReference(reference: string, range: CellRange, size?: SheetSize): string;
 
 // @public
@@ -1244,6 +1269,7 @@ export class Sheet {
     getRowNumberFormat(row: number): NumberFormat | undefined;
     getShownDrawing(address: CellAddress): ShownDrawing | undefined;
     getShownFormat(address: CellAddress): CellFormat;
+    getTextPlacement(address: CellAddress): TextPlacement;
     getValue(address: CellAddress): Value | undefined;
     getWidthOnEntry(address: CellAddress): number | undefined;
     // @internal
@@ -1324,6 +1350,8 @@ export class Sheet {
     // @internal
     putDataValidations(validations: readonly DataValidation[]): SheetChange;
     // @internal
+    putRowHeights(heights: SheetRowHeights): SheetChange;
+    // @internal
     putRules(rules: SheetRules): SheetChange;
     // @internal
     qualifiedFormulas(): CellAddress[];
@@ -1366,6 +1394,7 @@ export class Sheet {
     // @internal
     roomBeside(table: HeldTable, touched: readonly CellRange[]): TableRoom;
     static readonly rowCount = 1048576;
+    get rowHeights(): SheetRowHeights;
     get rowOutline(): OutlineLevels;
     // @internal
     ruleAnswer(formula: Judging, at: CellAddress, rows: number, columns: number): Value | undefined;
@@ -1401,6 +1430,8 @@ export class Sheet {
     setNumberFormatOf(addresses: Iterable<CellAddress>, format: NumberFormat | undefined): SheetChange;
     // @internal
     setProtected(on: boolean): boolean;
+    // @internal
+    setRowHeight(rows: CellRange, height: number | undefined): SheetChange;
     // @internal
     setSheetHidden(hidden: boolean): boolean;
     // @internal
@@ -1464,6 +1495,10 @@ export class Sheet {
     static whyNotALinkedTable(name: string, columns: readonly string[]): string | undefined;
     static whyNotAName(name: string): string | undefined;
     readonly workbook: Workbook;
+    wrappedTexts(rows?: ReadonlySet<number>): Generator<{
+        readonly address: CellAddress;
+        readonly text: string;
+    }>;
 }
 
 // @public
@@ -1501,7 +1536,7 @@ export class SheetBlock {
 // @public
 export class SheetChange {
     // @internal
-    constructor(valueChanges: readonly CellAddress[], recalculated: readonly CellAddress[], rows: readonly number[], columns?: readonly number[], reformatsUnnamedRows?: boolean);
+    constructor(valueChanges: readonly CellAddress[], recalculated: readonly CellAddress[], rows: readonly number[], columns?: readonly number[], reformatsUnnamedRows?: boolean, resizesRows?: boolean);
     readonly columns: readonly number[];
     // @internal
     static merge(changes: Iterable<SheetChange>): SheetChange;
@@ -1511,7 +1546,10 @@ export class SheetChange {
     readonly reformatsUnnamedRows: boolean;
     // @internal
     reformattingUnnamedRows(): SheetChange;
+    readonly resizesRows: boolean;
     readonly rows: readonly number[];
+    // @internal
+    static readonly rowsResized: SheetChange;
     readonly valueChanges: readonly CellAddress[];
 }
 
@@ -1560,7 +1598,7 @@ export class SheetDocument {
     readonly columnWidths: readonly SheetDocumentColumnWidth[];
     readonly conditionalFormats: readonly ConditionalFormat[];
     readonly culture: string;
-    static readonly currentVersion = 19;
+    static readonly currentVersion = 20;
     readonly dataValidations: readonly DataValidation[];
     readonly filteredRows: HiddenPositions;
     static fromJson(text: string): SheetDocument;
@@ -1585,6 +1623,7 @@ export class SheetDocument {
     static readTables(array: JsonElement, version: number): SheetDocumentTable[];
     // @internal
     static resolveCulture(name: string): Culture;
+    readonly rowHeights: SheetRowHeights;
     readonly rowOutline: OutlineLevels;
     readonly rows: readonly SheetDocumentAxisFormat[];
     readonly tabColour: string | undefined;
@@ -1603,7 +1642,7 @@ export class SheetDocument {
 
 // @public
 export class SheetDocumentAxisFormat {
-    constructor(first: number, last: number, numberFormat: NumberFormat | undefined, alignment: HorizontalAlignment | undefined, font: CellFont | undefined, fill: CellFill | undefined, borders: CellBorders | undefined, locked?: boolean);
+    constructor(first: number, last: number, numberFormat: NumberFormat | undefined, alignment: HorizontalAlignment | undefined, font: CellFont | undefined, fill: CellFill | undefined, borders: CellBorders | undefined, locked?: boolean, placement?: TextPlacement);
     readonly alignment: HorizontalAlignment | undefined;
     readonly borders: CellBorders | undefined;
     readonly fill: CellFill | undefined;
@@ -1614,11 +1653,12 @@ export class SheetDocumentAxisFormat {
     get level(): AxisFormat;
     readonly locked: boolean | undefined;
     readonly numberFormat: NumberFormat | undefined;
+    readonly placement: TextPlacement | undefined;
 }
 
 // @public
 export class SheetDocumentCell {
-    constructor(address: CellAddress, entry: Entry | undefined, numberFormat?: NumberFormat, alignment?: HorizontalAlignment, font?: CellFont, fill?: CellFill, borders?: CellBorders, locked?: boolean);
+    constructor(address: CellAddress, entry: Entry | undefined, numberFormat?: NumberFormat, alignment?: HorizontalAlignment, font?: CellFont, fill?: CellFill, borders?: CellBorders, locked?: boolean, placement?: TextPlacement);
     readonly address: CellAddress;
     readonly alignment: HorizontalAlignment | undefined;
     readonly borders: CellBorders | undefined;
@@ -1627,6 +1667,7 @@ export class SheetDocumentCell {
     readonly font: CellFont | undefined;
     readonly locked: boolean | undefined;
     readonly numberFormat: NumberFormat | undefined;
+    readonly placement: TextPlacement | undefined;
 }
 
 // @public
@@ -1665,6 +1706,7 @@ export interface SheetDocumentLayout {
     readonly isHidden?: boolean;
     readonly isProtected?: boolean;
     readonly names?: readonly DefinedName[];
+    readonly rowHeights?: SheetRowHeights;
     readonly rowOutline?: OutlineLevels;
     readonly rows?: readonly SheetDocumentAxisFormat[];
     readonly tabColour?: string | undefined;
@@ -1744,6 +1786,8 @@ export abstract class SheetEdit {
     static setEntries(entries: Iterable<EntryOfCell>): SheetEdit;
     static setNumberFormat(range: CellRange, format: NumberFormat | undefined): SheetEdit;
     static setNumberFormatOf(addresses: Iterable<CellAddress>, format: NumberFormat | undefined): SheetEdit;
+    static setRowHeight(rows: CellRange, height: number | undefined): SheetEdit;
+    static setRowHeights(rows: Iterable<CellRange>, height: number | undefined): SheetEdit;
     static sort(range: CellRange, levels: readonly SortLevel[], options?: SortOptions): SheetEdit;
     // @internal
     get typesEntries(): boolean;
@@ -1773,6 +1817,31 @@ export type SheetRefusalReason = 'entriesWouldLeaveSheet' | 'blockWouldLeaveShee
 export class SheetRefusedError extends Error {
     constructor(refusal: SheetRefusal);
     readonly refusal: SheetRefusal;
+}
+
+// @public
+export interface SheetRowHeightRun {
+    readonly first: number;
+    readonly height: number;
+    readonly last: number;
+}
+
+// @public
+export class SheetRowHeights {
+    at(row: number): number | undefined;
+    // @internal
+    deleted(start: number, count: number): SheetRowHeights;
+    equals(other: SheetRowHeights): boolean;
+    // @internal
+    inserted(start: number, count: number, taken: boolean): SheetRowHeights;
+    get isEmpty(): boolean;
+    static readonly none: SheetRowHeights;
+    static of(runs: readonly SheetRowHeightRun[]): SheetRowHeights;
+    readonly runs: readonly SheetRowHeightRun[];
+    // @internal
+    set(first: number, last: number, height: number | undefined): SheetRowHeights;
+    // @internal
+    within(last: number): SheetRowHeights;
 }
 
 // @public
@@ -1866,6 +1935,26 @@ export interface TableReference {
     readonly isColumnAlone: boolean;
     readonly isOwnRow: boolean;
     readonly table: string;
+}
+
+// @public
+export class TextPlacement {
+    constructor(parts?: TextPlacementParts);
+    static readonly default: TextPlacement;
+    equals(other: TextPlacement): boolean;
+    readonly indent: number;
+    // @internal
+    get key(): string;
+    readonly verticalAlignment: VerticalAlignment;
+    with(parts: TextPlacementParts): TextPlacement;
+    readonly wrap: boolean;
+}
+
+// @public
+export interface TextPlacementParts {
+    readonly indent?: number | undefined;
+    readonly verticalAlignment?: VerticalAlignment | undefined;
+    readonly wrap?: boolean | undefined;
 }
 
 // @public
@@ -1998,6 +2087,9 @@ export class Value {
 
 // @public
 export type ValueKind = 'number' | 'text' | 'boolean' | 'error';
+
+// @public
+export type VerticalAlignment = 'top' | 'center' | 'bottom';
 
 // @public
 export function whyNotADefinedName(name: string): string | undefined;

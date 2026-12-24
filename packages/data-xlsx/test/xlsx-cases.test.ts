@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
     XlsxError, XlsxTheme, applyTint, createXlsxWriter, formatCell, parseCell,
-    type XlsxColumnInput, type XlsxFrozenPanes, type XlsxOutline, type XlsxReadOptions, type XlsxRowRun, type XlsxSheetVisibility, type XlsxWriter, type XlsxSheetWriter,
+    type XlsxColumnInput, type XlsxFrozenPanes, type XlsxOutline, type XlsxReadOptions, type XlsxRowHeightRun, type XlsxRowRun, type XlsxSheetVisibility, type XlsxWriter, type XlsxSheetWriter,
 } from '../src/index';
 import { decodeXString } from '../src/x-string';
 import { type Json, type JsonObject, flag, hex, isObject, key, known, list, number, object, optional, orNull, parseHex, string, text } from './case-json';
@@ -89,7 +89,7 @@ async function writeAnswer(entry: JsonObject): Promise<Json> {
 
 /** Takes one step of a write case: the workbook when the step completed it. */
 async function take(writer: XlsxWriter, sheets: XlsxSheetWriter[], step: JsonObject): Promise<Blob | undefined> {
-    const verbs = Object.keys(step).filter(name => name !== 'columns' && name !== 'visibility' && name !== 'protected' && name !== 'frozen' && name !== 'hiddenRows' && name !== 'outline');
+    const verbs = Object.keys(step).filter(name => name !== 'columns' && name !== 'visibility' && name !== 'protected' && name !== 'frozen' && name !== 'hiddenRows' && name !== 'outline' && name !== 'rowHeights');
     const [verb] = verbs;
     if (verb === undefined || verbs.length !== 1) throw new Error(`${JSON.stringify(step)} is not one step.`);
     const argument = key(step, verb);
@@ -104,7 +104,8 @@ async function take(writer: XlsxWriter, sheets: XlsxSheetWriter[], step: JsonObj
                 optional<XlsxSheetVisibility>(step, 'visibility', value => string(value) as XlsxSheetVisibility, 'visible'),
                 optional<XlsxFrozenPanes | undefined>(step, 'frozen', frozenInput, undefined),
                 optional<readonly XlsxRowRun[]>(step, 'hiddenRows', value => list(value).map(runInput), []),
-                undefined, optional<XlsxOutline | undefined>(step, 'outline', outlineInput, undefined)));
+                undefined, optional<XlsxOutline | undefined>(step, 'outline', outlineInput, undefined),
+                optional<readonly XlsxRowHeightRun[]>(step, 'rowHeights', value => list(value).map(heightInput), [])));
             if (optional(step, 'protected', flag, false)) last().protect();
             return undefined;
         case 'write':
@@ -155,6 +156,13 @@ function runInput(value: Json): XlsxRowRun {
     const [first, last] = list(value).map(number);
     if (first === undefined || last === undefined) throw new Error(`${JSON.stringify(value)} is not a run of rows.`);
     return { first, last };
+}
+
+/** A run of rows of a height set by hand of an `addSheet` step: `[first, last, height]`. */
+function heightInput(value: Json): XlsxRowHeightRun {
+    const [first, last, height] = list(value).map(number);
+    if (first === undefined || last === undefined || height === undefined) throw new Error(`${JSON.stringify(value)} is not a run of rows and its height.`);
+    return { first, last, height };
 }
 
 /** The frozen panes of an `addSheet` step: `[rows, columns]`. */

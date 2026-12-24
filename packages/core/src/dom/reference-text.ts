@@ -215,8 +215,9 @@ export class ReferenceTextLayer {
         this.#colouredFor = undefined;
     }
 
-    /** Scrolls the layer's line sideways with its field. */
-    scrollTo(left: number): void {
+    /** Scrolls the layer's text with its field: a line sideways, and the lines of a text area down (ADR-0879). */
+    scrollTo(left: number, top: number): void {
         this.#line.scrollLeft = left;
+        this.#line.scrollTop = top;
     }
 }

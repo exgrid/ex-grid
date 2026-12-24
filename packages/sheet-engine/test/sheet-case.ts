@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CellAddress } from '../src/cell-address';
-import { BorderLine, CellColour, CellFill, type BorderLineStyle, type CellFormat, type CellBorders, type CellFont, type HorizontalAlignment } from '../src/cell-format';
+import { BorderLine, CellColour, CellFill, type BorderLineStyle, type CellFormat, type CellBorders, type CellFont, type HorizontalAlignment, type VerticalAlignment } from '../src/cell-format';
 import { BorderChange, CellFormatChange } from '../src/cell-format-change';
 import { CellRange } from '../src/cell-range';
 import type { AutoFilterCriterion } from '../src/auto-filter';
@@ -242,7 +242,7 @@ function entryJson(entry: Entry | undefined): Json {
     return entry.formula === undefined ? { constant: encode(entry.constant) } : { formula: entry.formula };
 }
 
-const changeParts = new Set(['numberFormat', 'alignment', 'fontColour', 'bold', 'italic', 'underline', 'strikethrough', 'fill', 'borders', 'locked']);
+const changeParts = new Set(['numberFormat', 'alignment', 'fontColour', 'bold', 'italic', 'underline', 'strikethrough', 'fill', 'borders', 'locked', 'verticalAlignment', 'wrap', 'indent', 'indentBy']);
 const edges = new Set(['top', 'bottom', 'left', 'right', 'insideHorizontal', 'insideVertical']);
 
 function flag(node: Json | undefined, what: string): boolean | undefined {
@@ -271,6 +271,10 @@ function changeOf(node: Json | undefined): CellFormatChange {
         fill: parts['fill'] === undefined ? undefined : fillOf(parts['fill']),
         borders: parts['borders'] === undefined ? undefined : borderChangeOf(parts['borders']),
         locked: flag(parts['locked'], 'locked'),
+        verticalAlignment: parts['verticalAlignment'] === undefined ? undefined : text(parts['verticalAlignment'], 'verticalAlignment') as VerticalAlignment,
+        wrap: flag(parts['wrap'], 'wrap'),
+        indent: parts['indent'] === undefined ? undefined : caseNumber(parts['indent'], 'indent'),
+        indentBy: parts['indentBy'] === undefined ? undefined : caseNumber(parts['indentBy'], 'indentBy'),
     });
 }
 
@@ -437,6 +441,7 @@ function changeJson(change: SheetChange): JsonObject {
         rows: [...change.rows],
         columns: [...change.columns],
         reformatsUnnamedRows: change.reformatsUnnamedRows,
+        resizesRows: change.resizesRows,
     };
 }
 
@@ -984,6 +989,25 @@ export class Run {
                 break;
             case 'locked':
                 actual = perCell(a => sheet.getLocked(a));
+                break;
+            case 'placements':
+                // Each cell's Text Placement (ADR-0873).
+                actual = perCell(a => {
+                    const placement = sheet.getTextPlacement(a);
+                    return { verticalAlignment: placement.verticalAlignment, wrap: placement.wrap, indent: placement.indent };
+                });
+                break;
+            case 'wrappedTexts': {
+                // The cells that wrap and the text of each, all of them (ADR-0873), read whole and row by row.
+                const whole = [...sheet.wrappedTexts()].toSorted((a, b) => a.address.compareTo(b.address)).map(({ address, text: shown }) => [address.toString(), shown] as const);
+                const byRow = [...new Set(sheet.valueAddresses.map(a => a.row))].flatMap(row => [...sheet.wrappedTexts(new Set([row]))]);
+                if (byRow.length !== whole.length) throw new CaseError(`${where}: ${String(whole.length)} cells wrap, and ${String(byRow.length)} read row by row.`);
+                actual = Object.fromEntries(whole);
+                break;
+            }
+            case 'rowHeights':
+                // The heights set by hand as runs (ADR-0873): {"5:6": 30}.
+                actual = Object.fromEntries(sheet.rowHeights.runs.map(run => [`${String(run.first + 1)}:${String(run.last + 1)}`, run.height]));
                 break;
             case 'firstLocked':
                 actual = perRange(r => orNull(sheet.firstLockedIn(r)?.toString()));

@@ -79,9 +79,10 @@ public static class SheetScriptSlotAttributes
 
     /// <summary>On each of Format Cells' controls, the choice it makes: <c>category</c>, <c>negative</c>, <c>type</c>,
     /// <c>fontStyle</c>, <c>lineStyle</c> and <c>colour</c> on a radio button, each with its
-    /// <see cref="FormatValue"/>; <c>separator</c>, <c>strikethrough</c>, <c>normalFont</c> and <c>locked</c> on a checkbox;
-    /// <c>alignment</c> and <c>underline</c> on a native select, whose options' values are the choices' values and
-    /// <c>none</c> or <c>single</c>; <c>places</c> (a number field, 0 to 30), <c>code</c> and <c>colourText</c> (with the
+    /// <see cref="FormatValue"/>; <c>separator</c>, <c>wrap</c>, <c>strikethrough</c>, <c>normalFont</c> and <c>locked</c> on
+    /// a checkbox; <c>alignment</c>, <c>verticalAlignment</c> and <c>underline</c> on a native select, whose options' values are
+    /// the choices' values and <c>none</c> or <c>single</c>; <c>places</c> (a number field, 0 to 30), <c>indent</c> (0 to
+    /// 250), <c>code</c> and <c>colourText</c> (with the
     /// palette's <see cref="SheetFormatCellsPalette.Target"/> as its value) on a text field drawn with no value;
     /// <c>preset</c> and <c>edge</c> on a button, with the value. The script reads each as the browser fires it, never
     /// through a component's handler, and sets what each holds from the draft.</summary>

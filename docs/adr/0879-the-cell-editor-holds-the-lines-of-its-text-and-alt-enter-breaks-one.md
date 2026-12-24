@@ -19,6 +19,7 @@ It was so before ADR-0872; a cell that shows its lines makes it plain.
 A cell is edited **on lines** where its column wraps, or where the text it opens on has a line break. A number among text, which a Wrapped Column shows on one line (ADR-0872), is edited on one.
 So is an entry the column reads itself, a choice, a day or a number ([ADR-0850](./0850-a-column-declares-the-editor-its-cells-are-written-with.md)), unless the text it opens on has a line break already.
 What an edit is, it stays until it closes: an editor that changed its field in the middle of an edit would drop a composition and the caret.
+*(2026-12-24, [ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md): with one exception, the edit of one line in which Alt+Enter breaks a line, section 2's note. It is asked for by a key of its own, never in a composition, and the caret is put back.)*
 
 Line breaks are written as `\n` in the committed text, whatever the text had: a `textarea` holds no other.
 
@@ -31,6 +32,9 @@ As in Excel, in an editor of lines and in the Formula Bar over one, in every mod
 
 **In a cell that is not edited on lines Alt+Enter does nothing**, as before. Excel turns Wrap Text on for the cell. In a grid, wrapping is the column's declaration and the Consumer's to make, and a break
 that shows as a space is one its author cannot see. A paste of several lines into a cell of one line is typed with a space for each break, as a browser pastes into an `input`; the Formula Bar's `textarea`, which would take the breaks, is held to the same.
+
+*(2026-12-24, [ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md): a Consumer that wraps the cell when it hears the edit declares `breaksLines`, as ExSheet does. Alt+Enter then breaks the line in every cell: the edit becomes one of lines there and then, its `input` replaced by a
+`textarea` that holds the same text, caret and history, and it stays one. A grid that declares nothing does as this section says.)*
 
 **In the editing dialog** (ADR-0700 section 9) Enter breaks the line, since a software keyboard has no Alt; OK commits, as it does there anyway.
 
@@ -53,9 +57,12 @@ The Cell Editor's view gains `lines` (C#: `GridCellEditorView.Lines`): draw a `t
 A Chrome written before this draws an `input` for everything. It shows a text of lines in one, a space for each break, as a cell that does not wrap does; while the user types nothing, the commit writes the text as it was, breaks and all. Once they type, what the field shows is what is written.
 That is the spine's first rule: what is written is what was seen.
 
+*(2026-12-24, [ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md): what was typed is now put in its place among the text's lines, and the breaks before and after it are kept. The field shows each break as a space, so a break beside what was typed is still one the user saw as a space, and losing every other break of a note for one corrected
+letter was the loss section 5 set out to avoid. Only the breaks inside what was replaced go. And `lines` may turn true in the middle of an edit, where Alt+Enter breaks a line; a Chrome that draws again from its view then draws a `textarea`.)*
+
 ## Consequences
 
 - `ex-editor-lines` is internal ([ADR-0029](./0029-the-presentation-surface-is-a-short-list-of-classes-and-tokens.md)), and shares `--ex-line-pitch` and `--ex-lines-top` with a wrapped cell.
 - The browser's own Up and Down move the caret between lines in Caret. Held behind a pending commit (ADR-0380) they are said to be lost, as in any `textarea` of a Chrome's: where a layout wraps a line is not read. Home and End held so go to the ends of the line the text itself breaks.
-- **References in an editor of lines are not coloured.** Only ExSheet colours them, and none of its cells is edited on lines yet; its row heights and Wrap Text (ADR-0873) bring that.
+- **References in an editor of lines are coloured** as in any other *(2026-12-24, by ADR-0873; first written as "not coloured", since none of ExSheet's cells was edited on lines yet)*.
 - The Definition of Done gains ED-91 to ED-94.

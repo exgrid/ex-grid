@@ -16,7 +16,7 @@ export type {
 export { FormatCellsDraft } from './format-cells-draft';
 export { formatCellsLineStroke } from './format-cells-panel';
 export {
-    formatCellsOffer, isDisabledCategory,
+    formatCellsOffer, formatCellsWholeNumber, isDisabledCategory,
     type BorderEdge, type BorderPreset, type ColourTarget, type DisabledNumberFormatCategory, type FontStyle, type FormatCellsTab,
     type NumberFormatCategory, type NumberFormatCategoryOffer, type PaletteSwatch, type StandardColourName, type SwatchStep,
     type ThemeColourName,

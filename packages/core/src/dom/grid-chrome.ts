@@ -288,9 +288,10 @@ export interface CellEditorView {
     readonly error: string | undefined;
     /** Whether the commit is pending (ADR-0380 section 3): the core has made the field read only, and the box busy. */
     readonly pending: boolean;
-    /** Whether the text stands on lines (ADR-0879): its column wraps, or it has a line break of its own. Draw a
-     * `textarea` then, and an `input` otherwise: an `input` drops line breaks, so it shows the text in one line, and
-     * loses its breaks once the user types. */
+    /** Whether the text stands on lines (ADR-0879): its cell wraps, or it has a line break of its own. It turns true in the
+     * middle of an edit where Alt+Enter breaks a text of one line (ADR-0873), and never false. Draw a
+     * `textarea` then, and an `input` otherwise: an `input` holds no line break, so it shows the text in one line, a
+     * space for each, which the core still writes as breaks. */
     readonly lines: boolean;
 }
 
@@ -1164,7 +1165,7 @@ export class SlottedEditor {
         this.#slot = new SlotMount('cellEditor', mount, this.box, takeFocus, cancel, true);
         // What is typed is kept, for a field the contents draw anew.
         this.box.addEventListener('input', event => {
-            if (event.target === this.#field) this.#text = this.#field.value;
+            if (event.target === this.#field) this.#text = fieldText(this.#field, this.#text);
         });
         this.#context = Object.freeze({
             ...opened,
@@ -1175,8 +1176,11 @@ export class SlottedEditor {
                 const field = fieldIn('cellEditor', 'takeFocus', this.box, control);
                 if (!this.#slot.live) return;
                 if (field !== this.#field) {
+                    const was = this.#field;
                     this.#field = field;
                     writeField(field, this.#text);
+                    // Drawn anew in the middle of the edit, it goes on where the one before it stood.
+                    if (was !== undefined) field.setSelectionRange(was.selectionStart, was.selectionEnd);
                     this.#taken(field);
                 }
                 this.#slot.takeFocus(field, options);

@@ -12,7 +12,7 @@ import type { CellIconDrawing, CommitRefusalReason, CopyRefusalReason, EditDisca
 import {
     SheetSize, type AutoFilterOperator, type BorderLineStyle, type CellAddress, type ConditionOperator, type ConditionPeriod, type ConditionTextOperator,
     type Culture, type DataBarAxis, type DataBarDirection, type DataBarEnd, type FormulaSyntaxError, type HorizontalAlignment, type IconSetName, type SheetRefusal, type UnreadMark,
-    type UnreadReason, type ValidationAlertStyle, type ValidationNumberKind,
+    type UnreadReason, type ValidationAlertStyle, type ValidationNumberKind, type VerticalAlignment,
 } from '@ex-grid/sheet-engine';
 import type {
     BorderEdge, BorderPreset, ColourTarget, DisabledNumberFormatCategory, FontStyle, FormatCellsTab, NumberFormatCategory,
@@ -38,7 +38,7 @@ export type FormatCellsRefusal =
  */
 export type FormatCellsLabel =
     | 'tabs' | 'category' | 'generalHint' | 'textHint' | 'decimalPlaces' | 'thousandsSeparator' | 'negativeNumbers'
-    | 'type' | 'codes' | 'horizontal' | 'fontStyle' | 'underline' | 'underlineNone' | 'underlineSingle'
+    | 'type' | 'codes' | 'horizontal' | 'vertical' | 'indent' | 'wrap' | 'fontStyle' | 'underline' | 'underlineNone' | 'underlineSingle'
     | 'strikethrough' | 'normalFont' | 'colour' | 'lineStyle' | 'presets' | 'border' | 'preview' | 'backgroundColour'
     | 'automatic' | 'noColour' | 'moreColours' | 'locked' | 'lockedHint' | 'ok' | 'cancel';
 
@@ -55,8 +55,8 @@ export type SheetContextCommand = 'insertRows' | 'deleteRows' | 'insertColumns' 
 
 /** A command of the Sheet Toolbar's default row (ADR-0100), in Excel's Home tab order. */
 export type SheetToolbarCommand =
-    | 'bold' | 'italic' | 'underline' | 'strikethrough' | 'fontColour' | 'fill' | 'borders' | 'alignLeft' | 'alignCenter'
-    | 'alignRight' | 'numberFormat' | 'percent' | 'comma' | 'formatCells' | 'freezePanes' | 'sort' | 'filter' | 'conditionalFormat'
+    | 'bold' | 'italic' | 'underline' | 'strikethrough' | 'fontColour' | 'fill' | 'borders' | 'alignTop' | 'alignMiddle' | 'alignBottom'
+    | 'alignLeft' | 'alignCenter' | 'alignRight' | 'decreaseIndent' | 'increaseIndent' | 'wrapText' | 'numberFormat' | 'percent' | 'comma' | 'formatCells' | 'freezePanes' | 'sort' | 'filter' | 'conditionalFormat'
     | 'dataValidation' | 'comments';
 
 /** A choice of the Freeze Panes menu (ADR-0730 section 4), Excel's: Freeze Panes stands as Unfreeze Panes where a pane is frozen. */
@@ -173,7 +173,7 @@ export type SheetWordId =
     | 'saveWhileEditing' | 'opening' | 'openWhileEditing' | 'opened'
     | 'openingCancelled' | 'openingRefused' | 'openingAlreadyLanded'
     | 'openingNothingToCancel' | 'editDiscardedByOpening' | 'formatKeyWhileEditing'
-    | 'structureKeyWhileEditing.insert' | 'structureKeyWhileEditing.delete' | 'hidingWhileEditing' | 'hideEveryRow' | 'hideEveryColumn'
+    | 'structureKeyWhileEditing.insert' | 'structureKeyWhileEditing.delete' | 'hidingWhileEditing' | 'hideEveryRow' | 'hideEveryColumn' | 'rowsTooTall'
     | 'goToHiddenRow' | 'goToHiddenColumn' | 'goToHiddenSheet' | 'fillFromHidden'
     | `sort.${SheetSortChoice}` | 'sortWhileEditing' | 'sortMultipleSelections' | 'sortNothing' | 'sortCutsArray' | 'tableKeepsRows' | 'sortMovesUnread' | 'sortProtected' | 'sortWarning.title'
     | 'sortWarning.said' | 'sortWarning.expand' | 'sortWarning.continue' | `sortDialog.${SheetSortDialogWord}` | 'sortDialog.columnName'
@@ -214,6 +214,7 @@ export type SheetWordId =
     | 'formatCells.noNumberFormatCode' | 'formatCells.numberFormatNotRead'
     | 'formatCells.notAColour'
     | `formatCells.alignment.${HorizontalAlignment}`
+    | `formatCells.vertical.${VerticalAlignment}`
     | `formatCells.fontStyle.${FontStyle}`
     | `formatCells.edge.${BorderEdge}`
     | `formatCells.preset.${BorderPreset}`
@@ -348,6 +349,11 @@ export class SheetWords {
     /** Why Hide over every row, or every column, changed nothing: a Sheet shows at least one (ADR-0731 section 5). */
     hideEvery(rows: boolean): string {
         return this.word(rows ? 'hideEveryRow' : 'hideEveryColumn');
+    }
+
+    /** Why a height set on rows changed nothing: the Sheet would be taller than a grid can scroll (ADR-0873 section 2). */
+    get rowsTooTall(): string {
+        return this.word('rowsTooTall');
     }
 
     /** A refusal of the engine's, in its own words: the engine's refusals carry no id yet. */
@@ -1056,6 +1062,11 @@ export class SheetWords {
     /** A horizontal alignment's name, as the Alignment tab lists it. */
     alignmentName(alignment: HorizontalAlignment): string {
         return this.word(`formatCells.alignment.${alignment}`);
+    }
+
+    /** A vertical alignment's name, as the Alignment tab lists it (ADR-0873). */
+    verticalAlignmentName(alignment: VerticalAlignment): string {
+        return this.word(`formatCells.vertical.${alignment}`);
     }
 
     /** A font style's name, as the Font tab lists it. */

@@ -724,3 +724,14 @@ Editor opens nothing, and the core now tells its Consumer which cell, at its pla
 The grid itself still paints and says nothing. ExSheet asks for it so that a Locked cell of a Protected
 Sheet can say why it did not open ([ADR-0650](./0650-a-sheet-is-protected-as-excels-is-cells-are-locked-and-a-protected-sheet-refuses-what-would-change-them.md) sections 6 and 7); a
 Consumer that does not listen sees no change.
+
+## A cell's own layout, and the unit a row's height is said in *(2026-12-24)*
+
+[ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md) section 4 asks these of the core, for a Sheet whose cells each say how their text stands:
+
+- **`cellLayout(row, column)`**, beside `cellAlign` (item 7): whether the cell's text wraps, where it stands vertically, and an indent in pixels.
+- **`breaksLines`**: Alt+Enter in a cell edited on one line breaks it, because the Consumer wraps the cell when it hears the edit.
+- **`rowHeightUnit`**: what the Row height… form counts in, pixels or points.
+
+Each is a declaration a Consumer other than ExSheet may make, on `@ex-grid/core` and the React adapter. Blazor's ExGrid does not offer them yet: its cells' declarations are a column's (ADR-0350), and ExSheet's
+Blazor adapter draws through the Script Core's Sheet, which makes them there.

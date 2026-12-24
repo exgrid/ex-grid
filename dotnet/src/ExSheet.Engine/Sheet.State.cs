@@ -13,9 +13,10 @@ internal readonly record struct CellState(
     CellFont? Font,
     CellFill? Fill,
     CellBorders? Borders,
-    bool? Locked)
+    bool? Locked,
+    TextPlacement? Placement)
 {
-    public static CellState Blank { get; } = new(null, null, null, null, null, null, null, null);
+    public static CellState Blank { get; } = new(null, null, null, null, null, null, null, null, null);
 
     /// <summary>The same cell as recorded: Entry and Cell Format, the Value left out.</summary>
     public CellState Recorded => this with { Value = null };
@@ -31,6 +32,7 @@ internal readonly record struct CellState(
         Borders ?? CellBorders.None)
     {
         Locked = Locked ?? true,
+        Placement = Placement ?? TextPlacement.Default,
     };
 }
 
@@ -41,7 +43,7 @@ public sealed partial class Sheet
 
     private CellState StateOf(CellAddress address) => _cells.TryGetValue(address, out var c) ? State(c) : CellState.Blank;
 
-    private static CellState State(Cell c) => new(c.Entry, c.Value, c.NumberFormat, c.Alignment, c.Font, c.Fill, c.Borders, c.Locked);
+    private static CellState State(Cell c) => new(c.Entry, c.Value, c.NumberFormat, c.Alignment, c.Font, c.Fill, c.Borders, c.Locked, c.Placement);
 
     /// <summary>
     /// The cell as a copy or a fill carries it: its Entry, and every part of the Cell Format it
@@ -61,6 +63,7 @@ public sealed partial class Sheet
             Fill = shown.Fill,
             Borders = shown.Borders,
             Locked = shown.Locked,
+            Placement = shown.Placement,
         };
     }
 
@@ -83,6 +86,7 @@ public sealed partial class Sheet
         Fill = state.Fill is { } fill && fill == inherited.Fill ? null : state.Fill,
         Borders = state.Borders is { } borders && borders == inherited.Borders ? null : state.Borders,
         Locked = state.Locked is { } locked && locked == inherited.Locked ? null : state.Locked,
+        Placement = state.Placement is { } placement && placement == inherited.Placement ? null : state.Placement,
     };
 
     /// <summary>The Cell Format every held cell shows, keyed by address.</summary>

@@ -38,6 +38,18 @@ public sealed record SheetFormatCellsView(
     /// differs across the Selection and the user has not set it. Its control is a checkbox marked <c>locked</c>,
     /// which the browser's Sheet checks, unchecks and shows mixed.</summary>
     public bool? Locked { get; init; } = true;
+
+    /// <summary>The Alignment tab's vertical alignments, one selected (ADR-0873). Their control is a native select marked
+    /// <c>verticalAlignment</c>.</summary>
+    public IReadOnlyList<SheetFormatCellsChoice> VerticalAlignments { get; init; } = [];
+
+    /// <summary>The Alignment tab's indent as the draft holds it (ADR-0873). Its control is a number field marked
+    /// <c>indent</c>, from 0 to 250, drawn with no value.</summary>
+    public int Indent { get; init; }
+
+    /// <summary>The Alignment tab's Wrap text (ADR-0873): whether the draft holds it, or <c>null</c> while it differs
+    /// across the Selection and the user has not set it. Its control is a checkbox marked <c>wrap</c>.</summary>
+    public bool? Wrap { get; init; } = false;
 }
 
 /// <summary>One choice Format Cells offers (ADR-0071).</summary>
@@ -98,6 +110,15 @@ public sealed record SheetFormatCellsLabels(
 
     /// <summary>What Locked does, said under it: nothing until the Sheet is protected.</summary>
     public string LockedHint { get; init; } = "";
+
+    /// <summary>The vertical alignment (ADR-0873).</summary>
+    public string Vertical { get; init; } = "Vertical";
+
+    /// <summary>The indent (ADR-0873).</summary>
+    public string Indent { get; init; } = "Indent";
+
+    /// <summary>Wrap text (ADR-0873).</summary>
+    public string Wrap { get; init; } = "Wrap text";
 }
 
 /// <summary>The Number tab (ADR-0071): its categories, and the options the category chosen takes.</summary>

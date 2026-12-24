@@ -10,10 +10,10 @@
 // tab shown, and after each choice its state is set from the draft, a field the user is typing in excepted, whose
 // text outranks the draft's (ADR-0240 section 1). It wears the C# panel's classes, so one stylesheet lays out both.
 
-import type { BorderLine, BorderLineStyle, CellColour } from '@ex-grid/sheet-engine';
+import { maxIndent, type BorderLine, type BorderLineStyle, type CellColour } from '@ex-grid/sheet-engine';
 import { paintOf } from './cell-colour';
 import type { FormatCellsDraft } from './format-cells-draft';
-import { formatCellsOffer, isDisabledCategory, type BorderEdge, type ColourTarget, type FormatCellsTab, type PaletteSwatch } from './format-cells-offer';
+import { formatCellsOffer, formatCellsWholeNumber, isDisabledCategory, type BorderEdge, type ColourTarget, type FormatCellsTab, type PaletteSwatch } from './format-cells-offer';
 import { unreachable } from './must';
 import type { SheetWords } from './sheet-words';
 
@@ -234,14 +234,9 @@ export class FormatCellsPanel {
         else if (category === 'text') shown.push(this.#el('p', '', words.formatCellsLabel('textHint')));
         if (draft.takesDecimalPlaces) {
             const places = this.#field('number', 'ex-format-cells-places', () => String(draft.decimalPlaces), typed => {
-                const value = Number(typed);
-                // Only a whole number of places Excel takes is set; anything else leaves the field invalid, which OK
-                // refuses rather than set the places the field no longer shows.
-                if (typed.trim() !== '' && Number.isInteger(value) && value >= 0 && value <= 30) draft.setDecimalPlaces(value);
-            });
-            places.min = '0';
-            places.max = '30';
-            places.required = true;
+                const value = formatCellsWholeNumber(typed, 30);
+                if (value !== undefined) draft.setDecimalPlaces(value);
+            }, 30);
             shown.push(this.#labelled(words.formatCellsLabel('decimalPlaces'), places));
         }
         if (category === 'number') {
@@ -308,20 +303,23 @@ export class FormatCellsPanel {
 
     #alignmentTab(): HTMLElement {
         const draft = this.#draft;
-        const select = this.#doc.createElement('select');
-        select.className = 'ex-format-cells-alignment';
-        for (const alignment of formatCellsOffer.alignments) {
-            const option = this.#el('option', '', this.#words.alignmentName(alignment));
-            option.setAttribute('value', alignment);
-            select.append(option);
-        }
-        select.addEventListener('change', () => {
-            const alignment = formatCellsOffer.alignments.find(each => each === select.value);
-            if (alignment !== undefined) draft.setAlignment(alignment);
-            this.#changed();
-        });
-        this.#syncs.push(() => { select.value = draft.alignment; });
-        return this.#labelled(this.#words.formatCellsLabel('horizontal'), select);
+        const words = this.#words;
+        const horizontal = this.#dropdown('ex-format-cells-alignment', formatCellsOffer.alignments, alignment => words.alignmentName(alignment),
+            () => draft.alignment, alignment => { draft.setAlignment(alignment); });
+        const vertical = this.#dropdown('ex-format-cells-vertical', formatCellsOffer.verticalAlignments, alignment => words.verticalAlignmentName(alignment),
+            () => draft.verticalAlignment, alignment => { draft.setVerticalAlignment(alignment); });
+        const indent = this.#field('number', 'ex-format-cells-indent', () => String(draft.indent), typed => {
+            const value = formatCellsWholeNumber(typed, maxIndent);
+            if (value !== undefined) draft.setIndent(value);
+        }, maxIndent);
+        const wrap = this.#checkbox('ex-format-cells-wrap', () => draft.wrap === true, checked => { draft.setWrap(checked); });
+        // Mixed, as Excel's box is, while it differs across the Selection (ADR-0873).
+        this.#syncs.push(() => { wrap.indeterminate = draft.wrap === undefined; });
+        return this.#el('div', 'ex-format-cells-options',
+            this.#labelled(words.formatCellsLabel('horizontal'), horizontal),
+            this.#labelled(words.formatCellsLabel('vertical'), vertical),
+            this.#labelled(words.formatCellsLabel('indent'), indent),
+            this.#choice(wrap, words.formatCellsLabel('wrap')));
     }
 
     // ---- Font ----
@@ -586,10 +584,34 @@ export class FormatCellsPanel {
         return box;
     }
 
+    // A list to choose one of `offered` from, showing `value`'s.
+    #dropdown<T extends string>(className: string, offered: readonly T[], nameOf: (one: T) => string, value: () => T, choose: (one: T) => void): HTMLSelectElement {
+        const select = this.#doc.createElement('select');
+        select.className = className;
+        for (const one of offered) {
+            const option = this.#el('option', '', nameOf(one));
+            option.setAttribute('value', one);
+            select.append(option);
+        }
+        select.addEventListener('change', () => {
+            const chosen = offered.find(each => each === select.value);
+            if (chosen !== undefined) choose(chosen);
+            this.#changed();
+        });
+        this.#syncs.push(() => { select.value = value(); });
+        return select;
+    }
+
     // A field typed into: each keystroke is handed to the draft, and the field shows the draft's text only while the
     // user is not typing in it, so a choice never writes over what is being typed (ADR-0240 section 1).
-    #field(type: 'text' | 'number', className: string, value: () => string, typed: (text: string) => void): HTMLInputElement {
+    #field(type: 'text' | 'number', className: string, value: () => string, typed: (text: string) => void, most?: number): HTMLInputElement {
         const field = this.#input(type);
+        // A whole number from 0 to `most`: the browser marks any other invalid, which OK refuses.
+        if (most !== undefined) {
+            field.min = '0';
+            field.max = String(most);
+            field.required = true;
+        }
         field.className = className;
         field.spellcheck = false;
         field.addEventListener('input', () => {

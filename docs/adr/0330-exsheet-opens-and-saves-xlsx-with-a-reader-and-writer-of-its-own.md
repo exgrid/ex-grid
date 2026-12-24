@@ -305,3 +305,10 @@ notes, and its threads of comments with the workbook's list of persons, open as 
 writes them. Before, every worksheet with some opened without them and with one `notesAndComments` line in the Open Report. Now
 that line is said only for what is still not carried, its detail naming which: `look`, `shown`, `mention`, `author` or `unread`.
 None refuses the file, a damaged part included, for the reason a conditional format does not.
+
+## Row heights, wrapping, vertical alignment and indent are carried *(2026-12-24)*
+
+[ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md) section 6: a height set by hand (`ht` beside `customHeight`, and a `sheetFormatPr` that says one for every row) opens as the Sheet's, in points, and a cell format's `vertical`, `wrapText` and `indent` as
+its Text Placement. The file layer reads the heights as runs (`XlsxRowHeightRun`) and writes them, the commonest once where more rows have one than not. Before, each opened at one height, on one line, at the bottom, with a line in the Open Report.
+Now `rowHeights` says only a height no row can have; `verticalAlignment` only text justified or distributed down its row; and `textLayout` only rotation, shrinking and an indent past 250. Text justified or distributed, which Excel
+wraps whatever the file says of wrapping, opens wrapped.

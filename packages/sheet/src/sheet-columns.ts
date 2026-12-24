@@ -3,7 +3,7 @@
 // them would move what the References name. Their widths are the Sheet's, in Excel's characters, converted to
 // the grid's pixels as the painted text converts them (ADR-0047, third round).
 
-import type { CellAlign, CellAppearance, CellState, CellTextMeasure, ColumnType, EditVerdict, FilledText, GridColumn } from '@ex-grid/core';
+import type { CellAlign, CellAppearance, CellState, CellTextMeasure, ColumnType, EditVerdict, FilledText, GridCellLayout, GridColumn } from '@ex-grid/core';
 import { CellAddress, Sheet, type CellRange } from '@ex-grid/sheet-engine';
 import { charactersIn, type SheetCellText, type SheetRow } from './sheet-row';
 import { elementAt } from './must';
@@ -90,6 +90,13 @@ export function appearanceLookup(reading: number, icons: SheetIcons, marks: Shee
 
 /** The verdict on what is entered in a cell of a row (ADR-0034): `signal` aborts where the answer is awaited no longer (ADR-0380). */
 export type SheetEntryJudge = (row: SheetRow, column: number, typed: string, signal: AbortSignal) => EditVerdict | Promise<EditVerdict>;
+
+/** Where each cell's text stands (ADR-0873), in a grid whose text `metrics` charge: an indent is three spaces a step, and
+ * moves text aligned left or right only. */
+export function layoutLookup(metrics: CellTextMeasure): (row: SheetRow, column: GridColumn<SheetRow>) => GridCellLayout {
+    const indentStepPx = 3 * metrics.textWidthPx(' ');
+    return (row, column) => row.layoutAt(indexOf(column), indentStepPx);
+}
 
 /**
  * The Sheet's columns, each as wide as the Sheet records it. A column object is kept while its width is the

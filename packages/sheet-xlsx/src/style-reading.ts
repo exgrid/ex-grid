@@ -1,6 +1,6 @@
 import {
-    BorderLine, CellBorders, CellColour, CellFill, CellFont, CellFormat, NumberFormat,
-    type BorderLineStyle, type HorizontalAlignment,
+    BorderLine, CellBorders, CellColour, CellFill, CellFont, CellFormat, maxIndent, NumberFormat, TextPlacement,
+    type BorderLineStyle, type HorizontalAlignment, type VerticalAlignment,
 } from '@ex-grid/sheet-engine';
 import {
     defaultAlignment,
@@ -14,9 +14,11 @@ import { equalsIgnoreCase } from './text-casing';
 // Reads the styles part's cell formats into the engine's Cell Formats (ADR-0330 §4, §8, ADR-0071), each once, as
 // ExSheet.Xlsx's StyleReading reads them. Carried: the Number Format, horizontal alignment (General, left, centre, right),
 // the Font's colour, bold, italic, underline and strikethrough, a solid Fill, and the four sides' borders in Excel's thirteen
-// line styles, and whether the cell is Locked (ADR-0650). A colour is the RGB the file's theme or palette gives it; the default font's own colour, where it is black,
+// line styles, whether the cell is Locked (ADR-0650), and its Text Placement: top, centre or bottom, wrapping and the indent
+// (ADR-0873). A colour is the RGB the file's theme or palette gives it; the default font's own colour, where it is black,
 // is Automatic, the Ink, as a plain Excel workbook shows its text. Not carried, and said: another typeface or size than the
-// workbook's own, vertical alignment, wrapping, indent, rotation and shrinking, the other horizontal alignments, double and
+// workbook's own, rotation and shrinking, the other horizontal and vertical alignments (a justified or distributed text
+// opens wrapped, as those show it), double and
 // accounting underlines (a single one is carried), pattern and gradient fills, diagonal borders, and a Formula hidden on a
 // protected sheet.
 
@@ -117,8 +119,14 @@ export class StyleReading {
             default:
                 return unreachableAlignment(a.horizontal);
         }
-        if (a.vertical !== 'bottom') note('verticalAlignment');
-        if (a.wrapText || a.indent !== 0 || a.textRotation !== 0 || a.shrinkToFit) note('textLayout');
+        let vertical: VerticalAlignment = 'bottom';
+        if (a.vertical === 'justify' || a.vertical === 'distributed') note('verticalAlignment');
+        else vertical = a.vertical;
+        // Justified and distributed text goes on over lines whether or not wrapText says so.
+        const wrap = a.wrapText || a.vertical !== vertical || a.horizontal === 'justify' || a.horizontal === 'distributed';
+        const indent = Math.min(Math.max(a.indent, 0), maxIndent);
+        if (a.textRotation !== 0 || a.shrinkToFit || indent !== a.indent) note('textLayout');
+        const placement = new TextPlacement({ verticalAlignment: vertical, wrap, indent });
 
         const f = elementAt(styles.fonts, xf.fontId);
         if (!sameFace(f, this.#workbookFont)) note('fontNamesAndSizes');
@@ -146,7 +154,7 @@ export class StyleReading {
         if (xf.protection !== null && xf.protection.hidden) note('hiddenFormulas');
 
         return {
-            format: new CellFormat(numberFormat, alignment === undefined ? 'general' : alignment, font, fill, borders, locked),
+            format: new CellFormat(numberFormat, alignment === undefined ? 'general' : alignment, font, fill, borders, locked, placement),
             refusal, held, notCarried, namesTheme,
         };
     }

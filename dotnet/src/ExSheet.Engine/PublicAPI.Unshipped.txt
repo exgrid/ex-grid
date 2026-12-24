@@ -17,6 +17,9 @@ ExSheet.Engine.AnnotatedCell.Equals(ExSheet.Engine.AnnotatedCell? other) -> bool
 ExSheet.Engine.AnyValueRule
 ExSheet.Engine.AnyValueRule.AnyValueRule() -> void
 ExSheet.Engine.AnyValueRule.Equals(ExSheet.Engine.AnyValueRule? other) -> bool
+const ExSheet.Engine.SheetDocument.CurrentVersion = 20 -> int
+const ExSheet.Engine.SheetRowHeights.MaxHeight = 409.5 -> double
+const ExSheet.Engine.TextPlacement.MaxIndent = 250 -> int
 ExSheet.Engine.AutoFilterChoices
 ExSheet.Engine.AutoFilterChoices.<Clone>$() -> ExSheet.Engine.AutoFilterChoices!
 ExSheet.Engine.AutoFilterChoices.AutoFilterChoices(System.Collections.Generic.IReadOnlyList<string!>! Values, bool Blanks) -> void
@@ -354,6 +357,16 @@ ExSheet.Engine.DefinedName.RefersTo.get -> string!
 ExSheet.Engine.DefinedName.RefersTo.init -> void
 ExSheet.Engine.DefinedName.Sheet.get -> string?
 ExSheet.Engine.DefinedName.Sheet.init -> void
+ExSheet.Engine.CellFormat.Placement.get -> ExSheet.Engine.TextPlacement
+ExSheet.Engine.CellFormat.Placement.init -> void
+ExSheet.Engine.CellFormatChange.Indent.get -> int?
+ExSheet.Engine.CellFormatChange.Indent.init -> void
+ExSheet.Engine.CellFormatChange.IndentBy.get -> int?
+ExSheet.Engine.CellFormatChange.IndentBy.init -> void
+ExSheet.Engine.CellFormatChange.VerticalAlignment.get -> ExSheet.Engine.VerticalAlignment?
+ExSheet.Engine.CellFormatChange.VerticalAlignment.init -> void
+ExSheet.Engine.CellFormatChange.Wrap.get -> bool?
+ExSheet.Engine.CellFormatChange.Wrap.init -> void
 ExSheet.Engine.HiddenPositions
 ExSheet.Engine.HiddenPositions.Count.get -> long
 ExSheet.Engine.HiddenPositions.Equals(ExSheet.Engine.HiddenPositions? other) -> bool
@@ -487,12 +500,15 @@ ExSheet.Engine.Sheet.GetLook(ExSheet.Engine.CellAddress address) -> ExSheet.Engi
 ExSheet.Engine.Sheet.GetShownDrawing(ExSheet.Engine.CellAddress address) -> ExSheet.Engine.ShownDrawing?
 ExSheet.Engine.Sheet.GetShownFormat(ExSheet.Engine.CellAddress address) -> ExSheet.Engine.CellFormat!
 ExSheet.Engine.Sheet.GetDisplayIn(ExSheet.Engine.CellAddress address, System.Globalization.CultureInfo! culture) -> ExSheet.Engine.CellDisplay
+ExSheet.Engine.Sheet.GetTextPlacement(ExSheet.Engine.CellAddress address) -> ExSheet.Engine.TextPlacement
 ExSheet.Engine.Sheet.HiddenColumns.get -> ExSheet.Engine.HiddenPositions!
 ExSheet.Engine.Sheet.HiddenRows.get -> ExSheet.Engine.HiddenPositions!
 ExSheet.Engine.Sheet.HintAt(string! text, int caret) -> ExSheet.Engine.ArgumentHint?
 ExSheet.Engine.Sheet.IsHidden.get -> bool
+ExSheet.Engine.Sheet.RowHeights.get -> ExSheet.Engine.SheetRowHeights!
 ExSheet.Engine.Sheet.TabColour.get -> string?
 ExSheet.Engine.Sheet.ValidationChoices(ExSheet.Engine.CellAddress address) -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.ValidationChoice!>?
+ExSheet.Engine.Sheet.WrappedTexts(System.Collections.Generic.IReadOnlySet<int>? rows = null) -> System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<ExSheet.Engine.CellAddress, string!>>!
 ExSheet.Engine.SheetAutoFilter
 ExSheet.Engine.SheetAutoFilter.Criteria.get -> System.Collections.Generic.IReadOnlyDictionary<int, ExSheet.Engine.AutoFilterCriterion!>!
 ExSheet.Engine.SheetAutoFilter.Equals(ExSheet.Engine.SheetAutoFilter? other) -> bool
@@ -505,6 +521,7 @@ ExSheet.Engine.SheetBlock.ConditionalFormats.get -> System.Collections.Generic.I
 ExSheet.Engine.SheetBlock.DataValidations.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DataValidation!>!
 ExSheet.Engine.SheetDocument.Annotations.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.AnnotatedCell!>!
 ExSheet.Engine.SheetDocument.Annotations.init -> void
+ExSheet.Engine.SheetChange.ResizesRows.get -> bool
 ExSheet.Engine.SheetDocument.AutoFilter.get -> ExSheet.Engine.SheetAutoFilter?
 ExSheet.Engine.SheetDocument.AutoFilter.init -> void
 ExSheet.Engine.SheetDocument.ConditionalFormats.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.ConditionalFormat!>!
@@ -525,10 +542,16 @@ ExSheet.Engine.SheetDocument.IsHidden.get -> bool
 ExSheet.Engine.SheetDocument.IsHidden.init -> void
 ExSheet.Engine.SheetDocument.Names.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DefinedName!>!
 ExSheet.Engine.SheetDocument.Names.init -> void
+ExSheet.Engine.SheetDocument.RowHeights.get -> ExSheet.Engine.SheetRowHeights!
+ExSheet.Engine.SheetDocument.RowHeights.init -> void
 ExSheet.Engine.SheetDocument.TabColour.get -> string?
 ExSheet.Engine.SheetDocument.TabColour.init -> void
 ExSheet.Engine.SheetRefusalReason.NameCannotBeDefined = 15 -> ExSheet.Engine.SheetRefusalReason
 ExSheet.Engine.SheetRefusalReason.NameNotDefined = 16 -> ExSheet.Engine.SheetRefusalReason
+ExSheet.Engine.SheetDocumentAxisFormat.Placement.get -> ExSheet.Engine.TextPlacement?
+ExSheet.Engine.SheetDocumentAxisFormat.Placement.init -> void
+ExSheet.Engine.SheetDocumentCell.Placement.get -> ExSheet.Engine.TextPlacement?
+ExSheet.Engine.SheetDocumentCell.Placement.init -> void
 ExSheet.Engine.SheetRefusalReason.SortCutsArray = 14 -> ExSheet.Engine.SheetRefusalReason
 ExSheet.Engine.SheetRefusalReason.SortRangeEmpty = 13 -> ExSheet.Engine.SheetRefusalReason
 ExSheet.Engine.ShownDataBar
@@ -561,6 +584,22 @@ ExSheet.Engine.ShownDrawing.Icon.init -> void
 ExSheet.Engine.ShownDrawing.ShownDrawing(ExSheet.Engine.ShownDataBar? Bar, ExSheet.Engine.SetIcon? Icon, bool ShowsValue) -> void
 ExSheet.Engine.ShownDrawing.ShowsValue.get -> bool
 ExSheet.Engine.ShownDrawing.ShowsValue.init -> void
+ExSheet.Engine.SheetRowHeightRun
+ExSheet.Engine.SheetRowHeightRun.Deconstruct(out int First, out int Last, out double Height) -> void
+ExSheet.Engine.SheetRowHeightRun.Equals(ExSheet.Engine.SheetRowHeightRun other) -> bool
+ExSheet.Engine.SheetRowHeightRun.First.get -> int
+ExSheet.Engine.SheetRowHeightRun.First.init -> void
+ExSheet.Engine.SheetRowHeightRun.Height.get -> double
+ExSheet.Engine.SheetRowHeightRun.Height.init -> void
+ExSheet.Engine.SheetRowHeightRun.Last.get -> int
+ExSheet.Engine.SheetRowHeightRun.Last.init -> void
+ExSheet.Engine.SheetRowHeightRun.SheetRowHeightRun() -> void
+ExSheet.Engine.SheetRowHeightRun.SheetRowHeightRun(int First, int Last, double Height) -> void
+ExSheet.Engine.SheetRowHeights
+ExSheet.Engine.SheetRowHeights.At(int row) -> double?
+ExSheet.Engine.SheetRowHeights.Equals(ExSheet.Engine.SheetRowHeights? other) -> bool
+ExSheet.Engine.SheetRowHeights.IsEmpty.get -> bool
+ExSheet.Engine.SheetRowHeights.Runs.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.SheetRowHeightRun>!
 ExSheet.Engine.SortLevel
 ExSheet.Engine.SortLevel.<Clone>$() -> ExSheet.Engine.SortLevel!
 ExSheet.Engine.SortLevel.Column.get -> int
@@ -639,6 +678,21 @@ ExSheet.Engine.ValidationNumberKind.Time = 3 -> ExSheet.Engine.ValidationNumberK
 ExSheet.Engine.ValidationNumberKind.Whole = 0 -> ExSheet.Engine.ValidationNumberKind
 ExSheet.Engine.ValidationRule
 ExSheet.Engine.ValidationRule.ValidationRule(ExSheet.Engine.ValidationRule! original) -> void
+ExSheet.Engine.TextPlacement
+ExSheet.Engine.TextPlacement.Deconstruct(out ExSheet.Engine.VerticalAlignment VerticalAlignment, out bool Wrap, out int Indent) -> void
+ExSheet.Engine.TextPlacement.Equals(ExSheet.Engine.TextPlacement other) -> bool
+ExSheet.Engine.TextPlacement.Indent.get -> int
+ExSheet.Engine.TextPlacement.Indent.init -> void
+ExSheet.Engine.TextPlacement.TextPlacement() -> void
+ExSheet.Engine.TextPlacement.TextPlacement(ExSheet.Engine.VerticalAlignment VerticalAlignment = ExSheet.Engine.VerticalAlignment.Bottom, bool Wrap = false, int Indent = 0) -> void
+ExSheet.Engine.TextPlacement.VerticalAlignment.get -> ExSheet.Engine.VerticalAlignment
+ExSheet.Engine.TextPlacement.VerticalAlignment.init -> void
+ExSheet.Engine.TextPlacement.Wrap.get -> bool
+ExSheet.Engine.TextPlacement.Wrap.init -> void
+ExSheet.Engine.VerticalAlignment
+ExSheet.Engine.VerticalAlignment.Bottom = 0 -> ExSheet.Engine.VerticalAlignment
+ExSheet.Engine.VerticalAlignment.Center = 2 -> ExSheet.Engine.VerticalAlignment
+ExSheet.Engine.VerticalAlignment.Top = 1 -> ExSheet.Engine.VerticalAlignment
 ExSheet.Engine.Workbook.AutoFilterValues(string! sheet, int column) -> ExSheet.Engine.AutoFilterChoices!
 ExSheet.Engine.Workbook.CustomFunctions.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DeclaredFunction!>!
 ExSheet.Engine.Workbook.FilterColumn(string! sheet, int column, ExSheet.Engine.AutoFilterCriterion? criterion) -> ExSheet.Engine.WorkbookChange!
@@ -668,7 +722,6 @@ override ExSheet.Engine.AnyValueRule.GetHashCode() -> int
 override ExSheet.Engine.AnyValueRule.ToString() -> string!
 ExSheet.Engine.WorkbookDocument.Names.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DefinedName!>!
 ExSheet.Engine.WorkbookDocument.Names.init -> void
-const ExSheet.Engine.SheetDocument.CurrentVersion = 19 -> int
 override ExSheet.Engine.AutoFilterChoices.Equals(object? obj) -> bool
 override ExSheet.Engine.AutoFilterChoices.GetHashCode() -> int
 override ExSheet.Engine.AutoFilterChoices.ToString() -> string!
@@ -791,6 +844,9 @@ override ExSheet.Engine.ShownDataBar.ToString() -> string!
 override ExSheet.Engine.ShownDrawing.Equals(object? obj) -> bool
 override ExSheet.Engine.ShownDrawing.GetHashCode() -> int
 override ExSheet.Engine.ShownDrawing.ToString() -> string!
+override ExSheet.Engine.SheetRowHeightRun.GetHashCode() -> int
+override ExSheet.Engine.SheetRowHeights.Equals(object? obj) -> bool
+override ExSheet.Engine.SheetRowHeights.GetHashCode() -> int
 override ExSheet.Engine.SortLevel.Equals(object? obj) -> bool
 override ExSheet.Engine.SortLevel.GetHashCode() -> int
 override ExSheet.Engine.SortLevel.ToString() -> string!
@@ -840,6 +896,7 @@ static ExSheet.Engine.AnnotatedCell.operator !=(ExSheet.Engine.AnnotatedCell? le
 static ExSheet.Engine.AnnotatedCell.operator ==(ExSheet.Engine.AnnotatedCell? left, ExSheet.Engine.AnnotatedCell? right) -> bool
 static ExSheet.Engine.AnyValueRule.operator !=(ExSheet.Engine.AnyValueRule? left, ExSheet.Engine.AnyValueRule? right) -> bool
 static ExSheet.Engine.AnyValueRule.operator ==(ExSheet.Engine.AnyValueRule? left, ExSheet.Engine.AnyValueRule? right) -> bool
+override ExSheet.Engine.TextPlacement.GetHashCode() -> int
 static ExSheet.Engine.AutoFilterChoices.operator !=(ExSheet.Engine.AutoFilterChoices? left, ExSheet.Engine.AutoFilterChoices? right) -> bool
 static ExSheet.Engine.AutoFilterChoices.operator ==(ExSheet.Engine.AutoFilterChoices? left, ExSheet.Engine.AutoFilterChoices? right) -> bool
 static ExSheet.Engine.AutoFilterCondition.operator !=(ExSheet.Engine.AutoFilterCondition? left, ExSheet.Engine.AutoFilterCondition? right) -> bool
@@ -947,12 +1004,18 @@ static ExSheet.Engine.SheetEdit.SetDataValidation(ExSheet.Engine.DataValidation!
 static ExSheet.Engine.SheetEdit.SetDataValidations(System.Collections.Generic.IEnumerable<ExSheet.Engine.DataValidation!>! validations) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetEdit.DefineName(string! name, string! refersTo, bool ofSheet = false) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetEdit.DeleteName(string! name, bool ofSheet = false) -> ExSheet.Engine.SheetEdit!
+static ExSheet.Engine.SheetEdit.SetRowHeight(ExSheet.Engine.CellRange rows, double? height) -> ExSheet.Engine.SheetEdit!
+static ExSheet.Engine.SheetEdit.SetRowHeights(System.Collections.Generic.IEnumerable<ExSheet.Engine.CellRange>! rows, double? height) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetEdit.Sort(ExSheet.Engine.CellRange range, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.SortLevel!>! levels, ExSheet.Engine.SortOptions? options = null) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetWire.ReadCustomFunctionResults(string! json) -> System.Collections.Generic.IReadOnlyList<(string! Sheet, ExSheet.Engine.CellAddress Cell, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExSheet.Engine.Value?>!>! Rows)>!
 static ExSheet.Engine.ShownDataBar.operator !=(ExSheet.Engine.ShownDataBar? left, ExSheet.Engine.ShownDataBar? right) -> bool
 static ExSheet.Engine.ShownDataBar.operator ==(ExSheet.Engine.ShownDataBar? left, ExSheet.Engine.ShownDataBar? right) -> bool
 static ExSheet.Engine.ShownDrawing.operator !=(ExSheet.Engine.ShownDrawing? left, ExSheet.Engine.ShownDrawing? right) -> bool
 static ExSheet.Engine.ShownDrawing.operator ==(ExSheet.Engine.ShownDrawing? left, ExSheet.Engine.ShownDrawing? right) -> bool
+static ExSheet.Engine.SheetRowHeightRun.operator !=(ExSheet.Engine.SheetRowHeightRun left, ExSheet.Engine.SheetRowHeightRun right) -> bool
+static ExSheet.Engine.SheetRowHeightRun.operator ==(ExSheet.Engine.SheetRowHeightRun left, ExSheet.Engine.SheetRowHeightRun right) -> bool
+static ExSheet.Engine.SheetRowHeights.None.get -> ExSheet.Engine.SheetRowHeights!
+static ExSheet.Engine.SheetRowHeights.Of(System.Collections.Generic.IEnumerable<ExSheet.Engine.SheetRowHeightRun>! runs) -> ExSheet.Engine.SheetRowHeights!
 static ExSheet.Engine.SortLevel.operator !=(ExSheet.Engine.SortLevel? left, ExSheet.Engine.SortLevel? right) -> bool
 static ExSheet.Engine.SortLevel.operator ==(ExSheet.Engine.SortLevel? left, ExSheet.Engine.SortLevel? right) -> bool
 static ExSheet.Engine.SortOptions.operator !=(ExSheet.Engine.SortOptions? left, ExSheet.Engine.SortOptions? right) -> bool
@@ -980,6 +1043,9 @@ virtual ExSheet.Engine.FormatCondition.PrintMembers(System.Text.StringBuilder! b
 virtual ExSheet.Engine.ValidationRule.EqualityContract.get -> System.Type!
 virtual ExSheet.Engine.ValidationRule.Equals(ExSheet.Engine.ValidationRule? other) -> bool
 virtual ExSheet.Engine.ValidationRule.PrintMembers(System.Text.StringBuilder! builder) -> bool
+static ExSheet.Engine.TextPlacement.Default.get -> ExSheet.Engine.TextPlacement
+static ExSheet.Engine.TextPlacement.operator !=(ExSheet.Engine.TextPlacement left, ExSheet.Engine.TextPlacement right) -> bool
+static ExSheet.Engine.TextPlacement.operator ==(ExSheet.Engine.TextPlacement left, ExSheet.Engine.TextPlacement right) -> bool
 ~override ExSheet.Engine.HiddenRun.Equals(object obj) -> bool
 ~override ExSheet.Engine.HiddenRun.ToString() -> string
 ExSheet.Engine.OutlineLevels
@@ -1152,3 +1218,7 @@ static ExSheet.Engine.Entry.NamesInUnread(string! formula) -> (System.Collection
 static ExSheet.Engine.NumberFormat.Unread(string! code) -> ExSheet.Engine.NumberFormat!
 static ExSheet.Engine.UnreadMark.operator !=(ExSheet.Engine.UnreadMark? left, ExSheet.Engine.UnreadMark? right) -> bool
 static ExSheet.Engine.UnreadMark.operator ==(ExSheet.Engine.UnreadMark? left, ExSheet.Engine.UnreadMark? right) -> bool
+~override ExSheet.Engine.SheetRowHeightRun.Equals(object obj) -> bool
+~override ExSheet.Engine.SheetRowHeightRun.ToString() -> string
+~override ExSheet.Engine.TextPlacement.Equals(object obj) -> bool
+~override ExSheet.Engine.TextPlacement.ToString() -> string

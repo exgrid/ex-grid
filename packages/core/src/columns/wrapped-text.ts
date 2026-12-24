@@ -217,9 +217,13 @@ export class WrapGeometry {
     }
 
     /** How far below the row's top the first of `lines` lines starts: they are centred in a row of the grid's height
-     * while they fit one, and longer text starts where the most that fit one do. */
-    topPxFor(lines: number): number {
-        return (this.#rowHeightPx - (Math.min(lines, this.linesInRow) * this.linePitchPx)) / 2;
+     * while they fit one, and longer text starts where the most that fit one do. In a taller row, text placed at the
+     * bottom keeps the same room clear below it, and text placed in the middle stands between the two (ADR-0873). */
+    topPxFor(lines: number, heightPx = this.#rowHeightPx, vertical: 'top' | 'center' | 'bottom' = 'top'): number {
+        const clearPx = (this.#rowHeightPx - (Math.min(lines, this.linesInRow) * this.linePitchPx)) / 2;
+        if (vertical === 'top') return clearPx;
+        const beneathPx = Math.max(heightPx, this.#rowHeightPx) - (lines * this.linePitchPx);
+        return vertical === 'bottom' ? beneathPx - clearPx : beneathPx / 2;
     }
 }
 

@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CellAddress, CellFormatChange, CellRange, ConditionalFormat, ConditionalLook, Culture, DataValidation, Entry, type CellFormat, RepeatedKeyError, SheetEdit, SheetRefusedError, Value, Workbook } from '@ex-grid/sheet-engine';
 import { createGrid, GridPresentationDefaults, type GridHandle } from '@ex-grid/core';
 import { createSheet, type SheetChrome, type SheetHandle, type SheetOptions, type SheetsChange, type SheetSizeOptions } from '../src/create-sheet';
@@ -16,6 +16,7 @@ import { PointingScope } from '../src/pointing-scope';
 import { sheetMoveReference, sheetReferences } from '../src/sheet-formula-aids';
 import type { PointingRefusal } from '../src/pointing-refusal';
 import { stylesheetStamp } from '../src/shipped-stylesheet';
+import { fontsLikeABrowser } from './fonts-like-a-browser';
 
 const mounted: SheetHandle[] = [];
 
@@ -33,9 +34,10 @@ function sheetOf(options: SheetOptions = {}): { readonly element: HTMLElement; r
 }
 
 /** A Workbook of one Sheet holding `entries`, as a document. */
-function documentOf(entries: Readonly<Record<string, string>>): ReturnType<Workbook['toDocument']> {
+function documentOf(entries: Readonly<Record<string, string>>, prepare?: (workbook: Workbook) => void): ReturnType<Workbook['toDocument']> {
     const workbook = new Workbook(Culture.of('en-US'));
     for (const [address, typed] of Object.entries(entries)) workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse(address), typed));
+    prepare?.(workbook);
     return workbook.toDocument();
 }
 
@@ -1384,6 +1386,43 @@ describe('the Sheet Toolbar (ADR-0100)', () => {
         expect(sheet.workbook.shown.getCellFormat(CellAddress.parse('A2')).alignment).toBe('center');
     });
 
+    it('ADR-0873: the vertical alignment, the indent and Wrap Text: the toggles follow the Focus cell, and a step of the indent moves each cell from its own', async () => {
+        const browser = fontsLikeABrowser((_text, sizePx) => sizePx / 2);
+        onTestFinished(() => { browser.restore(); });
+        const { element, sheet } = sheetOf({
+            showToolbar: true,
+            toolbar: [{ label: 'Placement', items: ['alignTop', 'alignMiddle', 'alignBottom', 'separator', 'decreaseIndent', 'increaseIndent', 'wrapText'] }],
+            document: documentOf({ A1: 'Sales', A2: 'Domestic', A3: '12' }, workbook => {
+                workbook.do('Sheet1', SheetEdit.setCellFormat([CellRange.parse('A2')], new CellFormatChange({ alignment: 'left', indent: 1 })));
+            }),
+        });
+        await vi.waitFor(() => { expect(textAt(element, 0, 0)).toBe('Sales'); });
+        const formats = (): string[] => ['A1', 'A2', 'A3'].map(cell => {
+            const { alignment, placement } = sheet.workbook.shown.getCellFormat(CellAddress.parse(cell));
+            return `${alignment} ${String(placement.indent)} ${placement.verticalAlignment}${placement.wrap ? ' wraps' : ''}`;
+        });
+        press(element, 0, 0);
+        key('ArrowDown', { shiftKey: true });
+        key('ArrowDown', { shiftKey: true });
+        toolbarItem(element, 'Increase Indent').click();
+        expect(formats()).toEqual(['left 1 bottom', 'left 2 bottom', 'left 1 bottom']);
+        toolbarItem(element, 'Decrease Indent').click();
+        toolbarItem(element, 'Decrease Indent').click();
+        expect(formats()).toEqual(['left 0 bottom', 'left 0 bottom', 'left 0 bottom']);
+        sheet.undo();
+        expect(formats()).toEqual(['left 0 bottom', 'left 1 bottom', 'left 0 bottom']);
+        // Bottom, the default, is the one pressed until another is; that one pressed again goes back to it.
+        const pressed = (): (string | null)[] => ['Top Align', 'Middle Align', 'Bottom Align', 'Wrap Text'].map(name => toolbarItem(element, name).getAttribute('aria-pressed'));
+        expect(pressed()).toEqual(['false', 'false', 'true', 'false']);
+        toolbarItem(element, 'Middle Align').click();
+        toolbarItem(element, 'Wrap Text').click();
+        expect(formats()).toEqual(['left 0 center wraps', 'left 1 center wraps', 'left 0 center wraps']);
+        await vi.waitFor(() => { expect(pressed()).toEqual(['false', 'true', 'false', 'true']); });
+        toolbarItem(element, 'Middle Align').click();
+        toolbarItem(element, 'Wrap Text').click();
+        expect(formats()).toEqual(['left 0 bottom', 'left 1 bottom', 'left 0 bottom']);
+    });
+
     it('ADR-0100: one tab stop; arrows move among the items that can be pressed, Enter presses one and gives the keyboard back', async () => {
         const { element, sheet } = sheetOf({ showToolbar: true, document: documentOf({ A1: '0.5' }) });
         await vi.waitFor(() => { expect(textAt(element, 0, 0)).toBe('0.5'); });
@@ -1726,8 +1765,8 @@ describe('the Sheet Toolbar (ADR-0100)', () => {
             .toThrow("The KeyTips 'H' of ExSheet's default row and 'H' of the Toolbar Row 'Help' collide at one level");
         expect(() => sheetOf({ showToolbar: true, toolbar: [{ label: 'Mine', items: ['borders', { text: 'Book', keyTip: 'BK', onPress: () => undefined }] }] }))
             .toThrow("The KeyTips 'B' of the item 'borders' and 'BK' of the button 'Book' collide at one level");
-        const unknown: unknown = { showToolbar: true, toolbar: [{ label: 'Mine', items: ['wrapText'] }] };
-        expect(() => sheetOf(unknown as SheetOptions)).toThrow("'wrapText' is not one of ExSheet's toolbar commands");
+        const unknown: unknown = { showToolbar: true, toolbar: [{ label: 'Mine', items: ['shrinkToFit'] }] };
+        expect(() => sheetOf(unknown as SheetOptions)).toThrow("'shrinkToFit' is not one of ExSheet's toolbar commands");
         expect(() => sheetOf({ showToolbar: true, toolbar: [] })).toThrow("A Sheet Toolbar's rows are a list of one row or more");
         expect(() => sheetOf({ showToolbar: true, toolbar: [{ label: 'Later', keyTip: 'L', items: [] }] })).toThrow("The items of the Toolbar Row 'Later' are a list of one item or more");
     });
@@ -2615,14 +2654,14 @@ describe('createSheet: the options the Razor ExSheet has beside its grid (ADR-03
         const { element, sheet } = sheetOf({ document: documentOf({ A1: '1' }) });
         await vi.waitFor(() => { expect(textAt(element, 0, 0)).toBe('1'); });
         secondary(element, 0, 0);
-        await vi.waitFor(() => { expect(contextLabels(element).slice(0, 3)).toEqual(['Copy', 'Paste', 'Insert rows above']); });
+        await vi.waitFor(() => { expect(contextLabels(element).slice(0, 5)).toEqual(['Copy', 'Paste', 'Row height…', 'Fit row height', 'Insert rows above']); });
         key('Escape');
 
         sheet.update({ locale: 'en-US', viewportWidth: 600, viewportHeight: 300, document: documentOf({ A1: '1' }), allowCopyWithHeaders: true,
             commandLabel: id => (id === 'copy' ? 'コピー' : undefined) });
         await vi.waitFor(() => { expect(textAt(element, 0, 0)).toBe('1'); });
         secondary(element, 0, 0);
-        await vi.waitFor(() => { expect(contextLabels(element).slice(0, 4)).toEqual(['コピー', 'Copy with headers', 'Paste', 'Insert rows above']); });
+        await vi.waitFor(() => { expect(contextLabels(element).slice(0, 4)).toEqual(['コピー', 'Copy with headers', 'Paste', 'Row height…']); });
     });
 });
 
@@ -2681,33 +2720,6 @@ describe("a Wrapper's widths (ADR-0030)", () => {
             .toThrow('presentationDefaults is a GridPresentationDefaults, as a Wrapper makes one (ADR-0030).');
     });
 });
-
-/** The browser's reading of a font, told where the emulation lays nothing out (ADR-0630): each glyph box of the hidden
- * reading `widthOf` its text, and a FontFaceSet that tells a test's faces loading or failing. */
-function fontsLikeABrowser(widthOf: (text: string, sizePx: number) => number): {
-    readonly fonts: EventTarget; readonly listeners: () => number; readonly restore: () => void;
-} {
-    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement): DOMRect {
-        const column = this.parentElement;
-        const width = column?.parentElement?.hasAttribute('data-ex-font-reading') === true ? widthOf(this.textContent, Number.parseFloat(column.style.fontSize)) : 0;
-        return DOMRect.fromRect({ width, height: 0 });
-    });
-    const fonts = Object.assign(new EventTarget(), { check: (): boolean => true });
-    let count = 0;
-    const add = fonts.addEventListener.bind(fonts);
-    const remove = fonts.removeEventListener.bind(fonts);
-    fonts.addEventListener = (...args: Parameters<EventTarget['addEventListener']>): void => { count++; add(...args); };
-    fonts.removeEventListener = (...args: Parameters<EventTarget['removeEventListener']>): void => { count--; remove(...args); };
-    Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
-    return {
-        fonts,
-        listeners: () => count,
-        restore: () => {
-            rect.mockRestore();
-            Reflect.deleteProperty(document, 'fonts');
-        },
-    };
-}
 
 /** A FontFaceSet's event of a face of `family`. */
 const faceEvent = (type: 'loadingdone' | 'loadingerror', family: string): Event => Object.assign(new Event(type), { fontfaces: [{ family }] });

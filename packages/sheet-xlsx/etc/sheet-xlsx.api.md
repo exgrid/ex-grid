@@ -41,7 +41,8 @@ export type NotCarriedKind =
 /** A defined name that is not carried (ADR-0832); `detail` is its name, and `sheet` the sheet it is local to, or `null`
 * for a name of the whole workbook. */
 | 'definedName'
-/** Rows given heights of their own. */
+/** A row's height outside what Excel gives one, more than 0 and at most 409.5 points: the row opens as tall as a row can be,
+* or fitted to its text. Row heights themselves are carried (ADR-0873). `detail` is the first of them, as `5:5`. */
 | 'rowHeights'
 /** Every row hidden: a Sheet shows at least one, so they open shown. Hidden rows themselves are carried (ADR-0731). */
 | 'hiddenRows'
@@ -111,9 +112,10 @@ export type NotCarriedKind =
 | 'themeColours'
 /** A typeface or a size other than the workbook's own font's: the cells open in the Sheet's one font (ADR-0071). */
 | 'fontNamesAndSizes'
-/** Vertical alignment other than bottom. */
+/** Text justified or distributed over its row's height: the cells open wrapped, at the bottom. Top, centre and bottom are
+* carried (ADR-0873). */
 | 'verticalAlignment'
-/** Wrapped, indented, rotated or shrunk text. */
+/** Rotated or shrunk text, or an indent past the most Excel gives. Wrapping and indents are carried (ADR-0873). */
 | 'textLayout'
 /** A horizontal alignment a Sheet does not have — fill, justify, distributed, centred across the selection: the cells open
 * aligned as General. */

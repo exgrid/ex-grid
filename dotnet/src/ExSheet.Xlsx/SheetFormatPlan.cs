@@ -140,12 +140,12 @@ internal sealed class SheetFormatPlan
         return styles.Index(own.Over(under));
     }
 
-    private const int AllParts = 0b111111;
+    private const int AllParts = 0b1111111;
 
-    /// <summary>The parts a level records, as a mask: Number Format, alignment, Font, Fill, borders.</summary>
+    /// <summary>The parts a level records, as a mask: Number Format, alignment, Font, Fill, borders, Locked, Text Placement.</summary>
     private static int Mask(FormatParts level) =>
         (level.NumberFormat is null ? 0 : 1) | (level.Alignment is null ? 0 : 2) | (level.Font is null ? 0 : 4) | (level.Fill is null ? 0 : 8) | (level.Borders is null ? 0 : 16)
-        | (level.Locked is null ? 0 : 32);
+        | (level.Locked is null ? 0 : 32) | (level.Placement is null ? 0 : 64);
 
     /// <summary>The column runs a row that leaves <paramref name="open"/> to its columns crosses: those that record one of those parts other than the default's.</summary>
     private (List<int> Runs, long Columns) Crossed(int open)
@@ -176,7 +176,7 @@ internal sealed class SheetFormatPlan
         return null;
     }
 
-    private static FormatParts Parts(SheetDocumentAxisFormat run) => new(run.NumberFormat, run.Alignment, run.Font, run.Fill, run.Borders, run.Locked);
+    private static FormatParts Parts(SheetDocumentAxisFormat run) => new(run.NumberFormat, run.Alignment, run.Font, run.Fill, run.Borders, run.Locked, run.Placement);
 
     /// <summary>The columns' widths, formats, hiding and groups as ranges: a range wherever all of them stay the same (ADR-0731 §1, ADR-0820 §2).</summary>
     private List<XlsxColumn> ColumnRanges(StyleTable styles)

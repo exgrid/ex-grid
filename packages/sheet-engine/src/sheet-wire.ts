@@ -4,7 +4,9 @@
 // edits, changes and Values in (tests/cases/sheet), so an edit means the same on both sides; the shared cases read
 // their edits through this reader.
 import { CellAddress } from './cell-address';
-import { borderLineStyles, BorderLine, CellBorders, CellColour, CellFill, CellFont, type BorderLineStyle, type CellFormat, type HorizontalAlignment } from './cell-format';
+import {
+    borderLineStyles, BorderLine, CellBorders, CellColour, CellFill, CellFont, TextPlacement, type BorderLineStyle, type CellFormat, type HorizontalAlignment, type VerticalAlignment,
+} from './cell-format';
 import { BorderChange, CellFormatChange, CellState } from './cell-format-change';
 import { CellRange } from './cell-range';
 import type { ConditionalFormat } from './conditional-format';
@@ -27,8 +29,9 @@ import type { Workbook } from './workbook';
 type JsonObject = JsonElement & { kind: 'object' };
 
 const alignments: readonly HorizontalAlignment[] = ['general', 'left', 'center', 'right'];
+const verticalAlignments: readonly VerticalAlignment[] = ['top', 'center', 'bottom'];
 const directions: readonly FillDirection[] = ['down', 'right', 'up', 'left'];
-const changeParts = new Set(['numberFormat', 'alignment', 'fontColour', 'bold', 'italic', 'underline', 'strikethrough', 'fill', 'borders', 'locked']);
+const changeParts = new Set(['numberFormat', 'alignment', 'fontColour', 'bold', 'italic', 'underline', 'strikethrough', 'fill', 'borders', 'locked', 'verticalAlignment', 'wrap', 'indent', 'indentBy']);
 const edges = new Set(['top', 'bottom', 'left', 'right', 'insideHorizontal', 'insideVertical']);
 
 /**
@@ -68,7 +71,7 @@ export function writeCustomFunctionResults(workbook: Workbook): string {
         .map(({ cell, rows }) => ({ sheet: sheet.name, cell: cell.toString(), rows: rows.map(row => row.map(rowValueJson)) }))));
 }
 
-/** A Cell Format as JSON: its Number Format's code, its alignment, its whole Font, its Fill, its four Borders and whether it is Locked. */
+/** A Cell Format as JSON: its Number Format's code, its alignment, its whole Font, its Fill, its four Borders, whether it is Locked and its Text Placement. */
 export function writeCellFormat(format: CellFormat): string {
     return JSON.stringify({
         numberFormat: format.numberFormat.isUnread ? { unread: format.numberFormat.code } : format.numberFormat.code,
@@ -77,6 +80,7 @@ export function writeCellFormat(format: CellFormat): string {
         fill: fillText(format.fill),
         borders: bordersJson(format.borders),
         locked: format.locked,
+        placement: { verticalAlignment: format.placement.verticalAlignment, wrap: format.placement.wrap, indent: format.placement.indent },
     });
 }
 
@@ -154,6 +158,11 @@ function editOf(element: JsonElement): SheetEdit {
         case 'setAutomaticColumnWidth': {
             const args = object(argument, name);
             return SheetEdit.setAutomaticColumnWidth(rangeOf(member(args, 'columns')), number(member(args, 'width'), 'width'));
+        }
+        case 'setRowHeight': {
+            const args = object(argument, name);
+            const height = member(args, 'height');
+            return SheetEdit.setRowHeights(items(member(args, 'rows'), 'rows').map(rangeOf), height.kind === 'null' ? undefined : number(height, 'height'));
         }
         case 'fill':
         case 'fillCopy': {
@@ -282,6 +291,9 @@ function changeOf(element: JsonElement): CellFormatChange {
     const fontColour = part('fontColour');
     const fill = part('fill');
     const borders = part('borders');
+    const vertical = part('verticalAlignment');
+    const indent = part('indent');
+    const indentBy = part('indentBy');
     const emphasis = (key: string): boolean | undefined => {
         const given = part(key);
         return given === undefined ? undefined : flag(given, key);
@@ -297,6 +309,10 @@ function changeOf(element: JsonElement): CellFormatChange {
         fill: fill === undefined ? undefined : fillOf(fill),
         borders: borders === undefined ? undefined : borderChangeOf(borders),
         locked: emphasis('locked'),
+        verticalAlignment: vertical === undefined ? undefined : oneOf(verticalAlignments, text(vertical, 'verticalAlignment'), 'a vertical alignment'),
+        wrap: emphasis('wrap'),
+        indent: indent === undefined ? undefined : whole(indent, 'indent'),
+        indentBy: indentBy === undefined ? undefined : whole(indentBy, 'indentBy'),
     });
 }
 
@@ -360,7 +376,7 @@ function asRules<T>(read: () => T): T {
 function stateOf(element: JsonElement): CellState {
     const cell = object(element, 'a cell of a block');
     for (const [key] of cell.properties) {
-        if (!['entry', 'numberFormat', 'alignment', 'font', 'fill', 'borders', 'locked'].includes(key)) throw new FormatError(`'${key}' is no part of a copied cell.`);
+        if (!['entry', 'numberFormat', 'alignment', 'font', 'fill', 'borders', 'locked', 'placement'].includes(key)) throw new FormatError(`'${key}' is no part of a copied cell.`);
     }
     const entry = optional(cell, 'entry');
     const numberFormat = optional(cell, 'numberFormat');
@@ -369,6 +385,7 @@ function stateOf(element: JsonElement): CellState {
     const fill = optional(cell, 'fill');
     const borders = optional(cell, 'borders');
     const locked = optional(cell, 'locked');
+    const placement = optional(cell, 'placement');
     return new CellState(
         entry === undefined ? undefined : entryOf(entry),
         undefined,
@@ -377,7 +394,17 @@ function stateOf(element: JsonElement): CellState {
         font === undefined ? undefined : fontOf(font),
         fill === undefined ? undefined : fillOf(fill),
         borders === undefined ? undefined : bordersOf(borders),
-        locked === undefined ? undefined : flag(locked, 'locked'));
+        locked === undefined ? undefined : flag(locked, 'locked'),
+        placement === undefined ? undefined : placementOf(placement));
+}
+
+function placementOf(element: JsonElement): TextPlacement {
+    const placement = object(element, 'a Text Placement');
+    return new TextPlacement({
+        verticalAlignment: oneOf(verticalAlignments, text(member(placement, 'verticalAlignment'), 'verticalAlignment'), 'a vertical alignment'),
+        wrap: flag(member(placement, 'wrap'), 'wrap'),
+        indent: whole(member(placement, 'indent'), 'indent'),
+    });
 }
 
 /** A Number Format: its code, or `{"unread": code}` for one the engine does not read (ADR-0835). */
@@ -518,6 +545,7 @@ function changeJson(change: SheetChange): unknown {
         rows: change.rows,
         columns: change.columns,
         reformatsUnnamedRows: change.reformatsUnnamedRows,
+        resizesRows: change.resizesRows,
     };
 }
 

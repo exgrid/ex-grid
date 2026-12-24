@@ -307,7 +307,7 @@ export class AppearanceStyles {
             this.#rules += horizontal
                 ? `.ex-cell.${name}{border-bottom:${width} solid ${colour}}\n`
                 : `.ex-cell.${name}{border-right:${width} solid ${colour};padding-right:calc(var(--ex-cell-padding-x, 8px) - ${width}`
-                    + ' - var(--ex-number-dp, 0px))}\n';
+                    + ' - var(--ex-number-dp, 0px) + var(--ex-indent-right, 0px) + var(--ex-button-room, 0px))}\n';
             return;
         }
 

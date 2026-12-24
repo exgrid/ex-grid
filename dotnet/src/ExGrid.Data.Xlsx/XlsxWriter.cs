@@ -129,7 +129,7 @@ public sealed class XlsxWriter : IAsyncDisposable
         XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible)
     {
         ArgumentNullException.ThrowIfNull(frozen);
-        return AddSheet(name, columns, visibility, frozen, [], null);
+        return AddSheet(name, columns, visibility, frozen, [], [], null);
     }
 
     /// <summary>
@@ -147,7 +147,7 @@ public sealed class XlsxWriter : IAsyncDisposable
         IReadOnlyList<XlsxColumn>? columns = null, XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible)
     {
         ArgumentNullException.ThrowIfNull(hiddenRows);
-        return AddSheet(name, columns, visibility, frozen, hiddenRows, null);
+        return AddSheet(name, columns, visibility, frozen, hiddenRows, [], null);
     }
 
     /// <summary>
@@ -162,7 +162,31 @@ public sealed class XlsxWriter : IAsyncDisposable
     /// <param name="visibility">Whether the sheet is shown.</param>
     public XlsxSheetWriter AddSheet(string name, XlsxColor tabColor, IReadOnlyList<XlsxRowRun>? hiddenRows = null, XlsxFrozenPanes? frozen = null,
         IReadOnlyList<XlsxColumn>? columns = null, XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible) =>
-        AddSheet(name, columns, visibility, frozen, hiddenRows ?? [], tabColor);
+        AddSheet(name, columns, visibility, frozen, hiddenRows ?? [], [], tabColor);
+
+    /// <summary>
+    /// Begins the next worksheet as <see cref="AddSheet(string, IReadOnlyList{XlsxRowRun}, XlsxFrozenPanes?, IReadOnlyList{XlsxColumn}?, XlsxSheetVisibility)"/>
+    /// does, some of its rows of a height set by hand. Each of them is written whether or not it holds a cell; where they
+    /// are more than the rest, the height most of them have is written as every row's (<c>sheetFormatPr</c>'s
+    /// <c>customHeight</c>), as Excel writes a sheet whose rows are all given one, and a row given none is listed at 15
+    /// points without <c>customHeight</c>, one Excel fits to its text again.
+    /// </summary>
+    /// <param name="name">The sheet's name, as the other overload takes it.</param>
+    /// <param name="rowHeights">The rows whose height is set by hand, as runs in order that do not overlap, each with its
+    /// height in points, more than 0 and at most 409.5.</param>
+    /// <param name="tabColor">The colour of the sheet's tab, or null for none.</param>
+    /// <param name="hiddenRows">The rows the sheet hides, as runs in order that do not overlap, or null for none.</param>
+    /// <param name="frozen">The rows and columns the sheet's view freezes, or null for none.</param>
+    /// <param name="columns">The column widths, or null.</param>
+    /// <param name="visibility">Whether the sheet is shown.</param>
+    /// <param name="outline">The groups of the sheet's rows, as the overload that takes them alone does, or null for none.</param>
+    public XlsxSheetWriter AddSheet(string name, IReadOnlyList<XlsxRowHeightRun> rowHeights, XlsxColor? tabColor = null,
+        IReadOnlyList<XlsxRowRun>? hiddenRows = null, XlsxFrozenPanes? frozen = null, IReadOnlyList<XlsxColumn>? columns = null,
+        XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible, XlsxOutline? outline = null)
+    {
+        ArgumentNullException.ThrowIfNull(rowHeights);
+        return AddSheet(name, columns, visibility, frozen, hiddenRows ?? [], rowHeights, tabColor, outline);
+    }
 
     /// <summary>
     /// Begins the next worksheet as <see cref="AddSheet(string, IReadOnlyList{XlsxRowRun}, XlsxFrozenPanes?, IReadOnlyList{XlsxColumn}?, XlsxSheetVisibility)"/>
@@ -180,14 +204,14 @@ public sealed class XlsxWriter : IAsyncDisposable
         XlsxFrozenPanes? frozen = null, IReadOnlyList<XlsxColumn>? columns = null, XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible)
     {
         ArgumentNullException.ThrowIfNull(outline);
-        return AddSheet(name, columns, visibility, frozen, hiddenRows ?? [], tabColor, outline);
+        return AddSheet(name, columns, visibility, frozen, hiddenRows ?? [], [], tabColor, outline);
     }
 
     private XlsxSheetWriter AddSheet(string name, IReadOnlyList<XlsxColumn>? columns, XlsxSheetVisibility visibility, XlsxFrozenPanes? frozen)
-        => AddSheet(name, columns, visibility, frozen, [], null);
+        => AddSheet(name, columns, visibility, frozen, [], [], null);
 
     private XlsxSheetWriter AddSheet(string name, IReadOnlyList<XlsxColumn>? columns, XlsxSheetVisibility visibility, XlsxFrozenPanes? frozen,
-        IReadOnlyList<XlsxRowRun> hiddenRows, XlsxColor? tabColor, XlsxOutline? outline = null)
+        IReadOnlyList<XlsxRowRun> hiddenRows, IReadOnlyList<XlsxRowHeightRun> rowHeights, XlsxColor? tabColor, XlsxOutline? outline = null)
     {
         ObjectDisposedException.ThrowIf(completed, this);
         CheckName(name);
@@ -214,6 +238,24 @@ public sealed class XlsxWriter : IAsyncDisposable
             CheckLevel(run.Level, $"The grouped rows {run.First} to {run.Last} are", nameof(outline));
             groupedLast = run.Last;
         }
+        var givenLast = -1;
+        foreach (var run in rowHeights)
+        {
+            ArgumentNullException.ThrowIfNull(run, nameof(rowHeights));
+            if (run.First < 0 || run.Last < run.First || run.Last >= XlsxCellReference.MaxRows)
+                throw new ArgumentException($"The rows given a height {run.First} to {run.Last} lie outside the sheet's rows.", nameof(rowHeights));
+            if (run.First <= givenLast)
+                throw new ArgumentException($"The rows given a height {run.First} to {run.Last} come before or overlap others, which end at {givenLast}.", nameof(rowHeights));
+            givenLast = run.Last;
+        }
+        foreach (var run in rowHeights)
+        {
+            if (!(run.Height > 0 && run.Height <= XlsxSheetWriter.MaxRowHeight))
+            {
+                throw new ArgumentException(string.Create(CultureInfo.InvariantCulture,
+                    $"The rows {run.First} to {run.Last} are given the height {run.Height}; a row's is more than 0 and at most {XlsxSheetWriter.MaxRowHeight} points."), nameof(rowHeights));
+            }
+        }
         if (frozen is not null)
         {
             if (frozen.Rows < 0 || frozen.Columns < 0 || frozen.Rows >= XlsxCellReference.MaxRows || frozen.Columns >= XlsxCellReference.MaxColumns)
@@ -239,7 +281,7 @@ public sealed class XlsxWriter : IAsyncDisposable
         sheets.Add((name, visibility));
         var entry = zip.CreateEntry($"xl/worksheets/sheet{index + 1}.xml", CompressionLevel.Optimal);
         current = new XlsxSheetWriter(this, index, name, XmlWriter.Create(new CountedPart(this, entry.Open(), entry.FullName, name), Settings), columns,
-            index == options.ActiveSheet, frozen, [.. hiddenRows], tabColor, new XlsxOutline(grouped, outline is { SummaryAbove: true }, outline is { SummaryLeft: true }));
+            index == options.ActiveSheet, frozen, [.. hiddenRows], [.. rowHeights], tabColor, new XlsxOutline(grouped, outline is { SummaryAbove: true }, outline is { SummaryLeft: true }));
         return current;
     }
 
@@ -952,15 +994,24 @@ public sealed class XlsxSheetWriter
     /// <summary>The rows hidden, as runs in order; where more are hidden than shown, the sheet hides rows by default and lists the rest.</summary>
     private readonly XlsxRowRun[] hidden;
     private readonly bool zeroHeight;
-    /// <summary>The first run that does not end before the row being begun: rows are begun in order, so it only moves on.</summary>
+    /// <summary>The most points a row's height takes, as Excel's.</summary>
+    internal const double MaxRowHeight = 409.5;
+    /// <summary>The height written of a row fitted to its text, which the application that opens the file fits again: Calibri 11's line.</summary>
+    private const string FittedHeight = "15";
+    /// <summary>The rows whose height is set by hand, as runs in order.</summary>
+    private readonly XlsxRowHeightRun[] heights;
+    /// <summary>The height written as every row's, where more rows are given one than not; null for none.</summary>
+    private readonly double? defaultHeight;
+    /// <summary>The first run of each that does not end before the row being begun: rows are begun in order, so they only move on.</summary>
     private int runAt;
+    private int heightAt;
     /// <summary>The rows grouped, or that mark a group collapsed, as runs in order.</summary>
     private readonly IReadOnlyList<XlsxOutlineRun> grouped;
     /// <summary>The first of them that does not end before the row being begun.</summary>
     private int groupedAt;
 
     internal XlsxSheetWriter(XlsxWriter owner, int index, string name, XmlWriter xml, IReadOnlyList<XlsxColumn>? columns, bool active,
-        XlsxFrozenPanes? frozen, XlsxRowRun[] hidden, XlsxColor? tabColor, XlsxOutline outline)
+        XlsxFrozenPanes? frozen, XlsxRowRun[] hidden, XlsxRowHeightRun[] heights, XlsxColor? tabColor, XlsxOutline outline)
     {
         this.owner = owner;
         this.columns = columns ?? [];
@@ -968,6 +1019,11 @@ public sealed class XlsxSheetWriter
         grouped = outline.Rows;
         var hiddenCount = hidden.Sum(run => (long)run.Last - run.First + 1);
         zeroHeight = hiddenCount > XlsxCellReference.MaxRows - hiddenCount;
+        this.heights = heights;
+        var heightCount = heights.Sum(run => (long)run.Last - run.First + 1);
+        // The height the most rows have; the first met of several alike.
+        if (heightCount > XlsxCellReference.MaxRows - heightCount)
+            defaultHeight = heights.GroupBy(run => run.Height).MaxBy(rows => rows.Sum(run => (long)run.Last - run.First + 1))!.Key;
         this.xml = xml;
         this.index = index;
         Name = name;
@@ -1017,7 +1073,9 @@ public sealed class XlsxSheetWriter
         xml.WriteEndElement();
         xml.WriteEndElement();
         xml.WriteStartElement("sheetFormatPr");
-        xml.WriteAttributeString("defaultRowHeight", "15");
+        xml.WriteAttributeString("defaultRowHeight", defaultHeight is { } every ? every.ToString("R", CultureInfo.InvariantCulture) : FittedHeight);
+        if (defaultHeight is not null)
+            xml.WriteAttributeString("customHeight", "1");
         if (zeroHeight)
             xml.WriteAttributeString("zeroHeight", "1");
         // The deepest levels, which size the margins Excel draws the outline in.
@@ -1535,11 +1593,31 @@ public sealed class XlsxSheetWriter
         return groupedAt < grouped.Count ? grouped[groupedAt] : null;
     }
 
-    /// <summary>Writes on the row element open what of <paramref name="row"/> is the sheet's and no cell's: whether it is hidden, and how it is grouped.</summary>
+    /// <summary>The first run of rows of a height set by hand that does not end before <paramref name="row"/>, which is not before any row asked of it before.</summary>
+    private XlsxRowHeightRun? HeightFrom(int row)
+    {
+        while (heightAt < heights.Length && heights[heightAt].Last < row)
+            heightAt++;
+        return heightAt < heights.Length ? heights[heightAt] : null;
+    }
+
+    /// <summary>
+    /// Writes on the row element open what of <paramref name="row"/> is the sheet's and no cell's: whether it is hidden, its height,
+    /// one set by hand or, where the sheet gives every row one, that this row's is fitted, and how it is grouped.
+    /// </summary>
     private void RowState(int row)
     {
         if (RunFrom(row) is { } run && run.First <= row)
             xml.WriteAttributeString("hidden", "1");
+        if (HeightFrom(row) is { } given && given.First <= row)
+        {
+            xml.WriteAttributeString("ht", given.Height.ToString("R", CultureInfo.InvariantCulture));
+            xml.WriteAttributeString("customHeight", "1");
+        }
+        else if (defaultHeight is not null)
+        {
+            xml.WriteAttributeString("ht", FittedHeight);
+        }
         if (OutlineFrom(row) is not { } outline || outline.First > row)
             return;
         if (outline.Level > 0)
@@ -1550,7 +1628,9 @@ public sealed class XlsxSheetWriter
 
     /// <summary>
     /// Ends the row open, and writes the rows after the last one begun and before <paramref name="end"/> that hold no cell
-    /// but must be listed: the hidden ones, marked so, or, where the sheet hides rows by default, the shown ones; and those grouped.
+    /// but must be listed, each being other than what the sheet says of every row: the hidden ones, or, where the sheet
+    /// hides rows by default, the shown ones; those of a height set by hand, or, where the sheet gives every row one,
+    /// those of another or of none; and those grouped.
     /// </summary>
     private void FillTo(int end)
     {
@@ -1562,13 +1642,15 @@ public sealed class XlsxSheetWriter
         {
             // The rows from here to where a run begins or ends are all listed, or none of them is.
             var run = RunFrom(next);
+            var heightRun = HeightFrom(next);
             var outline = OutlineFrom(next);
             var inHidden = run is not null && run.First <= next;
+            var height = heightRun is not null && heightRun.First <= next ? heightRun.Height : (double?)null;
             var inGrouped = outline is not null && outline.First <= next;
-            var until = Math.Min(end, Math.Min(
-                run is null ? XlsxCellReference.MaxRows : inHidden ? run.Last + 1 : run.First,
+            var until = Math.Min(Math.Min(end, run is null ? XlsxCellReference.MaxRows : inHidden ? run.Last + 1 : run.First), Math.Min(
+                heightRun is null ? XlsxCellReference.MaxRows : height is null ? heightRun.First : heightRun.Last + 1,
                 outline is null ? XlsxCellReference.MaxRows : inGrouped ? outline.Last + 1 : outline.First));
-            if (inHidden != zeroHeight || inGrouped)
+            if (inHidden != zeroHeight || height != defaultHeight || inGrouped)
             {
                 for (; next < until; next++)
                     ListRow(next);

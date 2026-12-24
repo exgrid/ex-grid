@@ -96,6 +96,13 @@
                 opens frozen from row 1, because ExSheet freezes the Sheet's first rows; the Open Report says each.
             </li>
             <li>
+                <b>Row heights and wrapped text are carried</b>: a height someone set in the file opens as
+                <a href="exsheet/formatting#row-heights-and-wrapped-text">a height set by hand</a> and is written again, in points, and so are wrapping, the
+                vertical alignment and the indent. A height Excel only fitted to the text is not read: the row is fitted
+                here, in the font it is shown in, and Excel fits it again when it opens the file. Text justified or
+                distributed opens wrapped, and the Open Report says so.
+            </li>
+            <li>
                 <b>Hidden rows and columns are carried</b>: rows and columns hidden in the file open
                 <a href="exsheet/workbook#hidden-rows-and-columns">hidden</a>, a column given no width among them, and
                 are written hidden again. A sheet that hides every row below its data is written as Excel writes one,

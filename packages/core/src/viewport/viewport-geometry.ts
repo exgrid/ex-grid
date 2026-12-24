@@ -1,6 +1,6 @@
 import { clamp, finite, finitePositive, wholeAtLeast } from './checks';
 import type { GroupSpanIndex } from './group-spans';
-import { EvenRows, rowOffsetsOf, type RowHeights, type RowOffsets, type RowPlacement } from './row-heights';
+import { EvenRows, RowHeights, rowOffsetsOf, type RowOffsets, type RowPlacement } from './row-heights';
 import { rowRange, type RowRange } from './row-range';
 
 /**
@@ -31,7 +31,7 @@ export class ViewportGeometry {
      * {@link ViewportGeometry.maxScrollHeightPx}, which is compressed at every scale. Such a result cannot be made to
      * fit by a shorter row height, and at four times a wheel notch still moves less than a Viewport.
      */
-    static readonly maxVariedHeightPx = 4 * ViewportGeometry.maxScrollHeightPx;
+    static readonly maxVariedHeightPx = RowHeights.maxResultHeightPx;
 
     /** How far short of the told ceiling a compressed spacer stops, so a ceiling that moves by a fraction
      * of a pixel under zoom cannot clamp it after all (ADR-0053). */
