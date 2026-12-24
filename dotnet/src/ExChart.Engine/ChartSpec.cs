@@ -95,11 +95,12 @@ public static class ChartSpec
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "method", "interpolated", "key", "triangles",
          "xFormat", "yFormat", "zFormat"];
     internal static readonly string[] TriangleKeys = ["data", "a", "b", "c"];
-    internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format", "groups", "bins"];
+    internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format", "groups", "bins", "order"];
     internal static readonly string[] BinKeys = ["width", "count"];
+    internal static readonly string[] OrderKeys = ["by", "first", "most"];
     internal static readonly string[] SeriesKeys =
         ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "mergeTo", "label", "panel", "stack", "share", "total", "sum", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
-         "split", "line", "marker", "colourAs", "forecast", "pointLabels"];
+         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative"];
     internal static readonly string[] ForecastKeys = ["column", "values", "meaning"];
     internal static readonly string[] PointLabelKeys = ["at", "text"];
     private static readonly Dictionary<string, LabelAt> LabelAts = new()
@@ -143,7 +144,7 @@ public static class ChartSpec
         "Draws a chart of data a capability already made. Name each table by the Data Handle the capability returned, and its columns; "
         + "never copy its values into the spec. Every series says its kind: level (a quantity at an instant), rateOverInterval "
         + "(a rate constant over an interval), amountPerPeriod (a total over its interval), amount (a quantity that "
-        + "belongs whole to one position, such as a desk's P&L: a bar from zero, one row a position; on an axis with bins, how many rows each bin holds, a histogram), change (what a position "
+        + "belongs whole to one position, such as a desk's P&L: a bar from zero, one row a position; on an axis with bins, how many rows each bin holds, a histogram; the largest few with the axis' order, and a Pareto chart with its cumulative as well), change (what a position "
         + "adds to the ones before it, such as what a risk factor added to a book's value: a bar from where they had come to, "
         + "a waterfall, its totals marked in a column or added up by the chart), observation (one thing "
         + "measured on two quantities, never joined) or priceRange (open, high, low and close); a level or an observation may carry an interval "
@@ -347,7 +348,8 @@ public static class ChartSpec
                 "down": { "type": "boolean", "description": "Runs the positions down the left side, each name whole beside its row, so that amounts and changes lie as horizontal bars: for long names, or for more than about ten. Takes amount, change and level series only." },
                 "format": { "type": "string", "description": "An Excel format code the positions are written by: a date code across dates, such as mmm yyyy or hh:mm, or a number code across numbers." },
                 "groups": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Columns that say which groups the labels stand in, outermost first, such as [\"Region\"] with x \"Country\": each group's positions stand together, its name said once under them; a change's rows keep their own order. Not x itself. Every series' table holds them, and a position is then named whole as \"Europe / Italy\"." },
-                "bins": { "type": "object", "additionalProperties": false, "maxProperties": 1, "description": "Divides an axis of numbers into bins of one width, for how values spread, a histogram: an amount then names x and no y, and is how many of its rows each bin holds. {} takes the width the values ask for, which the answer says.", "properties": { "width": { "type": "number", "exclusiveMinimum": 0 }, "count": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "About how many bins; their width is round." } } }
+                "bins": { "type": "object", "additionalProperties": false, "maxProperties": 1, "description": "Divides an axis of numbers into bins of one width, for how values spread, a histogram: an amount then names x and no y, and is how many of its rows each bin holds. {} takes the width the values ask for, which the answer says.", "properties": { "width": { "type": "number", "exclusiveMinimum": 0 }, "count": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "About how many bins; their width is round." } } },
+                "order": { "type": "object", "additionalProperties": false, "description": "Stands the names of a labels axis in the order of a value, for the largest or the smallest few, and beside an amount's cumulative a Pareto chart: {} puts the largest first. Name it instead of sorting or cutting the rows yourself.", "properties": { "by": { "type": "string", "description": "The id of the series whose value it is; needed where there are several." }, "first": { "enum": ["largest", "smallest"] }, "most": { "type": "integer", "minimum": 1, "description": "How many names are kept, from the first; the answer says how many are left out and what they come to." } } }
               }
             },
             "series": {
@@ -373,6 +375,7 @@ public static class ChartSpec
                 "share": { "type": "boolean", "description": "Whether a series of a stack is drawn as its share of the stack's total, on an axis from 0% to 100%: give it to every series of the stack. Leave it out where the total matters as well." },
                 "total": { "type": "string", "description": "A change's column of true and false, true where the row is a total the running value stands at, such as an opening or a closing value: y holds that total, and its bar is drawn from zero." },
                 "sum": { "type": "string", "description": "On a labels axis, the name of a bar the chart adds after a change's last row for what its rows come to: name one instead of adding the rows up yourself." },
+                "cumulative": { "type": "string", "description": "On an amount, the name of a line the chart adds on the other vertical axis, the share of the whole reached at each position, such as \"Cumulative share\": with the axis' order a Pareto chart, and as well over bins or months." },
                 "axis": { "enum": ["left", "right"], "description": "The vertical axis it reads on." },
                 "fromZero": { "type": "boolean", "description": "Whether its axis reaches zero; false for a rate or a volatility." },
                 "step": { "enum": ["preceding", "following"], "description": "Which interval a step's point stands for." },
@@ -581,9 +584,13 @@ public static class ChartSpec
 
     // A series as the spec says it, before its split is drawn as a series a value and its look is chosen (ADR-0811). Expected
     // is what each row's value is where it is a forecast (ADR-0812), null where the spec marks none, and Counted what each row holds where the
-    // series is a count of its rows in bins (ADR-0903), which has no points until every series is read.
+    // series is a count of its rows in bins (ADR-0903), which has no points until every series is read. Cumulative is what the line that says how much
+    // of the whole is reached is called, where an amount asks for one (ADR-0904).
     private sealed record SeriesRead(ChartSeries Series, List<SplitValue>? Split, string? Line, string? Marker, string? ColourAs, string? Sum,
-        double[] Positions, string?[]? Expected, ChartValue?[]? Counted);
+        double[] Positions, string?[]? Expected, ChartValue?[]? Counted, string? Cumulative);
+
+    // The order an axis of labels asks for (ADR-0904): by which series, whether the smallest value stands first, and how many names are kept.
+    private sealed record AxisOrder(string? By, bool SmallestFirst, int? Most);
 
     // A series of the chart, the path of the spec's series it was read from, and the bar a walk asks to have added up after
     // its last row (ADR-0751); and what the rows hold that it counts in bins (ADR-0903).
@@ -595,7 +602,7 @@ public static class ChartSpec
         private int _series;
 
         // A label axis' categories, in the order the data first shows them (ADR-0251), and the columns of the groups they stand in (ADR-0755).
-        private readonly LabelPositions _labels = new();
+        private LabelPositions _labels = new();
         private List<string> _groupColumns = [];
 
         // Whether the groups' rows were gathered, so that the axis runs in another order than they do.
@@ -647,11 +654,16 @@ public static class ChartSpec
                 CheckRound(Round.Name(shape), root, axisElement, values, seriesArray);
             _groupColumns = GroupColumns(axisElement, values);
             var rule = BinsOfAxis(axisElement, values, scale, seriesArray);
+            var order = OrderOfAxis(axisElement, values, seriesArray);
             Gather(seriesArray);
             var read = new List<SeriesRead>();
             foreach (var s in seriesArray.EnumerateArray())
                 read.Add(Series(s, $"series[{read.Count}]", values, round is not null, rule is not null));
-            var (binWidth, placed) = Counted(Summed(Placed(read)), rule);
+            read = Ordered(read, order);
+            var (binWidth, counted) = Counted(Summed(Placed(read)), rule);
+            // Every name's value, as a mean and a line of the shares reached are of, and then the names that are kept (ADR-0904).
+            var whole = WithReached(counted, read);
+            var placed = Kept(whole, order);
             var notes = Notes(root);
             var axis = new ChartAxis
             {
@@ -681,7 +693,7 @@ public static class ChartSpec
             var series = placed.Select(p => p.Series).ToList();
             if (round is not null)
                 Defined("round", () => new ChartDefinition(axis, series) { Round = round });
-            IReadOnlyList<ReferenceLine> lines = root.TryGetProperty("referenceLines", out var linesElement) ? ReferenceLinesOf(linesElement, values, read, series) : [];
+            IReadOnlyList<ReferenceLine> lines = root.TryGetProperty("referenceLines", out var linesElement) ? ReferenceLinesOf(linesElement, values, read, series, whole.ConvertAll(p => p.Series)) : [];
             IReadOnlyList<EventMark> events = root.TryGetProperty("eventMarks", out var eventsElement) ? EventMarksOf(eventsElement, values, read, axis, series) : [];
             notes.AddRange(_remarks);
             var totals = root.TryGetProperty("stackLabels", out var totalsElement) ? Labels(totalsElement, "stackLabels", SeriesKind.Amount, "the total of a stack") : null;
@@ -756,6 +768,8 @@ public static class ChartSpec
                     throw Refuse($"{path}.stack", $"{path}.stack is missing: {a} is drawn of the shares of one stack, so every series names it, such as \"stack\": \"Exposure\".");
                 if (Bool(s, "share", path) != true)
                     throw Refuse($"{path}.share", $"{path}.share is missing: {a} is drawn of shares, so every series says \"share\": true.");
+                if (s.TryGetProperty("cumulative", out _))
+                    throw Refuse($"{path}.cumulative", $"{path}.cumulative is a line along an axis, and {a} has none.");
             }
             if (list.GetArrayLength() == 1 && own is [var first] && String(first.S, "split", first.Path) is null)
                 throw Refuse($"{first.Path}.split", $"{first.Path}.split is missing: the slices of {a} are its series, so split names the column whose values are the slices, and x the column of the circles; without x there is one circle.");
@@ -775,7 +789,7 @@ public static class ChartSpec
 
         // The lines the chart's values are read against (ADR-0814). One whose value the data does not hold is a remark and no
         // refusal: a saved chart is drawn again over rows that may hold it no more.
-        private List<ReferenceLine> ReferenceLinesOf(JsonElement list, AxisValues values, List<SeriesRead> read, List<ChartSeries> series)
+        private List<ReferenceLine> ReferenceLinesOf(JsonElement list, AxisValues values, List<SeriesRead> read, List<ChartSeries> series, List<ChartSeries> whole)
         {
             if (list.ValueKind != JsonValueKind.Array)
                 throw Refuse("referenceLines", "referenceLines is a list of lines, each with its name and where it stands.");
@@ -804,7 +818,7 @@ public static class ChartSpec
                 if (l.TryGetProperty("at", out var at) && at.ValueKind == JsonValueKind.Object
                     && new[] { "mean", "median" }.FirstOrDefault(s => at.TryGetProperty(s, out _)) is { } statistic)
                 {
-                    if (Statistic(l, at, statistic, name, path, read, series) is { } computed)
+                    if (Statistic(l, at, statistic, name, path, read, whole) is { } computed)
                         lines.Add(computed with { Tone = tone, Reach = reach });
                     continue;
                 }
@@ -1076,7 +1090,7 @@ public static class ChartSpec
             var splitIn = new Dictionary<(bool Bars, string Panel), int>();
             for (var i = 0; i < read.Count; i++)
             {
-                var (series, split, line, marker, colourAs, sum, positions, expected, counted) = read[i];
+                var (series, split, line, marker, colourAs, sum, positions, expected, counted, _) = read[i];
                 var path = $"series[{i}]";
                 if (split is null)
                 {
@@ -1489,10 +1503,144 @@ public static class ChartSpec
         // A series and its split with their rows along the axis, where the groups gathered it: a line joins its neighbours there (ADR-0755).
         private (ChartSeries Series, List<SplitValue>? Split) Along(ChartSeries series, List<SplitValue>? split, double[] positions)
         {
-            if (!_gathered || series.Kind is SeriesKind.Observation or SeriesKind.Amount) return (series, split);
+            return !_gathered || series.Kind is SeriesKind.Observation or SeriesKind.Amount ? (series, split) : Sorted(series, split, positions);
+        }
+
+        // A series and its split with their rows along the axis.
+        private static (ChartSeries Series, List<SplitValue>? Split) Sorted(ChartSeries series, List<SplitValue>? split, double[] positions)
+        {
             List<int> InOrder(IEnumerable<int> rows) => rows.OrderBy(r => positions[r]).ToList();
             return split is null ? (RowsOf(series, InOrder(Enumerable.Range(0, positions.Length))), split)
                 : (series, split.ConvertAll(own => own with { Rows = InOrder(own.Rows) }));
+        }
+
+        // The order an axis of labels asks its names to stand in, checked against what the series are before their rows are read (ADR-0904).
+        private static AxisOrder? OrderOfAxis(JsonElement axis, AxisValues values, JsonElement list)
+        {
+            if (!axis.TryGetProperty("order", out _)) return null;
+            const string at = "axis.order";
+            var e = Object(axis, "order", "axis");
+            Known(e, at, OrderKeys);
+            if (values != AxisValues.Labels)
+                throw Refuse(at, $"{at} arranges the names of an axis of labels, and axis.values is \"{(values == AxisValues.Dates ? "dates" : "numbers")}\", which have an order of their own.");
+            if (axis.TryGetProperty("groups", out _))
+                throw Refuse(at, $"{at} is not said beside groups: a name stands in its group, wherever its value would put it.");
+            var by = String(e, "by", at);
+            var smallest = e.TryGetProperty("first", out _) && Choice(e, "first", at, new Dictionary<string, bool> { ["largest"] = false, ["smallest"] = true }, "which value stands first");
+            var kept = 0;
+            var cut = e.TryGetProperty("most", out var most);
+            if (cut && !(most.ValueKind == JsonValueKind.Number && most.TryGetInt32(out kept) && kept >= 1))
+                throw Refuse($"{at}.most", $"{at}.most is a whole number from 1 up: how many names are kept, from the first.");
+            foreach (var (s, i) in list.EnumerateArray().Select((s, i) => (s, i)))
+                if (s.ValueKind == JsonValueKind.Object && s.TryGetProperty("kind", out var said) && said.ValueKind == JsonValueKind.String
+                    && Kinds.TryGetValue(said.GetString()!, out var kind) && kind is not (SeriesKind.Amount or SeriesKind.Level))
+                    throw Refuse(at, kind == SeriesKind.Change ? $"{at} is not said beside a change: series[{i}] is a walk, whose steps stand in the order they add up in."
+                        : $"{at} arranges the names of amounts and levels, which have one value at each, and series[{i}] is of kind \"{said.GetString()}\".");
+            return new AxisOrder(by, smallest, cut ? kept : null);
+        }
+
+        // Every series with its names in the order of the value the axis asks for, and the labels in it (ADR-0904). A name `most` leaves out stands
+        // after those it keeps.
+        private List<SeriesRead> Ordered(List<SeriesRead> read, AxisOrder? order)
+        {
+            if (order is null) return read;
+            var by = OrderedBy(read, order.By);
+            var values = ValuesAlong(by, _labels.Labels.Length);
+            var ranked = Ranking.OrderOf(values, order.SmallestFirst);
+            var most = Math.Min(order.Most ?? ranked.Count, ranked.Count);
+            if (most < ranked.Count)
+                Remark(Ranking.NoteOf(values, ranked, order.SmallestFirst, most, by.Series.Name, by.Series.Kind == SeriesKind.Amount));
+            var places = new double[ranked.Count];
+            for (var place = 0; place < ranked.Count; place++)
+                places[ranked[place]] = place;
+            _labels = _labels.Arranged(ranked);
+            return read.ConvertAll(own =>
+            {
+                var positions = own.Positions.Select(x => places[(int)x]).ToArray();
+                var series = own.Series with { Points = own.Series.Points.Select(p => p with { X = places[(int)p.X] }).ToArray() };
+                if (own.Expected is { } expected)
+                    series = series with { Forecasts = ForecastParts(positions, Enumerable.Range(0, positions.Length), expected) };
+                var (sorted, split) = Sorted(series, own.Split, positions);
+                return own with { Series = sorted, Split = split, Positions = positions };
+            });
+        }
+
+        // The series whose values an axis' order is by, which has one at each name (ADR-0904).
+        private static SeriesRead OrderedBy(List<SeriesRead> read, string? id)
+        {
+            const string at = "axis.order.by";
+            var ids = string.Join(", ", read.Select(r => r.Series.Id));
+            if (id is null && read.Count > 1)
+                throw Refuse(at, $"{at} is missing: it names the id of the series whose value the names stand in the order of, one of {ids}.");
+            var by = id is null ? read[0] : read.Find(r => r.Series.Id == id)
+                ?? throw Refuse(at, $"{at} \"{id}\" is no series of this chart: it names the id of one of {ids}.");
+            if (by.Split is not null && by.Series.Stack is null)
+                throw Refuse(at, $"{at}: \"{by.Series.Id}\" is split side by side and has no one value at a name: name a stack its values add up in, or order by another series.");
+            return by;
+        }
+
+        // What `by` comes to at each of `count` names, null where it has no value there, or lacks a part of its stack, which then has no total (ADR-0750).
+        private static List<ChartValue?> ValuesAlong(SeriesRead by, int count)
+        {
+            var parts = Enumerable.Range(0, count).Select(_ => new List<ChartValue?>()).ToList();
+            for (var r = 0; r < by.Series.Points.Count; r++)
+                parts[(int)by.Positions[r]].Add(by.Series.Points[r].Y);
+            var all = by.Split?.Count ?? 1;
+            return parts.ConvertAll(ys => ys.Count < all || ys.Contains(null) ? (ChartValue?)null : Bars.ExactSum(ys.Select(y => y!.Value)));
+        }
+
+        // Every series, and after an amount that asks for one the line that says how much of its whole is reached (ADR-0904).
+        private List<PlacedSeries> WithReached(List<PlacedSeries> placed, List<SeriesRead> read)
+        {
+            var lines = new Dictionary<PlacedSeries, PlacedSeries>(ReferenceEqualityComparer.Instance);
+            for (var i = 0; i < read.Count; i++)
+            {
+                var at = $"series[{i}]";
+                var own = placed.FindAll(p => p.Path == at);
+                if (read[i].Cumulative is { } name && own.Count > 0)
+                    lines[own[^1]] = LineOf(read[i], name, own, placed, $"{at}.cumulative");
+            }
+            return placed.SelectMany(p => lines.TryGetValue(p, out var line) ? new[] { p, line } : [p]).ToList();
+        }
+
+        // The line that says how much of what `own`, one series of the spec, comes to is reached at each position, on the axis the bars leave free.
+        private PlacedSeries LineOf(SeriesRead read, string name, List<PlacedSeries> own, List<PlacedSeries> placed, string path)
+        {
+            var series = read.Series;
+            var others = placed.FindAll(p => !own.Contains(p, ReferenceEqualityComparer.Instance) && p.Series.Panel == series.Panel);
+            if (read.Split is not null && series.Stack is null)
+                throw Refuse(path, $"{path} is the share of one whole, and the values of split stand side by side: name a stack they add up in.");
+            if (series.Stack is not null && others.Find(p => p.Series.Stack == series.Stack) is { } beside)
+                throw Refuse(path, $"{path} is the share of what \"{series.Id}\" comes to, and \"{beside.Series.Id}\" stands in its stack: read the whole stack from one series, with split.");
+            var axis = series.Axis == AxisSide.Right ? AxisSide.Left : AxisSide.Right;
+            if (others.Find(p => p.Series.Axis == axis) is { } taken)
+                throw Refuse(path, $"{path} is a line of shares on the {(axis == AxisSide.Right ? "right" : "left")} axis, which \"{taken.Series.Id}\" reads its values on: move that series to a panel of its own.");
+            var reached = Reached.Along(PartsOf(own.ConvertAll(p => p.Series.Points)));
+            // Written as the amount is; a code that cannot be read is refused at its own path.
+            var code = ChartCodes.Read(series.FormatCode).Read;
+            Remark(reached.NoteOf($"\"{name}\"", value => code is null ? Ranking.Figure(value) : series.Write(value)));
+            return new(ChartSeries.Of($"{series.Id}/cumulative", name, SeriesKind.Level, reached.Points) with { Panel = series.Panel, Axis = axis, FormatCode = "0.0%" }, path, null, null);
+        }
+
+        // The points of a stack's parts, and at a position that lacks one a point with no value: the stack has no total there (ADR-0750).
+        private static IEnumerable<ChartPoint> PartsOf(List<IReadOnlyList<ChartPoint>> parts)
+        {
+            var all = parts.SelectMany(points => points.Select(p => p.X)).Distinct().ToList();
+            return parts.SelectMany(points => points.Concat(all.Except(points.Select(p => p.X)).Select(x => new ChartPoint(x, null))));
+        }
+
+        // The names `most` keeps, and what every series has there (ADR-0904).
+        private List<PlacedSeries> Kept(List<PlacedSeries> placed, AxisOrder? order)
+        {
+            if (order?.Most is not { } most || most >= _labels.Labels.Length) return placed;
+            _labels = _labels.Arranged(Enumerable.Range(0, most));
+            return placed.ConvertAll(p => p with
+            {
+                Series = RowsOf(p.Series, Enumerable.Range(0, p.Series.Points.Count).Where(i => p.Series.Points[i].X < most).ToList()) with
+                {
+                    Forecasts = p.Series.Forecasts.Where(f => f.From < most).Select(f => f with { To = Math.Min(f.To, most - 1) }).ToArray(),
+                },
+            });
         }
 
         // The table a series reads says which groups its rows stand in (ADR-0755).
@@ -1689,6 +1837,9 @@ public static class ChartSpec
             var share = Bool(s, "share", path) == true;
             if (share && stack is null)
                 throw Refuse($"{path}.share", $"{path}.share draws a series as its share of what its stack comes to, and it names no stack.");
+            var cumulative = String(s, "cumulative", path);
+            if (cumulative is not null)
+                CheckCumulative(cumulative, $"{path}.cumulative", kind, kindText, share);
             result = result with
             {
                 Panel = panel,
@@ -1731,7 +1882,18 @@ public static class ChartSpec
             if (expected is not null)
                 result = result with { Forecasts = ForecastParts(positions, Enumerable.Range(0, positions.Length), expected) };
             var (own, ofSplit) = Along(result, split, positions);
-            return new SeriesRead(own, ofSplit, line, marker, colourAs, sum, positions, expected, counted);
+            return new SeriesRead(own, ofSplit, line, marker, colourAs, sum, positions, expected, counted, cumulative);
+        }
+
+        // What the line of the shares reached is said of (ADR-0904).
+        private static void CheckCumulative(string name, string path, SeriesKind kind, string kindText, bool share)
+        {
+            if (kind != SeriesKind.Amount)
+                throw Refuse(path, $"{path} is the share of the whole an amount reaches, position after position, and kind \"{kindText}\" adds up to none.");
+            if (string.IsNullOrWhiteSpace(name))
+                throw Refuse(path, $"{path} is empty: it names the line that says how much of the whole is reached, such as \"Cumulative share\".");
+            if (share)
+                throw Refuse(path, $"{path} is not said beside share, which draws every position as a whole of its own.");
         }
 
         // The labels a series writes beside its points (ADR-0813), refused where its kind has no such point.
@@ -1912,9 +2074,9 @@ public static class ChartSpec
                 if (!keys.Contains(p.Name))
                 {
                     var at = path.Length == 0 ? p.Name : $"{path}.{p.Name}";
-                    // A Reference Line's and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), and the bins their width
-                    // (ADR-0903), so there the sentence would send an AI the wrong way.
-                    var numbers = !path.StartsWith("referenceLines[", StringComparison.Ordinal) && !path.StartsWith("eventMarks[", StringComparison.Ordinal) && path != "axis.bins" && p.Value.ValueKind is JsonValueKind.Number or JsonValueKind.Array
+                    // A Reference Line's and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), the bins their width
+                    // (ADR-0903) and an order how many names it keeps (ADR-0904), so there the sentence would send an AI the wrong way.
+                    var numbers = !path.StartsWith("referenceLines[", StringComparison.Ordinal) && !path.StartsWith("eventMarks[", StringComparison.Ordinal) && path is not ("axis.bins" or "axis.order") && p.Value.ValueKind is JsonValueKind.Number or JsonValueKind.Array
                         ? " a spec holds no values of the data, only the columns they are read from;" : "";
                     throw Refuse(at, $"{at} is not part of a Chart Spec:{numbers} {(path.Length == 0 ? "a spec" : path)} takes {string.Join(", ", keys)}.");
                 }

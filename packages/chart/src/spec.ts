@@ -9,6 +9,7 @@ import {
     type JsonObject, type JsonValue, type SnapshotDecimal,
 } from '@ex-grid/data';
 import { linePatterns, markerShapes } from './appearance';
+import { exactSum } from './bars';
 import { binsOf, mostBins, type BinRule } from './bins';
 import type { ChartData } from './chart-data';
 import type { ChartSource, ChartSourceAnswer } from './chart-source';
@@ -23,8 +24,9 @@ import type {
 import { LabelPositions, gathered } from './label-positions';
 import { elementAt, itemAt } from './must';
 import { candlePeriods } from './price-ranges';
+import { figure, rankOrder, rankingNote, reachedAlong, reachedNote } from './ranking';
 import { SurfaceDefinition, checkZCode, surfaceWriter, type SurfaceAxisOptions, type SurfaceNode, type SurfaceTriangle } from './surface';
-import { ChartRefusedError, toNumber } from './values';
+import { ChartRefusedError, readCode, toNumber } from './values';
 
 /**
  * A Chart Spec that cannot be drawn (ADR-0320): its message names the path in the spec and the reason, in
@@ -121,11 +123,12 @@ const surfaceKeys = [
     'xFormat', 'yFormat', 'zFormat',
 ];
 const triangleKeys = ['data', 'a', 'b', 'c'];
-const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format', 'groups', 'bins'];
+const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format', 'groups', 'bins', 'order'];
 const binKeys = ['width', 'count'];
+const orderKeys = ['by', 'first', 'most'];
 const seriesKeys = [
     'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'mergeTo', 'label', 'panel', 'stack', 'share', 'total', 'sum', 'axis', 'fromZero', 'step', 'colour',
-    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels',
+    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels', 'cumulative',
 ];
 const forecastKeys = ['column', 'values', 'meaning'];
 const pointLabelKeys = ['at', 'text'];
@@ -148,6 +151,7 @@ const kinds: ReadonlyMap<string, SeriesKind> = new Map([
     ['observation', 'observation'], ['priceRange', 'priceRange'],
 ]);
 const axisValueChoices: ReadonlyMap<string, AxisValues> = new Map([['dates', 'dates'], ['numbers', 'numbers'], ['labels', 'labels']]);
+const firstChoices: ReadonlyMap<string, 'largest' | 'smallest'> = new Map([['largest', 'largest'], ['smallest', 'smallest']]);
 const roundChoices: ReadonlyMap<string, RoundShape> = new Map([['pie', 'pie'], ['donut', 'donut']]);
 const axisScaleChoices: ReadonlyMap<string, AxisScale> = new Map([['proportional', 'proportional'], ['categories', 'categories'], ['logarithmic', 'logarithmic']]);
 const surfaceScaleChoices: ReadonlyMap<string, AxisScale> = new Map([['categories', 'categories'], ['proportional', 'proportional'], ['logarithmic', 'logarithmic']]);
@@ -359,6 +363,15 @@ interface SeriesRead {
     readonly expected: readonly (string | undefined)[] | undefined;
     // What each row holds, where the series is a count of its rows in bins (ADR-0903), which has no points until every series is read.
     readonly counted: readonly (ChartValue | null)[] | undefined;
+    // What the line that says how much of the whole is reached is called, where an amount asks for one (ADR-0904).
+    readonly cumulative: string | undefined;
+}
+
+// The order an axis of labels asks for (ADR-0904): by which series, which value first, and how many names are kept.
+interface AxisOrder {
+    readonly by: string | undefined;
+    readonly first: 'largest' | 'smallest';
+    readonly most: number | undefined;
 }
 
 // A series of the chart, and the path of the spec's series it was read from.
@@ -377,7 +390,7 @@ class Reader {
     readonly #answers: readonly ChartSourceAnswer[] | undefined;
     #answered = 0;
     // A label axis' categories, in the order the data first shows them (ADR-0251), and the columns of the groups they stand in (ADR-0755).
-    readonly #labels = new LabelPositions();
+    #labels = new LabelPositions();
     #groupColumns: readonly string[] = [];
     // Whether the groups' rows were gathered, so that the axis runs in another order than they do.
     #gathered = false;
@@ -429,9 +442,13 @@ class Reader {
         }
         this.#groupColumns = groupColumnsOf(axisElement, values);
         const rule = binsOfAxis(axisElement, values, scale, seriesArray);
+        const order = orderOfAxis(axisElement, values, seriesArray);
         this.#gather(seriesArray);
-        const read = seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values, round, rule));
-        const { binWidth, placed } = this.#counted(this.#summed(placedSeries(read)), rule);
+        const read = this.#ordered(seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values, round, rule)), order);
+        const { binWidth, placed: counted } = this.#counted(this.#summed(placedSeries(read)), rule);
+        // Every name's value, as a mean and a line of the shares reached are of, and then the names that are kept (ADR-0904).
+        const whole = this.#reached(counted, read);
+        const placed = this.#kept(whole, order);
         const notes = notesOf(root);
         const axisTitle = optionalString(axisElement, 'title', 'axis');
         const packed = optionalBool(axisElement, 'packed', 'axis');
@@ -469,7 +486,7 @@ class Reader {
             defined('round', () => new ChartDefinition({ axis, series, round }));
         }
         const linesElement = jsonMember(root, 'referenceLines');
-        const referenceLines = linesElement === undefined ? [] : this.#referenceLines(linesElement, values, read, series, defined('', () => new ChartDefinition({ axis, series })));
+        const referenceLines = linesElement === undefined ? [] : this.#referenceLines(linesElement, values, read, whole.map(p => p.series), defined('', () => new ChartDefinition({ axis, series })));
         const eventsElement = jsonMember(root, 'eventMarks');
         const eventMarks = eventsElement === undefined ? [] : this.#eventMarks(eventsElement, values, read, defined('', () => new ChartDefinition({ axis, series })));
         const totalsElement = jsonMember(root, 'stackLabels');
@@ -955,12 +972,94 @@ class Reader {
 
     // A series and its split with their rows along the axis, where the groups gathered it: a line joins its neighbours there (ADR-0755).
     #along(series: ChartSeriesOptions, split: readonly SplitValue[] | undefined, positions: readonly number[]): Pick<SeriesRead, 'series' | 'split'> {
-        if (!this.#gathered || series.kind === 'observation' || series.kind === 'amount') {
-            return { series, split };
+        return !this.#gathered || series.kind === 'observation' || series.kind === 'amount' ? { series, split } : along(series, split, positions);
+    }
+
+    // Every series with its names in the order of the value the axis asks for, and the labels in it (ADR-0904). A name `most` leaves out stands after those it keeps.
+    #ordered(read: readonly SeriesRead[], order: AxisOrder | undefined): readonly SeriesRead[] {
+        if (order === undefined) {
+            return read;
         }
-        const along = (rows: readonly number[]): readonly number[] => rows.toSorted((a, b) => elementAt(positions, a) - elementAt(positions, b));
-        return split === undefined ? { series: rowsOf(series, along(positions.map((_, r) => r))), split }
-            : { series, split: split.map(({ value, rows }) => ({ value, rows: along(rows) })) };
+        const by = orderedBy(read, order.by);
+        const values = valuesAlong(by, this.#labels.labels.length);
+        const ranked = rankOrder(values, order.first);
+        const most = order.most === undefined ? ranked.length : Math.min(order.most, ranked.length);
+        if (most < ranked.length) {
+            this.#remarks.add(rankingNote(values, ranked, order.first, most, by.series.name, by.series.kind === 'amount'));
+        }
+        const places = values.map(() => 0);
+        ranked.forEach((at, place) => {
+            places[at] = place;
+        });
+        const placeOf = (x: number): number => elementAt(places, x);
+        this.#labels = this.#labels.arranged(ranked);
+        return read.map((own): SeriesRead => {
+            const positions = own.positions.map(placeOf);
+            const { points } = own.series;
+            const series: ChartSeriesOptions = {
+                ...own.series,
+                ...(points === undefined ? {} : { points: points.map(p => ({ ...p, x: placeOf(p.x) })) }),
+                ...(own.expected === undefined ? {} : { forecasts: forecastParts(positions, positions.keys(), own.expected) }),
+            };
+            return { ...own, ...along(series, own.split, positions), positions };
+        });
+    }
+
+    // Every series, and after an amount that asks for one the line that says how much of its whole is reached (ADR-0904).
+    #reached(placed: readonly PlacedSeries[], read: readonly SeriesRead[]): readonly PlacedSeries[] {
+        const lines = new Map(read.flatMap((r, i) => {
+            const at = `series[${String(i)}]`;
+            const own = placed.filter(p => p.path === at);
+            const last = own.at(-1);
+            return r.cumulative === undefined || last === undefined ? [] : [[last, this.#line(r, r.cumulative, own, placed, `${at}.cumulative`)] as const];
+        }));
+        return placed.flatMap(p => {
+            const line = lines.get(p);
+            return line === undefined ? [p] : [p, line];
+        });
+    }
+
+    // The line that says how much of what `own`, one series of the spec, comes to is reached at each position, on the axis the bars leave free.
+    #line({ series, split }: SeriesRead, name: string, own: readonly PlacedSeries[], placed: readonly PlacedSeries[], path: string): PlacedSeries {
+        const panel = series.panel === undefined ? '' : series.panel;
+        const others = placed.filter(p => !own.includes(p) && (p.series.panel === undefined ? '' : p.series.panel) === panel);
+        if (split !== undefined && series.stack === undefined) {
+            throw refuse(path, `${path} is the share of one whole, and the values of split stand side by side: name a stack they add up in.`);
+        }
+        const beside = series.stack === undefined ? undefined : others.find(p => p.series.stack === series.stack);
+        if (beside !== undefined) {
+            throw refuse(path, `${path} is the share of what "${series.id}" comes to, and "${beside.series.id}" stands in its stack: read the whole stack from one series, with split.`);
+        }
+        const axis = series.axis === 'right' ? 'left' : 'right';
+        const taken = others.find(p => (p.series.axis === undefined ? 'left' : p.series.axis) === axis);
+        if (taken !== undefined) {
+            throw refuse(path, `${path} is a line of shares on the ${axis} axis, which "${taken.series.id}" reads its values on: move that series to a panel of its own.`);
+        }
+        const reached = reachedAlong(partsOf(own.map(p => (p.series.points === undefined ? [] : p.series.points))));
+        // Written as the amount is; a code that cannot be read is refused at its own path.
+        const code = series.formatCode === undefined ? '' : readCode(series.formatCode);
+        this.#remarks.add(reachedNote(`"${name}"`, reached, value => (typeof code === 'string' ? figure(value) : code.format(value, 'invariant'))));
+        return { path, sum: undefined, counted: undefined, series: { id: `${series.id}/cumulative`, name, kind: 'level', points: reached.points, panel, axis, formatCode: '0.0%' } };
+    }
+
+    // The names `most` keeps, and what every series has there (ADR-0904).
+    #kept(placed: readonly PlacedSeries[], order: AxisOrder | undefined): readonly PlacedSeries[] {
+        const most = order?.most;
+        if (most === undefined || most >= this.#labels.labels.length) {
+            return placed;
+        }
+        this.#labels = this.#labels.arranged(Array.from({ length: most }, (_, i) => i));
+        return placed.map((p): PlacedSeries => {
+            const { points, forecasts } = p.series;
+            const rows = points === undefined ? [] : points.flatMap((at, i) => (at.x < most ? [i] : []));
+            return {
+                ...p,
+                series: {
+                    ...rowsOf(p.series, rows),
+                    ...(forecasts === undefined ? {} : { forecasts: forecasts.filter(f => f.from < most).map(f => ({ ...f, ...(f.to === undefined ? {} : { to: Math.min(f.to, most - 1) }) })) }),
+                },
+            };
+        });
     }
 
     // The table a series reads says which groups its rows stand in (ADR-0755).
@@ -1155,6 +1254,10 @@ class Reader {
         if (share === true && stack === undefined) {
             throw refuse(`${path}.share`, `${path}.share draws a series as its share of what its stack comes to, and it names no stack.`);
         }
+        const cumulative = optionalString(s, 'cumulative', path);
+        if (cumulative !== undefined) {
+            checkCumulative(cumulative, `${path}.cumulative`, kind, kindText, share === true);
+        }
         const axis = jsonMember(s, 'axis') === undefined ? 'left' : choice(s, 'axis', path, sideChoices, 'the vertical axis it reads on');
         const fromZero = optionalBool(s, 'fromZero', path);
         const formatCode = optionalString(s, 'format', path);
@@ -1208,7 +1311,7 @@ class Reader {
             ...(expected === undefined ? {} : { forecasts: forecastParts(positions, positions.keys(), expected) }),
             ...(pointLabels === undefined ? {} : { pointLabels }),
         };
-        return { ...this.#along(series, split, positions), line, marker, colourAs, sum, positions, expected, counted };
+        return { ...this.#along(series, split, positions), line, marker, colourAs, sum, positions, expected, counted, cumulative };
     }
 
     // What each row's value is where it is a forecast (ADR-0812), and `undefined` where it was measured. A value no row
@@ -1349,6 +1452,98 @@ function binsOfAxis(axis: JsonObject, values: AxisValues, scale: AxisScale | und
     return width instanceof JsonNumber ? { width: width.double } : bins === undefined ? {} : { count: bins };
 }
 
+// The order an axis of labels asks its names to stand in, checked against what the series are before their rows are read (ADR-0904).
+function orderOfAxis(axis: JsonObject, values: AxisValues, series: readonly JsonValue[]): AxisOrder | undefined {
+    if (jsonMember(axis, 'order') === undefined) {
+        return undefined;
+    }
+    const at = 'axis.order';
+    const e = objectMember(axis, 'order', 'axis');
+    known(e, at, orderKeys);
+    if (values !== 'labels') {
+        throw refuse(at, `${at} arranges the names of an axis of labels, and axis.values is "${values}", which have an order of their own.`);
+    }
+    if (jsonMember(axis, 'groups') !== undefined) {
+        throw refuse(at, `${at} is not said beside groups: a name stands in its group, wherever its value would put it.`);
+    }
+    const by = optionalString(e, 'by', at);
+    const first = jsonMember(e, 'first') === undefined ? 'largest' : choice(e, 'first', at, firstChoices, 'which value stands first');
+    const most = jsonMember(e, 'most');
+    const kept = most instanceof JsonNumber ? most.int32 : undefined;
+    if (most !== undefined && (kept === undefined || kept < 1)) {
+        throw refuse(`${at}.most`, `${at}.most is a whole number from 1 up: how many names are kept, from the first.`);
+    }
+    for (const [i, s] of series.entries()) {
+        const kind = isJsonObject(s) ? jsonMember(s, 'kind') : undefined;
+        if (typeof kind === 'string' && kinds.has(kind) && kind !== 'amount' && kind !== 'level') {
+            throw refuse(at, kind === 'change' ? `${at} is not said beside a change: series[${String(i)}] is a walk, whose steps stand in the order they add up in.`
+                : `${at} arranges the names of amounts and levels, which have one value at each, and series[${String(i)}] is of kind "${kind}".`);
+        }
+    }
+    return { by, first, most: kept };
+}
+
+// The series whose values an axis' order is by, which has one at each name (ADR-0904).
+function orderedBy(read: readonly SeriesRead[], id: string | undefined): SeriesRead {
+    const at = 'axis.order.by';
+    const ids = read.map(r => r.series.id).join(', ');
+    if (id === undefined && read.length > 1) {
+        throw refuse(at, `${at} is missing: it names the id of the series whose value the names stand in the order of, one of ${ids}.`);
+    }
+    const by = id === undefined ? elementAt(read, 0) : read.find(r => r.series.id === id);
+    if (by === undefined) {
+        throw refuse(at, `${at} "${String(id)}" is no series of this chart: it names the id of one of ${ids}.`);
+    }
+    if (by.split !== undefined && by.series.stack === undefined) {
+        throw refuse(at, `${at}: "${by.series.id}" is split side by side and has no one value at a name: name a stack its values add up in, or order by another series.`);
+    }
+    return by;
+}
+
+// What `by` comes to at each of `count` names, `null` where it has no value there, or lacks a part of its stack, which then has no total (ADR-0750).
+function valuesAlong({ series, split, positions }: SeriesRead, count: number): readonly (ChartValue | null)[] {
+    const parts = Array.from({ length: count }, (): (ChartValue | null)[] => []);
+    const { points } = series;
+    if (points === undefined) {
+        throw new Error(`Internal: "${series.id}" is ordered by and has no points.`);
+    }
+    for (const [r, { y }] of points.entries()) {
+        elementAt(parts, elementAt(positions, r)).push(y);
+    }
+    const all = split === undefined ? 1 : split.length;
+    return parts.map(ys => {
+        const held = ys.filter(y => y !== null);
+        return ys.length < all || held.length < ys.length ? null : exactSum(held);
+    });
+}
+
+// A series and its split with their rows along the axis, for a line joins its neighbours there.
+function along(series: ChartSeriesOptions, split: readonly SplitValue[] | undefined, positions: readonly number[]): Pick<SeriesRead, 'series' | 'split'> {
+    const sorted = (rows: readonly number[]): readonly number[] => rows.toSorted((a, b) => elementAt(positions, a) - elementAt(positions, b));
+    return split === undefined ? { series: rowsOf(series, sorted(positions.map((_, r) => r))), split }
+        : { series, split: split.map(({ value, rows }) => ({ value, rows: sorted(rows) })) };
+}
+
+// The points of a stack's parts, and at a position that lacks one a point with no value: the stack has no total there (ADR-0750).
+function partsOf(parts: readonly (readonly ChartPoint[])[]): readonly ChartPoint[] {
+    const stood = parts.map(points => new Set(points.map(p => p.x)));
+    const all = new Set(stood.flatMap(xs => [...xs]));
+    return [...parts.flat(), ...stood.flatMap(xs => [...all].filter(x => !xs.has(x)).map(x => ({ x, y: null })))];
+}
+
+// What the line of the shares reached is said of (ADR-0904).
+function checkCumulative(name: string, path: string, kind: SeriesKind, kindText: string, share: boolean): void {
+    if (kind !== 'amount') {
+        throw refuse(path, `${path} is the share of the whole an amount reaches, position after position, and kind "${kindText}" adds up to none.`);
+    }
+    if (name.trim() === '') {
+        throw refuse(path, `${path} is empty: it names the line that says how much of the whole is reached, such as "Cumulative share".`);
+    }
+    if (share) {
+        throw refuse(path, `${path} is not said beside share, which draws every position as a whole of its own.`);
+    }
+}
+
 // What a chart drawn round cannot be read with, refused by the path that says it (ADR-0902), before its rows are read.
 function checkRound(round: RoundShape, root: JsonObject, axis: JsonObject, values: AxisValues, series: readonly JsonValue[]): void {
     const a = `a ${round}`;
@@ -1374,6 +1569,9 @@ function checkRound(round: RoundShape, root: JsonObject, axis: JsonObject, value
         }
         if (optionalBool(s, 'share', path) !== true) {
             throw refuse(`${path}.share`, `${path}.share is missing: ${a} is drawn of shares, so every series says "share": true.`);
+        }
+        if (jsonMember(s, 'cumulative') !== undefined) {
+            throw refuse(`${path}.cumulative`, `${path}.cumulative is a line along an axis, and ${a} has none.`);
         }
     }
     const [first] = own;
@@ -2037,9 +2235,9 @@ function known(o: JsonObject, path: string, keys: readonly string[]): void {
         if (!keys.includes(name)) {
             const at = path === '' ? name : `${path}.${name}`;
             const value = jsonMember(o, name);
-            // A Reference Line's and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), and the bins their width (ADR-0903), so
-            // there the sentence would send an AI the wrong way.
-            const numbers = !path.startsWith('referenceLines[') && !path.startsWith('eventMarks[') && path !== 'axis.bins' && (value instanceof JsonNumber || isJsonArray(value)) ? ' a spec holds no values of the data, only the columns they are read from;' : '';
+            // A Reference Line's and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), the bins their width (ADR-0903) and an order how
+            // many names it keeps (ADR-0904), so there the sentence would send an AI the wrong way.
+            const numbers = !path.startsWith('referenceLines[') && !path.startsWith('eventMarks[') && path !== 'axis.bins' && path !== 'axis.order' && (value instanceof JsonNumber || isJsonArray(value)) ? ' a spec holds no values of the data, only the columns they are read from;' : '';
             throw refuse(at, `${at} is not part of a Chart Spec:${numbers} ${path === '' ? 'a spec' : path} takes ${keys.join(', ')}.`);
         }
     }

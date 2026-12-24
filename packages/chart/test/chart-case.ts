@@ -19,6 +19,7 @@ import {
     Interpolant1D, Interpolant2D, interpolateBilinear, interpolateLinear, interpolateNaturalCubicSpline, interpolateTriangles,
 } from '../src/interpolation';
 import { candlePeriods, candlesOf } from '../src/price-ranges';
+import { cumulativeOf, rankingOf } from '../src/ranking';
 import { readingAt, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice } from '../src/reading';
 import { sliceAt } from '../src/round';
 import { chartFigures, chartSummary } from '../src/summary';
@@ -59,7 +60,7 @@ export interface ChartFile {
 const operations = [
     'scene', 'drawing', 'thin', 'through', 'tenor', 'nice', 'steps', 'decades', 'logSteps', 'fit', 'horizontal', 'candles', 'legendMembers',
     'format', 'appearance', 'mesh', 'slice', 'slicePath', 'reading', 'summary', 'figures', 'csv', 'surfaceSummary', 'curve',
-    'interpolate', 'sourceThin', 'bins',
+    'interpolate', 'sourceThin', 'bins', 'ranking', 'cumulative',
 ] as const;
 
 // What a scene is laid out with, which the tooltip and the summary read their scene by.
@@ -389,6 +390,21 @@ export class ChartCase {
                 const values = (of: string): (ChartValue | null)[] => list(a[of], of).map(chartValue);
                 const made = binsOf(values('values'), { ...optionalPart('width', optional(a, 'width', number)), ...optionalPart('count', optional(a, 'count', number)) });
                 return { bins: made, counts: made.count(values(a['counted'] === undefined ? 'values' : 'counted')) };
+            }
+            case 'ranking': {
+                // The names a Consumer ranks by their values (ADR-0904).
+                const a = allow(args, 'ranking', ['names', 'values', 'first', 'most']);
+                return rankingOf(list(a['names'], 'names').map(n => string(n, 'a name')), list(a['values'], 'values').map(chartValue), {
+                    ...optionalPart('first', optional(a, 'first', v => oneOf(v, ['largest', 'smallest'] as const, 'first'))), ...optionalPart('most', optional(a, 'most', number)),
+                });
+            }
+            case 'cumulative': {
+                // How much of the whole is reached along a Consumer's points (ADR-0904).
+                const a = allow(args, 'cumulative', ['points']);
+                return cumulativeOf(list(a['points'], 'points').map(p => {
+                    const [x, y] = list(p, 'a point');
+                    return { x: number(x), y: chartValue(y) };
+                }));
             }
             case 'drawing': {
                 const a = allow(args, 'drawing', ['axis', 'series', 'from', 'to', 'pixels', 'quotes']);

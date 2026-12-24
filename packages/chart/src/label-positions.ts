@@ -34,6 +34,15 @@ export class LabelPositions {
         return at;
     }
 
+    /** The positions `order` names, in that order, each at its place in it (ADR-0904). */
+    arranged(order: readonly number[]): LabelPositions {
+        const arranged = new LabelPositions();
+        for (const at of order) {
+            arranged.at(elementAt(this.#paths, at));
+        }
+        return arranged;
+    }
+
     /** Whether `path` was met. */
     has(path: readonly string[]): boolean {
         return this.#at.has(keyOf(path));

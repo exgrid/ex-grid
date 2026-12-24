@@ -917,7 +917,7 @@ public static partial class BoardSpec
                             "type": "object",
                             "additionalProperties": false,
                             "required": ["version", "axis", "series"],
-                            "description": "A Chart Spec of an axis across and series on it; where it says Data Handle, name a Board input. Each series says its kind, which decides how its rows are read: level, a quantity at an instant, a point a row joined by a line, never for categories with no order, such as desks; amount, a quantity that belongs whole to one position, such as a desk's P&L or a cash flow on its date, a bar a row from zero, which is how categories are compared, or, on an axis with bins, how many of its rows each bin holds, a histogram; change, what a position adds to the ones before it, such as what each risk factor added to a book's value between two days, a bar a row from where the last one ended to where it takes the running value, a waterfall; observation, one thing measured on two quantities, a marker a row, never joined; priceRange, one period's open, high, low and close a row; rateOverInterval, a rate constant over an interval, and amountPerPeriod, a total over an interval drawn as a step of its amount per year, whose rows bound their intervals: with step preceding (the default) a row's y holds from the previous row's x to its own, so the first row only opens the first interval and its y is null; with step following, from its own x to the next row's, so the last row's y is null. An amount has one row a position: rows of a longer table are added up before they are handed in, or drawn as a pivot. A panel's amounts stand side by side, and those naming one stack on top of one another. Levels naming one stack are drawn as areas on top of one another, for what a total is made of over time, such as balances by desk: never rates or prices, which do not add up; one level alone in a stack is a filled area. Where one series of such a stack has no value the stack is not drawn, and the chart says at how many positions, so give every series a row at every position. A change's totals are the rows its total column marks, or the one bar it names in sum; where the rows between two totals come to another figure than the second, the chart says both.",
+                            "description": "A Chart Spec of an axis across and series on it; where it says Data Handle, name a Board input. Each series says its kind, which decides how its rows are read: level, a quantity at an instant, a point a row joined by a line, never for categories with no order, such as desks; amount, a quantity that belongs whole to one position, such as a desk's P&L or a cash flow on its date, a bar a row from zero, which is how categories are compared, or, on an axis with bins, how many of its rows each bin holds, a histogram; change, what a position adds to the ones before it, such as what each risk factor added to a book's value between two days, a bar a row from where the last one ended to where it takes the running value, a waterfall; observation, one thing measured on two quantities, a marker a row, never joined; priceRange, one period's open, high, low and close a row; rateOverInterval, a rate constant over an interval, and amountPerPeriod, a total over an interval drawn as a step of its amount per year, whose rows bound their intervals: with step preceding (the default) a row's y holds from the previous row's x to its own, so the first row only opens the first interval and its y is null; with step following, from its own x to the next row's, so the last row's y is null. An amount has one row a position: rows of a longer table are added up before they are handed in, or drawn as a pivot. For the largest or the smallest few give the axis an order, and for a Pareto chart the amount a cumulative as well. A panel's amounts stand side by side, and those naming one stack on top of one another. Levels naming one stack are drawn as areas on top of one another, for what a total is made of over time, such as balances by desk: never rates or prices, which do not add up; one level alone in a stack is a filled area. Where one series of such a stack has no value the stack is not drawn, and the chart says at how many positions, so give every series a row at every position. A change's totals are the rows its total column marks, or the one bar it names in sum; where the rows between two totals come to another figure than the second, the chart says both.",
                             "properties": {
                               "version": { "const": 1, "description": "The version of the Chart Spec." },
                               "title": { "type": "string", "description": "The chart's title." },
@@ -1248,6 +1248,20 @@ public static partial class BoardSpec
                     "width": { "type": "number", "exclusiveMinimum": 0 },
                     "count": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "About how many bins; their width is round." }
                   }
+                },
+                "order": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Stands the names of a labels axis in the order of a value, for the largest or the smallest few, and beside an amount's cumulative a Pareto chart: {} puts the largest first. Name it instead of sorting or cutting the rows yourself.",
+                  "properties": {
+                    "by": { "type": "string", "description": "The id of the series whose value it is; needed where there are several." },
+                    "first": { "enum": ["largest", "smallest"] },
+                    "most": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "How many names are kept, from the first; the answer says how many are left out and what they come to."
+                    }
+                  }
                 }
               }
             },
@@ -1274,6 +1288,10 @@ public static partial class BoardSpec
                 "share": { "type": "boolean", "description": "Whether a series of a stack is drawn as its share of the stack's total, on an axis from 0% to 100%: give it to every series of the stack. Leave it out where the total matters as well." },
                 "total": { "type": "string", "description": "A change's column of true and false, true where the row is a total the running value stands at, such as an opening or a closing value: y holds that total, and its bar is drawn from zero." },
                 "sum": { "type": "string", "description": "On a labels axis, the name of a bar the chart adds after a change's last row for what its rows come to: name one instead of adding the rows up yourself." },
+                "cumulative": {
+                  "type": "string",
+                  "description": "On an amount, the name of a line the chart adds on the other vertical axis, the share of the whole reached at each position, such as \"Cumulative share\": with the axis' order a Pareto chart, and as well over bins or months."
+                },
                 "axis": { "enum": ["left", "right"], "description": "The vertical axis it reads on." },
                 "fromZero": { "type": "boolean", "description": "Whether its axis reaches zero; false for a rate or a volatility." },
                 "step": { "enum": ["preceding", "following"], "description": "Which interval a step's point stands for." },

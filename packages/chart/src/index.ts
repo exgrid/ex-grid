@@ -61,6 +61,8 @@ export type { ChartSpecAnswer } from './spec-answer';
 export type { SurfaceColourBar, SurfaceFace, SurfaceMesh, SurfaceMeshNode, SurfaceMeshPoint, SurfaceTick } from './surface-mesh';
 export { Bins, binsOf } from './bins';
 export type { BinRule } from './bins';
+export { cumulativeOf, rankingOf } from './ranking';
+export type { Cumulative, Ranking, RankingRule } from './ranking';
 export { FittedCurve, fitLeastSquares, fitPolynomial, fitTheilSen, theilSenLimit } from './fitting';
 export type { FitSpace, FittedCurveOptions } from './fitting';
 export {

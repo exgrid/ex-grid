@@ -19,7 +19,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 {
     private static readonly string[] Operations =
         ["scene", "drawing", "thin", "through", "tenor", "nice", "steps", "decades", "logSteps", "fit", "horizontal", "candles", "legendMembers", "format", "appearance", "mesh", "slice", "slicePath",
-         "reading", "summary", "figures", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin", "bins"];
+         "reading", "summary", "figures", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin", "bins", "ranking", "cumulative"];
 
     // What a scene is laid out with, which the tooltip and the summary read their scene by.
     private static readonly string[] SceneKeys = ["metrics", "view", "style", "independentScales", "legend"];
@@ -197,6 +197,19 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                 IEnumerable<ChartValue?> Values(string key) => args.GetProperty(key).EnumerateArray().Select(Value);
                 var made = Bins.Of(Values("values"), args.TryGetProperty("width", out var width) ? Number(width) : null, args.TryGetProperty("count", out var count) ? count.GetInt32() : null);
                 return new { Bins = made, Counts = made.Count(Values(args.TryGetProperty("counted", out _) ? "counted" : "values")) };
+            }
+            case "ranking":
+            {
+                // The names a Consumer ranks by their values (ADR-0904).
+                Allow(args, "ranking", "names", "values", "first", "most");
+                return Ranking.Of(args.GetProperty("names").EnumerateArray().Select(n => n.GetString()!), args.GetProperty("values").EnumerateArray().Select(Value),
+                    args.TryGetProperty("most", out var most) ? most.GetInt32() : null, args.TryGetProperty("first", out var first) && first.GetString() == "smallest");
+            }
+            case "cumulative":
+            {
+                // How much of the whole is reached along a Consumer's points (ADR-0904).
+                Allow(args, "cumulative", "points");
+                return Cumulative.Of(args.GetProperty("points").EnumerateArray().Select(p => new ChartPoint(p[0].GetDouble(), Value(p[1]))));
             }
             case "interpolate":
             {

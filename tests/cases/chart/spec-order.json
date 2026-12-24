@@ -1,0 +1,841 @@
+{
+  "about": "A Chart Spec that stands its names in the order of a value, keeps the first few, and draws how much of the whole is reached (ADR-0904): which series the order is by, what the answer says of the names left out, the line of shares beside bars, stacks and bins, and what is refused, each in words that say what to write.",
+  "kind": "chart",
+  "tables": {
+    "breaks": {
+      "cause": ["Wrong account", "Late confirmation", "Wrong amount", "Missing SSI", "Rejected"],
+      "breaks": [60, 90, 30, 200, 20],
+      "day": [{"date": "2026-01-05"}, {"date": "2026-01-06"}, {"date": "2026-01-07"}, {"date": "2026-01-08"}, {"date": "2026-01-09"}],
+      "note": ["a", "b", "c", "d", "e"],
+      "state": ["Final", "Final", "Expected", "Final", "Expected"],
+      "limit": [80, 80, 80, 80, 80]
+    },
+    "notional": {
+      "cpty": ["A", "A", "B", "B", "C", "C"],
+      "product": ["Swaps", "Options", "Swaps", "Options", "Swaps", "Options"],
+      "usd": [10, 30, 50, 20, 5, 5]
+    },
+    "sparse": {"cpty": ["A", "A", "B", "C", "C"], "product": ["Swaps", "Options", "Swaps", "Swaps", "Options"], "usd": [10, 30, 50, 5, 5]},
+    "desks": {
+      "desk": ["Rates", "Credit", "FX", "Equities", "Repo"],
+      "pnl": [4, -2, 7, null, -5],
+      "var": [2, 1, 3, 2.5, 0.5],
+      "region": ["EMEA", "EMEA", "Asia", "Asia", "EMEA"]
+    },
+    "exact": {"cause": ["A", "B", "C"], "v": [{"decimal": "0.3"}, {"integer": 2}, {"decimal": "1.7"}]},
+    "days": {"pnl": [-12000, 3000, 4500, 0, 12000, -3000, 8000, 21000]},
+    "empty": {"cause": [], "breaks": []}
+  },
+  "cases": [
+    {
+      "name": "ADR-0904: names stand in the order of the chart's one series, the largest first",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "breaks", "x": "cause", "y": "breaks"}]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["Missing SSI", "Late confirmation", "Wrong account", "Wrong amount", "Rejected"]},
+        {"at": "definition.series.0.points", "map": "x", "is": [0, 1, 2, 3, 4]},
+        {"at": "definition.series.0.points", "map": "y", "is": [200, 90, 60, 30, 20]},
+        {"at": "remarks", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0904: the smallest stand first where the spec says so, by the value and not its size",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"first": "smallest"}},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "desks", "x": "desk", "y": "pnl"}]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["Repo", "Credit", "Rates", "FX", "Equities"]},
+        {"at": "definition.series.0.points", "map": "y", "is": [-5, -2, 4, 7, null]}
+      ]
+    },
+    {
+      "name": "ADR-0904: a name with no value stands last, whichever is first",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "desks", "x": "desk", "y": "pnl"}]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["FX", "Rates", "Credit", "Repo", "Equities"]},
+        {"at": "definition.series.0.points", "map": "y", "is": [7, 4, -2, -5, null]}
+      ]
+    },
+    {
+      "name": "ADR-0904: every series stands in the order of the one named",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"by": "v"}},
+        "series": [
+          {"id": "p", "name": "P&L", "kind": "amount", "data": "desks", "x": "desk", "y": "pnl"},
+          {"id": "v", "name": "VaR", "kind": "level", "data": "desks", "x": "desk", "y": "var"}
+        ]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["FX", "Equities", "Rates", "Credit", "Repo"]},
+        {"at": "definition.series.0.points", "map": "y", "is": [7, null, 4, -2, -5]},
+        {"at": "definition.series.1.points", "map": "y", "is": [3, 2.5, 2, 1, 0.5]}
+      ]
+    },
+    {
+      "name": "ADR-0904: the names left out are counted, and so is what they come to",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"most": 2}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "breaks", "x": "cause", "y": "breaks"}]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["Missing SSI", "Late confirmation"]},
+        {"at": "definition.series.0.points", "map": "x", "is": [0, 1]},
+        {"at": "definition.series.0.points", "map": "y", "is": [200, 90]},
+        {"at": "remarks", "is": ["The 2 largest of 5 names by Breaks; the other 3 come to 27.5% of the whole."]}
+      ]
+    },
+    {
+      "name": "ADR-0904: a level's names left out come to nothing that is said",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"by": "v", "most": 2}},
+        "series": [
+          {"id": "p", "name": "P&L", "kind": "amount", "data": "desks", "x": "desk", "y": "pnl"},
+          {"id": "v", "name": "VaR", "kind": "level", "data": "desks", "x": "desk", "y": "var"}
+        ]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["FX", "Equities"]},
+        {"at": "definition.series.0.points", "map": "y", "is": [7, null]},
+        {"at": "definition.series.1.points", "map": "y", "is": [3, 2.5]},
+        {"at": "remarks", "is": ["The 2 largest of 5 names by VaR."]}
+      ]
+    },
+    {
+      "name": "ADR-0904: as many as there are leaves none out",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"most": 5}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "breaks", "x": "cause", "y": "breaks"}]
+      },
+      "expect": [{"at": "definition.axis.labels", "count": true, "is": 5}, {"at": "remarks", "empty": true}]
+    },
+    {
+      "name": "ADR-0904: a stack stands by what it comes to",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [
+          {
+            "id": "n",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "notional",
+            "x": "cpty",
+            "y": "usd",
+            "split": "product",
+            "stack": "Exposure"
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["B", "A", "C"]},
+        {"at": "definition.series", "map": "name", "is": ["Swaps", "Options"]},
+        {"at": "definition.series.0.points", "map": "y", "is": [50, 10, 5]},
+        {"at": "definition.series.1.points", "map": "y", "is": [20, 30, 5]}
+      ]
+    },
+    {
+      "name": "ADR-0904: a stack that lacks a part has no total and stands last",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [
+          {
+            "id": "n",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "sparse",
+            "x": "cpty",
+            "y": "usd",
+            "split": "product",
+            "stack": "Exposure"
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["A", "C", "B"]},
+        {"at": "definition.series", "map": "name", "is": ["Swaps", "Options"]},
+        {"at": "definition.series.0.points", "map": "y", "is": [10, 5, 50]},
+        {"at": "definition.series.1.points", "map": "y", "is": [30, 5]},
+        {"at": "definition.series.1.points", "map": "x", "is": [0, 1]}
+      ]
+    },
+    {
+      "name": "ADR-0904: the largest few of a stack keep its parts",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"most": 1}},
+        "series": [
+          {
+            "id": "n",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "notional",
+            "x": "cpty",
+            "y": "usd",
+            "split": "product",
+            "stack": "Exposure"
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["B"]},
+        {"at": "definition.series.0.points", "map": "y", "is": [50]},
+        {"at": "definition.series.1.points", "map": "y", "is": [20]},
+        {"at": "remarks", "is": ["The largest of 3 names by Exposure; the other 2 come to 41.7% of the whole."]}
+      ]
+    },
+    {
+      "name": "ADR-0904: a level split into its lines stands in another's order",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"by": "p"}},
+        "series": [
+          {"id": "p", "name": "P&L", "kind": "amount", "data": "desks", "x": "desk", "y": "pnl"},
+          {"id": "r", "name": "VaR", "kind": "level", "data": "desks", "x": "desk", "y": "var", "split": "region"}
+        ]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["FX", "Rates", "Credit", "Repo", "Equities"]},
+        {"at": "definition.series", "map": "name", "is": ["P&L", "VaR · EMEA", "VaR · Asia"]}
+      ]
+    },
+    {
+      "name": "ADR-0904: a Pareto chart is an order and the share reached",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "breaks", "x": "cause", "y": "breaks", "cumulative": "Cumulative share"}]
+      },
+      "expect": [
+        {"at": "definition.series", "map": "name", "is": ["Breaks", "Cumulative share"]},
+        {"at": "definition.series.1.kind", "is": "level"},
+        {"at": "definition.series.1.axis", "is": "right"},
+        {"at": "definition.series.1.formatCode", "is": "0.0%"},
+        {"at": "definition.series.1.points", "map": "x", "is": [0, 1, 2, 3, 4]},
+        {"at": "definition.series.1.points", "map": "y", "is": [0.5, 0.725, 0.875, 0.95, 1]},
+        {"at": "remarks", "is": ["\"Cumulative share\" is of 400 in all."]}
+      ]
+    },
+    {
+      "name": "ADR-0904: the share reached is of every name, those left out as well",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"most": 2}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "breaks", "x": "cause", "y": "breaks", "cumulative": "Cumulative share"}]
+      },
+      "expect": [
+        {"at": "definition.series.0.points", "map": "y", "is": [200, 90]},
+        {"at": "definition.series.1.points", "map": "y", "is": [0.5, 0.725]},
+        {
+          "at": "remarks",
+          "is": ["The 2 largest of 5 names by Breaks; the other 3 come to 27.5% of the whole.", "\"Cumulative share\" is of 400 in all."]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0904: an amount on the right gives its line the left axis",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [
+          {
+            "id": "b",
+            "name": "Breaks",
+            "kind": "amount",
+            "data": "breaks",
+            "x": "cause",
+            "y": "breaks",
+            "cumulative": "Cumulative share",
+            "axis": "right"
+          }
+        ]
+      },
+      "expect": [{"at": "definition.series.0.axis", "is": "right"}, {"at": "definition.series.1.axis", "is": "left"}]
+    },
+    {
+      "name": "ADR-0904: the whole is written as the amount is",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [
+          {
+            "id": "b",
+            "name": "Breaks",
+            "kind": "amount",
+            "data": "breaks",
+            "x": "cause",
+            "y": "breaks",
+            "cumulative": "Cumulative share",
+            "format": "#,##0.0\" breaks\""
+          }
+        ]
+      },
+      "expect": [{"at": "remarks", "is": ["\"Cumulative share\" is of 400.0 breaks in all."]}]
+    },
+    {
+      "name": "ADR-0904: a stack's parts reach one share together",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [
+          {
+            "id": "n",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "notional",
+            "x": "cpty",
+            "y": "usd",
+            "split": "product",
+            "stack": "Exposure",
+            "cumulative": "Cumulative share"
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series", "map": "name", "is": ["Swaps", "Options", "Cumulative share"]},
+        {"at": "definition.series", "map": "stack", "is": ["Exposure", "Exposure", null]},
+        {"at": "definition.series.2.points", "map": "y", "is": [0.5833333333333334, 0.9166666666666666, 1]}
+      ]
+    },
+    {
+      "name": "ADR-0904: a stack that lacks a part has no whole to reach",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [
+          {
+            "id": "n",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "sparse",
+            "x": "cpty",
+            "y": "usd",
+            "split": "product",
+            "stack": "Exposure",
+            "cumulative": "Cumulative share"
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.2.points", "map": "y", "is": [null, null, null]},
+        {"at": "remarks", "is": ["\"Cumulative share\" has no value: 1 value is missing."]}
+      ]
+    },
+    {
+      "name": "ADR-0904: where a value is missing there is no share",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "desks", "x": "desk", "y": "pnl", "cumulative": "Cumulative share"}]
+      },
+      "expect": [
+        {"at": "definition.series.1.points", "map": "y", "is": [null, null, null, null, null]},
+        {"at": "remarks", "is": ["\"Cumulative share\" has no value: 1 value is missing."]}
+      ]
+    },
+    {
+      "name": "ADR-0904: the share reached runs along an axis of dates as it is",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "dates"},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "breaks", "x": "day", "y": "breaks", "cumulative": "Cumulative share"}]
+      },
+      "expect": [
+        {"at": "definition.series.0.points", "map": "y", "is": [60, 90, 30, 200, 20]},
+        {"at": "definition.series.1.points", "map": "y", "is": [0.15, 0.375, 0.45, 0.95, 1]}
+      ]
+    },
+    {
+      "name": "ADR-0904: the share reached runs over the bins of a histogram",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "numbers", "bins": {"width": 10000}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl", "cumulative": "Share of days"}]
+      },
+      "expect": [
+        {"at": "definition.series.0.points", "map": "y", "is": [1, 1, 4, 1, 1]},
+        {"at": "definition.series.1.points", "map": "y", "is": [0.125, 0.25, 0.75, 0.875, 1]},
+        {
+          "at": "remarks",
+          "is": ["8 values in 5 bins of 10,000, each from its lower edge up to its upper one.", "\"Share of days\" is of 8 in all."]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0904: a line at a share stands on the axis of shares",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "breaks", "x": "cause", "y": "breaks", "cumulative": "Cumulative share"}],
+        "referenceLines": [{"name": "80%", "at": 0.8, "axis": "right"}]
+      },
+      "expect": [{"at": "definition.referenceLines.0.at", "is": 0.8}]
+    },
+    {
+      "name": "ADR-0904: a mean is of every name, those left out as well",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"most": 2}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "breaks", "x": "cause", "y": "breaks"}],
+        "referenceLines": [{"name": "Mean", "at": {"mean": "b"}}]
+      },
+      "expect": [{"at": "definition.referenceLines.0.at", "is": 80}, {"at": "definition.series.0.points", "map": "y", "is": [200, 90]}]
+    },
+    {
+      "name": "ADR-0904: labels stand on the names that are kept",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"most": 2}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "breaks", "x": "cause", "y": "breaks", "pointLabels": {"at": ["all"]}}]
+      },
+      "expect": [{"at": "definition.series.0.points", "map": "y", "is": [200, 90]}, {"at": "definition.series.0.pointLabels", "isNot": null}]
+    },
+    {
+      "name": "ADR-0904: decimals and whole numbers stand in one order, and their whole is exact",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "exact", "x": "cause", "y": "v", "cumulative": "Cumulative share"}]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["B", "C", "A"]},
+        {"at": "definition.series.1.points", "map": "y", "is": [0.5, 0.925, 1]},
+        {"at": "remarks", "is": ["\"Cumulative share\" is of 4 in all."]}
+      ]
+    },
+    {
+      "name": "ADR-0904: an event goes with its name",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "breaks", "x": "cause", "y": "breaks"}],
+        "eventMarks": [{"name": "New system", "at": "Wrong account"}]
+      },
+      "expect": [{"at": "definition.eventMarks.0.at", "is": 2}]
+    },
+    {
+      "name": "ADR-0904: an event at a name left out is not drawn, and the answer says so",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"most": 2}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "breaks", "x": "cause", "y": "breaks"}],
+        "eventMarks": [{"name": "New system", "at": "Wrong account"}]
+      },
+      "expect": [{"at": "definition.eventMarks", "empty": true}, {"at": "remarks", "count": true, "is": 2}]
+    },
+    {
+      "name": "ADR-0904: rows marked as a forecast go with their names",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [
+          {
+            "id": "b",
+            "name": "Breaks",
+            "kind": "amount",
+            "data": "breaks",
+            "x": "cause",
+            "y": "breaks",
+            "forecast": {"column": "state", "values": ["Expected"]}
+          }
+        ]
+      },
+      "expect": [{"at": "definition.series.0.forecasts", "map": "from", "is": [3]}, {"at": "definition.series.0.forecasts", "map": "to", "is": [4]}]
+    },
+    {
+      "name": "ADR-0904: a forecast whose name is left out goes with it",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"most": 2}},
+        "series": [
+          {
+            "id": "b",
+            "name": "Breaks",
+            "kind": "amount",
+            "data": "breaks",
+            "x": "cause",
+            "y": "breaks",
+            "forecast": {"column": "state", "values": ["Expected"]}
+          }
+        ]
+      },
+      "expect": [{"at": "definition.series.0.forecasts", "empty": true}]
+    },
+    {
+      "name": "ADR-0904: a table with no rows has no names to arrange",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"most": 3}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "empty", "x": "cause", "y": "breaks", "cumulative": "Cumulative share"}]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "empty": true},
+        {"at": "remarks", "is": ["\"Cumulative share\" has no value: there are no values."]}
+      ]
+    },
+    {
+      "name": "ADR-0904: an order on dates is refused",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "dates", "order": {}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "breaks", "x": "day", "y": "breaks"}]
+      },
+      "refused": {
+        "path": "axis.order",
+        "message": "axis.order arranges the names of an axis of labels, and axis.values is \"dates\", which have an order of their own."
+      }
+    },
+    {
+      "name": "ADR-0904: an order on numbers is refused",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "numbers", "order": {}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "days", "x": "pnl", "y": "pnl"}]
+      },
+      "refused": {
+        "path": "axis.order",
+        "message": "axis.order arranges the names of an axis of labels, and axis.values is \"numbers\", which have an order of their own."
+      }
+    },
+    {
+      "name": "ADR-0904: an order beside groups is refused",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}, "groups": ["region"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "desks", "x": "desk", "y": "pnl"}]
+      },
+      "refused": {
+        "path": "axis.order",
+        "message": "axis.order is not said beside groups: a name stands in its group, wherever its value would put it."
+      }
+    },
+    {
+      "name": "ADR-0904: an order of a walk is refused",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [{"id": "p", "name": "P&L", "kind": "change", "data": "desks", "x": "desk", "y": "pnl"}]
+      },
+      "refused": {
+        "path": "axis.order",
+        "message": "axis.order is not said beside a change: series[0] is a walk, whose steps stand in the order they add up in."
+      }
+    },
+    {
+      "name": "ADR-0904: an order beside observations is refused",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"by": "p"}},
+        "series": [
+          {"id": "p", "name": "P&L", "kind": "amount", "data": "desks", "x": "desk", "y": "pnl"},
+          {"id": "v", "name": "VaR", "kind": "observation", "data": "desks", "x": "desk", "y": "var"}
+        ]
+      },
+      "refused": {
+        "path": "axis.order",
+        "message": "axis.order arranges the names of amounts and levels, which have one value at each, and series[1] is of kind \"observation\"."
+      }
+    },
+    {
+      "name": "ADR-0904: an order said as a word is refused",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": "largest"},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "breaks", "x": "cause", "y": "breaks"}]
+      },
+      "refused": {"path": "axis.order", "message": "axis.order is a JSON object."}
+    },
+    {
+      "name": "ADR-0904: another first is refused with those there are",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"first": "top"}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "breaks", "x": "cause", "y": "breaks"}]
+      },
+      "refused": {"path": "axis.order.first", "message": "axis.order.first \"top\" is not known: it is one of largest, smallest."}
+    },
+    {
+      "name": "ADR-0904: no names kept is refused",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"most": 0}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "breaks", "x": "cause", "y": "breaks"}]
+      },
+      "refused": {"path": "axis.order.most", "message": "axis.order.most is a whole number from 1 up: how many names are kept, from the first."}
+    },
+    {
+      "name": "ADR-0904: a part of a name is refused",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"most": 2.5}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "breaks", "x": "cause", "y": "breaks"}]
+      },
+      "refused": {"path": "axis.order.most", "message": "axis.order.most is a whole number from 1 up: how many names are kept, from the first."}
+    },
+    {
+      "name": "ADR-0904: a number in words is refused",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"most": "10"}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "breaks", "x": "cause", "y": "breaks"}]
+      },
+      "refused": {"path": "axis.order.most", "message": "axis.order.most is a whole number from 1 up: how many names are kept, from the first."}
+    },
+    {
+      "name": "ADR-0904: several series with none named are refused, and the ids said",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [
+          {"id": "p", "name": "P&L", "kind": "amount", "data": "desks", "x": "desk", "y": "pnl"},
+          {"id": "v", "name": "VaR", "kind": "level", "data": "desks", "x": "desk", "y": "var"}
+        ]
+      },
+      "refused": {
+        "path": "axis.order.by",
+        "message": "axis.order.by is missing: it names the id of the series whose value the names stand in the order of, one of p, v."
+      }
+    },
+    {
+      "name": "ADR-0904: a series there is none of is refused",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"by": "var"}},
+        "series": [
+          {"id": "p", "name": "P&L", "kind": "amount", "data": "desks", "x": "desk", "y": "pnl"},
+          {"id": "v", "name": "VaR", "kind": "level", "data": "desks", "x": "desk", "y": "var"}
+        ]
+      },
+      "refused": {"path": "axis.order.by", "message": "axis.order.by \"var\" is no series of this chart: it names the id of one of p, v."}
+    },
+    {
+      "name": "ADR-0904: a split side by side has no one value to stand by",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [{"id": "n", "name": "Exposure", "kind": "amount", "data": "notional", "x": "cpty", "y": "usd", "split": "product"}]
+      },
+      "refused": {
+        "path": "axis.order.by",
+        "message": "axis.order.by: \"n\" is split side by side and has no one value at a name: name a stack its values add up in, or order by another series."
+      }
+    },
+    {
+      "name": "ADR-0904: a key an order does not take is refused with those it does",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"top": 10}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "breaks", "x": "cause", "y": "breaks"}]
+      },
+      "refused": {"path": "axis.order.top", "message": "axis.order.top is not part of a Chart Spec: axis.order takes by, first, most."}
+    },
+    {
+      "name": "ADR-0904: a share a level reaches is refused",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "data": "desks", "x": "desk", "y": "var", "cumulative": "Cumulative share"}]
+      },
+      "refused": {
+        "path": "series[0].cumulative",
+        "message": "series[0].cumulative is the share of the whole an amount reaches, position after position, and kind \"level\" adds up to none."
+      }
+    },
+    {
+      "name": "ADR-0904: a line with no name is refused",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "breaks", "x": "cause", "y": "breaks", "cumulative": " "}]
+      },
+      "refused": {
+        "path": "series[0].cumulative",
+        "message": "series[0].cumulative is empty: it names the line that says how much of the whole is reached, such as \"Cumulative share\"."
+      }
+    },
+    {
+      "name": "ADR-0904: a line asked for with a truth is refused",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [{"id": "b", "name": "Breaks", "kind": "amount", "data": "breaks", "x": "cause", "y": "breaks", "cumulative": true}]
+      },
+      "refused": {"path": "series[0].cumulative", "message": "series[0].cumulative is text, not true."}
+    },
+    {
+      "name": "ADR-0904: the share reached beside each position's own shares is refused",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {}},
+        "series": [
+          {
+            "id": "n",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "notional",
+            "x": "cpty",
+            "y": "usd",
+            "split": "product",
+            "stack": "Exposure",
+            "share": true,
+            "cumulative": "Cumulative share"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].cumulative",
+        "message": "series[0].cumulative is not said beside share, which draws every position as a whole of its own."
+      }
+    },
+    {
+      "name": "ADR-0904: the share a split side by side reaches is refused",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "n",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "notional",
+            "x": "cpty",
+            "y": "usd",
+            "split": "product",
+            "cumulative": "Cumulative share"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].cumulative",
+        "message": "series[0].cumulative is the share of one whole, and the values of split stand side by side: name a stack they add up in."
+      }
+    },
+    {
+      "name": "ADR-0904: the share one part of a stack reaches is refused",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"by": "p"}},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "pnl",
+            "stack": "All",
+            "cumulative": "Cumulative share"
+          },
+          {"id": "q", "name": "Fees", "kind": "amount", "data": "desks", "x": "desk", "y": "var", "stack": "All"}
+        ]
+      },
+      "refused": {
+        "path": "series[0].cumulative",
+        "message": "series[0].cumulative is the share of what \"p\" comes to, and \"q\" stands in its stack: read the whole stack from one series, with split."
+      }
+    },
+    {
+      "name": "ADR-0904: a line of shares on an axis that is read already is refused",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"by": "p"}},
+        "series": [
+          {"id": "p", "name": "P&L", "kind": "amount", "data": "desks", "x": "desk", "y": "pnl", "cumulative": "Cumulative share"},
+          {"id": "v", "name": "VaR", "kind": "level", "data": "desks", "x": "desk", "y": "var", "axis": "right"}
+        ]
+      },
+      "refused": {
+        "path": "series[0].cumulative",
+        "message": "series[0].cumulative is a line of shares on the right axis, which \"v\" reads its values on: move that series to a panel of its own."
+      }
+    },
+    {
+      "name": "ADR-0904: two lines of shares on one axis are refused",
+      "spec": {
+        "version": 1,
+        "title": "Breaks",
+        "axis": {"values": "labels", "order": {"by": "p"}},
+        "series": [
+          {"id": "p", "name": "P&L", "kind": "amount", "data": "desks", "x": "desk", "y": "pnl", "cumulative": "Cumulative share"},
+          {
+            "id": "q",
+            "name": "VaR",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "var",
+            "cumulative": "Other share",
+            "axis": "right"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].cumulative",
+        "message": "series[0].cumulative is a line of shares on the right axis, which \"q\" reads its values on: move that series to a panel of its own."
+      }
+    }
+  ]
+}
