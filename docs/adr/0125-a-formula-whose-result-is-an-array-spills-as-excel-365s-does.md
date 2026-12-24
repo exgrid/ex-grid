@@ -153,6 +153,9 @@ as a key sorted it last, as a blank cell's (SORT-038: 7), so `SORT` takes a kept
 and the other four functions' by generalisation. The rest above stays refused: `CHOOSE`, `IFERROR` and `IFNA` given
 it, `MATCH` and `XLOOKUP` over an array that holds it where they read it, and the other array functions given it.)*
 
+*(2026-12-24, [ADR-0877](./0877-a-sheets-merged-cells-are-one-cell-to-select-edit-and-paint-and-hold-one-entry.md) section 6.)* **A Merged Cell in a spill's way makes it `#SPILL!`**, as an Entry there does and whether or not it holds one, and an
+array entered in a Merged Cell is `#SPILL!` too. Merging cells an array spills into is refused.
+
 ## Considered options
 
 - **Only the functions built for arrays spill, and `=A1:A3*2` stays `#VALUE!`.** Rejected with the

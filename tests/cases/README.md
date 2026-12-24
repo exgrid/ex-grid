@@ -82,9 +82,11 @@ or `expect`, `save` or `restore`.
 | `{"selectColumn": column, "focusRow": row}` | Click on a column header that selects |
 | `{"selectRow": row, "focusColumn": column}` | Click on a Row Heading |
 | `{"placeRanges": ranges, "focus": cell}` | A Consumer's placement of a list of ranges (`scriptSelection` alone) |
+| `{"refit": ranges}` | The cells merged from here on, `""` for none, under the order there was (`scriptSelection` alone) |
 
 A file of kind `scriptSelection` is read as a `selection` file is, by Vitest alone: the cases of behaviour new to the
-Script Core, which the C# `GridSelection` does not take (`placed-ranges.json`, ADR-0050 item 4's note of 2026-11-12).
+Script Core, which the C# `GridSelection` does not take (`placed-ranges.json`, ADR-0050 item 4's note of 2026-11-12;
+`merged-cells.json`, ADR-0877). A case there may name `"merged"`, the ranges merged under it.
 
 `cycle` and `nextCorner` take `"times"`, how often the key is pressed, and `"focuses"`, the Focus
 expected after each press (which also sets how often, when `times` is absent). With neither, the key is
@@ -106,6 +108,7 @@ answer that cannot be followed). A step that throws leaves the selection as it w
 | `rangeAt` | `[index, range]`: the range at that index |
 | `includesRange` | A range that is among them |
 | `focus`, `extent`, `focusRange` | The Focus, the Extent and the Focus range; `null` for none |
+| `focusSpan`, `isOneCell` | The cells the Focus takes, and whether what is selected is one cell, a Merged Cell being one (ADR-0877; `scriptSelection` alone) |
 | `cellCount` | The selected-cell count |
 | `contains`, `notContains` | Cells inside and outside the selection |
 | `coversColumn`, `coversRow` | `[[index, covered], …]` |
@@ -768,7 +771,8 @@ Its `expect` is `{"refused": {reason, part, sheet, cell, message}}`, each missin
 `indexedColors`), where a key at its default is left out and a colour is `{kind, value, tint, resolved}`, `resolved` being what
 the workbook's theme and palette paint it; `theme`, the scheme's twelve colours; `sheets`, each `null` for a sheet that holds no
 cells or its `columns`, `rows` (each `[row, style]`), `cells`, `otherElements`, `customRowHeights`, `hiddenRows`,
-`frozenPanes` and, where any row has a height set by hand, `rowHeights` (each `[first, last, points]`); `batches`, each sheet's `[cells, rows]` per batch; and `comments`, what each sheet says about its cells (ADR-0776):
+`frozenPanes` and, where any row has a height set by hand, `rowHeights` (each `[first, last, points]`), where the sheet merges cells,
+`mergedCells` (each its range in A1) and, for those it could not read, `mergedCellsNotRead` (each the `ref` as the file writes it); `batches`, each sheet's `[cells, rows]` per batch; and `comments`, what each sheet says about its cells (ADR-0776):
 `notes`, `threads` and `notRead`, each cell by its `at`. A cell is `{at, type, value}` with `text`, `formula`
 (`{text}` with any of `kind`, `ref`, `si`, `dynamic`), `style` and `rich` where they are not their default; an element is
 `{name}` with `attributes`, `children`, `text` and `cut` where it has them.
@@ -778,7 +782,7 @@ list left out taken from the default styles, `activeSheet`, `date1904`, `fullCal
 `maxUncompressedBytes`); and may ask for `"parts": true`, the parts written, and `read`, the aspects of reading them back. A
 step is `{"addSheet": name}` with any of `columns`, `visibility`, `frozen` (`[rows, columns]`, the panes its view freezes) and `rowHeights`
 (each `[first, last, points]`), `{"write": cell}`, `{"writeAll": [cells]}`, `{"writeRow":
-[row, style]}`, `{"addTable": table}`, `{"addPivotTable": {definition, cache}}` (each the text of its part's element, ADR-0889), `{"note": note}` or `{"commentThread": thread}` (as `comments` answers one, on the cell `at`, or at `[row, column]` for a place no sheet has), `{"flush": true}` or `{"complete": true}`; each writes to the sheet added last, and a
+[row, style]}`, `{"addTable": table}`, `{"addPivotTable": {definition, cache}}` (each the text of its part's element, ADR-0889), `{"note": note}` or `{"commentThread": thread}` (as `comments` answers one, on the cell `at`, or at `[row, column]` for a place no sheet has), `{"mergeCells": [[firstRow, firstColumn, lastRow, lastColumn], …]}`, `{"flush": true}` or `{"complete": true}`; each writes to the sheet added last, and a
 cell is written as an answer's is. Its `expect` is `create` (`null`, or how creating the writer threw, when nothing else
 follows), `outcomes`, one per step, `null` or how it threw, as `{kind, message}` with `kind` one of the refusals above or
 `{"kind": "refused", reason, part, sheet, message}`, and, where asked, `parts`, each `[name, text]` in the zip's order with its
@@ -1212,7 +1216,7 @@ and not what they answer; of
 the Sheet, `document`, `documentJson` (its Sheet Document's JSON text, which both engines write alike), `conditionalFormats`
 (its rules in their order, as its document records them), `judgedBy` (the Formula each of them is judged by at the corner of its
 ranges, `null` for one that reads them all), `annotations` (its Annotations, as its document records them, `[]` for none; ADR-0776), `dataValidations` (its Data Validations, as its document records them), `validatedBy`
-(the Formula each of those is judged by at the corner of its ranges, `null` for a list and for any value; ADR-0773), `columnWidths`, `rowHeights` (the heights set by hand as runs, `{"3:5": 30}`), `wrappedTexts` (every cell that wraps and holds text, by address), `largestFontSizes` (the largest size on each row that has one larger than the Normal Font's, `{"3": 20}`, ADR-0875), `normalFont` (its Workbook's, `{name, size}`), `entryAddresses`, `valueAddresses` and `recalculationPasses` (how many passes its last recalculation made, ADR-0124); of the step, `change`,
+(the Formula each of those is judged by at the corner of its ranges, `null` for a list and for any value; ADR-0773), `columnWidths`, `rowHeights` (the heights set by hand as runs, `{"3:5": 30}`), `wrappedTexts` (every cell that wraps and holds text, by address), `largestFontSizes` (the largest size on each row that has one larger than the Normal Font's, `{"3": 20}`, ADR-0875), `mergedCells` (its Merged Cells as ranges in reading order, ADR-0877), `normalFont` (its Workbook's, `{name, size}`), `entryAddresses`, `valueAddresses` and `recalculationPasses` (how many passes its last recalculation made, ADR-0124); of the step, `change`,
 `changes` (what a step, an undo or a redo changed on each Sheet it reached, by the Sheet's name), `refusal`
 (a `check`'s), `isUndone`, `ranges`, `stepSheet` (the Sheet a step was done on or made), `changesSheets`, `sheetsReached` (the Sheets a step, an undo, a
 redo or a push reached, in order), `tableColumns` (what `readTable` read, `null` while the table waits), `heldTables` (each snapshot held, as it stands now), and

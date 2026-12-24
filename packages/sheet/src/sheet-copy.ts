@@ -7,7 +7,7 @@ import {
     assembleCopy, invariantMarker, markAttribute, parseClipboard, type CopyPlan, type GridCopyAnswer, type GridCopyRequest,
     type PasteFieldOrigin,
 } from '@ex-grid/core';
-import { CellAddress, type Sheet, type SheetBlock, type SheetRefusal } from '@ex-grid/sheet-engine';
+import { CellAddress, MergedCells, type CellRange, type Sheet, type SheetBlock, type SheetRefusal } from '@ex-grid/sheet-engine';
 import { defined } from './must';
 import { refusedMarkFor } from './sheet-clipboard';
 
@@ -78,11 +78,8 @@ export function sheetCopyAnswer(sheet: Sheet, request: GridCopyRequest, refused:
     });
     if (copies.length === 1 && only !== undefined && segment !== undefined && !request.withHeaders && !filtered) {
         const range = places.range(segment);
-        const width = range.columnCount;
         const text = defined(only.text, 'the copy\'s text');
-        // The engine writes its table's cells row by row over the range.
-        const html = markRefused(sheet, markedInvariant(defined(only.html, 'the copy\'s table')), range.rowCount * width,
-            i => new CellAddress(range.first.row + Math.floor(i / width), range.first.column + (i % width)));
+        const html = markRefused(sheet, markedInvariant(defined(only.html, 'the copy\'s table')), tableCells(sheet, range));
         return { answer: { kind: 'write', text, html }, own: new SheetOwnCopy(defined(only.block, 'the copy\'s Entries'), text, html) };
     }
     return { answer: assembled(sheet, plan, request.withHeaders, places, filtered), own: undefined };
@@ -95,18 +92,27 @@ function assembled(sheet: Sheet, plan: CopyPlan, withHeaders: boolean, places: S
     // The plan names the grid's cells, which show the Sheet's through its places (ADR-0731 section 3); over rows left out
     // its columns are the Sheet's own, the hidden ones among them.
     const columnAt = (column: number): number => (filtered ? column : places.sheetColumn(column));
-    const addressAt = (row: number, column: number): CellAddress => new CellAddress(places.sheetRow(row), columnAt(column));
+    const mergedAt = (row: number, column: number): CellRange | undefined => sheet.mergedCells.at(new CellAddress(places.sheetRow(row), columnAt(column)));
+    const addressAt = (row: number, column: number): CellAddress => mergedAt(row, column)?.first ?? new CellAddress(places.sheetRow(row), columnAt(column));
+    // A Merged Cell's Value is written once, at the first cell of it the copy holds (ADR-0877): repeated over the cells it
+    // covers, it would be counted again wherever the copy lands.
+    const covered = (row: number, column: number): boolean => {
+        const first = mergedAt(row, column)?.first;
+        return first !== undefined && (row !== places.hiddenRows.shownIndexOf(first.row)
+            || column !== (filtered ? first.column : places.hiddenColumns.shownIndexOf(first.column)));
+    };
     const { text, html } = assembleCopy(filtered ? inSheetColumns(plan, places) : plan, {
-        displayAt: (row, column) => copiedText(sheet, addressAt(row, column)),
+        displayAt: (row, column) => (covered(row, column) ? '' : copiedText(sheet, addressAt(row, column))),
         rawAt: (row, column) => {
             const address = addressAt(row, column);
             written.push(address);
+            if (covered(row, column)) return '';
             const value = sheet.getValue(address);
             return value === undefined ? '' : value.toString();
         },
         ...(withHeaders ? { headerAt: (column: number) => CellAddress.columnName(columnAt(column)) } : {}),
     });
-    return { kind: 'write', text, html: markRefused(sheet, html, written.length, i => defined(written[i], 'a written cell')) };
+    return { kind: 'write', text, html: markRefused(sheet, html, written) };
 }
 
 // `plan` with its columns named as the Sheet's, from the first of each segment to its last, the hidden ones included.
@@ -127,25 +133,37 @@ function copiedText(sheet: Sheet, address: CellAddress): string {
     return value === undefined ? '' : value.toString();
 }
 
-// `html` with ExSheet's mark on the `<td>` of every refused cell: `cellAt` names the table's `count` cells in the
-// order it writes them. Every cell of the table is a `<td` and every other `<` in it is escaped, so the n-th `<td` is
-// the n-th cell; a table that holds another count is a defect said by name, never a mark on the wrong cell.
-function markRefused(sheet: Sheet, html: string, count: number, cellAt: (index: number) => CellAddress): string {
+// The Sheet's cells the engine's table writes over `range`, in its order: row by row, a Merged Cell the range holds whole
+// as its first alone, whose spans reach the rest (ADR-0877).
+function* tableCells(sheet: Sheet, range: CellRange): Generator<CellAddress> {
+    const merged = MergedCells.of(sheet.mergedCells.touching(range).filter(each => range.contains(each.first) && range.contains(each.last)));
+    for (let row = range.first.row; row <= range.last.row; row++) {
+        for (let column = range.first.column; column <= range.last.column; column++) {
+            const address = new CellAddress(row, column);
+            if (!merged.isCovered(address)) yield address;
+        }
+    }
+}
+
+// `html` with ExSheet's mark on the `<td>` of every refused cell: `cells` are the table's cells in the order it writes
+// them. Every cell of the table is a `<td` and every other `<` in it is escaped, so the n-th `<td` is the n-th cell; a
+// table that holds another count is a defect said by name, never a mark on the wrong cell.
+function markRefused(sheet: Sheet, html: string, cells: Iterable<CellAddress>): string {
+    const written = cells[Symbol.iterator]();
     const parts: string[] = [];
     // `from` is where the text not yet taken starts; the search goes on past each cell's `<td`.
     let from = 0;
-    let cell = 0;
     for (let at = html.indexOf('<td'); at >= 0; at = html.indexOf('<td', at + '<td'.length)) {
-        if (cell >= count) throw new Error('The Sheet\'s copy holds more cells than it was written from, so ExSheet cannot mark its refused cells.');
+        const next = written.next();
+        if (next.done === true) throw new Error('The Sheet\'s copy holds more cells than it was written from, so ExSheet cannot mark its refused cells.');
         const open = at + '<td'.length;
-        const address = cellAt(cell);
+        const address = next.value;
         if (sheet.getValue(address)?.isRefused === true) {
             parts.push(html.slice(from, open), ` ${markAttribute}="${refusedMarkFor(address)}"`);
             from = open;
         }
-        cell++;
     }
-    if (cell !== count) throw new Error('The Sheet\'s copy holds fewer cells than it was written from, so ExSheet cannot mark its refused cells.');
+    if (written.next().done !== true) throw new Error('The Sheet\'s copy holds fewer cells than it was written from, so ExSheet cannot mark its refused cells.');
     parts.push(html.slice(from));
     return parts.join('');
 }

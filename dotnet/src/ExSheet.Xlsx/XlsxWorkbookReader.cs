@@ -321,7 +321,8 @@ public static class XlsxWorkbookReader
             namesTheme |= conditional.NamesTheme;
             var validations = DataValidationFile.FromFile(sheet.DataValidations, reader.Date1904, entry => Reads(entry, name));
             var annotations = AnnotationFile.FromFile(reader.ReadComments(index));
-            SheetElements(name, sheet, hidden, heights, autoFilter, conditional, validations, annotations, richCells, firstRich, printNames, formats);
+            var merged = MergedCellsFile.FromFile(sheet.MergedCells, sheet.MergedCellsNotRead, cells, annotations.Annotations, carriedTables.Select(t => t.Table.Range));
+            SheetElements(name, sheet, hidden, heights, autoFilter, conditional, validations, annotations, merged.NotCarried, richCells, firstRich, printNames, formats);
             TablesNotCarried(name, tables, unfiltered);
             var frozen = global::ExSheet.Xlsx.SheetElements.FrozenPanesOf(sheet.OtherElements);
             var rows = AutoFilterFile.SplitHidden(hidden.Rows, autoFilter.Filter);
@@ -334,7 +335,7 @@ public static class XlsxWorkbookReader
                 AutoFilter = autoFilter.Filter, FilteredRows = rows.Filtered, TabColour = TabColour(name, sheet.OtherElements), IsHidden = isHidden,
                 ConditionalFormats = conditional.Formats, DataValidations = validations.Validations, Annotations = annotations.Annotations,
                 Tables = [.. carriedTables.Select(t => t.Table)],
-                RowHeights = heights.Set,
+                RowHeights = heights.Set, MergedCells = merged.Merged,
             };
         }
 
@@ -750,7 +751,7 @@ public static class XlsxWorkbookReader
         }
 
         /// <summary>What else a worksheet held, as the file layer reports it, said once per Sheet and kind.</summary>
-        private void SheetElements(string sheet, XlsxSheetReader read, FileHidden hidden, FileRowHeights heights, AutoFilterFile.FileAutoFilter autoFilter, ConditionalFormatFile.FileConditionalFormats conditional, DataValidationFile.FileDataValidations validations, AnnotationFile.FileAnnotations annotations, int richCells, string? firstRich, bool printNames, List<(NotCarriedKind Kind, string Detail)> formats)
+        private void SheetElements(string sheet, XlsxSheetReader read, FileHidden hidden, FileRowHeights heights, AutoFilterFile.FileAutoFilter autoFilter, ConditionalFormatFile.FileConditionalFormats conditional, DataValidationFile.FileDataValidations validations, AnnotationFile.FileAnnotations annotations, IReadOnlyList<string> mergesNotCarried, int richCells, string? firstRich, bool printNames, List<(NotCarriedKind Kind, string Detail)> formats)
         {
             var kinds = new List<(NotCarriedKind Kind, string? Detail)>();
             void Add(NotCarriedKind kind, string? detail = null)
@@ -773,6 +774,8 @@ public static class XlsxWorkbookReader
             foreach (var detail in conditional.NotCarried) Add(NotCarriedKind.ConditionalFormatting, detail);
             foreach (var detail in validations.NotCarried) Add(NotCarriedKind.DataValidation, detail);
             foreach (var detail in annotations.NotCarried) Add(NotCarriedKind.NotesAndComments, detail);
+            // Merged Cells are carried (ADR-0877 section 7); what is said is why one was not.
+            foreach (var detail in mergesNotCarried) Add(NotCarriedKind.MergedCells, detail);
             if (printNames) Add(NotCarriedKind.PrintSettings);
             if (richCells > 0) Add(NotCarriedKind.RichText, firstRich);
             foreach (var (kind, detail) in formats) Add(kind, detail);
@@ -839,7 +842,10 @@ public static class XlsxWorkbookReader
             // Frozen panes are carried (ADR-0730 §5); what is said is how they were not.
             NotCarriedKind.FrozenPanes when detail == "split" => $"'{sheet}' has its window split into panes, which are not carried; it opens unsplit.",
             NotCarriedKind.FrozenPanes => $"The frozen panes of '{sheet}' begin below its first row or right of its first column; the rows and columns before them open frozen too.",
-            NotCarriedKind.MergedCells => $"'{sheet}' has merged cells; each cell is carried on its own.",
+            // Merged Cells are carried (ADR-0877 section 7); these are the ones that are not.
+            NotCarriedKind.MergedCells when detail == "shared" => $"'{sheet}' has merged cells that share a cell, which Excel repairs a file for; it opens with none of its cells merged.",
+            NotCarriedKind.MergedCells when detail == "unread" => $"'{sheet}' names merged cells by a reference that is no range of its cells; they open unmerged.",
+            NotCarriedKind.MergedCells => $"Merged cells of '{sheet}', the first {detail}, hold values or notes under the one shown, which a formula would count and no reader see, or lie over a table; they open unmerged, each in its own cell.",
             NotCarriedKind.ConditionalFormatting => DescribeConditional(sheet, detail),
             NotCarriedKind.DataValidation => DescribeValidation(sheet, detail),
             NotCarriedKind.NotesAndComments => DescribeAnnotations(sheet, detail),

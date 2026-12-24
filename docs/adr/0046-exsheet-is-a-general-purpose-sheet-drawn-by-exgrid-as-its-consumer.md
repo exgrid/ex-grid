@@ -141,6 +141,8 @@ rather than two ExSheets sharing one. The section is kept as it was written.)*
   written.)*
 - **Merged cells are not supported.** A merge is a cell that is not a rectangle of one, and
   Selection is rectangles in index space (ADR-0011).
+  *(2026-12-24, asked for by the user: replaced by [ADR-0877](./0877-a-sheets-merged-cells-are-one-cell-to-select-edit-and-paint-and-hold-one-entry.md). A merge is itself a rectangle in index space, so a
+  Selection of rectangles holds one whole. The bullet is kept as it was written.)*
 - **What the first version holds**, beyond this ADR's own decisions:
 
   | | First version | Later | Why later |

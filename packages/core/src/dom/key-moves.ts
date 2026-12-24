@@ -24,6 +24,8 @@ export interface KeyReveal {
      * shown (ADR-0600, section 4). Absent for every other key.
      */
     readonly resultEdge?: 'start' | 'end';
+    /** Whether the cell is shown to be edited, so that a Merged Cell too large to show whole is shown from its start (ADR-0877). */
+    readonly toEdit?: boolean;
 }
 
 /** A key's answer: the Selection it leaves and what to keep in view. */
@@ -76,7 +78,8 @@ export function moveByKey(
     if (next.equals(current)) return undefined;
 
     const extendsRange = extending.has(action.kind);
-    const target = extendsRange ? next.extent : focusOf(next);
+    // A Merged Cell is shown by the cell of it the key came to (ADR-0877).
+    const target = extendsRange ? next.extent : next.cameBy;
     if (target === undefined) throw new Error('A Selection a key leaves holds an Extent (ADR-0052).');
     return {
         selection: next,

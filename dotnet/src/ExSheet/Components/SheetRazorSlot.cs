@@ -108,6 +108,7 @@ internal static class SheetRazorSlot
                 Vertical = ScriptJson.Text(labels, "vertical"),
                 Indent = ScriptJson.Text(labels, "indent"),
                 Wrap = ScriptJson.Text(labels, "wrap"),
+                Merge = ScriptJson.Text(labels, "merge"),
             },
             [.. json.GetProperty("tabs").EnumerateArray().Select(tab => new SheetFormatCellsChoice(
                 ScriptJson.Text(tab, "value"), ScriptJson.Text(tab, "label"), false, true, null))],
@@ -155,6 +156,7 @@ internal static class SheetRazorSlot
             VerticalAlignments = Choices(json.GetProperty("verticalAlignments")),
             Indent = json.GetProperty("indent").GetInt32(),
             Wrap = json.GetProperty("wrap") is { ValueKind: not JsonValueKind.Null } wrap ? wrap.GetBoolean() : null,
+            Merged = json.GetProperty("merged") is { ValueKind: not JsonValueKind.Null } merged ? merged.GetBoolean() : null,
         };
     }
 

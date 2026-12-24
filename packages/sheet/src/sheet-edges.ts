@@ -13,7 +13,7 @@
 // every change the Sheet reports, so an answer never walks the blanks between two blocks.
 
 import type { GridDirection } from '@ex-grid/core';
-import { CellAddress, HiddenPositions, SheetSize, type Sheet, type SheetChange } from '@ex-grid/sheet-engine';
+import { CellAddress, CellRange, HiddenPositions, MergedCells, SheetSize, type Sheet, type SheetChange } from '@ex-grid/sheet-engine';
 import { elementAt, unreachable } from './must';
 
 /** The first index of a sorted list whose value is at least `value`; the list's length when none is. */
@@ -28,7 +28,8 @@ function lowerBound(sorted: readonly number[], value: number): number {
     return low;
 }
 
-function holds(sorted: readonly number[], value: number): boolean {
+function holds(sorted: readonly number[] | undefined, value: number): boolean {
+    if (sorted === undefined) return false;
     const at = lowerBound(sorted, value);
     return at < sorted.length && sorted[at] === value;
 }
@@ -54,11 +55,12 @@ export class SheetEdges {
     }
 
     /** The cell Ctrl+arrow reaches from `from`, a cell shown, in the direction, on a Sheet of `size`, whose edge it stops at
-     * (ADR-0460), over the cells `hiddenRows` and `hiddenColumns` leave shown (ADR-0731 section 4). */
+     * (ADR-0460), over the cells `hiddenRows` and `hiddenColumns` leave shown (ADR-0731 section 4). A Merged Cell of `merged`
+     * that holds something is filled in every cell of it (ADR-0877 section 3). */
     find(from: CellAddress, direction: GridDirection, size: SheetSize = SheetSize.excel,
-        hiddenRows: HiddenPositions = HiddenPositions.none, hiddenColumns: HiddenPositions = HiddenPositions.none): CellAddress {
-        const rows = (step: -1 | 1): number => along(this.#rowsByColumn.get(from.column), from.row, step, size.rows, hiddenRows);
-        const columns = (step: -1 | 1): number => along(this.#columnsByRow.get(from.row), from.column, step, size.columns, hiddenColumns);
+        hiddenRows: HiddenPositions = HiddenPositions.none, hiddenColumns: HiddenPositions = HiddenPositions.none, merged: MergedCells = MergedCells.none): CellAddress {
+        const rows = (step: -1 | 1): number => along(this.#rowsByColumn.get(from.column), this.#runsDown(merged, from.column), from.row, step, size.rows, hiddenRows);
+        const columns = (step: -1 | 1): number => along(this.#columnsByRow.get(from.row), this.#runsAcross(merged, from.row), from.column, step, size.columns, hiddenColumns);
         switch (direction) {
             case 'up': return new CellAddress(rows(-1), from.column);
             case 'down': return new CellAddress(rows(1), from.column);
@@ -68,36 +70,73 @@ export class SheetEdges {
         }
     }
 
+    // What the held Merged Cells fill of one column's rows, and of one row's columns.
+    #runsDown(merged: MergedCells, column: number): readonly Run[] {
+        return merged.isEmpty ? [] : this.#held(merged, CellRange.wholeColumns(column, column)).map(({ first, last }) => ({ first: first.row, last: last.row }));
+    }
+
+    #runsAcross(merged: MergedCells, row: number): readonly Run[] {
+        return merged.isEmpty ? [] : this.#held(merged, CellRange.wholeRows(row, row)).map(({ first, last }) => ({ first: first.column, last: last.column }));
+    }
+
+    #held(merged: MergedCells, line: CellRange): readonly CellRange[] {
+        return merged.touching(line).filter(({ first }) => holds(this.#rowsByColumn.get(first.column), first.row));
+    }
+
     #set(address: CellAddress, filled: boolean): void {
         mark(this.#rowsByColumn, address.column, address.row, filled);
         mark(this.#columnsByRow, address.row, address.column, filled);
     }
 }
 
-// Where the key stops along one line of `count` positions, `filled` of them holding an Entry, walked over the shown ones:
-// `index` counts those, so a hidden run is one step.
-function along(filled: readonly number[] | undefined, at: number, step: -1 | 1, count: number, hidden: HiddenPositions): number {
+/** Positions filled together: a Merged Cell's part of a line. */
+interface Run { readonly first: number; readonly last: number }
+
+// The first of `filled` from `next` on, the way the key goes, that is shown.
+function nearestShown(filled: readonly number[], next: number, step: -1 | 1, hidden: HiddenPositions): number | undefined {
+    for (let i = step > 0 ? lowerBound(filled, next) : lowerBound(filled, next + 1) - 1; i >= 0 && i < filled.length; i += step) {
+        const position = elementAt(filled, i);
+        if (!hidden.has(position)) return position;
+    }
+    return undefined;
+}
+
+// Where the key stops along one line of `count` positions, `filled` of them holding an Entry and `runs` filled together,
+// walked over the shown ones: `index` counts those, so a hidden run is one step.
+function along(filled: readonly number[] | undefined, runs: readonly Run[], at: number, step: -1 | 1, count: number, hidden: HiddenPositions): number {
     const last = count - hidden.hiddenBefore(count) - 1;
     let index = hidden.shownIndexOf(at) + step;
     if (index < 0 || index > last) return at;
     const edge = hidden.positionOfShown(step > 0 ? last : 0);
-    if (filled === undefined || filled.length === 0) return edge;
     let next = hidden.positionOfShown(index);
-    if (holds(filled, at) && holds(filled, next)) {
+    const runAt = (position: number): Run | undefined => runs.find(run => run.first <= position && position <= run.last);
+    const isFilled = (position: number): boolean => holds(filled, position) || runAt(position) !== undefined;
+    if (isFilled(at) && isFilled(next)) {
         for (;;) {
+            // Over a run in one step, to the last cell of it that is shown.
+            const run = runAt(next);
+            if (run !== undefined) {
+                index = step > 0 ? Math.min(last, hidden.shownIndexOf(run.last + 1) - 1) : hidden.shownIndexOf(run.first);
+                next = hidden.positionOfShown(index);
+            }
             index += step;
             if (index < 0 || index > last) return next;
             const beyond = hidden.positionOfShown(index);
-            if (!holds(filled, beyond)) return next;
+            if (!isFilled(beyond)) return next;
             next = beyond;
         }
     }
-    // The first filled cell past this one that is shown.
-    for (let i = step > 0 ? lowerBound(filled, next) : lowerBound(filled, next + 1) - 1; i >= 0 && i < filled.length; i += step) {
-        const beyond = elementAt(filled, i);
-        if (!hidden.has(beyond)) return beyond;
+    // The first filled cell past this one that is shown: the nearest of the runs' and of the cells'.
+    const beyond: number[] = [];
+    for (const run of runs) {
+        const reached = step > 0 ? hidden.shownIndexOf(Math.max(run.first, next)) : hidden.shownIndexOf(Math.min(run.last, next) + 1) - 1;
+        if (reached < 0 || reached > last) continue;
+        const position = hidden.positionOfShown(reached);
+        if (run.first <= position && position <= run.last) beyond.push(position);
     }
-    return edge;
+    const cell = filled === undefined ? undefined : nearestShown(filled, next, step, hidden);
+    if (cell !== undefined) beyond.push(cell);
+    return beyond.length === 0 ? edge : step > 0 ? Math.min(...beyond) : Math.max(...beyond);
 }
 
 function mark(index: Map<number, number[]>, line: number, position: number, filled: boolean): void {

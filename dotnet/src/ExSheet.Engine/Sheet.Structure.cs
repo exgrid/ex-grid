@@ -62,6 +62,7 @@ public sealed partial class Sheet
         Dictionary<int, AxisFormat> ColumnsBefore,
         Dictionary<int, SheetColumnWidth> WidthsBefore,
         SheetRowHeights HeightsBefore,
+        MergedCells MergedBefore,
         IReadOnlyList<(Sheet Sheet, CellAddress Address, Entry Entry)> RewrittenElsewhere,
         (int Rows, int Columns) FrozenBefore,
         (int Rows, int Columns) FrozenAfter,
@@ -144,6 +145,7 @@ public sealed partial class Sheet
         var columnsBefore = new Dictionary<int, AxisFormat>(_columnFormats);
         var widthsBefore = ColumnWidthsNow();
         var heightsBefore = RowHeights;
+        var mergedBefore = MergedCells;
         var frozenBefore = (FrozenRows, FrozenColumns);
         var hiddenBefore = edit.Axis == Formulas.SheetAxis.Rows ? HiddenRows : HiddenColumns;
         var outlineBefore = edit.Axis == Formulas.SheetAxis.Rows ? RowOutline : ColumnOutline;
@@ -202,6 +204,7 @@ public sealed partial class Sheet
         ShiftAxisFormats(edit, formatInserted);
         ShiftColumnWidths(edit, formatInserted);
         var resized = PutRowHeights(HeightsAfter(edit, formatInserted));
+        MergedCells = MergedAfter(edit);
         var frozenAfter = FrozenAfter(edit);
         (FrozenRows, FrozenColumns) = frozenAfter;
         var hiddenAfter = HiddenAfter(edit);
@@ -220,9 +223,10 @@ public sealed partial class Sheet
         // The Formulas rewritten on another Sheet changed there, whatever their Values did.
         foreach (var (other, snapshot) in elsewhereBefore) Workbook.Collect(other, other.Diff(snapshot, []));
         // Rows and columns moved: two cells' sides meet on a new edge, from cells that may hold nothing.
-        var change = SheetChange.Merge([Diff(before, recalculated, shownBefore), new SheetChange([], [], [], WidthsChangedSince(widthsBefore)), resized])
+        var change = SheetChange.Merge([Diff(before, recalculated, shownBefore), new SheetChange([], [], [], WidthsChangedSince(widthsBefore)), resized,
+            MergedCells.Equals(mergedBefore) ? SheetChange.None : SheetChange.CellsMerged])
             .ReformattingUnnamedRows();
-        return new StructuralOutcome(change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore, heightsBefore,
+        return new StructuralOutcome(change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore, heightsBefore, mergedBefore,
             [.. elsewhere.Rewritten.Select(r => (r.Sheet, r.Address, r.Before))], frozenBefore, frozenAfter, hiddenBefore, hiddenAfter, outlineBefore, autoFilterBefore, autoFilterAfter, rulesBefore, namesBefore);
     }
 

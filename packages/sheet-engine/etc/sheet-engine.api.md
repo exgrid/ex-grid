@@ -964,6 +964,37 @@ export const maxIndent = 250;
 export const maxRowHeight = 409.5;
 
 // @public
+export class MergedCells {
+    // @internal
+    adding(ranges: readonly CellRange[]): MergedCells;
+    at(address: CellAddress): CellRange | undefined;
+    // @internal
+    cleared(range: CellRange): MergedCells;
+    cutBy(range: CellRange): CellRange | undefined;
+    // @internal
+    deleted(axis: 'rows' | 'columns', start: number, count: number): MergedCells;
+    equals(other: MergedCells): boolean;
+    // @internal
+    inserted(axis: 'rows' | 'columns', start: number, count: number, last: number): MergedCells;
+    isCovered(address: CellAddress): boolean;
+    get isEmpty(): boolean;
+    static readonly none: MergedCells;
+    static of(ranges: Iterable<CellRange>): MergedCells;
+    readonly ranges: readonly CellRange[];
+    static sharing(ranges: readonly CellRange[]): readonly [CellRange, CellRange] | undefined;
+    touching(range: CellRange): readonly CellRange[];
+    // @internal
+    without(ranges: readonly CellRange[]): MergedCells;
+}
+
+// @public
+export interface MergeOptions {
+    readonly across?: boolean;
+    readonly center?: boolean;
+    readonly discardOthers?: boolean;
+}
+
+// @public
 export function moveReference(reference: string, range: CellRange, size?: SheetSize): string;
 
 // @public
@@ -1217,6 +1248,8 @@ export class Sheet {
     copy(range: CellRange): SheetCopy;
     // @internal
     countChange(): void;
+    // @internal
+    coveredRefusal(cells: Iterable<CellAddress>): SheetRefusal | undefined;
     readonly culture: Culture;
     // @internal
     customCallers(key: string): SheetCell[];
@@ -1342,6 +1375,7 @@ export class Sheet {
     get looksReachOtherRows(): boolean;
     static readonly maxColumnWidth = 255;
     static readonly maximumNameLength = 31;
+    get mergedCells(): MergedCells;
     // @internal
     get moment(): SheetMoment | undefined;
     get name(): string;
@@ -1363,6 +1397,14 @@ export class Sheet {
     //
     // @internal
     planFill(source: CellRange, target: CellRange, direction: FillDirection, copyOnly?: boolean, leftOut?: HiddenPositions): FillPlan;
+    // Warning: (ae-forgotten-export) The symbol "MergePlan" needs to be exported by the entry point index.d.ts
+    //
+    // @internal
+    planMerge(ranges: readonly CellRange[], options: MergeOptions): MergePlan;
+    // Warning: (ae-forgotten-export) The symbol "PastePlan" needs to be exported by the entry point index.d.ts
+    //
+    // @internal
+    planPaste(block: SheetBlock, targets: readonly (readonly CellRange[])[], leavesOut?: boolean): PastePlan;
     // Warning: (ae-forgotten-export) The symbol "SortPlan" needs to be exported by the entry point index.d.ts
     //
     // @internal
@@ -1379,6 +1421,8 @@ export class Sheet {
     putConditionalFormats(rules: readonly ConditionalFormat[]): SheetChange;
     // @internal
     putDataValidations(validations: readonly DataValidation[]): SheetChange;
+    // @internal
+    putMergedCells(merged: MergedCells): SheetChange;
     // @internal
     putRowHeights(heights: SheetRowHeights): SheetChange;
     // @internal
@@ -1551,7 +1595,7 @@ export class SheetAutoFilter {
 // @public
 export class SheetBlock {
     // @internal
-    constructor(source: CellRange, cells: readonly CellState[], rules?: SheetRules);
+    constructor(source: CellRange, cells: readonly CellState[], rules?: SheetRules, mergedCells?: readonly CellRange[]);
     readonly annotations: readonly AnnotatedCell[];
     // @internal
     at(row: number, column: number): CellState;
@@ -1560,6 +1604,7 @@ export class SheetBlock {
     readonly conditionalFormats: readonly ConditionalFormat[];
     readonly dataValidations: readonly DataValidation[];
     entryAt(row: number, column: number): Entry | undefined;
+    readonly mergedCells: readonly CellRange[];
     get rowCount(): number;
     readonly source: CellRange;
 }
@@ -1567,10 +1612,13 @@ export class SheetBlock {
 // @public
 export class SheetChange {
     // @internal
-    constructor(valueChanges: readonly CellAddress[], recalculated: readonly CellAddress[], rows: readonly number[], columns?: readonly number[], reformatsUnnamedRows?: boolean, resizesRows?: boolean);
+    constructor(valueChanges: readonly CellAddress[], recalculated: readonly CellAddress[], rows: readonly number[], columns?: readonly number[], reformatsUnnamedRows?: boolean, resizesRows?: boolean, mergesCells?: boolean);
+    // @internal
+    static readonly cellsMerged: SheetChange;
     readonly columns: readonly number[];
     // @internal
     static merge(changes: Iterable<SheetChange>): SheetChange;
+    readonly mergesCells: boolean;
     // @internal
     static readonly none: SheetChange;
     readonly recalculated: readonly CellAddress[];
@@ -1629,7 +1677,7 @@ export class SheetDocument {
     readonly columnWidths: readonly SheetDocumentColumnWidth[];
     readonly conditionalFormats: readonly ConditionalFormat[];
     readonly culture: string;
-    static readonly currentVersion = 21;
+    static readonly currentVersion = 22;
     readonly dataValidations: readonly DataValidation[];
     readonly filteredRows: HiddenPositions;
     static fromJson(text: string): SheetDocument;
@@ -1640,6 +1688,7 @@ export class SheetDocument {
     readonly isHidden: boolean;
     readonly isProtected: boolean;
     readonly linkedTables: readonly SheetDocumentTable[];
+    readonly mergedCells: MergedCells;
     readonly name: string;
     readonly names: readonly DefinedName[];
     readonly normalFont: NormalFont;
@@ -1737,6 +1786,7 @@ export interface SheetDocumentLayout {
     readonly hiddenRows?: HiddenPositions;
     readonly isHidden?: boolean;
     readonly isProtected?: boolean;
+    readonly mergedCells?: MergedCells;
     readonly names?: readonly DefinedName[];
     readonly normalFont?: NormalFont;
     readonly rowHeights?: SheetRowHeights;
@@ -1793,6 +1843,7 @@ export abstract class SheetEdit {
     get insertedRows(): readonly [number, number] | undefined;
     static insertRows(row: number, count?: number): SheetEdit;
     static insertSheet(name?: string, before?: boolean): SheetEdit;
+    static mergeCells(ranges: Iterable<CellRange>, options?: MergeOptions): SheetEdit;
     // @internal
     get movesCells(): boolean;
     static moveSheet(index: number): SheetEdit;
@@ -1824,6 +1875,7 @@ export abstract class SheetEdit {
     static sort(range: CellRange, levels: readonly SortLevel[], options?: SortOptions): SheetEdit;
     // @internal
     get typesEntries(): boolean;
+    static unmergeCells(ranges: Iterable<CellRange>): SheetEdit;
 }
 
 // @public
@@ -1844,7 +1896,7 @@ export class SheetRefusal {
 }
 
 // @public
-export type SheetRefusalReason = 'entriesWouldLeaveSheet' | 'blockWouldLeaveSheet' | 'waitingForData' | 'fillPatternNotSupported' | 'fillShapeNotSupported' | 'editIsOpen' | 'sheetNameTaken' | 'lastSheet' | 'sheetNotNamed' | 'selectionMoved' | 'focusFormatChanged' | 'cellLocked' | 'sheetProtected' | 'sortRangeEmpty' | 'sortCutsArray' | 'sortMovesUnread' | 'nameCannotBeDefined' | 'nameNotDefined' | 'tableCannotBeDefined' | 'tableNotDefined' | 'tableKeepsRows';
+export type SheetRefusalReason = 'entriesWouldLeaveSheet' | 'blockWouldLeaveSheet' | 'waitingForData' | 'fillPatternNotSupported' | 'fillShapeNotSupported' | 'editIsOpen' | 'sheetNameTaken' | 'lastSheet' | 'sheetNotNamed' | 'selectionMoved' | 'focusFormatChanged' | 'cellLocked' | 'sheetProtected' | 'sortRangeEmpty' | 'sortCutsArray' | 'sortMovesUnread' | 'nameCannotBeDefined' | 'nameNotDefined' | 'tableCannotBeDefined' | 'tableNotDefined' | 'tableKeepsRows' | 'mergeWouldDiscard' | 'mergeCutsArray' | 'mergeOverTable' | 'mergedCellCovered' | 'cutsMergedCell';
 
 // @public
 export class SheetRefusedError extends Error {

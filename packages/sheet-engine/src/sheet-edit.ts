@@ -13,10 +13,11 @@ import { HiddenPositions } from './hidden-positions';
 import { elementAt, defined } from './must';
 import { NumberFormat } from './number-format';
 import { rulesAfterFill, rulesAfterPaste, rulesWritten, ruleWithout, type PastedPart, type RangedRule } from './ranged-rule';
-import { Sheet, type AddressedState, type EntryOfCell, type FillDirection, type Rewritten, type SheetBlock, type SheetRules, SheetStep, type TypedCell } from './sheet';
+import { partsOver, Sheet, type EntryOfCell, type FillDirection, type MergeOptions, type Rewritten, type SheetBlock, type SheetRules, SheetStep, type TypedCell } from './sheet';
 import { SheetChange, SheetColumnWidth, SheetRefusal, SheetRefusedError } from './sheet-change';
 import type { SheetDocument } from './sheet-document';
 import { SheetSize } from './sheet-size';
+import type { MergedCells } from './merged-cells';
 import { checkRowHeight } from './row-heights';
 import type { SortLevel, SortOptions } from './sort-order';
 import { namedByHeader, type HeldTable, type SheetTableStyle } from './sheet-table';
@@ -43,25 +44,25 @@ export abstract class SheetEdit {
     /** Several typed texts as one operation, such as a paste from another program. */
     static enterMany(typed: Iterable<TypedCell>): SheetEdit {
         const list = [...typed];
-        return new CellsEdit(list.map(([a]) => a), sheet => sheet.enterMany(list));
+        return new CellsEdit(list.map(([a]) => a), sheet => sheet.enterMany(list), { written: writtenBy(list) });
     }
 
     /** Entries set or cleared (`undefined`) as one operation. */
     static setEntries(entries: Iterable<EntryOfCell>): SheetEdit {
         const list = [...entries];
-        return new CellsEdit(list.map(([a]) => a), sheet => sheet.setEntries(list));
+        return new CellsEdit(list.map(([a]) => a), sheet => sheet.setEntries(list), { written: writtenBy(list) });
     }
 
     /** A Number Format set on cells; `undefined` is General. */
     static setNumberFormatOf(addresses: Iterable<CellAddress>, format: NumberFormat | undefined): SheetEdit {
         const list = [...addresses];
-        return new CellsEdit(list, sheet => sheet.setNumberFormatOf(list, format), undefined, true);
+        return new CellsEdit(list, sheet => sheet.setNumberFormatOf(list, format), { formats: true });
     }
 
     /** A horizontal alignment set on cells. */
     static setAlignmentOf(addresses: Iterable<CellAddress>, alignment: HorizontalAlignment): SheetEdit {
         const list = [...addresses];
-        return new CellsEdit(list, sheet => sheet.setAlignmentOf(list, alignment), undefined, true);
+        return new CellsEdit(list, sheet => sheet.setAlignmentOf(list, alignment), { formats: true });
     }
 
     /**
@@ -156,24 +157,27 @@ export abstract class SheetEdit {
      * - Over several ranges, it is pasted over each as one operation (ADR-0014, ADR-0180); a cell two ranges share is
      *   written once, with what the later range gives it.
      *
+     * The Merged Cells the block was copied with are merged again wherever it lands, in place of those there, and a block of
+     * one cell goes into the Merged Cells it is pasted over (ADR-0877); a range that would cut one is refused
+     * (`cutsMergedCell`).
+     *
      * Throws when there is no range, or a range is not a whole multiple of the block in both directions.
      */
     static paste(block: SheetBlock, at: CellAddress | CellRange | Iterable<CellRange>): SheetEdit {
         if (at instanceof CellAddress) {
             // The edge is the Sheet's own, Excel's or the Workbook's size (ADR-0460), so it is asked of the Sheet the paste is done on.
             const fits = SheetSize.excel.holds(at, block.rowCount, block.columnCount);
-            return new PlacedEdit(sheet => sheet.offSheet(at, block.rowCount, block.columnCount), () => Sheet.place(block, at),
-                fits ? [new CellRange(at, new CellAddress(at.row + block.rowCount - 1, at.column + block.columnCount - 1))] : [], block, [{ source: block.source, origin: at }]);
+            const corner = [{ source: block.source, origin: at }];
+            return new PasteEdit(block, at, fits ? [[new CellRange(at, new CellAddress(at.row + block.rowCount - 1, at.column + block.columnCount - 1))]] : [], corner);
         }
         if (at instanceof CellRange) {
             checkWholeMultiple(block, at);
-            const origins = [...tiles(block, at)];
-            return new PlacedEdit(() => undefined, () => origins.flatMap(origin => [...Sheet.place(block, origin)]), [at], block, origins.map(origin => ({ source: block.source, origin })));
+            return PasteEdit.over(block, [[at]]);
         }
         const ranges = [...at];
         if (ranges.length === 0) throw new RangeError('There is no range to paste over.');
         for (const target of ranges) checkWholeMultiple(block, target);
-        return SheetEdit.pasteOverRuns(block, ranges.map(range => [range]));
+        return PasteEdit.over(block, ranges.map(range => [range]));
     }
 
     /**
@@ -194,28 +198,7 @@ export abstract class SheetEdit {
                 throw new RangeError(`A target of ${String(rows)} row(s) is not a whole multiple of a ${String(block.rowCount)} × ${String(block.columnCount)} block.`);
             }
         }
-        return new PlacedEdit(() => undefined, () => {
-            const states = new Map<number, AddressedState>();
-            for (const target of each) {
-                let laid = 0;
-                for (const { first, last } of target) {
-                    for (let row = first.row; row <= last.row; row++) {
-                        const from = laid++ % block.rowCount;
-                        for (let column = first.column; column <= last.column; column++) {
-                            const across = (column - first.column) % block.columnCount;
-                            const state = block.at(from, across);
-                            const address = new CellAddress(row, column);
-                            // A later target's state replaces an earlier one's where it stood, as a C# Dictionary's indexer does.
-                            states.set(address.key, {
-                                address,
-                                state: state.withEntry(state.entry?.movedBy(row - block.source.first.row - from, column - block.source.first.column - across)),
-                            });
-                        }
-                    }
-                }
-            }
-            return [...states.values()];
-        }, runs, block, each.flatMap(target => [...partsOver(block, target)]));
+        return PasteEdit.over(block, each, true);
     }
 
     /**
@@ -250,10 +233,10 @@ export abstract class SheetEdit {
      */
     static pasteFields(fields: Iterable<TypedCell>, entries?: Iterable<EntryOfCell>): SheetEdit {
         const typed = [...fields];
-        if (entries === undefined) return new CellsEdit(typed.map(([a]) => a), sheet => sheet.enterMany(typed, true));
+        if (entries === undefined) return new CellsEdit(typed.map(([a]) => a), sheet => sheet.enterMany(typed, true), { written: writtenBy(typed) });
         const exact = [...entries];
         return new CellsEdit([...typed.map(([a]) => a), ...exact.map(([a]) => a)],
-            sheet => SheetChange.merge([sheet.enterMany(typed, true), sheet.setEntries(exact)]));
+            sheet => SheetChange.merge([sheet.enterMany(typed, true), sheet.setEntries(exact)]), { written: [...writtenBy(typed), ...writtenBy(exact)] });
     }
 
     /**
@@ -307,7 +290,7 @@ export abstract class SheetEdit {
      * Excel's Ctrl+Enter (ADR-0050, item 5, 2026-09-28): `typed`, read under the Sheet's culture as entered in
      * `enteredAt`, written into every cell of `targets` as one operation. A Formula is written as entered in
      * `enteredAt`, and into every other cell with its relative References shifted by that cell's offset from it, by the
-     * rule `fillCopy` shifts them. Anything else is entered into every cell as typed. Overlapping ranges write their
+     * rule `fillCopy` shifts them, and into the first cell of a Merged Cell (ADR-0877). Anything else is entered into every cell as typed. Overlapping ranges write their
      * shared cells once. Throws when there is no target, or `enteredAt` lies outside every target; doing it throws a
      * FormulaSyntaxError for a Formula that cannot be read, and nothing changes.
      */
@@ -324,7 +307,7 @@ export abstract class SheetEdit {
                 cells.push(cell);
             }
         }
-        return new CellsEdit(cells, sheet => sheet.enterInto(cells, enteredAt, typed), focusFirst(ranges, enteredAt));
+        return new CellsEdit(cells, sheet => sheet.enterInto(cells, enteredAt, typed), { ranges: focusFirst(ranges, enteredAt), written: [enteredAt] });
     }
 
     /**
@@ -515,6 +498,32 @@ export abstract class SheetEdit {
         return new AnnotationsEdit(now => now.without(list), []);
     }
 
+    /**
+     * Each range merged into one Merged Cell (CONTEXT.md; ADR-0877), as one step, or with `across` each of its rows. The
+     * first Entry in reading order is kept, moved to the first cell as it is written, and every cell takes the Cell Format
+     * of the one it was in, its Borders aside. Its Annotation goes with it, or, where it has none, the first there is. Where
+     * another Entry or Annotation would go, the merge is refused (`mergeWouldDiscard`)
+     * unless `discardOthers`. Merged Cells inside a range become part of it. A range of one cell is not merged, and is only
+     * centred where `center`. Refused over a part of a Merged Cell and where two ranges share a cell (`cutsMergedCell`), over
+     * a cell of a Spill Range (`mergeCutsArray`), and on a Protected Sheet (`sheetProtected`). Throws a RangeError where
+     * there is no range.
+     */
+    static mergeCells(ranges: Iterable<CellRange>, options: MergeOptions = {}): SheetEdit {
+        const list = [...ranges];
+        if (list.length === 0) throw new RangeError('There is no range to merge.');
+        return new MergeEdit(list, options);
+    }
+
+    /**
+     * Every Merged Cell that shares a cell with one of `ranges` made its cells again, as one step (ADR-0877): its Entry stays
+     * in its first cell, and the others are blank. Refused on a Protected Sheet. Throws a RangeError where there is no range.
+     */
+    static unmergeCells(ranges: Iterable<CellRange>): SheetEdit {
+        const list = [...ranges];
+        if (list.length === 0) throw new RangeError('There is no range to unmerge.');
+        return new UnmergeEdit(list);
+    }
+
     /** Whether the Sheet would refuse this operation as it stands, and why. Changes nothing. @internal */
     check(_sheet: Sheet): SheetRefusal | undefined {
         return undefined;
@@ -585,31 +594,18 @@ function checkWholeMultiple(block: SheetBlock, target: CellRange): void {
     }
 }
 
-/** The top-left cell of each copy of `block` that fills `target`. */
-function* tiles(block: SheetBlock, target: CellRange): Generator<CellAddress> {
-    for (let row = target.first.row; row <= target.last.row; row += block.rowCount) {
-        for (let column = target.first.column; column <= target.last.column; column += block.columnCount) yield new CellAddress(row, column);
-    }
+/** The cells given something, and not only cleared: a covered cell takes none of it (ADR-0877). */
+function writtenBy(given: readonly (TypedCell | EntryOfCell)[]): CellAddress[] {
+    return given.filter(([, what]) => what !== undefined && what !== '').map(([address]) => address);
 }
 
-/**
- * The parts of `block` that fill `target`, runs of rows over the same columns, its rows laid onto them one after another
- * (ADR-0733 section 5): each part the rows that stand together in the block and on the Sheet both, so the whole block
- * wherever no row left out parts it.
- */
-function* partsOver(block: SheetBlock, target: readonly CellRange[]): Generator<PastedPart> {
-    const { first: corner, last: end } = block.source;
-    let laid = 0;
-    for (const { first, last } of target) {
-        for (let row = first.row; row <= last.row;) {
-            const from = laid % block.rowCount;
-            const rows = Math.min(block.rowCount - from, last.row - row + 1);
-            const source = new CellRange(new CellAddress(corner.row + from, corner.column), new CellAddress(corner.row + from + rows - 1, end.column));
-            for (let column = first.column; column <= last.column; column += block.columnCount) yield { source, origin: new CellAddress(row, column) };
-            row += rows;
-            laid += rows;
-        }
-    }
+/** `step`, and the Merged Cells made `merged` with it, as one step (ADR-0877). */
+function withMerged(sheet: Sheet, merged: MergedCells, step: SheetStep): SheetStep {
+    const before = sheet.mergedCells;
+    if (before.equals(merged)) return step;
+    return new SheetStep(sheet, SheetChange.merge([step.change, sheet.putMergedCells(merged)]),
+        s => SheetChange.merge([s.putMergedCells(before), step.undo()]),
+        s => SheetChange.merge([step.redo(), s.putMergedCells(merged)]));
 }
 
 /** `ranges` with the one holding `cell` first. */
@@ -624,14 +620,21 @@ class CellsEdit extends SheetEdit {
     readonly #apply: (sheet: Sheet) => SheetChange;
     #ranges: readonly CellRange[] | undefined;
     readonly #formats: boolean;
+    readonly #written: readonly CellAddress[];
 
-    /** `formats`: the operation sets a Cell Format, where every other sets Entries. */
-    constructor(touched: readonly CellAddress[], apply: (sheet: Sheet) => SheetChange, ranges?: readonly CellRange[], formats = false) {
+    /** `formats`: the operation sets a Cell Format, where every other sets Entries. `written`: the cells it writes an Entry into. */
+    constructor(touched: readonly CellAddress[], apply: (sheet: Sheet) => SheetChange,
+        of: { readonly ranges?: readonly CellRange[]; readonly formats?: boolean; readonly written?: readonly CellAddress[] } = {}) {
         super();
         this.#touched = touched;
         this.#apply = apply;
-        this.#ranges = ranges;
-        this.#formats = formats;
+        this.#ranges = of.ranges;
+        this.#formats = of.formats === true;
+        this.#written = of.written ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- an operation that names none writes no Entry of its own
+    }
+
+    override check(sheet: Sheet): SheetRefusal | undefined {
+        return sheet.coveredRefusal(this.#written);
     }
 
     // An Entry is judged on the cells it is written into; a format is refused whatever cells it names (ADR-0650).
@@ -660,29 +663,33 @@ class CellsEdit extends SheetEdit {
     }
 }
 
-/** Cells written whole — Entry and Cell Format — such as a paste of Entries: the states are computed when the edit is done, and a refusal known in advance stops it. */
-class PlacedEdit extends SheetEdit {
-    readonly #refusal: (sheet: Sheet) => SheetRefusal | undefined;
-    readonly #states: () => Iterable<AddressedState>;
-    readonly #ranges: readonly CellRange[];
+/** A block pasted: cells written whole, Entry and Cell Format, planned against the Sheet as it stands when it is checked or done (ADR-0877). */
+class PasteEdit extends SheetEdit {
     readonly #block: SheetBlock;
+    readonly #at: CellAddress | undefined;
+    readonly #targets: readonly (readonly CellRange[])[];
     readonly #copies: readonly PastedPart[];
+    readonly #leavesOut: boolean;
 
-    /** `copies`: each part of `block` laid down, and where; the whole of it each time, but where rows are left out. */
-    constructor(
-        refusal: (sheet: Sheet) => SheetRefusal | undefined, states: () => Iterable<AddressedState>, ranges: readonly CellRange[],
-        block: SheetBlock, copies: readonly PastedPart[],
-    ) {
+    /** `at`: the one cell the block was pasted at, which may leave it running past the Sheet's edge; `targets`: the runs each
+     * target writes; `copies`: each part of `block` laid down, and where, which its rules and Annotations are laid from
+     * (ADR-0770, ADR-0776): the whole of it each time, but where rows are left out; `leavesOut`: the runs are those shown. */
+    constructor(block: SheetBlock, at: CellAddress | undefined, targets: readonly (readonly CellRange[])[], copies: readonly PastedPart[], leavesOut = false) {
         super();
-        this.#refusal = refusal;
-        this.#states = states;
-        this.#ranges = ranges;
         this.#block = block;
+        this.#at = at;
+        this.#targets = targets;
         this.#copies = copies;
+        this.#leavesOut = leavesOut;
+    }
+
+    static over(block: SheetBlock, targets: readonly (readonly CellRange[])[], leavesOut = false): PasteEdit {
+        return new PasteEdit(block, undefined, targets, targets.flatMap(target => [...partsOver(block, target)]), leavesOut);
     }
 
     override check(sheet: Sheet): SheetRefusal | undefined {
-        return this.#refusal(sheet);
+        const { rowCount, columnCount } = this.#block;
+        return (this.#at === undefined ? undefined : sheet.offSheet(this.#at, rowCount, columnCount)) ?? sheet.planPaste(this.#block, this.#targets, this.#leavesOut).refusal;
     }
 
     override get typesEntries(): boolean {
@@ -690,19 +697,23 @@ class PlacedEdit extends SheetEdit {
     }
 
     override get ranges(): readonly CellRange[] {
-        return this.#ranges;
+        return this.#targets.flat();
     }
 
     override checkProtected(sheet: Sheet): SheetRefusal | undefined {
-        return sheet.lockedRefusal(this.#ranges);
+        return sheet.lockedRefusal(this.ranges);
     }
 
     apply(sheet: Sheet): SheetStep {
-        const placed = sheet.settle(this.#states());
-        const after = <T extends RangedRule<T>>(rules: readonly T[], copied: readonly T[]): readonly T[] => rulesAfterPaste(rules, copied, this.#copies, this.#ranges);
-        const rules = { formats: after(sheet.conditionalFormats, this.#block.conditionalFormats), validations: after(sheet.dataValidations, this.#block.dataValidations),
-            annotations: annotationsAfterPaste(sheet.rules.annotations, this.#block.annotations, this.#copies) };
-        return withRules(new CellsEdit(placed.map(p => p.address), s => s.restore(placed)).apply(sheet), rules);
+        const plan = sheet.planPaste(this.#block, this.#targets, this.#leavesOut);
+        if (plan.refusal !== undefined) throw new SheetRefusedError(plan.refusal);
+        const placed = sheet.settle(plan.states);
+        const after = <T extends RangedRule<T>>(rules: readonly T[], copied: readonly T[]): readonly T[] => rulesAfterPaste(rules, copied, this.#copies, this.ranges);
+        const rules = {
+            formats: after(sheet.conditionalFormats, this.#block.conditionalFormats), validations: after(sheet.dataValidations, this.#block.dataValidations),
+            annotations: annotationsAfterPaste(sheet.rules.annotations, this.#block.annotations, this.#copies).uncovered(plan.merged),
+        };
+        return withRules(withMerged(sheet, plan.merged, new CellsEdit(placed.map(p => p.address), s => s.restore(placed)).apply(sheet)), rules);
     }
 }
 
@@ -766,7 +777,7 @@ class AnnotationsEdit extends SheetEdit {
     readonly #next: (now: Annotations) => Annotations;
     readonly #given: readonly CellAddress[];
 
-    /** `given`: the cells the caller puts one on, judged against the Workbook's size. */
+    /** `given`: the cells the caller puts one on, judged against the Workbook's size, and none of them covered (ADR-0877). */
     constructor(next: (now: Annotations) => Annotations, given: readonly CellAddress[]) {
         super();
         this.#next = next;
@@ -774,7 +785,7 @@ class AnnotationsEdit extends SheetEdit {
     }
 
     override check(sheet: Sheet): SheetRefusal | undefined {
-        return sheet.pastSize(this.#given.map(address => new CellRange(address, address)));
+        return sheet.pastSize(this.#given.map(address => new CellRange(address, address))) ?? sheet.coveredRefusal(this.#given);
     }
 
     override checkProtected(sheet: Sheet): SheetRefusal | undefined {
@@ -884,9 +895,9 @@ class FillEdit extends SheetEdit {
             annotations: sheet.rules.annotations,
         };
         // From whole columns or whole rows: the target's own formats, then its cells.
-        if (plan.levels !== undefined) return withRules(sheet.doFillWithLevels(plan), rules);
+        if (plan.levels !== undefined) return withRules(withMerged(sheet, plan.merged, sheet.doFillWithLevels(plan)), rules);
         const settled = sheet.settle(plan.states);
-        return withRules(new CellsEdit(settled.map(s => s.address), s => s.restore(settled)).apply(sheet), rules);
+        return withRules(withMerged(sheet, plan.merged, new CellsEdit(settled.map(s => s.address), s => s.restore(settled)).apply(sheet)), rules);
     }
 }
 
@@ -909,7 +920,7 @@ class ClearEdit extends SheetEdit {
 
     apply(sheet: Sheet): SheetStep {
         // The cells that hold an Entry now are the ones it clears, and the ones its undo puts back.
-        return new CellsEdit(sheet.entriesIn(this.#ranges), s => s.clearEntries(this.#ranges), this.#ranges).apply(sheet);
+        return new CellsEdit(sheet.entriesIn(this.#ranges), s => s.clearEntries(this.#ranges), { ranges: this.#ranges }).apply(sheet);
     }
 }
 
@@ -1006,7 +1017,11 @@ class ReviseEdit extends SheetEdit {
     }
 
     apply(sheet: Sheet): SheetStep {
-        return sheet.revise(this.#document);
+        // A Merged Cell a user made goes where the document writes under it: nothing is hidden there (ADR-0877 section 1).
+        const merged = sheet.mergedCells;
+        const written = this.#document.cells.filter(({ address, entry }) => entry !== undefined && merged.isCovered(address))
+            .flatMap(({ address }) => merged.touching(new CellRange(address, address)));
+        return withMerged(sheet, merged.without(written), sheet.revise(this.#document));
     }
 }
 
@@ -1035,6 +1050,67 @@ class RowHeightEdit extends SheetEdit {
         const change = SheetChange.merge(this.rows.map(rows => sheet.setRowHeight(rows, this.height)));
         const after = sheet.rowHeights;
         return new SheetStep(sheet, change, s => s.putRowHeights(before), s => s.putRowHeights(after));
+    }
+}
+
+/** Ranges merged (ADR-0877): their Cell Formats, then their Entries, then the Merged Cells, undone in the reverse order. */
+class MergeEdit extends SheetEdit {
+    readonly #ranges: readonly CellRange[];
+
+    readonly options: MergeOptions;
+
+    constructor(ranges: readonly CellRange[], options: MergeOptions) {
+        super();
+        this.#ranges = ranges;
+        this.options = options;
+    }
+
+    override get ranges(): readonly CellRange[] {
+        return this.#ranges;
+    }
+
+    override check(sheet: Sheet): SheetRefusal | undefined {
+        return sheet.planMerge(this.#ranges, this.options).refusal;
+    }
+
+    override checkProtected(sheet: Sheet): SheetRefusal | undefined {
+        return sheet.protectedRefusal();
+    }
+
+    apply(sheet: Sheet): SheetStep {
+        const plan = sheet.planMerge(this.#ranges, this.options);
+        if (plan.refusal !== undefined) throw new SheetRefusedError(plan.refusal);
+        const steps = [
+            ...plan.formats.map(({ range, change }) => new CellFormatEdit(range, change).apply(sheet)),
+            new CellsEdit(plan.entries.map(([address]) => address), s => s.setEntries(plan.entries)).apply(sheet),
+        ];
+        return withRules(withMerged(sheet, plan.merged, new SheetStep(sheet, SheetChange.merge(steps.map(step => step.change)),
+            () => SheetChange.merge(steps.toReversed().map(step => step.undo())),
+            () => SheetChange.merge(steps.map(step => step.redo())))), { ...sheet.rules, annotations: plan.annotations });
+    }
+}
+
+/** The Merged Cells that touch ranges made cells again (ADR-0877). */
+class UnmergeEdit extends SheetEdit {
+    readonly #ranges: readonly CellRange[];
+
+    constructor(ranges: readonly CellRange[]) {
+        super();
+        this.#ranges = ranges;
+    }
+
+    override get ranges(): readonly CellRange[] {
+        return this.#ranges;
+    }
+
+    override checkProtected(sheet: Sheet): SheetRefusal | undefined {
+        return sheet.protectedRefusal();
+    }
+
+    apply(sheet: Sheet): SheetStep {
+        const before = sheet.mergedCells;
+        const after = before.without(this.#ranges);
+        return new SheetStep(sheet, sheet.putMergedCells(after), s => s.putMergedCells(before), s => s.putMergedCells(after));
     }
 }
 

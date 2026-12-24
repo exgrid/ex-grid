@@ -1,0 +1,350 @@
+{
+  "about": "Merged Cells (ADR-0877): rectangles that are one cell, whose first cell holds the one Entry; merging, unmerging, and what every operation of the Sheet does with them.",
+  "kind": "sheet",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0877 §2 (SH-227): a merge keeps the first Entry by rows, moved to the first cell as it is written, and is one step undone and redone exactly",
+      "steps": [
+        {"enter": {"B2": "=D1*2", "D1": "4"}},
+        {"do": {"mergeCells": {"ranges": ["A1:C2"]}}, "expect": {"mergedCells": ["A1:C2"], "entryTexts": {"A1": "=D1*2", "B2": ""}, "values": {"A1": 8, "B2": null}, "change": {"mergesCells": true}}},
+        {"undo": "last", "expect": {"mergedCells": [], "entryTexts": {"A1": "", "B2": "=D1*2"}, "values": {"A1": null, "B2": 8}, "change": {"mergesCells": true}}},
+        {"redo": "last", "expect": {"mergedCells": ["A1:C2"], "entryTexts": {"A1": "=D1*2", "B2": ""}, "values": {"A1": 8}}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §2 (SH-227): every cell takes the Cell Format of the cell whose Entry is kept, its Borders aside, and undo puts each back",
+      "steps": [
+        {"enter": {"B1": "1234.5"}},
+        {"do": {"setCellFormat": {"ranges": ["B1"], "change": {"numberFormat": "#,##0.00", "bold": true, "fill": "#FFE699", "alignment": "left", "wrap": true}}}},
+        {"do": {"setCellFormat": {"ranges": ["A1:C1"], "change": {"borders": {"outline": {"style": "thin", "colour": "Automatic"}}}}}},
+        {"do": {"mergeCells": {"ranges": ["A1:C1"]}}, "expect": {"texts": {"A1": "1,234.50"}, "numberFormats": {"A1": "#,##0.00", "C1": "#,##0.00"}, "alignments": {"A1": "left", "B1": "left"}, "fills": {"A1": "#FFE699", "B1": "#FFE699", "C1": "#FFE699"}}},
+        {"undo": "last", "expect": {"numberFormats": {"A1": "General", "B1": "#,##0.00", "C1": "General"}, "alignments": {"A1": "general", "B1": "left"}, "fills": {"A1": "none", "B1": "#FFE699"}}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §2 (SH-227): with no Entry in the range, the first cell's Cell Format is every cell's",
+      "steps": [
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"numberFormat": "0%"}}}},
+        {"do": {"setCellFormat": {"ranges": ["B1"], "change": {"numberFormat": "0.00"}}}},
+        {"do": {"mergeCells": {"ranges": ["A1:B1"]}}, "expect": {"mergedCells": ["A1:B1"], "numberFormats": {"A1": "0%", "B1": "0%"}}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §2 (SH-227): a merge that would discard an Entry is refused, saying how many go, and done once told that they may",
+      "steps": [
+        {"enter": {"A1": "North", "B1": "South", "C1": "East"}},
+        {"check": {"mergeCells": {"ranges": ["A1:B1"]}}, "expect": {"refusal": {"reason": "mergeWouldDiscard", "saying": "A Merged Cell holds one Entry, and merging would discard the one in B1."}}},
+        {"check": {"mergeCells": {"ranges": ["A1:C1"]}}, "expect": {"refusal": {"reason": "mergeWouldDiscard", "saying": "A Merged Cell holds one Entry, and merging would discard 2, the first in B1."}}},
+        {"do": {"mergeCells": {"ranges": ["A1:C1"]}}, "expect": {"throws": {"refusal": "refused"}, "entryTexts": {"B1": "South"}, "mergedCells": []}},
+        {"do": {"mergeCells": {"ranges": ["A1:C1"], "discardOthers": true}}, "expect": {"mergedCells": ["A1:C1"], "entryTexts": {"A1": "North", "B1": "", "C1": ""}}},
+        {"undo": "last", "expect": {"mergedCells": [], "entryTexts": {"A1": "North", "B1": "South", "C1": "East"}}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §2, ADR-0776 (SH-227): the Annotation of the Entry kept goes with it to the first cell, the first there is where that has none, and undo puts each back",
+      "steps": [
+        {"enter": {"B1": "4", "B3": "5"}},
+        {"do": {"setAnnotations": [{"at": "B1", "note": {"text": "b"}}, {"at": "C3", "note": {"text": "a"}}, {"at": "D9", "note": {"text": "d"}}]}},
+        {"do": {"mergeCells": {"ranges": ["A1:B2"]}}, "expect": {"mergedCells": ["A1:B2"], "entryTexts": {"A1": "4"}, "annotations": [{"at": "A1", "note": {"text": "b"}}, {"at": "C3", "note": {"text": "a"}}, {"at": "D9", "note": {"text": "d"}}]}},
+        {"undo": "last", "expect": {"mergedCells": [], "annotations": [{"at": "B1", "note": {"text": "b"}}, {"at": "C3", "note": {"text": "a"}}, {"at": "D9", "note": {"text": "d"}}]}},
+        {"redo": "last", "expect": {"mergedCells": ["A1:B2"], "annotations": [{"at": "A1", "note": {"text": "b"}}, {"at": "C3", "note": {"text": "a"}}, {"at": "D9", "note": {"text": "d"}}]}},
+        {"do": {"mergeCells": {"ranges": ["A3:C3"]}}, "expect": {"mergedCells": ["A1:B2", "A3:C3"], "entryTexts": {"A3": "5"}, "annotations": [{"at": "A1", "note": {"text": "b"}}, {"at": "A3", "note": {"text": "a"}}, {"at": "D9", "note": {"text": "d"}}]}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §2, ADR-0776 (SH-227): a merge that would discard an Annotation is refused, a cell that would lose an Entry and an Annotation counted once, and done once told that they may go",
+      "steps": [
+        {"enter": {"A1": "North", "B1": "South"}},
+        {"do": {"setAnnotations": [{"at": "A1", "note": {"text": "north"}}, {"at": "B1", "note": {"text": "south"}}, {"at": "C1", "note": {"text": "east"}}]}},
+        {"check": {"mergeCells": {"ranges": ["A1:C1"]}}, "expect": {"refusal": {"reason": "mergeWouldDiscard", "saying": "A Merged Cell holds one Entry and one Annotation, and merging would discard 2, the first in B1.", "cell": "B1"}}},
+        {"check": {"mergeCells": {"ranges": ["B1:C1"]}}, "expect": {"refusal": {"reason": "mergeWouldDiscard", "saying": "A Merged Cell holds one Entry and one Annotation, and merging would discard the one in C1.", "cell": "C1"}}},
+        {"do": {"mergeCells": {"ranges": ["A1:C1"], "discardOthers": true}}, "expect": {"mergedCells": ["A1:C1"], "entryTexts": {"A1": "North"}, "annotations": [{"at": "A1", "note": {"text": "north"}}]}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §1, ADR-0776 (SH-227): no Annotation goes onto a covered cell, and a paste or a fill that would merge over one is refused",
+      "steps": [
+        {"do": {"mergeCells": {"ranges": ["A1:B1"]}}},
+        {"check": {"annotate": {"at": "B1", "note": {"text": "hidden"}}}, "expect": {"refusal": {"reason": "mergedCellCovered"}}},
+        {"do": {"setAnnotations": [{"at": "A1", "note": {"text": "title"}}, {"at": "B3", "note": {"text": "mine"}}]}, "expect": {"annotations": [{"at": "A1", "note": {"text": "title"}}, {"at": "B3", "note": {"text": "mine"}}]}},
+        {"copy": {"range": "A1:B1", "as": "title"}},
+        {"do": {"paste": {"copy": "title", "at": "D1"}}, "expect": {"mergedCells": ["A1:B1", "D1:E1"], "annotations": [{"at": "A1", "note": {"text": "title"}}, {"at": "D1", "note": {"text": "title"}}, {"at": "B3", "note": {"text": "mine"}}]}},
+        {"check": {"paste": {"copy": "title", "at": "A3"}}, "expect": {"refusal": {"reason": "mergeWouldDiscard", "saying": "Pasting over A3:B3 would cover the Annotation on B3 with the Merged Cell A3:B3.", "cell": "B3"}}},
+        {"check": {"fill": {"source": "A1:B1", "target": "A1:B3", "direction": "down"}}, "expect": {"refusal": {"reason": "mergeWouldDiscard", "saying": "Filling A2:B3 would cover the Annotation on B3 with the Merged Cell A3:B3.", "cell": "B3"}}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §2 (SH-227): Merge & Center centres what it merges, and only centres a range of one cell",
+      "steps": [
+        {"enter": {"A1": "Title", "A3": "12"}},
+        {"do": {"mergeCells": {"ranges": ["A1:C1", "A3"], "center": true}}, "expect": {"mergedCells": ["A1:C1"], "alignments": {"A1": "center", "C1": "center", "A3": "center"}}},
+        {"undo": "last", "expect": {"alignments": {"A1": "general", "A3": "general"}, "mergedCells": []}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §2 (SH-227): Merge Across merges each row of its ranges by itself, and in whole columns down to the last row that holds anything",
+      "steps": [
+        {"enter": {"A1": "a", "B2": "b", "A3": "c"}},
+        {"do": {"mergeCells": {"ranges": ["A1:B3"], "across": true}}, "expect": {"mergedCells": ["A1:B1", "A2:B2", "A3:B3"], "entryTexts": {"A2": "b", "B2": ""}}},
+        {"undo": "last"},
+        {"do": {"mergeCells": {"ranges": ["A:B"], "across": true}}, "expect": {"mergedCells": ["A1:B1", "A2:B2", "A3:B3"]}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §2 (SH-227): Merged Cells inside a range become part of it, and a range that holds a part of one is refused",
+      "steps": [
+        {"enter": {"A1": "Q1"}},
+        {"do": {"mergeCells": {"ranges": ["A1:B1"]}}},
+        {"check": {"mergeCells": {"ranges": ["B1:C1"]}}, "expect": {"refusal": {"reason": "cutsMergedCell", "saying": "Merging B1:C1 would cut the Merged Cell A1:B1."}}},
+        {"check": {"mergeCells": {"ranges": ["D1:E2", "E2:F3"]}}, "expect": {"refusal": {"reason": "cutsMergedCell", "saying": "D1:E2 and E2:F3 share a cell, and both cannot be merged."}}},
+        {"do": {"mergeCells": {"ranges": ["A1:C2"]}}, "expect": {"mergedCells": ["A1:C2"], "entryTexts": {"A1": "Q1"}}},
+        {"undo": "last", "expect": {"mergedCells": ["A1:B1"]}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §2 (SH-227): a cell of a Spill Range is not merged",
+      "steps": [
+        {"enter": {"A1": "1", "A2": "2", "C1": "=A1:A2"}},
+        {"check": {"mergeCells": {"ranges": ["C2:D2"]}}, "expect": {"refusal": {"reason": "mergeCutsArray", "saying": "C2 is part of a Spill Range; you can't merge a part of an array."}}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §2, ADR-0833 (SH-227): a merge over a table's cells is refused, and so is a table over a Merged Cell's; beside one another both stand",
+      "steps": [
+        {"enter": {"A1": "Item", "B1": "Cost", "A2": "Tea", "B2": "1", "F1": "1"}},
+        {"do": {"defineTable": {"name": "Costs", "range": "A1:B3"}}},
+        {"check": {"mergeCells": {"ranges": ["B3:C3"]}}, "expect": {"refusal": {"reason": "mergeOverTable", "saying": "Merging it would make the Merged Cell B3:C3 over the table 'Costs', whose cells stay apart."}}},
+        {"check": {"mergeCells": {"ranges": ["A2:C3"], "across": true}}, "expect": {"refusal": {"reason": "mergeOverTable", "saying": "Merging it would make the Merged Cell A2:C2 over the table 'Costs', whose cells stay apart."}}},
+        {"do": {"mergeCells": {"ranges": ["A4:B5"]}}, "expect": {"mergedCells": ["A4:B5"]}},
+        {"do": {"mergeCells": {"ranges": ["F1:F2"]}}},
+        {"copy": {"range": "F1:F2", "as": "tall"}},
+        {"check": {"paste": {"copy": "tall", "at": "B2"}}, "expect": {"refusal": {"reason": "mergeOverTable", "saying": "Pasting over B2:B3 would make the Merged Cell B2:B3 over the table 'Costs', whose cells stay apart."}}},
+        {"do": {"defineTable": {"name": "Others", "range": "E1:F4"}}, "expect": {"throws": {"refusal": "refused", "reason": "tableCannotBeDefined"}, "tables": [{"sheet": "Sheet1", "name": "Costs", "range": "A1:B3", "columns": ["Item", "Cost"]}]}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §6, ADR-0833 (SH-227): a table takes in no row or column typed beside it that a Merged Cell lies in",
+      "steps": [
+        {"enter": {"A1": "Item", "B1": "Cost", "A2": "Tea", "B2": "1"}},
+        {"do": {"defineTable": {"name": "Costs", "range": "A1:B2"}}},
+        {"do": {"mergeCells": {"ranges": ["B3:C3"]}}},
+        {"do": {"enter": {"A3": "Milk"}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Costs", "range": "A1:B2", "columns": ["Item", "Cost"]}], "mergedCells": ["B3:C3"]}},
+        {"do": {"mergeCells": {"ranges": ["C2:D2"]}}},
+        {"do": {"enter": {"C1": "Price"}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Costs", "range": "A1:B2", "columns": ["Item", "Cost"]}]}},
+        {"do": {"unmergeCells": ["C2:C3"]}},
+        {"do": {"clear": ["C1"]}},
+        {"do": {"enter": {"C1": "Price"}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Costs", "range": "A1:C2", "columns": ["Item", "Cost", "Price"]}]}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §2 (SH-227): unmerging gives back the cells of every Merged Cell a range touches, the Entry in the first",
+      "steps": [
+        {"enter": {"A1": "Title", "A3": "Other"}},
+        {"do": {"mergeCells": {"ranges": ["A1:C1"]}}},
+        {"do": {"mergeCells": {"ranges": ["A3:B4"]}}},
+        {"do": {"unmergeCells": ["B1"]}, "expect": {"mergedCells": ["A3:B4"], "entryTexts": {"A1": "Title", "B1": ""}, "change": {"mergesCells": true, "rows": []}}},
+        {"undo": "last", "expect": {"mergedCells": ["A1:C1", "A3:B4"]}},
+        {"redo": "last", "expect": {"mergedCells": ["A3:B4"]}},
+        {"do": {"unmergeCells": ["D9"]}, "expect": {"mergedCells": ["A3:B4"], "change": {"mergesCells": false}}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §2 (SH-227): a Protected Sheet refuses a merge and an unmerge",
+      "steps": [
+        {"do": {"mergeCells": {"ranges": ["A1:B1"]}}},
+        {"protect": true},
+        {"check": {"mergeCells": {"ranges": ["C1:D1"]}}, "expect": {"refusal": {"reason": "sheetProtected"}}},
+        {"check": {"unmergeCells": ["A1"]}, "expect": {"refusal": {"reason": "sheetProtected"}}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §1 (SH-227): no Entry goes into a covered cell, typed, set or pasted, and one that is empty is no Entry",
+      "steps": [
+        {"do": {"mergeCells": {"ranges": ["A1:C1"]}}},
+        {"check": {"enter": {"A1": "1", "B1": "2"}}, "expect": {"refusal": {"reason": "mergedCellCovered", "saying": "B1 is covered by the Merged Cell A1:C1, which holds its Entry in A1."}}},
+        {"check": {"pasteText": {"fields": [["1", "2"]], "at": "A1"}}, "expect": {"refusal": {"reason": "mergedCellCovered"}}},
+        {"do": {"pasteText": {"fields": [["1", "", "", "2"]], "at": "A1"}}, "expect": {"entryTexts": {"A1": "1", "D1": "2"}, "mergedCells": ["A1:C1"]}},
+        {"check": {"enterInto": {"targets": ["A1:C1"], "at": "B1", "typed": "5"}}, "expect": {"refusal": {"reason": "mergedCellCovered"}}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §6 (SH-227): Ctrl+Enter writes the first cells",
+      "steps": [
+        {"do": {"mergeCells": {"ranges": ["A1:B1"]}}},
+        {"do": {"enterInto": {"targets": ["A1:B3"], "at": "A1", "typed": "=D1"}}, "expect": {"entryTexts": {"A1": "=D1", "B1": "", "A2": "=D2", "B2": "=E2"}}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §6 (SH-228): rows and columns inserted before a Merged Cell move it, and inside it grow it",
+      "steps": [
+        {"enter": {"B2": "Region"}},
+        {"do": {"mergeCells": {"ranges": ["B2:C4"]}}},
+        {"do": {"insertRows": [1, 2]}, "expect": {"mergedCells": ["B4:C6"], "entryTexts": {"B4": "Region"}, "change": {"mergesCells": true}}},
+        {"undo": "last"},
+        {"do": {"insertRows": [2]}, "expect": {"mergedCells": ["B2:C5"]}},
+        {"undo": "last"},
+        {"do": {"insertRows": [4]}, "expect": {"mergedCells": ["B2:C4"], "change": {"mergesCells": false}}},
+        {"undo": "last"},
+        {"do": {"insertColumns": [2, 3]}, "expect": {"mergedCells": ["B2:F4"]}},
+        {"undo": "last", "expect": {"mergedCells": ["B2:C4"]}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §6 (SH-228): rows and columns deleted shrink a Merged Cell, one left with a cell is one again, and undo puts it back with its Entry",
+      "steps": [
+        {"enter": {"B2": "Region"}},
+        {"do": {"mergeCells": {"ranges": ["B2:C4"]}}},
+        {"do": {"deleteRows": [2]}, "expect": {"mergedCells": ["B2:C3"], "entryTexts": {"B2": "Region"}}},
+        {"undo": "last"},
+        {"do": {"deleteRows": [1]}, "expect": {"mergedCells": ["B2:C3"], "entryTexts": {"B2": ""}}},
+        {"undo": "last", "expect": {"mergedCells": ["B2:C4"], "entryTexts": {"B2": "Region"}}},
+        {"do": {"deleteRows": [2, 5]}, "expect": {"mergedCells": ["B2:C2"]}},
+        {"undo": "last"},
+        {"do": {"deleteRows": [0, 9]}, "expect": {"mergedCells": []}},
+        {"undo": "last", "expect": {"mergedCells": ["B2:C4"], "entryTexts": {"B2": "Region"}}},
+        {"do": {"deleteColumns": [2]}},
+        {"do": {"deleteRows": [2, 2]}, "expect": {"mergedCells": [], "entryTexts": {"B2": "Region"}}},
+        {"undo": "last", "expect": {"mergedCells": ["B2:B4"]}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §6 (SH-228): a Merged Cell pushed past the Sheet's edge ends there",
+      "steps": [
+        {"do": {"mergeCells": {"ranges": ["XFC1:XFD2"]}}},
+        {"do": {"mergeCells": {"ranges": ["XFA5:XFD5"]}}},
+        {"do": {"insertColumns": [0, 2]}, "expect": {"mergedCells": ["XFC5:XFD5"]}},
+        {"undo": "last", "expect": {"mergedCells": ["XFC1:XFD2", "XFA5:XFD5"]}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §6 (SH-228): a copy carries the Merged Cells wholly inside it, as spans for other programs, and a paste makes them again",
+      "steps": [
+        {"enter": {"A1": "Q1", "A2": "Jan", "B2": "Feb", "C2": "x"}},
+        {"do": {"mergeCells": {"ranges": ["A1:B1"]}}},
+        {"do": {"mergeCells": {"ranges": ["C2:D2"]}}},
+        {"copy": {"range": "A1:C2", "as": "block"}, "expect": {"copies": {"block": {"refusal": null, "text": "Q1\t\t\r\nJan\tFeb\tx\r\n", "html": "<table xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><tr><td colspan=\"2\">Q1</td><td></td></tr><tr><td>Jan</td><td>Feb</td><td>x</td></tr></table>"}}}},
+        {"do": {"paste": {"copy": "block", "at": "E5"}}, "expect": {"mergedCells": ["A1:B1", "C2:D2", "E5:F5"], "entryTexts": {"E5": "Q1", "F5": "", "G6": "x"}, "change": {"mergesCells": true}}},
+        {"undo": "last", "expect": {"mergedCells": ["A1:B1", "C2:D2"], "entryTexts": {"E5": ""}}},
+        {"do": {"paste": {"copy": "block", "at": "E5:G8"}}, "expect": {"mergedCells": ["A1:B1", "C2:D2", "E5:F5", "E7:F7"]}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §6 (SH-228): a paste takes the place of the Merged Cells it lies over, and is refused where it would cut one",
+      "steps": [
+        {"enter": {"A1": "1", "B1": "2", "D1": "Total"}},
+        {"do": {"mergeCells": {"ranges": ["D1:E1"]}}},
+        {"do": {"mergeCells": {"ranges": ["D3:E4"]}}},
+        {"copy": {"range": "A1:B1", "as": "pair"}},
+        {"do": {"paste": {"copy": "pair", "at": "D1"}}, "expect": {"mergedCells": ["D3:E4"], "entryTexts": {"D1": "1", "E1": "2"}}},
+        {"undo": "last", "expect": {"mergedCells": ["D1:E1", "D3:E4"], "entryTexts": {"D1": "Total", "E1": ""}}},
+        {"check": {"paste": {"copy": "pair", "at": "D3"}}, "expect": {"refusal": {"reason": "cutsMergedCell", "saying": "Pasting over D3:E3 would cut the Merged Cell D3:E4."}}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §6 (SH-228): one cell pasted over a Merged Cell goes into it, and it stays merged",
+      "steps": [
+        {"enter": {"A1": "=B1"}},
+        {"do": {"mergeCells": {"ranges": ["D3:E4"]}}},
+        {"copy": {"range": "A1", "as": "one"}},
+        {"do": {"paste": {"copy": "one", "at": "D3"}}, "expect": {"mergedCells": ["D3:E4"], "entryTexts": {"D3": "=E3", "E3": "", "D4": ""}}},
+        {"undo": "last"},
+        {"do": {"paste": {"copy": "one", "at": "C3:E4"}}, "expect": {"mergedCells": ["D3:E4"], "entryTexts": {"C3": "=D3", "C4": "=D4", "D3": "=E3", "E4": ""}}},
+        {"undo": "last"},
+        {"check": {"paste": {"copy": "one", "at": "E3"}}, "expect": {"refusal": {"reason": "mergedCellCovered"}}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §6 (SH-229): a fill repeats the source's Merged Cells, each one cell of the pattern",
+      "steps": [
+        {"enter": {"A1": "1", "A3": "2", "B1": "x"}},
+        {"do": {"mergeCells": {"ranges": ["A1:A2"]}}},
+        {"do": {"mergeCells": {"ranges": ["A3:A4"]}}},
+        {"do": {"fill": {"source": "A1:A4", "target": "A1:A8", "direction": "down"}}, "expect": {"mergedCells": ["A1:A2", "A3:A4", "A5:A6", "A7:A8"], "entryTexts": {"A5": "3", "A6": "", "A7": "4"}}},
+        {"undo": "last", "expect": {"mergedCells": ["A1:A2", "A3:A4"], "entryTexts": {"A5": ""}}},
+        {"do": {"fill": {"source": "A1:A2", "target": "A5:A8", "direction": "down"}}, "expect": {"throws": {"refusal": "refused"}}},
+        {"do": {"unmergeCells": ["A3"]}},
+        {"do": {"clear": ["A3"]}},
+        {"do": {"fill": {"source": "A1:A2", "target": "A3:A8", "direction": "down"}}, "expect": {"mergedCells": ["A1:A2", "A3:A4", "A5:A6", "A7:A8"], "entryTexts": {"A3": "1", "A5": "1", "A7": "1"}}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §6 (SH-229): a fill across, and one up, count along their own way",
+      "steps": [
+        {"enter": {"C5": "=C4"}},
+        {"do": {"mergeCells": {"ranges": ["C5:D6"]}}},
+        {"do": {"fillCopy": {"source": "C5:D6", "target": "E5:H6", "direction": "right"}}, "expect": {"mergedCells": ["C5:D6", "E5:F6", "G5:H6"], "entryTexts": {"E5": "=E4", "G5": "=G4"}}},
+        {"undo": "last"},
+        {"do": {"fillCopy": {"source": "C5:D6", "target": "C1:D4", "direction": "up"}}, "expect": {"mergedCells": ["C1:D2", "C3:D4", "C5:D6"], "entryTexts": {"C3": "=C2", "C1": "=#REF!"}}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §6 (SH-229): a fill that would cut a Merged Cell, or go over one it does not repeat, is refused",
+      "steps": [
+        {"enter": {"A1": "1", "C1": "1"}},
+        {"do": {"mergeCells": {"ranges": ["A1:A2"]}}},
+        {"do": {"mergeCells": {"ranges": ["C3:C4"]}}},
+        {"check": {"fill": {"source": "A1:A2", "target": "A3:A5", "direction": "down"}}, "expect": {"refusal": {"reason": "cutsMergedCell", "saying": "Filling A3:A5 would cut the Merged Cell A1:A2 it repeats: fill whole copies of A1:A2."}}},
+        {"check": {"fill": {"source": "C1", "target": "C2:C3", "direction": "down"}}, "expect": {"refusal": {"reason": "cutsMergedCell", "saying": "Filling C2:C3 would cut the Merged Cell C3:C4."}}},
+        {"check": {"fill": {"source": "C1", "target": "C2:C6", "direction": "down"}}, "expect": {"refusal": {"reason": "cutsMergedCell", "saying": "Filling C2:C6 would go over the Merged Cell C3:C4, which C1 does not repeat."}}},
+        {"check": {"fill": {"source": "A2", "target": "A3:A4", "direction": "down"}}, "expect": {"refusal": {"reason": "cutsMergedCell", "saying": "Filling from A2 would cut the Merged Cell A1:A2."}}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §6 (SH-229): whole columns filled across carry their Merged Cells",
+      "steps": [
+        {"enter": {"A1": "Q1"}},
+        {"do": {"mergeCells": {"ranges": ["A1:B1"]}}},
+        {"do": {"fillCopy": {"source": "A:B", "target": "C:D", "direction": "right"}}, "expect": {"mergedCells": ["A1:B1", "C1:D1"], "entryTexts": {"C1": "Q1", "D1": ""}}},
+        {"undo": "last", "expect": {"mergedCells": ["A1:B1"], "entryTexts": {"C1": ""}}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §6 (SH-229): a sort over a Merged Cell is refused, and one in the header row is not in its way",
+      "steps": [
+        {"enter": {"A1": "Head", "A2": "3", "A3": "1", "A4": "2"}},
+        {"do": {"mergeCells": {"ranges": ["A1:B1"]}}},
+        {"do": {"sort": {"range": "A1:B4", "levels": [{"column": "A", "descending": false}], "header": true}}, "expect": {"entryTexts": {"A2": "1", "A3": "2", "A4": "3"}, "mergedCells": ["A1:B1"]}},
+        {"check": {"sort": {"range": "A1:B4", "levels": [{"column": "A", "descending": false}]}}, "expect": {"refusal": {"reason": "cutsMergedCell", "saying": "A1:B4 holds the Merged Cell A1:B1, and a sort would move its rows apart."}}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §6, ADR-0125 (SH-229): a Merged Cell in the way of a Spill Range makes it #SPILL!, and unmerging lets it spill",
+      "steps": [
+        {"enter": {"A1": "1", "A2": "2", "C1": "=A1:A2"}},
+        {"do": {"mergeCells": {"ranges": ["E1:F1"]}}},
+        {"enter": {"E1": "=A1:A2", "H1": "=A1"}},
+        {"read": true, "expect": {"values": {"C1": 1, "C2": 2, "E1": {"error": "#SPILL!"}}}},
+        {"do": {"unmergeCells": ["E1"]}, "expect": {"values": {"E1": 1, "E2": 2}}},
+        {"undo": "last", "expect": {"values": {"E1": {"error": "#SPILL!"}, "E2": null}}},
+        {"do": {"mergeCells": {"ranges": ["H1:I1"]}}, "expect": {"values": {"H1": 1}}},
+        {"do": {"clear": ["C1"]}},
+        {"do": {"mergeCells": {"ranges": ["C2:D2"]}}},
+        {"enter": {"C1": "=A1:A2"}, "expect": {"values": {"C1": {"error": "#SPILL!"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0877 §1, ADR-0048 (SH-227): the Sheet Document of version 22 records the Merged Cells, and opens with them",
+      "steps": [
+        {"enter": {"A1": "Title"}},
+        {"do": {"mergeCells": {"ranges": ["B3:B4"]}}},
+        {"do": {"mergeCells": {"ranges": ["A1:C1"]}}, "expect": {"documentJson": "{\"version\":22,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"mergedCells\":[\"A1:C1\",\"B3:B4\"],\"cells\":[{\"at\":\"A1\",\"text\":\"Title\"}]}"}},
+        {"reopen": {"sheet": "Sheet1"}, "expect": {"mergedCells": ["A1:C1", "B3:B4"]}},
+        {"reopen": {"sheetJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"mergedCells\":[],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":22,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"mergedCells\":[\"A1\"],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":22,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"mergedCells\":[\"A1:B2\",\"B2:C3\"],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":22,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"mergedCells\":[\"A1:B2\"],\"cells\":[{\"at\":\"B2\",\"number\":1}]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":22,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"annotations\":[{\"at\":\"B2\",\"note\":{\"text\":\"n\"}}],\"mergedCells\":[\"A1:B2\"],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":22,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"mergedCells\":[\"B2:C2\"],\"tables\":[{\"name\":\"T\",\"range\":\"A1:B2\",\"columns\":[\"a\",\"b\"]}],\"cells\":[{\"at\":\"A1\",\"text\":\"a\"},{\"at\":\"B1\",\"text\":\"b\"}]}"}, "expect": {"throws": {"refusal": "document"}}}
+      ]
+    },
+    {
+      "name": "ADR-0877, ADR-0331: a copy of a Sheet has its Merged Cells",
+      "steps": [
+        {"do": {"mergeCells": {"ranges": ["A1:C1"]}}},
+        {"do": {"copySheet": true}},
+        {"on": "Sheet1 (2)", "read": true, "expect": {"mergedCells": ["A1:C1"]}}
+      ]
+    }
+  ]
+}

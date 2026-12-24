@@ -50,8 +50,8 @@ internal static class RoadmapByHand
             ["ExGrid", "ExSheet", "ExPivot"], ["ADR-0017"]),
         new("The grid sorting, filtering or grouping rows itself. The Consumer, or a bundled source such as GridSource.From, decides the rows and their order, and the grid shows them as given.",
             ["ExGrid"], ["ADR-0001"]),
-        new("Merged cells. A selection is a rectangle of whole cells, and a merge is a cell that is not one.",
-            ["ExSheet"], ["ADR-0046"]),
+        new("Merged cells in a grid of records. Its rows sort and filter, and a merge would mean other rows after each. ExSheet's cells do merge.",
+            ["ExGrid"], ["ADR-0877"]),
         new("Reading an Arrow timestamp in a zone other than UTC. Converting it would need a zone database and an answer to whose midnight it is, so it is refused, and a producer writes UTC or local clock values instead.",
             ["Data"], ["ADR-0065"]),
     ];

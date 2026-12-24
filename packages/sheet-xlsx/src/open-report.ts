@@ -25,7 +25,9 @@ export type NotCarriedKind =
     /** Panes not carried as they were: split and not frozen (`split`), or frozen from below row 1 or right of column A
      * (`scrolled`). Frozen panes themselves are carried (ADR-0730). */
     | 'frozenPanes'
-    /** Merged cells: each cell is carried on its own. */
+    /** Merged cells ExSheet does not open merged; the rest are carried (ADR-0877). `detail` says why: the range of the first that holds
+     * values under the one shown, as `A2:A4` (each opens in its own cell), `shared` (two share a cell: none opens merged) or
+     * `unread` (one is named by no range of the Sheet's cells). */
     | 'mergedCells'
     /** What of the Sheet's conditional formatting is not carried; its rules themselves are (ADR-0770). `detail` says which:
      * `dataBar`, `iconSet`, `stdDev` (a rule about standard deviations from the average), `formula` (a rule whose Formula
@@ -120,7 +122,7 @@ export interface NotCarried {
     /** The Sheet it was on, or `null` for what the workbook as a whole held. */
     readonly sheet: string | null;
     /** What names it more closely, where something does: a defined name, the first cell of rich text or of a format not
-     * carried (a cell as `B7`, columns as `B:C`, rows as `5:5`), an element's name, which part of a protection; otherwise `null`. */
+     * carried (a cell as `B7`, columns as `B:C`, rows as `5:5`, merged cells as `A2:A4`), an element's name, which part of a protection; otherwise `null`. */
     readonly detail: string | null;
     /** One sentence an application can show as it stands. */
     readonly description: string;

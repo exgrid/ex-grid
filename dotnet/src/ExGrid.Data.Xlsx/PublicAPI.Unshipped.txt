@@ -421,6 +421,20 @@ ExGrid.Data.Xlsx.XlsxPivotTable.Definition.get -> string!
 ExGrid.Data.Xlsx.XlsxPivotTable.Definition.init -> void
 ExGrid.Data.Xlsx.XlsxPivotTable.Equals(ExGrid.Data.Xlsx.XlsxPivotTable? other) -> bool
 ExGrid.Data.Xlsx.XlsxPivotTable.XlsxPivotTable(string! Definition, string! Cache) -> void
+ExGrid.Data.Xlsx.XlsxMergedCell
+ExGrid.Data.Xlsx.XlsxMergedCell.<Clone>$() -> ExGrid.Data.Xlsx.XlsxMergedCell!
+ExGrid.Data.Xlsx.XlsxMergedCell.Deconstruct(out int FirstRow, out int FirstColumn, out int LastRow, out int LastColumn) -> void
+ExGrid.Data.Xlsx.XlsxMergedCell.Equals(ExGrid.Data.Xlsx.XlsxMergedCell? other) -> bool
+ExGrid.Data.Xlsx.XlsxMergedCell.FirstColumn.get -> int
+ExGrid.Data.Xlsx.XlsxMergedCell.FirstColumn.init -> void
+ExGrid.Data.Xlsx.XlsxMergedCell.FirstRow.get -> int
+ExGrid.Data.Xlsx.XlsxMergedCell.FirstRow.init -> void
+ExGrid.Data.Xlsx.XlsxMergedCell.LastColumn.get -> int
+ExGrid.Data.Xlsx.XlsxMergedCell.LastColumn.init -> void
+ExGrid.Data.Xlsx.XlsxMergedCell.LastRow.get -> int
+ExGrid.Data.Xlsx.XlsxMergedCell.LastRow.init -> void
+ExGrid.Data.Xlsx.XlsxMergedCell.Reference.get -> string!
+ExGrid.Data.Xlsx.XlsxMergedCell.XlsxMergedCell(int FirstRow, int FirstColumn, int LastRow, int LastColumn) -> void
 ExGrid.Data.Xlsx.XlsxRowHeightRun
 ExGrid.Data.Xlsx.XlsxRowHeightRun.<Clone>$() -> ExGrid.Data.Xlsx.XlsxRowHeightRun!
 ExGrid.Data.Xlsx.XlsxRowHeightRun.Deconstruct(out int First, out int Last, out double Height) -> void
@@ -450,6 +464,8 @@ ExGrid.Data.Xlsx.XlsxSheetWriter.AddConditionalFormat(ExGrid.Data.Xlsx.XlsxCondi
 ExGrid.Data.Xlsx.XlsxSheetWriter.AddDataValidation(ExGrid.Data.Xlsx.XlsxDataValidation! validation) -> void
 ExGrid.Data.Xlsx.XlsxSheetWriter.AddNote(ExGrid.Data.Xlsx.XlsxNote! note) -> void
 ExGrid.Data.Xlsx.XlsxSheetWriter.AddPivotTable(ExGrid.Data.Xlsx.XlsxPivotTable! table) -> void
+ExGrid.Data.Xlsx.XlsxSheetReader.MergedCells.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxMergedCell!>!
+ExGrid.Data.Xlsx.XlsxSheetReader.MergedCellsNotRead.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExGrid.Data.Xlsx.XlsxSheetReader.RowHeights.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxRowHeightRun!>!
 ExGrid.Data.Xlsx.XlsxSheetWriter.AutoFilter(ExGrid.Data.Xlsx.XlsxAutoFilter! filter) -> void
 ExGrid.Data.Xlsx.XlsxTimePeriod
@@ -463,6 +479,7 @@ ExGrid.Data.Xlsx.XlsxTimePeriod.ThisWeek = 7 -> ExGrid.Data.Xlsx.XlsxTimePeriod
 ExGrid.Data.Xlsx.XlsxTimePeriod.Today = 0 -> ExGrid.Data.Xlsx.XlsxTimePeriod
 ExGrid.Data.Xlsx.XlsxTimePeriod.Tomorrow = 2 -> ExGrid.Data.Xlsx.XlsxTimePeriod
 ExGrid.Data.Xlsx.XlsxTimePeriod.Yesterday = 1 -> ExGrid.Data.Xlsx.XlsxTimePeriod
+ExGrid.Data.Xlsx.XlsxSheetWriter.MergeCells(System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxMergedCell!>! cells) -> void
 ExGrid.Data.Xlsx.XlsxValueFilter
 ExGrid.Data.Xlsx.XlsxValueFilter.Blanks.get -> bool
 ExGrid.Data.Xlsx.XlsxValueFilter.Blanks.init -> void
@@ -543,6 +560,9 @@ override ExGrid.Data.Xlsx.XlsxPerson.ToString() -> string!
 override ExGrid.Data.Xlsx.XlsxPivotTable.Equals(object? obj) -> bool
 override ExGrid.Data.Xlsx.XlsxPivotTable.GetHashCode() -> int
 override ExGrid.Data.Xlsx.XlsxPivotTable.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxMergedCell.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxMergedCell.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxMergedCell.ToString() -> string!
 override ExGrid.Data.Xlsx.XlsxRowHeightRun.Equals(object? obj) -> bool
 override ExGrid.Data.Xlsx.XlsxRowHeightRun.GetHashCode() -> int
 override ExGrid.Data.Xlsx.XlsxRowHeightRun.ToString() -> string!
@@ -599,6 +619,8 @@ static ExGrid.Data.Xlsx.XlsxPerson.operator !=(ExGrid.Data.Xlsx.XlsxPerson? left
 static ExGrid.Data.Xlsx.XlsxPerson.operator ==(ExGrid.Data.Xlsx.XlsxPerson? left, ExGrid.Data.Xlsx.XlsxPerson? right) -> bool
 static ExGrid.Data.Xlsx.XlsxPivotTable.operator !=(ExGrid.Data.Xlsx.XlsxPivotTable? left, ExGrid.Data.Xlsx.XlsxPivotTable? right) -> bool
 static ExGrid.Data.Xlsx.XlsxPivotTable.operator ==(ExGrid.Data.Xlsx.XlsxPivotTable? left, ExGrid.Data.Xlsx.XlsxPivotTable? right) -> bool
+static ExGrid.Data.Xlsx.XlsxMergedCell.operator !=(ExGrid.Data.Xlsx.XlsxMergedCell? left, ExGrid.Data.Xlsx.XlsxMergedCell? right) -> bool
+static ExGrid.Data.Xlsx.XlsxMergedCell.operator ==(ExGrid.Data.Xlsx.XlsxMergedCell? left, ExGrid.Data.Xlsx.XlsxMergedCell? right) -> bool
 static ExGrid.Data.Xlsx.XlsxRowHeightRun.operator !=(ExGrid.Data.Xlsx.XlsxRowHeightRun? left, ExGrid.Data.Xlsx.XlsxRowHeightRun? right) -> bool
 static ExGrid.Data.Xlsx.XlsxRowHeightRun.operator ==(ExGrid.Data.Xlsx.XlsxRowHeightRun? left, ExGrid.Data.Xlsx.XlsxRowHeightRun? right) -> bool
 static ExGrid.Data.Xlsx.XlsxRowRun.operator !=(ExGrid.Data.Xlsx.XlsxRowRun? left, ExGrid.Data.Xlsx.XlsxRowRun? right) -> bool

@@ -33,14 +33,14 @@ export const formatCellsAttributes = Object.freeze({
 
 /** What a control marked {@link formatCellsAttributes.set} sets, and how it is read. */
 const formatCellsSets = [
-    'category', 'places', 'separator', 'negative', 'code', 'type', 'alignment', 'verticalAlignment', 'indent', 'wrap', 'fontName', 'fontSize', 'fontStyle', 'underline',
+    'category', 'places', 'separator', 'negative', 'code', 'type', 'alignment', 'verticalAlignment', 'indent', 'wrap', 'merged', 'fontName', 'fontSize', 'fontStyle', 'underline',
     'strikethrough', 'normalFont', 'lineStyle', 'preset', 'edge', 'colour', 'colourText', 'locked',
 ] as const;
 type FormatCellsSet = typeof formatCellsSets[number];
 
 /** The labels Format Cells' contents are drawn with, every one of them, as .NET is handed them. */
 const formatCellsLabels: readonly FormatCellsLabel[] = [
-    'tabs', 'category', 'generalHint', 'textHint', 'decimalPlaces', 'thousandsSeparator', 'negativeNumbers', 'type', 'codes', 'horizontal', 'vertical', 'indent', 'wrap',
+    'tabs', 'category', 'generalHint', 'textHint', 'decimalPlaces', 'thousandsSeparator', 'negativeNumbers', 'type', 'codes', 'horizontal', 'vertical', 'indent', 'wrap', 'merge',
     'fontName', 'fontNames', 'fontSize', 'fontSizes', 'fontStyle', 'underline', 'underlineNone', 'underlineSingle', 'strikethrough', 'normalFont', 'colour', 'lineStyle', 'presets', 'border',
     'preview', 'backgroundColour', 'automatic', 'noColour', 'moreColours', 'locked', 'lockedHint', 'ok', 'cancel',
 ];
@@ -151,6 +151,7 @@ function viewOf(context: SheetFormatCellsSlotContext, opening: Opening): object 
         verticalAlignments: formatCellsOffer.verticalAlignments.map(alignment => choice(alignment, words.verticalAlignmentName(alignment), draft.verticalAlignment === alignment)),
         indent: draft.indent,
         wrap: draft.wrap ?? null, // oxlint-disable-line ex-grid/no-stand-in-default -- null is the wire's word for wrapping that differs across the Selection (ADR-0873 section 5), which .NET reads as bool?
+        merged: draft.merged ?? null, // oxlint-disable-line ex-grid/no-stand-in-default -- null is the wire's word for a Selection merged in part (ADR-0877 section 2), which .NET reads as bool?
         font: {
             // The typefaces and the sizes listed (ADR-0875): what each box shows is written here, in the browser.
             names: draft.fontNames(words),
@@ -262,6 +263,7 @@ function isChosen(draft: FormatCellsDraft, control: Control): boolean {
         case 'normalFont': return draft.isNormalFont;
         case 'locked': return draft.locked === true;
         case 'wrap': return draft.wrap === true;
+        case 'merged': return draft.merged === true;
         case 'colour': {
             const { target, colour } = colourOf(control);
             const has = draft.colourOf(target);
@@ -284,7 +286,7 @@ function fieldText(draft: FormatCellsDraft, words: SheetWords, control: Control)
         case 'indent': return String(draft.indent);
         case 'code': return draft.typeCode;
         case 'colourText': return draft.colourText(colourOf(control).target);
-        case 'category': case 'separator': case 'negative': case 'type': case 'alignment': case 'verticalAlignment': case 'wrap': case 'fontStyle': case 'underline':
+        case 'category': case 'separator': case 'negative': case 'type': case 'alignment': case 'verticalAlignment': case 'wrap': case 'merged': case 'fontStyle': case 'underline':
         case 'strikethrough': case 'normalFont': case 'lineStyle': case 'preset': case 'edge': case 'colour': case 'locked':
             throw new Error(`Format Cells' control marked ${formatCellsAttributes.set}="${control.set}" is drawn as a text field, which that choice is not.`);
         default: throw new Error(`Internal: '${String(control.set satisfies never)}' is no field of Format Cells.`);
@@ -307,7 +309,7 @@ function shownBySelect(draft: FormatCellsDraft, words: SheetWords, control: Cont
         case 'alignment': return draft.alignment;
         case 'verticalAlignment': return draft.verticalAlignment;
         case 'underline': return draft.underline ? 'single' : 'none';
-        case 'category': case 'places': case 'separator': case 'negative': case 'code': case 'type': case 'indent': case 'wrap': case 'fontStyle':
+        case 'category': case 'places': case 'separator': case 'negative': case 'code': case 'type': case 'indent': case 'wrap': case 'merged': case 'fontStyle':
         case 'strikethrough': case 'normalFont': case 'lineStyle': case 'preset': case 'edge': case 'colour': case 'colourText': case 'locked':
             throw new Error(`Format Cells' control marked ${formatCellsAttributes.set}="${control.set}" is drawn as a select, which that choice is not.`);
         default: throw new Error(`Internal: '${String(control.set satisfies never)}' is no choice of Format Cells.`);
@@ -338,6 +340,8 @@ function syncControls(contents: HTMLElement, { draft, words }: SheetFormatCellsS
             if (control.set === 'locked') element.indeterminate = draft.locked === undefined;
             // Wrapping that does, too (ADR-0873 section 5).
             if (control.set === 'wrap') element.indeterminate = draft.wrap === undefined;
+            // And a Selection merged in part (ADR-0877 section 2).
+            if (control.set === 'merged') element.indeterminate = draft.merged === undefined;
         }
         else if (control.set === 'edge') {
             const line = draft.edgeLine(oneOf(formatCellsOffer.edges, valueOf(control), 'edge'));
@@ -372,6 +376,7 @@ function makeChoice({ draft, words }: SheetFormatCellsSlotContext, control: Cont
             return true;
         }
         case 'wrap': draft.setWrap(checked); return true;
+        case 'merged': draft.setMerged(checked); return true;
         case 'fontName': draft.setFontNameText(text, words); return true;
         case 'fontSize': draft.setFontSizeText(text); return true;
         case 'fontStyle': draft.setFontStyle(oneOf<FontStyle>(formatCellsOffer.fontStyles, valueOf(control), 'font style')); return true;

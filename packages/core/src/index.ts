@@ -116,6 +116,7 @@ export { rowHeightLabelIds } from './chrome/row-height-words';
 export { errorCountLabelIds } from './chrome/error-count-words';
 export type { MarkRefusalReason, RowMarkHeaderState, RowMarks } from './rows/row-marks';
 export { RowHeights } from './viewport/row-heights';
+export { MergedRanges } from './selection/merged-ranges';
 export type { RowHeightRun } from './viewport/row-heights';
 export type { RowRange } from './viewport/row-range';
 export type { GridRowFit, GridRowFitColumn, GridRowFitTerms } from './source/row-fit';

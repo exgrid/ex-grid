@@ -44,6 +44,8 @@ interface FormatCellsSpread {
     readonly lockedDiffers: boolean;
     /** Whether Wrap text differs across the Selection (ADR-0873 section 5). */
     readonly wrapDiffers: boolean;
+    /** Whether the Selection is Merged Cells (ADR-0877), or `undefined` where a part of it is. */
+    readonly merged: boolean | undefined;
     readonly edges: Readonly<EdgeLines>;
     readonly insideHorizontal: boolean;
     readonly insideVertical: boolean;
@@ -95,6 +97,8 @@ function spreadOf(sheet: Sheet, ranges: readonly CellRange[]): FormatCellsSpread
         fillDiffers: distinct(shown.map(format => format.fill)).length > 1,
         lockedDiffers: new Set(shown.map(format => format.locked)).size > 1,
         wrapDiffers: new Set(shown.map(format => format.placement.wrap)).size > 1,
+        merged: ranges.every(range => sheet.mergedCells.at(range.first)?.equals(range) === true) ? true
+            : ranges.some(range => sheet.mergedCells.touching(range).length > 0) ? undefined : false,
         edges: {
             top: edgeLine('top'), insideHorizontal: edgeLine('insideHorizontal'), bottom: edgeLine('bottom'),
             left: edgeLine('left'), insideVertical: edgeLine('insideVertical'), right: edgeLine('right'),
@@ -170,6 +174,7 @@ export class FormatCellsDraft {
     #verticalTouched = false;
     #wrapTouched = false;
     #indentTouched = false;
+    #mergedTouched = false;
     #fontNameTouched = false;
     #fontSizeTouched = false;
     #fontStyleTouched = false;
@@ -188,6 +193,7 @@ export class FormatCellsDraft {
     #verticalAlignment: VerticalAlignment;
     #wrap: boolean | undefined;
     #indent: number;
+    #merged: boolean | undefined;
     // The typeface's name and the size chosen, or shown while neither is touched; `undefined` where they differ. What was
     // typed last stands beside each, with why it cannot be set.
     #fontName: string | undefined;
@@ -227,6 +233,7 @@ export class FormatCellsDraft {
         this.#verticalAlignment = opening.placement.verticalAlignment;
         this.#wrap = spread.wrapDiffers ? undefined : opening.placement.wrap;
         this.#indent = opening.placement.indent;
+        this.#merged = spread.merged;
         this.#fontStyle = spread.fontStyleDiffers ? undefined : styleOf(opening.font);
         this.#underline = opening.font.underline;
         this.#strikethrough = opening.font.strikethrough;
@@ -454,6 +461,23 @@ export class FormatCellsDraft {
     setWrap(wrap: boolean): void {
         this.#wrapTouched = true;
         this.#wrap = wrap;
+    }
+
+    /** Whether the cells are merged (ADR-0877): the Selection's, until the user sets it; `undefined`, shown as a mixed checkbox,
+     * where a part of it is. */
+    get merged(): boolean | undefined {
+        return this.#merged;
+    }
+
+    /** Merges each selected range, or makes its Merged Cells its cells again, with OK. */
+    setMerged(merged: boolean): void {
+        this.#mergedTouched = true;
+        this.#merged = merged;
+    }
+
+    /** What OK does to which cells are merged, beside {@link FormatCellsDraft.change}: `undefined` where the user set nothing. */
+    get mergeChange(): boolean | undefined {
+        return this.#mergedTouched ? this.#merged : undefined;
     }
 
     /** The indent (ADR-0873): the Focus cell's, until the user sets it. */

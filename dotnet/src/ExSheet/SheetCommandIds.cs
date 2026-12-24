@@ -20,6 +20,13 @@ public static class SheetCommandIds
     /// <summary>Deletes the columns the Selection spans (ADR-0046).</summary>
     public const string DeleteColumns = "exsheet.delete-columns";
 
+    /// <summary>Merges each range of the Selection into one Merged Cell (ADR-0877), as <see cref="MergeCellsItem"/>'s Merge Cells
+    /// does. It stands where the Selection holds more than one cell to merge.</summary>
+    public const string MergeCells = "exsheet.merge-cells";
+
+    /// <summary>Unmerges every Merged Cell the Selection reaches (ADR-0877). It stands where there is one.</summary>
+    public const string UnmergeCells = "exsheet.unmerge-cells";
+
     /// <summary>Hides the rows of a Selection of whole rows (ADR-0731), as <c>ExSheet.HideRowsAsync</c> does.</summary>
     public const string HideRows = "exsheet.hide-rows";
 
@@ -93,6 +100,8 @@ public static class SheetCommandIds
         UnhideRows => "Unhide rows",
         HideColumns => "Hide columns",
         UnhideColumns => "Unhide columns",
+        MergeCells => "Merge cells",
+        UnmergeCells => "Unmerge cells",
         SortAscending => "Sort A to Z",
         SortDescending => "Sort Z to A",
         CustomSort => "Custom Sort…",

@@ -23,6 +23,7 @@ import { checkFrozenPanes, SheetSize } from './sheet-size';
 import { HiddenPositions, type HiddenRun } from './hidden-positions';
 import { OutlineLevels, type OutlineRun } from './outline-levels';
 import { maxRowHeight, SheetRowHeights, type SheetRowHeightRun } from './row-heights';
+import { MergedCells } from './merged-cells';
 import { autoFilterOperators, SheetAutoFilter, type AutoFilterCondition, type AutoFilterCriterion, type AutoFilterOperator } from './auto-filter';
 import type { SheetColumnWidthKind } from './sheet-change';
 import { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetDocumentError, SheetDocumentTable } from './sheet-document-parts';
@@ -73,6 +74,8 @@ export interface SheetDocumentLayout {
     readonly tables?: readonly SheetTable[];
     /** The heights set by hand on rows, in points (ADR-0873); none unless given. */
     readonly rowHeights?: SheetRowHeights;
+    /** The Merged Cells (ADR-0877), no covered cell of which holds an Entry or an Annotation; none unless given. */
+    readonly mergedCells?: MergedCells;
     /** The Normal Font of the Workbook the Sheet is of (ADR-0875); Calibri 11 unless given. */
     readonly normalFont?: NormalFont;
 }
@@ -83,16 +86,17 @@ export interface SheetDocumentLayout {
  * and cells (ADR-0047, ADR-0071), the widths set on its columns (ADR-0046), whether it is protected (ADR-0650), its
  * Frozen Panes (ADR-0730), its hidden rows and columns (ADR-0731), the groups of its rows and columns (ADR-0820), its
  * AutoFilter (ADR-0733), its tab colour and whether it is hidden (ADR-0735), its Conditional Formats (ADR-0770), its Data
- * Validations (ADR-0773), its Annotations (ADR-0776), the heights set on its rows (ADR-0873) and the Defined Names its Formulas read (ADR-0832), and never a Value:
+ * Validations (ADR-0773), its Annotations (ADR-0776), the heights set on its rows (ADR-0873), its Merged Cells (ADR-0877)
+ * and the Defined Names its Formulas read (ADR-0832), and never a Value:
  * opening one computes every Value again. The Consumer persists it; ExSheet never does.
  *
  * The document is a format with a version. A reader meeting a version it does not know refuses the document rather
- * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 21
- * and reads versions 1 to 21, each as the C# engine's remarks on SheetDocument describe.
+ * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 22
+ * and reads versions 1 to 22, each as the C# engine's remarks on SheetDocument describe.
  */
 export class SheetDocument {
     /** The version this engine writes. */
-    static readonly currentVersion = 21;
+    static readonly currentVersion = 22;
 
     /** The oldest version this engine reads. */
     static readonly oldestReadableVersion = 1;
@@ -168,6 +172,9 @@ export class SheetDocument {
     /** The heights set by hand on rows, in points (ADR-0873): none, and none for a document read from versions 1 to 19. */
     readonly rowHeights: SheetRowHeights;
 
+    /** The Merged Cells (ADR-0877): none, and none for a document read from versions 1 to 21. */
+    readonly mergedCells: MergedCells;
+
     /** The Normal Font of the Workbook the Sheet is of (ADR-0875): Calibri 11 for a document read from versions 1 to 20. */
     readonly normalFont: NormalFont;
 
@@ -204,6 +211,7 @@ export class SheetDocument {
         this.names = layout.names ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- none defined is none
         this.tables = layout.tables ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- none defined is none
         this.rowHeights = checkHeights(layout.rowHeights);
+        this.mergedCells = checkMerged(layout.mergedCells, cells, this.annotations);
         this.normalFont = layout.normalFont ?? NormalFont.default;
     }
 
@@ -347,6 +355,12 @@ export class SheetDocument {
                 json.number('height', run.height);
                 json.endObject();
             }
+            json.endArray();
+        }
+        // Written only where cells are merged (version 22; ADR-0877).
+        if (!this.mergedCells.isEmpty) {
+            json.startArray('mergedCells');
+            for (const range of this.mergedCells.ranges) json.string(undefined, range.toString());
             json.endArray();
         }
         json.startArray('cells');
@@ -498,7 +512,7 @@ export function sheetDocumentOf(sheet: Sheet, tables: readonly SheetDocumentTabl
         { ...parts, isProtected: sheet.isProtected, frozenRows: sheet.frozenRows, frozenColumns: sheet.frozenColumns,
           hiddenRows: sheet.hiddenRows, hiddenColumns: sheet.hiddenColumns, rowOutline: sheet.rowOutline, columnOutline: sheet.columnOutline,
           ...(sheet.autoFilter === undefined ? {} : { autoFilter: sheet.autoFilter, filteredRows: sheet.filteredRows }),
-          tabColour: sheet.tabColour, isHidden: sheet.isHidden, conditionalFormats: sheet.conditionalFormats, dataValidations: sheet.dataValidations, annotations: sheet.annotations, rowHeights: sheet.rowHeights, normalFont: sheet.workbook.normalFont, names, tables: sheet.tables });
+          tabColour: sheet.tabColour, isHidden: sheet.isHidden, conditionalFormats: sheet.conditionalFormats, dataValidations: sheet.dataValidations, annotations: sheet.annotations, rowHeights: sheet.rowHeights, mergedCells: sheet.mergedCells, normalFont: sheet.workbook.normalFont, names, tables: sheet.tables });
 }
 
 /** A cell as a Sheet Document records it, one object of its `"cells"`. */
@@ -628,6 +642,7 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     let annotations: readonly AnnotatedCell[] = [];
     let sheetTables: SheetTable[] = [];
     let rowHeights = SheetRowHeights.none;
+    let mergedCells = MergedCells.none;
     let normalFont = NormalFont.default;
     for (const [key, value] of root.properties) {
         if (key === 'version' && workbookCulture === undefined) continue;
@@ -685,6 +700,8 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
             widths = readWidths(value, number);
         } else if (key === 'rowHeights' && number >= 20) {
             rowHeights = readHeights(value);
+        } else if (key === 'mergedCells' && number >= 22) {
+            mergedCells = readMerged(value);
         } else if (key === 'cells') {
             if (value.kind !== 'array') throw new SheetDocumentError('The cells are not an array.');
             for (const element of value.items) {
@@ -710,7 +727,7 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
         { columns, rows, columnWidths: widths, isProtected, frozenRows: frozen[0], frozenColumns: frozen[1],
           hiddenRows: hidden[0], hiddenColumns: hidden[1], rowOutline: outline[0], columnOutline: outline[1],
           ...(autoFilter === undefined ? {} : { autoFilter: autoFilter.filter, filteredRows: autoFilter.filtered }),
-          tabColour, isHidden, conditionalFormats, dataValidations, annotations, rowHeights, normalFont, names, tables: sheetTables });
+          tabColour, isHidden, conditionalFormats, dataValidations, annotations, rowHeights, mergedCells, normalFont, names, tables: sheetTables });
     checkTables([document], names, tables, message => new SheetDocumentError(message));
     return document;
 }
@@ -790,7 +807,7 @@ function readTableStyle(element: JsonElement & { kind: 'object' }): SheetTableSt
 
 /**
  * Refuses, with `refusal`, tables no Workbook of `sheets` with those names can hold (ADR-0833): one that is no table, one
- * whose name something else has, and two that share cells. That a header's cells hold the columns' names is judged as the
+ * whose name something else has, two that share cells, and one over a Merged Cell (ADR-0877). That a header's cells hold the columns' names is judged as the
  * Workbook opens, since a document of changes holds the cells changed alone. @internal
  */
 export function checkTables(sheets: readonly SheetDocument[], names: readonly DefinedName[], linked: readonly SheetDocumentTable[], refusal: (message: string) => Error): void {
@@ -805,6 +822,8 @@ export function checkTables(sheets: readonly SheetDocument[], names: readonly De
             if (linked.some(t => equalsIgnoreCase(t.name, table.name))) throw refusal(`'${table.name}' is a Linked Table's name.`);
             const other = sheet.tables.slice(0, i).find(t => overlaps(t.range, table.range));
             if (other !== undefined) throw refusal(`The tables '${other.name}' and '${table.name}' share cells.`);
+            const [merged] = sheet.mergedCells.touching(table.range);
+            if (merged !== undefined) throw refusal(`The table '${table.name}' and the Merged Cell ${merged.toString()} share cells.`);
         });
     }
 }
@@ -856,6 +875,33 @@ function checkHeights(heights: SheetRowHeights | undefined): SheetRowHeights {
     const last = heights.runs.at(-1);
     if (last !== undefined && last.last >= SheetSize.excel.rows) throw new SheetDocumentError(`A Sheet has ${String(SheetSize.excel.rows)} rows, and the row heights run past them.`);
     return heights;
+}
+
+/** The Merged Cells a document gives, checked against its cells and Annotations: a covered cell holds neither (ADR-0877). */
+function checkMerged(merged: MergedCells | undefined, cells: readonly SheetDocumentCell[], annotations: readonly AnnotatedCell[]): MergedCells {
+    if (merged === undefined || merged.isEmpty) return MergedCells.none;
+    const covered = cells.find(cell => cell.entry !== undefined && merged.isCovered(cell.address));
+    if (covered !== undefined) {
+        throw new SheetDocumentError(`${covered.address.toString()} holds an Entry, and is covered by the Merged Cell ${String(merged.at(covered.address))}.`);
+    }
+    const annotated = annotations.find(({ address }) => merged.isCovered(address));
+    if (annotated !== undefined) {
+        throw new SheetDocumentError(`${annotated.address.toString()} has an Annotation, and is covered by the Merged Cell ${String(merged.at(annotated.address))}.`);
+    }
+    return merged;
+}
+
+/** A Sheet's `"mergedCells"` (version 22; ADR-0877): ranges of two cells or more, no two sharing one. */
+function readMerged(array: JsonElement): MergedCells {
+    if (array.kind !== 'array') throw new SheetDocumentError('The Merged Cells are not an array.');
+    const ranges = array.items.map(element => {
+        const range = element.kind === 'string' ? CellRange.tryParse(element.value) : undefined;
+        if (range === undefined || range.cellCount < 2) throw new SheetDocumentError(`'${jsonText(element)}' is not a Merged Cell: a range of two cells or more.`);
+        return range;
+    });
+    const shared = MergedCells.sharing(ranges);
+    if (shared !== undefined) throw new SheetDocumentError(`The Merged Cells ${shared[0].toString()} and ${shared[1].toString()} share a cell.`);
+    return MergedCells.of(ranges);
 }
 
 /** The rows an AutoFilter leaves out, checked inside its range below its header row (ADR-0733). */

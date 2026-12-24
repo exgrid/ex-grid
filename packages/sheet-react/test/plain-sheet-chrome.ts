@@ -103,6 +103,9 @@ function PlainFormatCells({ context }: { readonly context: SheetFormatCellsSlotC
         createElement('label', { key: 'wrap' }, createElement('input', {
             type: 'checkbox', checked: draft.wrap === true, onChange: event => { const { checked } = event.target; set(each => { each.setWrap(checked); }); },
         }), words.formatCellsLabel('wrap')),
+        createElement('label', { key: 'merge' }, createElement('input', {
+            type: 'checkbox', checked: draft.merged === true, onChange: event => { const { checked } = event.target; set(each => { each.setMerged(checked); }); },
+        }), words.formatCellsLabel('merge')),
     ];
     const panel = tab === 'number'
         ? [

@@ -34,6 +34,7 @@ internal sealed class ScriptToolbar
         [typeof(DecreaseIndentItem)] = "decreaseIndent",
         [typeof(IncreaseIndentItem)] = "increaseIndent",
         [typeof(WrapTextItem)] = "wrapText",
+        [typeof(MergeCellsItem)] = "mergeCells",
         [typeof(NumberFormatItem)] = "numberFormat",
         [typeof(PercentItem)] = "percent",
         [typeof(CommaItem)] = "comma",

@@ -652,3 +652,6 @@ the rows' box are, and no layout is read.
 *(2026-12-24, [ADR-0876](./0876-a-row-panel-is-room-under-its-row-that-the-consumer-fills-and-the-source-opens.md).)* **F6 on a row whose Row Panel is open puts the
 keyboard in the panel, and Shift+F6 brings it back**, as they go from pane to pane in Excel. On any other row, and in a grid whose page gives no panel, F6 is the
 browser's as before. Tab stays the Selection's, and Escape the way out of the grid.
+
+*(2026-12-24, [ADR-0877](./0877-a-sheets-merged-cells-are-one-cell-to-select-edit-and-paint-and-hold-one-entry.md) section 3.)* **The Focus may be a Merged Cell**, held as its first cell and painted round all of it.
+An arrow leaves from the edge it points to, along the row or the column the Focus came by; Shift with an arrow goes on until the range changes; Enter and Tab inside a range visit it once. The Viewport shows it whole where it has the room, and otherwise the part the move came in by.

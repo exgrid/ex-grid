@@ -9,12 +9,13 @@ import { elementAt, unreachable } from './must';
 import {
     elementMaxChildren, elementMaxDepth, elementMaxText,
     type XlsxCell, type XlsxCellType, type XlsxColumn, type XlsxElement, type XlsxFormula, type XlsxFormulaKind, type XlsxRow, type XlsxRowHeightRun,
-    type XlsxAutoFilterRead, type XlsxOutlineRun, type XlsxRowRun, type XlsxSheetInfo,
+    type XlsxAutoFilterRead, type XlsxMergedCell, type XlsxOutlineRun, type XlsxRowRun, type XlsxSheetInfo,
 } from './model';
 import { autoFilterRead } from './auto-filter-read';
 import type { XlsxConditionalFormatsRead } from './conditional-format';
 import { ConditionalFormatsReading, type DifferentialFormatRead } from './conditional-format-read';
 import { DataValidationsReading, type XlsxDataValidationsRead } from './data-validation';
+import { mergedCellsRead, type MergedCellsRead } from './merged-cells';
 import { strictPrefix } from './names';
 import { Package, type PartXml } from './package';
 import { readText } from './string-item';
@@ -65,7 +66,7 @@ export interface XlsxSheetReader {
     /**
      * Every element of the worksheet the reader does not read, beside its cells and columns, in the file's order, complete
      * once `read` has returned false: `dimension`, `sheetViews` (of which only `frozenPanes` is read), `sheetFormatPr`,
-     * `mergeCells`, `hyperlinks`, `drawing`, `legacyDrawing` (notes), `tableParts`, `sheetProtection`,
+     * `hyperlinks`, `drawing`, `legacyDrawing` (notes), `tableParts`, `sheetProtection`,
      * `pageMargins`, `pageSetup`, `extLst` (of which only `conditionalFormats` and `dataValidations` are read) and the rest, each as far as
      * `XlsxElement` keeps it. None of it is judged here: whether an element holds anything that matters is for the reader of the file to
      * say.
@@ -98,6 +99,13 @@ export interface XlsxSheetReader {
     /** The worksheet's data validations, its own and its extension list's, complete once `read` has returned false. Its
      * `<dataValidations>` is not among `otherElements`. */
     readonly dataValidations: XlsxDataValidationsRead;
+    /** The worksheet's Merged Cells, every one, in the file's order, each of two cells or more; complete once `read` has
+     * returned false. Two may share a cell: that is for the reader of the file to judge. `mergeCells` is not among
+     * `otherElements`. */
+    readonly mergedCells: readonly XlsxMergedCell[];
+    /** The references of `mergeCells` that name no range of the sheet's cells, as the file writes them (`''` for one it
+     * leaves out); complete once `read` has returned false. */
+    readonly mergedCellsNotRead: readonly string[];
     /** Reads the next batch of cells into `cells`; false when the worksheet has no more. Refuses the file by name
      * (`XlsxError`) on a cell it cannot read, or past the read's cells. */
     read(): Promise<boolean>;
@@ -130,6 +138,7 @@ export class SheetReader implements XlsxSheetReader {
     #autoFilter: XlsxAutoFilterRead | null = null;
     readonly #conditional: ConditionalFormatsReading;
     readonly #validations = new DataValidationsReading();
+    #merged: MergedCellsRead | undefined;
     #closed = false;
 
     /** The sheet as the workbook lists it. */
@@ -163,7 +172,7 @@ export class SheetReader implements XlsxSheetReader {
     /**
      * Every element of the worksheet the reader does not read, beside its cells and columns, in the file's order, complete
      * once `read` has returned false: `dimension`, `sheetViews` (of which only `frozenPanes` is read), `sheetFormatPr`,
-     * `mergeCells`, `hyperlinks`, `drawing`, `legacyDrawing` (notes), `tableParts`, `sheetProtection`,
+     * `hyperlinks`, `drawing`, `legacyDrawing` (notes), `tableParts`, `sheetProtection`,
      * `pageMargins`, `pageSetup`, `extLst` (of which only `conditionalFormats` and `dataValidations` are read) and the rest, each as far as
      * `XlsxElement` keeps it. None of it is judged here: whether an element holds anything that matters is for the reader of the file to
      * say.
@@ -219,6 +228,18 @@ export class SheetReader implements XlsxSheetReader {
      * `<dataValidations>` is not among `otherElements`. */
     get dataValidations(): XlsxDataValidationsRead {
         return this.#validations.read;
+    }
+    /** The worksheet's Merged Cells, every one, in the file's order, each of two cells or more; complete once `read` has
+     * returned false. Two may share a cell: that is for the reader of the file to judge. `mergeCells` is not among
+     * `otherElements`. */
+    get mergedCells(): readonly XlsxMergedCell[] {
+        return this.#merged === undefined ? [] : this.#merged.cells;
+    }
+
+    /** The references of `mergeCells` that name no range of the sheet's cells, as the file writes them (`''` for one it
+     * leaves out); complete once `read` has returned false. */
+    get mergedCellsNotRead(): readonly string[] {
+        return this.#merged === undefined ? [] : this.#merged.notRead;
     }
 
     /** Whether the sheet's view freezes panes; known once the first `read` has returned. */
@@ -291,6 +312,7 @@ export class SheetReader implements XlsxSheetReader {
         const autoFilter = this.#autoFilter;
         const conditional = this.#conditional.mark;
         const validations = this.#validations.mark;
+        const merged = this.#merged;
         const cells = this.#owner.cells();
         return () => {
             this.#state = state;
@@ -311,6 +333,7 @@ export class SheetReader implements XlsxSheetReader {
             this.#autoFilter = autoFilter;
             this.#conditional.rewind(conditional);
             this.#validations.rewind(validations);
+            this.#merged = merged;
             this.#owner.rewindCells(cells);
         };
     }
@@ -779,7 +802,7 @@ export class SheetReader implements XlsxSheetReader {
         while (!xml.eof()) {
             if (xml.nodeType() === 'element') {
                 if (low(xml)) return 'more';
-                // The AutoFilter is read whole: a value list may list more values than an XlsxElement keeps.
+                // The AutoFilter and the Merged Cells are read whole: each may list more than an XlsxElement keeps.
                 if (xml.localName() === 'autoFilter' && this.#autoFilter === null) this.#autoFilter = autoFilterRead(readWhole(xml));
                 else if (xml.localName() === 'conditionalFormatting') this.#conditional.formatting(readWhole(xml));
                 else if (xml.localName() === 'dataValidations') this.#validations.validations(readWhole(xml), false);
@@ -788,7 +811,8 @@ export class SheetReader implements XlsxSheetReader {
                     this.#conditional.extensions(extensions);
                     this.#validations.extensions(extensions);
                     this.#other.push(keptOf(extensions, 0));
-                } else this.#other.push(this.#readElement(0));
+                } else if (xml.localName() === 'mergeCells' && this.#merged === undefined) this.#merged = mergedCellsRead(readWhole(xml));
+                else this.#other.push(this.#readElement(0));
             } else {
                 xml.read();
             }

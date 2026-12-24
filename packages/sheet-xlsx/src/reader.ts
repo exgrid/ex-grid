@@ -18,6 +18,7 @@ import { days1904, showsDate } from './date-formats';
 import { defaultFormat, FormatParts } from './format-parts';
 import { parseDouble } from './invariant';
 import { isoDateSerial } from './iso-date';
+import { mergedCellsFromFile } from './merged-cells-file';
 import { defined, elementAt, unreachable } from './must';
 import { XlsxOpenError, type XlsxOpenRefusal } from './open-error';
 import { OpenReport, type NotCarried, type NotCarriedKind, type UnreadCellRead, type UnsupportedFunctionCell, type XlsxOpenResult } from './open-report';
@@ -335,7 +336,8 @@ class Mapping {
             this.#namesTheme ||= conditional.namesTheme;
             const validations = dataValidationsFromFile(sheet.dataValidations, this.#reader.date1904, entry => this.#reads(entry, name));
             const { annotations, notCarried: comments } = annotationsFromFile(await this.#reader.readComments(index));
-            this.#sheetElements(name, sheet, hiddenLines, heights, autoFilter, conditional, validations.notCarried, comments, richCells, firstRich, printNames, formats);
+            const merged = mergedCellsFromFile(sheet.mergedCells, sheet.mergedCellsNotRead, cells, annotations, carried.map(t => t.table.range));
+            this.#sheetElements(name, sheet, hiddenLines, heights, autoFilter, conditional, validations.notCarried, comments, merged.notCarried, richCells, firstRich, printNames, formats);
             this.#tablesNotCarried(name, tables, chosen.others);
             const frozen = frozenPanesOf(sheet.otherElements);
             const rows = splitHidden(hiddenLines.rows, autoFilter.filter);
@@ -347,7 +349,7 @@ class Mapping {
                 rowOutline: outlineOfRows(sheet.rowOutlineRuns, summaries.above), columnOutline: outlineOfColumns(sheet.columns, summaries.left),
                 autoFilter: autoFilter.filter, filteredRows: rows.filtered, tabColour: tab, isHidden: hidden, tables: carried.map(t => t.table),
                 conditionalFormats: conditional.formats, dataValidations: validations.validations, annotations,
-                rowHeights: heights.set,
+                rowHeights: heights.set, mergedCells: merged.merged,
             });
         } finally {
             await sheet.close();
@@ -669,7 +671,7 @@ class Mapping {
     }
 
     /** What else a worksheet held, as the file layer reports it, said once per Sheet and kind. */
-    #sheetElements(sheet: string, read: XlsxSheetReader, hidden: FileHidden, heights: FileRowHeights, autoFilter: FileAutoFilter, conditional: FileConditionalFormats, validations: readonly DataValidationNotCarried[], comments: readonly AnnotationNotCarried[], richCells: number, firstRich: string | undefined, printNames: boolean, formats: readonly FormatNotCarried[]): void {
+    #sheetElements(sheet: string, read: XlsxSheetReader, hidden: FileHidden, heights: FileRowHeights, autoFilter: FileAutoFilter, conditional: FileConditionalFormats, validations: readonly DataValidationNotCarried[], comments: readonly AnnotationNotCarried[], mergesNotCarried: readonly string[], richCells: number, firstRich: string | undefined, printNames: boolean, formats: readonly FormatNotCarried[]): void {
         const kinds: { readonly kind: NotCarriedKind; readonly detail: string | undefined }[] = [];
         const add = (kind: NotCarriedKind, detail?: string): void => {
             if (!kinds.some(k => k.kind === kind && k.detail === detail)) kinds.push({ kind, detail });
@@ -690,6 +692,8 @@ class Mapping {
         for (const detail of conditional.notCarried) add('conditionalFormatting', detail);
         for (const detail of validations) add('dataValidation', detail);
         for (const detail of comments) add('notesAndComments', detail);
+        // Merged Cells are carried (ADR-0877 section 7); what is said is why one was not.
+        for (const detail of mergesNotCarried) add('mergedCells', detail);
         if (printNames) add('printSettings');
         if (richCells > 0) add('richText', firstRich);
         for (const { kind, detail } of formats) add(kind, detail);
@@ -889,7 +893,11 @@ function describe(kind: NotCarriedKind, sheet: string, detail: string | undefine
             // Frozen panes are carried (ADR-0730 §5); what is said is how they were not.
             if (detail === 'split') return `'${sheet}' has its window split into panes, which are not carried; it opens unsplit.`;
             return `The frozen panes of '${sheet}' begin below its first row or right of its first column; the rows and columns before them open frozen too.`;
-        case 'mergedCells': return `'${sheet}' has merged cells; each cell is carried on its own.`;
+        case 'mergedCells':
+            // Merged Cells are carried (ADR-0877 section 7); these are the ones that are not.
+            if (detail === 'shared') return `'${sheet}' has merged cells that share a cell, which Excel repairs a file for; it opens with none of its cells merged.`;
+            if (detail === 'unread') return `'${sheet}' names merged cells by a reference that is no range of its cells; they open unmerged.`;
+            return `Merged cells of '${sheet}', the first ${at}, hold values or notes under the one shown, which a formula would count and no reader see, or lie over a table; they open unmerged, each in its own cell.`;
         case 'conditionalFormatting': return describeConditional(sheet, detail);
         case 'dataValidation': return describeValidation(sheet, detail);
         case 'notesAndComments': return describeAnnotations(sheet, detail);

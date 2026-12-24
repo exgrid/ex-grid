@@ -13,6 +13,7 @@ import {
     tinted, whole, type OutlineCover, type ReadableEdge, type ReferenceGripKind,
 } from '../paint/selection-styles';
 import type { ReferenceColour } from '../cells/reference-colouring';
+import { defined } from '../must';
 import type { OutlinedRange } from './reference-outlines';
 import type { FillHandleCorner } from '../selection/fill-rules';
 import type { SelectionHandleCorner } from '../selection/selection-handle';
@@ -245,25 +246,27 @@ export function selectionLayers(
             scrollable: [...scrollableBands, ...dashes('scrollable'), ...outlinePieces('scrollable', false)],
         };
     }
+    const { ranges } = selection;
+    // What the Focus takes of the grid: its cell, or the Merged Cell it is on (ADR-0877).
+    const taken = defined(selection.focusSpan, 'the cells the Focus of a Selection takes');
     // Over everything else in its layer, the Selection Handle's box included, so that a press on it is its own.
     const buttonPieces = (band: ColumnBand): readonly LayerPiece[] => {
         const style = cellButton === undefined ? undefined
-            : buttonBesideCell(focus, columns, placement, painted, cellButton.sizePx, band, band === 'scrollable' ? cellButton.scrollableRightPx : cellButton.pinnedRightPx);
+            : buttonBesideCell(taken, columns, placement, painted, cellButton.sizePx, band, band === 'scrollable' ? cellButton.scrollableRightPx : cellButton.pinnedRightPx);
         return style === undefined ? [] : [{ className: 'ex-cell-button ex-cell-button-at-focus', style, cellButton: cellButton?.declared }];
     };
-    const { ranges } = selection;
     // A single range is outlined; among several the Focus is marked instead, where no range carries an
     // outline (ADR-0008, 2026-09-29 and 2026-10-12). Decided by the Selection, not the layer.
     const rangeClass = ranges.length === 1 ? 'ex-range ex-range-single' : 'ex-range';
     const focusClass = ranges.length > 1 ? 'ex-focus ex-focus-among-ranges' : 'ex-focus';
-    const shadeHolds = bandShade || held.some(band => ranges.some(range => tinted(range, focus, columns, painted, band)));
+    const shadeHolds = bandShade || held.some(band => ranges.some(range => tinted(range, taken, columns, painted, band)));
     const shade = shadeHolds
-        ? [...pinnedBands, ...held.flatMap(band => ranges.flatMap(range => pieceOf('ex-range-tint', tint(range, focus, columns, placement, painted, band))))]
+        ? [...pinnedBands, ...held.flatMap(band => ranges.flatMap(range => pieceOf('ex-range-tint', tint(range, taken, columns, placement, painted, band))))]
         : undefined;
     // One layer's rectangles over its tints, for one band of the columns.
     const over = (band: ColumnBand): readonly LayerPiece[] => [
-        ...ranges.flatMap(range => pieceOf(rangeClass, box(range, focus, columns, placement, painted, band, cover))),
-        ...pieceOf(focusClass, focusStyle(focus, columns, placement, painted, band, cover)),
+        ...ranges.flatMap(range => pieceOf(rangeClass, box(range, taken, columns, placement, painted, band, cover))),
+        ...pieceOf(focusClass, focusStyle(taken, columns, placement, painted, band, cover)),
         ...dashes(band),
         ...fillPieces(band),
         ...outlinePieces(band, true),
@@ -272,7 +275,7 @@ export function selectionLayers(
     const pinned = held.flatMap(over);
     const scrollable = [
         ...scrollableBands,
-        ...ranges.flatMap(range => pieceOf('ex-range-tint', tint(range, focus, columns, placement, painted, 'scrollable'))),
+        ...ranges.flatMap(range => pieceOf('ex-range-tint', tint(range, taken, columns, placement, painted, 'scrollable'))),
         ...over('scrollable'),
     ];
     return { shade, pinned, scrollable };

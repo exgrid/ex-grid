@@ -73,7 +73,11 @@ public enum NotCarriedKind
     /// </summary>
     FrozenPanes,
 
-    /// <summary>Merged cells: each cell is carried on its own.</summary>
+    /// <summary>
+    /// Merged cells ExSheet does not open merged; the rest are carried (ADR-0877). The detail says why: the range of the first that
+    /// holds values under the one shown, as <c>A2:A4</c> (each opens in its own cell), <c>shared</c> (two share a cell: none opens
+    /// merged) or <c>unread</c> (one is named by no range of the Sheet's cells).
+    /// </summary>
     MergedCells,
 
     /// <summary>

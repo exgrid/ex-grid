@@ -13,12 +13,12 @@ namespace ExSheet.Engine;
 /// Cell Formats recorded on its columns, rows and cells (ADR-0047, ADR-0071) and the widths set on
 /// its columns (ADR-0046), whether it is protected (ADR-0650), its Frozen Panes (ADR-0730), its hidden rows and columns (ADR-0731),
 /// the groups of its rows and columns (ADR-0820), its Conditional Formats (ADR-0770), its Data Validations (ADR-0773), its Annotations (ADR-0776) and the heights set on its rows
-/// (ADR-0873), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
+/// (ADR-0873), its Merged Cells (ADR-0877), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
 /// </summary>
 /// <remarks>
 /// The document is a format with a version. A reader meeting a version it does not know refuses
 /// the document rather than guess at it (ADR-0048); so does a reader meeting anything it does not
-/// understand. This engine writes version 21 and reads versions 1 to 21: version 1 recorded no
+/// understand. This engine writes version 22 and reads versions 1 to 22: version 1 recorded no
 /// name and no Linked Table, and a Sheet opened from one is named <see cref="Sheet.DefaultName"/>
 /// and declares none; versions 1 and 2 recorded formats on cells only, where General meant the
 /// cell set nothing; versions 1 to 3 recorded no column width, and every column of a Sheet
@@ -44,12 +44,13 @@ namespace ExSheet.Engine;
 /// versions 1 to 19 recorded no row height and no Text Placement, and every row of a Sheet opened from one is automatic,
 /// its text at the bottom on one line (ADR-0873);
 /// versions 1 to 20 recorded no Font's typeface or size and no Normal Font, and every text of a Sheet opened from one is in
-/// Calibri 11, the Normal Font of a Workbook that records none (ADR-0875).
+/// Calibri 11, the Normal Font of a Workbook that records none (ADR-0875);
+/// versions 1 to 21 recorded no Merged Cell, and a Sheet opened from one has none (ADR-0877).
 /// </remarks>
 public sealed class SheetDocument
 {
     /// <summary>The version this engine writes.</summary>
-    public const int CurrentVersion = 21;
+    public const int CurrentVersion = 22;
 
     /// <summary>The oldest version this engine reads.</summary>
     public const int OldestReadableVersion = 1;
@@ -329,6 +330,7 @@ public sealed class SheetDocument
         {
             ArgumentNullException.ThrowIfNull(value);
             CheckTables([value], [], LinkedTables, message => new ArgumentException(message, nameof(value)));
+            if (WhyNotMerged(MergedCells, [], [], value) is { } why) throw new ArgumentException(why, nameof(value));
             field = value;
         }
     } = [];
@@ -557,6 +559,32 @@ public sealed class SheetDocument
         }
     } = SheetRowHeights.None;
 
+    /// <summary>The Merged Cells (ADR-0877), no covered cell of which holds an Entry or an Annotation: none, and none for a document read from versions 1 to 21. Set after <see cref="Annotations"/>.</summary>
+    /// <exception cref="ArgumentException">Set to Merged Cells one of which covers a cell of the document that holds an Entry or has an Annotation, or lies over a cell of <see cref="Tables"/>.</exception>
+    public MergedCells MergedCells
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (WhyNotMerged(value, Cells, Annotations, Tables) is { } why) throw new ArgumentException(why, nameof(value));
+            field = value;
+        }
+    } = MergedCells.None;
+
+    // Why a document cannot record `merged` with `cells` and `annotations`: a covered cell holds an Entry or has an Annotation, or one lies over a table.
+    private static string? WhyNotMerged(MergedCells merged, IReadOnlyList<SheetDocumentCell> cells, IReadOnlyList<AnnotatedCell> annotations, IReadOnlyList<SheetTable> tables)
+    {
+        if (merged.IsEmpty) return null;
+        if (tables.FirstOrDefault(table => merged.Touching(table.Range).Count > 0) is { } over)
+            return $"The table '{over.Name}' and the Merged Cell {merged.Touching(over.Range)[0]} share cells.";
+        if (cells.FirstOrDefault(cell => cell.Entry is not null && merged.IsCovered(cell.Address)) is { } covered)
+            return $"{covered.Address} holds an Entry, and is covered by the Merged Cell {merged.At(covered.Address)}.";
+        return annotations.FirstOrDefault(cell => merged.IsCovered(cell.Address)) is { } annotated
+            ? $"{annotated.Address} has an Annotation, and is covered by the Merged Cell {merged.At(annotated.Address)}."
+            : null;
+    }
+
     /// <summary>The Normal Font of the Workbook the Sheet is of (ADR-0875): Calibri 11 for a document read from versions 1 to 20. A Workbook Document records its own (<see cref="WorkbookDocument.NormalFont"/>), and its Sheets none.</summary>
     public NormalFont NormalFont
     {
@@ -591,7 +619,7 @@ public sealed class SheetDocument
         {
             Columns = Columns, Rows = Rows, ColumnWidths = ColumnWidths, IsProtected = IsProtected, FrozenRows = FrozenRows, FrozenColumns = FrozenColumns,
             HiddenRows = HiddenRows, HiddenColumns = HiddenColumns, RowOutline = RowOutline, ColumnOutline = ColumnOutline, AutoFilter = AutoFilter, FilteredRows = FilteredRows,
-            TabColour = TabColour, IsHidden = IsHidden, ConditionalFormats = ConditionalFormats, DataValidations = DataValidations, Annotations = Annotations, RowHeights = RowHeights, NormalFont = normalFont, Names = names ?? Names, Tables = Tables,
+            TabColour = TabColour, IsHidden = IsHidden, ConditionalFormats = ConditionalFormats, DataValidations = DataValidations, Annotations = Annotations, RowHeights = RowHeights, MergedCells = MergedCells, NormalFont = normalFont, Names = names ?? Names, Tables = Tables,
         };
 
     /// <summary>Writes the document as JSON.</summary>
@@ -710,6 +738,13 @@ public sealed class SheetDocument
                 json.WriteNumber("height", run.Height);
                 json.WriteEndObject();
             }
+            json.WriteEndArray();
+        }
+        // Written only where cells are merged (version 22; ADR-0877).
+        if (!MergedCells.IsEmpty)
+        {
+            json.WriteStartArray("mergedCells");
+            foreach (var range in MergedCells.Ranges) json.WriteStringValue(range.ToString());
             json.WriteEndArray();
         }
         json.WriteStartArray("cells");
@@ -940,6 +975,7 @@ public sealed class SheetDocument
         IReadOnlyList<AnnotatedCell> annotations = [];
         List<SheetTable> sheetTables = [];
         var rowHeights = SheetRowHeights.None;
+        var mergedCells = MergedCells.None;
         foreach (var property in root.EnumerateObject())
         {
             switch (property.Name)
@@ -1020,6 +1056,9 @@ public sealed class SheetDocument
                 case "rowHeights" when number >= 20:
                     rowHeights = ReadHeights(property.Value);
                     break;
+                case "mergedCells" when number >= 22:
+                    mergedCells = ReadMerged(property.Value);
+                    break;
                 case "cells":
                     if (property.Value.ValueKind != JsonValueKind.Array) throw new SheetDocumentException("The cells are not an array.");
                     foreach (var element in property.Value.EnumerateArray())
@@ -1041,13 +1080,14 @@ public sealed class SheetDocument
         cells.Sort((a, b) => a.Address.CompareTo(b.Address));
         CheckNames(names, [name ?? Sheet.DefaultName], tables, message => new SheetDocumentException(message));
         CheckTables([sheetTables], names, tables, message => new SheetDocumentException(message));
+        if (WhyNotMerged(mergedCells, cells, annotations, sheetTables) is { } notMerged) throw new SheetDocumentException(notMerged);
         return new SheetDocument(culture, name ?? Sheet.DefaultName, tables, cells)
         {
             Columns = columns, Rows = rows, ColumnWidths = widths, IsProtected = isProtected, FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns,
             HiddenRows = Checked(hidden.Rows, Sheet.RowCount, "rows"), HiddenColumns = Checked(hidden.Columns, Sheet.ColumnCount, "columns"),
             RowOutline = CheckedOutline(outline.Rows, Sheet.RowCount, "rows"), ColumnOutline = CheckedOutline(outline.Columns, Sheet.ColumnCount, "columns"),
             AutoFilter = autoFilter?.Filter, FilteredRows = autoFilter is { } read ? read.Filtered : HiddenPositions.None,
-            TabColour = tabColour, IsHidden = isHidden, ConditionalFormats = conditionalFormats, DataValidations = dataValidations, Annotations = annotations, RowHeights = rowHeights, NormalFont = normalFont, Names = names, Tables = sheetTables,
+            TabColour = tabColour, IsHidden = isHidden, ConditionalFormats = conditionalFormats, DataValidations = dataValidations, Annotations = annotations, RowHeights = rowHeights, MergedCells = mergedCells, NormalFont = normalFont, Names = names, Tables = sheetTables,
         };
     }
 
@@ -1602,6 +1642,18 @@ public sealed class SheetDocument
             runs.Add(new SheetRowHeightRun(span.First.Row, span.Last.Row, set));
         }
         return SheetRowHeights.Of(runs);
+    }
+
+    /// <summary>A Sheet's <c>"mergedCells"</c> (version 22; ADR-0877): ranges of two cells or more, no two sharing one.</summary>
+    private static MergedCells ReadMerged(JsonElement array)
+    {
+        if (array.ValueKind != JsonValueKind.Array) throw new SheetDocumentException("The Merged Cells are not an array.");
+        List<CellRange> ranges = [.. array.EnumerateArray().Select(element =>
+            element.ValueKind == JsonValueKind.String && CellRange.TryParse(element.GetString(), out var range) && range.CellCount > 1
+                ? range
+                : throw new SheetDocumentException($"'{element}' is not a Merged Cell: a range of two cells or more."))];
+        if (MergedCells.Sharing(ranges) is var (a, b)) throw new SheetDocumentException($"The Merged Cells {a} and {b} share a cell.");
+        return MergedCells.Of(ranges);
     }
 
     /// <summary>How a Sheet Document writes a width's kind.</summary>

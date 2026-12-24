@@ -344,7 +344,7 @@
       "steps": [
         {"do": {"enter": {"A1": "Item", "B1": "Cost", "A2": "1", "B2": "2", "D1": "=SUM(T_1[Cost])"}}},
         {"do": {"defineTable": {"name": "T_1", "range": "A1:B2"}}},
-        {"read": true, "expect": {"documentJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tables\":[{\"name\":\"T_1\",\"range\":\"A1:B2\",\"columns\":[\"Item\",\"Cost\"]}],\"cells\":[{\"at\":\"A1\",\"text\":\"Item\"},{\"at\":\"B1\",\"text\":\"Cost\"},{\"at\":\"D1\",\"formula\":\"=SUM(T_1[Cost])\"},{\"at\":\"A2\",\"number\":1},{\"at\":\"B2\",\"number\":2}]}"}},
+        {"read": true, "expect": {"documentJson": "{\"version\":22,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tables\":[{\"name\":\"T_1\",\"range\":\"A1:B2\",\"columns\":[\"Item\",\"Cost\"]}],\"cells\":[{\"at\":\"A1\",\"text\":\"Item\"},{\"at\":\"B1\",\"text\":\"Cost\"},{\"at\":\"D1\",\"formula\":\"=SUM(T_1[Cost])\"},{\"at\":\"A2\",\"number\":1},{\"at\":\"B2\",\"number\":2}]}"}},
         {"reopen": "json", "expect": {"values": {"D1": 2}, "tables": [{"sheet": "Sheet1", "name": "T_1", "range": "A1:B2", "columns": ["Item", "Cost"]}]}}
       ]
     },
@@ -363,7 +363,7 @@
     {
       "name": "ADR-0833 §6 (SH-148): a table's look is carried as the file named it",
       "steps": [
-        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tables\":[{\"name\":\"T_1\",\"range\":\"A1:A3\",\"columns\":[\"Item\"],\"totals\":true,\"style\":{\"name\":\"TableStyleMedium2\",\"rowStripes\":true}}],\"cells\":[{\"at\":\"A1\",\"text\":\"Item\"}]}"}, "expect": {"tables": [{"sheet": "Sheet1", "name": "T_1", "range": "A1:A3", "columns": ["Item"], "totals": true, "style": "TableStyleMedium2"}], "documentJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tables\":[{\"name\":\"T_1\",\"range\":\"A1:A3\",\"columns\":[\"Item\"],\"totals\":true,\"style\":{\"name\":\"TableStyleMedium2\",\"rowStripes\":true}}],\"cells\":[{\"at\":\"A1\",\"text\":\"Item\"}]}"}}
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tables\":[{\"name\":\"T_1\",\"range\":\"A1:A3\",\"columns\":[\"Item\"],\"totals\":true,\"style\":{\"name\":\"TableStyleMedium2\",\"rowStripes\":true}}],\"cells\":[{\"at\":\"A1\",\"text\":\"Item\"}]}"}, "expect": {"tables": [{"sheet": "Sheet1", "name": "T_1", "range": "A1:A3", "columns": ["Item"], "totals": true, "style": "TableStyleMedium2"}], "documentJson": "{\"version\":22,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tables\":[{\"name\":\"T_1\",\"range\":\"A1:A3\",\"columns\":[\"Item\"],\"totals\":true,\"style\":{\"name\":\"TableStyleMedium2\",\"rowStripes\":true}}],\"cells\":[{\"at\":\"A1\",\"text\":\"Item\"}]}"}}
       ]
     },
     {

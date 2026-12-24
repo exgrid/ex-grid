@@ -319,3 +319,8 @@ Now `rowHeights` says only a height no row can have; `verticalAlignment` only te
 wraps whatever the file says of wrapping, opens wrapped.
 
 *(The same day, [ADR-0874](./0874-text-runs-over-the-empty-cells-beside-it-in-a-sheet-and-is-centred-across-a-selection.md) section 5:)* `horizontal="centerContinuous"` is carried both ways as Center Across Selection. `horizontalAlignment` in the Open Report now says only fill, justify and distributed.
+
+## Merged cells are carried *(2026-12-24)*
+
+[ADR-0877](./0877-a-sheets-merged-cells-are-one-cell-to-select-edit-and-paint-and-hold-one-entry.md) section 7: a worksheet's `mergeCells` opens as the Sheet's Merged Cells and is written where it has any. **One whose covered cells hold values is not carried**: Excel
+hides such values and still counts them in every `SUM`, and a Merged Cell here holds one Entry. Its cells open as cells, each value in view, and `mergedCells` in the Open Report, which said every merge before, now says only those. The borders and the fill a file gives the covered cells are read as any cell's, so unmerging shows them.

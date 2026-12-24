@@ -87,4 +87,7 @@ public enum ToolbarIcon
 
     /// <summary>Decrease Font Size.</summary>
     DecreaseFontSize,
+
+    /// <summary>Merge &amp; Centre (ADR-0877).</summary>
+    MergeCells,
 }

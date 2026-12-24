@@ -163,6 +163,18 @@ function editOf(element: JsonElement): SheetEdit {
             const height = member(args, 'height');
             return SheetEdit.setRowHeights(items(member(args, 'rows'), 'rows').map(rangeOf), height.kind === 'null' ? undefined : number(height, 'height'));
         }
+        case 'mergeCells': {
+            // {"mergeCells": {"ranges": ["A1:C1"], "across": false, "center": true, "discardOthers": false}} (ADR-0877)
+            const args = object(argument, name);
+            const chosen = (key: string): boolean => {
+                const given = optional(args, key);
+                return given !== undefined && flag(given, key);
+            };
+            return SheetEdit.mergeCells(items(member(args, 'ranges'), 'ranges').map(rangeOf),
+                { across: chosen('across'), center: chosen('center'), discardOthers: chosen('discardOthers') });
+        }
+        case 'unmergeCells':
+            return SheetEdit.unmergeCells(items(argument, 'unmergeCells').map(rangeOf));
         case 'fill':
         case 'fillCopy': {
             const args = object(argument, name);
@@ -357,11 +369,12 @@ function blockOf(element: JsonElement): SheetBlock {
     const formats = optional(block, 'conditionalFormats');
     const validations = optional(block, 'dataValidations');
     const annotations = optional(block, 'annotations');
+    const merged = optional(block, 'mergedCells');
     return new SheetBlock(source, cells, {
         formats: formats === undefined ? [] : rulesOf(formats),
         validations: validations === undefined ? [] : asRules(() => readDataValidations(validations)),
         annotations: annotations === undefined ? Annotations.none : Annotations.of(asRules(() => readAnnotations(annotations))),
-    });
+    }, merged === undefined ? [] : items(merged, 'mergedCells').map(rangeOf));
 }
 
 function rulesOf(element: JsonElement): ConditionalFormat[] {
@@ -555,6 +568,7 @@ function changeJson(change: SheetChange): unknown {
         columns: change.columns,
         reformatsUnnamedRows: change.reformatsUnnamedRows,
         resizesRows: change.resizesRows,
+        mergesCells: change.mergesCells,
     };
 }
 

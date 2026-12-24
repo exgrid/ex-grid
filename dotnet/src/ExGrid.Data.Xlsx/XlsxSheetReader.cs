@@ -67,7 +67,7 @@ public sealed class XlsxSheetReader : IDisposable
     /// <summary>
     /// Every element of the worksheet the reader does not read, beside its cells and columns, in the file's order, complete
     /// once <see cref="ReadAsync"/> has returned false: <c>dimension</c>, <c>sheetViews</c> (of which only
-    /// <see cref="FrozenPanes"/> is read), <c>sheetFormatPr</c>, <c>mergeCells</c>, <c>hyperlinks</c>,
+    /// <see cref="FrozenPanes"/> is read), <c>sheetFormatPr</c>, <c>hyperlinks</c>,
     /// <c>drawing</c>, <c>legacyDrawing</c> (notes), <c>tableParts</c>, <c>sheetProtection</c>, <c>pageMargins</c>,
     /// <c>pageSetup</c>, <c>extLst</c> (of which only <see cref="ConditionalFormats"/> and <see cref="DataValidations"/> are read) and the rest, each with its
     /// attributes, its text and its children as far as <see cref="XlsxElement"/> keeps them. None of it is judged here: whether an
@@ -112,6 +112,22 @@ public sealed class XlsxSheetReader : IDisposable
     /// false. Its <c>&lt;autoFilter&gt;</c> is not among <see cref="OtherElements"/>.
     /// </summary>
     public XlsxAutoFilterRead? AutoFilter { get; private set; }
+
+    /// <summary>The worksheet's <c>&lt;mergeCells&gt;</c> as read, or null where none is read yet.</summary>
+    private (IReadOnlyList<XlsxMergedCell> Cells, IReadOnlyList<string> NotRead)? merged;
+
+    /// <summary>
+    /// The worksheet's Merged Cells, every one, in the file's order, each of two cells or more; complete once
+    /// <see cref="ReadAsync"/> has returned false. Two may share a cell: that is for the reader of the file to judge.
+    /// <c>&lt;mergeCells&gt;</c> is not among <see cref="OtherElements"/>.
+    /// </summary>
+    public IReadOnlyList<XlsxMergedCell> MergedCells => merged?.Cells ?? [];
+
+    /// <summary>
+    /// The references of <c>&lt;mergeCells&gt;</c> that name no range of the sheet's cells, as the file writes them (empty for one it
+    /// leaves out); complete once <see cref="ReadAsync"/> has returned false.
+    /// </summary>
+    public IReadOnlyList<string> MergedCellsNotRead => merged?.NotRead ?? [];
 
     /// <summary>
     /// The worksheet's conditional formats, its own and its extension list's, complete once <see cref="ReadAsync"/> has returned
@@ -660,7 +676,7 @@ public sealed class XlsxSheetReader : IDisposable
         {
             if (xml.NodeType == XmlNodeType.Element)
             {
-                // The AutoFilter is read whole: a value list may list more values than an XlsxElement keeps.
+                // The AutoFilter and the Merged Cells are read whole: each may list more than an XlsxElement keeps.
                 if (xml.LocalName == "autoFilter" && AutoFilter is null)
                 {
                     AutoFilter = AutoFilterRead.Of(WholeElement.Read(xml));
@@ -679,6 +695,10 @@ public sealed class XlsxSheetReader : IDisposable
                     conditional.Extensions(extensions);
                     validations.Extensions(extensions);
                     other.Add(extensions.Kept(0));
+                }
+                else if (xml.LocalName == "mergeCells" && merged is null)
+                {
+                    merged = MergedCellsPart.Read(WholeElement.Read(xml));
                 }
                 else
                 {

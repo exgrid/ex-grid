@@ -80,6 +80,11 @@ function itemNamed(element: HTMLElement, name: string): HTMLElement {
     return found;
 }
 
+/** Format Cells' checkbox for a Merged Cell. */
+function mergeBoxIn(frame: HTMLElement): HTMLInputElement {
+    return within(frame).getByRole<HTMLInputElement>('checkbox', { name: 'Merge cells' });
+}
+
 /** The list a Toolbar Item drew under its name. */
 function listNamed(element: HTMLElement, name: string): HTMLElement | null {
     return element.querySelector<HTMLElement>(`[role=menu][aria-label="${name}"]`);
@@ -241,6 +246,35 @@ export function formatCellsSlotContract(name: string, chrome: ExSheetChrome, hos
             expect([alignment, placement.verticalAlignment, placement.indent, placement.wrap]).toEqual(['left', 'top', 2, true]);
             sheet.undo();
             expect(sheet.cellFormatAt(a1).placement.wrap).toBe(false);
+        });
+
+        it('ADR-0877: the Alignment tab\'s Merge cells merges the Selection, reads checked over the Merged Cell and mixed over more', async () => {
+            const { element, sheet } = await mounted(chrome, host);
+            const open = async (): Promise<HTMLElement> => {
+                key('1', { ctrlKey: true });
+                await settled();
+                const found = element.querySelector<HTMLElement>('.ex-popover-consumer');
+                if (found === null) throw new Error('Format Cells is not open.');
+                fireEvent.click(within(found).getByRole('tab', { name: 'Alignment' }));
+                await settled();
+                return found;
+            };
+            await pressA1(element);
+            key('ArrowRight', { shiftKey: true });
+            await settled();
+            let frame = await open();
+            expect(mergeBoxIn(frame).checked).toBe(false);
+            fireEvent.click(mergeBoxIn(frame));
+            await settled();
+            fireEvent.click(within(frame).getByRole('button', { name: 'OK' }));
+            await settled();
+            expect(sheet.workbook.shown.mergedCells.ranges.map(String)).toEqual(['A1:B1']);
+            frame = await open();
+            expect(mergeBoxIn(frame).checked).toBe(true);
+            fireEvent.click(within(frame).getByRole('button', { name: 'Cancel' }));
+            await settled();
+            sheet.undo();
+            expect(sheet.workbook.shown.mergedCells.isEmpty).toBe(true);
         });
 
         it('ADR-0875: the Font tab sets a typeface and a size, typed or from the list under the box, as one step, and says why a size is none', async () => {

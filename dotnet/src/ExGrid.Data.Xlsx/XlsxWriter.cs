@@ -987,6 +987,7 @@ public sealed class XlsxSheetWriter
     private readonly IReadOnlyList<XlsxColumn> columns;
     private readonly List<object> comments = [];
     private readonly HashSet<(int Row, int Column)> commented = [];
+    private XlsxMergedCell[]? merged;
     private bool rowOpen;
     private bool ended;
     private int row = -1;
@@ -1291,6 +1292,26 @@ public sealed class XlsxSheetWriter
         owner.TakeCommentIds(ids, $"{at} of the sheet '{Name}'");
         commented.Add(place);
         comments.Add(placed);
+    }
+
+    /// <summary>
+    /// Gives the sheet its Merged Cells, all of them, at any time before it ends (ECMA-376 Part 1, §18.3.1.55): a
+    /// <c>mergeCells</c> element after the cells. What the cells beneath one hold is written as any cell's, and Excel hides it.
+    /// </summary>
+    /// <param name="cells">The Merged Cells.</param>
+    /// <exception cref="InvalidOperationException">The sheet is ended, or already has its Merged Cells.</exception>
+    /// <exception cref="ArgumentException">A Merged Cell of one cell or outside the sheet, or two that share a cell: Excel repairs such
+    /// a file by dropping them. One over an Excel Table of the sheet is refused as the sheet ends.</exception>
+    public void MergeCells(IReadOnlyList<XlsxMergedCell> cells)
+    {
+        if (ended)
+            throw new InvalidOperationException($"The sheet '{Name}' is ended: another sheet was begun, or the workbook completed.");
+        ArgumentNullException.ThrowIfNull(cells);
+        if (merged is not null)
+            throw new InvalidOperationException($"The sheet '{Name}' already has its Merged Cells; they are given at once.");
+        XlsxMergedCell[] copy = [.. cells.Select(cell => cell ?? throw new ArgumentNullException(nameof(cells)))];
+        MergedCellsPart.Check(copy, nameof(cells));
+        merged = copy;
     }
 
     internal static void CheckAutoFilter(XlsxAutoFilter filter)
@@ -1688,6 +1709,14 @@ public sealed class XlsxSheetWriter
         {
             throw new InvalidOperationException($"The AutoFilter of the sheet '{Name}' ({filter.Reference}) covers the table '{covered.Name}' ({covered.Reference}), which has its own.");
         }
+        foreach (var (table, _, _) in tables)
+        {
+            if (merged?.FirstOrDefault(cell => cell.FirstRow <= table.HeaderRow + table.DataRows && table.HeaderRow <= cell.LastRow
+                && cell.FirstColumn < table.FirstColumn + table.Columns.Count && table.FirstColumn <= cell.LastColumn) is { } over)
+            {
+                throw new InvalidOperationException($"The Merged Cell {over.Reference} of the sheet '{Name}' covers cells of the table '{table.Name}' ({table.Reference}), which holds none.");
+            }
+        }
         ended = true;
         FillTo(XlsxCellReference.MaxRows);
         xml.WriteEndElement();
@@ -1710,6 +1739,8 @@ public sealed class XlsxSheetWriter
             xml.WriteAttributeString("id", Names.Relationships, owner.AddComments(new SheetComments(index, comments, columns, hidden)));
             xml.WriteEndElement();
         }
+        if (merged is { Length: > 0 })
+            MergedCellsPart.Write(xml, merged);
         if (tables.Count > 0)
         {
             xml.WriteStartElement("tableParts");

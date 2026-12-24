@@ -106,7 +106,8 @@
             cell whose row answers no is refused once the shape rules have passed, as
             <code>TargetCellNotEditable</code>. A single value pasted
             as plain text — not as a table — over a range lands in its top-left cell only. A table copied from a web
-            page is read cell by cell in the order its cells stand, row headings included. Numbers copied from Excel
+            page is read cell by cell in the order its cells stand, row headings included. One that holds merged cells keeps its
+            columns: each value goes where it stood, and the cells its merge covered are pasted blank. Numbers copied from Excel
             arrive at full precision, and <code>Origins</code> tells you whether a field is invariant-culture text
             from Excel's own data or the grid's, or text as it was shown. Ctrl+D and Ctrl+R hand you the raw values
             of the range they read, so their fields are invariant throughout; Ctrl+Enter's are text as typed. In the family's own HTML a cell may carry

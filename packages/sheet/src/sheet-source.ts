@@ -7,7 +7,7 @@ import {
     GridSummaryCells, RowHeights, type BeyondRow, type DistinctValues, type GridFilter, type GridFindAllPage, type GridFindAllRequest, type GridFindRequest, type GridFindResult, type GridRowFit, type GridSource, type GridSourceState,
     type GridSummaryRequest, type GridSummaryResult, type QueryColumn, type RowRange, type SortSpec,
 } from '@ex-grid/core';
-import { Sheet, type SheetChange } from '@ex-grid/sheet-engine';
+import { Sheet, type CellRange, type MergedCells, type SheetChange } from '@ex-grid/sheet-engine';
 import { sheetFindAll, sheetFindStep } from './sheet-find';
 import type { SheetFonts } from './sheet-fonts';
 import { pastWhatScrolls, SheetHeights } from './sheet-heights';
@@ -33,7 +33,7 @@ export class SheetSource implements GridSource<SheetRow> {
     #leading = 0;
     // The places of the Sheet the Pinned Rows handed last are of: renewed whenever another Sheet is shown or rows are
     // hidden or shown, since a position then names another row.
-    #pinnedOf: SheetPlaces | undefined;
+    #besideOf: SheetPlaces | undefined;
     // Whether a Conditional Format of the Sheet shown sets a Number Format, as the rows handed last were read: a row a
     // change does not name may then show another text (ADR-0770).
     #rulesWriteTexts: boolean;
@@ -213,24 +213,42 @@ export class SheetSource implements GridSource<SheetRow> {
     /** Takes what the Sheet shown changed: a new instance for every row the changes name, the same instance for
      * every other row, so only the changed rows are painted again (ADR-0003, SH-4). Answers whether any row in
      * the Window was renewed, or stands at another height: the rows named are fitted to their text again (ADR-0873). A
-     * change that reaches rows it does not name comes with a new `cellAppearance`, for which the grid hands a new fit. */
+     * change that reaches rows it does not name comes with a new `cellAppearance`, for which the grid hands a new fit. Every
+     * row of a Merged Cell shows its first cell's, so all of them follow a change to that one, and to the merging itself (ADR-0877). */
     changed(changes: readonly SheetChange[]): boolean {
         const { window, windowStart } = this.#state;
-        const fitted = this.#heights.fitRows(this.#sheet, this.#fit, this.#fonts(), new Set(changes.flatMap(change => change.rows)));
+        const before = this.#places.mergedCells;
+        const merged = this.#sheet.mergedCells;
+        this.#places = this.#places.withMerged(merged);
+        const named = new Set(changes.flatMap(change => change.rows));
+        // A text merged is no longer one its row is fitted to, and one unmerged is again.
+        const refit = merged !== before;
+        if (refit) this.#heights.fitAll(this.#sheet, this.#fit, this.#fonts());
+        const fitted = refit || this.#heights.fitRows(this.#sheet, this.#fit, this.#fonts(), named);
         const moved = (fitted || changes.some(change => change.resizesRows)) && this.#readHeights();
-        let rows: SheetRow[] | undefined;
-        let pinned = false;
-        for (const change of changes) {
-            for (const sheetRow of change.rows) {
-                // A hidden row is in no row the grid shows.
-                const row = this.#places.gridRow(sheetRow);
-                if (row === undefined) continue;
-                if (row < this.#leading) pinned = true;
-                const at = row - windowStart;
-                if (at < 0 || at >= window.length) continue;
-                rows ??= [...window];
-                rows[at] = new SheetRow(this.#sheet, sheetRow);
+        const renewed: { readonly row: number; readonly sheetRow: number }[] = [];
+        for (const sheetRow of named) {
+            // A hidden row is in no row the grid shows.
+            const row = this.#places.gridRow(sheetRow);
+            if (row !== undefined) renewed.push({ row, sheetRow });
+        }
+        const following = mergesFollowing(before, merged, named);
+        if (following.length > 0) {
+            const shown = [...Array.from({ length: Math.min(this.#leading, this.#rowCount) }, (_, position) => position), ...window.map((_, at) => windowStart + at)];
+            for (const row of shown) {
+                const sheetRow = this.#places.sheetRow(row);
+                if (!named.has(sheetRow) && following.some(({ first, last }) => first.row <= sheetRow && sheetRow <= last.row)) renewed.push({ row, sheetRow });
             }
+        }
+        let rows: SheetRow[] | undefined;
+        let beside = false;
+        const { pinned, beyond } = this.#state;
+        for (const { row, sheetRow } of renewed) {
+            if (row < this.#leading || beyond?.some(({ position }) => position === row) === true) beside = true;
+            const at = row - windowStart;
+            if (at < 0 || at >= window.length) continue;
+            rows ??= [...window];
+            rows[at] = new SheetRow(this.#sheet, sheetRow);
         }
         // Rows no change names whose texts a Conditional Format's Number Format has moved, or a Data Bar or an Icon Set hidden
         // (ADR-0770 section 3, ADR-0772 section 4).
@@ -242,11 +260,11 @@ export class SheetSource implements GridSource<SheetRow> {
                 rows ??= [...window];
                 rows[at] = new SheetRow(this.#sheet, row.index);
             });
-            if (this.#state.pinned?.some(({ row }) => row.showsAnotherText) === true) pinned = true;
+            if ([pinned, beyond].some(handed => handed?.some(({ row }) => row.showsAnotherText) === true)) beside = true;
         }
-        if (rows === undefined && !pinned && !moved) return false;
-        // A Pinned Row the Window does not hold is made again with the state, so the one a change names is read anew.
-        this.#state = this.#stateOf(rows ?? window, windowStart, this.#version, pinned);
+        if (rows === undefined && !beside && !moved && merged === before) return false;
+        // A row handed beside the Window is made again with the state, so the one a change names is read anew.
+        this.#state = this.#stateOf(rows ?? window, windowStart, this.#version, beside);
         this.#publish();
         return true;
     }
@@ -283,23 +301,32 @@ export class SheetSource implements GridSource<SheetRow> {
         return this.#rowHeights !== before;
     }
 
-    // The state over `window`. The Pinned Rows the Window does not hold are handed beside it, each the one handed before
-    // where it is still of the Sheet shown, unless `renewPinned`.
-    #stateOf(window: readonly SheetRow[], windowStart: number, version: number, renewPinned = false): GridSourceState<SheetRow> {
+    // The state over `window`. The rows handed beside it, Pinned Rows the Window does not hold and the first rows of Merged Cells
+    // begun above it, are each the one handed before where it is still of the Sheet shown, unless `renewBeside`.
+    #stateOf(window: readonly SheetRow[], windowStart: number, version: number, renewBeside = false): GridSourceState<SheetRow> {
         const before = this.#state as GridSourceState<SheetRow> | undefined;
-        const keep = !renewPinned && this.#pinnedOf === this.#places && before?.pinned !== undefined;
-        const kept = new Map(keep ? before.pinned.map(p => [p.position, p.row] as const) : []);
-        this.#pinnedOf = this.#places;
+        const kept = renewBeside || this.#besideOf !== this.#places || before === undefined ? undefined : before;
+        this.#besideOf = this.#places;
+        const handed = (rows: readonly BeyondRow<SheetRow>[] | undefined, position: number): BeyondRow<SheetRow> =>
+            rows?.find(row => row.position === position) ?? Object.freeze({ position, row: new SheetRow(this.#sheet, this.#places.sheetRow(position)) });
         const pinned: BeyondRow<SheetRow>[] = [];
         for (let position = 0; position < Math.min(this.#leading, this.#rowCount); position++) {
             const at = position - windowStart;
             if (at >= 0 && at < window.length) continue;
-            pinned.push(Object.freeze({ position, row: kept.get(position) ?? new SheetRow(this.#sheet, this.#places.sheetRow(position)) }));
+            pinned.push(handed(kept?.pinned, position));
         }
+        // The first row of a Merged Cell that runs on into the Window from above is handed too: the Formula Bar and an edit read
+        // the cell there while its lower rows are in sight (ADR-0877 section 4).
+        const { mergedRanges } = this.#places;
+        const above = window.length === 0 || mergedRanges.isEmpty ? [] : mergedRanges.touching({ topRow: windowStart, leftColumn: 0, rowCount: window.length, columnCount: this.#places.columnCount });
+        const first = new Set(above.map(({ topRow }) => topRow).filter(position => position < windowStart && position >= this.#leading));
+        const beyond = Array.from(first, position => handed(kept?.beyond, position));
         const rowHeights = this.#rowHeights;
         return Object.freeze({
             ...(pinned.length === 0 ? {} : { pinned: Object.freeze(pinned) }),
+            ...(beyond.length === 0 ? {} : { beyond: Object.freeze(beyond) }),
             ...(rowHeights === RowHeights.none ? {} : { rowHeights }),
+            ...(mergedRanges.isEmpty ? {} : { mergedCells: mergedRanges }),
             window: Object.freeze(window),
             windowStart,
             totalCount: this.#rowCount,
@@ -315,4 +342,13 @@ export class SheetSource implements GridSource<SheetRow> {
 function rulesWriteTexts(sheet: Sheet): boolean {
     return sheet.conditionalFormats.some(({ condition, look }) => look.numberFormat !== undefined
         || (condition.kind === 'dataBar' && !condition.bar.showsValue) || (condition.kind === 'iconSet' && !condition.icons.showsValue));
+}
+// The Merged Cells whose rows paint again beside the rows a change names (ADR-0877): those whose first row is among them, and
+// every one merged, unmerged, moved, grown or shrunk.
+function mergesFollowing(before: MergedCells, after: MergedCells, named: ReadonlySet<number>): readonly CellRange[] {
+    const held = after.ranges.filter(({ first, last }) => first.row !== last.row && named.has(first.row));
+    if (before === after) return held;
+    const was = new Set(before.ranges.map(range => range.toString()));
+    const is = new Set(after.ranges.map(range => range.toString()));
+    return [...held, ...before.ranges.filter(range => !is.has(range.toString())), ...after.ranges.filter(range => !was.has(range.toString()))];
 }

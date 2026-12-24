@@ -141,7 +141,6 @@ internal static class SheetElements
                     foreach (var kind in NotCarried(held)) yield return kind;
                 }
                 break;
-            case "mergeCells": yield return (NotCarriedKind.MergedCells, null); break;
             case "hyperlinks": yield return (NotCarriedKind.Hyperlinks, null); break;
             case "drawing" or "picture" or "oleObjects" or "controls" or "legacyDrawingHF" or "sparklineGroups": yield return (NotCarriedKind.PicturesAndCharts, null); break;
             case "sheetProtection":

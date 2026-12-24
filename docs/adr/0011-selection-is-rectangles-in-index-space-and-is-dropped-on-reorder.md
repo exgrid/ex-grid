@@ -346,3 +346,6 @@ their place again.)*
   the Selection only where a move of the order meets it was considered and rejected by the user.
   ag-grid keeps a cell range at its positions through a sort or new data, which is the "keep
   positions" option rejected above.
+
+*(2026-12-24, [ADR-0877](./0877-a-sheets-merged-cells-are-one-cell-to-select-edit-and-paint-and-hold-one-entry.md) sections 1 and 3.)* **In a grid whose source names Merged Cells, a range holds each of them whole or
+not at all**: a gesture's range grows until it cuts none, a Heading's column or row apart. It is still a rectangle in position space, and nothing else of this ADR changes. In a grid whose source names none, which is every grid but a Sheet's, a range is what it was.

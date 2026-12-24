@@ -12,6 +12,7 @@ import { conditionalFormatsToFile } from './conditional-format-file';
 import { annotationsToFile, CommentIdsGiven } from './annotation-file';
 import { dataValidationsToFile } from './data-validation-file';
 import { isFilterOf } from './excel-tables';
+import { mergedCellsToFile } from './merged-cells-file';
 import { marksInFile } from './outline-file';
 import { FormatParts } from './format-parts';
 import { grouped, roundTrip } from './invariant';
@@ -275,6 +276,7 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, for
             const excelTables = sheetTablesOf(sheet, snapshot.culture, spills, hasSheet, written);
             for (const table of excelTables) added.addTable(table);
             if (filter !== undefined && !sheet.document.tables.some(t => isFilterOf(filter, t))) added.autoFilter(autoFilterToFile(filter, snapshot.culture));
+            if (!sheet.document.mergedCells.isEmpty) added.mergeCells(mergedCellsToFile(sheet.document.mergedCells));
             const out = new Paced(added, pacer);
             await writeSheet(out, sheet, plan, recorded, spills, hasSheet, written);
             const stored = (formula: string, corner: CellAddress): WrittenFormula => (

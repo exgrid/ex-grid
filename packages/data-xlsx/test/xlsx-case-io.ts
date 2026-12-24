@@ -2,10 +2,10 @@
 // whose cases write their files and read them back as these do (tests/cases/README.md).
 import { expect } from 'vitest';
 import {
-    XlsxError, automaticColor, defaultStyles, formatCell, indexedColor, openXlsx, parseCell, rgbColor, themeColor,
+    XlsxError, automaticColor, defaultStyles, formatCell, indexedColor, mergedCellReference, openXlsx, parseCell, rgbColor, themeColor,
     type XlsxAlignment, type XlsxProtection, type XlsxBorderEdge, type XlsxBorderStyle, type XlsxCell, type XlsxCellInput, type XlsxCellType, type XlsxColor,
     type XlsxColumn, type XlsxColumnInput, type XlsxElement, type XlsxFormulaInput, type XlsxFormulaKind, type XlsxHorizontalAlignment,
-    type XlsxAutoFilter, type XlsxAutoFilterRead, type XlsxFilterColumn, type XlsxFilterOperator, type XlsxReadOptions, type XlsxStyles, type XlsxTable, type XlsxTheme, type XlsxUnderline, type XlsxVerticalAlignment,
+    type XlsxAutoFilter, type XlsxAutoFilterRead, type XlsxFilterColumn, type XlsxFilterOperator, type XlsxMergedCell, type XlsxReadOptions, type XlsxStyles, type XlsxTable, type XlsxTheme, type XlsxUnderline, type XlsxVerticalAlignment,
     type XlsxBorder, type XlsxColorScalePoint, type XlsxColorScalePointType, type XlsxConditionalFormat, type XlsxConditionalFormatsRead, type XlsxConditionalFormatType,
     type XlsxComment, type XlsxCommentsRead, type XlsxCommentThread, type XlsxDataBar, type XlsxDataValidation, type XlsxDataValidationsRead, type XlsxDataValidationType, type XlsxDifferentialFont, type XlsxDifferentialFormat, type XlsxFill, type XlsxIconSet,
     type XlsxNote, type XlsxOutline, type XlsxOutlineRun, type XlsxPerson, type XlsxWriteOptions,
@@ -88,6 +88,9 @@ export async function read(file: Uint8Array | Blob, holds: readonly string[], op
                     // The data validations, only where the sheet has some.
                     ...(sheet.dataValidations.validations.length === 0 && sheet.dataValidations.notRead.length === 0 ? {}
                         : { dataValidations: dataValidationsAnswer(sheet.dataValidations) }),
+                    // The Merged Cells, and the references of one that name no range, only where the sheet has one, for the same reason.
+                    ...(sheet.mergedCells.length > 0 ? { mergedCells: sheet.mergedCells.map(mergedCellReference) } : {}),
+                    ...(sheet.mergedCellsNotRead.length > 0 ? { mergedCellsNotRead: [...sheet.mergedCellsNotRead] } : {}),
                 });
                 everyBatch.push(batches);
                 await sheet.close();
@@ -525,6 +528,14 @@ function differentialInput(format: JsonObject): XlsxDifferentialFormat {
         ...(fill === undefined ? {} : { fill: fillInput(object(fill)) }),
         ...(border === undefined ? {} : { border: borderInput(object(border)) }),
     };
+}
+/** A Merged Cell as a case writes it: `[first row, first column, last row, last column]`, from zero. */
+export function mergedCellInput(value: Json): XlsxMergedCell {
+    const [firstRow, firstColumn, lastRow, lastColumn] = list(value).map(number);
+    if (firstRow === undefined || firstColumn === undefined || lastRow === undefined || lastColumn === undefined) {
+        throw new Error(`${JSON.stringify(value)} is not a Merged Cell's four corners.`);
+    }
+    return { firstRow, firstColumn, lastRow, lastColumn };
 }
 
 /** An AutoFilter as a case writes it, the model's shape: each column's filter with its `kind`. */

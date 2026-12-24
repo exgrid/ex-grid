@@ -68,6 +68,9 @@ export const maxColumns = 16384;
 export const maxRows = 1048576;
 
 // @public
+export function mergedCellReference(cell: XlsxMergedCell): string;
+
+// @public
 export const noBorder: XlsxBorder;
 
 // @public
@@ -576,6 +579,14 @@ export interface XlsxIconSet {
 export type XlsxIconSetType = '3Arrows' | '3ArrowsGray' | '3Flags' | '3TrafficLights1' | '3TrafficLights2' | '3Signs' | '3Symbols' | '3Symbols2' | '4Arrows' | '4ArrowsGray' | '4RedToBlack' | '4Rating' | '4TrafficLights' | '5Arrows' | '5ArrowsGray' | '5Rating' | '5Quarters' | '3Stars' | '3Triangles' | '5Boxes';
 
 // @public
+export interface XlsxMergedCell {
+    readonly firstColumn: number;
+    readonly firstRow: number;
+    readonly lastColumn: number;
+    readonly lastRow: number;
+}
+
+// @public
 export interface XlsxNote {
     readonly author: string;
     readonly column: number;
@@ -750,6 +761,8 @@ export interface XlsxSheetReader {
     readonly frozenPanes: boolean;
     readonly hiddenRowRuns: readonly XlsxRowRun[];
     readonly hiddenRows: boolean;
+    readonly mergedCells: readonly XlsxMergedCell[];
+    readonly mergedCellsNotRead: readonly string[];
     readonly otherElements: readonly XlsxElement[];
     read(): Promise<boolean>;
     readonly rowHeights: readonly XlsxRowHeightRun[];
@@ -777,6 +790,7 @@ export interface XlsxSheetWriter {
     addTable(table: XlsxTable): void;
     autoFilter(filter: XlsxAutoFilter): void;
     flush(): Promise<void>;
+    mergeCells(cells: readonly XlsxMergedCell[]): void;
     readonly name: string;
     protect(): void;
     write(cell: XlsxCellInput): void;

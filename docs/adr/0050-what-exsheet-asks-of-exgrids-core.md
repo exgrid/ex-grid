@@ -736,5 +736,8 @@ Consumer that does not listen sees no change.
 - **A cell's own font**, on the appearance of item 15 *([ADR-0875](./0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md), the same day)*: `CellAppearance.font`, a size, a family or both, by whose widths everything of the cell is judged. This one Blazor's ExGrid offers too.
 - **`nearestHeldCell(row, column, toward)`** *([ADR-0874](./0874-text-runs-over-the-empty-cells-beside-it-in-a-sheet-and-is-centred-across-a-selection.md), the same day)*: the nearest cell of a row that holds something, which is what stops a text running over the cells beside it. Declaring it is what lets a text run on.
 
+- **`mergedCells`**, in the source's state *([ADR-0877](./0877-a-sheets-merged-cells-are-one-cell-to-select-edit-and-paint-and-hold-one-entry.md), the same day)*: the rectangles that are one cell to select, edit and paint. They come with the rows and the version they are positions of, and the source answers for each of their
+  cells with the whole's value, text, alignment and appearance.
+
 Each is a declaration a Consumer other than ExSheet may make, on `@ex-grid/core` and the React adapter. Blazor's ExGrid does not offer them yet: its cells' declarations are a column's (ADR-0350), and ExSheet's
 Blazor adapter draws through the Script Core's Sheet, which makes them there.

@@ -135,6 +135,10 @@ Excel preferring HTML.
 The shape rules for paste are in
 [ADR-0014](./0014-paste-shape-rules-and-selection-count.md).
 
+*(2026-12-24, found while building [ADR-0877](./0877-a-sheets-merged-cells-are-one-cell-to-select-edit-and-paint-and-hold-one-entry.md).)* **A table's `colspan` and `rowspan` are read as the cells they
+span**: the text is the first's, and every other is an empty field. They were passed over before, so in a table copied from a sheet with merged cells each value after a merge landed one or more columns
+to the left of its heading, with nothing to say so. A span is taken up to HTML's own limits, 1000 columns and 65,534 rows, and `rowspan` ends with its table.
+
 ## A cell boundary is a tab, and is never guessed *(added later)*
 
 The clipboard's tabular convention is **TSV**. Excel, Sheets and every spreadsheet put

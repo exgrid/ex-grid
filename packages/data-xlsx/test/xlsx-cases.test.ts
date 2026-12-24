@@ -12,7 +12,7 @@ import {
 import { decodeXString } from '../src/x-string';
 import { type Json, type JsonObject, flag, hex, isObject, key, known, list, number, object, optional, orNull, parseHex, string, text } from './case-json';
 import { fileOf } from './files';
-import { autoFilterInput, cellInput, colorInput, columnInput, conditionalFormatInput, dataValidationInput, holdsOf, noteInput, outlineInput, partsOf, read, tableInput, threadInput, writeOptions } from './xlsx-case-io';
+import { autoFilterInput, cellInput, colorInput, columnInput, conditionalFormatInput, dataValidationInput, holdsOf, mergedCellInput, noteInput, outlineInput, partsOf, read, tableInput, threadInput, writeOptions } from './xlsx-case-io';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../tests/cases/xlsx');
 
@@ -140,6 +140,9 @@ async function take(writer: XlsxWriter, sheets: XlsxSheetWriter[], step: JsonObj
             return undefined;
         case 'commentThread':
             last().addCommentThread(threadInput(argument));
+            return undefined;
+        case 'mergeCells':
+            last().mergeCells(list(argument).map(mergedCellInput));
             return undefined;
         case 'flush':
             await last().flush();

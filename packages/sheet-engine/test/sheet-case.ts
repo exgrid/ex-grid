@@ -446,6 +446,7 @@ function changeJson(change: SheetChange): JsonObject {
         columns: [...change.columns],
         reformatsUnnamedRows: change.reformatsUnnamedRows,
         resizesRows: change.resizesRows,
+        mergesCells: change.mergesCells,
     };
 }
 
@@ -1024,6 +1025,10 @@ export class Run {
             case 'rowHeights':
                 // The heights set by hand as runs (ADR-0873): {"5:6": 30}.
                 actual = Object.fromEntries(sheet.rowHeights.runs.map(run => [`${String(run.first + 1)}:${String(run.last + 1)}`, run.height]));
+                break;
+            case 'mergedCells':
+                // The Merged Cells in reading order (ADR-0877): ["A1:C1"].
+                actual = sheet.mergedCells.ranges.map(String);
                 break;
             case 'firstLocked':
                 actual = perRange(r => orNull(sheet.firstLockedIn(r)?.toString()));

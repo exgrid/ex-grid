@@ -9,7 +9,7 @@ public sealed class SheetChange
 {
     internal SheetChange(
         IReadOnlyList<CellAddress> valueChanges, IReadOnlyList<CellAddress> recalculated, IReadOnlyList<int> rows,
-        IReadOnlyList<int>? columns = null, bool reformatsUnnamedRows = false, bool resizesRows = false)
+        IReadOnlyList<int>? columns = null, bool reformatsUnnamedRows = false, bool resizesRows = false, bool mergesCells = false)
     {
         ValueChanges = valueChanges;
         Recalculated = recalculated;
@@ -17,6 +17,7 @@ public sealed class SheetChange
         Columns = columns ?? [];
         ReformatsUnnamedRows = reformatsUnnamedRows;
         ResizesRows = resizesRows;
+        MergesCells = mergesCells;
     }
 
     /// <summary>A change that changed nothing.</summary>
@@ -24,6 +25,9 @@ public sealed class SheetChange
 
     /// <summary>A change of nothing but heights set by hand (ADR-0873).</summary>
     internal static SheetChange RowsResized { get; } = new([], [], [], resizesRows: true);
+
+    /// <summary>A change of nothing but which cells are merged (ADR-0877).</summary>
+    internal static SheetChange CellsMerged { get; } = new([], [], [], mergesCells: true);
 
     /// <summary>The cells whose Value changed (a cell becoming blank included), in row-major order.</summary>
     public IReadOnlyList<CellAddress> ValueChanges { get; }
@@ -65,9 +69,12 @@ public sealed class SheetChange
     /// <summary>Whether a height set by hand changed on any row (ADR-0873): set, taken away, or moved by an insertion or deletion.</summary>
     public bool ResizesRows { get; }
 
+    /// <summary>Whether the Merged Cells changed (ADR-0877): one merged, unmerged, or moved, grown or shrunk by an insertion or deletion.</summary>
+    public bool MergesCells { get; }
+
     /// <summary>This change, also reporting that it may have reformatted rows it does not name.</summary>
     internal SheetChange ReformattingUnnamedRows() =>
-        ReformatsUnnamedRows ? this : new SheetChange(ValueChanges, Recalculated, Rows, Columns, reformatsUnnamedRows: true, ResizesRows);
+        ReformatsUnnamedRows ? this : new SheetChange(ValueChanges, Recalculated, Rows, Columns, reformatsUnnamedRows: true, ResizesRows, MergesCells);
 
     /// <summary>Several changes made as one, such as the parts of one step.</summary>
     internal static SheetChange Merge(IEnumerable<SheetChange> changes)
@@ -79,8 +86,9 @@ public sealed class SheetChange
         var columns = list.SelectMany(c => c.Columns).Distinct().Order().ToList();
         var reformats = list.Any(c => c.ReformatsUnnamedRows);
         var resizes = list.Any(c => c.ResizesRows);
-        return valueChanges.Count == 0 && recalculated.Count == 0 && rows.Count == 0 && columns.Count == 0 && !reformats && !resizes
+        var merges = list.Any(c => c.MergesCells);
+        return valueChanges.Count == 0 && recalculated.Count == 0 && rows.Count == 0 && columns.Count == 0 && !reformats && !resizes && !merges
             ? None
-            : new SheetChange(valueChanges, recalculated, rows, columns, reformats, resizes);
+            : new SheetChange(valueChanges, recalculated, rows, columns, reformats, resizes, merges);
     }
 }

@@ -198,6 +198,20 @@ public sealed record XlsxAutoFilter(int HeaderRow, int FirstColumn, int LastRow,
 }
 
 /// <summary>
+/// A Merged Cell of a worksheet (ECMA-376 Part 1, §18.3.1.54, CT_MergeCell): the range shown as one cell, its corners from zero
+/// and all inside it. The cell at its first row and column is the one Excel shows; what the others hold is hidden.
+/// </summary>
+/// <param name="FirstRow">The first row, from zero.</param>
+/// <param name="FirstColumn">The first column, from zero.</param>
+/// <param name="LastRow">The last row, from zero, not before the first.</param>
+/// <param name="LastColumn">The last column, from zero, not before the first.</param>
+public sealed record XlsxMergedCell(int FirstRow, int FirstColumn, int LastRow, int LastColumn)
+{
+    /// <summary>The cells the Merged Cell covers, its first included, as <c>A1:C1</c>.</summary>
+    public string Reference => XlsxCellReference.Format(FirstRow, FirstColumn) + ":" + XlsxCellReference.Format(LastRow, LastColumn);
+}
+
+/// <summary>
 /// A row that records a cell format of its own (<c>&lt;row s="…" customFormat="1"&gt;</c>): the format its cells take where the
 /// row holds no cell, in place of their columns'.
 /// </summary>

@@ -51,7 +51,9 @@ export type NotCarriedKind =
 /** Panes not carried as they were: split and not frozen (`split`), or frozen from below row 1 or right of column A
 * (`scrolled`). Frozen panes themselves are carried (ADR-0730). */
 | 'frozenPanes'
-/** Merged cells: each cell is carried on its own. */
+/** Merged cells ExSheet does not open merged; the rest are carried (ADR-0877). `detail` says why: the range of the first that holds
+* values under the one shown, as `A2:A4` (each opens in its own cell), `shared` (two share a cell: none opens merged) or
+* `unread` (one is named by no range of the Sheet's cells). */
 | 'mergedCells'
 /** What of the Sheet's conditional formatting is not carried; its rules themselves are (ADR-0770). `detail` says which:
 * `dataBar`, `iconSet`, `stdDev` (a rule about standard deviations from the average), `formula` (a rule whose Formula

@@ -422,7 +422,7 @@ export class Workbook {
 
     /**
      * Why no table can be named `name` over `range` of `sheet`, or `undefined` when one can: it is no name, another table,
-     * a Defined Name or a Linked Table has it, the range is no table's, or it shares cells with another table or an array's.
+     * a Defined Name or a Linked Table has it, the range is no table's, or it shares cells with another table, a Merged Cell or an array's.
      * `replacing` is the table whose place it takes. @internal
      */
     whyNotTable(table: Omit<HeldTable, 'id'>, replacing?: HeldTable): string | undefined {
@@ -437,6 +437,8 @@ export class Workbook {
         if (whyNot !== undefined) return whyNot;
         const other = others.find(t => t.sheet === sheet && overlaps(t.range, range));
         if (other !== undefined) return `${range.toString()} shares cells with the table '${other.name}'.`;
+        const [merged] = sheet.mergedCells.touching(range);
+        if (merged !== undefined) return `${range.toString()} holds a part of the Merged Cell ${merged.toString()}, which a table does not (ADR-0877).`;
         return sheet.holdsSpill(range) ? `${range.toString()} holds a Formula's array, which a table does not.` : undefined;
     }
 
@@ -523,7 +525,8 @@ export class Workbook {
     /** The table with the rows typed below it and the columns typed beside its header taken in, as Excel takes them (ADR-0833). */
     #grownInto(table: HeldTable, room: TableRoom): HeldTable {
         const { sheet } = table;
-        const free = (range: CellRange): boolean => !this.#held.tables.some(t => t !== table && t.sheet === sheet && overlaps(t.range, range)) && !sheet.holdsSpill(range);
+        const free = (range: CellRange): boolean => !this.#held.tables.some(t => t !== table && t.sheet === sheet && overlaps(t.range, range))
+            && sheet.mergedCells.touching(range).length === 0 && !sheet.holdsSpill(range);
         const { first, last } = table.range;
         let rows = 0;
         const row = (at: number): CellRange => new CellRange(new CellAddress(at, first.column), new CellAddress(at, last.column));

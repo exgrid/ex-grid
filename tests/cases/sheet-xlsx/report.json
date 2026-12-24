@@ -1376,6 +1376,10 @@
                       "raisesErrorAlert": false
                     }
                   ],
+                  "mergedCells": [
+                    "A1:B1",
+                    "A3:B3"
+                  ],
                   "cells": [
                     {
                       "at": "A1",
@@ -1396,12 +1400,6 @@
             "report": {
               "isEmpty": false,
               "notCarried": [
-                {
-                  "kind": "mergedCells",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "'Trades' has merged cells; each cell is carried on its own."
-                },
                 {
                   "kind": "other",
                   "sheet": "Trades",

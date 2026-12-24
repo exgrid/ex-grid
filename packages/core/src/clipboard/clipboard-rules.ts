@@ -252,7 +252,7 @@ export function planPaste(
     // One value fills every selected cell, the bulk-entry shape and the only paste a disjoint target takes
     // (ADR-0011, ADR-0014); one value of plain text goes into one cell, as in Excel.
     if (isSingleCell(source)) {
-        if (plainTextOnly && target.cellCount > 1) {
+        if (plainTextOnly && !target.isOneCell) {
             const corner = target.topLeftOfRangeMadeLast;
             if (corner === undefined) {
                 throw new Error('Internal: a selection of more than one cell has a range made last.');
@@ -266,7 +266,8 @@ export function planPaste(
         return refuse('disjointTarget');
     }
     const only = elementAt(target.ranges, 0);
-    if (rangeCellCount(only) === 1) {
+    // A Merged Cell alone is one cell, and a block is laid from its first (ADR-0877).
+    if (target.isOneCell) {
         return spillWithin === undefined
             ? refuse('singleCellTarget')
             : planSpill(only.topRow, only.leftColumn, source, columnIsEditable, spillWithin);

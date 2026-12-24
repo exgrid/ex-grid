@@ -106,6 +106,13 @@ public sealed class IncreaseIndentItem : ToolbarItemBase;
 public sealed class WrapTextItem : ToolbarItemBase;
 
 /// <summary>
+/// Merge &amp; Centre (ADR-0877), KeyTip M: its face merges the Selection and centres it, or unmerges it where the Focus is in
+/// a Merged Cell; its list holds Excel's four, Merge &amp; Centre, Merge Across, Merge Cells and Unmerge Cells. A merge that
+/// would discard values asks first, as Excel does. It is not in <see cref="DefaultToolbarRow"/>; a Consumer places it.
+/// </summary>
+public sealed class MergeCellsItem : ToolbarItemBase;
+
+/// <summary>
 /// The Number Format (ADR-0100): Excel's Number Format box, KeyTip N, showing the Focus cell's category and listing
 /// Excel's categories in Excel's order. Each sets what Format Cells' Number tab sets when the category is chosen;
 /// More Number Formats… opens Format Cells.

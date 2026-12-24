@@ -40,7 +40,7 @@ export type FormatCellsRefusal =
  */
 export type FormatCellsLabel =
     | 'tabs' | 'category' | 'generalHint' | 'textHint' | 'decimalPlaces' | 'thousandsSeparator' | 'negativeNumbers'
-    | 'type' | 'codes' | 'horizontal' | 'vertical' | 'indent' | 'wrap' | 'fontName' | 'fontNames' | 'fontSize' | 'fontSizes' | 'fontStyle' | 'underline' | 'underlineNone' | 'underlineSingle'
+    | 'type' | 'codes' | 'horizontal' | 'vertical' | 'indent' | 'wrap' | 'merge' | 'fontName' | 'fontNames' | 'fontSize' | 'fontSizes' | 'fontStyle' | 'underline' | 'underlineNone' | 'underlineSingle'
     | 'strikethrough' | 'normalFont' | 'colour' | 'lineStyle' | 'presets' | 'border' | 'preview' | 'backgroundColour'
     | 'automatic' | 'noColour' | 'moreColours' | 'locked' | 'lockedHint' | 'ok' | 'cancel';
 
@@ -52,17 +52,20 @@ export type SheetTabCommand = 'rename' | 'delete' | 'moveLeft' | 'moveRight' | '
 
 /** One of ExSheet's own Context Menu commands (ADR-0036). */
 export type SheetContextCommand = 'insertRows' | 'deleteRows' | 'insertColumns' | 'deleteColumns' | 'hideRows' | 'unhideRows' | 'hideColumns'
-    | 'unhideColumns' | 'sortAscending' | 'sortDescending' | 'customSort' | 'newComment' | 'newNote' | 'replyToComment' | 'deleteComment'
+    | 'unhideColumns' | 'mergeCells' | 'unmergeCells' | 'sortAscending' | 'sortDescending' | 'customSort' | 'newComment' | 'newNote' | 'replyToComment' | 'deleteComment'
     | 'editNote' | 'deleteNote' | 'formatCells';
 
 /** One of ExSheet's own Toolbar Items (ADR-0100), in Excel's Home tab order: the default row's, and those a row of the Consumer's may hold. */
 export type SheetToolbarCommand =
     | 'fontName' | 'fontSize' | 'increaseFontSize' | 'decreaseFontSize' | 'bold' | 'italic' | 'underline' | 'strikethrough' | 'fontColour' | 'fill' | 'borders' | 'alignTop' | 'alignMiddle' | 'alignBottom'
-    | 'alignLeft' | 'alignCenter' | 'alignRight' | 'decreaseIndent' | 'increaseIndent' | 'wrapText' | 'numberFormat' | 'percent' | 'comma' | 'formatCells' | 'freezePanes' | 'sort' | 'filter' | 'conditionalFormat'
+    | 'alignLeft' | 'alignCenter' | 'alignRight' | 'decreaseIndent' | 'increaseIndent' | 'wrapText' | 'mergeCells' | 'numberFormat' | 'percent' | 'comma' | 'formatCells' | 'freezePanes' | 'sort' | 'filter' | 'conditionalFormat'
     | 'dataValidation' | 'comments';
 
 /** A choice of the Freeze Panes menu (ADR-0730 section 4), Excel's: Freeze Panes stands as Unfreeze Panes where a pane is frozen. */
 export type SheetFreezeChoice = 'freezePanes' | 'unfreezePanes' | 'freezeTopRow' | 'freezeFirstColumn';
+
+/** A choice of the Merge & Center list (ADR-0877 section 2), Excel's four in its order. */
+export type SheetMergeChoice = 'mergeCenter' | 'mergeAcross' | 'mergeCells' | 'unmergeCells';
 
 /** A choice of the Sort menu (ADR-0732 section 5), Excel's Home tab's Sort & Filter less its filter. */
 export type SheetSortChoice = 'ascending' | 'descending' | 'custom';
@@ -177,6 +180,7 @@ export type SheetWordId =
     | 'openingNothingToCancel' | 'editDiscardedByOpening' | 'formatKeyWhileEditing'
     | 'structureKeyWhileEditing.insert' | 'structureKeyWhileEditing.delete' | 'hidingWhileEditing' | 'hideEveryRow' | 'hideEveryColumn' | 'rowsTooTall'
     | 'goToHiddenRow' | 'goToHiddenColumn' | 'goToHiddenSheet' | 'fillFromHidden'
+    | `merge.${SheetMergeChoice}` | 'mergeWarning.title' | 'mergeWarning.said' | 'mergeWarning.merge' | 'mergeWarning.cancel'
     | `sort.${SheetSortChoice}` | 'sortWhileEditing' | 'sortMultipleSelections' | 'sortNothing' | 'sortCutsArray' | 'tableKeepsRows' | 'sortMovesUnread' | 'sortProtected' | 'sortWarning.title'
     | 'sortWarning.said' | 'sortWarning.expand' | 'sortWarning.continue' | `sortDialog.${SheetSortDialogWord}` | 'sortDialog.columnName'
     | 'sortDialog.sameColumnTwice' | `filterPanel.${SheetFilterWord}` | 'filterPanel.clearFrom' | 'filterPanel.showRowsWhere'
@@ -490,6 +494,21 @@ export class SheetWords {
     /** The Number Format list's last choice, which opens Format Cells: Excel's More Number Formats…. */
     get toolbarMoreNumberFormats(): string {
         return this.word('toolbar.moreNumberFormats');
+    }
+
+    /** A choice of the Merge & Center list (ADR-0877): `Merge Across`. */
+    mergeChoice(choice: SheetMergeChoice): string {
+        return this.word(`merge.${choice}`);
+    }
+
+    /** What is asked before a merge that would discard values, and its two choices (ADR-0877 section 2). */
+    mergeWarning(part: 'title' | 'merge' | 'cancel'): string {
+        return this.word(`mergeWarning.${part}`);
+    }
+
+    /** Excel's words for it, with how many cells would lose what they hold. */
+    mergeWarningSaid(discarded: number): string {
+        return this.#say('mergeWarning.said', String(discarded));
     }
 
     /** A choice of the Sort menu and the Context Menu (ADR-0732 section 5): `Sort A to Z`. */

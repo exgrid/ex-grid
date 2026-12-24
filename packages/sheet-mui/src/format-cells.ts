@@ -171,7 +171,7 @@ function dropdown<T extends string>(label: string, size: Size, value: T, offered
     });
 }
 
-// The Alignment tab: the horizontal alignment, and the cell's Text Placement (ADR-0873).
+// The Alignment tab: the horizontal alignment, the cell's Text Placement (ADR-0873), and whether its cells are merged (ADR-0877).
 function AlignmentTab({ draft, words, size, set }: TabProps): ReactElement {
     return createElement('div', { className: 'mui-ex-sheet-format-cells-options mui-ex-sheet-format-cells-placement' },
         dropdown(words.formatCellsLabel('horizontal'), size, draft.alignment,
@@ -186,7 +186,8 @@ function AlignmentTab({ draft, words, size, set }: TabProps): ReactElement {
                 if (value !== undefined) set(each => { each.setIndent(value); });
             },
         }),
-        checkbox(words.formatCellsLabel('wrap'), size, draft.wrap, checked => { set(each => { each.setWrap(checked); }); }));
+        checkbox(words.formatCellsLabel('wrap'), size, draft.wrap, checked => { set(each => { each.setWrap(checked); }); }),
+        checkbox(words.formatCellsLabel('merge'), size, draft.merged, checked => { set(each => { each.setMerged(checked); }); }));
 }
 
 /** Case 23's palette as one group of radio buttons: Automatic or No Colour first, the theme's sixty and the ten

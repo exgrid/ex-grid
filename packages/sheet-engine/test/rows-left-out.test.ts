@@ -63,6 +63,35 @@ describe('a paste over the rows shown (ADR-0733 section 5)', () => {
         expect(noted()).toEqual([]);
     });
 
+    it('SH-253: makes the block\'s Merged Cells where their rows land together, and refuses one it would part (ADR-0877 section 6)', () => {
+        const workbook = workbookOf({ A1: 'one', A3: 'two' });
+        workbook.do('Sheet1', SheetEdit.mergeCells([range('A1:B2')]));
+        const block = blockOf(workbook, 'A1:B3');
+        const merged = (): string[] => workbook.shown.mergedCells.ranges.map(String);
+        const step = workbook.do('Sheet1', SheetEdit.pasteOverRuns(block, [[range('D1:E2'), range('D4:E4')]]));
+        expect(merged()).toEqual(['A1:B2', 'D1:E2']);
+        expect(held(workbook, 'D')).toEqual(['one', undefined, undefined, 'two', undefined, undefined]);
+        step.undo();
+        expect(merged()).toEqual(['A1:B2']);
+        expect(() => workbook.do('Sheet1', SheetEdit.pasteOverRuns(block, [[range('D1:E1'), range('D3:E4')]])))
+            .toThrow('Pasting it would cut the Merged Cell A1:B2, some of whose rows are left out.');
+        expect(merged()).toEqual(['A1:B2']);
+    });
+
+    it('SH-253: one value goes into a Merged Cell once where every row of it not written is left out, and a larger block over a part of one is refused (ADR-0877 section 6)', () => {
+        const workbook = workbookOf({ A1: '7', A2: '8', F1: 'Desk', F2: 'FX', F3: 'Rates', F4: 'FX' });
+        workbook.do('Sheet1', SheetEdit.mergeCells([range('D2:D4')]));
+        const one = blockOf(workbook, 'A1');
+        // Nothing is left out yet: a part of the Merged Cell is a part of it.
+        expect(() => workbook.do('Sheet1', SheetEdit.pasteOverRuns(one, [[range('D1:D2'), range('D4')]]))).toThrow('would cut the Merged Cell D2:D4');
+        workbook.setAutoFilter('Sheet1', range('F1:F4'));
+        workbook.filterColumn('Sheet1', 5, { kind: 'values', values: ['FX'], blanks: false });
+        workbook.do('Sheet1', SheetEdit.pasteOverRuns(one, [[range('D1:D2'), range('D4')]]));
+        expect(held(workbook, 'D')).toEqual(['7', '7', undefined, undefined, undefined, undefined]);
+        expect(workbook.shown.mergedCells.ranges.map(String)).toEqual(['D2:D4']);
+        expect(() => workbook.do('Sheet1', SheetEdit.pasteOverRuns(blockOf(workbook, 'A1:A2'), [[range('D2'), range('D4')]]))).toThrow('would cut the Merged Cell D2:D4');
+    });
+
     it('SH-104: throws for no run, and for rows shown the block does not repeat over whole', () => {
         const workbook = workbookOf({ A1: '1', A2: '2' });
         const block = blockOf(workbook, 'A1:A2');
@@ -94,6 +123,22 @@ describe('a fill key over rows left out (ADR-0733 section 5)', () => {
         workbook.do('Sheet1', SheetEdit.fillCopyOver(range('A1'), range('A2:A5'), 'down', leftOut));
         expect(covered(workbook.shown.conditionalFormats)).toEqual(['A1:A2,A4']);
         expect(covered(workbook.shown.dataValidations)).toEqual(['A3,A5']);
+    });
+
+    it('SH-253: repeats a Merged Cell in the rows shown alone, and refuses one it would part (ADR-0877 section 6)', () => {
+        const workbook = workbookOf({ A1: 'x' });
+        workbook.do('Sheet1', SheetEdit.mergeCells([range('A1:B1')]));
+        const merged = (): string[] => workbook.shown.mergedCells.ranges.map(String);
+        const step = workbook.do('Sheet1', SheetEdit.fillCopyOver(range('A1:B1'), range('A2:B5'), 'down', leftOut));
+        expect(merged()).toEqual(['A1:B1', 'A2:B2', 'A4:B4']);
+        expect(held(workbook, 'A')).toEqual(['x', 'x', undefined, 'x', undefined, undefined]);
+        step.undo();
+        expect(merged()).toEqual(['A1:B1']);
+        workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse('D2'), 'y'));
+        workbook.do('Sheet1', SheetEdit.mergeCells([range('D2:D3')]));
+        expect(() => workbook.do('Sheet1', SheetEdit.fillCopyOver(range('D1:D3'), range('E1:E3'), 'right', leftOut)))
+            .toThrow('Filling E1:E3 would cut the Merged Cell E2:E3, some of whose rows are left out.');
+        expect(merged()).toEqual(['A1:B1', 'D2:D3']);
     });
 
     it('SH-104: throws for a source of several rows filled down, and for whole columns filled right', () => {
