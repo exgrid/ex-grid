@@ -4,6 +4,7 @@
 // contents' own close, the keyboard back on the grid. ExSheet's Format Cells stands in it.
 import { describe, expect, it } from 'vitest';
 import type { GridPopoverContext } from '../src/dom/consumer-popover';
+import { besideCellStyle, type CellBoxPx } from '../src/dom/menu-popover';
 import { selectionRange } from '../src/selection/range';
 import { columns, mount, painted, q, trades, type Trade } from './grid-harness';
 
@@ -37,6 +38,10 @@ async function grid(): Promise<{ readonly root: HTMLElement; readonly view: Retu
     return { root, view };
 }
 
+// A cell of 100px by 24px in the grid's box, and the place beside it in a box 800px by 400px whose header band is 30px.
+const cell = (leftPx: number, topPx: number): CellBoxPx => ({ leftPx, rightPx: leftPx + 100, topPx, bottomPx: topPx + 24 });
+const at = (box: CellBoxPx): string | undefined => besideCellStyle(box, 30, 800, 400);
+
 describe('a Consumer\'s popover (ADR-0050, item 16)', () => {
     it('ADR-0050 item 16: the contents stand in the grid\'s frame, named in the Consumer\'s words, and take the keyboard; Escape closes it and gives the keyboard back', async () => {
         const { root, view } = await grid();
@@ -57,6 +62,30 @@ describe('a Consumer\'s popover (ADR-0050, item 16)', () => {
         expect(key('Escape').defaultPrevented).toBe(true);
         expect(root.querySelector('.ex-popover-consumer')).toBeNull();
         expect(root.contains(document.activeElement)).toBe(true);
+    });
+
+    it('ADR-0776: beside a cell the popover stands to the side and the way with the more room, and nowhere where the cell is out of view or neither side has the room', () => {
+        expect(at(cell(100, 54))).toBe('left: 200px; top: 54px; width: max-content; min-width: 200px; max-width: 600px; max-height: 346px');
+        expect(at(cell(600, 54))).toBe('left: 600px; top: 54px; transform: translate(-100%, 0); width: max-content; min-width: 200px; max-width: 600px; max-height: 346px');
+        expect(at(cell(100, 350))).toBe('left: 200px; top: 374px; transform: translate(0, -100%); width: max-content; min-width: 200px; max-width: 600px; max-height: 344px');
+        // Half under the header band, it begins at the band's foot; scrolled away, or in a box too narrow, it has no place.
+        expect(at(cell(100, 20))).toContain('top: 30px;');
+        expect([at(cell(100, 6)), at(cell(100, 400)), at(cell(-100, 54)), at(cell(800, 54)), besideCellStyle(cell(150, 54), 30, 400, 400)]).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    });
+
+    it('ADR-0776: opened beside the Focus\'s cell it stands there, and across the grid while there is no Focus; another place is refused by name', async () => {
+        const { root, view } = await grid();
+        const transform = (): string => {
+            view.openPopover(contents({ current: undefined }), 'Note', undefined, 'besideFocus');
+            const { style } = q(root, '.ex-popover-consumer');
+            view.closePopover();
+            return style.transform;
+        };
+        expect(transform()).toBe('translateX(-50%)');
+        view.placeSelection(selectionRange(2, 0, 1, 1), { row: 2, column: 0 }, view.readView().rowSequenceVersion);
+        await painted();
+        expect(transform()).toBe('');
+        expect(() => view.openPopover(contents({ current: undefined }), 'Note', undefined, 'here' as never)).toThrow(/place is 'grid' or 'besideFocus'/u);
     });
 
     it('ADR-0039: Tab wraps inside the frame, and the contents\' own close closes it; a close of an earlier opening, or an opening whose contents fail, closes nothing', async () => {

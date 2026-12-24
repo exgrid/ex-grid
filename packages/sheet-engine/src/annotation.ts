@@ -64,11 +64,12 @@ const momentPattern = /^((?!0000)\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,
 
 // A moment as a document records it: the fraction without the zeros at its end. A day or an hour there is none of is refused.
 function checkedMoment(posted: unknown): string {
-    const [, second, fraction] = (typeof posted === 'string' ? momentPattern.exec(posted) : null) ?? [];
+    const parts = typeof posted === 'string' ? momentPattern.exec(posted) : null;
+    const second = parts?.[1];
     if (second === undefined) throw new RangeError(`'${String(posted)}' is not a moment in UTC, as 2026-12-24T10:30:00Z.`);
     const read = new Date(`${second}Z`);
     if (Number.isNaN(read.getTime()) || read.toISOString().slice(0, 19) !== second) throw new RangeError(`There is no moment ${second}Z.`);
-    const kept = fraction?.replace(/0+$/u, '');
+    const kept = parts?.[2]?.replace(/0+$/u, '');
     return kept === undefined || kept === '' ? `${second}Z` : `${second}.${kept}Z`;
 }
 
@@ -177,8 +178,8 @@ export class Annotations {
     /** Whether `other` says the same of the same cells. */
     equals(other: Annotations): boolean {
         return this === other || (this.list.length === other.list.length && this.list.every((cell, i) => {
-            const with_ = other.list[i];
-            return with_ !== undefined && with_.address.equals(cell.address) && sameAnnotation(with_.annotation, cell.annotation);
+            const beside = other.list[i];
+            return beside !== undefined && beside.address.equals(cell.address) && sameAnnotation(beside.annotation, cell.annotation);
         }));
     }
 

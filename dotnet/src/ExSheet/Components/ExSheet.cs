@@ -267,6 +267,14 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
     [Parameter] public TimeZoneInfo? TimeZone { get; set; }
 
     /// <summary>
+    /// Who is writing (ADR-0776): the name, and the account where there is one, that a Comment posted here carries and a Note is signed
+    /// with. Unless given, the name is "Author" in the Sheet's language, since ExSheet knows no user. The Comments of this author are
+    /// the ones the user may change in the panel, a courtesy and not a lock: whoever holds the document can change any of it.
+    /// </summary>
+    /// <exception cref="ArgumentException">The name is empty.</exception>
+    [Parameter] public CommentAuthor? CommentAuthor { get; set; }
+
+    /// <summary>
     /// Whether an edit is open in the grid, as the browser last told it: from the moment a cell or the Formula Bar is
     /// typed in until the edit is committed, cancelled or discarded. While it is, the commands are refused by name.
     /// </summary>
@@ -795,6 +803,18 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
         }
         if (TimeZone is { } zone)
             json.WriteString("timeZone", IanaNameOf(zone));
+        if (CommentAuthor is { } author)
+        {
+            if (string.IsNullOrWhiteSpace(author.Name))
+                throw new ArgumentException("A Sheet's CommentAuthor has a name (ADR-0776); leave the parameter out where nobody is named.", nameof(CommentAuthor));
+            json.WriteStartObject("commentAuthor");
+            json.WriteString("name", author.Name);
+            if (author.UserId is { } userId)
+                json.WriteString("userId", userId);
+            if (author.ProviderId is { } providerId)
+                json.WriteString("providerId", providerId);
+            json.WriteEndObject();
+        }
         if (Seed is { } seed)
             json.WriteString("seed", seed.ToString(CultureInfo.InvariantCulture));
         // The Scope by its name in the page, where the browser holds it (ADR-0430).

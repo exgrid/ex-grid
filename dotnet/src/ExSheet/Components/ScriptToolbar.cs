@@ -33,6 +33,7 @@ internal sealed class ScriptToolbar
         [typeof(FilterItem)] = "filter",
         [typeof(ConditionalFormatItem)] = "conditionalFormat",
         [typeof(DataValidationItem)] = "dataValidation",
+        [typeof(CommentsItem)] = "comments",
     };
 
     /// <summary>The KeyTip of the one row the items stand in when they stand in no <see cref="ToolbarRow"/>: Excel's

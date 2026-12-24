@@ -681,7 +681,8 @@ describe('words across the bridge (ADR-0370 section 10, ADR-0036)', () => {
         expect(ids).toEqual(expect.arrayContaining([
             'exsheet.insert-rows', 'exsheet.delete-rows', 'exsheet.insert-columns', 'exsheet.delete-columns', 'exsheet.hide-rows',
             'exsheet.unhide-rows', 'exsheet.hide-columns', 'exsheet.unhide-columns', 'exsheet.sort-ascending', 'exsheet.sort-descending',
-            'exsheet.custom-sort', 'exsheet.format-cells', 'exsheet.summary-refused',
+            'exsheet.custom-sort', 'exsheet.new-comment', 'exsheet.new-note', 'exsheet.reply-to-comment', 'exsheet.delete-comment', 'exsheet.edit-note',
+            'exsheet.delete-note', 'exsheet.format-cells', 'exsheet.summary-refused',
         ]));
         expect(new Set(ids).size).toBe(ids.length);
     });

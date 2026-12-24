@@ -13,6 +13,7 @@ import {
     type BorderLine, type CellColour, type CellDisplay, type CellFormat, type HorizontalAlignment, type NumberFormatColour, type ShownDataBar, type Value,
 } from '@ex-grid/sheet-engine';
 import { unreachable } from './must';
+import type { SheetMarks } from './sheet-annotations';
 import type { SheetIcons } from './sheet-icons';
 
 /**
@@ -173,9 +174,9 @@ export class SheetRow {
     /**
      * The cell's Font, Fill and Borders as the core paints them (ADR-0050 item 15, ADR-0071), its Conditional Formats'
      * looks over them (ADR-0770) and the Data Bar and the icon they show (ADR-0772), for one `reading` of the Sheet's formatting. Within a reading the answer is kept: a change the engine names retires the row, and
-     * a change that reaches rows the engine does not name starts a new reading.
+     * a change that reaches rows the engine does not name starts a new reading. A cell with an Annotation wears its mark (ADR-0776).
      */
-    appearanceAt(column: number, reading: number, icons: SheetIcons): CellAppearance {
+    appearanceAt(column: number, reading: number, icons: SheetIcons, marks: SheetMarks): CellAppearance {
         if (this.#appearancesRead !== reading) {
             this.#appearances = new Map();
             this.#appearancesRead = reading;
@@ -185,10 +186,12 @@ export class SheetRow {
         const address = new CellAddress(this.#index, column);
         const looks = appearanceOf(this.#sheet.getShownFormat(address), this.at(column)?.colour);
         const drawing = this.#sheet.getShownDrawing(address);
-        const appearance = drawing === undefined ? looks : Object.freeze({
+        const annotation = this.#sheet.annotationAt(address);
+        const appearance = drawing === undefined && annotation === undefined ? looks : Object.freeze({
             ...looks,
-            ...(drawing.bar === undefined ? {} : { bar: barOf(drawing.bar) }),
-            ...(drawing.icon === undefined ? {} : { icon: icons.of(drawing.icon) }),
+            ...(drawing?.bar === undefined ? {} : { bar: barOf(drawing.bar) }),
+            ...(drawing?.icon === undefined ? {} : { icon: icons.of(drawing.icon) }),
+            ...(annotation === undefined ? {} : { mark: marks.of(annotation) }),
         });
         this.#appearances.set(column, appearance);
         return appearance;

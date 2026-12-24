@@ -20,6 +20,7 @@ import {
     BorderChange, BorderLine, CellAddress, checkCustomFunctions, CellFill, CellFormatChange, CellRange, ConditionalFormat, Culture, type DataValidation, Entry, NumberFormat, FormulaSyntaxError, IconSet, RepeatedKeyError, SheetEdit, SheetRefusedError, SheetSize, Value, Workbook,
     Sheet, SheetRefusal, WorkbookDocument, referenceText, type LinkedTable, type CellColour, type SheetDay, type CellFormat, type FillDirection, type HorizontalAlignment, type SheetChange, type SheetDocument, type SheetRefusalReason, type WorkbookChange, type WorkbookStep,
     type FormatCondition, type ValidationChoice, type SortLevel, type SortOptions, type AutoFilterCriterion, type SheetAutoFilter, type CustomFunction, type CustomFunctionFailure,
+    sameAnnotation, sameCommentAuthor, type AnnotatedCell, type CellAnnotation, type CellComment, type CellNote, type CommentAuthor, type CommentThread,
 } from '@ex-grid/sheet-engine';
 import { elementAt, unreachable } from './must';
 import { browserTimeZone, checkTimeZone, dayOf, momentIn, sameDay, untilTheDayIsReadAgainMs, untilTheMinuteTurnsMs } from './sheet-moment';
@@ -34,7 +35,7 @@ import { SheetSource } from './sheet-source';
 import { SheetPlaces } from './sheet-places';
 import { readNameBoxPlace } from './name-box-text';
 import { SheetEdges } from './sheet-edges';
-import { SheetWords, type SheetLabel, type SheetRulePreset, type SheetRulesChoice, type SheetRuleType, type SheetSortChoice, type SheetTabCommand, type SheetToolbarBorder, type SheetToolbarCommand } from './sheet-words';
+import { SheetWords, type SheetAnnotationRefusal, type SheetLabel, type SheetRulePreset, type SheetRulesChoice, type SheetRuleType, type SheetSortChoice, type SheetTabCommand, type SheetToolbarBorder, type SheetToolbarCommand } from './sheet-words';
 import { currentRegion, guessesHeader, sortTargetOf } from './sheet-sort';
 import { SheetFilterPanel } from './sheet-filter-panel';
 import { sheetFilterKeyOf, sheetFilterKeysDeclared } from './sheet-filter-keys';
@@ -46,6 +47,9 @@ import { SheetAlert } from './sheet-alert';
 import { SheetListPanel } from './sheet-list-panel';
 import { alertOf, alertSentence, inputMessageOf, SheetValidationDraft, validationsOver } from './sheet-validation';
 import { SheetValidationPanel } from './sheet-validation-panel';
+import { annotationCommands, annotationMessage, annotationStep, momentText, SheetMarks } from './sheet-annotations';
+import { sheetAnnotationKeyOf, sheetAnnotationKeysDeclared, type SheetAnnotationKey } from './sheet-annotation-keys';
+import { SheetNotePanel, SheetThreadPanel } from './sheet-annotation-panel';
 import { rangesMeet, readyBars, readyScales, scaleCondition, SheetRuleDraft } from './sheet-rules';
 import { SheetTabs } from './sheet-tabs';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
@@ -59,7 +63,7 @@ import {
 } from './number-format-codes';
 import { sheetTabKeys, sheetTabStepOf } from './sheet-tab-keys';
 import { sheetFormatChangeFor, sheetFormatKeyOf, sheetFormatKeysDeclared, type SheetFormatKey } from './sheet-format-keys';
-import { sheetContextCommands, sheetCommandWord } from './sheet-context-commands';
+import { sheetContextCommands, sheetCommandWord, type SheetContextActions } from './sheet-context-commands';
 import { sheetStructureEditFor, sheetStructureKeyOf, sheetStructureKeysDeclared, type SheetStructureKey } from './sheet-structure-keys';
 import { sheetHidingKeyOf, sheetHidingKeysDeclared, type SheetHidingKey } from './sheet-hiding-keys';
 import { widensAsAHomeTabButtonDoes, widensAsAKeyDoes, widensAsFormatCellsOkDoes } from './sheet-widening';
@@ -363,6 +367,12 @@ export interface SheetOptions {
      * `TODAY()`, not for `NOW()`, which moves on as each minute turns.
      */
     readonly timeZone?: string | undefined;
+    /**
+     * Who is writing (ADR-0776): the name, and the account where there is one, that a Comment posted here carries and a Note is
+     * signed with. Unless given, the name is "Author" in the Sheet's language, since ExSheet knows no user. The Comments of this author are the
+     * ones the user may change in the panel, a courtesy and not a lock: whoever holds the document can change any of it.
+     */
+    readonly commentAuthor?: CommentAuthor | undefined;
 }
 
 /** Whether there is a step to undo and one to redo, as `onHistoryChanged` hears it. */
@@ -840,6 +850,8 @@ class SheetView {
     #appearance: ReturnType<typeof appearanceLookup>;
     // The icons of the Sheet's Icon Sets, named in its words (ADR-0772).
     #icons: SheetIcons;
+    // The marks of its cells with a Note or a Comment Thread, told in its words (ADR-0776).
+    #marks: SheetMarks;
     #grid: GridHandle<SheetRow> | undefined;
     // Whether the notice stands through the move that completes the gesture that told it (a commit's Enter).
     #noticeOutlivesMove = false;
@@ -886,7 +898,10 @@ class SheetView {
     #choices: { readonly panel: SheetChoicesPanel; readonly selection: GridSelection; readonly keyTipRow: number | undefined } | undefined;
     // The Sort dialog while it stands in the grid's popover frame, the Sheet and the Selection it was opened over (ADR-0732).
     // The rule dialog or the Rules Manager while it stands (ADR-0770 section 5), over the Sheet and the Selection it was opened over.
-    #rulesDialog: { readonly panel: SheetRuleForm | SheetRulesManager | SheetValidationPanel; readonly selection: GridSelection } | undefined;
+    #rulesDialog: { readonly panel: SheetDialogPanel; readonly selection: GridSelection } | undefined;
+    // A Note's or a thread's panel while it stands (ADR-0776 section 4), and the Selection it was opened over. An operation under it does not
+    // end it, as it ends the dialogs: what is typed there is somebody's words, and it says so where its cell is another by then.
+    #annotationPanel: { readonly panel: SheetNotePanel | SheetThreadPanel; readonly selection: GridSelection } | undefined;
     // A cell's list of allowed values where one stands (ADR-0773 section 4), and the Selection it was opened over.
     #validationList: { readonly panel: SheetListPanel; readonly selection: GridSelection } | undefined;
     // The question an Error Alert asks, while an entry waits behind it (ADR-0773 section 3).
@@ -895,7 +910,8 @@ class SheetView {
     readonly #circled = new WeakSet<Sheet>();
     // The marks and messages the grid was last handed, by what they are read from: new functions as any of it changes.
     #validationMarks: {
-        readonly validations: readonly DataValidation[]; readonly reading: number | undefined; readonly words: SheetWords; readonly options: ValidationOptions;
+        readonly validations: readonly DataValidation[]; readonly annotations: readonly AnnotatedCell[]; readonly reading: number | undefined; readonly words: SheetWords;
+        readonly zone: string | undefined; readonly options: ValidationOptions;
     } | undefined;
     // Counts the changes under circled data: each may move what a cell breaks.
     #circleReading = 0;
@@ -956,6 +972,7 @@ class SheetView {
         this.#columns = new SheetColumns(this.#columnMetrics, this.#judge);
         this.#columns.read(this.#workbook.shown);
         this.#icons = new SheetIcons(this.#words);
+        this.#marks = new SheetMarks(this.#words);
         this.#appearance = this.#appearanceFor(this.#reading);
         // Everything a refusal could come from is asked before the element is touched, so a refused Sheet leaves it as
         // it was.
@@ -1072,8 +1089,10 @@ class SheetView {
         if (wordsMoved) {
             this.#words = new SheetWords({ japanese: next.japanese, label: next.label });
             this.#icons = new SheetIcons(this.#words);
-            // A cell's icon is told in the Sheet's words, so every painted row is read again where one may stand.
-            if (this.#source.sheet.conditionalFormats.some(({ condition }) => condition.kind === 'iconSet')) this.#appearance = appearanceLookup(++this.#reading, this.#icons);
+            this.#marks = new SheetMarks(this.#words);
+            // A cell's icon and its mark are told in the Sheet's words, so every painted row is read again where one may stand.
+            const { conditionalFormats, annotations } = this.#source.sheet;
+            if (annotations.length > 0 || conditionalFormats.some(({ condition }) => condition.kind === 'iconSet')) this.#appearance = appearanceLookup(++this.#reading, this.#icons, this.#marks);
         }
         if (wordsMoved || next.commandLabel !== this.#options.commandLabel) {
             this.#commandLabel = SheetView.#commandLabelOf(this.#words, next.commandLabel);
@@ -2497,6 +2516,7 @@ class SheetView {
         if (this.#sortDialog?.selection.equals(selection) === false) this.#endSortDialog();
         if (this.#rulesDialog?.selection.equals(selection) === false) this.#endRulesDialog();
         if (this.#validationList?.selection.equals(selection) === false) this.#endValidationList();
+        if (this.#annotationPanel?.selection.equals(selection) === false) this.#endAnnotationPanel();
         // A Selection the grid dropped, as another Sheet is shown, is no move of the user's: the notice stands.
         if (selection.isEmpty) return;
         // The user moved on: what the notice said is behind them, unless it was told by the gesture that moved.
@@ -2902,6 +2922,10 @@ class SheetView {
             dataValidation: item('dataValidation', undefined, undefined, {
                 text: words.toolbarItem('dataValidation'), list: () => this.#validationMenu(),
             }),
+            // Excel's Review tab's Comments and Notes (ADR-0776 section 4): not in the default row.
+            comments: item('comments', undefined, undefined, {
+                text: words.toolbarItem('comments'), list: () => this.#annotationMenu(),
+            }),
         };
         return toolbarRowsOf(this.#options).map((row, r) => {
             const { label, keyTip, items }: SheetToolbarRowOptions = row === 'default' ? { label: words.toolbarHomeRow, keyTip: 'H', items: defaultToolbarRow } : row;
@@ -3074,7 +3098,7 @@ class SheetView {
         });
     }
 
-    #showRulesDialog(grid: GridHandle<SheetRow>, selection: GridSelection, panel: SheetRuleForm | SheetRulesManager | SheetValidationPanel, title: string,
+    #showRulesDialog(grid: GridHandle<SheetRow>, selection: GridSelection, panel: SheetDialogPanel, title: string,
         mount: Parameters<GridHandle<SheetRow>['openPopover']>[0]): void {
         this.#endFormatCells();
         this.#endChoices();
@@ -3144,30 +3168,38 @@ class SheetView {
         });
     }
 
-    // What the grid is told of the validations of the Sheet shown: nothing where it has none, so that the grid hears no pointer
-    // for messages there are none of.
+    // What the grid is told of the validations and the Annotations of the Sheet shown: nothing where it has none, so that the grid
+    // hears no pointer for messages there are none of.
     #validationOptions(): ValidationOptions {
         const { sheet } = this.#source;
-        const { dataValidations: validations } = sheet;
-        if (validations.length === 0) return {};
+        const { dataValidations: validations, annotations } = sheet;
+        if (validations.length === 0 && annotations.length === 0) return {};
         const words = this.#words;
+        const zone = this.#zoneOf(this.#options);
         const reading = this.#circled.has(sheet) ? this.#circleReading : undefined;
         const held = this.#validationMarks;
-        if (held?.validations === validations && held.reading === reading && held.words === words) return held.options;
+        if (held?.validations === validations && held.annotations === annotations && held.reading === reading && held.words === words && held.zone === zone) return held.options;
         const breaks = (row: SheetRow, column: GridColumn<SheetRow>): boolean => reading !== undefined && row.sheet === sheet && sheet.breaksValidation(addressOf(row, column));
+        const ofValidation = (row: SheetRow, column: GridColumn<SheetRow>): string | undefined => {
+            const validation = sheet.dataValidationAt(addressOf(row, column));
+            if (validation === undefined) return undefined;
+            if (breaks(row, column)) return alertSentence(validation, words);
+            // An Input Message is the selected cell's: a pointer resting on another shows none, as Excel shows none.
+            const focus = this.#grid?.readView().selection.focus;
+            const focused = focus === undefined ? undefined : this.#source.places.address(focus);
+            return focused?.equals(addressOf(row, column)) === true ? inputMessageOf(validation) : undefined;
+        };
+        const momentOf = (comment: CellComment): string => momentText(comment.posted, zone, sheet.culture);
         const options: ValidationOptions = {
             ...(reading === undefined ? {} : { cellState: (row, column) => (breaks(row, column) ? 'error' : 'normal') }),
             cellMessage: (row, column) => {
-                const validation = row.sheet === sheet ? sheet.dataValidationAt(addressOf(row, column)) : undefined;
-                if (validation === undefined) return undefined;
-                if (breaks(row, column)) return alertSentence(validation, words);
-                // An Input Message is the selected cell's: a pointer resting on another shows none, as Excel shows none.
-                const focus = this.#grid?.readView().selection.focus;
-                const focused = focus === undefined ? undefined : this.#source.places.address(focus);
-                return focused?.equals(addressOf(row, column)) === true ? inputMessageOf(validation) : undefined;
+                if (row.sheet !== sheet) return undefined;
+                const annotation = sheet.annotationAt(addressOf(row, column));
+                const said = [ofValidation(row, column), annotation === undefined ? undefined : annotationMessage(annotation, words, momentOf)].filter(each => each !== undefined);
+                return said.length === 0 ? undefined : said.join('\n\n');
             },
         };
-        this.#validationMarks = { validations, reading, words, options };
+        this.#validationMarks = { validations, annotations, reading, words, zone, options };
         return options;
     }
 
@@ -3214,6 +3246,221 @@ class SheetView {
             });
             this.#showRulesDialog(grid, selection, panel, words.validation('title'), () => panel.element);
         });
+    }
+
+    // ---- Notes and Comments (ADR-0776) ----
+
+    // The Comments item's list, as ADR-0776 section 4 has it.
+    #annotationMenu(): SheetToolbarChoice[] {
+        const words = this.#words;
+        const opens = { opensPopover: true } as const;
+        return [
+            this.#choice(words.command('newComment'), () => { this.#openAnnotation('thread'); }, opens),
+            this.#choice(words.command('newNote'), () => { this.#openAnnotation('note'); }, opens),
+            this.#choice(words.annotation('menu.delete'), () => {
+                this.#onAnnotations(({ sheet, selection }) => {
+                    const ranges = selection.ranges.map(this.#rangeOf);
+                    if (!sheet.annotations.some(({ address }) => ranges.some(range => range.contains(address)))) return 'noneSelected';
+                    if (!this.#refusedByProtection()) this.#perform(SheetEdit.clearAnnotations(ranges));
+                    return undefined;
+                });
+            }),
+            this.#choice(words.annotation('menu.previous'), () => { this.#stepAnnotation(true); }),
+            this.#choice(words.annotation('menu.next'), () => { this.#stepAnnotation(false); }),
+        ];
+    }
+
+    // What the Context Menu offers for the Focus's cell: each command acts on what the cell had as the menu opened, or says that
+    // it has changed.
+    #annotationActions(): SheetContextActions['annotation'] {
+        const { sheet } = this.#source;
+        const focus = this.#grid?.readView().selection.focus;
+        const address = focus === undefined ? undefined : this.#source.places.address(focus);
+        if (address === undefined) return [];
+        const opened = this.#cellRead(sheet, address);
+        return annotationCommands(opened.annotation).map(command => ({
+            command,
+            invoke: () => {
+                switch (command) {
+                    case 'newComment':
+                    case 'replyToComment':
+                        this.#openAnnotation('thread');
+                        return;
+                    case 'newNote':
+                    case 'editNote':
+                        this.#openAnnotation('note');
+                        return;
+                    case 'deleteComment':
+                    case 'deleteNote':
+                        this.#onAnnotations(({ sheet: now, address: at }) => {
+                            if (now !== sheet || !at.equals(address) || !sameRead(this.#cellRead(now, at), opened)) return 'changed';
+                            if (!this.#refusedByProtection()) this.#perform(SheetEdit.clearAnnotations([new CellRange(at)]));
+                            return undefined;
+                        });
+                        return;
+                    default: unreachable(command);
+                }
+            },
+        }));
+    }
+
+    // What a command of Notes and Comments acts on: the Sheet shown, the Selection as the grid holds it now and its Focus's cell. `act`
+    // answers why it did nothing, which the notice says; refused while an edit is open and where no cell is selected.
+    #onAnnotations(act: (over: { readonly grid: GridHandle<SheetRow>; readonly sheet: Sheet; readonly selection: GridSelection; readonly address: CellAddress }) => SheetAnnotationRefusal | undefined): void {
+        const grid = this.#grid;
+        if (grid === undefined) return;
+        const { selection } = grid.readView();
+        const refused = selection.focus === undefined ? 'noCell' : this.#editing ? 'editing'
+            : act({ grid, sheet: this.#source.sheet, selection, address: this.#source.places.address(selection.focus) });
+        if (refused !== undefined) this.#tell(this.#words.annotationRefused(refused), { outlivesMove: true });
+    }
+
+    // Moves the Focus to the Annotation after the Focus's cell, or before it, going round. One on a hidden row or column is passed over,
+    // as the grid shows no cell for it.
+    #stepAnnotation(previous: boolean): void {
+        this.#onAnnotations(({ sheet, address }) => {
+            const { places } = this.#source;
+            const to = annotationStep(sheet.annotations.filter(cell => places.position(cell.address) !== undefined), address, previous);
+            if (to === undefined) return 'none';
+            this.#select(new CellRange(to.address));
+            return undefined;
+        });
+    }
+
+    // Opens what the Focus's cell has, a Note or a Comment Thread, or a new one of `kind` where it has none (ADR-0776 section 4). On
+    // a Protected Sheet what is there is shown to be read, and nothing new is begun.
+    #openAnnotation(kind: SheetAnnotationKey): void {
+        this.#onAnnotations(({ grid, sheet, selection, address }) => {
+            const opened = sheet.annotationAt(address);
+            if (opened === undefined && this.#refusedByProtection()) return undefined;
+            if (opened === undefined ? kind === 'note' : opened.kind === 'note') this.#openNote(grid, sheet, selection, address, opened?.kind === 'note' ? opened : undefined);
+            else this.#openThread(grid, sheet, selection, address, opened?.kind === 'thread' ? opened : undefined);
+            return undefined;
+        });
+    }
+
+    #openNote(grid: GridHandle<SheetRow>, sheet: Sheet, selection: GridSelection, address: CellAddress, opened: CellNote | undefined): void {
+        const words = this.#words;
+        const author = this.#options.commentAuthor;
+        // What was read as the panel opened stands against the cell until it closes: another's words are not written over unseen.
+        const against = this.#cellRead(sheet, address);
+        // As Excel's begins, where the Consumer said who is writing: the name on a line of its own.
+        const begins = author === undefined ? '' : `${author.name}:\n`;
+        const panel: SheetNotePanel = new SheetNotePanel(this.#element.ownerDocument, words, opened === undefined ? begins : opened.text, sheet.isProtected, {
+            ok: text => {
+                if (this.#annotationPanel?.panel !== panel) return undefined;
+                if (text.trim() === '' || (opened === undefined && text.trim() === begins.trim())) return words.annotationRefused('empty');
+                const refused = opened?.text === text ? undefined
+                    : this.#annotate(sheet, address, against, { kind: 'note', author: opened === undefined ? this.#commentAuthor().name : opened.author, text });
+                if (refused === undefined) this.#endAnnotationPanel();
+                return refused;
+            },
+            cancel: () => { if (this.#annotationPanel?.panel === panel) this.#endAnnotationPanel(); },
+        });
+        this.#showAnnotation(grid, selection, panel, words.annotationTitle('note', address), () => panel.element);
+    }
+
+    #openThread(grid: GridHandle<SheetRow>, sheet: Sheet, selection: GridSelection, address: CellAddress, opened: CommentThread | undefined): void {
+        const words = this.#words;
+        // What the panel shows, and the cell as it was read then, which every action is taken against.
+        let shown = opened;
+        let against = this.#cellRead(sheet, address);
+        let editing: ((open: boolean) => void) | undefined;
+        const zone = this.#zoneOf(this.#options);
+        // Puts `next` in place of what the panel shows; where the cell has something else by now, the panel shows that instead.
+        const put = (next: CommentThread | undefined): string | undefined => {
+            if (this.#annotationPanel?.panel !== panel) return undefined;
+            const refused = this.#annotate(sheet, address, against, next);
+            const now = this.#cellRead(sheet, address);
+            if (refused === undefined) {
+                shown = next;
+                against = now;
+            }
+            else if (now.annotation?.kind !== 'note' && !sameRead(now, against)) {
+                shown = now.annotation;
+                against = now;
+                panel.show(shown);
+            }
+            return refused;
+        };
+        const done = (refused: string | undefined): string | undefined => {
+            if (refused === undefined && this.#annotationPanel?.panel === panel) this.#endAnnotationPanel();
+            return refused;
+        };
+        const panel: SheetThreadPanel = new SheetThreadPanel(this.#element.ownerDocument, words, opened, {
+            isOwn: comment => sameCommentAuthor(comment.author, this.#commentAuthor()),
+            moment: comment => momentText(comment.posted, zone, sheet.culture),
+            readOnly: sheet.isProtected,
+        }, {
+            post: text => {
+                if (text.trim() === '') return words.annotationRefused('empty');
+                const comment: CellComment = { author: this.#commentAuthor(), posted: new Date().toISOString(), text };
+                return done(put({ kind: 'thread', resolved: false, comments: [...(shown === undefined ? [] : shown.comments), comment] }));
+            },
+            edit: (at, text) => {
+                if (shown === undefined) return undefined;
+                if (text.trim() === '') return words.annotationRefused('empty');
+                if (shown.comments[at]?.text === text) return undefined;
+                const refused = put({ ...shown, comments: shown.comments.map((comment, index) => (index === at ? { ...comment, text } : comment)) });
+                if (refused === undefined) panel.show(shown);
+                return refused;
+            },
+            resolve: resolved => {
+                if (shown === undefined) return undefined;
+                const refused = put({ ...shown, resolved });
+                if (refused !== undefined || resolved) return done(refused);
+                panel.show(shown);
+                panel.takeKeyboard();
+                return undefined;
+            },
+            remove: () => done(put(undefined)),
+            cancel: () => { if (this.#annotationPanel?.panel === panel) this.#endAnnotationPanel(); },
+            editing: open => { editing?.(open); },
+        });
+        this.#showAnnotation(grid, selection, panel, words.annotationTitle('thread', address), context => {
+            editing = context.innerPopupChanged;
+            return panel.element;
+        });
+    }
+
+    #showAnnotation(grid: GridHandle<SheetRow>, selection: GridSelection, panel: SheetNotePanel | SheetThreadPanel, title: string, mount: Parameters<GridHandle<SheetRow>['openPopover']>[0]): void {
+        this.#endFormatCells();
+        this.#endChoices();
+        this.#clearNotice();
+        // Beside its cell, which is seen while something is said about it.
+        if (!grid.openPopover(mount, title, undefined, 'besideFocus')) return;
+        this.#annotationPanel = { panel, selection };
+        panel.takeKeyboard();
+    }
+
+    // Ends a Note's or a thread's panel where it stands, as the rule dialog is ended.
+    #endAnnotationPanel(): void {
+        const standing = this.#annotationPanel;
+        if (standing === undefined) return;
+        this.#annotationPanel = undefined;
+        if (this.#gridElement.contains(standing.panel.element)) this.#grid?.closePopover();
+    }
+
+    // What a panel's actions are taken against: what the cell says and what is said about it.
+    #cellRead(sheet: Sheet, address: CellAddress): CellRead {
+        return { annotation: sheet.annotationAt(address), entry: sheet.getEntryText(address) };
+    }
+
+    // Puts `next` on the cell, or takes what it has away, as one step; the words of a refusal, or `undefined`. What the user saw is what
+    // was read as the panel showed it, so a cell with something else by now, or moved from there, keeps what it has.
+    #annotate(sheet: Sheet, address: CellAddress, against: CellRead, next: CellAnnotation | undefined): string | undefined {
+        if (this.#editing) return this.#words.annotationRefused('editing');
+        if (!sameRead(this.#cellRead(sheet, address), against)) return this.#words.annotationRefused('changed');
+        const edit = next === undefined ? SheetEdit.clearAnnotations([new CellRange(address)]) : SheetEdit.annotate(address, next);
+        const refusal = this.#workbook.check(sheet.name, edit);
+        if (refusal !== undefined) return this.#refusalWords(refusal, sheet);
+        this.#perform(edit, undefined, undefined, sheet);
+        return undefined;
+    }
+
+    // Who is writing: the Consumer's to say, and "Author" where it did not (ADR-0776 section 5).
+    #commentAuthor(): CommentAuthor {
+        return this.#options.commentAuthor ?? { name: this.#words.annotation('author') };
     }
 
     // A cell's list of allowed values under it (ADR-0773 section 4), the value it holds chosen. Choosing one enters it as one step.
@@ -3701,6 +3948,11 @@ class SheetView {
             this.#toggleAutoFilterByUser();
             return;
         }
+        const annotation = sheetAnnotationKeyOf(press.key);
+        if (annotation !== undefined) {
+            this.#openAnnotation(annotation);
+            return;
+        }
         const structure = sheetStructureKeyOf(press.key);
         if (structure === undefined) throw new Error(`Internal: '${press.key}' is not one of the keys the Sheet declares.`);
         this.#structureKey(structure);
@@ -4063,6 +4315,7 @@ class SheetView {
         hide: (rows, hide, ranges) => { this.#hideByUser(rows, hide, ranges); },
         sort: kind => { this.#sortByUser(kind); },
         formatCells: () => { this.#formatCellsByUser(); },
+        annotation: this.#annotationActions(),
     });
 
     // A structural command from the menu: one step on the undo stack; refused while an edit is open, or by the
@@ -4671,7 +4924,7 @@ class SheetView {
     // How the cells look in one reading of the formatting. A rule is judged as its cell is painted, so what a Custom
     // Function of its Formula threw is told from here (ADR-0770 section 3, ADR-0843).
     #appearanceFor(reading: number): ReturnType<typeof appearanceLookup> {
-        const lookup = appearanceLookup(reading, this.#icons);
+        const lookup = appearanceLookup(reading, this.#icons, this.#marks);
         return (row, column) => {
             const appearance = lookup(row, column);
             this.#tellFunctionFailures();
@@ -4732,6 +4985,7 @@ class SheetView {
         // a Toolbar Item's list.
         this.#endFormatCells();
         this.#endChoices();
+        this.#endAnnotationPanel();
         const grid = this.#grid;
         const leaving = this.#source.sheet;
         if (grid !== undefined && leaving !== sheet) this.#views.set(leaving, grid.readView());
@@ -4889,6 +5143,12 @@ class SheetView {
         if (today !== undefined && !isSheetDay(today)) throw new RangeError("A Sheet Day is a calendar day from 1900 to 9999: { year, month, day }.");
         // The day is taken as it is now: one the Consumer changes in place afterwards is a new day only when handed over again.
         const taken = today === undefined ? options : { ...options, today: { year: today.year, month: today.month, day: today.day } };
+        const author: unknown = options.commentAuthor;
+        if (author !== undefined) {
+            const { name, userId, providerId }: { readonly name?: unknown; readonly userId?: unknown; readonly providerId?: unknown } = typeof author === 'object' && author !== null ? author : {};
+            if (typeof name !== 'string' || name.trim() === '') throw new TypeError("A Sheet's commentAuthor is { name, userId?, providerId? }, its name not empty (ADR-0776).");
+            if ([userId, providerId].some(each => each !== undefined && typeof each !== 'string')) throw new TypeError("The userId and the providerId of a Sheet's commentAuthor are texts (ADR-0776).");
+        }
         checkToolbar(options.toolbar);
         // Refused here by name, as the engine's size refuses one (ADR-0460).
         sheetSizeOf(options);
@@ -4965,7 +5225,7 @@ const tabShowingCommands: readonly SheetTabCommand[] = ['tabColour', 'hide', 'un
 
 /** The keys the Sheet declares to its grid: Excel's formatting keys and its insert and delete keys (ADR-0050 item 14). */
 const sheetDeclaredKeys: readonly string[] = Object.freeze([...sheetFormatKeysDeclared(), ...sheetStructureKeysDeclared(), ...sheetHidingKeysDeclared(),
-    ...sheetFilterKeysDeclared()]);
+    ...sheetFilterKeysDeclared(), ...sheetAnnotationKeysDeclared()]);
 
 // A header cell's text, which names its column in the AutoFilter's button and popover; its letters where it holds none.
 function headerName(sheet: Sheet, row: number, column: number): string {
@@ -4989,8 +5249,20 @@ function unreachableRow(row: number): never {
     throw new Error(`Internal: the Sheet row ${String(row + 1)} is hidden, and a plan over the grid's rows named it.`);
 }
 
-// What the grid is told of a Sheet's Data Validations.
+// A dialog of the Sheet's own that stands in the grid's popover frame over the Selection it was opened on.
+type SheetDialogPanel = SheetRuleForm | SheetRulesManager | SheetValidationPanel;
+
+// What the grid is told of a Sheet's Data Validations and Annotations.
 type ValidationOptions = Pick<GridOptions<SheetRow>, 'cellState' | 'cellMessage'>;
+
+// A cell as a panel or a menu read it: what is said about it, and its Entry.
+interface CellRead {
+    readonly annotation: CellAnnotation | undefined;
+    readonly entry: string;
+}
+
+const sameRead = (a: CellRead, b: CellRead): boolean => a.entry === b.entry
+    && (a.annotation === undefined || b.annotation === undefined ? a.annotation === b.annotation : sameAnnotation(a.annotation, b.annotation));
 
 const addressOf = (row: SheetRow, column: GridColumn<SheetRow>): CellAddress => new CellAddress(row.index, indexOf(column));
 
@@ -5018,6 +5290,8 @@ const toolbarKeyTips: Readonly<Record<SheetToolbarCommand, string>> = {
     conditionalFormat: 'L',
     // Excel's Data tab's Data Validation, Alt, A, V (ADR-0773 section 7).
     dataValidation: 'V',
+    // Excel's Review tab's New Comment, Alt, R, C (ADR-0776 section 4).
+    comments: 'C',
 };
 
 // Excel's Borders presets, in its list's order, each relative to every selected range as Format Cells' are (ADR-0100).

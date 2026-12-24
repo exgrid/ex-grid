@@ -7,6 +7,7 @@ import type { CellAlign, CellAppearance, CellTextMeasure, ColumnType, EditVerdic
 import { CellAddress, Sheet, type CellRange } from '@ex-grid/sheet-engine';
 import { charactersIn, type SheetCellText, type SheetRow } from './sheet-row';
 import { elementAt } from './must';
+import type { SheetMarks } from './sheet-annotations';
 import type { SheetIcons } from './sheet-icons';
 import { SheetPlaces } from './sheet-places';
 
@@ -65,8 +66,8 @@ export const sheetCellPaint = Object.freeze({
 
 /** The appearance lookup for one reading of the Sheet's formatting: a new function, so every row is asked again,
  * when a change reaches cells the engine names no row of (ADR-0071). */
-export function appearanceLookup(reading: number, icons: SheetIcons): (row: SheetRow, column: GridColumn<SheetRow>) => CellAppearance {
-    return (row, column) => row.appearanceAt(indexOf(column), reading, icons);
+export function appearanceLookup(reading: number, icons: SheetIcons, marks: SheetMarks): (row: SheetRow, column: GridColumn<SheetRow>) => CellAppearance {
+    return (row, column) => row.appearanceAt(indexOf(column), reading, icons, marks);
 }
 
 /** The verdict on what is entered in a cell of a row (ADR-0034): `signal` aborts where the answer is awaited no longer (ADR-0380). */

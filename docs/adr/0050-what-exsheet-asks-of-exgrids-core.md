@@ -496,6 +496,10 @@ the built-in Chrome.
 - Without the declaration, nothing changes.
 - The MudBlazor Chrome does not use it. It shows Format Cells in a `MudDialog`, whose frame is its
   own (ADR-0071; ADR-0010's note of 2026-09-30).
+- *(2026-12-24, [ADR-0776](./0776-a-cell-carries-a-note-or-a-comment-thread-and-the-file-keeps-both-as-excel-does.md).)* **It may stand beside the
+  Focus's cell.** Across the grid under the header it covered the cell a Note was being written on. `openPopover`'s `place`, `'besideFocus'`, stands it
+  right or left of the cell, on the side with the more room, level with it and down or up, whichever has the more. Where the cell is out of view, or
+  neither side has 260px, it stands across the grid as before. The place comes from the cell's box and the grid's, which the core holds; nothing is measured.
 - *(2026-10-01, ticket 93.)* **A Consumer that opens a frame of its own hands the keyboard to it
   through the core.**
   - On a circuit, keys typed between the command that opens Format Cells and the frame taking

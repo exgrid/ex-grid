@@ -690,7 +690,7 @@
           "expect": {
             "refusal": {
               "reason": "sheetProtected",
-              "saying": "Nothing was changed: Trades is protected, so its formats and rules, its column widths and its rows and columns stay as they are."
+              "saying": "Nothing was changed: Trades is protected, so its formats and rules, its notes and comments, its column widths and its rows and columns stay as they are."
             }
           }
         }

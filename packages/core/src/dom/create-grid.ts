@@ -1,7 +1,7 @@
 import type { CellPosition } from '../selection/cell';
 import type { SelectionRange } from '../selection/range';
 import { browserReports } from './browser-reports';
-import type { GridPopoverContext } from './consumer-popover';
+import type { GridPopoverContext, GridPopoverPlace } from './consumer-popover';
 import { GridView, type GridOptions, type GridTurn, type GridViewRead, type ViewPlace } from './grid-view';
 
 /** A grid drawn into an element, handed back by {@link createGrid}. */
@@ -91,9 +91,10 @@ export interface GridHandle<Row> {
      * box; its first control takes the keyboard, Tab wraps inside it, and Escape, a press elsewhere in the grid and
      * the box shrinking below a row close it, the keyboard back on the grid. False while an edit is open. `closed`
      * hears it close, however it closes, before its contents leave the page: where a Chrome's contents are taken
-     * away (ADR-0390).
+     * away (ADR-0390). `place` 'besideFocus' stands it beside the Focus's cell instead, which stays in view, and as 'grid', the default,
+     * does where that cell is out of view or has no room beside it (ADR-0776).
      */
-    openPopover(content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void): boolean;
+    openPopover(content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void, place?: GridPopoverPlace): boolean;
     /** Closes the Consumer's popover where one stands; the keyboard returns to the grid. */
     closePopover(): void;
     /**
@@ -193,7 +194,7 @@ export function createGrid<Row>(element: HTMLElement, options: GridOptions<Row>)
         announce: (sentence: string) => { view.announce(sentence); },
         handKeyboardTo: (control: HTMLElement, how?: { readonly preventScroll?: boolean }) => { view.handKeyboardTo(control, how); },
         keyName: (event: KeyboardEvent) => view.keyName(event),
-        openPopover: (content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void) => view.openPopover(content, label, closed),
+        openPopover: (content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void, place?: GridPopoverPlace) => view.openPopover(content, label, closed, place),
         closePopover: () => { view.closePopover(); },
         holdSettled: () => view.holdSettled(),
         get canSummarize() {

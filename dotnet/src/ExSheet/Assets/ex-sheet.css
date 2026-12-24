@@ -536,6 +536,30 @@
 .ex-sheet-rule :is(textarea, select):disabled { opacity: 0.5; }
 .ex-sheet-validation-clear { margin-right: auto; }
 
+/* The panels of a Note and of a Comment Thread (ADR-0776 section 4), narrower than a dialog, as they stand beside one cell. A long
+   thread scrolls in its own list, so the reply stays in view beneath it. */
+.ex-sheet-annotation { width: 25em; }
+.ex-sheet-annotation .ex-popover-actions { flex-wrap: wrap; }
+.ex-sheet-annotation .ex-sheet-rule-button { white-space: nowrap; }
+.ex-sheet-annotation [hidden] { display: none; }
+.ex-sheet-annotation-apart { margin-right: auto; }
+.ex-sheet-comments {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 16em;
+    margin: 0;
+    padding: 2px;
+    overflow: auto;
+    list-style: none;
+}
+.ex-sheet-comment { display: flex; flex-direction: column; gap: 2px; }
+.ex-sheet-comment-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.ex-sheet-comment-author { font-weight: 600; overflow-wrap: anywhere; }
+.ex-sheet-comment-head time { font-size: 0.85em; }
+.ex-sheet-comment-head > button { margin-left: auto; font-size: 0.85em; padding: 0 6px; }
+.ex-sheet-comment-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
 /* A cell's list of allowed values (ADR-0773 section 4). The height of a line and of the list arrive inline from the one number the
    list computes with. */
 .ex-sheet-list {

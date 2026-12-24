@@ -37,13 +37,15 @@ carried by `.xlsx` both ways. No Value and no Formula reads it.
 
 An Annotation says something about what is in its cell. Left behind when that moves, it would say it about something else.
 
-- **Rows and columns inserted and deleted** move it, and a cell deleted takes its own with it. Undo gives both back.
+- **Rows and columns inserted and deleted** move it, and a cell deleted takes its own with it. Undo gives both back. An insertion that would push
+  one off the Sheet is refused, as one that would push an Entry off is, and so is a Sheet Size (ADR-0460) or a document that leaves one past its edge.
 - **A sort** (ADR-0732) moves it with its row, as it moves the row's Entries.
 - **A paste inside ExSheet** gives the cells written the Annotations of the cells they come from, in place of any they had, a repeat
   included. A cell pasted from one with none keeps its own: a paste never takes away what somebody said without having something to put there.
 - **A fill** copies none, and takes none away: the cells it writes are new, and nobody has said anything about them.
 - **Delete, an entry, Replace and a paste from another program** leave it where it is.
-- **A Protected Sheet** refuses every change to an Annotation, as Excel's does unless its objects are left editable, and shows them all.
+- **A Protected Sheet** refuses every change to an Annotation, as Excel's does unless its objects are left editable, and shows them all. A paste into cells
+  left unlocked is a change to those cells and carries them.
 
 Setting one, changing it and taking the ones of a range or the Sheet away are Sheet Edits, one undo step each: posting a reply is undone
 by Ctrl+Z, where Excel cannot. A Workbook opened by one person has nobody else's screen the reply was already on.
@@ -71,7 +73,14 @@ Annotation's text after it.
 **A Note's panel** is a text field with OK and Cancel. **A thread's** lists its Comments, the reply field beneath, with Post, Resolve Thread
 and Delete Thread; a Comment of the reader's own can be edited. A resolved thread shows Reopen in the reply's place and takes no reply until it is
 reopened, as Excel's does. Ctrl+Enter is OK and Post, Escape is Cancel. Both are drawn by the Script Core in the grid's popover under every Chrome,
-as the rule dialogs are.
+as the rule dialogs are. Each stands
+beside its cell, which stays in view while it is written about, and across the grid where the cell has no room beside it (ADR-0050 item 16's note
+of 2026-12-24). On a Protected Sheet the two keys open what is there to be read, with Close alone.
+
+**What a panel does is taken against the cell as the panel shows it**, its Annotation and its Entry. A Consumer may put another person's reply on the
+cell while one is typed, so an edit under a panel does not close it, as it closes the dialogs. Post then changes nothing and says so, the thread
+shown as it is now and the reply still typed, and posts when pressed again. A Note's OK is refused until it is opened again, since its text would be
+written over the other's unseen.
 
 ### 5. Who is writing is the Consumer's to say
 

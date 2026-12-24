@@ -20,7 +20,7 @@ import {
 } from '@ex-grid/sheet';
 import {
     autoFilterOperators, CellAddress, CellRange, columnCount, DocumentChanges, FormulaSyntaxError, readCellFormatChange, readLinkedRows, readSheetEdit, RepeatedKeyError, SheetDocumentError, SheetRefusedError,
-    WorkbookDocument, writeCellFormat, writeCustomFunctionResults, writeLinkedRows, writeRepeatedKey, type CustomArgument, type CustomFunction, type CustomFunctionCall,
+    WorkbookDocument, writeCellFormat, writeCustomFunctionResults, writeLinkedRows, writeRepeatedKey, type CommentAuthor, type CustomArgument, type CustomFunction, type CustomFunctionCall,
     type CustomFunctionFailure, type CustomFunctionResult, type SheetDay, type SheetMoment, type SheetRefusal, type Value,
     type Workbook, type AutoFilterCondition, type AutoFilterCriterion,
 } from '@ex-grid/sheet-engine';
@@ -47,6 +47,12 @@ const commandIdAliases: ReadonlyMap<string, SheetWordId> = new Map<string, Sheet
     ['exsheet.sort-ascending', 'command.sortAscending'],
     ['exsheet.sort-descending', 'command.sortDescending'],
     ['exsheet.custom-sort', 'command.customSort'],
+    ['exsheet.new-comment', 'command.newComment'],
+    ['exsheet.new-note', 'command.newNote'],
+    ['exsheet.reply-to-comment', 'command.replyToComment'],
+    ['exsheet.delete-comment', 'command.deleteComment'],
+    ['exsheet.edit-note', 'command.editNote'],
+    ['exsheet.delete-note', 'command.deleteNote'],
     ['exsheet.format-cells', 'command.formatCells'],
     ['exsheet.summary-refused', 'summaryRefused'],
 ]);
@@ -61,12 +67,12 @@ export function labelIds(): readonly string[] {
 type PassedOption =
     | 'showFormulaBar' | 'pinnedColumnCount' | 'pinnedRowCount' | 'showRowHeadings' | 'showColumnHeadings' | 'showSheetTabs' | 'showToolbar'
     | 'showSelectionSummary' | 'summaryFigures' | 'allowCopyWithHeaders' | 'allowSheetProtection' | 'rowHeight' | 'viewportWidth' | 'viewportHeight'
-    | 'today' | 'timeZone' | 'sheetSize' | 'ariaLabel' | 'font';
+    | 'today' | 'timeZone' | 'commentAuthor' | 'sheetSize' | 'ariaLabel' | 'font';
 
 const passedOptions: readonly PassedOption[] = Object.freeze([
     'showFormulaBar', 'pinnedColumnCount', 'pinnedRowCount', 'showRowHeadings', 'showColumnHeadings', 'showSheetTabs', 'showToolbar',
     'showSelectionSummary', 'summaryFigures', 'allowCopyWithHeaders', 'allowSheetProtection', 'rowHeight', 'viewportWidth', 'viewportHeight',
-    'today', 'timeZone', 'sheetSize', 'ariaLabel', 'font',
+    'today', 'timeZone', 'commentAuthor', 'sheetSize', 'ariaLabel', 'font',
 ]);
 
 /** The component's parameters, as the Script Core's options are spelt. .NET sends what the Razor component defaults,
@@ -99,6 +105,8 @@ export interface WireOptions {
     readonly font?: GridFont;
     readonly today?: SheetDay;
     readonly timeZone?: string;
+    /** Who is writing Notes and Comments (ADR-0776), where the Consumer said. */
+    readonly commentAuthor?: CommentAuthor;
     /** The Sheet Seed, an unsigned 64-bit integer written in decimal: JSON's numbers cannot hold one. */
     readonly seed?: string;
     /** The Pointing Scope's name in the page, where the Sheet joins it (ADR-0430). */

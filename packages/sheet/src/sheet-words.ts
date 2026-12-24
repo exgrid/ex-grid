@@ -50,13 +50,14 @@ export type SheetTabCommand = 'rename' | 'delete' | 'moveLeft' | 'moveRight' | '
 
 /** One of ExSheet's own Context Menu commands (ADR-0036). */
 export type SheetContextCommand = 'insertRows' | 'deleteRows' | 'insertColumns' | 'deleteColumns' | 'hideRows' | 'unhideRows' | 'hideColumns'
-    | 'unhideColumns' | 'sortAscending' | 'sortDescending' | 'customSort' | 'formatCells';
+    | 'unhideColumns' | 'sortAscending' | 'sortDescending' | 'customSort' | 'newComment' | 'newNote' | 'replyToComment' | 'deleteComment'
+    | 'editNote' | 'deleteNote' | 'formatCells';
 
 /** A command of the Sheet Toolbar's default row (ADR-0100), in Excel's Home tab order. */
 export type SheetToolbarCommand =
     | 'bold' | 'italic' | 'underline' | 'strikethrough' | 'fontColour' | 'fill' | 'borders' | 'alignLeft' | 'alignCenter'
     | 'alignRight' | 'numberFormat' | 'percent' | 'comma' | 'formatCells' | 'freezePanes' | 'sort' | 'filter' | 'conditionalFormat'
-    | 'dataValidation';
+    | 'dataValidation' | 'comments';
 
 /** A choice of the Freeze Panes menu (ADR-0730 section 4), Excel's: Freeze Panes stands as Unfreeze Panes where a pane is frozen. */
 export type SheetFreezeChoice = 'freezePanes' | 'unfreezePanes' | 'freezeTopRow' | 'freezeFirstColumn';
@@ -161,6 +162,14 @@ export type SheetValidationWord = 'title' | `tab.${SheetValidationTab}` | `label
 /** Why the Data Validation dialog's OK cannot take what it shows (ADR-0773 section 7), worded by {@link SheetWords.validationRefused}. */
 export type SheetValidationRefusal = 'order' | 'date' | 'time' | 'itemComma' | 'listTooLong';
 
+/** A fixed word of Notes and Comments (ADR-0776), worded by {@link SheetWords.annotation}: what a cell's mark is told as, the Comments
+ * item's list, and the two panels'. */
+export type SheetAnnotationWord = 'mark.note' | 'mark.thread' | 'mark.resolved' | 'menu.delete' | 'menu.previous' | 'menu.next' | 'label.note' | 'label.comment'
+    | 'label.reply' | 'label.comments' | 'author' | 'resolved' | 'post' | 'resolve' | 'reopen' | 'deleteThread' | 'edit' | 'save' | 'close';
+
+/** Why a command or a panel of Notes and Comments did nothing (ADR-0776 section 4), worded by {@link SheetWords.annotationRefused}. */
+export type SheetAnnotationRefusal = 'empty' | 'changed' | 'none' | 'noneSelected' | 'noCell' | 'editing';
+
 /** A preset of the Sheet Toolbar's Borders list (ADR-0100), in Excel's order. */
 export type SheetToolbarBorder = 'bottom' | 'top' | 'left' | 'right' | 'none' | 'all' | 'outside' | 'thickOutside';
 
@@ -183,6 +192,7 @@ export type SheetWordId =
     | `dataBarFill.${SheetDataBarFill}` | `dataBar.${SheetDataBarName}` | `iconSetGroup.${SheetIconSetGroup}` | `iconSet.${IconSetName}` | `icon.${SheetIconName}`
     | `rule.${SheetRuleWord}` | `rule.says.${SheetRuleSaying}`
     | `validation.${SheetValidationWord}` | `validation.refused.${SheetValidationRefusal}`
+    | `annotation.${SheetAnnotationWord}` | `annotation.refused.${SheetAnnotationRefusal}` | 'annotation.more' | 'annotation.noteTitle' | 'annotation.threadTitle'
     | `rule.refused.${SheetRuleRefusal}` | 'rule.formulaFrom' | 'rulesNeedSelection' | 'rulesWhileEditing'
     | 'filterPasteRefused' | 'filterFillRefused' | `filterChoice.${SheetFilterChoice}` | 'filterChoiceUnavailable' | 'filterChoiceNothingToClear'
     | 'structureKeyNeedsWholeRowsOrColumns.insert' | 'structureKeyNeedsWholeRowsOrColumns.delete'
@@ -660,6 +670,26 @@ export class SheetWords {
     /** Why the Data Validation dialog's OK takes nothing: `{0} must not be above {1}.` */
     validationRefused(refusal: SheetValidationRefusal, ...arguments_: readonly string[]): string {
         return this.#say(`validation.refused.${refusal}`, ...arguments_);
+    }
+
+    /** A fixed word of Notes and Comments (ADR-0776): `Resolve Thread`, `has a note`. */
+    annotation(word: SheetAnnotationWord): string {
+        return this.word(`annotation.${word}`);
+    }
+
+    /** Why nothing was done to a Note or a Comment: `Type a text first.` */
+    annotationRefused(refusal: SheetAnnotationRefusal): string {
+        return this.word(`annotation.refused.${refusal}`);
+    }
+
+    /** What ends a text cut beside its cell (ADR-0776 section 3): the key that shows the rest. */
+    annotationMore(key: string): string {
+        return this.#say('annotation.more', key);
+    }
+
+    /** What the panel of `cell`'s Note or Comment Thread is called. */
+    annotationTitle(kind: 'note' | 'thread', cell: CellAddress): string {
+        return this.#say(`annotation.${kind}Title`, cell.toString());
     }
 
     /** Which cell a rule's Formula is written for, beside its field: `Write it for B2, …`. */

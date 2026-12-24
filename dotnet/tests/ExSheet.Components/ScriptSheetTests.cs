@@ -946,7 +946,7 @@ public class ScriptSheetTests : BunitContext
     {
         var cut = Render<ScriptSheetSupport.ScriptSheetWithToolbar>();
         Assert.Equal(
-            """["default",{"label":"Review","keyTip":"R","items":[{"button":1,"text":"Mark reviewed","keyTip":"M","content":false},"separator","bold",{"button":2,"text":"Flag","content":true}]},{"label":"View","keyTip":"W","items":["freezePanes"]},{"label":"Data","keyTip":"A","items":["sort"]},{"label":"Format","items":["conditionalFormat","dataValidation"]}]""",
+            """["default",{"label":"Review","keyTip":"R","items":[{"button":1,"text":"Mark reviewed","keyTip":"M","content":false},"separator","bold",{"button":2,"text":"Flag","content":true}]},{"label":"View","keyTip":"W","items":["freezePanes"]},{"label":"Data","keyTip":"A","items":["sort"]},{"label":"Format","items":["conditionalFormat","dataValidation","comments"]}]""",
             Attach().GetProperty("options").GetProperty("toolbar").GetRawText());
         // The rows and items draw nothing of their own: the Script Core draws the toolbar.
         Assert.Empty(cut.FindAll(".ex-sheet-toolbar-row"));
@@ -954,6 +954,19 @@ public class ScriptSheetTests : BunitContext
         cut.Render(ps => ps.Add(p => p.Reason, "Nothing to review."));
         var update = Assert.Single(Updates());
         Assert.Equal("Nothing to review.", update.GetProperty("options").GetProperty("toolbar")[1].GetProperty("items")[0].GetProperty("disabledReason").GetString());
+    }
+
+    [Fact] // ADR-0776 section 5: who is writing crosses as the Script Core spells it, an account only where there is one, and one with no name is refused
+    public void ADR0776_the_comment_author_crosses_with_its_account_where_it_has_one()
+    {
+        Sheet(ps => ps.Add(p => p.CommentAuthor, new global::ExSheet.Engine.CommentAuthor("Ada")));
+        Assert.Equal("""{"name":"Ada"}""", Attach().GetProperty("options").GetProperty("commentAuthor").GetRawText());
+
+        var cut = Sheet(ps => ps.Add(p => p.CommentAuthor, new global::ExSheet.Engine.CommentAuthor("Ada", "ada@example.com", "AD")));
+        cut.Render(ps => ps.Add(p => p.CommentAuthor, new global::ExSheet.Engine.CommentAuthor("Bo", "bo@example.com", "AD")));
+        Assert.Equal("""{"name":"Bo","userId":"bo@example.com","providerId":"AD"}""", Updates()[^1].GetProperty("options").GetProperty("commentAuthor").GetRawText());
+
+        Assert.Throws<ArgumentException>(() => Sheet(ps => ps.Add(p => p.CommentAuthor, new global::ExSheet.Engine.CommentAuthor(" "))));
     }
 
     [Fact] // ADR-0100: a button inside a component of the Consumer's that renders on its own reaches the browser, as it renders on its own

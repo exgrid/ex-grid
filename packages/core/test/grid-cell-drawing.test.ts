@@ -41,6 +41,9 @@ const part = (cell: HTMLElement, name: string): Element => {
     return found;
 };
 
+// A grid whose cell is given `mark`, as an untyped caller may hand one.
+const gridMarked = (mark: unknown): unknown => gridOf(onAmount({ mark: mark as CellMark }));
+
 describe('a Cell Bar', () => {
     it('ADR-0771: lies between the shares it is given, told to no reader, and the cell keeps its text and its name', async () => {
         const { root } = gridOf(onAmount({ bar: { ...bar, borderColour: 0x102030, fade: 'right' } }));
@@ -182,9 +185,8 @@ describe('a Cell Mark', () => {
     });
 
     it('ADR-0775, ADR-0033: a mark with no words or a colour that is no RGB is refused by name', () => {
-        const refused = (mark: unknown) => () => gridOf(onAmount({ mark: mark as CellMark }));
-        expect(refused({ colour: 0xC00000, label: ' ' })).toThrow('its label is not empty');
-        expect(refused({ colour: -1, label: 'x' })).toThrow('A Cell Mark\'s colour is an RGB number');
-        expect(refused('red')).toThrow('A Cell Mark is { colour, label }');
+        expect(() => gridMarked({ colour: 0xC00000, label: ' ' })).toThrow('its label is not empty');
+        expect(() => gridMarked({ colour: -1, label: 'x' })).toThrow('A Cell Mark\'s colour is an RGB number');
+        expect(() => gridMarked('red')).toThrow('A Cell Mark is { colour, label }');
     });
 });

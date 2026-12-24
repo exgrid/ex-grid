@@ -106,7 +106,7 @@ import {
 import { CopiedRange } from './copied-range';
 import type { GridCommand, GridContextMenuContext } from './grid-command';
 import {
-    contextMenuRoomPx, contextMenuStyle, editDialogStyle, fillBarStyle, framedContextMenuStyle, MenuItems, popoverAcross, popoverMinWidthPx, underCellStyle, type CellBoxPx, type MenuKeyTable, type MenuPlace, type VisualRect,
+    contextMenuRoomPx, contextMenuStyle, editDialogStyle, fillBarStyle, framedContextMenuStyle, MenuItems, popoverAcross, popoverMinWidthPx, besideCellStyle, underCellStyle, type CellBoxPx, type MenuKeyTable, type MenuPlace, type VisualRect,
 } from './menu-popover';
 import {
     checkedChrome, columnMenuExtra, ShownSlot, SlottedEditor, SlottedFilterPanel, SlottedFindPanel, SlottedMenu, type EditorField,
@@ -136,7 +136,7 @@ import { FormulaBar, formulaBarDeclarations, type FormulaBarDeclarations, type F
 import type { ColumnType } from '../query/columns';
 import { checkedAppearance, RowAppearances, type CellDrawing, type RowAppearance } from '../paint/row-appearances';
 import { hashesWhenOverflowing } from '../columns/overflow-rules';
-import { ConsumerPopoverFrame, type GridPopoverContext } from './consumer-popover';
+import { ConsumerPopoverFrame, type GridPopoverContext, type GridPopoverPlace } from './consumer-popover';
 import { ColumnWidthForm } from './column-width-form';
 import { checkedCompleteEditorText, checkedCompletion, CompletionBox, completionKey, completionPlace, type CompleteEditorText, type CompletionPlace } from './completion';
 import { checkedRewrite, pointArrowOf, pointOptions, pointStep, type GridEditorRewrite, type GridPointState, type PointOptions } from './point-mode';
@@ -1424,6 +1424,8 @@ type OpenPopover = MenuPopover | { readonly kind: 'find'; readonly element: HTML
         readonly closed: (() => void) | undefined;
         // The cell a Cell Button's press opened it under, and that cell's box as it stood then (ADR-0734 section 5).
         readonly under: { readonly row: unknown; readonly column: string; readonly box: CellBoxPx } | undefined;
+        // The Focus's cell's box as it stood when it was opened beside it (ADR-0776).
+        readonly beside: CellBoxPx | undefined;
     };
 
 type MenuPopover = {
@@ -10114,23 +10116,28 @@ export class GridView<Row> {
      * the grid (ADR-0039). Refused (false) while an edit is open, which the popover would take the keyboard from with
      * its text uncommitted. A label that names nothing is refused by name: a dialog that names nothing says nothing
      * to assistive technology (ADR-0033). The opening, a wrap and a close by the handle are each an input answered
-     * (ADR-0220); a popover that stood before is closed only once the new contents are made.
+     * (ADR-0220); a popover that stood before is closed only once the new contents are made. `place` 'besideFocus' stands it beside
+     * the Focus's cell instead, where the cell is in view and has the room (ADR-0776).
      */
-    openPopover(content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void): boolean {
+    openPopover(content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void, place: GridPopoverPlace = 'grid'): boolean {
         if (this.#destroyed) throw new Error('This grid was destroyed.');
         if (typeof content !== 'function') throw new TypeError("A Consumer's popover's content is a function that makes its element (ADR-0050, item 16).");
         if (typeof label !== 'string' || label.trim() === '') throw new TypeError("A Consumer's popover is named in the Consumer's words: its label is not empty (ADR-0033).");
         // Checked as a script may hand it, whatever its type says.
         const hears: unknown = closed;
         if (hears !== undefined && typeof hears !== 'function') throw new TypeError("A Consumer's popover's closed is the function that hears it close.");
+        const where: unknown = place;
+        if (where !== 'grid' && where !== 'besideFocus') throw new TypeError("A Consumer's popover's place is 'grid' or 'besideFocus' (ADR-0776).");
         if (this.#edit !== undefined) return false;
-        this.#standFrame(content, label, false, closed);
+        this.#reconcileSelection();
+        const focus = place === 'besideFocus' ? this.#held.selection.focus : undefined;
+        this.#standFrame(content, label, false, closed, undefined, focus === undefined ? undefined : this.#cellBoxPx(focus.row, focus.column));
         return true;
     }
 
     // Stands contents in the popover frame, the Consumer's or the grid's own, in place of any popover that stands.
     #standFrame(content: (context: GridPopoverContext) => HTMLElement, label: string, own: boolean, closed?: () => void,
-        under?: { readonly row: Row; readonly column: string; readonly box: CellBoxPx }): void {
+        under?: { readonly row: Row; readonly column: string; readonly box: CellBoxPx }, beside?: CellBoxPx): void {
         // The context speaks for this opening only: once another popover stands, its close closes nothing.
         const opening = {};
         const standing = (): ConsumerPopoverFrame | undefined => {
@@ -10149,7 +10156,7 @@ export class GridView<Row> {
         // The contents may have opened another popover as they were made: this one takes its place.
         this.#closePopover(false);
         const frame = new ConsumerPopoverFrame(this.#root.ownerDocument, label, contents, this.#answer);
-        this.#popover = { kind: 'consumer', element: frame.element, frame, opening, own, closed, under };
+        this.#popover = { kind: 'consumer', element: frame.element, frame, opening, own, closed, under, beside };
         this.#placePopover();
         if (under !== undefined) this.#markCellButtonsOpen();
         this.#scroller.after(frame.element);
@@ -10243,6 +10250,12 @@ export class GridView<Row> {
         // width (ADR-0050, item 16).
         if (popover.kind === 'consumer' && popover.under !== undefined) {
             setAttribute(popover.element, 'style', this.#underBar(underCellStyle(popover.under.box, this.#visibleWidthPx, this.#visibleHeightPx)));
+            return;
+        }
+        const besideCell = popover.kind !== 'consumer' || popover.beside === undefined ? undefined
+            : besideCellStyle(popover.beside, this.#bandHeightPx, this.#visibleWidthPx, this.#visibleHeightPx);
+        if (besideCell !== undefined) {
+            setAttribute(popover.element, 'style', this.#underBar(besideCell));
             return;
         }
         if (popover.kind === 'consumer') {
