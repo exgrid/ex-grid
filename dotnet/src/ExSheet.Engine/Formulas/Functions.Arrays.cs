@@ -112,12 +112,6 @@ internal static partial class FunctionLibrary
             }
             return true;
         }
-        static bool SameItem(Value? x, Value? y) => (x, y) switch
-        {
-            (null, null) => true,
-            ({ } a, { } b) => a.Kind == b.Kind && (a.IsError ? a.Error == b.Error : Evaluator.Compare(a, b) == 0),
-            _ => false,
-        };
 
         // Each line's first equal, then how many there are of it.
         var first = new int[count];
@@ -320,6 +314,14 @@ internal static partial class FunctionLibrary
         var byText = errors.OrderBy(e => e.ToText(), StringComparer.OrdinalIgnoreCase).ToList();
         return byNumber.SequenceEqual(byText);
     }
+
+    /// <summary>Whether two Values are one of a kind to <c>UNIQUE</c>.</summary>
+    private static bool SameItem(Value? x, Value? y) => (x, y) switch
+    {
+        (null, null) => true,
+        ({ } a, { } b) => a.Kind == b.Kind && (a.IsError ? a.Error == b.Error : Evaluator.Compare(a, b) == 0),
+        _ => false,
+    };
 
     private static ValueArray Reorder(ValueArray array, int[] order, bool byColumn)
     {

@@ -365,6 +365,8 @@ them:
 | `BYCOL` | `array, lambda` |
 | `MAKEARRAY` | `rows, cols, lambda` |
 | `ISOMITTED` | `argument` |
+| `GROUPBY` | `row_fields, values, function, [field_headers], [total_depth], [sort_order], [filter_array], [field_relationship]` |
+| `PIVOTBY` | `row_fields, col_fields, values, function, [field_headers], [row_total_depth], [row_sort_order], [col_total_depth], [col_sort_order], [filter_array], [relative_to]` |
 
 A Formula whose result is an array of more than one Value **spills** (ADR-0125): its cell, the
 Anchor, shows the first Value, and the cells below and to the right show the rest, holding no

@@ -96,6 +96,15 @@ const kinds = {
     letName: () => 'f',
     size: (r: Draw) => r.pick(['1', '2', '3', '4', '0', '2.5', 'A2', '"2"', '-1']),
     called: (r: Draw) => r.pick(['f(2)', 'f(A1:A3)', 'f(f(1))', 'f()', 'f(1,2)', 'SUM(f(B1:B4))', 'MAP(A1:B2,f)', 'BYROW(A1:C3,f)', 'f']),
+    /** Labels of the list, its fruit or its small numbers, with and without what stands over them, and the numbers and texts they group. */
+    grouped: (r: Draw) => r.pick(['K2:K12', 'K1:K12', 'E1:E12', 'E2:E12', 'K2:L12', 'E1:F12', 'E2:E12', 'K2:K12', 'C1:C12', 'A2:A12', 'HSTACK(E2:E12,K2:K12)', 'HSTACK(E2:E12,MOD(L2:L12,3))']),
+    across: (r: Draw) => r.pick(['MOD(L2:L12,3)', 'MOD(L2:L12,3)', 'E2:E12', 'E1:E12', 'K2:K12', 'E1:F12']),
+    totalled: (r: Draw) => r.pick(['L2:L12', 'L2:L12', 'L1:L12', 'D2:D12', 'L2:M12', 'M2:M12', 'K2:K12', 'A1:A12']),
+    totals: (r: Draw) => r.pick(['SUM', 'COUNT', 'AVERAGE', 'PERCENTOF', 'MAX', 'COUNTA', 'ARRAYTOTEXT', 'STDEV.S', 'MODE.SNGL', 'LAMBDA(v,SUM(v)/2)', 'LAMBDA(v,w,ROWS(v)/ROWS(w))', 'HSTACK(SUM,COUNT)', 'HSTACK(PERCENTOF,MEDIAN,MAX)', 'LAMBDA(v,v)', 'ABS']),
+    headed: (r: Draw) => r.pick(['', '', '0', '1', '3', '2']),
+    depth: (r: Draw) => r.pick(['', '0', '1', '-1', '2', '-2', '3']),
+    ranked: (r: Draw) => r.pick(['', '', '1', '-1', '2', '-2', '3', '-3', 'HSTACK(-1,2)', 'HSTACK(-2,-1)', '0']),
+    kept: (r: Draw) => r.pick(['', '', '', 'L2:L12>5', 'L1:L12>3', 'E2:E12', 'L2:L12>30']),
     table: (r: Draw) => r.pick(['A1:C12', 'A1:E3', 'C1:D12', 'E1:E12']),
 } as const;
 type Kind = keyof typeof kinds;
@@ -183,6 +192,10 @@ const calls: readonly (readonly [string, ...Kind[]])[] = [
     ...['TBILLEQ', 'TBILLPRICE'].map(name => [name, 'settled', 'firstPaid', 'interest'] as const), ['TBILLYIELD', 'settled', 'firstPaid', 'paid'],
     ['MAP', 'block', 'each'], ['MAP', 'block', 'block', 'fold'], ['MAP', 'xs', 'fold'], ['BYROW', 'block', 'each'], ['BYCOL', 'block', 'each'],
     ['REDUCE', 'start', 'block', 'fold'], ['SCAN', 'start', 'block', 'fold'], ['MAKEARRAY', 'size', 'size', 'fold'], ['LET', 'letName', 'each', 'called'],
+    ...[1, 2, 3, 4, 5].flatMap(() => [
+        ['GROUPBY', 'grouped', 'totalled', 'totals'], ['GROUPBY', 'grouped', 'totalled', 'totals', 'headed', 'depth', 'ranked', 'kept', 'flag'],
+        ['PIVOTBY', 'grouped', 'across', 'totalled', 'totals'], ['PIVOTBY', 'grouped', 'across', 'totalled', 'totals', 'headed', 'depth', 'ranked', 'depth', 'ranked', 'kept', 'basis'],
+    ] as const),
     ['FORECAST', 'number', 'x', 'y'], ['FREQUENCY', 'positive', 'bins'], ['STANDARDIZE', 'number', 'number', 'number'], ['PROB', 'ties', 'ties', 'small', 'small'],
 ];
 

@@ -27,13 +27,15 @@ export function namedFunction(name: string): FunctionDefinition | undefined {
     return definition !== undefined && named.has(definition.name) ? definition : undefined;
 }
 
-/** Which argument of a call asks for a `LAMBDA`, from 0, or `undefined` for a function that asks for none. */
-export function lambdaPlace(call: FunctionNode): number | undefined {
-    if (call.function === undefined) return undefined;
+/** Whether argument `index` of a call, from 0, may name a function: where a `LAMBDA` is asked for, and in the `HSTACK` that gives `GROUPBY` several (ADR-0846). */
+export function mayNameFunction(call: FunctionNode, index: number): boolean {
+    if (call.function === undefined) return false;
     switch (call.function.name) {
-        case 'BYROW': case 'BYCOL': return 1;
-        case 'REDUCE': case 'SCAN': case 'MAKEARRAY': return 2;
-        case 'MAP': return call.arguments.length - 1;
-        default: return undefined;
+        case 'BYROW': case 'BYCOL': return index === 1;
+        case 'REDUCE': case 'SCAN': case 'MAKEARRAY': case 'GROUPBY': return index === 2;
+        case 'PIVOTBY': return index === 3;
+        case 'MAP': return index === call.arguments.length - 1;
+        case 'HSTACK': return true;
+        default: return false;
     }
 }

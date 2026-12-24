@@ -112,6 +112,13 @@
             out. Change a figure or a rate, or type a function of your own:
             <code>=LAMBDA(x,y,x*(1+y))(200,10%)</code>.
         </DocsExample>
+        <DocsExample Title="Grouped totals in one Formula" Builtin="typeof(Groupings)" Mud="typeof(GroupingsMud)" Files="@(["Examples/Sheet/SalesByRegion.cs"])">
+            Change a sale, a region or a quarter, and the three tables follow. <code>F1</code> totals each region, the largest
+            first. <code>F8</code> sets the regions against the quarters with <code>PIVOTBY</code>, and leaves a crossing with no
+            sales blank. <code>F14</code> groups by region and product, with a total of each region and each group's part of the
+            whole. In an empty cell such as <code>A16</code>, a <code>LAMBDA</code> totals as you say:
+            <code>=GROUPBY(A2:A13,D2:D13,LAMBDA(v,MAX(v)-MIN(v)))</code>.
+        </DocsExample>
     </DocsSection>
 
     <DocsSection Title="Functions of your own">

@@ -397,6 +397,8 @@ A result of more than one cell spills (ADR-0125, which replaced ADR-0047's refus
 | `WRAPROWS` | Supported | — | |
 | `WRAPCOLS` | Supported | — | |
 | `TRIMRANGE` | Supported | — | A Reference when given one; a range with nothing in it is refused |
+| `GROUPBY` | Supported | — | One function, or several named ones side by side by `HSTACK` over one column of values. With two fields or more, `total_depth` must be given. Generated headers (`field_headers` 2) are refused (ADR-0846) |
+| `PIVOTBY` | Supported | — | As `GROUPBY`, with one column field and one column of values; headers shown, and a parent's total in `relative_to`, are refused (ADR-0846) |
 
 ### Random
 
@@ -630,7 +632,7 @@ function Excel adds is listed here.
 - **E**: `ECMA.CEILING`, `EUROCONVERT`
 - **F**: `FIELDVALUE`, `FILTERXML`, `FINDB`, `FORECAST.ETS`, `FORECAST.ETS.CONFINT`,
   `FORECAST.ETS.SEASONALITY`, `FORECAST.ETS.STAT`
-- **G**: `GETPIVOTDATA`, `GROUPBY`
+- **G**: `GETPIVOTDATA`
 - **H**: `HYPERLINK`
 - **I**: `IMABS`, `IMAGE`, `IMAGINARY`, `IMARGUMENT`, `IMCONJUGATE`, `IMCOS`, `IMCOSH`, `IMCOT`,
   `IMCSC`, `IMCSCH`, `IMDIV`, `IMEXP`, `IMLN`, `IMLOG10`, `IMLOG2`, `IMPOWER`, `IMPRODUCT`,
@@ -638,7 +640,7 @@ function Excel adds is listed here.
 - **J**: `JIS`
 - **L**: `LEFTB`, `LENB`
 - **M**: `MIDB`
-- **P**: `PHONETIC`, `PIVOTBY`, `PY`
+- **P**: `PHONETIC`, `PY`
 - **R**: `REGISTER.ID`, `REPLACEB`, `RIGHTB`, `RTD`
 - **S**: `SEARCHB`, `SHEET`, `SHEETS`, `STOCKHISTORY`
 - **T**: `TRANSLATE`

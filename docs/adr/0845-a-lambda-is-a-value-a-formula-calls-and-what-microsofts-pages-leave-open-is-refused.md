@@ -37,6 +37,8 @@ over arrays of different sizes, a size of `MAKEARRAY` that is not whole, and `IS
 
 **A function's name in the `LAMBDA`'s place**, `BYROW(A1:C2,SUM)`, is taken for the 16 functions `GROUPBY`'s page offers.
 Any other is refused.
+[ADR-0846](0846-groupby-and-pivotby-lay-out-what-accounts-of-excel-agree-on-and-refuse-the-rest.md) takes the same names inside
+the `HSTACK` that gives `GROUPBY` several.
 
 **Limits.** Calls nest 256 deep inside a `LAMBDA`'s own, counting every function between them, and one Formula makes at
 most 1,048,576 calls. Past either the Formula is refused, at the same step in both engines. Excel's page gives `#NUM!` for

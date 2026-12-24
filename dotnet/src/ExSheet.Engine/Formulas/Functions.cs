@@ -643,6 +643,9 @@ internal static partial class FunctionLibrary
         new("BYCOL", 2, 2, "array, lambda", "Returns what a LAMBDA answers for each column.", ByCol) { ThreeD = Unasked },
         new("MAKEARRAY", 3, 3, "rows, cols, lambda", "Returns an array of the size asked, each value a LAMBDA's.", MakeArray) { ThreeD = Unasked },
         new("ISOMITTED", 1, 1, "argument", "Checks whether a LAMBDA's parameter was left out.", IsOmitted) { ThreeD = Unasked },
+        // ADR-0846: a table grouped and totalled in one Formula.
+        new("GROUPBY", 3, 8, "row_fields, values, function, [field_headers], [total_depth], [sort_order], [filter_array], [field_relationship]", "Groups rows by their fields and totals the values of each group.", GroupBy) { ThreeD = Unasked },
+        new("PIVOTBY", 4, 11, "row_fields, col_fields, values, function, [field_headers], [row_total_depth], [row_sort_order], [col_total_depth], [col_sort_order], [filter_array], [relative_to]", "Groups by rows and by columns and totals the values where they cross.", PivotBy) { ThreeD = Unasked },
     ];
 
     // ---- Aggregates: SUM, AVERAGE, MIN, MAX ----------------------------------------------
