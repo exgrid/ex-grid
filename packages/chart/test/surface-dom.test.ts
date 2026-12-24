@@ -37,7 +37,7 @@ const deltas = ['10P', '25P', 'ATM', '25C', '10C'];
 const tenors = ['1W', '1M', '3M', '6M', '1Y', '2Y', '5Y', '10Y'];
 
 // The demo's volatility surface: five deltas by eight tenors, with a hole at 25C 5Y.
-function vol(run = 0): SurfaceDefinition {
+function vol(run = 0, notes: readonly string[] = []): SurfaceDefinition {
     const smile = [1.6, 0.5, 0, 0.3, 1.1] as const;
     return SurfaceDefinition.grid({
         x: { title: 'Delta', values: deltas },
@@ -46,6 +46,7 @@ function vol(run = 0): SurfaceDefinition {
             : Math.round((9.5 + 1.8 * Math.exp(-t / 2.5) + 0.12 * t + elementAt(smile, i) * (1 + 0.1 * t) + run * 0.2) * 100) / 100))),
         zTitle: 'Volatility',
         zFormat: v => `${Number(v).toFixed(2)}%`,
+        notes,
     });
 }
 
@@ -258,6 +259,25 @@ describe('createSurface', () => {
         expect(text).toMatch(/^<svg [^>]*><rect width="640" height="420"/);
         expect(text).toContain('viewBox="0 0 640 420"');
         await expect(surface.download('csv')).resolves.toBe(false);
+    });
+
+    it('ADR-0257: the Notes of a surface, the method that made it among them, are in its picture, which is taller by them', () => {
+        const { root, surface } = mount({ definition: vol(0, ['Linear on Delaunay triangles.']) });
+        const text = String(surface.svgText());
+        expect([...root.querySelectorAll('.ex-chart-notes li')].map(li => li.textContent)).toEqual(['Linear on Delaunay triangles.']);
+        expect(text).toMatch(/>Linear on Delaunay triangles\.<\/text><\/svg>$/);
+        const height = Number(/^<svg [^>]*height="([\d.]+)"/.exec(text)?.[1]);
+        expect(height).toBeGreaterThan(420);
+        expect(text).toContain(`viewBox="0 0 640 ${String(height)}"`);
+        expect(text).toContain(`<rect width="640" height="${String(height)}"`);
+    });
+
+    it('ADR-0274, ADR-0282: the vertical\'s title stays inside the drawing, whose picture is cut there', () => {
+        const { root } = mount({ definition: vol(), width: 300, height: 260 });
+        const title = [...root.querySelectorAll('.ex-chart-surface-title')].find(t => t.textContent === 'Volatility');
+        // It ends where it is written, so that much of it stands to the left.
+        expect(title?.getAttribute('text-anchor')).toBe('end');
+        expect(Number(title?.getAttribute('x'))).toBeGreaterThan(60);
     });
 
     it('destroy empties the element, leaves the Consumer\'s style, and refuses another update', () => {

@@ -419,13 +419,13 @@ export class ChartElement {
         }
         const svg = svgFile({
             scene, width: this.#width, height: this.#height, fontSize: this.#fontSize, lineHeight: this.#lineHeight,
-            summary: this.#summary, theme: screenTheme(this.#root),
+            summary: this.#summary, theme: screenTheme(this.#root), textWidth: resolveMetrics(metrics).textWidth,
         });
         if (format === 'svg') {
-            save(name, mediaType(format), svg);
+            save(name, mediaType(format), svg.text);
             return true;
         }
-        save(name, mediaType(format), await paintPng(svg, this.#width, this.#height));
+        save(name, mediaType(format), await paintPng(svg.text, this.#width, svg.height));
         return true;
     }
 

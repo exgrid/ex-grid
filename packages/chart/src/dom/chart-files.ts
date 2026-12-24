@@ -6,6 +6,7 @@ import type { ChartScene } from '../scene';
 import { drawingParts } from './chart-drawing';
 import { stylesheetText } from './shipped-stylesheet';
 import { element, escapeText, n } from './svg-markup';
+import { wrappedText } from './wrapped-text';
 
 /** The formats a chart saves as. */
 export type ChartFileFormat = 'csv' | 'svg' | 'png';
@@ -60,6 +61,31 @@ export function screenTheme(root: Element): string {
     return themeStyle([...tokenNames.map(name => style.getPropertyValue(`--_ex-chart-${name}`).trim()), style.fontFamily]);
 }
 
+/** A drawing's Notes as its file writes them, under it. */
+export interface FileNotes {
+    readonly markup: string;
+    /** What they add to the file's height; 0 where there are none. */
+    readonly height: number;
+}
+
+/**
+ * The Notes under a file's drawing (ADR-0257), as the page has them under the chart: a point before each, in lines no wider than the
+ * drawing. `attributes` are those of each text.
+ */
+export function fileNotes(notes: readonly string[], d: { readonly width: number; readonly height: number; readonly fontSize: number; readonly lineHeight: number },
+    textWidth: (text: string) => number, attributes: readonly (readonly [string, string])[]): FileNotes {
+    if (notes.length === 0) {
+        return { markup: '', height: 0 };
+    }
+    const [indent, gap] = [1.2 * d.fontSize, 0.4 * d.fontSize];
+    const lines = notes.flatMap(note => wrappedText(note, d.width - indent - gap, textWidth).map((text, i) => ({ text, first: i === 0 })));
+    const markup = lines.map(({ text, first }, i) => {
+        const at = (x: number): [string, string][] => [['x', n(x)], ['y', n(d.height + (i + 0.5) * d.lineHeight)], ['dy', '0.35em']];
+        return (first ? element('text', [...attributes, ...at(gap)], '•') : '') + element('text', [...attributes, ...at(indent)], escapeText(text));
+    }).join('');
+    return { markup, height: lines.length * d.lineHeight + gap };
+}
+
 /** What a saved SVG is drawn from. */
 export interface FileDrawing {
     readonly scene: ChartScene;
@@ -69,22 +95,32 @@ export interface FileDrawing {
     readonly lineHeight: number;
     readonly summary: string;
     readonly theme: string;
+    readonly textWidth: (text: string) => number;
+}
+
+/** A saved SVG and its height, which is the drawing's and its Notes'. */
+export interface SvgFile {
+    readonly text: string;
+    readonly height: number;
 }
 
 // The stylesheet as an SVG's style element holds it: inside CDATA, so a selector's > stays CSS.
 const styleMarkup = (): string => `<![CDATA[${stylesheetText.replaceAll(']]>', ']]]]><![CDATA[>')}]]>`;
 
-/** The SVG text of the drawing as it stands, without the pointer's guide, tooltip or band. */
-export function svgFile(d: FileDrawing): string {
+/** The SVG of the drawing as it stands with its Notes under it (ADR-0257), without the pointer's guide, tooltip or band. */
+export function svgFile(d: FileDrawing): SvgFile {
+    const notes = fileNotes(d.scene.notes, d, d.textWidth, [['class', 'ex-chart-file-note']]);
+    const height = d.height + notes.height;
     const content = `<style>${styleMarkup()}</style>`
         + element('title', [], escapeText(d.summary))
         // A file has no page behind it: the background is drawn, so a PNG is not transparent.
-        + element('rect', [['class', 'ex-chart-file-background'], ['width', n(d.width)], ['height', n(d.height)]])
-        + drawingParts(d.scene, d.lineHeight).map(p => p.markup).join('');
-    return '<?xml version="1.0" encoding="UTF-8"?>\n' + element('svg', [
-        ['xmlns', 'http://www.w3.org/2000/svg'], ['class', 'ex-chart ex-chart-svg ex-chart-file'], ['width', n(d.width)], ['height', n(d.height)],
-        ['viewBox', `0 0 ${n(d.width)} ${n(d.height)}`], ['style', `font-size:${n(d.fontSize)}px;--ex-chart-line-height:${n(d.lineHeight)}px;${d.theme}`],
+        + element('rect', [['class', 'ex-chart-file-background'], ['width', n(d.width)], ['height', n(height)]])
+        + drawingParts(d.scene, d.lineHeight).map(p => p.markup).join('') + notes.markup;
+    const text = '<?xml version="1.0" encoding="UTF-8"?>\n' + element('svg', [
+        ['xmlns', 'http://www.w3.org/2000/svg'], ['class', 'ex-chart ex-chart-svg ex-chart-file'], ['width', n(d.width)], ['height', n(height)],
+        ['viewBox', `0 0 ${n(d.width)} ${n(height)}`], ['style', `font-size:${n(d.fontSize)}px;--ex-chart-line-height:${n(d.lineHeight)}px;${d.theme}`],
     ], content);
+    return { text, height };
 }
 
 /** Saves bytes under a file name, through a Blob and an object URL revoked once the save has started: one click saves. */

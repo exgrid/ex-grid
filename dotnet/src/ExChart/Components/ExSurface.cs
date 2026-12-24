@@ -119,8 +119,8 @@ public sealed class ExSurface : ComponentBase, IAsyncDisposable
     }
 
     /// <summary>
-    /// The drawing as it stands — turned, zoomed and panned as the user left it — as SVG text that carries its size and
-    /// its colours, for a file (ADR-0282). Null while the surface is not attached.
+    /// The drawing as it stands — turned, zoomed and panned as the user left it — with its Notes under it (ADR-0257), as SVG
+    /// text that carries its size and its colours, for a file (ADR-0282). Null while the surface is not attached.
     /// </summary>
     public async ValueTask<string?> SvgTextAsync() =>
         _mount is { } mount ? await mount.AskTextAsync("svgText") : null;

@@ -15,7 +15,7 @@ import { defaultSurfaceView, SurfaceDefinition, type SurfaceSlice, type SurfaceV
 import { surfaceMesh, surfaceSlicePath, surfaceSummary, type SurfaceMesh, type SurfaceMeshPoint } from '../surface-mesh';
 import { tooltipAt } from './chart-drawing';
 import { ChartElement } from './chart-element';
-import { fileName, mediaType, paintPng, save, type ChartFileFormat } from './chart-files';
+import { fileName, fileNotes, mediaType, paintPng, save, type ChartFileFormat, type SvgFile } from './chart-files';
 import { chartWord, chartWordIds, type ChartLabel } from './chart-words';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { clamp, drawSurface, sliceAxisAt, type DrawnSurfacePoint, type SurfaceDrawing } from './surface-drawing';
@@ -255,16 +255,23 @@ export class SurfaceElement {
     }
 
     /**
-     * The drawing as it stands — turned, zoomed and panned as the user left it — as SVG text that carries its
-     * size and its colours resolved, for a file (ADR-0282): painted off the page, it has no stylesheet to read.
-     * `undefined` once the surface is destroyed.
+     * The drawing as it stands — turned, zoomed and panned as the user left it — with its Notes under it (ADR-0257), as SVG
+     * text that carries its size and its colours resolved, for a file (ADR-0282): painted off the page, it has no stylesheet
+     * to read. `undefined` once the surface is destroyed.
      */
     svgText(): string | undefined {
+        return this.#file()?.text;
+    }
+
+    #file(): SvgFile | undefined {
         if (this.#destroyed) {
             return undefined;
         }
         const width = this.#width;
-        const height = this.#height;
+        const font = densityText(this.#density);
+        const notes = fileNotes(this.#notesShown(), { width, height: this.#height, fontSize: font.fontSizePx, lineHeight: Math.ceil(font.fontSizePx * 1.4) },
+            text => font.textWidthPx(text), [['style', `fill:${getComputedStyle(this.#notes ?? this.#root).color}`]]);
+        const height = this.#height + notes.height;
         const svg = this.#svg;
         const copy = svg.cloneNode(true);
         if (!(copy instanceof SVGSVGElement)) {
@@ -294,7 +301,9 @@ export class SurfaceElement {
         backdrop.setAttribute('height', n(height));
         backdrop.setAttribute('style', `fill:${background}`);
         copy.prepend(backdrop);
-        return new XMLSerializer().serializeToString(copy);
+        const end = '</svg>';
+        const text = new XMLSerializer().serializeToString(copy);
+        return { text: `${text.slice(0, -end.length)}${notes.markup}${end}`, height };
     }
 
     /**
@@ -303,16 +312,16 @@ export class SurfaceElement {
      * table" — and once the surface is destroyed.
      */
     async download(format: ChartFileFormat): Promise<boolean> {
-        const text = format === 'csv' ? undefined : this.svgText();
-        if (text === undefined) {
+        const file = format === 'csv' ? undefined : this.#file();
+        if (file === undefined) {
             return false;
         }
         const { title } = this.#options;
         const name = fileName(this.#options.fileName, blank(title) ? 'surface' : title, format);
         if (format === 'svg') {
-            save(name, mediaType(format), text);
+            save(name, mediaType(format), file.text);
         } else {
-            save(name, mediaType(format), await paintPng(text, this.#width, this.#height));
+            save(name, mediaType(format), await paintPng(file.text, this.#width, file.height));
         }
         return true;
     }
@@ -445,12 +454,13 @@ export class SurfaceElement {
         if (mesh === undefined) {
             throw new Error('Internal: the surface is drawn before its mesh is built.');
         }
-        const from = [mesh, this.#view, this.#slicePath, this.#width, this.#height];
+        const density = this.#density;
+        const from = [mesh, this.#view, this.#slicePath, this.#width, this.#height, density];
         if (this.#drawing !== null && from.every((v, i) => v === this.#drawnFrom[i])) {
             return;
         }
         this.#drawnFrom = from;
-        const drawing = drawSurface(mesh, this.#view, this.#slicePath, this.#width, this.#height);
+        const drawing = drawSurface(mesh, this.#view, this.#slicePath, this.#width, this.#height, text => densityText(density).textWidthPx(text));
         this.#drawing = drawing;
         const svg = this.#svg;
         svg.setAttribute('width', n(this.#width));
@@ -795,8 +805,12 @@ export class SurfaceElement {
         }
     }
 
+    #notesShown(): readonly string[] {
+        return [...this.#definition.allNotes, ...(this.#sliceNote === null ? [] : [this.#sliceNote])];
+    }
+
     #paintNotes(): void {
-        const notes = [...this.#definition.allNotes, ...(this.#sliceNote === null ? [] : [this.#sliceNote])];
+        const notes = this.#notesShown();
         const shape = JSON.stringify(notes);
         if (shape === this.#notesShape) {
             return;
