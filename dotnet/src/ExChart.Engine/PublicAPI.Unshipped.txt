@@ -1,8 +1,14 @@
 #nullable enable
 ExChart.Engine.AxisTicks.Angle.get -> int
 ExChart.Engine.AxisTicks.Angle.init -> void
+ExChart.Engine.ChartAxis.Down.get -> bool
+ExChart.Engine.ChartAxis.Down.init -> void
 ExChart.Engine.ChartReading.Totals.get -> ExChart.Engine.EquatableList<ExChart.Engine.ReadingTotal!>!
 ExChart.Engine.ChartReading.Totals.init -> void
+ExChart.Engine.ChartScene.Down.get -> bool
+ExChart.Engine.ChartScene.Down.init -> void
+ExChart.Engine.ChartScene.Rises.get -> bool
+ExChart.Engine.ChartScene.Rises.init -> void
 ExChart.Engine.ChartScene.XAngle.get -> int
 ExChart.Engine.ChartScene.XAngle.init -> void
 ExChart.Engine.ChartScene.XInset.get -> double
@@ -80,6 +86,8 @@ ExChart.Engine.SeriesDrawing.Bars.init -> void
 ExChart.Engine.SeriesKind.Amount = 6 -> ExChart.Engine.SeriesKind
 ExChart.Engine.SeriesPiece.Bars.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedBar>!
 ExChart.Engine.SeriesPiece.Bars.init -> void
+ExChart.Engine.VerticalAxis.Lies.get -> bool
+ExChart.Engine.VerticalAxis.Lies.init -> void
 override ExChart.Engine.DrawnBar.GetHashCode() -> int
 override ExChart.Engine.PlacedBar.GetHashCode() -> int
 override ExChart.Engine.PlacedTotal.GetHashCode() -> int

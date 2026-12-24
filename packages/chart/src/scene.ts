@@ -17,7 +17,7 @@ import { keyColumnWidth, keyGap, maxRadius, pointKeys, pointScaleNotes, type Col
 import { candlePeriods, candlesOf, periodName, type DrawnCandle } from './price-ranges';
 import { drawSeries, seriesDrawing, type Bounds, type DrawnMarker, type DrawnPoint, type DrawnWhisker, type SeriesDrawing } from './series-drawing';
 import { thin, thinnedThrough } from './thinning';
-import { decades, horizontalTicks, logSteps, nameTicks, nice, tenor, type AxisStyle } from './ticks';
+import { cut, decades, fitLabels, horizontalTicks, logSteps, nameTicks, nice, tenor, type AxisStyle, type AxisTicks } from './ticks';
 import { axisWrites, toNumber, writePosition, writeValue } from './values';
 
 /** Where a panel's legend sits (ADR-0271). */
@@ -63,7 +63,7 @@ export interface LegendEntry {
 /** A tick of a vertical axis: its value, its height in pixels, and its label. */
 export type VerticalTick = readonly [value: number, y: number, label: string];
 
-/** A vertical axis, laid out. */
+/** A vertical axis, laid out; or, on a chart whose positions run down, an axis of values that lies along the plots' foot or head (ADR-0753). */
 export interface VerticalAxis {
     /** Which side it stands on. */
     readonly side: AxisSide;
@@ -77,6 +77,12 @@ export interface VerticalAxis {
     readonly broken: boolean;
     /** Whether it is logarithmic, its `min` and `max` then both above zero (ADR-0290). */
     readonly logarithmic: boolean;
+    /**
+     * Whether it lies, its least value at the plot's left: the left axis along the plot's foot and the right one along
+     * its head (ADR-0753). A tick's height is then how far across it stands, and its label is empty where it was left
+     * out so as not to touch the one before.
+     */
+    readonly lies: boolean;
 }
 
 /** A Price Range's candle in pixels (ADR-0300). */
@@ -257,8 +263,16 @@ export type HorizontalTick = readonly [position: number, x: number, label: strin
 /** A position the pointer can be over, and its pixel. */
 export type PointerPosition = readonly [position: number, x: number];
 
-/** A chart laid out in CSS pixels as immutable pieces (ADR-0252). */
+/**
+ * A chart laid out in CSS pixels as immutable pieces (ADR-0252). Where its positions run down (ADR-0753), whatever is
+ * placed by a position and a value has its `x` and its `y` changed places: `x` is where the position stands, down the
+ * chart, and `y` where the value does, across it. A box is in the chart's own pixels either way.
+ */
 export interface ChartScene {
+    /** Whether the positions run down the chart's left side, and the panels stand side by side (ADR-0753). */
+    readonly down: boolean;
+    /** Whether a down axis' positions rise, the first at its foot: numbers do, names and dates read from the top (ADR-0753). */
+    readonly rises: boolean;
     /** The panels, top to bottom. */
     readonly panels: readonly PanelScene[];
     /** The horizontal axis' ticks, each with its pixel position. */
@@ -307,24 +321,26 @@ export interface SceneOptions {
 export function yOf(axis: VerticalAxis, value: number, plot: Box): number {
     const share = axis.max === axis.min ? 0.5
         : axis.logarithmic ? Math.log(value / axis.min) / Math.log(axis.max / axis.min) : (value - axis.min) / (axis.max - axis.min);
-    return plot.y + plot.height - share * plot.height;
+    return axis.lies ? plot.x + share * plot.width : plot.y + plot.height - share * plot.height;
 }
 
 /** The value that stands at height `y` on `plot`. */
 export function valueAt(axis: VerticalAxis, y: number, plot: Box): number {
-    const share = plot.height === 0 ? 0.5 : (plot.y + plot.height - y) / plot.height;
+    const share = axis.lies ? (plot.width === 0 ? 0.5 : (y - plot.x) / plot.width) : plot.height === 0 ? 0.5 : (plot.y + plot.height - y) / plot.height;
     return axis.logarithmic ? axis.min * (axis.max / axis.min) ** share : axis.min + share * (axis.max - axis.min);
 }
 
-/** The position across that stands at `x` pixels, on a proportional or logarithmic axis. */
+/** The position that stands at `x` pixels along a proportional or logarithmic axis: across the chart, or down it where its positions run down. */
 export function positionAt(scene: ChartScene, x: number): number {
     const first = scene.panels[0];
     if (first === undefined) {
         return scene.xFrom;
     }
-    const plot = first.plot;
-    const width = plot.width - 2 * scene.xInset;
-    const share = width <= 0 ? 0.5 : (x - plot.x - scene.xInset) / width;
+    const { plot } = first;
+    const [start, length] = scene.down ? [plot.y, plot.height] : [plot.x, plot.width];
+    const width = length - 2 * scene.xInset;
+    const along = width <= 0 ? 0.5 : (x - start - scene.xInset) / width;
+    const share = scene.rises ? 1 - along : along;
     return scene.logarithmicX ? scene.xFrom * (scene.xTo / scene.xFrom) ** share : scene.xFrom + share * (scene.xTo - scene.xFrom);
 }
 
@@ -336,6 +352,12 @@ const loneShare = 0.1;
 
 // A bar's widest, in lines of text (ADR-0750).
 const widestBar = 4;
+
+// The most of a down axis' chart its names may take across; one that would take more is cut (ADR-0753).
+const widestNames = 0.4;
+
+// How many round steps an axis of values takes, about.
+const usualSteps = 5;
 
 // A candle's body against the width it stands for.
 const bodyShare = 0.7;
@@ -351,6 +373,8 @@ export interface Frame {
     readonly plotLeft: number;
     readonly plotWidth: number;
     readonly devicePixels: number;
+    /** What a legend at the chart's side takes of its width. */
+    readonly column: { readonly left: number; readonly right: number };
 }
 
 interface PanelSpec {
@@ -383,7 +407,8 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
     const independentPanels = new Set<string>(independentScales);
     const m = resolveMetrics(metrics);
     const { looks, coloursRepeat } = appearanceOf(definition, m.colourSlots);
-    const { axis, visible, from, to, plotLeft, plotWidth, devicePixels } = frame(definition, m, view, hidden, legendPosition);
+    const framed = frame(definition, m, view, hidden, legendPosition);
+    const { axis, visible, from, to } = framed;
     const legendKeys = legendKeysOf(definition.series);
     const categories = axis.effectiveScale === 'categories';
     const logX = axis.effectiveScale === 'logarithmic';
@@ -399,54 +424,23 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
         notes.push(`"${key}" is hidden, but no series has that key.`);
     }
     // A scale asked for and not drawn is said by name (ADR-0290).
+    const way = axis.down ? 'down' : 'across';
     const bounded = visible.find(s => lowBound(s.xInterval) !== undefined);
     if (view.scale === 'logarithmic' && !logX && axis.values === 'numbers' && bounded !== undefined && !visible.some(reachesZeroAcross)) {
         const low = defined(lowBound(bounded.xInterval), 'the low bound');
         const meaning = defined(bounded.xInterval, 'the horizontal interval').meaning;
-        notes.push(`The axis across stays proportional: '${bounded.name}' has a bound of ${upToPlaces(low[1], 4)} in its ${meaning} at ${writePosition(axis, low[0])}, which a logarithmic axis cannot place.`);
+        notes.push(`The axis ${way} stays proportional: '${bounded.name}' has a bound of ${upToPlaces(low[1], 4)} in its ${meaning} at ${writePosition(axis, low[0])}, which a logarithmic axis cannot place.`);
     } else if (view.scale === 'logarithmic' && !logX) {
-        notes.push(notLogarithmic(visible.find(s => reachesZeroAcross(s) || lowBound(s.xInterval) !== undefined), 'across', axis.values !== 'numbers'));
+        notes.push(notLogarithmic(visible.find(s => reachesZeroAcross(s) || lowBound(s.xInterval) !== undefined), way, axis.values !== 'numbers'));
     }
     let logY = view.yScale === 'logarithmic';
     if (logY) {
-        const refusal = logarithmicRefusal(visible, axis, from, to, devicePixels);
+        const refusal = logarithmicRefusal(visible, axis, from, to, framed.devicePixels);
         if (refusal !== undefined) {
             notes.push(refusal);
             logY = false;
         }
     }
-
-    // The horizontal map: proportional, or categories evenly spaced, centred in their slots.
-    const slots = categorySlots(axis, from, to);
-    const room = barRoom(visible, categories ? slots.size : undefined, logX, from, to, plotWidth, lh, m.devicePixelRatio);
-    const inset = room === undefined ? 0 : room.inset;
-    const span = plotWidth - 2 * inset;
-    const map: Map1 = categories
-        ? x => {
-            const i = slots.get(x);
-            return i === undefined ? NaN : plotLeft + (i + 0.5) * plotWidth / Math.max(1, slots.size);
-        }
-        : logX ? x => plotLeft + inset + (to === from ? 0.5 : Math.log(x / from) / Math.log(to / from)) * span
-        : x => plotLeft + inset + (to === from ? 0.5 : (x - from) / (to - from)) * span;
-
-    const positions = positionsOf(visible, from, to, plotWidth, map, categories ? [...slots.keys()] : undefined);
-    if (visible.length > 0 && positions.length === 0) {
-        notes.push(`No series has a point between ${writePosition(axis, from)} and ${writePosition(axis, to)}.`);
-    }
-
-    const points = new Set(visible.flatMap(s => s.points.map(p => p.x)));
-    // On packed sessions a date tick (a month's start) stands at the first session on or after it (ADR-0301).
-    const sessions = categories && axis.values === 'dates' ? [...slots.keys()].toSorted(byNumber) : undefined;
-    const tickMap: Map1 = sessions === undefined ? map : x => {
-        const i = lowerBound(sessions, x);
-        return i < sessions.length ? map(elementAt(sessions, i)) : NaN;
-    };
-    const { angle: asked = 0 } = style;
-    const named = room !== undefined && axis.values === 'labels';
-    const xTicks = named
-        ? nameTicks([...slots.keys()].map(i => [i, elementAt(axis.labels, i)] as const), asked, map, m.textWidth, lh, { width: m.width, depth: m.height / 3 })
-        : horizontalTicks(axis, style, from, to, points, tickMap, m.textWidth, lh);
-    const ticksBand = xTicks.depth + lh / 2;
 
     // Every series' panel, hidden ones included, so a panel whose series are all hidden keeps its legend
     // and can show them again.
@@ -461,13 +455,52 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
     }
     const swatch = lh * 1.5;
     const entryWidth = (s: ChartSeries): number => swatch + pad / 2 + m.textWidth(legendName(s)) + pad;
-    const rows = specs.map(spec => (spec.volumeOf === null && (legendPosition === 'top' || legendPosition === 'bottom')
-        ? legendRows(legendSeries(definition.series, legendKeys, spec.name), entryWidth, plotWidth)
-        : []));
-    const band = (i: number): number => {
-        const count = elementAt(rows, i).length;
-        return count === 0 ? 0 : count * lh + pad / 2;
+    const rowsWithin = (width: number): readonly (readonly (readonly ChartSeries[])[])[] =>
+        specs.map(spec => (spec.volumeOf === null && (legendPosition === 'top' || legendPosition === 'bottom')
+            ? legendRows(legendSeries(definition.series, legendKeys, spec.name), entryWidth, width)
+            : []));
+    const bandOf = (count: number): number => (count === 0 ? 0 : count * lh + pad / 2);
+
+    const slots = categorySlots(axis, from, to);
+    const points = new Set(visible.flatMap(s => s.points.map(p => p.x)));
+    const { angle: asked = 0 } = style;
+    // Where the positions run down, the plots stand side by side and share their height (ADR-0753).
+    const lain = !axis.down ? undefined : layDown(framed, slots, points, style, m, specs.length, width => {
+        const bands = greatest([0, ...rowsWithin(width).map(r => bandOf(r.length))]);
+        return { above: legendPosition === 'top' ? bands : 0, below: legendPosition === 'bottom' ? bands : 0 };
+    });
+    // Where the positions' axis starts, and how long it is.
+    const plotLeft = lain === undefined ? framed.plotLeft : lain.top;
+    const plotWidth = lain === undefined ? framed.plotWidth : lain.height;
+    const devicePixels = lain === undefined ? framed.devicePixels : Math.ceil(plotWidth * m.devicePixelRatio);
+    // Numbers rise on a down axis, as on every vertical axis of numbers; names and dates read down it (ADR-0753).
+    const rises = axis.down && axis.values === 'numbers';
+
+    // The map of the positions' axis: proportional, or categories evenly spaced, centred in their slots.
+    const room = barRoom(visible, categories ? slots.size : undefined, logX, from, to, plotWidth, lh, m.devicePixelRatio);
+    const inset = room === undefined ? 0 : room.inset;
+    const forward = positionMap(axis, slots, from, to, plotLeft, plotWidth, inset);
+    const map: Map1 = rises ? x => 2 * plotLeft + plotWidth - forward(x) : forward;
+
+    const positions = positionsOf(visible, from, to, plotWidth, map, categories ? [...slots.keys()] : undefined);
+    if (visible.length > 0 && positions.length === 0) {
+        notes.push(`No series has a point between ${writePosition(axis, from)} and ${writePosition(axis, to)}.`);
+    }
+
+    // On packed sessions a date tick (a month's start) stands at the first session on or after it (ADR-0301).
+    const sessions = categories && axis.values === 'dates' ? [...slots.keys()].toSorted(byNumber) : undefined;
+    const tickMap: Map1 = sessions === undefined ? map : x => {
+        const i = lowerBound(sessions, x);
+        return i < sessions.length ? map(elementAt(sessions, i)) : NaN;
     };
+    const named = axis.values === 'labels' && (room !== undefined || lain !== undefined);
+    const xTicks = lain !== undefined ? besideTicks(axis, style, from, to, points, slots, forward, m.textWidth, lh, lain.names)
+        : named ? nameTicks([...slots.keys()].map(i => [i, elementAt(axis.labels, i)] as const), asked, map, m.textWidth, lh, { width: m.width, depth: m.height / 3 })
+        : horizontalTicks(axis, style, from, to, points, tickMap, m.textWidth, lh);
+    const ticksBand = xTicks.depth + lh / 2;
+
+    const rows = rowsWithin(lain === undefined ? plotWidth : lain.width);
+    const band = (i: number): number => bandOf(elementAt(rows, i).length);
     const weight = (spec: PanelSpec): number => (spec.volumeOf === null ? 1 : volumeShare);
 
     const bands = specs.reduce((sum, _, i) => sum + band(i), 0);
@@ -502,7 +535,7 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
         notes.push('Dates are packed: the days nobody traded are left out, so the spacing is sessions, not calendar time.');
     }
     if (named && xTicks.labelled < xTicks.ticks.length) {
-        notes.push(`${grouped(xTicks.ticks.length - xTicks.labelled)} of ${grouped(xTicks.ticks.length)} names under the bars do not fit; the tooltip says each.`);
+        notes.push(`${grouped(xTicks.ticks.length - xTicks.labelled)} of ${grouped(xTicks.ticks.length)} names ${lain === undefined ? 'under the bars do not fit' : 'do not fit beside the plot'}; the tooltip says each.`);
     }
 
     const visibleIds = new Set(visible.map(s => s.id));
@@ -517,7 +550,10 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
         const last = pi === specs.length - 1;
         let plotY: number;
         let legendY: number;
-        if (legendPosition === 'top') {
+        if (lain !== undefined) {
+            plotY = lain.top;
+            legendY = legendPosition === 'top' ? pad : lain.top + lain.height + lh * 1.5;
+        } else if (legendPosition === 'top') {
             legendY = y;
             plotY = y + band(pi);
             y = plotY + panelHeight;
@@ -528,7 +564,8 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
         }
         y += m.panelGap;
 
-        const plot: Box = Object.freeze({ x: plotLeft, y: plotY, width: plotWidth, height: panelHeight });
+        const plot: Box = Object.freeze(lain === undefined ? { x: plotLeft, y: plotY, width: plotWidth, height: panelHeight }
+            : { x: lain.left + pi * (lain.width + lain.gap), y: plotY, width: lain.width, height: lain.height });
         if (volumeOf !== null) {
             panels.push(volumePanel(name, volumeOf, lookOf(volumeOf), mergedOf(volumeOf).candles, map, rowWidth, plot));
             continue;
@@ -540,13 +577,16 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
             : s.kind === 'amount' ? seriesDrawing([], [], { bars: defined(bars.get(s.id), `the bars of '${s.id}'`) })
             : drawSeries(s, axis, { from, to, pixels: devicePixels, quotes: quotesOf(s, visible) })] as const));
         const drawingOf = (s: ChartSeries): SeriesDrawing => defined(drawings.get(s.id), `the drawing of '${s.id}'`);
-        const { left, right, independent } = verticalAxes(members, drawingOf, from, to, plot, independentPanels.has(name), logY, view.yFrom, view.yTo);
+        const axes = (count: number): VerticalAxes => verticalAxes(members, drawingOf, from, to, plot, independentPanels.has(name), logY, view.yFrom, view.yTo,
+            axis.down, count);
+        const { left, right, independent } = lain === undefined ? axes(usualSteps) : lyingAxes(axes, m.textWidth, lh);
         if (independent) {
+            const apart = axis.down ? 'places' : 'heights';
             notes.push(panelNames.length > 1 && name.length > 0
-                ? `${name}: the left and right axes put zero at different heights.`
-                : 'The left and right axes put zero at different heights.');
+                ? `${name}: the left and right axes put zero at different ${apart}.`
+                : `The left and right axes put zero at different ${apart}.`);
         }
-        const laid = room === undefined ? undefined : barLayout(members, room, plotLeft, m.devicePixelRatio);
+        const laid = room === undefined ? undefined : barLayout(members, room, plotLeft, m.devicePixelRatio, axis.down);
         const totals: PlacedTotal[] = [];
         if (laid !== undefined) {
             const where = panelNames.length > 1 && name.length > 0 ? `${name}: ` : '';
@@ -570,9 +610,12 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
         }
         const zero = left !== null && left.min <= 0 && left.max >= 0 ? yOf(left, 0, plot)
             : right !== null && right.min <= 0 && right.max >= 0 ? yOf(right, 0, plot) : null;
+        // At the chart's side the legends of plots side by side are one column.
+        const above = lain === undefined ? 0 : specs.slice(0, pi).reduce((sum, p) => sum + legendSeries(definition.series, legendKeys, p.name).length, 0);
+        const column = lain === undefined ? undefined : { above, all: specs.reduce((sum, p) => sum + legendSeries(definition.series, legendKeys, p.name).length, 0) };
         const entries = legendOf(legendSeries(definition.series, legendKeys, name), elementAt(rows, pi), legendPosition, legendAlign, m, plot, legendY, lookOf,
             s => definition.series.filter(o => keyOf(o) === keyOf(s)).every(o => !visibleIds.has(o.id)),
-            keyOf, entryWidth);
+            keyOf, entryWidth, column);
         panels.push(Object.freeze({ name, plot, left, right, zeroY: zero, series: Object.freeze(pieces), legend: entries, volumeOf: null, totals: Object.freeze(totals) }));
     }
 
@@ -595,6 +638,8 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
     }
 
     return Object.freeze({
+        down: axis.down,
+        rises,
         panels: Object.freeze(panels),
         xTicks: Object.freeze(xTicks.ticks
             .map(t => Object.freeze([t.position, tickMap(t.position), t.label] as const))
@@ -674,30 +719,31 @@ function notLogarithmic(s: ChartSeries | undefined, which: string, notNumbers: b
 // A vertical log axis is refused, by name, by a series with a value at or below zero, or one that always
 // reaches zero (ADR-0290). A value is never dropped to make the axis fit.
 function logarithmicRefusal(visible: readonly ChartSeries[], axis: ChartAxis, from: number, to: number, devicePixels: number): string | undefined {
+    const upright = axis.down ? 'The values\' axis' : 'The vertical axis';
     for (const s of visible) {
         if (s.kind === 'amountPerPeriod') {
-            return `The vertical axis stays proportional: '${s.name}' is an Amount per period, which is drawn from zero.`;
+            return `${upright} stays proportional: '${s.name}' is an Amount per period, which is drawn from zero.`;
         }
         if (s.kind === 'amount') {
-            return `The vertical axis stays proportional: '${s.name}' is an Amount, which is drawn from zero.`;
+            return `${upright} stays proportional: '${s.name}' is an Amount, which is drawn from zero.`;
         }
         // A function is judged by the samples it would be drawn from, such as a fitted line that crosses
         // zero inside its range.
         if (s.sampler !== undefined) {
             const sample = drawSeries(s, axis, { from, to, pixels: devicePixels, quotes: quotesOf(s, visible) }).lines.flat().find(p => !(p.y > 0));
             if (sample !== undefined) {
-                return `The vertical axis stays proportional: '${s.name}' reaches ${upToPlaces(sample.y, 4)} at ${writePosition(axis, sample.x)}, which a logarithmic axis cannot place.`;
+                return `${upright} stays proportional: '${s.name}' reaches ${upToPlaces(sample.y, 4)} at ${writePosition(axis, sample.x)}, which a logarithmic axis cannot place.`;
             }
         } else {
             const point = s.points.find(p => p.y !== null && !(toNumber(p.y) > 0));
             if (point !== undefined && point.y !== null) {
-                return `The vertical axis stays proportional: '${s.name}' has ${writeValue(s, point.y)} at ${writePosition(axis, point.x)}, which a logarithmic axis cannot place.`;
+                return `${upright} stays proportional: '${s.name}' has ${writeValue(s, point.y)} at ${writePosition(axis, point.x)}, which a logarithmic axis cannot place.`;
             }
         }
         const low = lowBound(s.interval);
         if (low !== undefined) {
             const meaning = defined(s.interval, 'the interval').meaning;
-            return `The vertical axis stays proportional: '${s.name}' has a bound of ${upToPlaces(low[1], 4)} in its ${meaning} at ${writePosition(axis, low[0])}, which a logarithmic axis cannot place.`;
+            return `${upright} stays proportional: '${s.name}' has a bound of ${upToPlaces(low[1], 4)} in its ${meaning} at ${writePosition(axis, low[0])}, which a logarithmic axis cannot place.`;
         }
     }
     return undefined;
@@ -729,7 +775,8 @@ function frame(definition: ChartDefinition, m: ChartMetricsResolved, view: Chart
         - (visible.some(s => s.axis === 'right') ? yAxisWidth(m) : 0)
         - keyColumnWidth(visible, m);
     const plotWidth = Math.max(1, plotRight - plotLeft);
-    return { axis, visible, from, to, plotLeft, plotWidth, devicePixels: Math.ceil(plotWidth * m.devicePixelRatio) };
+    return { axis, visible, from, to, plotLeft, plotWidth, devicePixels: Math.ceil(plotWidth * m.devicePixelRatio),
+        column: { left: legend === 'left' ? column : 0, right: legend === 'right' ? column : 0 } };
 }
 
 // The axis with another scale, or another list of named positions.
@@ -813,7 +860,7 @@ function legendRows(series: readonly ChartSeries[], width: (s: ChartSeries) => n
 
 function legendOf(series: readonly ChartSeries[], rows: readonly (readonly ChartSeries[])[], position: LegendPosition, align: LegendAlign, m: ChartMetricsResolved,
     plot: Box, legendY: number, lookOf: (s: ChartSeries) => SeriesLook, hidden: (s: ChartSeries) => boolean, key: (s: ChartSeries) => string,
-    width: (s: ChartSeries) => number): readonly LegendEntry[] {
+    width: (s: ChartSeries) => number, shared?: { readonly above: number; readonly all: number }): readonly LegendEntry[] {
     const lh = m.lineHeight;
     const pad = m.padding;
     const entries: LegendEntry[] = [];
@@ -847,7 +894,8 @@ function legendOf(series: readonly ChartSeries[], rows: readonly (readonly Chart
         case 'right': {
             const column = series.length === 0 ? 0 : greatest(series.map(width));
             const x0 = position === 'left' ? pad : m.width - pad - column;
-            let y = plot.y + Math.max(0, offset(plot.height, series.length * lh));
+            const { above, all } = shared === undefined ? { above: 0, all: series.length } : shared;
+            let y = plot.y + Math.max(0, offset(plot.height, all * lh)) + above * lh;
             for (const s of series) {
                 entries.push(entry(s, x0, y));
                 y += lh;
@@ -948,9 +996,112 @@ export function quotesOf(s: ChartSeries, visible: readonly ChartSeries[]): numbe
         : visible.filter(o => o.id !== s.id && !o.interpolated && o.effectiveKeys.colour === s.effectiveKeys.colour).flatMap(o => o.points.map(p => p.x));
 }
 
+// A panel's two axes of values, and whether their zeros stand apart.
+interface VerticalAxes {
+    readonly left: VerticalAxis | null;
+    readonly right: VerticalAxis | null;
+    readonly independent: boolean;
+}
+
+// The map of the positions' axis, from `start` and `length` pixels long: proportional or logarithmic, or categories evenly
+// spaced and centred in their slots.
+function positionMap(axis: ChartAxis, slots: ReadonlyMap<number, number>, from: number, to: number, start: number, length: number, inset: number): Map1 {
+    const span = length - 2 * inset;
+    switch (axis.effectiveScale) {
+        case 'categories':
+            return x => {
+                const i = slots.get(x);
+                return i === undefined ? NaN : start + (i + 0.5) * length / Math.max(1, slots.size);
+            };
+        case 'logarithmic':
+            return x => start + inset + (to === from ? 0.5 : Math.log(x / from) / Math.log(to / from)) * span;
+        case 'proportional':
+            return x => start + inset + (to === from ? 0.5 : (x - from) / (to - from)) * span;
+        default:
+            return unreachable(axis.effectiveScale);
+    }
+}
+
+// A down axis' chart, laid out (ADR-0753): the plots side by side, sharing the names at their left and their height.
+interface LaidDown {
+    // The first plot's left.
+    readonly left: number;
+    // Every plot's top.
+    readonly top: number;
+    // One plot's width.
+    readonly width: number;
+    // Every plot's height.
+    readonly height: number;
+    // The space between two plots, a value label wide, so that two axes' ends do not touch.
+    readonly gap: number;
+    // The widest a name may be.
+    readonly names: number;
+}
+
+function layDown(framed: Frame, slots: ReadonlyMap<number, number>, points: ReadonlySet<number>, style: AxisStyle, m: ChartMetricsResolved, plots: number,
+    legendBands: (plotWidth: number) => { readonly above: number; readonly below: number }): LaidDown {
+    const { axis, visible, from, to, column } = framed;
+    const lh = m.lineHeight;
+    const pad = m.padding;
+    const label = yAxisWidth(m);
+    const names = m.width * widestNames;
+    // As many ticks as the chart's whole height would take: the plot is lower, and takes no wider ones.
+    const tall = positionMap(axis, slots, from, to, 0, m.height, 0);
+    const written = axis.values === 'labels' ? [...slots.keys()].map(i => elementAt(axis.labels, i))
+        : besideTicks(axis, style, from, to, points, slots, tall, m.textWidth, lh, names).ticks.flatMap(t => (t.label === null ? [] : [t.label]));
+    const widest = greatest([0, ...written.map(t => m.textWidth(cut(t, names, m.textWidth)))]);
+    // A value label stands centred at the plot's edge, so half of one is kept clear at each end.
+    const left = pad + column.left + Math.max(widest + lh / 2, label / 2);
+    const gap = Math.max(m.panelGap, label);
+    const width = Math.max(1, (m.width - pad - column.right - label / 2 - left - gap * (plots - 1)) / Math.max(1, plots));
+    const bands = legendBands(width);
+    const top = pad + bands.above + (visible.some(s => s.axis === 'right') ? lh * 1.5 : 0);
+    return { left, top, width, height: Math.max(1, m.height - pad - lh * 1.5 - bands.below - top), gap, names };
+}
+
+// The ticks of a down axis (ADR-0753): a line of text each, one below the other. Every category is named, and any other
+// axis is ticked as it is across, with a line's height for its labels' width.
+function besideTicks(axis: ChartAxis, style: AxisStyle, from: number, to: number, points: ReadonlySet<number>, slots: ReadonlyMap<number, number>, map: Map1,
+    textWidth: (text: string) => number, lineHeight: number, widest: number): AxisTicks {
+    const line = (): number => lineHeight;
+    const ticks = axis.values === 'labels' ? fitLabels([...slots.keys()].map(i => [i, elementAt(axis.labels, i)] as const), 0, map, line, lineHeight, 0)
+        : horizontalTicks(axis, { ...style, angle: 0 }, from, to, points, map, line, lineHeight);
+    return Object.freeze({ ...ticks, ticks: Object.freeze(ticks.ticks.map(t => (t.label === null ? t : Object.freeze({ ...t, label: cut(t.label, widest, textWidth) })))) });
+}
+
+// Whether every tick of an axis is labelled; an axis there is none of lacks none.
+const labelled = (axis: VerticalAxis | null): boolean => axis === null || axis.ticks.every(t => t[2] !== '');
+
+// The axes with as many round steps as their labels have room for side by side (ADR-0753).
+function lyingAxes(axes: (count: number) => VerticalAxes, textWidth: (text: string) => number, lineHeight: number): VerticalAxes {
+    const gap = lineHeight / 2;
+    // The labels that stand clear of the one before; those that do not are empty.
+    const clear = (axis: VerticalAxis | null): VerticalAxis | null => {
+        if (axis === null) {
+            return null;
+        }
+        let end = -Infinity;
+        return Object.freeze({ ...axis, ticks: Object.freeze(axis.ticks.map(tick => {
+            const [value, at, label] = tick;
+            const half = textWidth(label) / 2;
+            if (at - half < end) {
+                return Object.freeze([value, at, ''] as const);
+            }
+            end = at + half + gap;
+            return tick;
+        })) });
+    };
+    for (let count = usualSteps; ; count--) {
+        const { left, right, independent } = axes(count);
+        const [l, r] = [clear(left), clear(right)];
+        if (count === 1 || (labelled(l) && labelled(r))) {
+            return { left: l, right: r, independent };
+        }
+    }
+}
+
 function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSeries) => SeriesDrawing, from: number, to: number, plot: Box,
-    declaredIndependent: boolean, logarithmic: boolean, yFrom: number | undefined, yTo: number | undefined):
-    { left: VerticalAxis | null; right: VerticalAxis | null; independent: boolean } {
+    declaredIndependent: boolean, logarithmic: boolean, yFrom: number | undefined, yTo: number | undefined, lies: boolean, count: number): VerticalAxes {
     const inRange = (x: number): boolean => x >= from && x <= to;
     const range = (side: AxisSide): AxisRange | undefined => {
         const ss = members.filter(s => s.axis === side);
@@ -980,13 +1131,13 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
             return { lo: dlo, hi: dhi, step: 0, zero: false };
         }
         if (narrowed && hi > lo) {
-            return { lo, hi, step: nice(lo, hi).step, zero: lo <= 0 && hi >= 0 };
+            return { lo, hi, step: nice(lo, hi, count).step, zero: lo <= 0 && hi >= 0 };
         }
         if (ss.some(s => s.reachesZero)) {
             lo = Math.min(lo, 0);
             hi = Math.max(hi, 0);
         }
-        const n = nice(lo, hi);
+        const n = nice(lo, hi, count);
         return { lo: n.min, hi: n.max, step: n.step, zero: n.min <= 0 && n.max >= 0 };
     };
     let l = range('left');
@@ -994,8 +1145,8 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
     // A logarithmic axis has no zero to align (ADR-0290).
     if (logarithmic) {
         return {
-            left: l === undefined ? null : logAxis('left', l.lo, l.hi, plot),
-            right: r === undefined ? null : logAxis('right', r.lo, r.hi, plot),
+            left: l === undefined ? null : logAxis('left', l.lo, l.hi, plot, lies),
+            right: r === undefined ? null : logAxis('right', r.lo, r.hi, plot, lies),
             independent: false,
         };
     }
@@ -1012,8 +1163,8 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
         }
     }
     return {
-        left: l === undefined ? null : linearAxis('left', l, plot),
-        right: r === undefined ? null : linearAxis('right', r, plot),
+        left: l === undefined ? null : linearAxis('left', l, plot, lies),
+        right: r === undefined ? null : linearAxis('right', r, plot, lies),
         independent,
     };
 }
@@ -1042,8 +1193,8 @@ function stretch(a: AxisRange, share: number): AxisRange {
     return a;
 }
 
-function linearAxis(side: AxisSide, a: AxisRange, plot: Box): VerticalAxis {
-    const bare: VerticalAxis = { side, min: a.lo, max: a.hi, ticks: [], broken: !a.zero, logarithmic: false };
+function linearAxis(side: AxisSide, a: AxisRange, plot: Box, lies: boolean): VerticalAxis {
+    const bare: VerticalAxis = { side, min: a.lo, max: a.hi, ticks: [], broken: !a.zero, logarithmic: false, lies };
     const first = Math.ceil(a.lo / a.step - 1e-9) * a.step;
     const ticks: VerticalTick[] = [];
     for (let t = first; t <= a.hi + a.step * 1e-9; t += a.step) {
@@ -1054,8 +1205,8 @@ function linearAxis(side: AxisSide, a: AxisRange, plot: Box): VerticalAxis {
     return Object.freeze({ ...bare, ticks: Object.freeze(ticks) });
 }
 
-function logAxis(side: AxisSide, lo: number, hi: number, plot: Box): VerticalAxis {
-    const bare: VerticalAxis = { side, min: lo, max: hi, ticks: [], broken: false, logarithmic: true };
+function logAxis(side: AxisSide, lo: number, hi: number, plot: Box, lies: boolean): VerticalAxis {
+    const bare: VerticalAxis = { side, min: lo, max: hi, ticks: [], broken: false, logarithmic: true, lies };
     const ticks = logSteps(lo, hi).map(t => Object.freeze([t, yOf(bare, t, plot), upToPlaces(t, 4)] as const));
     return Object.freeze({ ...bare, ticks: Object.freeze(ticks) });
 }
@@ -1138,7 +1289,8 @@ function piece(s: ChartSeries, look: SeriesLook, isMarked: boolean, drawing: Ser
             edges: edgePixels(s, map, y, plot),
         });
     }
-    const toPixel = (x: number): number => (map(x) - plot.x) * dpr;
+    const start = axis.lies ? plot.y : plot.x;
+    const toPixel = (x: number): number => (map(x) - start) * dpr;
     const thinned = thin(inRange, toPixel, devicePixels);
     const [whiskers, bands] = intervals(
         drawing.whiskers.filter(w => inX(w.x)),
@@ -1192,6 +1344,8 @@ function barRoom(visible: readonly ChartSeries[], categories: number | undefined
 
 // Where the bars of one panel stand: each Amount's place in the group centred on its position.
 interface BarLayout {
+    // Whether the bars lie (ADR-0753).
+    readonly down: boolean;
     readonly width: number;
     readonly fits: boolean;
     readonly plotLeft: number;
@@ -1201,10 +1355,10 @@ interface BarLayout {
     readonly offset: (id: string) => number;
 }
 
-function barLayout(members: readonly ChartSeries[], room: BarRoom, plotLeft: number, dpr: number): BarLayout {
+function barLayout(members: readonly ChartSeries[], room: BarRoom, plotLeft: number, dpr: number, down: boolean): BarLayout {
     const { places, count } = placesOf(members);
     return {
-        width: room.width, fits: room.fits, plotLeft, dpr,
+        down, width: room.width, fits: room.fits, plotLeft, dpr,
         alone: places.size === 1,
         offset: id => (defined(places.get(id), `the place of '${id}'`) - (count - 1) / 2) * room.width,
     };
@@ -1223,7 +1377,7 @@ function amountPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, a
                 const baseY = y(b.base);
                 return Object.freeze({
                     x: map(b.x) + offset, halfWidth: laid.width / 2, baseY,
-                    endY: s.stack === undefined ? visibleEnd(baseY, y(b.end), b.end < 0, plot) : y(b.end), point: b.point, rows: 1, from: b.x, to: b.x,
+                    endY: s.stack === undefined ? visibleEnd(baseY, y(b.end), b.end < 0, plot, axis.lies) : y(b.end), point: b.point, rows: 1, from: b.x, to: b.x,
                 });
             }),
         });
@@ -1255,7 +1409,7 @@ function amountPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, a
             const up = hi > 0 || lo === 0;
             const baseY = y(up ? lo : hi);
             placed.push(Object.freeze({
-                x: laid.plotLeft + (column + 0.5) / laid.dpr, halfWidth: 0.5 / laid.dpr, baseY, endY: visibleEnd(baseY, y(up ? hi : lo), !up, plot),
+                x: laid.plotLeft + (column + 0.5) / laid.dpr, halfWidth: 0.5 / laid.dpr, baseY, endY: visibleEnd(baseY, y(up ? hi : lo), !up, plot, axis.lies),
                 point: held.length === 1 ? first.point : -1, rows: held.length, from: first.x, to: last.x,
             }));
         }
@@ -1266,13 +1420,16 @@ function amountPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, a
     return pieceOf(s, look, s.name, false, { bars: placed, thinned });
 }
 
-// A bar shorter than two pixels is drawn two high, so that zero stands out of the axis' line and is not taken for a
+// A bar shorter than two pixels is drawn two long, so that zero stands out of the axis' line and is not taken for a
 // missing value.
-function visibleEnd(baseY: number, endY: number, down: boolean, plot: Box): number {
+function visibleEnd(baseY: number, endY: number, negative: boolean, plot: Box, lies: boolean): number {
     if (Math.abs(endY - baseY) >= 2) {
         return endY;
     }
-    return down || baseY - 2 < plot.y ? baseY + 2 : baseY - 2;
+    if (lies) {
+        return negative || baseY + 2 > plot.x + plot.width ? baseY - 2 : baseY + 2;
+    }
+    return negative || baseY - 2 < plot.y ? baseY + 2 : baseY - 2;
 }
 
 // What a panel's bars must say of themselves (ADR-0750): bars that do not fit, a Stack that lacks a value, and
@@ -1281,7 +1438,7 @@ function stackNotes(members: readonly ChartSeries[], laid: BarLayout, from: numb
     const inRange = (x: number): boolean => x >= from && x <= to;
     if (!laid.fits && !laid.alone) {
         const positions = new Set(members.filter(s => s.kind === 'amount').flatMap(s => s.points.map(p => p.x)).filter(inRange));
-        return positions.size === 0 ? [] : [`The bars at ${grouped(positions.size)} positions do not fit; narrow the range or widen the chart.`];
+        return positions.size === 0 ? [] : [`The bars at ${grouped(positions.size)} positions do not fit; narrow the range or ${laid.down ? 'make the chart taller' : 'widen the chart'}.`];
     }
     return stacksOf(members).filter(stack => stack.members.length > 1).flatMap(stack => {
         const at = stackedAt(stack).filter(a => inRange(a.x));
@@ -1395,7 +1552,7 @@ function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: re
     // A candle with no volume raises no bar, so it does not raise the axis either.
     const max = candles.length === 0 ? 1 : candles.reduce((most, c) => (c.volume === null ? most : Math.max(most, c.volume)), 0);
     const n = nice(0, max === 0 ? 1 : max);
-    const axis = linearAxis('left', { lo: n.min, hi: n.max, step: n.step, zero: true }, plot);
+    const axis = linearAxis('left', { lo: n.min, hi: n.max, step: n.step, zero: true }, plot, false);
     const volumes = candles.flatMap(c => {
         if (c.volume === null) {
             return [];

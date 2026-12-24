@@ -79,6 +79,12 @@ lacks a value has none
 ([ADR-0750](./docs/adr/0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md)).
 _Avoid_: stacked chart (a panel holds several stacks), group (the bars side by side at a position)
 
+**Down axis**:
+A chart's axis of positions drawn down its left side instead of across its foot, so that an Amount's bars lie
+across and each name stands beside its bar; the panels then stand side by side
+([ADR-0753](./docs/adr/0753-a-charts-positions-run-down-its-side-and-its-bars-lie-across.md)).
+_Avoid_: horizontal chart, inverted, transposed
+
 **Fitted line**:
 A Level series the Consumer computed from an Observation series by a named method, drawn over the
 fitted points' range only, whose method and coefficients are a line of the Notes. ExChart fits

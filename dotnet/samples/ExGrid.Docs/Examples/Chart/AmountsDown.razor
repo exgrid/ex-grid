@@ -1,0 +1,15 @@
+@using ExChart.Components
+@using ExChart.Engine
+
+<ExChart Definition="Exposure" Title="Exposure and collateral by counterparty, USD m" Width="720" Height="460" />
+<ExChart Definition="ThreeFigures" Title="P&L, VaR and notional by desk, USD m" Width="720" Height="260" />
+
+@code {
+    // Down = true runs the positions down the side: each name stands whole beside its bars, the first at the top.
+    private static readonly ChartDefinition Exposure =
+        new(ChartAxis.Categories(ChartData.Counterparties, "Counterparty") with { Down = true }, ChartData.ExposureAndCollateral());
+
+    // The panels then stand side by side, so three figures of one desk are read along one row.
+    private static readonly ChartDefinition ThreeFigures =
+        new(ChartAxis.Categories(ChartData.Desks, "Desk") with { Down = true }, ChartData.FiguresByDesk());
+}

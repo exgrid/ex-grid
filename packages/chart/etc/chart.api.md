@@ -61,6 +61,7 @@ export type CandlePeriod = 'row' | 'week' | 'month' | 'quarter' | 'year';
 // @public
 export interface ChartAxis {
     readonly daysPerYear: number;
+    readonly down: boolean;
     readonly effectiveScale: AxisScale;
     readonly format?: (position: number) => string;
     readonly formatCode?: string;
@@ -75,6 +76,7 @@ export interface ChartAxis {
 // @public
 export interface ChartAxisOptions {
     readonly daysPerYear?: number;
+    readonly down?: boolean;
     readonly format?: (position: number) => string;
     readonly formatCode?: string;
     readonly labels?: readonly string[];
@@ -277,12 +279,14 @@ export class ChartRefusedError extends Error {
 // @public
 export interface ChartScene {
     readonly colourKeys: readonly ColourKey[];
+    readonly down: boolean;
     readonly edgeMarks: readonly ChartEdgeMark[];
     readonly logarithmicX: boolean;
     readonly marks: readonly ChartMark[];
     readonly notes: readonly string[];
     readonly panels: readonly PanelScene[];
     readonly positions: readonly PointerPosition[];
+    readonly rises: boolean;
     readonly scatter: boolean;
     readonly sizeKeys: readonly SizeKey[];
     readonly xAngle: number;
@@ -1383,6 +1387,7 @@ export function valueAt(axis: VerticalAxis, y: number, plot: Box): number;
 // @public
 export interface VerticalAxis {
     readonly broken: boolean;
+    readonly lies: boolean;
     readonly logarithmic: boolean;
     readonly max: number;
     readonly min: number;

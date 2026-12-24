@@ -130,7 +130,7 @@ public static partial class ChartCsv
 
     private static List<(ChartSeries Series, IReadOnlyList<ChartPoint> Points)> Shown(ChartDefinition d, ChartMetrics metrics, ChartView view)
     {
-        var (axis, visible, from, to, _, _, devicePixels) = ChartScene.Frame(d, metrics, view);
+        var (axis, visible, from, to, _, _, devicePixels, _) = ChartScene.Frame(d, metrics, view);
         return visible.Select(s => (s, (IReadOnlyList<ChartPoint>)(s.Sampler is { } f
             ? SeriesDrawing.Sample(f, s.Segments, from, to, devicePixels, ChartScene.QuotesOf(s, visible), axis.EffectiveScale == AxisScale.Logarithmic)
             : s.Points.Where(p => p.X >= from && p.X <= to).ToList()))).ToList();

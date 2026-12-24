@@ -266,7 +266,7 @@ public static class TickLayout
     }
 
     // A name cut to `length` pixels, `…` saying so. A letter written with a surrogate pair is never halved.
-    private static string Cut(string name, double length, Func<string, double> textWidth)
+    internal static string Cut(string name, double length, Func<string, double> textWidth)
     {
         if (textWidth(name) <= length) return name;
         var letters = name.EnumerateRunes().ToList();

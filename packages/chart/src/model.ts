@@ -190,6 +190,11 @@ export interface ChartAxisOptions {
     readonly daysPerYear?: number;
     /** The sessions packed (ADR-0301): each position a Price Range has one evenly spaced slot. */
     readonly packed?: boolean;
+    /**
+     * Whether the positions run down the chart's left side, so that an Amount's bars lie across and each name stands
+     * beside its bar (ADR-0753); across its foot by default. It takes Amounts and Levels.
+     */
+    readonly down?: boolean;
     /** Writes a position, as the column the positions came from writes it (ADR-0250). */
     readonly format?: (position: number) => string;
     /**
@@ -216,6 +221,8 @@ export interface ChartAxis {
     readonly daysPerYear: number;
     /** Whether the sessions are packed. */
     readonly packed: boolean;
+    /** Whether the positions run down the chart's left side (ADR-0753). */
+    readonly down: boolean;
     /** The Consumer's writer of a position, if any. */
     readonly format?: (position: number) => string;
     /** The format code that writes its positions, if any (ADR-0420). */

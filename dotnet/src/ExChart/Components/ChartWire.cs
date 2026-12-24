@@ -203,6 +203,7 @@ internal static class ChartWire
         w.WriteEndArray();
         w.WriteNumber("daysPerYear", axis.DaysPerYear);
         w.WriteBoolean("packed", axis.Packed);
+        w.WriteBoolean("down", axis.Down);
         WriteOptional(w, "formatCode", axis.FormatCode);
         WriteScript(w, "formatScript", axis.FormatScript);
         w.WriteEndObject();

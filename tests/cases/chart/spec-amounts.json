@@ -1,5 +1,5 @@
 {
-  "about": "Amounts in a Chart Spec (ADR-0750, ADR-0320): the kind and the stack an AI writes, and the refusals it reads.",
+  "about": "Amounts in a Chart Spec (ADR-0750, ADR-0753, ADR-0320): the kind, the stack and the down axis an AI writes, and the refusals it reads.",
   "kind": "chart",
   "tables": {
     "pnl": {
@@ -232,6 +232,93 @@
       "refused": {
         "path": "",
         "message": "The stack 'S' has 'Actual' on the left axis and 'Budget' on the right: one stack is read on one axis."
+      }
+    },
+    {
+      "name": "ADR-0753: a Chart Spec's axis runs down where it says so, and is across where it says nothing",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "down": true
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Actual",
+            "kind": "amount",
+            "data": "pnl",
+            "x": "desk",
+            "y": "actual"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.down",
+          "is": true
+        },
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0753: down is true or false",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "down": "yes"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Actual",
+            "kind": "amount",
+            "data": "pnl",
+            "x": "desk",
+            "y": "actual"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.down",
+        "message": "axis.down is true or false."
+      }
+    },
+    {
+      "name": "ADR-0753: a down axis in a Chart Spec refuses what does not lie, by its name",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "numbers",
+          "down": true
+        },
+        "series": [
+          {
+            "id": "h",
+            "name": "Hazard",
+            "kind": "rateOverInterval",
+            "data": "pnl",
+            "x": "actual",
+            "y": "budget"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0]",
+        "message": "series[0]: 'Hazard' is a Rate over an interval, whose steps run across: a down axis takes Amounts and Levels."
       }
     }
   ]

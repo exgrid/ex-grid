@@ -168,9 +168,9 @@ from `@ex-grid/chart-mantine` or `@ex-grid/chart-mui`; under Blazor it is `ExCha
 and `ExChart.Engine` holds the definitions on a server.
 
 - **Every series says what it is** — a level is a line, a rate over an interval a step, an amount
-  per period is drawn per period, an amount a bar from zero, beside or on top of the others, a
-  price range a candle, an observation an unjoined mark; a series without a Series Kind is
-  refused, never drawn with a default
+  per period is drawn per period, an amount a bar from zero, upright or lying, beside or on top of
+  the others, a price range a candle, an observation an unjoined mark; a series without a Series
+  Kind is refused, never drawn with a default
 - **Only what it is given** — no spline, no extrapolation; a missing value is a gap, never a zero,
   and a curve between quotes is your analytics', declared as such and named in the Notes
 - **Read with the pointer** — the tooltip lists every series at the pointer's position and the

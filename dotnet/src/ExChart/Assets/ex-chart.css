@@ -181,6 +181,9 @@
     box-shadow: 0 1px 4px color-mix(in srgb, var(--_ex-chart-text) 18%, transparent);
 }
 .ex-chart-tooltip-flip { transform: translateX(-100%); }
+/* Where the bars lie, the tooltip may open above its row (ADR-0753). */
+.ex-chart-tooltip-above { transform: translateY(-100%); }
+.ex-chart-tooltip-flip.ex-chart-tooltip-above { transform: translate(-100%, -100%); }
 .ex-chart-tooltip-position { font-weight: 600; }
 .ex-chart-tooltip-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.4em; max-width: 30em; }
 .ex-chart-swatch { flex: none; overflow: visible; }

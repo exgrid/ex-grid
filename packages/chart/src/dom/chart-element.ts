@@ -25,7 +25,7 @@ import { buildScene, legendMembers, positionAt, valueAt, type ChartScene, type L
 import { chartSummary } from '../summary';
 import type { AxisStyle } from '../ticks';
 import { ChartSlot, checkedChartChrome, type ChartChrome, type ChartCommand, type ChartFiltersSlotContext, type ChartMenuSlotContext, type ChartToolbarSlotContext } from './chart-chrome';
-import { bandMarkup, drawingParts, guideMarkup, tooltipMarkup, type DrawingPart, type GuideDot } from './chart-drawing';
+import { bandMarkup, drawingParts, guideMarkup, tooltipMarkup, type DrawingPart, type GuideDot, type TooltipPlace } from './chart-drawing';
 import { fileName, mediaType, paintPng, save, screenTheme, svgFile, type ChartFileFormat } from './chart-files';
 import { chartWord, chartWordIds, type ChartLabel } from './chart-words';
 import { readEnd, writeEnd } from './range-text';
@@ -714,8 +714,14 @@ export class ChartElement {
         return best;
     }
 
+    // A pointer as the scene places things, by the position's axis and the value's: turned where the positions run
+    // down (ADR-0753).
+    #laid(point: Pointer): Pointer {
+        return this.#scene.down ? { x: point.y, y: point.x, panel: point.panel } : point;
+    }
+
     #indexAt(point: Pointer): number {
-        return this.#scene.scatter ? this.#nearestMark(point) : this.#nearest(point.x);
+        return this.#scene.scatter ? this.#nearestMark(point) : this.#nearest(this.#laid(point).x);
     }
 
     // Where on the drawing an event is: the hit layer's own offsets, which the chart wrote on it, plus the
@@ -755,7 +761,7 @@ export class ChartElement {
         if (index < 0) {
             this.#clearPointer();
         } else {
-            this.#read(index, point.panel, point.y);
+            this.#read(index, point.panel, this.#laid(point).y);
         }
     }
 
@@ -831,7 +837,7 @@ export class ChartElement {
             this.#releaseScatter(index, point === null ? -1 : this.#snap(point.x), point === null ? -1 : this.#snap(point.y));
         } else {
             this.#pressAt = null;
-            this.#release(index, point);
+            this.#release(index, point === null ? null : this.#laid(point));
         }
     }
 
@@ -882,7 +888,8 @@ export class ChartElement {
         }
         const a = elementAt(scene.positions, Math.min(press.index, index))[0];
         const b = elementAt(scene.positions, Math.max(press.index, index))[0];
-        this.#setRange({ from: a, to: b });
+        // Numbers rise on a down axis (ADR-0753), so the first in pixels is not always the lesser.
+        this.#setRange({ from: Math.min(a, b), to: Math.max(a, b) });
     }
 
     // The series a click at `point` names (ADR-0258): the one whose value there stands nearest. A bar is as near as
@@ -1626,17 +1633,19 @@ export class ChartElement {
         this.#stopEscape = () => { doc.removeEventListener('keydown', handle, true); };
     }
 
-    get #plotsTop(): number {
+    // Where the plots start and end together: down the chart, or across it where they stand side by side (ADR-0753).
+    get #plotsStart(): number {
         const first = this.#scene.panels[0];
-        return first === undefined ? 0 : first.plot.y;
+        return first === undefined ? 0 : this.#scene.down ? first.plot.x : first.plot.y;
     }
 
-    get #plotsBottom(): number {
+    get #plotsEnd(): number {
         const last = this.#scene.panels.at(-1);
-        return last === undefined ? 0 : last.plot.y + last.plot.height;
+        return last === undefined ? 0 : this.#scene.down ? last.plot.x + last.plot.width : last.plot.y + last.plot.height;
     }
 
-    get #guideX(): number | null {
+    // Where the guide stands along the positions' axis.
+    get #guideAt(): number | null {
         const i = this.#pointerIndex;
         if (i === null) {
             return null;
@@ -1647,9 +1656,9 @@ export class ChartElement {
     #guidePart(): DrawingPart {
         const i = this.#pointerIndex;
         const scatter = this.#scene.scatter && i !== null;
-        const top = scatter ? this.#markAt(i).y : this.#plotsTop;
-        const bottom = scatter ? this.#markAt(i).y : this.#plotsBottom;
-        return { key: 'guide', markup: guideMarkup(this.#guideX, top, bottom, this.#dots, this.#lineHeight) };
+        const start = scatter ? this.#markAt(i).y : this.#plotsStart;
+        const end = scatter ? this.#markAt(i).y : this.#plotsEnd;
+        return { key: 'guide', markup: guideMarkup(this.#guideAt, start, end, this.#dots, this.#lineHeight, this.#scene.down) };
     }
 
     #bandPart(): DrawingPart {
@@ -1658,26 +1667,51 @@ export class ChartElement {
             const q = this.#pressAt;
             const d = this.#dragAt;
             const span = q !== null && q.version === this.#version && d !== null ? [q.x, d.x] as const : null;
-            const top = q !== null && d !== null ? Math.min(q.y, d.y) : this.#plotsTop;
-            const bottom = q !== null && d !== null ? Math.max(q.y, d.y) : this.#plotsBottom;
-            return { key: 'band', markup: bandMarkup(span, top, bottom) };
+            const top = q !== null && d !== null ? Math.min(q.y, d.y) : this.#plotsStart;
+            const bottom = q !== null && d !== null ? Math.max(q.y, d.y) : this.#plotsEnd;
+            return { key: 'band', markup: bandMarkup(span, top, bottom, false) };
         }
         const p = this.#press;
         const i = this.#pointerIndex;
         const span = p !== null && p.version === this.#version && i !== null && i !== p.index
             ? [elementAt(scene.positions, p.index)[1], elementAt(scene.positions, i)[1]] as const : null;
-        return { key: 'band', markup: bandMarkup(span, this.#plotsTop, this.#plotsBottom) };
+        return { key: 'band', markup: bandMarkup(span, this.#plotsStart, this.#plotsEnd, scene.down) };
     }
 
-    #tooltipPlace(): { readonly left: number; readonly top: number; readonly flip: boolean } {
-        const x = this.#guideX;
+    #tooltipPlace(): TooltipPlace {
+        const x = this.#guideAt;
+        if (this.#scene.down) {
+            return this.#tooltipBeside(x);
+        }
         const flip = x !== null && x > this.#width / 2;
         const half = this.#lineHeight / 2;
         return {
             left: x === null ? 0 : flip ? x - half : x + half,
             top: this.#pointerIndex === null ? 0 : elementAt(this.#scene.panels, this.#pointerPanel).plot.y,
             flip,
+            above: false,
         };
+    }
+
+    // Where the bars lie, the tooltip opens under its position's bars, or over them where the lines it holds would pass
+    // the plots' foot and there is more room above (ADR-0753). It is never measured: a line of it is a line of text.
+    #tooltipBeside(at: number | null): TooltipPlace {
+        const index = this.#pointerIndex;
+        if (at === null || index === null || this.#reading === null) {
+            return { left: 0, top: 0, flip: false, above: false };
+        }
+        const scene = this.#scene;
+        const { plot, series } = elementAt(scene.panels, this.#pointerPanel);
+        const position = elementAt(scene.positions, index)[0];
+        const bars = series.flatMap(p => p.bars.filter(b => b.from <= position && position <= b.to));
+        const half = this.#lineHeight / 2;
+        const reach = Math.max(half, ...bars.map(b => Math.abs(b.x - at) + b.halfWidth)) + half / 2;
+        const { lines, more, totals } = this.#reading;
+        const height = (2 + lines.length + totals.length + (more > 0 ? 1 : 0)) * this.#lineHeight;
+        const foot = plot.y + plot.height;
+        const above = at + reach + height > foot && at - plot.y > foot - at;
+        const flip = plot.x + plot.width / 2 > this.#width * 2 / 3;
+        return { left: flip ? plot.x + plot.width - half : plot.x + half, top: above ? at - reach : at + reach, flip, above };
     }
 
     #paintMenu(): void {

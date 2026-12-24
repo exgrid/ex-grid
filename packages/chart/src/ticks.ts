@@ -266,7 +266,7 @@ export function nameTicks(names: readonly (readonly [position: number, name: str
 }
 
 // A name cut to `length` pixels, `…` saying so.
-function cut(name: string, length: number, textWidth: (text: string) => number): string {
+export function cut(name: string, length: number, textWidth: (text: string) => number): string {
     if (textWidth(name) <= length) {
         return name;
     }

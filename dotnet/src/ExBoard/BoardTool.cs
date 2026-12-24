@@ -621,6 +621,10 @@ public static partial class BoardSpec
                 "packed": {
                   "type": "boolean",
                   "description": "A dates axis with a priceRange: one slot a session, the days nobody traded skipped."
+                },
+                "down": {
+                  "type": "boolean",
+                  "description": "Runs the positions down the left side, each name whole beside its row, so that amounts lie as horizontal bars: for long names, or for more than about ten. Takes amount and level series only."
                 }
               }
             },

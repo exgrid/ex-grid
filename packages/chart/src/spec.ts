@@ -99,7 +99,7 @@ export const chartSpecVersion = 1;
 const rootKeys = ['version', 'title', 'axis', 'series', 'surface', 'notes'];
 const surfaceKeys = ['data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'method', 'interpolated', 'key', 'triangles'];
 const triangleKeys = ['data', 'a', 'b', 'c'];
-const axisKeys = ['values', 'title', 'scale', 'packed'];
+const axisKeys = ['values', 'title', 'scale', 'packed', 'down'];
 const seriesKeys = [
     'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'label', 'panel', 'stack', 'axis', 'fromZero', 'step', 'colour',
     'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval',
@@ -327,12 +327,14 @@ class Reader {
         const notes = notesOf(root);
         const axisTitle = optionalString(axisElement, 'title', 'axis');
         const packed = optionalBool(axisElement, 'packed', 'axis');
+        const down = optionalBool(axisElement, 'down', 'axis');
         const axis: ChartAxisOptions = {
             values,
             title: axisTitle === undefined ? '' : axisTitle,
             ...(scale === undefined ? {} : { scale }),
             labels: [...this.#labels],
             packed: packed === undefined ? false : packed,
+            down: down === undefined ? false : down,
         };
         // Each series is checked on its own first, so a refusal names the series it belongs to.
         for (let n = 0; n < series.length; n++) {
