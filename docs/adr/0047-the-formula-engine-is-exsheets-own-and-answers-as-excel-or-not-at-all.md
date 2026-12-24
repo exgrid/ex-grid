@@ -574,6 +574,7 @@ answer the evidence does not establish:
   spellings, numeric text over 15 mantissa digits, non-ASCII matching, text relational ordering
   and criteria over 255 characters are refused with `#VALUE!`. Error Values can themselves be
   criteria. The strict propagation of `#CIRC!` and `#GETTING_DATA` is unchanged.
+  *(Non-ASCII text matches since 2026-12-24, below.)*
 - `SUMIF` and `AVERAGEIF` read a result footprint the size of the criteria range, starting at the
   result range's top-left. For literal References this implicit footprint is also a dependency:
   changing it recalculates, cycles cannot hide in it, and structural edits rebuild it. Resizing a
@@ -584,6 +585,7 @@ answer the evidence does not establish:
   digits and spaces. Unobserved outcomes across Error Values, descending nearest non-equal
   duplicate keys in MATCH, and keys over 255 characters are refused. These functions' observed
   duplicate choices are distinct from XLOOKUP's and do not change it.
+  *(Exact text beyond ASCII matches since 2026-12-24, below; ordered text is as it was.)*
 - `MROUND` admits whole-number multiples. A nonzero fractional multiple with a nonzero operand
   of the same sign is `#VALUE!`: Excel's observed decimal midpoint direction is not reproduced
   by an ordinary binary rounding operation. Opposite signs still give `#NUM!`, and zero gives
@@ -597,6 +599,42 @@ answer the evidence does not establish:
 - Casing and SEARCH answer the explicit character domains documented in the engine's README.
   Other characters and unobserved sigma contexts give `#VALUE!`, including supplementary-plane
   cases whose observed answers do not establish the general matching or casing algorithm.
+  *(More of it answers since 2026-12-24, below.)*
+
+**Text beyond ASCII** *(2026-12-24; found while conditional formatting was built, on a table with a Japanese
+heading, where nearly every criterion was `#VALUE!`)*. The refusals above were meant to keep an unobserved folding out of an answer. They
+refused far more: one cell of Japanese in the range refused `=COUNTIF(A1:A5,"Rent")` and
+`=COUNTIF(B1:B5,100)`, whose answers no folding touches. They are narrowed to what the evidence leaves
+open. Nothing is answered that depends on something Excel was not asked.
+
+- **What is not known** is whether a function tells a small letter from its capital beyond ASCII, full width
+  from half, Hiragana from Katakana, or a small kana from a large one; and whether a half-width kana and its
+  voicing mark, a letter and its combining mark, or `ß` and `ss` are one thing or two. That an accent or a
+  voicing mark makes another letter (`か`, `が`) is taken as known, as `=` answers it.
+- **A text is matched at both ends of that.** At the narrow end each such character is itself alone. At the
+  wide end it is every character it could be folded to, a sign the engine's list does not hold (an emoji) may
+  be passed over, and any other character not in the list is anything at all. Where the ends agree, no folding
+  between them gives another answer, and that is the answer. Where they differ the Formula is refused as
+  before: `=COUNTIF(A1,"ア")` over `あ`. The mappings are written out in both engines (`text-search.ts`,
+  `TextSearch.cs`), so no operating system's tables decide.
+- **`COUNTIF`, `SUMIF` and their kin, and the exact `VLOOKUP`, `HLOOKUP` and `MATCH`**, match a whole text this
+  way. A lookup is refused at the first candidate it cannot decide, and not past the one it finds.
+- **A criterion may be a number to Excel** where text beyond ASCII spells one: `１００`, `1月5日`. Such a
+  criterion answers what holds either way: it equals its own text, it does not equal a text that spells no
+  number, and it does not equal another date or time written alike (`1月` and `2月`). Against a number, or a
+  number written another way, it is refused; so is a number criterion that meets a text of that kind. A text
+  with no digit, or with a character no number or date is written with, is text: `金額`, `第1四半期`, and in
+  ASCII `N/A` and `Amount ($)`, which were refused for their separators. An operator, a boolean or an Error
+  Value written in full width (`＞5`, `ＴＲＵＥ`) is refused, and so is ordering text, as before.
+- **`SEARCH`** is matched at both ends too, and answers where both find the same place. What was observed is
+  answered as it was. `SEARCH-009`, refused until now, answers as Excel did.
+- **`UPPER`, `LOWER` and `PROPER`** leave a character that has no case: a kana, an ideograph, Hangul, a sign.
+  Full-width and accented letters stay refused beyond the observed ones. `PROPER` is refused where a letter
+  directly follows a kana or an ideograph, since whether that begins a word is not known.
+
+This was checked by simulation, not against Excel: 25,706 random pairs of a pattern and a text, each under 512
+combinations of those foldings, and no answer given differed under any of them. The two engines were compared
+over every character of the Basic Multilingual Plane and 40,000 random pairs, and agree.
 
 The corpus retains Excel's answer alongside each deliberate refusal. Broadening a domain is
 future work, never a reason to loosen a comparison.

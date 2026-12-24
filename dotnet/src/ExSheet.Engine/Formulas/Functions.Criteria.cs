@@ -163,14 +163,19 @@ internal static partial class FunctionLibrary
     {
         private bool DotDecimal { get; init; } = true;
 
+        // Whether a text could be a number to Excel, so that only what holds either way is answered.
+        private bool CouldBeNumber { get; } = Wanted is { Kind: ValueKind.Text } text && !TextSearch.IsAscii(text.Text) && NumberSpelling.IsPossible(text.Text);
+
+        // Whether a text is the wanted one, where either is beyond ASCII; made when the first such text is met.
+        private Func<string, bool?>? beyondAscii;
+
         public static Criterion? Parse(Value? value, CultureInfo culture)
         {
             var dotDecimal = culture.NumberFormat.NumberDecimalSeparator == ".";
-            if (!dotDecimal && value is { Kind: ValueKind.Text } text && text.Text.Any(c => c == '.')) return null;
-            return ParseValue(value) is { } criterion ? criterion with { DotDecimal = dotDecimal } : null;
+            return ParseValue(value, dotDecimal) is { } criterion ? criterion with { DotDecimal = dotDecimal } : null;
         }
 
-        private static Criterion? ParseValue(Value? value)
+        private static Criterion? ParseValue(Value? value, bool dotDecimal)
         {
             if (value is null) return new("=", Value.FromNumber(0));
             if (value is not { Kind: ValueKind.Text } text) return new("=", value);
@@ -185,10 +190,10 @@ internal static partial class FunctionLibrary
             foreach (var error in Enum.GetValues<ErrorValue>())
                 if (string.Equals(s, error.ToText(), StringComparison.OrdinalIgnoreCase))
                     return op is "=" or "<>" ? new(op, Value.FromError(error)) : null;
+            if (!TextSearch.IsAscii(s)) return op is "=" or "<>" && !IsWrittenWide(s) ? new(op, Value.FromText(s)) : null;
             // Criteria numbers are culture-sensitive; only the invariant numeric spelling is
-            // admitted until the other cultures have been observed. Unicode text is likewise
-            // refused instead of delegating its matching to a platform-dependent collation.
-            if (s.Any(c => c > 127 || c is ',' or '/' or ':' or '%' or '$')) return null;
+            // admitted until the other cultures have been observed.
+            if (UnsettledNumber(s, dotDecimal)) return null;
             if (double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
                 return double.IsFinite(number) && ShortNumericText(s) ? new(op, Value.FromNumber(number)) : null;
             if (bool.TryParse(s, out var boolean)) return op is "=" or "<>" ? new(op, Value.FromBoolean(boolean)) : null;
@@ -204,8 +209,7 @@ internal static partial class FunctionLibrary
                 if (candidate is { Kind: ValueKind.Number } n) return Compare(Evaluator.Compare(n, wanted));
                 if (Operator == "=" && candidate is { Kind: ValueKind.Text } t)
                 {
-                    if (t.Text.Any(c => c > 127 || c is ',' or '/' or ':' or '%' or '$')
-                        || !DotDecimal && t.Text.Contains('.')) return null;
+                    if (UnsettledNumber(t.Text, DotDecimal)) return null;
                     if (double.TryParse(t.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
                         return double.IsFinite(number) && ShortNumericText(t.Text)
                             ? Evaluator.Compare(Value.FromNumber(number), wanted) == 0 : null;
@@ -218,10 +222,34 @@ internal static partial class FunctionLibrary
                 return Operator == "=" ? same : Operator == "<>" && !same;
             }
             if (candidate is null) return wanted.Text.Length == 0 && Operator == "=" || wanted.Text.Length > 0 && Operator == "<>";
+            if (candidate is { Kind: ValueKind.Number } && CouldBeNumber) return null;
             if (candidate is not { Kind: ValueKind.Text } value) return Operator == "<>";
-            if (value.Text.Any(c => c > 127)) return null;
-            var sameText = MatchesCriteriaText(wanted.Text, value.Text);
-            return Operator == "=" ? sameText : !sameText;
+            return IsWanted(wanted.Text, value.Text) is { } isWanted ? isWanted == (Operator == "=") : null;
+        }
+
+        // Whether a cell's text is the wanted one; null where the answer is one the runs have not settled.
+        private bool? IsWanted(string wanted, string text)
+        {
+            if (wanted.Length == 0 || TextSearch.IsAscii(wanted) && TextSearch.IsAscii(text)) return MatchesCriteriaText(wanted, text);
+            beyondAscii ??= TextSearch.WholeTextMatcher(wanted, TildeReading.Literal);
+            var same = beyondAscii(text);
+            // Two texts that both spell a number may be one number written two ways.
+            return same == false && CouldBeNumber && NumberSpelling.IsPossible(text) && !NumberSpelling.AreDifferentMoments(wanted, text) ? null : same;
+        }
+
+        // Whether the text could be a number whose reading the runs have not settled: ASCII digits beside a separator a
+        // culture reads its own way, or text beyond ASCII that could spell a number, a date or a time (１００, 1月5日).
+        private static bool UnsettledNumber(string text, bool dotDecimal) => TextSearch.IsAscii(text)
+            ? text.Any(char.IsAsciiDigit) && (text.Any(c => c is ',' or '/' or ':' or '%' or '$') || !dotDecimal && text.Contains('.'))
+            : NumberSpelling.IsPossible(text);
+
+        // Whether a criterion beyond ASCII would be an operator, a boolean or an Error Value were it written in ASCII
+        // (＞5, ＴＲＵＥ): whether Excel reads it so is not known.
+        private static bool IsWrittenWide(string text)
+        {
+            var form = TextSearch.WidestForm(text);
+            return text[0] is '＝' or '＜' or '＞' || bool.TryParse(form, out _)
+                || Enum.GetValues<ErrorValue>().Any(error => string.Equals(form, error.ToText(), StringComparison.OrdinalIgnoreCase));
         }
 
         private bool Compare(int comparison) => Operator switch

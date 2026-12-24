@@ -10,6 +10,7 @@ import { Value } from '../../value';
 import type { FunctionCall } from '../function-definition';
 import { Operand } from '../operand';
 import { powerOfTen } from '../rounding';
+import { findText, isListedCharacter } from '../text-search';
 import { isArray, numberArgument, numberResult, scalarArgument, textArgument, truthOf, unlifted } from './shared';
 
 /** The most characters a cell holds; CONCAT is `#VALUE!` past it. */
@@ -403,7 +404,7 @@ export function upper(call: FunctionCall): Operand {
     let result = '';
     for (let i = 0; i < text.length; i++) {
         const c = text.charAt(i);
-        if (!observedCaseCharacter(c)) return call.evaluator.refuse();
+        if (!observedCaseCharacter(c) && !hasNoCase(c)) return call.evaluator.refuse();
         result += observedUpper(c);
     }
     return textResult(result);
@@ -414,7 +415,7 @@ export function lower(call: FunctionCall): Operand {
     if (text instanceof Operand) return text;
     for (let i = 0; i < text.length; i++) {
         const c = text.charAt(i);
-        if (!observedCaseCharacter(c) && c !== 'Α' && c !== 'Ο') return call.evaluator.refuse();
+        if (!observedCaseCharacter(c) && c !== 'Α' && c !== 'Ο' && !hasNoCase(c)) return call.evaluator.refuse();
     }
     if (!observedSigmaContexts(text)) return call.evaluator.refuse();
     let result = '';
@@ -455,7 +456,10 @@ export function proper(call: FunctionCall): Operand {
     const text = textArgument(call, 0);
     if (text instanceof Operand) return text;
     for (let i = 0; i < text.length; i++) {
-        if (!observedCaseCharacter(text.charAt(i))) return call.evaluator.refuse();
+        const c = text.charAt(i);
+        if (!observedCaseCharacter(c) && !hasNoCase(c)) return call.evaluator.refuse();
+        // Whether a kana or an ideograph is a letter to PROPER, so that the one after it keeps its small letter, is not known.
+        if (i > 0 && observedCaseLetter(c) && isScriptWithoutCase(text.charAt(i - 1))) return call.evaluator.refuse();
     }
     // Only isolated sigma letters were observed for PROPER; its word context is separate from LOWER's.
     for (const word of text.split(' ')) {
@@ -477,8 +481,8 @@ function observedCaseLetter(c: string): boolean {
 }
 
 /**
- * SEARCH has its own observed case folding: dotless i does not equal i, although UPPER maps both to I. Positions
- * and question marks are answered only for the admitted BMP text.
+ * SEARCH: where one text is first found in another, from a character on. Its folding is observed for ASCII and eight
+ * characters more; beyond them it answers where no folding would change the answer (text-search.ts).
  */
 export function searchText(call: FunctionCall): Operand {
     const wanted = textArgument(call, 0);
@@ -492,58 +496,21 @@ export function searchText(call: FunctionCall): Operand {
         start = given;
     }
     start = Math.trunc(start);
-    if (!allSearchCharacters(wanted) || !allSearchCharacters(within)) return call.evaluator.refuse();
     if (start < 1 || start > within.length) return Operand.ofError('#VALUE!');
-    if (wanted.length === 0) return Operand.of(Value.fromNumber(start));
-
-    const tokens: { character: string; wild: boolean }[] = [];
-    for (let i = 0; i < wanted.length; i++) {
-        const c = wanted.charAt(i);
-        const next = wanted.charAt(i + 1);
-        if (c === '~' && (next === '*' || next === '?' || next === '~')) {
-            tokens.push({ character: next, wild: false });
-            i++;
-        } else tokens.push({ character: c, wild: c === '*' || c === '?' });
-    }
-
-    // A suffix of the pattern is matched at every text position. Once the pattern ends, remaining text is
-    // allowed: SEARCH finds a substring, unlike a full-cell criterion.
-    let next: boolean[] = Array.from({ length: within.length + 1 }, () => true);
-    let current: boolean[] = Array.from({ length: within.length + 1 }, () => false);
-    for (let p = tokens.length - 1; p >= 0; p--) {
-        const { character, wild } = tokens[p] as { character: string; wild: boolean }; // oxlint-disable-line typescript/no-unsafe-type-assertion -- p is within the tokens
-        const star = wild && character === '*';
-        current[within.length] = star && next[within.length] === true;
-        for (let t = within.length - 1; t >= start - 1; t--) {
-            current[t] = star
-                ? next[t] === true || current[t + 1] === true
-                : next[t + 1] === true && (wild || observedSearchFold(character) === observedSearchFold(within.charAt(t)));
-        }
-        [current, next] = [next, current];
-    }
-    for (let i = start - 1; i < within.length; i++) {
-        if (next[i] === true) return Operand.of(Value.fromNumber(i + 1));
-    }
-    return Operand.ofError('#VALUE!');
+    if (wanted.length === 0) return Array.from(within).every(isListedCharacter) ? Operand.of(Value.fromNumber(start)) : call.evaluator.refuse();
+    const found = findText(wanted, within, start - 1);
+    if (found === 'refused') return call.evaluator.refuse();
+    return found === undefined ? Operand.ofError('#VALUE!') : Operand.of(Value.fromNumber(found + 1));
 }
 
-function allSearchCharacters(text: string): boolean {
-    for (let i = 0; i < text.length; i++) {
-        if (!isAscii(text.charCodeAt(i)) && !'éÉßıİσςΣ'.includes(text.charAt(i))) return false;
-    }
-    return true;
+/** Whether the character is a sign, or of a script that has no capital and small letters: kana, an ideograph, Hangul. UPPER, LOWER and PROPER leave it. */
+function hasNoCase(c: string): boolean {
+    return isScriptWithoutCase(c) || (isListedCharacter(c) && !isAscii(c.charCodeAt(0)) && !/[À-ÖØ-öø-ÿŒœŸЀ-џＡ-Ｚａ-ｚıİσςΣ]/u.test(c));
 }
 
-function observedSearchFold(c: string): string {
-    const code = c.charCodeAt(0);
-    if (code >= 0x61 && code <= 0x7A) return String.fromCharCode(code - 32);
-    switch (c) {
-        case 'é': return 'É';
-        case 'σ':
-        case 'ς':
-            return 'Σ';
-        default: return c;
-    }
+/** Whether the character is a kana, an ideograph or a Hangul syllable, or one of their marks. */
+function isScriptWithoutCase(c: string): boolean {
+    return /[々〆ぁ-ゖ゛-ゞァ-ヾ㐀-䶿一-鿿가-힣ｦ-ﾟ]/u.test(c);
 }
 
 /** An explicit alphabet keeps the result independent of an operating system's Unicode tables. */

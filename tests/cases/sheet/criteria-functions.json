@@ -73,11 +73,119 @@
       ]
     },
     {
-      "name": "ADR-0047: unobserved collation and numeric spellings return no plausible count (en-US: 'é' against 'é')",
-      "culture": "en-US",
+      "name": "ADR-0047: a criterion beyond ASCII, and a range that holds such text, answer where no folding would change the answer",
+      "culture": "ja-JP",
       "steps": [
-        {"do": {"setEntries": {"A1": {"constant": "é"}, "B1": {"constant": "é"}}}},
-        {"enter": {"ZZ1000": "=COUNTIF(A1,B1)"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
+        {"enter": {"A1": "科目", "A2": "会議費", "A3": "旅費", "A4": "会議費", "A5": "Rent",
+                   "B1": "金額", "B2": "100", "B3": "200", "B4": "300", "B5": "50"}},
+        {"enter": {"D1": "=COUNTIF(A1:A5,\"会議費\")",
+                   "D2": "=SUMIF(A1:A5,\"会議費\",B1:B5)",
+                   "D3": "=SUMIFS(B1:B5,A1:A5,\"会議費\",B1:B5,\">100\")",
+                   "D4": "=AVERAGEIF(A1:A5,\"会議費\",B1:B5)",
+                   "D5": "=MAXIFS(B1:B5,A1:A5,\"会議費\")",
+                   "D6": "=MINIFS(B1:B5,A1:A5,\"<>会議費\")",
+                   "D7": "=COUNTIF(A1:A5,\"<>会議費\")",
+                   "D8": "=COUNTIF(A1:A5,\"=旅費\")",
+                   "D9": "=COUNTIF(A1:A5,\"*費\")",
+                   "D10": "=COUNTIF(A1:A5,\"会*\")",
+                   "D11": "=COUNTIF(A1:A5,\"??費\")",
+                   "D12": "=COUNTIF(A1:A5,\"rent\")",
+                   "D13": "=COUNTIF(B1:B5,100)",
+                   "D14": "=COUNTIF(A1:A5,\"\")",
+                   "D15": "=COUNTIF(A1:A5,\"交通費\")"},
+         "expect": {"values": {"D1": 2, "D2": 400, "D3": 300, "D4": 200, "D5": 300, "D6": 50, "D7": 3, "D8": 1, "D9": 3, "D10": 2, "D11": 2, "D12": 1, "D13": 1, "D14": 0, "D15": 0}}}
+      ]
+    },
+    {
+      "name": "ADR-0047: a criterion beyond ASCII equals its own text whatever the script",
+      "steps": [
+        {"enter": {"A1": "'é", "A2": "'Größe", "A3": "'ﾔﾏﾀﾞ ﾀﾛｳ", "A4": "'データ", "A5": "'Москва", "A6": "'서울", "A7": "'🍎", "A8": "'①"}},
+        {"enter": {"D1": "=COUNTIF(A1:A8,\"é\")",
+                   "D2": "=COUNTIF(A1:A8,\"größe\")",
+                   "D3": "=COUNTIF(A1:A8,\"*ﾀﾞ*\")",
+                   "D4": "=COUNTIF(A1:A6,\"データ\")",
+                   "D5": "=COUNTIF(A1:A6,\"Москва\")",
+                   "D6": "=COUNTIF(A1:A6,\"서울\")",
+                   "D7": "=COUNTIF(A7,\"🍎\")",
+                   "D8": "=COUNTIF(A1:A8,\"会議\")",
+                   "D9": "=COUNTIF(A1:A6,\"会議\")",
+                   "D10": "=COUNTIF(A8,\"①\")",
+                   "D11": "=COUNTIF(A1:A8,\"*🍎\")",
+                   "D12": "=COUNTIF(A7,\"🍏\")",
+                   "D13": "=COUNTIF(A1:A7,100)"},
+         "expect": {"values": {"D1": 1, "D2": 1, "D3": 1, "D4": 1, "D5": 1, "D6": 1, "D7": 1, "D8": 0, "D9": 0, "D10": 1, "D11": {"error": "#VALUE!", "refused": true}, "D12": {"error": "#VALUE!", "refused": true}, "D13": 0}}}
+      ]
+    },
+    {
+      "name": "ADR-0047: a criterion is refused where a small letter, a width, a kana or its size would decide it",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": "É"}, "B1": {"constant": "é"}, "A2": {"constant": "あ"}, "B2": {"constant": "ア"}, "A3": {"constant": "ｱ"}, "B3": {"constant": "ア"}, "A4": {"constant": "ｶﾞ"}, "B4": {"constant": "ガ"}, "A5": {"constant": "っ"}, "B5": {"constant": "つ"}, "A6": {"constant": "A"}, "B6": {"constant": "ａ"}, "A7": {"constant": "ss"}, "B7": {"constant": "ß"}, "A8": {"constant": "AE"}, "B8": {"constant": "æ"}, "A9": {"constant": "東京　都"}, "B9": {"constant": "東京 都"}, "A10": {"constant": "会議？"}, "B10": {"constant": "会議?"}, "A11": {"constant": "🍎りんご"}, "B11": {"constant": "りんご"}, "A12": {"constant": "ｶﾞ"}, "B12": {"constant": "?ﾞ"}, "A13": {"constant": "会議費"}, "B13": {"constant": "＊費"}, "A14": {"constant": "が"}, "B14": {"constant": "か"}, "A15": {"constant": "ガス"}, "B15": {"constant": "カ*"}, "A16": {"constant": "〜"}, "B16": {"constant": "～"}, "A17": {"constant": "Œuvre"}, "B17": {"constant": "œuvre"}, "A18": {"constant": "OEuvre"}, "B18": {"constant": "œuvre"}}}},
+        {"enter": {"C1": "=COUNTIF(A1,B1)",
+                   "C2": "=COUNTIF(A2,B2)",
+                   "C3": "=COUNTIF(A3,B3)",
+                   "C4": "=COUNTIF(A4,B4)",
+                   "C5": "=COUNTIF(A5,B5)",
+                   "C6": "=COUNTIF(A6,B6)",
+                   "C7": "=COUNTIF(A7,B7)",
+                   "C8": "=COUNTIF(A8,B8)",
+                   "C9": "=COUNTIF(A9,B9)",
+                   "C10": "=COUNTIF(A10,B10)",
+                   "C11": "=COUNTIF(A11,B11)",
+                   "C12": "=COUNTIF(A12,B12)",
+                   "C13": "=COUNTIF(A13,B13)",
+                   "C14": "=COUNTIF(A14,B14)",
+                   "C15": "=COUNTIF(A15,B15)",
+                   "C16": "=COUNTIF(A16,B16)", "C17": "=COUNTIF(A17,B17)", "C18": "=COUNTIF(A18,B18)"},
+         "expect": {"values": {"C1": {"error": "#VALUE!", "refused": true}, "C2": {"error": "#VALUE!", "refused": true}, "C3": {"error": "#VALUE!", "refused": true}, "C4": {"error": "#VALUE!", "refused": true}, "C5": {"error": "#VALUE!", "refused": true}, "C6": {"error": "#VALUE!", "refused": true}, "C7": {"error": "#VALUE!", "refused": true}, "C8": {"error": "#VALUE!", "refused": true}, "C9": {"error": "#VALUE!", "refused": true}, "C10": 1, "C11": {"error": "#VALUE!", "refused": true}, "C12": {"error": "#VALUE!", "refused": true}, "C13": {"error": "#VALUE!", "refused": true}, "C14": 0, "C15": 0, "C16": {"error": "#VALUE!", "refused": true}, "C17": {"error": "#VALUE!", "refused": true}, "C18": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0047: a criterion that could spell a number or a date answers only what holds either way",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": "1月"}, "B1": {"constant": "1月"}, "A2": {"constant": "2月"}, "B2": {"constant": "1月"}, "A3": {"constant": "１月"}, "B3": {"constant": "1月"}, "A4": {"constant": "合計"}, "B4": {"constant": "1月"}, "A5": {"constant": "2024年1月6日"}, "B5": {"constant": "2024年1月5日"}, "A6": {"constant": "24年1月"}, "B6": {"constant": "2024年1月"}, "A7": {"constant": "11時"}, "B7": {"constant": "10時30分"}, "A8": {"constant": "１００"}, "B8": {"constant": "１００"}, "A9": {"constant": "100"}, "B9": {"constant": "１００"}, "A10": {"constant": "会議"}, "B10": {"constant": "１００"}, "A11": {"constant": "第1四半期"}, "B11": {"constant": "第1四半期"}, "A12": {"constant": "第2四半期"}, "B12": {"constant": "第1四半期"}, "A13": {"constant": "1月1日"}, "B13": {"constant": "1月13日"}, "A14": {"constant": "11時30分"}, "B14": {"constant": "10時90分"}}}},
+        {"enter": {"C1": "=COUNTIF(A1,B1)",
+                   "C2": "=COUNTIF(A2,B2)",
+                   "C3": "=COUNTIF(A3,B3)",
+                   "C4": "=COUNTIF(A4,B4)",
+                   "C5": "=COUNTIF(A5,B5)",
+                   "C6": "=COUNTIF(A6,B6)",
+                   "C7": "=COUNTIF(A7,B7)",
+                   "C8": "=COUNTIF(A8,B8)",
+                   "C9": "=COUNTIF(A9,B9)",
+                   "C10": "=COUNTIF(A10,B10)",
+                   "C11": "=COUNTIF(A11,B11)",
+                   "C12": "=COUNTIF(A12,B12)",
+                   "C13": "=COUNTIF(A13,B13)",
+                   "C14": "=COUNTIF(A14,B14)"},
+         "expect": {"values": {"C1": 1, "C2": 0, "C3": {"error": "#VALUE!", "refused": true}, "C4": 0, "C5": 0, "C6": {"error": "#VALUE!", "refused": true}, "C7": {"error": "#VALUE!", "refused": true}, "C8": 1, "C9": {"error": "#VALUE!", "refused": true}, "C10": 0, "C11": 1, "C12": 0, "C13": 0, "C14": {"error": "#VALUE!", "refused": true}}}},
+        {"enter": {"E1": "100", "E2": "=COUNTIF(E1,\"１００\")", "E3": "=COUNTIF(E1,\"<>１月\")", "E4": "=COUNTIF(E1,\"第1四半期\")", "E5": "=COUNTIF(E1,\"会議\")"}, "expect": {"values": {"E2": {"error": "#VALUE!", "refused": true}, "E3": {"error": "#VALUE!", "refused": true}, "E4": 0, "E5": 0}}}
+      ]
+    },
+    {
+      "name": "ADR-0047: a number criterion passes over text that spells no number, and is refused at text that could",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": "金額"}, "A2": {"constant": "Amount ($)"}, "A3": {"constant": "N/A"}, "A4": {"constant": "Q1売上"}, "A5": {"constant": 100}, "A6": {"constant": "１００"}, "A7": {"constant": "1/2"}, "A8": {"constant": "1月"}}}},
+        {"enter": {"C1": "=COUNTIF(A1:A5,100)",
+                   "C2": "=COUNTIF(A1:A5,\"100\")",
+                   "C3": "=COUNTIF(A6,100)",
+                   "C4": "=COUNTIF(A7,100)",
+                   "C5": "=COUNTIF(A8,100)",
+                   "C6": "=COUNTIF(A1:A8,\">50\")",
+                   "C7": "=COUNTIF(A1:A3,\"N/A\")"},
+         "expect": {"values": {"C1": 1, "C2": 1, "C3": {"error": "#VALUE!", "refused": true}, "C4": {"error": "#VALUE!", "refused": true}, "C5": {"error": "#VALUE!", "refused": true}, "C6": 1, "C7": 1}}}
+      ]
+    },
+    {
+      "name": "ADR-0047: a criterion beyond ASCII that Excel may read as more than text is refused",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": "会議"}, "B1": {"constant": "＞5"}, "B2": {"constant": "＝会議"}, "B3": {"constant": "ＴＲＵＥ"}, "B4": {"constant": "＃Ｎ／Ａ"}, "B5": {"constant": ">会議"}, "B6": {"constant": "会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会"}}}},
+        {"enter": {"C1": "=COUNTIF(A1,B1)",
+                   "C2": "=COUNTIF(A1,B2)",
+                   "C3": "=COUNTIF(A1,B3)",
+                   "C4": "=COUNTIF(A1,B4)",
+                   "C5": "=COUNTIF(A1,B5)",
+                   "C6": "=COUNTIF(A1,B6)"},
+         "expect": {"values": {"C1": {"error": "#VALUE!", "refused": true}, "C2": {"error": "#VALUE!", "refused": true}, "C3": {"error": "#VALUE!", "refused": true}, "C4": {"error": "#VALUE!", "refused": true}, "C5": {"error": "#VALUE!", "refused": true}, "C6": {"error": "#VALUE!", "refused": true}}}}
       ]
     },
     {
