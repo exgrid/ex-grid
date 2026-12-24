@@ -14,6 +14,10 @@ export interface SheetToolbarChoice {
     readonly swatch: string | undefined;
     /** For a colour scale, its colours as CSS paints them, from the highest number's: drawn as a strip beside the label. */
     readonly strip: readonly string[] | undefined;
+    /** For a Data Bar or an Icon Set, the drawing beside the label. */
+    readonly picture: ((doc: Document) => Element) | undefined;
+    /** The heading it stands under, one for the choices that follow one another under it, or `undefined` for none. */
+    readonly heading: string | undefined;
     /** Whether it is what the Focus cell has. */
     readonly selected: boolean;
     /** Why it cannot be made, or `undefined` where it can. */
@@ -66,6 +70,10 @@ export class SheetChoicesPanel {
                     button.classList.add('ex-sheet-choice-pictured');
                     button.append(strip);
                 }
+                if (choice.picture !== undefined) {
+                    button.classList.add('ex-sheet-choice-pictured');
+                    button.append(choice.picture(doc));
+                }
                 button.append(label);
                 if (choice.disabledReason !== undefined) {
                     button.setAttribute('aria-disabled', 'true');
@@ -93,7 +101,27 @@ export class SheetChoicesPanel {
             });
             return button;
         });
-        this.element.append(...this.#buttons);
+        // The choices under a heading are a group of its name.
+        let into = this.element;
+        let under: string | undefined;
+        this.#buttons.forEach((button, at) => {
+            const heading = choices[at]?.heading;
+            if (heading === undefined) into = this.element;
+            else if (heading !== under) {
+                into = doc.createElement('div');
+                into.className = 'ex-sheet-choice-group';
+                into.setAttribute('role', 'group');
+                into.setAttribute('aria-label', heading);
+                const said = doc.createElement('div');
+                said.className = 'ex-sheet-choice-heading';
+                said.setAttribute('aria-hidden', 'true');
+                said.textContent = heading;
+                into.append(said);
+                this.element.append(into);
+            }
+            under = heading;
+            into.append(button);
+        });
         // The keys start from what the Focus cell has, or from the first choice that can be made.
         const selected = choices.findIndex(choice => choice.selected && choice.disabledReason === undefined);
         this.#focused = selected >= 0 ? selected : this.#next(-1, 1);

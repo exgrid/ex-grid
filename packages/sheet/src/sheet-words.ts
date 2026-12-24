@@ -10,8 +10,8 @@
 
 import type { CommitRefusalReason, CopyRefusalReason, EditDiscardReason, PasteRefusalReason, PlacementRefusalReason } from '@ex-grid/core';
 import {
-    SheetSize, type AutoFilterOperator, type BorderLineStyle, type CellAddress, type ColourScalePoint, type ConditionOperator, type ConditionPeriod, type ConditionTextOperator,
-    type Culture, type FormulaSyntaxError, type HorizontalAlignment, type SheetRefusal,
+    SheetSize, type AutoFilterOperator, type BorderLineStyle, type CellAddress, type ConditionOperator, type ConditionPeriod, type ConditionTextOperator,
+    type Culture, type DataBarAxis, type DataBarDirection, type DataBarEnd, type FormulaSyntaxError, type HorizontalAlignment, type IconSetName, type SheetRefusal,
 } from '@ex-grid/sheet-engine';
 import type {
     BorderEdge, BorderPreset, ColourTarget, DisabledNumberFormatCategory, FontStyle, FormatCellsTab, NumberFormatCategory,
@@ -74,8 +74,8 @@ export type SheetFilterWord = 'title' | 'sortAscending' | 'sortDescending' | 'so
 /** A choice of the Filter item's list (ADR-0733 section 4), as Excel's Sort & Filter menu names them. */
 export type SheetFilterChoice = 'filter' | 'clear' | 'reapply';
 
-/** A choice of the Conditional Formatting item's list (ADR-0770 section 5), Excel's menu; the first three open a list of their own. */
-export type SheetRulesChoice = 'highlight' | 'topBottom' | 'colourScales' | 'newRule' | 'clearSelected' | 'clearSheet' | 'manage';
+/** A choice of the Conditional Formatting item's list (ADR-0770 section 5), Excel's menu; the first five open a list of their own. */
+export type SheetRulesChoice = 'highlight' | 'topBottom' | 'dataBars' | 'colourScales' | 'iconSets' | 'newRule' | 'clearSelected' | 'clearSheet' | 'manage';
 
 /** A choice of Highlight Cells Rules or of Top/Bottom Rules (ADR-0770 section 5): the rule dialog opened on that rule. */
 export type SheetRulePreset = 'greaterThan' | 'lessThan' | 'between' | 'equal' | 'textContains' | 'dateOccurring' | 'duplicate'
@@ -85,8 +85,29 @@ export type SheetRulePreset = 'greaterThan' | 'lessThan' | 'between' | 'equal' |
 export type SheetColourScaleName = 'greenYellowRed' | 'redYellowGreen' | 'greenWhiteRed' | 'redWhiteGreen' | 'blueWhiteRed' | 'redWhiteBlue'
     | 'whiteRed' | 'redWhite' | 'greenWhite' | 'whiteGreen' | 'greenYellow' | 'yellowGreen';
 
-/** A rule type of the rule dialog (ADR-0770 section 5), Excel's six. */
-export type SheetRuleType = 'colourScale' | 'cells' | 'top' | 'average' | 'duplicate' | 'formula';
+/** The colour of one of Excel's ready Data Bars (ADR-0772 section 5). */
+export type SheetDataBarName = 'blue' | 'green' | 'red' | 'orange' | 'lightBlue' | 'purple';
+
+/** How a Data Bar is filled (ADR-0772 section 5): the two headings Excel lists its ready ones under. */
+export type SheetDataBarFill = 'gradient' | 'solid';
+
+/** A heading Excel lists the icon sets under (ADR-0772 section 5). */
+export type SheetIconSetGroup = 'directional' | 'shapes' | 'indicators' | 'ratings';
+
+/** One of the drawings the icon sets are made of (ADR-0772 section 4), which a reader is told with the number beside it. */
+export type SheetIconName = 'greenUpArrow' | 'yellowSideArrow' | 'redDownArrow' | 'yellowUpInclineArrow' | 'yellowDownInclineArrow'
+    | 'greyUpArrow' | 'greySideArrow' | 'greyDownArrow' | 'greyUpInclineArrow' | 'greyDownInclineArrow'
+    | 'greenUpTriangle' | 'yellowDash' | 'redDownTriangle'
+    | 'greenCircle' | 'yellowCircle' | 'redCircle' | 'pinkCircle' | 'greyCircle' | 'blackCircle'
+    | 'greenTrafficLight' | 'yellowTrafficLight' | 'redTrafficLight' | 'yellowTriangle' | 'redDiamond'
+    | 'greenCheckSymbol' | 'yellowExclamationSymbol' | 'redCrossSymbol' | 'greenCheck' | 'yellowExclamation' | 'redCross'
+    | 'greenFlag' | 'yellowFlag' | 'redFlag' | 'goldStar' | 'halfGoldStar' | 'silverStar'
+    | 'noQuarters' | 'oneQuarter' | 'twoQuarters' | 'threeQuarters'
+    | 'noBars' | 'oneBar' | 'twoBars' | 'threeBars' | 'fourBars'
+    | 'noBoxes' | 'oneBox' | 'twoBoxes' | 'threeBoxes' | 'fourBoxes';
+
+/** A rule type of the rule dialog: Excel's six (ADR-0770 section 5), its first in three, a colour scale, a Data Bar and an Icon Set (ADR-0772). */
+export type SheetRuleType = 'colourScale' | 'dataBar' | 'iconSet' | 'cells' | 'top' | 'average' | 'duplicate' | 'formula';
 
 /** What a rule of `Format only cells that contain` looks at. */
 export type SheetRuleSubject = 'value' | 'text' | 'date' | 'blank' | 'notBlank' | 'error' | 'notError';
@@ -101,16 +122,18 @@ export type SheetRuleLook = 'lightRedFillDarkRedText' | 'yellowFillDarkYellowTex
 export type SheetRuleLabel = 'appliesTo' | 'type' | 'contains' | 'comparison' | 'value' | 'from' | 'to' | 'text' | 'period' | 'rank' | 'top' | 'bottom'
     | 'percentOfRange' | 'average' | 'occurs' | 'duplicate' | 'unique' | 'formula' | 'scaleOf' | 'scaleOf2' | 'scaleOf3' | 'minimum' | 'midpoint' | 'maximum'
     | 'pointType' | 'pointValue' | 'colour' | 'format' | 'bold' | 'italic' | 'underline' | 'strikethrough' | 'fontColour' | 'fill' | 'border' | 'preview'
+    | 'barOnly' | 'barFill' | 'negativeBar' | 'ownFill' | 'ownBorder' | 'axis' | 'direction'
+    | 'iconStyle' | 'iconCustom' | 'reverseIcons' | 'iconOnly' | 'icon' | 'noIcon' | 'stepOperator' | 'otherwise'
     | 'sample' | 'stopIfTrue' | 'rules' | 'newRule' | 'editRule' | 'deleteRule' | 'moveUp' | 'moveDown' | 'noRules' | 'ok' | 'cancel';
 
 /** A fixed word of the rule dialog or of the Rules Manager (ADR-0770 section 5), worded by {@link SheetWords.rule}. */
 export type SheetRuleWord = 'title.new' | 'title.edit' | 'title.manage' | `type.${SheetRuleType}` | `subject.${SheetRuleSubject}` | `operator.${ConditionOperator}`
-    | `textOperator.${ConditionTextOperator}` | `period.${ConditionPeriod}` | `average.${SheetRuleAverage}` | `point.${ColourScalePoint['at']}` | `look.${SheetRuleLook}`
-    | `label.${SheetRuleLabel}`;
+    | `textOperator.${ConditionTextOperator}` | `period.${ConditionPeriod}` | `average.${SheetRuleAverage}` | `point.${DataBarEnd['at']}` | `look.${SheetRuleLook}`
+    | `barFill.${SheetDataBarFill}` | `axis.${DataBarAxis}` | `direction.${DataBarDirection}` | 'step.orEqual' | 'step.above' | `label.${SheetRuleLabel}`;
 
 /** How the Rules Manager says what a rule asks (ADR-0770 section 5), worded by {@link SheetWords.ruleSays}. */
 export type SheetRuleSaying = ConditionOperator | ConditionTextOperator | 'date' | 'blank' | 'notBlank' | 'error' | 'notError' | 'duplicate' | 'unique'
-    | 'top' | 'topPercent' | 'bottom' | 'bottomPercent' | SheetRuleAverage | 'formula' | 'colourScale';
+    | 'top' | 'topPercent' | 'bottom' | 'bottomPercent' | SheetRuleAverage | 'formula' | 'colourScale' | 'dataBar' | 'iconSet';
 
 /** Why the rule dialog's OK cannot take what it shows (ADR-0770 section 5), worded by {@link SheetWords.ruleRefused}. */
 export type SheetRuleRefusal = 'ranges' | 'missing' | 'rank' | 'number' | 'percent' | 'linkedTable';
@@ -133,7 +156,9 @@ export type SheetWordId =
     | 'sortWarning.said' | 'sortWarning.expand' | 'sortWarning.continue' | `sortDialog.${SheetSortDialogWord}` | 'sortDialog.columnName'
     | 'sortDialog.sameColumnTwice' | `filterPanel.${SheetFilterWord}` | 'filterPanel.clearFrom' | 'filterPanel.showRowsWhere'
     | `filterOperator.${AutoFilterOperator}` | 'filterButton' | 'filterRecords' | 'filterWhileEditing' | 'filterNothing' | 'filterProtected'
-    | `rulesMenu.${SheetRulesChoice}` | `rulePreset.${SheetRulePreset}` | `colourScale.${SheetColourScaleName}` | `rule.${SheetRuleWord}` | `rule.says.${SheetRuleSaying}`
+    | `rulesMenu.${SheetRulesChoice}` | `rulePreset.${SheetRulePreset}` | `colourScale.${SheetColourScaleName}`
+    | `dataBarFill.${SheetDataBarFill}` | `dataBar.${SheetDataBarName}` | `iconSetGroup.${SheetIconSetGroup}` | `iconSet.${IconSetName}` | `icon.${SheetIconName}`
+    | `rule.${SheetRuleWord}` | `rule.says.${SheetRuleSaying}`
     | `rule.refused.${SheetRuleRefusal}` | 'rule.formulaFrom' | 'rulesWhileEditing'
     | 'filterPasteRefused' | 'filterFillRefused' | `filterChoice.${SheetFilterChoice}` | 'filterChoiceUnavailable' | 'filterChoiceNothingToClear'
     | 'structureKeyNeedsWholeRowsOrColumns.insert' | 'structureKeyNeedsWholeRowsOrColumns.delete'
@@ -556,6 +581,31 @@ export class SheetWords {
     /** One of Excel's colour scales, in the list that names them: `Green - Yellow - Red`. */
     colourScaleName(name: SheetColourScaleName): string {
         return this.word(`colourScale.${name}`);
+    }
+
+    /** A heading of the Data Bars list (ADR-0772 section 5): `Gradient Fill`. */
+    dataBarFill(heading: SheetDataBarFill): string {
+        return this.word(`dataBarFill.${heading}`);
+    }
+
+    /** One of Excel's ready Data Bars, in the list that names them: `Blue Data Bar`. */
+    dataBarName(name: SheetDataBarName): string {
+        return this.word(`dataBar.${name}`);
+    }
+
+    /** A heading of the Icon Sets list (ADR-0772 section 5): `Directional`. */
+    iconSetGroup(group: SheetIconSetGroup): string {
+        return this.word(`iconSetGroup.${group}`);
+    }
+
+    /** One of the twenty icon sets, in the list that names them: `3 Arrows (Coloured)`. */
+    iconSetName(set: IconSetName): string {
+        return this.word(`iconSet.${set}`);
+    }
+
+    /** What an icon shows (ADR-0772 section 4), told a reader after the number: `green up arrow`. */
+    iconName(name: SheetIconName): string {
+        return this.word(`icon.${name}`);
     }
 
     /** A fixed word of the rule dialog or the Rules Manager: `Applies to`, `Light Red Fill`. */

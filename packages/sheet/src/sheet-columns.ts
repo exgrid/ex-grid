@@ -7,6 +7,7 @@ import type { CellAlign, CellAppearance, CellTextMeasure, ColumnType, GridColumn
 import { CellAddress, Sheet, type CellRange } from '@ex-grid/sheet-engine';
 import { charactersIn, type FormulaUnreadableWords, type SheetCellText, type SheetRow } from './sheet-row';
 import { elementAt } from './must';
+import type { SheetIcons } from './sheet-icons';
 import { SheetPlaces } from './sheet-places';
 
 /** The narrowest a drag makes a column, as the grid's own default is, unless the Sheet's is narrower. */
@@ -64,8 +65,8 @@ export const sheetCellPaint = Object.freeze({
 
 /** The appearance lookup for one reading of the Sheet's formatting: a new function, so every row is asked again,
  * when a change reaches cells the engine names no row of (ADR-0071). */
-export function appearanceLookup(reading: number): (row: SheetRow, column: GridColumn<SheetRow>) => CellAppearance {
-    return (row, column) => row.appearanceAt(indexOf(column), reading);
+export function appearanceLookup(reading: number, icons: SheetIcons): (row: SheetRow, column: GridColumn<SheetRow>) => CellAppearance {
+    return (row, column) => row.appearanceAt(indexOf(column), reading, icons);
 }
 
 /**

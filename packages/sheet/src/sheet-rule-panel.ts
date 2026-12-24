@@ -1,4 +1,4 @@
-// The rule dialog and the Rules Manager (ADR-0770 section 5), Excel's New Formatting Rule and Conditional Formatting
+// The rule dialog and the Rules Manager (ADR-0770 section 5; its Data Bar and Icon Set ADR-0772 section 5), Excel's New Formatting Rule and Conditional Formatting
 // Rules Manager, in the grid's popover frame as the Sort dialog stands there (ADR-0732): where it stands, a press
 // elsewhere and the keyboard back on the grid as it closes are the frame's. The dialog holds what is typed in a
 // SheetRuleDraft, which makes the rule or says why it makes none; the manager holds the Sheet's list, and writes and edits
@@ -6,19 +6,27 @@
 // hands the rule or the list to the Sheet, which sets it or says why not.
 
 import {
-    BorderLine, CellColour, CellFill, conditionOperators, conditionPeriods, conditionTextOperators,
-    type ColourScalePoint, type ConditionalFormat, type ConditionalLook, type Culture,
+    BorderLine, CellColour, CellFill, conditionOperators, conditionPeriods, conditionTextOperators, dataBarAxes, dataBarDirections,
+    type ColourScalePoint, type ConditionalFormat, type ConditionalLook, type Culture, type DataBarEnd, type IconStep, type SetIcon,
 } from '@ex-grid/sheet-engine';
 import { elementAt, unreachable } from './must';
-import { lookWith, rangesText, readyLook, readyLookOf, readyLooks, ruleDescription, type SheetRuleDraft, type SheetRuleField } from './sheet-rules';
+import { barSample, sampleOf } from './sheet-bar-sample';
+import { everyIcon, iconName, iconPicture, iconPictures, iconSetGroups } from './sheet-icons';
+import {
+    lookWith, rangesText, readyLook, readyLookOf, readyLooks, ruleDescription, stepFields,
+    type SheetRuleBar, type SheetRuleDraft, type SheetRuleField, type SheetRulePlace, type SheetRulePoint, type SheetRuleStep,
+} from './sheet-rules';
 import type { SheetRuleAverage, SheetRuleLabel, SheetRuleSubject, SheetRuleType, SheetRuleWord, SheetWords } from './sheet-words';
 
-const ruleTypes: readonly SheetRuleType[] = ['colourScale', 'cells', 'top', 'average', 'duplicate', 'formula'];
+const ruleTypes: readonly SheetRuleType[] = ['colourScale', 'dataBar', 'iconSet', 'cells', 'top', 'average', 'duplicate', 'formula'];
 const subjects: readonly SheetRuleSubject[] = ['value', 'text', 'date', 'blank', 'notBlank', 'error', 'notError'];
 const averages: readonly SheetRuleAverage[] = ['above', 'below', 'equalOrAbove', 'equalOrBelow'];
 const lowestPlaces: readonly ColourScalePoint['at'][] = ['min', 'number', 'percent', 'formula', 'percentile'];
 const middlePlaces: readonly ColourScalePoint['at'][] = ['number', 'percent', 'formula', 'percentile'];
 const highestPlaces: readonly ColourScalePoint['at'][] = ['max', 'number', 'percent', 'formula', 'percentile'];
+const shortestPlaces: readonly DataBarEnd['at'][] = ['auto', 'min', 'number', 'percent', 'formula', 'percentile'];
+const longestPlaces: readonly DataBarEnd['at'][] = ['auto', 'max', 'number', 'percent', 'formula', 'percentile'];
+const stepPlaces: readonly IconStep['at'][] = ['number', 'percent', 'formula', 'percentile'];
 
 /** What the rule dialog tells its opener. */
 export interface SheetRuleFormHooks {
@@ -83,7 +91,7 @@ export class SheetRuleForm {
 
     /** Puts the keyboard on the condition's first field to fill in, or on the rule's type where it has none. */
     takeKeyboard(): void {
-        const field = this.#condition.querySelector<HTMLElement>('input[type="text"]') ?? this.#condition.querySelector<HTMLElement>('select')
+        const field = this.#condition.querySelector<HTMLElement>('input[type="text"]:not([disabled])') ?? this.#condition.querySelector<HTMLElement>('select')
             ?? this.element.querySelector<HTMLElement>('select');
         field?.focus({ preventScroll: true });
     }
@@ -132,6 +140,8 @@ export class SheetRuleForm {
                 return [shown, hint];
             }
             case 'colourScale': return this.#scaleFields();
+            case 'dataBar': return this.#barFields();
+            case 'iconSet': return this.#iconFields();
             default: return unreachable(draft.type);
         }
     }
@@ -185,32 +195,154 @@ export class SheetRuleForm {
         };
         const points = ([['minimum', lowestPlaces], ...(draft.threeColours ? [['midpoint', middlePlaces] as const] : []), ['maximum', highestPlaces]] as const).map(([name, places]) => {
             const label = words.rule(`label.${name}`);
-            const named = (part: SheetRuleLabel, control: HTMLElement): HTMLElement => {
-                control.setAttribute('aria-label', `${label} ${words.rule(`label.${part}`)}`);
-                return control;
-            };
-            const at = this.#select(places, draft[name].at, each => `point.${each}`, chosen => {
-                draft[name] = { ...draft[name], at: chosen };
-                sync();
-            });
-            const typed = this.#field(name, draft[name].typed, text => { draft[name] = { ...draft[name], typed: text }; });
+            const [at, typed] = this.#place<SheetRulePoint>(name, label, places, draft[name], place => { draft[name] = { ...draft[name], ...place }; });
             const colour = this.#colour(draft[name].colour, chosen => {
                 draft[name] = { ...draft[name], colour: chosen };
                 paint();
             });
-            // The lowest and the highest number take no value.
-            const sync = (): void => { typed.disabled = draft[name].at === 'min' || draft[name].at === 'max'; };
-            sync();
-            return this.#row(name, named('pointType', at), named('pointValue', typed), named('colour', colour));
+            colour.setAttribute('aria-label', `${label} ${words.rule('label.colour')}`);
+            return this.#row(name, at, typed, colour);
         });
         paint();
         return [this.#labelled('scaleOf', scaleOf), ...points, this.#row('preview', strip)];
     }
 
+    // How a place among the numbers is chosen and what is typed for it, both named after `label`.
+    #place<P extends SheetRulePlace>(field: SheetRuleField, label: string, places: readonly P['at'][], now: Pick<P, 'at' | 'typed'>,
+        changed: (place: { readonly at: P['at'] } | { readonly typed: string }) => void): readonly [HTMLSelectElement, HTMLInputElement] {
+        const at = this.#select(places, now.at, each => `point.${each}`, chosen => {
+            changed({ at: chosen });
+            sync(chosen);
+        });
+        const typed = this.#field(field, now.typed, text => { changed({ typed: text }); });
+        at.setAttribute('aria-label', `${label} ${this.#words.rule('label.pointType')}`);
+        typed.setAttribute('aria-label', `${label} ${this.#words.rule('label.pointValue')}`);
+        // An automatic end, the lowest and the highest number take no value.
+        const sync = (chosen: P['at']): void => { typed.disabled = chosen === 'auto' || chosen === 'min' || chosen === 'max'; };
+        sync(now.at);
+        return [at, typed];
+    }
+
+    #barFields(): HTMLElement[] {
+        const draft = this.#draft;
+        const words = this.#words;
+        const preview = this.#div('ex-sheet-rule-bar');
+        preview.setAttribute('role', 'img');
+        preview.setAttribute('aria-label', words.rule('label.preview'));
+        const set = (parts: Partial<SheetRuleBar>): void => {
+            draft.bar = { ...draft.bar, ...parts };
+            preview.replaceChildren(...barSample(this.#doc, sampleOf(draft.dataBarShown)));
+        };
+        const ends = ([['minimum', shortestPlaces], ['maximum', longestPlaces]] as const).map(([name, places]) =>
+            this.#row(name, ...this.#place(name, words.rule(`label.${name}`), places, draft.bar[name], place => { set({ [name]: { ...draft.bar[name], ...place } }); })));
+        const colour = (label: SheetRuleLabel, now: string, chosen: (hex: string) => void): HTMLInputElement => {
+            const made = this.#colour(now, chosen);
+            made.setAttribute('aria-label', `${words.rule(`label.${label}`)} ${words.rule('label.colour')}`);
+            return made;
+        };
+        // A colour the bar has or has not: choosing one gives it.
+        const optional = (label: SheetRuleLabel, has: boolean, now: string, change: (has: boolean, hex: string) => void): HTMLElement => {
+            const picker = colour(label, now, hex => {
+                box.checked = true;
+                change(true, hex);
+            });
+            const check = this.#check(label, has, on => { change(on, picker.value.toUpperCase()); });
+            const box = elementAt(check.getElementsByTagName('input'), 0);
+            return this.#div('ex-sheet-rule-coloured', check, picker);
+        };
+        const { bar } = draft;
+        const fill = this.#select(['gradient', 'solid'] as const, bar.fill, each => `barFill.${each}`, chosen => { set({ fill: chosen }); });
+        fill.setAttribute('aria-label', words.rule('label.barFill'));
+        const axis = this.#select(dataBarAxes, bar.axis, each => `axis.${each}`, chosen => { set({ axis: chosen }); });
+        axis.setAttribute('aria-label', words.rule('label.axis'));
+        const ownBorder = optional('ownBorder', bar.hasNegativeBorder, bar.negativeBorderColour, (on, hex) => { set({ hasNegativeBorder: on, negativeBorderColour: hex }); });
+        // A bar with no outline has none on a negative number.
+        const syncBorder = (): void => { for (const input of ownBorder.getElementsByTagName('input')) input.disabled = !draft.bar.hasBorder; };
+        const fields = [
+            ...ends,
+            this.#check('barOnly', bar.barOnly, on => { set({ barOnly: on }); }),
+            this.#row('barFill', fill, colour('barFill', bar.colour, hex => { set({ colour: hex }); }), optional('border', bar.hasBorder, bar.borderColour, (on, hex) => {
+                set({ hasBorder: on, borderColour: hex });
+                syncBorder();
+            })),
+            this.#row('negativeBar',
+                optional('ownFill', bar.hasNegativeColour, bar.negativeColour, (on, hex) => { set({ hasNegativeColour: on, negativeColour: hex }); }), ownBorder),
+            this.#row('axis', axis, colour('axis', bar.axisColour, hex => { set({ axisColour: hex }); })),
+            this.#labelled('direction', this.#select(dataBarDirections, bar.direction, each => `direction.${each}`, chosen => { set({ direction: chosen }); })),
+            this.#row('preview', preview),
+        ];
+        syncBorder();
+        set({});
+        return fields;
+    }
+
+    #iconFields(): HTMLElement[] {
+        const draft = this.#draft;
+        const words = this.#words;
+        const again = (selector: string): void => {
+            this.#render();
+            this.#condition.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+        };
+        const custom = draft.isIconExchanged;
+        const style = this.#doc.createElement('select');
+        style.className = 'ex-sheet-rule-icon-style';
+        // The sets under Excel's headings, and what they have become where an icon is exchanged.
+        style.append(...iconSetGroups.map(([name, sets]) => {
+            const group = this.#doc.createElement('optgroup');
+            group.label = words.iconSetGroup(name);
+            group.append(...sets.map(set => option(this.#doc, words.iconSetName(set), set)));
+            return group;
+        }), ...(custom ? [option(this.#doc, words.rule('label.iconCustom'), 'custom')] : []));
+        style.value = custom ? 'custom' : draft.iconSet;
+        const offered = iconSetGroups.flatMap(([, sets]) => sets);
+        style.addEventListener('change', () => {
+            const chosen = offered[style.selectedIndex];
+            if (chosen === undefined) return;
+            draft.chooseIconSet(chosen);
+            again('.ex-sheet-rule-icon-style');
+        });
+        const reverse = this.#button('reverseIcons', () => {
+            draft.icons = draft.icons.toReversed();
+            again('.ex-sheet-rule-button');
+        });
+        // The highest numbers' icon first, as Excel lists them; the last takes what is below them all.
+        const rows = draft.icons.map((icon, at) => {
+            const picture = this.#div('ex-sheet-rule-icon', ...(icon === undefined ? [] : [iconPicture(this.#doc, icon)]));
+            const choice = this.#iconChoice(icon, chosen => {
+                draft.icons = draft.icons.with(at, chosen);
+                again(`.ex-sheet-rule-step:nth-of-type(${String(draft.icons.length - at)}) select`);
+            });
+            if (at === 0) return this.#div('ex-sheet-rule-step', picture, choice, this.#caption('otherwise'));
+            const label = icon === undefined ? words.rule('label.noIcon') : words.iconName(iconName(icon));
+            const step = elementAt(draft.steps, at - 1);
+            const change = (parts: Partial<SheetRuleStep>): void => { draft.steps = draft.steps.with(at - 1, { ...elementAt(draft.steps, at - 1), ...parts }); };
+            const reached = this.#select([true, false], step.orEqual, orEqual => (orEqual ? 'step.orEqual' : 'step.above'), orEqual => { change({ orEqual }); });
+            reached.setAttribute('aria-label', `${label} ${words.rule('label.stepOperator')}`);
+            const [place, typed] = this.#place<SheetRuleStep>(elementAt(stepFields, at - 1), label, stepPlaces, step, change);
+            return this.#div('ex-sheet-rule-step', picture, choice, reached, typed, place);
+        }).toReversed();
+        return [
+            this.#labelled('iconStyle', style),
+            this.#div('ex-sheet-rule-controls', reverse, this.#check('iconOnly', draft.iconOnly, on => { draft.iconOnly = on; })),
+            this.#div('ex-sheet-rule-steps', ...rows),
+        ];
+    }
+
+    // The icon a step shows, any of any set, or none.
+    #iconChoice(now: SetIcon | undefined, chosen: (icon: SetIcon | undefined) => void): HTMLSelectElement {
+        const words = this.#words;
+        const made = this.#doc.createElement('select');
+        made.setAttribute('aria-label', words.rule('label.icon'));
+        made.append(option(this.#doc, words.rule('label.noIcon'), ''), ...everyIcon.map(icon => option(this.#doc, words.iconName(iconName(icon)), iconName(icon))));
+        made.value = now === undefined ? '' : iconName(now);
+        made.addEventListener('change', () => { chosen(everyIcon.find(icon => iconName(icon) === made.value)); });
+        return made;
+    }
+
     #renderFormat(): void {
         const draft = this.#draft;
-        // A colour scale has no look of its own.
-        if (draft.type === 'colourScale') {
+        // A colour scale, a Data Bar and an Icon Set have no look of their own.
+        if (draft.type === 'colourScale' || draft.type === 'dataBar' || draft.type === 'iconSet') {
             this.#format.replaceChildren();
             return;
         }
@@ -272,7 +404,7 @@ export class SheetRuleForm {
 
     // ---- Controls ----
 
-    #div(className: string, ...children: readonly HTMLElement[]): HTMLElement {
+    #div(className: string, ...children: readonly Element[]): HTMLElement {
         const made = this.#doc.createElement('div');
         made.className = className;
         made.append(...children);
@@ -340,12 +472,7 @@ export class SheetRuleForm {
 
     #select<T extends string | boolean>(offered: readonly T[], now: T, word: (each: T) => SheetRuleWord, chosen: (each: T) => void): HTMLSelectElement {
         const made = this.#doc.createElement('select');
-        for (const each of offered) {
-            const option = this.#doc.createElement('option');
-            option.value = String(each);
-            option.textContent = this.#words.rule(word(each));
-            made.append(option);
-        }
+        for (const each of offered) made.append(option(this.#doc, this.#words.rule(word(each)), String(each)));
         made.selectedIndex = offered.indexOf(now);
         made.addEventListener('change', () => { chosen(elementAt(offered, made.selectedIndex)); });
         return made;
@@ -570,14 +697,28 @@ function ruleButton(doc: Document, words: SheetWords, label: SheetRuleLabel, act
     return made;
 }
 
-/** A rule's look on sample text, as the Rules Manager shows it beside the rule; a colour scale's own colours. */
-function ruleSample(doc: Document, rule: ConditionalFormat, words: SheetWords): HTMLElement {
-    if (rule.condition.kind !== 'colourScale') return lookSample(doc, rule.look, words);
-    const strip = doc.createElement('span');
-    strip.className = 'ex-sheet-rule-strip';
-    strip.setAttribute('aria-hidden', 'true');
-    strip.style.backgroundImage = `linear-gradient(to right, ${rule.condition.points.map(({ colour }) => colour.toString()).join(', ')})`;
+/** What a rule shows, as the Rules Manager shows it beside the rule: its look on sample text, a colour scale's colours, a Data Bar's bar, an Icon Set's icons. */
+function ruleSample(doc: Document, { condition, look }: ConditionalFormat, words: SheetWords): HTMLElement {
+    const made = (className: string, ...children: readonly Element[]): HTMLElement => {
+        const element = doc.createElement('span');
+        element.className = className;
+        element.setAttribute('aria-hidden', 'true');
+        element.append(...children);
+        return element;
+    };
+    if (condition.kind === 'dataBar') return made('ex-sheet-rule-bar', ...barSample(doc, sampleOf(condition.bar)));
+    if (condition.kind === 'iconSet') return made('ex-sheet-icons', ...iconPictures(doc, condition.icons));
+    if (condition.kind !== 'colourScale') return lookSample(doc, look, words);
+    const strip = made('ex-sheet-rule-strip');
+    strip.style.backgroundImage = `linear-gradient(to right, ${condition.points.map(({ colour }) => colour.toString()).join(', ')})`;
     return strip;
+}
+
+function option(doc: Document, text: string, value: string): HTMLOptionElement {
+    const made = doc.createElement('option');
+    made.value = value;
+    made.textContent = text;
+    return made;
 }
 
 function lookSample(doc: Document, look: ConditionalLook, words: SheetWords): HTMLElement {

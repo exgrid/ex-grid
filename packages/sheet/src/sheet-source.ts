@@ -203,7 +203,8 @@ export class SheetSource implements GridSource<SheetRow> {
                 rows[at] = new SheetRow(this.#sheet, sheetRow);
             }
         }
-        // Rows no change names whose texts a Conditional Format's Number Format has moved (ADR-0770 section 3).
+        // Rows no change names whose texts a Conditional Format's Number Format has moved, or a Data Bar or an Icon Set hidden
+        // (ADR-0770 section 3, ADR-0772 section 4).
         const written = this.#rulesWriteTexts;
         this.#rulesWriteTexts = rulesWriteTexts(this.#sheet);
         if ((written || this.#rulesWriteTexts) && changes.some(change => change.reformatsUnnamedRows)) {
@@ -266,7 +267,8 @@ export class SheetSource implements GridSource<SheetRow> {
     }
 }
 
-/** Whether a Conditional Format of the Sheet sets the Number Format a cell's text is written under (ADR-0770). */
+/** Whether a Conditional Format of the Sheet sets the Number Format a cell's text is written under (ADR-0770), or hides a number behind its bar or its icon (ADR-0772). */
 function rulesWriteTexts(sheet: Sheet): boolean {
-    return sheet.conditionalFormats.some(rule => rule.look.numberFormat !== undefined);
+    return sheet.conditionalFormats.some(({ condition, look }) => look.numberFormat !== undefined
+        || (condition.kind === 'dataBar' && !condition.bar.showsValue) || (condition.kind === 'iconSet' && !condition.icons.showsValue));
 }

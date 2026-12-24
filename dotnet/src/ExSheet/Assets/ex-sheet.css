@@ -174,6 +174,8 @@
     .ex-popover .ex-sheet-choice:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
     /* The rule the Rules Manager's buttons act on (ADR-0770). */
     .ex-sheet-rules-row[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+    /* A Data Bar and the icons are what they show, so they keep their colours (ADR-0772). */
+    .ex-sheet-bar-sample, .ex-sheet-bar-sample-axis, .ex-sheet-icons, .ex-sheet-rule-bar, .ex-sheet-rule-icon { forced-color-adjust: none; }
     /* A Sheet Tab's command under the keyboard, and where a dragged tab will land, are told by a
        ground and a shadow: each is outlined instead. */
     .ex-sheet-tab-command-active,
@@ -460,6 +462,33 @@
     background-color: var(--ex-sheet-paper, #fff);
 }
 .ex-sheet-rule-strip { display: inline-block; flex: 1 1 8em; min-width: 7em; height: 1.4em; border: 1px solid GrayText; box-sizing: border-box; }
+/* A Data Bar as the dialog holds it, on the Paper (ADR-0772 section 5). */
+.ex-sheet-rule-bar {
+    position: relative;
+    display: inline-block;
+    flex: 1 1 8em;
+    min-width: 7em;
+    height: 1.6em;
+    border: 1px solid GrayText;
+    box-sizing: border-box;
+    background-color: var(--ex-sheet-paper, #fff);
+}
+/* An Icon Set's steps, the highest numbers' first: the icon, what stands for it, and where it begins. */
+.ex-sheet-rule-steps { display: flex; flex-direction: column; gap: 6px; }
+.ex-sheet-rule-step {
+    display: grid;
+    grid-template-columns: 1.8em minmax(0, 5fr) 3.6em minmax(0, 3fr) minmax(0, 3.4fr);
+    align-items: center;
+    gap: 6px;
+}
+.ex-sheet-rule-step > .ex-sheet-rule-caption { grid-column: 3 / -1; }
+.ex-sheet-rule-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 1.7em;
+    background-color: var(--ex-sheet-paper, #fff);
+}
 /* What was refused and the buttons stay in view while the fields scroll in a popover too low for them; the popover's
    own padding, 4px, is covered. */
 .ex-sheet-rule-foot {
@@ -843,7 +872,26 @@
 .ex-popover .ex-sheet-choice[aria-checked="true"] { font-weight: 600; }
 /* A colour scale's colours, from the highest number's, before its name (ADR-0770 section 5). */
 .ex-popover .ex-sheet-choice-pictured { flex-direction: row; align-items: center; gap: 8px; white-space: nowrap; }
-.ex-sheet-choices:has(> .ex-sheet-choice-pictured) { display: flex; flex-direction: column; align-items: stretch; }
+.ex-sheet-choices:has(> .ex-sheet-choice-pictured, > .ex-sheet-choice-group),
+.ex-sheet-choice-group { display: flex; flex-direction: column; align-items: stretch; }
+/* The Data Bars and the icon sets, under Excel's headings (ADR-0772 section 5). */
+.ex-sheet-choice-heading { padding: 5px 8px 2px; font-size: 0.85em; font-weight: 600; }
+.ex-sheet-bar-picture { position: relative; flex: none; width: 5em; height: 1.1em; }
+.ex-sheet-bar-sample,
+.ex-sheet-bar-sample-axis { position: absolute; top: 1px; bottom: 1px; box-sizing: border-box; pointer-events: none; }
+.ex-sheet-bar-sample-axis { top: 0; bottom: 0; }
+/* An Icon Set is shown on the Paper its icons stand on in a cell. */
+.ex-sheet-icons {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 4px;
+    box-sizing: border-box;
+    background-color: var(--ex-sheet-paper, #fff);
+}
+.ex-sheet-choice > .ex-sheet-icons { min-width: 7.6em; }
+.ex-sheet-icon { flex: none; width: 1.15em; height: 1.15em; }
 .ex-sheet-choice-strip { flex: none; width: 5em; height: 1.1em; border: 1px solid GrayText; box-sizing: border-box; }
 .ex-popover .ex-sheet-choice[aria-disabled="true"] { color: GrayText; cursor: default; }
 .ex-popover .ex-sheet-choice:hover:not([aria-disabled="true"]),

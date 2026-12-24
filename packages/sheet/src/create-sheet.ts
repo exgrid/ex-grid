@@ -17,9 +17,9 @@ import {
     type GridCellButton, type GridCellButtonPress,
 } from '@ex-grid/core';
 import {
-    BorderChange, BorderLine, CellAddress, checkCustomFunctions, CellFill, CellFormatChange, CellRange, ConditionalFormat, Culture, Entry, NumberFormat, FormulaSyntaxError, RepeatedKeyError, SheetEdit, SheetRefusedError, SheetSize, Value, Workbook,
+    BorderChange, BorderLine, CellAddress, checkCustomFunctions, CellFill, CellFormatChange, CellRange, ConditionalFormat, Culture, Entry, NumberFormat, FormulaSyntaxError, IconSet, RepeatedKeyError, SheetEdit, SheetRefusedError, SheetSize, Value, Workbook,
     Sheet, SheetRefusal, WorkbookDocument, referenceText, type LinkedTable, type CellColour, type SheetDay, type CellFormat, type FillDirection, type HorizontalAlignment, type SheetChange, type SheetDocument, type SheetRefusalReason, type WorkbookChange, type WorkbookStep,
-    type SortLevel, type SortOptions, type AutoFilterCriterion, type SheetAutoFilter, type CustomFunction, type CustomFunctionFailure,
+    type FormatCondition, type SortLevel, type SortOptions, type AutoFilterCriterion, type SheetAutoFilter, type CustomFunction, type CustomFunctionFailure,
 } from '@ex-grid/sheet-engine';
 import { elementAt, unreachable } from './must';
 import { browserTimeZone, checkTimeZone, dayOf, momentIn, sameDay, untilTheDayIsReadAgainMs, untilTheMinuteTurnsMs } from './sheet-moment';
@@ -39,8 +39,10 @@ import { currentRegion, guessesHeader, sortTargetOf } from './sheet-sort';
 import { SheetFilterPanel } from './sheet-filter-panel';
 import { sheetFilterKeyOf, sheetFilterKeysDeclared } from './sheet-filter-keys';
 import { SheetSortPanel, type SheetSortColumn } from './sheet-sort-panel';
+import { barPicture } from './sheet-bar-sample';
+import { iconSetGroups, iconSetPicture, SheetIcons } from './sheet-icons';
 import { SheetRuleForm, SheetRulesManager } from './sheet-rule-panel';
-import { rangesMeet, readyScales, scaleCondition, SheetRuleDraft } from './sheet-rules';
+import { rangesMeet, readyBars, readyScales, scaleCondition, SheetRuleDraft } from './sheet-rules';
 import { SheetTabs } from './sheet-tabs';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { SheetToolbar, type SheetToolbarIcon, type SheetToolbarItem, type SheetToolbarPaint } from './sheet-toolbar';
@@ -792,6 +794,17 @@ function functionsOf(options: SheetOptions): readonly CustomFunction[] {
     return options.functions === undefined ? [] : options.functions;
 }
 
+/** What a choice of a Toolbar Item's list is besides its label and what it does. */
+interface ChoiceParts {
+    readonly swatch?: CellColour;
+    readonly strip?: readonly CellColour[];
+    readonly picture?: (doc: Document) => Element;
+    readonly heading?: string;
+    readonly selected?: boolean;
+    readonly disabledReason?: string;
+    readonly opensPopover?: boolean;
+}
+
 class SheetView {
     readonly #element: HTMLElement;
     readonly #gridElement: HTMLElement;
@@ -821,6 +834,8 @@ class SheetView {
     #fontWatch: (() => void) | undefined;
     #reading = 0;
     #appearance: ReturnType<typeof appearanceLookup>;
+    // The icons of the Sheet's Icon Sets, named in its words (ADR-0772).
+    #icons: SheetIcons;
     #grid: GridHandle<SheetRow> | undefined;
     // Whether the notice stands through the move that completes the gesture that told it (a commit's Enter).
     #noticeOutlivesMove = false;
@@ -924,6 +939,7 @@ class SheetView {
         this.#columnMetrics = SheetView.#metricsOf(this.#options, element.ownerDocument);
         this.#columns = new SheetColumns(this.#columnMetrics, error => this.#words.formulaUnreadable(error));
         this.#columns.read(this.#workbook.shown);
+        this.#icons = new SheetIcons(this.#words);
         this.#appearance = this.#appearanceFor(this.#reading);
         // Everything a refusal could come from is asked before the element is touched, so a refused Sheet leaves it as
         // it was.
@@ -1037,7 +1053,12 @@ class SheetView {
             this.#columns.read(this.#source.sheet);
         }
         const wordsMoved = next.label !== this.#options.label || next.japanese !== this.#options.japanese;
-        if (wordsMoved) this.#words = new SheetWords({ japanese: next.japanese, label: next.label });
+        if (wordsMoved) {
+            this.#words = new SheetWords({ japanese: next.japanese, label: next.label });
+            this.#icons = new SheetIcons(this.#words);
+            // A cell's icon is told in the Sheet's words, so every painted row is read again where one may stand.
+            if (this.#source.sheet.conditionalFormats.some(({ condition }) => condition.kind === 'iconSet')) this.#appearance = appearanceLookup(++this.#reading, this.#icons);
+        }
         if (wordsMoved || next.commandLabel !== this.#options.commandLabel) {
             this.#commandLabel = SheetView.#commandLabelOf(this.#words, next.commandLabel);
             this.#wordStylesheetNotice();
@@ -2890,15 +2911,13 @@ class SheetView {
     }
 
     // A choice of a Toolbar Item's list that sets a format, as the item's face does.
-    #choice(label: string, choose: () => void, { swatch, strip, selected = false, disabledReason, opensPopover = false }: {
-        readonly swatch?: CellColour; readonly strip?: readonly CellColour[]; readonly selected?: boolean; readonly disabledReason?: string; readonly opensPopover?: boolean;
-    } = {}): SheetToolbarChoice {
-        return { label, swatch: swatch === undefined ? undefined : paintOf(swatch), strip: strip?.map(paintOf), selected, disabledReason, opensPopover, choose };
+    #choice(label: string, choose: () => void, { swatch, strip, picture, heading, selected = false, disabledReason, opensPopover = false }: ChoiceParts = {}): SheetToolbarChoice {
+        return { label, swatch: swatch === undefined ? undefined : paintOf(swatch), strip: strip?.map(paintOf), picture, heading, selected, disabledReason, opensPopover, choose };
     }
 
     // ---- Conditional Formats (ADR-0770 section 5) ----
 
-    // The Conditional Formatting item's list, Excel's menu: its three submenus open a list in this one's place.
+    // The Conditional Formatting item's list, Excel's menu: its five submenus open a list in this one's place.
     #rulesChoices(): SheetToolbarChoice[] {
         const words = this.#words;
         const opens = { opensPopover: true } as const;
@@ -2908,14 +2927,16 @@ class SheetView {
         return [
             presets('highlight', ['greaterThan', 'lessThan', 'between', 'equal', 'textContains', 'dateOccurring', 'duplicate', 'moreRules']),
             presets('topBottom', ['top10', 'top10Percent', 'bottom10', 'bottom10Percent', 'aboveAverage', 'belowAverage', 'moreRules']),
-            this.#choice(words.rulesChoice('colourScales'), () => {
-                this.#openChoices(words.rulesChoice('colourScales'), [
-                    ...readyScales.map(([name, colours]) => this.#choice(words.colourScaleName(name), () => {
-                        this.#onRules(({ sheet, ranges }) => { this.#setRules(sheet, SheetEdit.addConditionalFormat(ConditionalFormat.of(ranges, scaleCondition(colours)))); });
-                    }, { strip: colours.map(colourFromRgb) })),
-                    this.#choice(words.rulePreset('moreRules'), () => { this.#openRuleDialog('moreRules', 'colourScale'); }, opens),
-                ], undefined);
-            }, opens),
+            this.#readyRules('dataBars', (['gradient', 'solid'] as const).flatMap(fill => readyBars(fill).map(([name, bar]) => ({
+                label: words.dataBarName(name), condition: { kind: 'dataBar', bar } as const, shown: { picture: (doc: Document) => barPicture(doc, bar), heading: words.dataBarFill(fill) },
+            }))), 'dataBar'),
+            this.#readyRules('colourScales', readyScales.map(([name, colours]) => ({
+                label: words.colourScaleName(name), condition: scaleCondition(colours), shown: { strip: colours.map(colourFromRgb) },
+            })), 'colourScale'),
+            this.#readyRules('iconSets', iconSetGroups.flatMap(([group, sets]) => sets.map(set => ({
+                label: words.iconSetName(set), condition: { kind: 'iconSet', icons: new IconSet({ set }) } as const,
+                shown: { picture: (doc: Document) => iconSetPicture(doc, set), heading: words.iconSetGroup(group) },
+            }))), 'iconSet'),
             this.#choice(words.rulesChoice('newRule'), () => { this.#openRuleDialog('moreRules'); }, opens),
             this.#choice(words.rulesChoice('clearSelected'), () => {
                 this.#onRules(({ sheet, ranges }) => {
@@ -2929,6 +2950,22 @@ class SheetView {
             }),
             this.#choice(words.rulesChoice('manage'), () => { this.#openRulesManager(); }, opens),
         ];
+    }
+
+    // A submenu of rules that show something on every number of the Selection, each set as it is chosen, as Excel's are, and
+    // More Rules…, which opens the dialog on their kind.
+    #readyRules(title: 'dataBars' | 'colourScales' | 'iconSets', ready: readonly { readonly label: string; readonly condition: FormatCondition; readonly shown: ChoiceParts }[],
+        type: 'dataBar' | 'colourScale' | 'iconSet'): SheetToolbarChoice {
+        const words = this.#words;
+        const opens = { opensPopover: true } as const;
+        return this.#choice(words.rulesChoice(title), () => {
+            this.#openChoices(words.rulesChoice(title), [
+                ...ready.map(({ label, condition, shown }) => this.#choice(label, () => {
+                    this.#onRules(({ sheet, ranges }) => { this.#setRules(sheet, SheetEdit.addConditionalFormat(ConditionalFormat.of(ranges, condition))); });
+                }, shown)),
+                this.#choice(words.rulePreset('moreRules'), () => { this.#openRuleDialog('moreRules', type); }, opens),
+            ], undefined);
+        }, opens);
     }
 
     // What a rule command acts on: the Sheet shown and the Selection as the grid holds it now. Refused while an edit is
@@ -4404,7 +4441,7 @@ class SheetView {
     // How the cells look in one reading of the formatting. A rule is judged as its cell is painted, so what a Custom
     // Function of its Formula threw is told from here (ADR-0770 section 3, ADR-0843).
     #appearanceFor(reading: number): ReturnType<typeof appearanceLookup> {
-        const lookup = appearanceLookup(reading);
+        const lookup = appearanceLookup(reading, this.#icons);
         return (row, column) => {
             const appearance = lookup(row, column);
             this.#tellFunctionFailures();
