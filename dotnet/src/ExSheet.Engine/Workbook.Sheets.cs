@@ -27,12 +27,12 @@ public sealed partial class Workbook
     /// <summary>What a rename did, and the Formulas it rewrote on every Sheet, as they were, for undoing it.</summary>
     internal sealed record SheetRename(SheetChange Change, string OldName, RewrittenFormulas Rewritten);
 
-    /// <summary>What an operation on the Workbook's Sheets rewrote, as it was: Formulas, and the lists of Conditional Formats (ADR-0770 section 4).</summary>
+    /// <summary>What an operation on the Workbook's Sheets rewrote, as it was: Formulas, and the rules of its Sheets (ADR-0770 section 4, ADR-0773 section 6).</summary>
     internal sealed class RewrittenFormulas
     {
         public List<(Sheet Sheet, CellAddress Address, Entry Entry)> Entries { get; } = [];
 
-        public List<(Sheet Sheet, IReadOnlyList<ConditionalFormat> Rules)> Rules { get; } = [];
+        public List<(Sheet Sheet, SheetRules Rules)> Rules { get; } = [];
 
         public void Clear()
         {
@@ -45,7 +45,7 @@ public sealed partial class Workbook
     private void PutBackRewritten(RewrittenFormulas rewritten)
     {
         foreach (var (owner, address, entry) in rewritten.Entries) owner.ReplaceEntry(address, entry);
-        foreach (var (owner, rules) in rewritten.Rules) Collect(owner, owner.PutConditionalFormats(rules));
+        foreach (var (owner, rules) in rewritten.Rules) Collect(owner, owner.PutRules(rules));
     }
 
     /// <summary>
@@ -240,7 +240,7 @@ public sealed partial class Workbook
             Reference? Map(Reference r) => r.IsThreeD ? Sheet.Names(r.SheetName, sourceName) || Sheet.Names(r.LastSheetName, sourceName) ? null : r
                 : r.SheetName is { } qualifier && Sheet.Names(qualifier, sourceName) ? r with { SheetName = name } : r;
             string? Requalify(string q) => Sheet.Names(q, sourceName) ? name : q;
-            copy.PutConditionalFormats([.. copy.ConditionalFormats.Select(rule => rule.Rewritten(Map, Requalify))]);
+            copy.PutRules(copy.Rules.Rewritten(Map, Requalify));
             foreach (var cell in document.Cells)
             {
                 if (cell.Entry is not { } entry) continue;
@@ -294,12 +294,12 @@ public sealed partial class Workbook
     {
         foreach (var sheet in _sheets)
         {
-            var rules = sheet.ConditionalFormats;
-            IReadOnlyList<ConditionalFormat> mappedRules = [.. rules.Select(rule => rule.Rewritten(map, requalify))];
-            if (!mappedRules.SequenceEqual(rules))
+            var rules = sheet.Rules;
+            var mappedRules = rules.Rewritten(map, requalify);
+            if (!mappedRules.IsSameAs(rules))
             {
                 rewritten.Rules.Add((sheet, rules));
-                Collect(sheet, sheet.PutConditionalFormats(mappedRules));
+                Collect(sheet, sheet.PutRules(mappedRules));
             }
             foreach (var (address, entry) in sheet.FormulaEntries().ToList())
             {

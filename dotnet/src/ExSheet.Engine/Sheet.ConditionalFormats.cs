@@ -89,23 +89,31 @@ public sealed partial class Sheet
     /// <paramref name="rows"/> down and <paramref name="columns"/> across from where they are written; <see langword="null"/>
     /// where it waits for data, meets a cycle or is refused.
     /// </summary>
-    internal Value? RuleAnswer(Node formula, CellAddress at, int rows, int columns)
+    internal Value? RuleAnswer(Node formula, CellAddress at, int rows, int columns) =>
+        TryReadRule(formula, at, rows, columns, (evaluator, computed) => Evaluator.IsMulti(computed) ? evaluator.ToArray(computed)[0, 0] : evaluator.ScalarOf(computed), out var value)
+            && value is not { IsRefused: true } ? value ?? Value.FromNumber(0) : null;
+
+    /// <summary>
+    /// What <paramref name="read"/> makes of what a rule's Formula evaluates to for the cell at <paramref name="at"/>:
+    /// <see langword="false"/> where it waits, or reads a cell in a cycle or refused.
+    /// </summary>
+    private bool TryReadRule<T>(Node formula, CellAddress at, int rows, int columns, Func<Evaluator, Operand, T> read, out T? result)
     {
+        result = default;
         var readers = Workbook.SettledReaders;
         var evaluator = readers.BySheet[this].Evaluator;
-        if (Waits(formula)) return null;
+        if (Waits(formula)) return false;
         foreach (var written in formula.References)
         {
-            if (TaintOfRule(readers, ReferenceShift.Wrap(written, rows, columns)) != Tainted.No) return null;
+            if (TaintOfRule(readers, ReferenceShift.Wrap(written, rows, columns)) != Tainted.No) return false;
         }
         // What a Reference a function computes reads is met as it is read (ADR-0124).
         readers.Reads.Met = null;
         readers.Reads.MetRefusal = false;
         evaluator.Self = at;
         evaluator.Offset = (rows, columns);
-        var computed = evaluator.EvaluateResult(formula);
-        var value = Evaluator.IsMulti(computed) ? evaluator.ToArray(computed)[0, 0] : evaluator.ScalarOf(computed);
-        return readers.Reads.Met is not null || readers.Reads.MetRefusal || value is { IsRefused: true } ? null : value ?? Value.FromNumber(0);
+        result = read(evaluator, evaluator.EvaluateResult(formula));
+        return readers.Reads.Met is null && !readers.Reads.MetRefusal;
     }
 
     /// <summary>What a rectangle a rule's Formula names taints it with, kept until the Workbook changes: every cell of a rule reads <c>$A$1:$A$9999</c>.</summary>
@@ -144,19 +152,24 @@ public sealed partial class Sheet
         public Dictionary<Sheet, (StagedReader Reader, Evaluator Evaluator, Dictionary<Area, Tainted> Taints)> BySheet { get; } = [];
     }
 
-    /// <summary>What an insertion or deletion does to the Conditional Formats of this Sheet, and to the Formulas of every other's (ADR-0770 section 4): each list it changed, as it was.</summary>
-    private List<(Sheet Sheet, IReadOnlyList<ConditionalFormat> Rules)> RestructureRules(StructuralEdit edit)
+    /// <summary>
+    /// What an insertion or deletion does to the rules of this Sheet, and to the Formulas of every other's (ADR-0770 section 4,
+    /// ADR-0773 section 6): each Sheet's it changed, as they were.
+    /// </summary>
+    private List<(Sheet Sheet, SheetRules Rules)> RestructureRules(StructuralEdit edit)
     {
-        List<(Sheet, IReadOnlyList<ConditionalFormat>)> before = [];
+        List<(Sheet, SheetRules)> before = [];
         foreach (var sheet in Workbook.Sheets)
         {
-            var rules = sheet._conditionalFormats;
-            IReadOnlyList<ConditionalFormat> after = sheet == this
-                ? [.. rules.Select(rule => rule.Restructured(edit, this)).OfType<ConditionalFormat>()]
-                : [.. rules.Select(rule => rule.Rewritten(r => r.SheetName is { } qualifier && IsThisSheet(qualifier) ? edit.Map(r, this) : r))];
-            if (after.SequenceEqual(rules)) continue;
+            var rules = sheet.Rules;
+            var after = new SheetRules(After(rules.Formats), After(rules.Validations));
+            if (after.IsSameAs(rules)) continue;
             before.Add((sheet, rules));
-            Workbook.Collect(sheet, sheet.PutConditionalFormats(after));
+            Workbook.Collect(sheet, sheet.PutRules(after));
+
+            IReadOnlyList<T> After<T>(IReadOnlyList<T> list) where T : class, IRangedRule<T> => sheet == this
+                ? [.. list.Select(rule => RangedRules.Restructured(rule, edit, this)).OfType<T>()]
+                : [.. list.Select(rule => rule.Rewritten(r => r.SheetName is { } qualifier && IsThisSheet(qualifier) ? edit.Map(r, this) : r))];
         }
         return before;
     }

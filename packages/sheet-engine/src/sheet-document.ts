@@ -6,6 +6,8 @@ import { colourText, readColour, readSide, writeSide } from './cell-format-json'
 import { CellRange } from './cell-range';
 import type { ConditionalFormat } from './conditional-format';
 import { readConditionalFormats, writeConditionalFormats } from './conditional-format-json';
+import { withoutOverlaps, type DataValidation } from './data-validation';
+import { readDataValidations, writeDataValidations } from './data-validation-json';
 import { Culture } from './culture';
 import { equalsIgnoreCase } from './dotnet';
 import { Entry } from './entry';
@@ -49,6 +51,8 @@ export interface SheetDocumentLayout {
     readonly isHidden?: boolean;
     /** The Conditional Formats, first first (ADR-0770); none unless given. */
     readonly conditionalFormats?: readonly ConditionalFormat[];
+    /** The Data Validations (ADR-0773); none unless given. Of two over one cell, the first keeps it. */
+    readonly dataValidations?: readonly DataValidation[];
 }
 
 /**
@@ -56,15 +60,15 @@ export interface SheetDocumentLayout {
  * on it — names, columns and keys, never rows (ADR-0049) — its Entries, the Cell Formats recorded on its columns, rows
  * and cells (ADR-0047, ADR-0071), the widths set on its columns (ADR-0046), whether it is protected (ADR-0650), its
  * Frozen Panes (ADR-0730), its hidden rows and columns (ADR-0731), its AutoFilter (ADR-0733), its tab colour and whether
- * it is hidden (ADR-0735), its Conditional Formats (ADR-0770), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
+ * it is hidden (ADR-0735), its Conditional Formats (ADR-0770), its Data Validations (ADR-0773), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
  *
  * The document is a format with a version. A reader meeting a version it does not know refuses the document rather
- * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 16
- * and reads versions 1 to 16, each as the C# engine's remarks on SheetDocument describe.
+ * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 17
+ * and reads versions 1 to 17, each as the C# engine's remarks on SheetDocument describe.
  */
 export class SheetDocument {
     /** The version this engine writes. */
-    static readonly currentVersion = 16;
+    static readonly currentVersion = 17;
 
     /** The oldest version this engine reads. */
     static readonly oldestReadableVersion = 1;
@@ -117,8 +121,11 @@ export class SheetDocument {
     /** Whether the Sheet is hidden (ADR-0735): `false` for a document read from versions 1 to 13. */
     readonly isHidden: boolean;
 
-    /** The Conditional Formats, first first (ADR-0770): none, and none for a document read from versions 1 to 14. */
+    /** The Conditional Formats, first first (ADR-0770): none, and none for a document read from versions 1 to 15. */
     readonly conditionalFormats: readonly ConditionalFormat[];
+
+    /** The Data Validations, no cell in two (ADR-0773): none, and none for a document read from versions 1 to 16. */
+    readonly dataValidations: readonly DataValidation[];
 
     /** @internal */
     constructor(
@@ -146,6 +153,7 @@ export class SheetDocument {
         this.tabColour = checkTabColour(layout.tabColour);
         this.isHidden = layout.isHidden === true;
         this.conditionalFormats = layout.conditionalFormats ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- none recorded is none
+        this.dataValidations = withoutOverlaps(layout.dataValidations ?? []); // oxlint-disable-line ex-grid/no-stand-in-default -- none recorded is none
     }
 
     /**
@@ -233,6 +241,8 @@ export class SheetDocument {
         if (this.isHidden) json.boolean('sheetHidden', true);
         // Written only where the Sheet has a rule (version 16; ADR-0770).
         if (this.conditionalFormats.length > 0) writeConditionalFormats(json, 'conditionalFormats', this.conditionalFormats);
+        // Written only where the Sheet has one (version 17; ADR-0773).
+        if (this.dataValidations.length > 0) writeDataValidations(json, 'dataValidations', this.dataValidations);
         writeAxis(json, 'columns', this.columns, run => `${CellAddress.columnName(run.first)}:${CellAddress.columnName(run.last)}`);
         writeAxis(json, 'rows', this.rows, run => `${String(run.first + 1)}:${String(run.last + 1)}`);
         if (this.columnWidths.length > 0) {
@@ -333,7 +343,7 @@ export function sheetDocumentOf(sheet: Sheet, tables: readonly SheetDocumentTabl
         { ...parts, isProtected: sheet.isProtected, frozenRows: sheet.frozenRows, frozenColumns: sheet.frozenColumns,
           hiddenRows: sheet.hiddenRows, hiddenColumns: sheet.hiddenColumns,
           ...(sheet.autoFilter === undefined ? {} : { autoFilter: sheet.autoFilter, filteredRows: sheet.filteredRows }),
-          tabColour: sheet.tabColour, isHidden: sheet.isHidden, conditionalFormats: sheet.conditionalFormats });
+          tabColour: sheet.tabColour, isHidden: sheet.isHidden, conditionalFormats: sheet.conditionalFormats, dataValidations: sheet.dataValidations });
 }
 
 /** A cell as a Sheet Document records it, one object of its `"cells"`. */
@@ -422,6 +432,7 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     let tabColour: string | undefined;
     let isHidden = false;
     let conditionalFormats: readonly ConditionalFormat[] = [];
+    let dataValidations: readonly DataValidation[] = [];
     for (const [key, value] of root.properties) {
         if (key === 'version' && workbookCulture === undefined) continue;
         if (key === 'culture' && workbookCulture === undefined) {
@@ -449,8 +460,10 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
         } else if (key === 'sheetHidden' && number >= 14) {
             if (value.kind !== 'true' && value.kind !== 'false') throw new SheetDocumentError(`'${jsonText(value)}' does not say whether the Sheet is hidden.`);
             isHidden = value.kind === 'true';
-        } else if (key === 'conditionalFormats' && number >= 15) {
+        } else if (key === 'conditionalFormats' && number >= 16) {
             conditionalFormats = readConditionalFormats(value);
+        } else if (key === 'dataValidations' && number >= 17) {
+            dataValidations = readDataValidations(value);
         } else if (key === 'columns' && number >= 3) {
             // The whole Sheet is recorded as whole columns (A:XFD), so a column run may span every row and every column.
             columns = readAxis(value, 'column', number, text => {
@@ -488,7 +501,7 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
         { columns, rows, columnWidths: widths, isProtected, frozenRows: frozen[0], frozenColumns: frozen[1],
           hiddenRows: hidden[0], hiddenColumns: hidden[1],
           ...(autoFilter === undefined ? {} : { autoFilter: autoFilter.filter, filteredRows: autoFilter.filtered }),
-          tabColour, isHidden, conditionalFormats });
+          tabColour, isHidden, conditionalFormats, dataValidations });
 }
 
 /** Whether `text` is a tab colour as a document records one: `#` and six hexadecimal digits, upper case (ADR-0735). @internal */

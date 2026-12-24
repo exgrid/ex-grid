@@ -14,6 +14,9 @@ public sealed partial class Sheet
     /// <summary>The moment read at the start of the recalculation under way.</summary>
     private DateTime? _moment;
 
+    /// <summary>The moment <c>NOW</c> answers as the Sheet stands.</summary>
+    internal DateTime? Moment => _moment;
+
     /// <summary>Where the Workbook reads the current moment for <c>NOW</c> (<see cref="Workbook.NowSource"/>; ADR-0124).</summary>
     internal Func<DateTime?>? NowSource
     {

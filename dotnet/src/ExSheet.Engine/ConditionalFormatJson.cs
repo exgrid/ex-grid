@@ -158,27 +158,21 @@ internal static class ConditionalFormatJson
     /// <summary>Reads one rule.</summary>
     public static ConditionalFormat ReadRule(JsonElement element)
     {
-        var parts = new Parts(element, "a Conditional Format");
-        var ranges = parts.Items("ranges").Select(range => range.ValueKind == JsonValueKind.String && CellRange.TryParse(range.GetString(), out var read)
-            ? read : throw new SheetDocumentException($"'{range.GetRawText()}' is not a range a Conditional Format applies to.")).ToList();
-        try
+        var parts = new JsonParts(element, "a Conditional Format");
+        var ranges = parts.Ranges();
+        return JsonParts.Made(() =>
         {
-            var when = new Parts(parts.Required("when"), "a Conditional Format's condition");
+            var when = new JsonParts(parts.Required("when"), "a Conditional Format's condition");
             var condition = ReadCondition(when);
             when.End();
-            var look = parts.Optional("look") is { } given ? ReadLook(new Parts(given, "a Conditional Format's look")) : null;
-            var stop = parts.FlagIfGiven("stop") ?? false;
+            var look = parts.Optional("look") is { } given ? ReadLook(new JsonParts(given, "a Conditional Format's look")) : null;
+            var stop = parts.Flag("stop", usual: false);
             parts.End();
             return new ConditionalFormat(ranges, condition, look, stop);
-        }
-        catch (Exception e) when (e is ArgumentException or FormulaSyntaxException)
-        {
-            // A rule that is not one is the document's fault, said as one.
-            throw new SheetDocumentException(e.Message, e);
-        }
+        });
     }
 
-    private static FormatCondition ReadCondition(Parts parts)
+    private static FormatCondition ReadCondition(JsonParts parts)
     {
         var kind = parts.Text("kind");
         return kind switch
@@ -215,7 +209,7 @@ internal static class ConditionalFormatJson
 
     private static ColourScalePoint ReadPoint(JsonElement element)
     {
-        var parts = new Parts(element, "a colour scale's point");
+        var parts = new JsonParts(element, "a colour scale's point");
         var colour = CellFormatJson.ReadColour(parts.Required("color"));
         var point = ReadPlace(parts) switch
         {
@@ -231,7 +225,7 @@ internal static class ConditionalFormatJson
         return point;
     }
 
-    private static ScalePlace ReadPlace(Parts parts) => parts.OneOf<ScalePosition>("at") switch
+    private static ScalePlace ReadPlace(JsonParts parts) => parts.OneOf<ScalePosition>("at") switch
     {
         ScalePosition.Auto => ScalePlace.Auto,
         ScalePosition.Min => ScalePlace.Min,
@@ -244,7 +238,7 @@ internal static class ConditionalFormatJson
 
     private static ScalePlace ReadEnd(JsonElement element)
     {
-        var parts = new Parts(element, "an end of a Data Bar");
+        var parts = new JsonParts(element, "an end of a Data Bar");
         var place = ReadPlace(parts);
         parts.End();
         return place;
@@ -252,7 +246,7 @@ internal static class ConditionalFormatJson
 
     private static IconStep ReadStep(JsonElement element)
     {
-        var parts = new Parts(element, "a step of an Icon Set");
+        var parts = new JsonParts(element, "a step of an Icon Set");
         var step = new IconStep(ReadPlace(parts), parts.Flag("orEqual"));
         parts.End();
         return step;
@@ -260,13 +254,13 @@ internal static class ConditionalFormatJson
 
     private static SetIcon? ReadIcon(JsonElement element)
     {
-        var parts = new Parts(element, "an icon of an Icon Set");
+        var parts = new JsonParts(element, "an icon of an Icon Set");
         SetIcon? icon = element.EnumerateObject().Any() ? new SetIcon(ReadIconSet(parts), parts.Whole("index")) : null;
         parts.End();
         return icon;
     }
 
-    private static IconSetName ReadIconSet(Parts parts)
+    private static IconSetName ReadIconSet(JsonParts parts)
     {
         var name = parts.Text("set");
         foreach (var set in Enum.GetValues<IconSetName>())
@@ -276,11 +270,11 @@ internal static class ConditionalFormatJson
         throw new SheetDocumentException($"'{name}' is no icon set.");
     }
 
-    private static CellColour? ReadColourIfGiven(Parts parts, string name) => parts.Optional(name) is { } colour ? CellFormatJson.ReadColour(colour) : null;
+    private static CellColour? ReadColourIfGiven(JsonParts parts, string name) => parts.Optional(name) is { } colour ? CellFormatJson.ReadColour(colour) : null;
 
-    private static ConditionalLook ReadLook(Parts parts)
+    private static ConditionalLook ReadLook(JsonParts parts)
     {
-        var borders = parts.Optional("borders") is { } lines ? new Parts(lines, "the lines of a Conditional Format's look") : null;
+        var borders = parts.Optional("borders") is { } lines ? new JsonParts(lines, "the lines of a Conditional Format's look") : null;
         var look = new ConditionalLook
         {
             NumberFormat = parts.Optional("format") is { } format ? CellFormatJson.ReadFormat(format) : null,
@@ -300,65 +294,5 @@ internal static class ConditionalFormatJson
         return look;
 
         BorderLine? Side(string name) => borders?.Optional(name) is { } line ? CellFormatJson.ReadSide(name, line) : null;
-    }
-
-    /// <summary>The properties of one object, each read by name once: one left unread when the reading ends is not part of it.</summary>
-    private sealed class Parts
-    {
-        private readonly string _what;
-        private readonly Dictionary<string, JsonElement> _given = new(StringComparer.Ordinal);
-        private readonly HashSet<string> _read = new(StringComparer.Ordinal);
-
-        public Parts(JsonElement element, string what)
-        {
-            if (element.ValueKind != JsonValueKind.Object) throw new SheetDocumentException($"'{element.GetRawText()}' is not {what}.");
-            _what = what;
-            foreach (var property in element.EnumerateObject())
-            {
-                if (!_given.TryAdd(property.Name, property.Value)) throw new SheetDocumentException($"'{property.Name}' is written twice in {what}.");
-            }
-        }
-
-        public JsonElement? Optional(string name)
-        {
-            _read.Add(name);
-            return _given.TryGetValue(name, out var value) ? value : null;
-        }
-
-        public JsonElement Required(string name) => Optional(name) ?? throw new SheetDocumentException($"'{name}' is missing from {_what}.");
-
-        public string Text(string name) => Required(name) is { ValueKind: JsonValueKind.String } text ? text.GetString()! : throw Not(name);
-
-        public IEnumerable<JsonElement> Items(string name) => Required(name) is { ValueKind: JsonValueKind.Array } array ? array.EnumerateArray() : throw Not(name);
-
-        public int Whole(string name) => Required(name) is { ValueKind: JsonValueKind.Number } number && number.TryGetInt32(out var whole) ? whole : throw Not(name);
-
-        public double Number(string name) => Required(name) is { ValueKind: JsonValueKind.Number } number && double.IsFinite(number.GetDouble()) ? number.GetDouble() : throw Not(name);
-
-        public bool? FlagIfGiven(string name) => Optional(name) is not { } value ? null
-            : value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean()
-            : throw Not(name);
-
-        public bool Flag(string name) => FlagIfGiven(name) ?? throw new SheetDocumentException($"'{name}' is missing from {_what}.");
-
-        public T OneOf<T>(string name) where T : struct, Enum
-        {
-            var text = Text(name);
-            foreach (var value in Enum.GetValues<T>())
-            {
-                if (SheetWire.Camel(value) == text) return value;
-            }
-            throw new SheetDocumentException($"'{text}' is not the '{name}' of {_what}.");
-        }
-
-        public void End()
-        {
-            foreach (var name in _given.Keys)
-            {
-                if (!_read.Contains(name)) throw new SheetDocumentException($"'{name}' is not part of {_what}.");
-            }
-        }
-
-        private SheetDocumentException Not(string name) => new($"'{_given[name].GetRawText()}' is not the '{name}' of {_what}.");
     }
 }

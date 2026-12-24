@@ -9,6 +9,7 @@ import { BorderChange, CellFormatChange, CellState } from './cell-format-change'
 import { CellRange } from './cell-range';
 import type { ConditionalFormat } from './conditional-format';
 import { readConditionalFormat, readConditionalFormats } from './conditional-format-json';
+import { readDataValidation, readDataValidations } from './data-validation-json';
 import { Entry } from './entry';
 import { FormatError } from './format-error';
 import { JsonSyntaxError, parseJson, type JsonElement } from './json-element';
@@ -207,6 +208,13 @@ function editOf(element: JsonElement): SheetEdit {
         case 'clearConditionalFormats':
             // null clears the whole Sheet's.
             return SheetEdit.clearConditionalFormats(argument.kind === 'null' ? undefined : items(argument, name).map(rangeOf));
+        case 'setDataValidations':
+            return SheetEdit.setDataValidations(asRules(() => readDataValidations(argument)));
+        case 'setDataValidation':
+            return SheetEdit.setDataValidation(asRules(() => readDataValidation(argument)));
+        case 'clearDataValidations':
+            // null clears the whole Sheet's.
+            return SheetEdit.clearDataValidations(argument.kind === 'null' ? undefined : items(argument, name).map(rangeOf));
         case 'rename':
             return SheetEdit.rename(text(argument, 'rename'));
         case 'insertSheet': {
@@ -277,7 +285,7 @@ function borderChangeOf(element: JsonElement): BorderChange {
 }
 
 // A block copied inside ExSheet: the range it came from, each cell as copied, rows of columns, each part of its Cell
-// Format written only where the cell records it (ADR-0048, ADR-0071), and the Conditional Formats of its cells (ADR-0770).
+// Format written only where the cell records it (ADR-0048, ADR-0071), and the Conditional Formats and Data Validations of its cells (ADR-0770, ADR-0773).
 function blockOf(element: JsonElement): SheetBlock {
     const block = object(element, 'a block');
     const source = rangeOf(member(block, 'source'));
@@ -288,8 +296,12 @@ function blockOf(element: JsonElement): SheetBlock {
         if (columns.length !== source.columnCount) throw new FormatError(`A row of a block copied from ${source.toString()} holds ${String(source.columnCount)} cell(s), not ${String(columns.length)}.`);
         return columns.map(stateOf);
     });
-    const rules = optional(block, 'conditionalFormats');
-    return new SheetBlock(source, cells, rules === undefined ? [] : rulesOf(rules));
+    const formats = optional(block, 'conditionalFormats');
+    const validations = optional(block, 'dataValidations');
+    return new SheetBlock(source, cells, {
+        formats: formats === undefined ? [] : rulesOf(formats),
+        validations: validations === undefined ? [] : asRules(() => readDataValidations(validations)),
+    });
 }
 
 function rulesOf(element: JsonElement): ConditionalFormat[] {

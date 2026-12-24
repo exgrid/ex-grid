@@ -24,6 +24,11 @@ export {
     DataBar, dataBarAxes, dataBarDirections,
     type DataBarAxis, type DataBarDirection, type DataBarEnd, type DataBarParts, type ScalePlace, type ShownDataBar,
 } from './data-bar';
+export {
+    DataValidation, validationAlertStyles, validationLimits, validationNumberKinds,
+    type DataValidationOptions, type ValidationAlert, type ValidationAlertStyle, type ValidationMessage, type ValidationNumberKind,
+    type ValidationRule,
+} from './data-validation';
 export { serialFromDate } from './date-serial';
 export {
     checkCustomFunctions,
@@ -33,6 +38,7 @@ export {
 export { DeclaredFunction } from './declared-function';
 export { DocumentChanges } from './document-changes';
 export { Entry } from './entry';
+export { entryText } from './entry-text';
 export {
     completeFormula, constantText, cycleReference, formulaHintAt, formulaPointAt, formulaReferences, LinkedTableColumn,
     lookupFinds, lookupText, moveReference, referenceText, structuredReferenceText,
@@ -44,7 +50,7 @@ export { FormulaSyntaxError } from './formula-syntax-error';
 export type { SheetDay, SheetMoment } from './formulas/cell-reader';
 export type { ArgumentValue } from './formulas/function-definition';
 export { NumberFormat, numberFormatColourRgb, type NumberFormatColour, type NumberFormatReading } from './number-format';
-export { LinkedTable, Sheet, SheetBlock, SheetCopy, SheetStep, type EntryOfCell, type FillDirection, type TypedCell } from './sheet';
+export { LinkedTable, Sheet, SheetBlock, SheetCopy, SheetStep, type EntryOfCell, type FillDirection, type TypedCell, type ValidationChoice } from './sheet';
 export {
     RepeatedKeyError, SheetChange, SheetColumnWidth, SheetRefusal, SheetRefusedError,
     type SheetColumnWidthKind, type SheetRefusalReason,

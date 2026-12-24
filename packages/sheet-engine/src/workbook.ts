@@ -5,6 +5,7 @@ import type { CellRange } from './cell-range';
 import type { Culture } from './culture';
 import { checkCustomFunctions, declareCustomFunctions, type CustomFunction, type CustomFunctionCall, type CustomFunctionFailure, type DeclaredCustomFunction } from './custom-function';
 import { DeclaredFunction } from './declared-function';
+import type { DataValidation } from './data-validation';
 import { serialFromDate, daysInMonth } from './date-serial';
 import { equalsIgnoreCase, ignoreCaseKey } from './dotnet';
 import { Entry } from './entry';
@@ -12,7 +13,7 @@ import { elementAt } from './must';
 import type { SheetDay, SheetMoment } from './formulas/cell-reader';
 import type { CustomAnswer } from './formulas/functions/custom';
 import type { Reference } from './formulas/reference';
-import { Sheet, type AutoFilterState, type LinkedTable, type Rewritten, type SettledReaders, type TableState } from './sheet';
+import { sameInstances, Sheet, type AutoFilterState, type LinkedTable, type Rewritten, type SettledReaders, type SheetRules, type TableState } from './sheet';
 import { SheetAutoFilter, type AutoFilterCriterion } from './auto-filter';
 import { HiddenPositions } from './hidden-positions';
 import { SheetCell, SheetCellSet } from './sheet-cell';
@@ -90,6 +91,8 @@ export class Workbook {
 
     /** Counts what may have moved the look of a cell with Conditional Formats; whether it moved since the operation under way began. */
     #looksVersion = 0;
+    // While an entry is tried and taken back (`judgeEntry`).
+    #trying = false;
     #looksMoved = false;
     #settled: SettledReaders | undefined;
 
@@ -560,6 +563,40 @@ export class Workbook {
     /** Whether `do` would refuse `edit` on the Sheet named `sheet` as it stands, and why; `undefined` when it would not. */
     check(sheet: string, edit: SheetEdit): SheetRefusal | undefined {
         return this.#named(sheet).check(edit);
+    }
+
+    /**
+     * The Data Validation (ADR-0773) that `typed`, entered in the cell at `address` of the Sheet named `sheet`, would break, or
+     * `undefined` where it would break none, whether or not that validation raises its alert. The rule is judged with the
+     * entry in and everything that reads it computed; then the Workbook is as it was, and nothing is reported. An entry the
+     * Sheet would refuse breaks none: `do` says why. Throws a RangeError when no Sheet is named so, and a FormulaSyntaxError
+     * when a typed Formula cannot be read.
+     */
+    judgeEntry(sheet: string, address: CellAddress, typed: string): DataValidation | undefined {
+        const target = this.#named(sheet);
+        const validation = target.dataValidationAt(address);
+        if (validation === undefined || validation.rule.kind === 'any') return undefined;
+        const edit = SheetEdit.enter(address, typed);
+        if (target.check(edit) !== undefined) return undefined;
+        const changes = this.#changes;
+        this.#trying = true;
+        try {
+            const step = this.do(sheet, edit);
+            try {
+                return target.breaksValidation(address) ? validation : undefined;
+            } finally {
+                step.undo();
+                // The same Entries, seed and count draw the same, so every draw is what it was (ADR-0180).
+                if (this.#changes !== changes) this.setSeed(this.#seed, changes);
+            }
+        } finally {
+            this.#trying = false;
+        }
+    }
+
+    /** The moment a recalculation reads: `nowSource`'s, or the one shown while an entry is only tried, so that no `NOW` moves unreported. @internal */
+    readMoment(): SheetMoment | undefined {
+        return this.#trying ? this.moment : this.nowSource?.();
     }
 
     /**
@@ -1085,6 +1122,7 @@ export class Workbook {
             // A copy of a hidden Sheet is shown (ADR-0735 section 4); it keeps the tab's colour.
             copy.setSheetHidden(false);
             copy.putConditionalFormats(copy.conditionalFormats.map(rule => rule.rewritten(map, requalify)));
+            copy.putDataValidations(copy.dataValidations.map(rule => rule.rewritten(map, requalify)));
             for (const cell of document.cells) {
                 const entry = cell.entry;
                 if (entry === undefined) continue;
@@ -1135,7 +1173,7 @@ export class Workbook {
     // Puts back what `#rewrite` recorded, exactly as it was.
     static #putBackRewritten(rewritten: Rewritten): void {
         for (const { sheet, address, entry } of rewritten.entries) sheet.replaceEntry(address, entry);
-        for (const { sheet, rules } of rewritten.rules) sheet.workbook.collect(sheet, sheet.putConditionalFormats(rules));
+        for (const { sheet, rules } of rewritten.rules) sheet.workbook.collect(sheet, sheet.putRules(rules));
     }
 
     /**
@@ -1145,11 +1183,14 @@ export class Workbook {
      */
     #rewrite(map: (reference: Reference) => Reference | undefined, requalify: (qualifier: string) => string | undefined, rewritten: Rewritten, dirty: SheetCellSet): void {
         for (const sheet of this.#sheets) {
-            const rules = sheet.conditionalFormats;
-            const mappedRules = rules.map(rule => rule.rewritten(map, requalify));
-            if (mappedRules.some((rule, i) => rule !== rules[i])) {
+            const { rules } = sheet;
+            const after: SheetRules = {
+                formats: rules.formats.map(rule => rule.rewritten(map, requalify)),
+                validations: rules.validations.map(rule => rule.rewritten(map, requalify)),
+            };
+            if (!sameInstances(rules.formats, after.formats) || !sameInstances(rules.validations, after.validations)) {
                 rewritten.rules.push({ sheet, rules });
-                this.collect(sheet, sheet.putConditionalFormats(mappedRules));
+                this.collect(sheet, sheet.putRules(after));
             }
             for (const { address, entry } of sheet.formulaEntries()) {
                 // A qualified #REF! (Sheet1!#REF!) is no Reference, but its qualifier is rewritten too.

@@ -3,11 +3,13 @@ import { CellAddress } from './cell-address';
 import type { HorizontalAlignment } from './cell-format';
 import { CellFormatChange } from './cell-format-change';
 import { CellRange } from './cell-range';
-import { rulesAfterFill, rulesAfterPaste, type ConditionalFormat } from './conditional-format';
+import type { ConditionalFormat } from './conditional-format';
+import { withoutOverlaps, type DataValidation } from './data-validation';
 import { StructuralEdit } from './formulas/structural-edit';
 import { elementAt, defined } from './must';
 import { NumberFormat } from './number-format';
-import { Sheet, type AddressedState, type EntryOfCell, type FillDirection, type Rewritten, type SheetBlock, SheetStep, type TypedCell } from './sheet';
+import { rulesAfterFill, rulesAfterPaste, rulesWritten, ruleWithout, type RangedRule } from './ranged-rule';
+import { Sheet, type AddressedState, type EntryOfCell, type FillDirection, type Rewritten, type SheetBlock, type SheetRules, SheetStep, type TypedCell } from './sheet';
 import { SheetChange, SheetColumnWidth, SheetRefusal, SheetRefusedError } from './sheet-change';
 import { SheetSize } from './sheet-size';
 import type { SortLevel, SortOptions } from './sort-order';
@@ -334,12 +336,12 @@ export abstract class SheetEdit {
      */
     static setConditionalFormats(rules: Iterable<ConditionalFormat>): SheetEdit {
         const list = Object.freeze([...rules]);
-        return new ConditionalFormatsEdit(() => list, list);
+        return new RulesEdit(conditionalFormats, () => list, list);
     }
 
     /** `rule` added before every rule the Sheet has, as Excel's New Rule adds one (ADR-0770). Refused as `setConditionalFormats`. */
     static addConditionalFormat(rule: ConditionalFormat): SheetEdit {
-        return new ConditionalFormatsEdit(rules => [rule, ...rules], [rule]);
+        return new RulesEdit(conditionalFormats, rules => [rule, ...rules], [rule]);
     }
 
     /**
@@ -347,12 +349,41 @@ export abstract class SheetEdit {
      * Excel's Clear Rules. A rule goes on over the cells it keeps. Refused on a Protected Sheet (`sheetProtected`).
      */
     static clearConditionalFormats(ranges?: Iterable<CellRange>): SheetEdit {
-        if (ranges === undefined) return new ConditionalFormatsEdit(() => [], []);
+        if (ranges === undefined) return new RulesEdit(conditionalFormats, () => [], []);
         const list = [...ranges];
         if (list.length === 0) throw new RangeError('There is no range to clear.');
-        return new ConditionalFormatsEdit(rules => rules
-            .map(rule => list.reduce<ConditionalFormat | undefined>((left, range) => left?.without(range), rule))
-            .filter(rule => rule !== undefined), []);
+        return new RulesEdit(conditionalFormats, rules => withoutRanges(rules, list), []);
+    }
+
+    /**
+     * The Sheet's Data Validations become `validations` (ADR-0773), as one step; of two over one cell, the first keeps it. Refused on
+     * a Protected Sheet (`sheetProtected`), and where a validation not on the Sheet already applies past the Workbook's size
+     * (`blockWouldLeaveSheet`).
+     */
+    static setDataValidations(validations: Iterable<DataValidation>): SheetEdit {
+        const list = Object.freeze([...withoutOverlaps([...validations])]);
+        return new RulesEdit(dataValidations, () => list, list);
+    }
+
+    /**
+     * `validation` set on the cells of its ranges, in place of any they had (ADR-0773), as Excel's Data Validation dialog sets one; one
+     * that allows any value and says nothing takes theirs away. A validation of the Sheet that allows and says the same takes
+     * the cells in. Refused as `setDataValidations`.
+     */
+    static setDataValidation(validation: DataValidation): SheetEdit {
+        const placed = validation.isEmpty ? [] : [{ rule: validation, ranges: validation.ranges }];
+        return new RulesEdit(dataValidations, rules => rulesWritten(rules, placed, validation.ranges, false), [validation]);
+    }
+
+    /**
+     * The Data Validations taken off the cells of `ranges`, or off the whole Sheet when none are given (ADR-0773): Excel's Clear
+     * All. A validation goes on over the cells it keeps. Refused on a Protected Sheet (`sheetProtected`).
+     */
+    static clearDataValidations(ranges?: Iterable<CellRange>): SheetEdit {
+        if (ranges === undefined) return new RulesEdit(dataValidations, () => [], []);
+        const list = [...ranges];
+        if (list.length === 0) throw new RangeError('There is no range to clear.');
+        return new RulesEdit(dataValidations, rules => withoutRanges(rules, list), []);
     }
 
     /** Whether the Sheet would refuse this operation as it stands, and why. Changes nothing. @internal */
@@ -485,35 +516,52 @@ class PlacedEdit extends SheetEdit {
 
     apply(sheet: Sheet): SheetStep {
         const placed = sheet.settle(this.#states());
-        const rules = rulesAfterPaste(sheet.conditionalFormats, this.#block.conditionalFormats, this.#block.source, this.#origins, this.#ranges);
+        const after = <T extends RangedRule<T>>(rules: readonly T[], copied: readonly T[]): readonly T[] => rulesAfterPaste(rules, copied, this.#block.source, this.#origins, this.#ranges);
+        const rules = { formats: after(sheet.conditionalFormats, this.#block.conditionalFormats), validations: after(sheet.dataValidations, this.#block.dataValidations) };
         return withRules(new CellsEdit(placed.map(p => p.address), s => s.restore(placed)).apply(sheet), rules);
     }
 }
 
-/** `step`, just done, with the Sheet's Conditional Formats become `rules` in it (ADR-0770 section 4). */
-function withRules(step: SheetStep, rules: readonly ConditionalFormat[]): SheetStep {
-    const before = step.sheet.conditionalFormats;
-    const change = step.sheet.putConditionalFormats(rules);
+/** `step`, just done, with the Sheet's rules become `rules` in it (ADR-0770 section 4, ADR-0773 section 6). */
+function withRules(step: SheetStep, rules: SheetRules): SheetStep {
+    const before = step.sheet.rules;
+    const change = step.sheet.putRules(rules);
     if (change === SheetChange.none) return step;
     return new SheetStep(step.sheet, SheetChange.merge([step.change, change]),
-        s => SheetChange.merge([step.undo(), s.putConditionalFormats(before)]),
-        s => SheetChange.merge([step.redo(), s.putConditionalFormats(rules)]));
+        s => SheetChange.merge([step.undo(), s.putRules(before)]),
+        s => SheetChange.merge([step.redo(), s.putRules(rules)]));
 }
 
-/** The Sheet's list of Conditional Formats changed: undone by the list it was, redone by the list it became (ADR-0770). */
-class ConditionalFormatsEdit extends SheetEdit {
-    readonly #next: (rules: readonly ConditionalFormat[]) => readonly ConditionalFormat[];
-    readonly #given: readonly ConditionalFormat[];
+// `rules` with the cells of `ranges` taken from each; one left with none goes.
+function withoutRanges<T extends RangedRule<T>>(rules: readonly T[], ranges: readonly CellRange[]): readonly T[] {
+    return rules.map(rule => ranges.reduce<T | undefined>((left, range) => (left === undefined ? undefined : ruleWithout(left, range)), rule)).filter(rule => rule !== undefined);
+}
+
+/** What a list of a Sheet's rules is, for an edit that changes it: how it is read, and how it is put in place. */
+interface RuleList<T> {
+    readonly of: (sheet: Sheet) => readonly T[];
+    readonly put: (sheet: Sheet, rules: readonly T[]) => SheetChange;
+}
+
+const conditionalFormats: RuleList<ConditionalFormat> = { of: sheet => sheet.conditionalFormats, put: (sheet, rules) => sheet.putConditionalFormats(rules) };
+const dataValidations: RuleList<DataValidation> = { of: sheet => sheet.dataValidations, put: (sheet, rules) => sheet.putDataValidations(rules) };
+
+/** One of the Sheet's lists of rules changed: undone by the list it was, redone by the list it became (ADR-0770, ADR-0773). */
+class RulesEdit<T extends RangedRule<T>> extends SheetEdit {
+    readonly #list: RuleList<T>;
+    readonly #next: (rules: readonly T[]) => readonly T[];
+    readonly #given: readonly T[];
 
     /** `given`: the rules the caller brings, judged against the Workbook's size where the Sheet has them not already. */
-    constructor(next: (rules: readonly ConditionalFormat[]) => readonly ConditionalFormat[], given: readonly ConditionalFormat[]) {
+    constructor(list: RuleList<T>, next: (rules: readonly T[]) => readonly T[], given: readonly T[]) {
         super();
+        this.#list = list;
         this.#next = next;
         this.#given = given;
     }
 
     override check(sheet: Sheet): SheetRefusal | undefined {
-        const held = sheet.conditionalFormats;
+        const held = this.#list.of(sheet);
         return sheet.pastSize(this.#given.filter(rule => !held.some(each => each.equals(rule))).flatMap(rule => rule.ranges));
     }
 
@@ -522,9 +570,10 @@ class ConditionalFormatsEdit extends SheetEdit {
     }
 
     apply(sheet: Sheet): SheetStep {
-        const before = sheet.conditionalFormats;
+        const { of, put } = this.#list;
+        const before = of(sheet);
         const after = this.#next(before);
-        return new SheetStep(sheet, sheet.putConditionalFormats(after), s => s.putConditionalFormats(before), s => s.putConditionalFormats(after));
+        return new SheetStep(sheet, put(sheet, after), s => put(s, before), s => put(s, after));
     }
 }
 
@@ -602,7 +651,8 @@ class FillEdit extends SheetEdit {
     apply(sheet: Sheet): SheetStep {
         const plan = sheet.planFill(this.source, this.target, this.direction, this.copyOnly);
         if (plan.refusal !== undefined) throw new SheetRefusedError(plan.refusal);
-        const rules = rulesAfterFill(sheet.conditionalFormats, this.source, Sheet.fillTargetOf(this.source, this.target, this.direction));
+        const over = Sheet.fillTargetOf(this.source, this.target, this.direction);
+        const rules = { formats: rulesAfterFill(sheet.conditionalFormats, this.source, over), validations: rulesAfterFill(sheet.dataValidations, this.source, over) };
         // From whole columns or whole rows: the target's own formats, then its cells.
         if (plan.levels !== undefined) return withRules(sheet.doFillWithLevels(plan), rules);
         const settled = sheet.settle(plan.states);

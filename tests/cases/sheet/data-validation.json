@@ -1,0 +1,186 @@
+{
+  "about": "A Sheet's Data Validations (ADR-0773, SH-160 to SH-164): what each kind allows, an entry judged with it in, what a list offers, what breaks its rule now, the edits that change the list and what an insertion, a paste and a fill do to it, and what the Sheet Document of version 17 records. A validation is written as the document writes it.",
+  "kind": "sheet",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0773 (SH-160): a whole number between two, judged as an entry: a fraction, a text, TRUE, an Error Value and a number outside break it, and nothing of the Sheet moves",
+      "steps": [
+        {"do": {"enter": {"B1": "7"}}},
+        {"do": {"setDataValidation": {"ranges": ["A1:A5"], "allow": {"kind": "whole", "operator": "between", "first": "=1", "second": "=10"}}}, "expect": {"validatedBy": ["=IF(ISNUMBER(A1),AND(INT(A1)=A1,AND(A1>=(1)+0,A1<=(10)+0)),FALSE)"], "entryBreaks": {"A1": {"1": false, "10": false, "0": true, "11": true, "5.5": true, "abc": true, "TRUE": true, "=1/0": true, "=B1": false, "=B1*2": true, "": false, "5%": true, "1e1": false}, "B1": {"999": false}}, "values": {"A1": null, "B1": 7}}}
+      ]
+    },
+    {
+      "name": "ADR-0773 (SH-160): each operator compares as Excel names it",
+      "steps": [
+        {"do": {"setDataValidation": {"ranges": ["A1"], "allow": {"kind": "decimal", "operator": "notBetween", "first": "=1", "second": "=2"}}}, "expect": {"entryBreaks": {"A1": {"0.9": false, "1": true, "1.5": true, "2": true, "2.1": false}}}},
+        {"do": {"setDataValidation": {"ranges": ["A1"], "allow": {"kind": "decimal", "operator": "equal", "first": "=0.3"}}}, "expect": {"entryBreaks": {"A1": {"0.3": false, "=0.1+0.2": false, "0.31": true}}}},
+        {"do": {"setDataValidation": {"ranges": ["A1"], "allow": {"kind": "decimal", "operator": "notEqual", "first": "=3"}}}, "expect": {"entryBreaks": {"A1": {"3": true, "4": false}}}},
+        {"do": {"setDataValidation": {"ranges": ["A1"], "allow": {"kind": "decimal", "operator": "greaterThan", "first": "=3"}}}, "expect": {"entryBreaks": {"A1": {"3": true, "3.1": false}}}},
+        {"do": {"setDataValidation": {"ranges": ["A1"], "allow": {"kind": "decimal", "operator": "lessThan", "first": "=3"}}}, "expect": {"entryBreaks": {"A1": {"3": true, "2.9": false}}}},
+        {"do": {"setDataValidation": {"ranges": ["A1"], "allow": {"kind": "decimal", "operator": "greaterThanOrEqual", "first": "=3"}}}, "expect": {"entryBreaks": {"A1": {"3": false, "2.9": true}}}},
+        {"do": {"setDataValidation": {"ranges": ["A1"], "allow": {"kind": "decimal", "operator": "lessThanOrEqual", "first": "=3"}}}, "expect": {"entryBreaks": {"A1": {"3": false, "3.1": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0773 (SH-160): a date, a time and the length of the text",
+      "steps": [
+        {"do": {"setDataValidation": {"ranges": ["A1"], "allow": {"kind": "date", "operator": "greaterThanOrEqual", "first": "=DATE(2026,12,24)"}}}, "expect": {"entryBreaks": {"A1": {"12/24/2026": false, "12/23/2026": true, "soon": true}}}},
+        {"do": {"setDataValidation": {"ranges": ["A1"], "allow": {"kind": "time", "operator": "between", "first": "=TIME(9,0,0)", "second": "=TIME(17,30,0)"}}}, "expect": {"entryBreaks": {"A1": {"9:00": false, "17:31": true, "12:15": false}}}},
+        {"do": {"setDataValidation": {"ranges": ["A1"], "allow": {"kind": "textLength", "operator": "lessThanOrEqual", "first": "=3"}}}, "expect": {"validatedBy": ["=LEN(A1)<=(3)+0"], "entryBreaks": {"A1": {"abc": false, "abcd": true, "123": false, "1234": true, "": false}}}}
+      ]
+    },
+    {
+      "name": "ADR-0773 (SH-160): a list written out matches an item as it would be read if typed, a text regarding case; its drop-down offers the items in order",
+      "steps": [
+        {"do": {"setDataValidation": {"ranges": ["A1:A3"], "allow": {"kind": "list", "items": ["open", "Held", "10%", "2", "済"]}}}, "expect": {"validatedBy": [null], "entryBreaks": {"A1": {"open": false, "Open": true, "Held": false, "0.1": false, "10%": false, "2": false, "2.0": false, "3": true, "済": false, "": false, "open ": true}}, "choices": {"A2": [["open", "open", "General"], ["Held", "Held", "General"], ["10%", 0.1, "0%"], ["2", 2, "General"], ["済", "済", "General"]], "B1": null}}}
+      ]
+    },
+    {
+      "name": "ADR-0773 (SH-160): a list read from cells matches without regard to case, passes over blanks and offers what the cells show",
+      "steps": [
+        {"do": {"enter": {"D1": "Tokyo", "D2": "London", "D4": "12/24/2026", "D5": "=D1&\"!\""}}},
+        {"do": {"setDataValidation": {"ranges": ["A1:A3"], "allow": {"kind": "listFrom", "source": "=$D$1:$D$9"}}}, "expect": {"entryBreaks": {"A2": {"tokyo": false, "LONDON": false, "Paris": true, "12/24/2026": false, "46380": false, "Tokyo!": false, "": false}}, "choices": {"A3": [["Tokyo", "Tokyo", "General"], ["London", "London", "General"], ["12/24/2026", 46380, "m/d/yyyy"], ["Tokyo!", "Tokyo!", "General"]]}}},
+        {"do": {"enter": {"D3": "Paris"}}, "expect": {"entryBreaks": {"A2": {"Paris": false}}}}
+      ]
+    },
+    {
+      "name": "ADR-0773 (SH-160): a list's source may be a spill, INDIRECT over the cell beside, or a row, and its relative References follow each cell",
+      "steps": [
+        {"do": {"enter": {"D1": "b", "D2": "a", "D3": "b", "F1": "=SORT(UNIQUE(D1:D3))", "B1": "D1:D2", "B2": "F1:F2"}}},
+        {"do": {"setDataValidation": {"ranges": ["A1"], "allow": {"kind": "listFrom", "source": "=F1#"}}}, "expect": {"choices": {"A1": [["a", "a", "General"], ["b", "b", "General"]]}}},
+        {"do": {"setDataValidation": {"ranges": ["A1:A2"], "allow": {"kind": "listFrom", "source": "=INDIRECT(B1)"}}}, "expect": {"choices": {"A1": [["b", "b", "General"], ["a", "a", "General"]], "A2": [["a", "a", "General"], ["b", "b", "General"]]}}},
+        {"do": {"setDataValidation": {"ranges": ["A5"], "allow": {"kind": "listFrom", "source": "=B1:D1"}}}, "expect": {"choices": {"A5": [["D1:D2", "D1:D2", "General"], ["b", "b", "General"]]}}}
+      ]
+    },
+    {
+      "name": "ADR-0773 (SH-161): a Formula is judged with the entry in and everything that reads it computed: a duplicate, and a total the entry breaks",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "A2": "2", "B1": "30", "B2": "40", "B9": "=SUM(B1:B8)"}}},
+        {"do": {"setDataValidation": {"ranges": ["A1:A8"], "allow": {"kind": "custom", "formula": "=COUNTIF($A$1:$A$8,A1)=1"}}}, "expect": {"entryBreaks": {"A3": {"1": true, "2": true, "3": false}, "A1": {"1": false, "2": true}}}},
+        {"do": {"setDataValidation": {"ranges": ["B1:B8"], "allow": {"kind": "custom", "formula": "=$B$9<=100"}}}, "expect": {"entryBreaks": {"B3": {"30": false, "31": true}}, "values": {"B3": null, "B9": 70}}},
+        {"do": {"setDataValidation": {"ranges": ["C1"], "allow": {"kind": "custom", "formula": "=ISTEXT(C1)"}}}, "expect": {"entryBreaks": {"C1": {"5": true, "five": false}}}},
+        {"do": {"setDataValidation": {"ranges": ["C1"], "allow": {"kind": "custom", "formula": "=1/C1"}}}, "expect": {"entryBreaks": {"C1": {"5": false, "0": true}}}},
+        {"do": {"setDataValidation": {"ranges": ["C1"], "allow": {"kind": "custom", "formula": "=\"yes\""}}}, "expect": {"entryBreaks": {"C1": {"5": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0773 (SH-161): an entry judged leaves the draws, the count of changes and the Sheet's document as they were",
+      "steps": [
+        {"do": {"enter": {"A1": "=RAND()", "A2": "=A1*2"}}},
+        {"setSeed": {"seed": 42, "changes": 7}},
+        {"do": {"setDataValidation": {"ranges": ["B1"], "allow": {"kind": "custom", "formula": "=B1>A1"}}}, "expect": {"entryBreaks": {"B1": {"-1": true, "5": false}}, "values": {"A1": 0.385285389296535}}}
+      ]
+    },
+    {
+      "name": "ADR-0773 (SH-161): with blanks ignored a blank operand lets everything in; without, it is 0, and a blank entry is judged",
+      "steps": [
+        {"do": {"setDataValidation": {"ranges": ["A1:A2"], "allow": {"kind": "whole", "operator": "lessThanOrEqual", "first": "=$C$1"}}}, "expect": {"entryBreaks": {"A1": {"5": false, "abc": false, "": false}}}},
+        {"do": {"enter": {"C1": "3"}}, "expect": {"entryBreaks": {"A1": {"5": true, "3": false, "": false}}}},
+        {"do": {"clear": ["C1"]}},
+        {"do": {"setDataValidation": {"ranges": ["A1:A2"], "allow": {"kind": "whole", "operator": "lessThanOrEqual", "first": "=$C$1"}, "ignoreBlank": false}}, "expect": {"entryBreaks": {"A1": {"5": true, "-1": false, "": true}}}},
+        {"do": {"setDataValidation": {"ranges": ["A1"], "allow": {"kind": "list", "items": ["a"]}, "ignoreBlank": false}}, "expect": {"entryBreaks": {"A1": {"a": false, "": true}}}},
+        {"do": {"setDataValidation": {"ranges": ["A1"], "allow": {"kind": "textLength", "operator": "greaterThan", "first": "=0"}, "ignoreBlank": false}}, "expect": {"entryBreaks": {"A1": {"a": false, "": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0773 (SH-161): an operand that is text or an Error Value lets nothing in, and a rule that waits lets everything in",
+      "steps": [
+        {"do": {"enter": {"C1": "ten", "C2": "=1/0", "C3": "=TODAY()"}}},
+        {"do": {"setDataValidation": {"ranges": ["A1"], "allow": {"kind": "decimal", "operator": "lessThan", "first": "=C1"}}}, "expect": {"entryBreaks": {"A1": {"5": true}}}},
+        {"do": {"setDataValidation": {"ranges": ["A1"], "allow": {"kind": "decimal", "operator": "lessThan", "first": "=C2"}}}, "expect": {"entryBreaks": {"A1": {"5": true}}}},
+        {"do": {"setDataValidation": {"ranges": ["A1"], "allow": {"kind": "date", "operator": "greaterThan", "first": "=C3"}}}, "expect": {"entryBreaks": {"A1": {"5": false}}}},
+        {"do": {"setDataValidation": {"ranges": ["A1"], "allow": {"kind": "date", "operator": "greaterThan", "first": "=TODAY()"}}}, "expect": {"entryBreaks": {"A1": {"5": false}}}},
+        {"setToday": "2026-12-24", "expect": {"entryBreaks": {"A1": {"5": true, "12/25/2026": false}}}}
+      ]
+    },
+    {
+      "name": "ADR-0773 (SH-162): what breaks its rule now, whichever way it came in: a paste, a fill and a recalculation are not judged, and are marked",
+      "steps": [
+        {"do": {"setDataValidation": {"ranges": ["A1:A6"], "allow": {"kind": "whole", "operator": "lessThanOrEqual", "first": "=10"}}}},
+        {"do": {"enter": {"A1": "5", "A2": "=C1", "A3": "abc", "A4": "11", "C1": "3"}}, "expect": {"invalid": {"A1:C6": ["A3", "A4"]}}},
+        {"do": {"enter": {"C1": "30"}}, "expect": {"invalid": {"A1:C6": ["A2", "A3", "A4"]}}},
+        {"do": {"enter": {"A3": "4"}}, "expect": {"invalid": {"A1:C6": ["A2", "A4"]}}},
+        {"do": {"setDataValidation": {"ranges": ["A1:A6"], "allow": {"kind": "whole", "operator": "lessThanOrEqual", "first": "=10"}, "ignoreBlank": false}}, "expect": {"invalid": {"A1:C6": ["A2", "A4", "A5", "A6"]}}},
+        {"do": {"setDataValidation": {"ranges": ["A1:A6"], "allow": {"kind": "any"}, "inputMessage": {"text": "Anything"}}}, "expect": {"invalid": {"A1:C6": []}}}
+      ]
+    },
+    {
+      "name": "ADR-0773 (SH-163): a cell has one validation: one set over others takes their cells, those that say the same are one, and any value with no message takes them away",
+      "steps": [
+        {"do": {"setDataValidation": {"ranges": ["A1:A5"], "allow": {"kind": "list", "items": ["a", "b"]}}}, "expect": {"dataValidations": [{"ranges": ["A1:A5"], "allow": {"kind": "list", "items": ["a", "b"]}}]}},
+        {"do": {"setDataValidation": {"ranges": ["A3"], "allow": {"kind": "whole", "operator": "equal", "first": "=1"}}}, "expect": {"dataValidations": [{"ranges": ["A3"], "allow": {"kind": "whole", "operator": "equal", "first": "=1"}}, {"ranges": ["A1:A2", "A4:A5"], "allow": {"kind": "list", "items": ["a", "b"]}}]}},
+        {"do": {"setDataValidation": {"ranges": ["A3"], "allow": {"kind": "list", "items": ["a", "b"]}}}, "expect": {"dataValidations": [{"ranges": ["A1:A5"], "allow": {"kind": "list", "items": ["a", "b"]}}]}},
+        {"undo": "last", "expect": {"dataValidations": [{"ranges": ["A3"], "allow": {"kind": "whole", "operator": "equal", "first": "=1"}}, {"ranges": ["A1:A2", "A4:A5"], "allow": {"kind": "list", "items": ["a", "b"]}}]}},
+        {"redo": "last", "expect": {"dataValidations": [{"ranges": ["A1:A5"], "allow": {"kind": "list", "items": ["a", "b"]}}]}},
+        {"do": {"setDataValidation": {"ranges": ["A2:B3"], "allow": {"kind": "any"}}}, "expect": {"dataValidations": [{"ranges": ["A1", "A4:A5"], "allow": {"kind": "list", "items": ["a", "b"]}}]}},
+        {"do": {"clearDataValidations": ["A4"]}, "expect": {"dataValidations": [{"ranges": ["A1", "A5"], "allow": {"kind": "list", "items": ["a", "b"]}}]}},
+        {"do": {"clearDataValidations": null}, "expect": {"dataValidations": []}},
+        {"do": {"setDataValidations": [{"ranges": ["A1:A5"], "allow": {"kind": "list", "items": ["a", "b"]}}, {"ranges": ["A5:A6"], "allow": {"kind": "whole", "operator": "equal", "first": "=1"}}]}, "expect": {"dataValidations": [{"ranges": ["A1:A5"], "allow": {"kind": "list", "items": ["a", "b"]}}, {"ranges": ["A6"], "allow": {"kind": "whole", "operator": "equal", "first": "=1"}}]}}
+      ]
+    },
+    {
+      "name": "ADR-0773 (SH-163): rows inserted and deleted move, grow and shrink the ranges and rewrite the Formulas, and undo puts them back",
+      "steps": [
+        {"do": {"setDataValidation": {"ranges": ["B2:B5"], "allow": {"kind": "whole", "operator": "lessThan", "first": "=C2"}}}},
+        {"do": {"insertRows": [3, 2]}, "expect": {"dataValidations": [{"ranges": ["B2:B7"], "allow": {"kind": "whole", "operator": "lessThan", "first": "=C2"}}]}},
+        {"undo": "last", "expect": {"dataValidations": [{"ranges": ["B2:B5"], "allow": {"kind": "whole", "operator": "lessThan", "first": "=C2"}}]}},
+        {"do": {"insertColumns": [0, 1]}, "expect": {"dataValidations": [{"ranges": ["C2:C5"], "allow": {"kind": "whole", "operator": "lessThan", "first": "=D2"}}]}},
+        {"do": {"deleteRows": [0, 2]}, "expect": {"dataValidations": [{"ranges": ["C1:C3"], "allow": {"kind": "whole", "operator": "lessThan", "first": "=D1"}}]}},
+        {"do": {"deleteColumns": [3, 1]}, "expect": {"dataValidations": [{"ranges": ["C1:C3"], "allow": {"kind": "whole", "operator": "lessThan", "first": "=#REF!"}}]}}
+      ]
+    },
+    {
+      "name": "ADR-0773 (SH-163): a paste and a fill give the cells written the validation of the cells they come from, or none; Delete and an entry leave theirs",
+      "steps": [
+        {"do": {"setDataValidation": {"ranges": ["A1:A2"], "allow": {"kind": "whole", "operator": "lessThan", "first": "=B1"}}}},
+        {"copy": {"range": "A1:A3", "as": "three"}},
+        {"do": {"paste": {"copy": "three", "at": "D5"}}, "expect": {"dataValidations": [{"ranges": ["A1:A2", "D5:D6"], "allow": {"kind": "whole", "operator": "lessThan", "first": "=B1"}}]}},
+        {"undo": "last"},
+        {"copy": {"range": "A3", "as": "none"}},
+        {"do": {"paste": {"copy": "none", "at": "A1"}}, "expect": {"dataValidations": [{"ranges": ["A2"], "allow": {"kind": "whole", "operator": "lessThan", "first": "=B2"}}]}},
+        {"undo": "last"},
+        {"do": {"enter": {"A1": "1"}}},
+        {"do": {"fill": {"source": "A1:A2", "target": "A3:A6", "direction": "down"}}, "expect": {"dataValidations": [{"ranges": ["A1:A6"], "allow": {"kind": "whole", "operator": "lessThan", "first": "=B1"}}]}},
+        {"do": {"clear": ["A1:A6"]}, "expect": {"dataValidations": [{"ranges": ["A1:A6"], "allow": {"kind": "whole", "operator": "lessThan", "first": "=B1"}}]}}
+      ]
+    },
+    {
+      "name": "ADR-0773 (SH-163): a Protected Sheet refuses a change to its validations and still judges",
+      "steps": [
+        {"do": {"setDataValidation": {"ranges": ["A1:A5"], "allow": {"kind": "list", "items": ["a", "b"]}}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"locked": false}}}},
+        {"protect": true},
+        {"do": {"setDataValidation": {"ranges": ["A1"], "allow": {"kind": "any"}}}, "expect": {"throws": {"refusal": "refused", "reason": "sheetProtected"}}},
+        {"do": {"clearDataValidations": null}, "expect": {"throws": {"refusal": "refused", "reason": "sheetProtected"}}}
+      ]
+    },
+    {
+      "name": "ADR-0773 (SH-164): the Sheet Document records each validation, and of each setting only what is not Excel's default",
+      "steps": [
+        {"do": {"setDataValidations": [{"ranges": ["A1:A3", "C1"], "allow": {"kind": "whole", "operator": "between", "first": "=1", "second": "=10"}, "ignoreBlank": false, "inputMessage": {"title": "Quantity", "text": "1 to 10"}, "showsInputMessage": false, "errorAlert": {"style": "warning", "title": "Too many", "text": "Go on?"}, "raisesErrorAlert": false}, {"ranges": ["B1"], "allow": {"kind": "list", "items": ["a", "b"]}, "dropDown": false}, {"ranges": ["B2"], "allow": {"kind": "listFrom", "source": "=$E$1:$E$4"}}, {"ranges": ["B3"], "allow": {"kind": "custom", "formula": "=B3>0"}}, {"ranges": ["B4"], "allow": {"kind": "any"}, "inputMessage": {"text": "Free text"}}]}, "expect": {"documentJson": "{\"version\":17,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"dataValidations\":[{\"ranges\":[\"A1:A3\",\"C1\"],\"allow\":{\"kind\":\"whole\",\"operator\":\"between\",\"first\":\"=1\",\"second\":\"=10\"},\"ignoreBlank\":false,\"inputMessage\":{\"title\":\"Quantity\",\"text\":\"1 to 10\"},\"showsInputMessage\":false,\"errorAlert\":{\"style\":\"warning\",\"title\":\"Too many\",\"text\":\"Go on?\"},\"raisesErrorAlert\":false},{\"ranges\":[\"B1\"],\"allow\":{\"kind\":\"list\",\"items\":[\"a\",\"b\"]},\"dropDown\":false},{\"ranges\":[\"B2\"],\"allow\":{\"kind\":\"listFrom\",\"source\":\"=$E$1:$E$4\"}},{\"ranges\":[\"B3\"],\"allow\":{\"kind\":\"custom\",\"formula\":\"=B3\\u003E0\"}},{\"ranges\":[\"B4\"],\"allow\":{\"kind\":\"any\"},\"inputMessage\":{\"text\":\"Free text\"}}],\"cells\":[]}"}},
+        {"reopen": {"sheetJson": "{\"version\":17,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"dataValidations\":[{\"ranges\":[\"A1:A3\",\"C1\"],\"allow\":{\"kind\":\"whole\",\"operator\":\"between\",\"first\":\"=1\",\"second\":\"=10\"},\"ignoreBlank\":false,\"inputMessage\":{\"title\":\"Quantity\",\"text\":\"1 to 10\"},\"showsInputMessage\":false,\"errorAlert\":{\"style\":\"warning\",\"title\":\"Too many\",\"text\":\"Go on?\"},\"raisesErrorAlert\":false}],\"cells\":[]}"}, "expect": {"documentJson": "{\"version\":17,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"dataValidations\":[{\"ranges\":[\"A1:A3\",\"C1\"],\"allow\":{\"kind\":\"whole\",\"operator\":\"between\",\"first\":\"=1\",\"second\":\"=10\"},\"ignoreBlank\":false,\"inputMessage\":{\"title\":\"Quantity\",\"text\":\"1 to 10\"},\"showsInputMessage\":false,\"errorAlert\":{\"style\":\"warning\",\"title\":\"Too many\",\"text\":\"Go on?\"},\"raisesErrorAlert\":false}],\"cells\":[]}"}}
+      ]
+    },
+    {
+      "name": "ADR-0773 (SH-164): a document that says something no validation is, is refused, and so is one of an earlier version that names them",
+      "steps": [
+        {"reopen": {"sheetJson": "{\"version\":17,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"dataValidations\":{},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":17,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"dataValidations\":[{\"ranges\":[],\"allow\":{\"kind\":\"any\"}}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":17,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"dataValidations\":[{\"ranges\":[\"A1\"],\"allow\":{\"kind\":\"colour\"}}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":17,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"dataValidations\":[{\"ranges\":[\"A1\"],\"allow\":{\"kind\":\"whole\",\"operator\":\"between\",\"first\":\"=1\"}}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":17,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"dataValidations\":[{\"ranges\":[\"A1\"],\"allow\":{\"kind\":\"whole\",\"operator\":\"equal\",\"first\":\"=1\",\"second\":\"=2\"}}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":17,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"dataValidations\":[{\"ranges\":[\"A1\"],\"allow\":{\"kind\":\"list\",\"items\":[]}}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":17,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"dataValidations\":[{\"ranges\":[\"A1\"],\"allow\":{\"kind\":\"list\",\"items\":[\"a,b\"]}}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":17,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"dataValidations\":[{\"ranges\":[\"A1\"],\"allow\":{\"kind\":\"list\",\"items\":[\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"]}}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":17,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"dataValidations\":[{\"ranges\":[\"A1\"],\"allow\":{\"kind\":\"any\"},\"inputMessage\":{\"title\":\"ttttttttttttttttttttttttttttttttt\"}}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":17,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"dataValidations\":[{\"ranges\":[\"A1\"],\"allow\":{\"kind\":\"any\"},\"errorAlert\":{\"style\":\"stop\",\"text\":\"ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\"}}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":17,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"dataValidations\":[{\"ranges\":[\"A1\"],\"allow\":{\"kind\":\"any\"},\"errorAlert\":{\"style\":\"shout\"}}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":17,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"dataValidations\":[{\"ranges\":[\"A1\"],\"allow\":{\"kind\":\"custom\",\"formula\":\"=1+\"}}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":17,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"dataValidations\":[{\"ranges\":[\"A1\"],\"allow\":{\"kind\":\"listFrom\",\"source\":\"=Positions[Id]\"}}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":17,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"dataValidations\":[{\"ranges\":[\"A1\"],\"allow\":{\"kind\":\"any\"},\"colour\":1}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":16,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"dataValidations\":[{\"ranges\":[\"A1:A5\"],\"allow\":{\"kind\":\"list\",\"items\":[\"a\",\"b\"]}}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}}
+      ]
+    }
+  ]
+}

@@ -74,7 +74,7 @@ public sealed partial class Sheet
     internal static Dictionary<Sheet, SheetChange> RecalculateWorkbook(Workbook workbook, HashSet<SheetCell> changed, Sheet initiator, SortedSet<int> initiatorRows)
     {
         // Read once, so every NOW of the Workbook in one recalculation answers the same moment.
-        var moment = workbook.NowSource?.Invoke();
+        var moment = workbook.ReadMoment();
         foreach (var sheet in workbook.Sheets) sheet._moment = moment;
         workbook.ForgetLooks();
         var rows = workbook.Sheets.ToDictionary(s => s, s => s == initiator ? initiatorRows : []);

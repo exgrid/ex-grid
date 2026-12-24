@@ -1025,6 +1025,33 @@ export class Run {
                 // The Cell Format each cell is painted with, its Conditional Formats' looks over it (ADR-0770).
                 actual = perCell(a => cellFormatJson(sheet.getShownFormat(a)));
                 break;
+            case 'dataValidations': {
+                // The Sheet's Data Validations, as its document records them: none is written as no list (ADR-0773).
+                const { dataValidations } = JSON.parse(this.workbook.toSheetDocument(sheet.name).toJson()) as JsonObject;
+                actual = dataValidations === undefined ? [] : dataValidations;
+                break;
+            }
+            case 'validatedBy':
+                // The Formula each Data Validation is judged by at the corner of its ranges; null for a list, and for any value (ADR-0773).
+                actual = sheet.dataValidations.map(each => orNull(each.judgedBy));
+                break;
+            case 'invalid':
+                // The cells of each range whose Value breaks their Data Validation (ADR-0773).
+                actual = perRange(r => addresses([...r.cells()].filter(a => sheet.breaksValidation(a))));
+                break;
+            case 'entryBreaks': {
+                // Per cell, whether each text typed there would break its Data Validation (ADR-0773): judged, and nothing changed.
+                const before = this.#picture();
+                actual = Object.fromEntries(Object.entries(object(expected, key)).map(([address, typed]) => [address,
+                    Object.fromEntries(Object.keys(object(typed, address)).map(entry =>
+                        [entry, this.workbook.judgeEntry(sheet.name, CellAddress.parse(address), entry) !== undefined]))]));
+                if (this.#picture() !== before) this.differences.push(`${where}.${key}: judging an entry changed the Workbook`);
+                break;
+            }
+            case 'choices':
+                // What each cell's drop-down offers, [text, value, format] each, or null for no list (ADR-0773).
+                actual = perCell(a => orNull(sheet.validationChoices(a)?.map(choice => [choice.text, encode(choice.value), choice.format.code])));
+                break;
             case 'frozen':
                 // The Frozen Panes as [rows, columns] (ADR-0730).
                 actual = [sheet.frozenRows, sheet.frozenColumns];

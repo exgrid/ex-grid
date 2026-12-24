@@ -77,7 +77,7 @@ public sealed partial class Sheet
         var frozenNow = (FrozenRows, FrozenColumns);
         var hiddenNow = edit.Axis == Formulas.SheetAxis.Rows ? HiddenRows : HiddenColumns;
         var autoFilterNow = CurrentAutoFilterState;
-        var rulesNow = Workbook.Sheets.Select(sheet => (Sheet: sheet, Rules: sheet._conditionalFormats)).ToList();
+        var rulesNow = Workbook.Sheets.Select(sheet => (Sheet: sheet, Rules: sheet.Rules)).ToList();
         var recalculated = new List<CellAddress>(Restructure(edit.Inverse, formatInserted: false).Change.Recalculated);
         // The counts the edit found come back only where they are still the ones it left: a Freeze Panes made
         // since is the user's later choice, and stands (ADR-0730 section 2).
@@ -95,7 +95,7 @@ public sealed partial class Sheet
         recalculated.AddRange(Restore(states).Recalculated);
         recalculated.AddRange(PutBackElsewhere(outcome.RewrittenElsewhere).Recalculated);
         // The lists the edit rewrote as they were, and every other as it stood: the inverse alone grows a rule that ends above the rows put back.
-        foreach (var (sheet, rules) in rulesNow.Concat(outcome.RulesBefore)) Workbook.Collect(sheet, sheet.PutConditionalFormats(rules));
+        foreach (var (sheet, rules) in rulesNow.Concat(outcome.RulesBefore)) Workbook.Collect(sheet, sheet.PutRules(rules));
         return SheetChange.Merge([Diff(before, recalculated, shownBefore), new SheetChange([], [], [], WidthsChangedSince(widthsBefore))])
             .ReformattingUnnamedRows();
     }
