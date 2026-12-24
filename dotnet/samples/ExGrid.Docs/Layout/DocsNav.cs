@@ -198,7 +198,7 @@ public static class DocsNav
         new(new("ExSheet", "exsheet"), "A sheet with Formulas, drawn by ExGrid"),
         new(new("ExPivot", "expivot"), "Excel's PivotTable, drawn by ExGrid"),
         new(new("ExChart", "exchart"), "Charts of the family's data, drawn as SVG Blazor diffs"),
-        new(new("ExBoard", "exboard"), "Grids, pivots, charts and figures laid out from JSON an AI composes once"),
+        new(new("ExBoard", "exboard"), "Grids, pivots, charts, sheets and figures laid out from JSON an AI composes once"),
         new(new("Data", "data"), "The Snapshot, the family's immutable data, and Apache Arrow"),
     ];
 

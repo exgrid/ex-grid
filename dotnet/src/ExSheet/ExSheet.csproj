@@ -10,7 +10,8 @@
 
   <ItemGroup>
     <!-- The one direction there is (ADR-0046): ExSheet references the engine and ExGrid,
-         and nothing references ExSheet but the demo pages and its tests (SH-1). -->
+         and nothing references ExSheet but ExBoard, which lays a Sheet out among its views (ADR-0800),
+         the demo pages and its tests (SH-1). -->
     <ProjectReference Include="..\ExSheet.Engine\ExSheet.Engine.csproj" />
     <ProjectReference Include="..\ExGrid\ExGrid.csproj" />
   </ItemGroup>

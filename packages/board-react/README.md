@@ -1,6 +1,6 @@
 # @ex-grid/board-react
 
-ExBoard for React: the Framework Adapter of ExBoard's Script Core, which mounts a Board of ExGrid, ExPivot and ExChart views and of single figures in a React tree.
+ExBoard for React: the Framework Adapter of ExBoard's Script Core, which mounts a Board of ExGrid, ExPivot, ExChart and ExSheet views and of single figures in a React tree.
 
 It is one of the packages of the ExGrid family: Excel-like grids, sheets, pivot tables and charts for reading
 money and risk numbers, published to npm under `@ex-grid` and to NuGet for Blazor, at one shared version.
@@ -13,7 +13,7 @@ npm install @ex-grid/board-react react react-dom
 
 `react` and `react-dom` are peer dependencies: your application provides them, at the versions `package.json` names.
 
-It depends on exactly the version of `@ex-grid/board`, `@ex-grid/chart-react`, `@ex-grid/pivot`, `@ex-grid/pivot-react` and `@ex-grid/react` it was built with, so upgrade the family's packages together.
+It depends on exactly the version of `@ex-grid/board`, `@ex-grid/chart-react`, `@ex-grid/pivot`, `@ex-grid/pivot-react`, `@ex-grid/react` and `@ex-grid/sheet-react` it was built with, so upgrade the family's packages together.
 
 What it draws reads these stylesheets. Import them once in your application:
 
@@ -21,6 +21,7 @@ What it draws reads these stylesheets. Import them once in your application:
 import '@ex-grid/core/styles.css';
 import '@ex-grid/pivot/styles.css';
 import '@ex-grid/chart/styles.css';
+import '@ex-grid/sheet/styles.css';
 ```
 
 ## Documentation

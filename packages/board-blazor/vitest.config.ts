@@ -17,6 +17,8 @@ export default defineConfig({
             '@ex-grid/pivot': at('../pivot/src/index.ts'),
             '@ex-grid/pivot-blazor': at('../pivot-blazor/src/for-board.ts'),
             '@ex-grid/pivot-engine': at('../pivot-engine/src/index.ts'),
+            '@ex-grid/sheet': at('../sheet/src/index.ts'),
+            '@ex-grid/sheet-engine': at('../sheet-engine/src/index.ts'),
         },
     },
 });

@@ -54,6 +54,7 @@ public static partial class BoardSpec
         BoundPivotView pivot => PivotTold(pivot),
         BoundChartView chart => ChartTold(chart),
         BoundFigureView figure => FigureTold(figure),
+        BoundSheetView sheet => SheetSaid.Figures(sheet),
         _ => throw new InvalidOperationException($"Internal: a view of the type {view.GetType().Name}."),
     };
 

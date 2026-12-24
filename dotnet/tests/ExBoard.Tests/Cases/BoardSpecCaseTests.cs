@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using ExGrid;
 using ExGrid.Data;
+using ExSheet.Engine;
 
 namespace ExBoard.Tests.Cases;
 
@@ -105,9 +106,32 @@ public class BoardSpecCaseTests
             case BoardFigureView figure:
                 shown["figure"] = Figure(figure.Figure);
                 break;
+            case BoardSheetView sheet:
+                shown["sheets"] = Sheets(sheet.Sheet);
+                break;
         }
         return shown;
     }
+
+    internal static JsonArray Sheets(SheetViewSpecReading read) => new([.. read.Sheets.Select(sheet => (JsonNode)new JsonObject
+    {
+        ["name"] = sheet.Name,
+        ["cells"] = new JsonObject(sheet.Cells.Select(cell => KeyValuePair.Create(cell.Address.ToString(), (JsonNode?)Holds(cell.Entry)))),
+        ["dates"] = new JsonObject(sheet.Cells.Where(cell => cell.DateFormat is not null)
+            .Select(cell => KeyValuePair.Create(cell.Address.ToString(), (JsonNode?)cell.DateFormat!.Code))),
+        ["formats"] = Names(sheet.Formats.Select(format => format.Range.ToString())),
+        ["widths"] = new JsonArray([.. sheet.Widths.Select(one => (JsonNode)new JsonArray(one.Columns.ToString(), one.Width))]),
+        ["frozen"] = new JsonArray(sheet.FrozenRows, sheet.FrozenColumns),
+    })]);
+
+    // A Formula as its text, and a constant as itself, its text apart from a Formula's.
+    private static JsonNode Holds(Entry entry) => entry.Constant is not { } constant ? entry.Formula! : constant.Kind switch
+    {
+        ValueKind.Text => new JsonObject { ["text"] = constant.Text },
+        ValueKind.Boolean => constant.Boolean,
+        ValueKind.Number => constant.Number,
+        _ => throw new InvalidOperationException(entry.ToString()),
+    };
 
     internal static JsonObject Figure(FigureSpecReading figure)
     {

@@ -201,7 +201,7 @@ allowed are the ones its own rows already state; the rows below cite them rather
 note of that date: from `0.2.0` they are checked for each of the sixteen packages a tag publishes. The six
 that joined after `0.1.0` declare, and reference as projects, exactly: `ExChart.Engine` — `ExGrid.Data` (CH-13, ADR-0420);
 `ExChart` — `ExChart.Engine` and `ExGrid` (CH-13); `ExChart.MudBlazor` — `ExChart`, `ExGrid.MudBlazor` and
-MudBlazor in the Wrappers' range; `ExBoard` — `ExGrid`, `ExPivot` and `ExChart` (ADR-0340);
+MudBlazor in the Wrappers' range; `ExBoard` — `ExGrid`, `ExPivot`, `ExChart` (ADR-0340) and, since 2026-12-24, `ExSheet` (ADR-0800);
 `ExGrid.Data.Xlsx` — `ExGrid.Data`; `ExSheet.Xlsx` — `ExGrid.Data.Xlsx` and `ExSheet.Engine` (ADR-0330 §2).
 `ExChart.MudBlazor` is the fourth Wrapper; PRE-4's grep reads every other package. `check.sh` reads each
 `.nuspec` against these lists.)*
@@ -1692,7 +1692,7 @@ so this section gates the tag ([ADR-0200](adr/0200-the-first-stable-version-is-0
 
 | ID | Level | Statement | Verification | Pass |
 |---|---|---|---|---|
-| **SH-1** | MUST | `ExSheet.Engine` references nothing of ours and no Blazor package; `ExSheet` references it and `ExGrid`; no package references `ExSheet` but its Wrapper, `ExSheet.MudBlazor` (SH-47) (ADR-0046/0047). *(Restated 2026-10-11: it said "nothing references `ExSheet`", which its Wrapper, decided by SH-47, and the demo pages and tests, which ship nothing, already did; a correct tree failed it as written.)* | `dotnet list … reference` / `package` | as stated |
+| **SH-1** | MUST | `ExSheet.Engine` references nothing of ours and no Blazor package; `ExSheet` references it and `ExGrid`; no package references `ExSheet` but its Wrapper, `ExSheet.MudBlazor` (SH-47), and `ExBoard`, which lays the products out (ADR-0800) (ADR-0046/0047). *(Restated 2026-10-11: it said "nothing references `ExSheet`", which its Wrapper, decided by SH-47, and the demo pages and tests, which ship nothing, already did; a correct tree failed it as written.)* | `dotnet list … reference` / `package` | as stated |
 | **SH-2** | MUST | A Sheet shows 1,048,576 rows × 16,384 columns; the DOM does not grow with the extent (ADR-0046, DOM-*) | Layer 2 node count at the top and at XFD1048576 | the same bound as §18 |
 | **SH-3** | MUST | A row height at which the full extent exceeds the scroll ceiling is refused by name (ADR-0046, VZ-8) | Layer 1/2 | throws naming the height and the ceiling; 28 px passes |
 | **SH-4** | MUST | An edit repaints only the rows whose Values changed; every other row skips its render (ADR-0046/0003) | Layer 2 render counts | as stated |

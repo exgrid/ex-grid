@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CellAddress, CellFormatChange, Culture, type CellFormat, RepeatedKeyError, SheetEdit, SheetRefusedError, Value, Workbook } from '@ex-grid/sheet-engine';
+import { CellAddress, CellFormatChange, CellRange, Culture, type CellFormat, RepeatedKeyError, SheetEdit, SheetRefusedError, Value, Workbook } from '@ex-grid/sheet-engine';
 import { createGrid, GridPresentationDefaults, type GridHandle } from '@ex-grid/core';
 import { createSheet, type SheetChrome, type SheetHandle, type SheetOptions, type SheetsChange, type SheetSizeOptions } from '../src/create-sheet';
 import type { SheetToolbarContent, SheetToolbarItemSlotContext } from '../src/sheet-toolbar-slot';
@@ -191,6 +191,42 @@ describe('createSheet (ADR-0046, ADR-0370 section 1)', () => {
 
 /** A Linked Table's rows of an Id and a PV, as a page pushes them. */
 const rowsOf = (...rows: readonly (readonly [string, number])[]): (readonly Value[])[] => rows.map(([id, pv]) => [Value.fromText(id), Value.fromNumber(pv)]);
+
+/** Column `column`'s width in characters as `sheet`'s document records it, or none. */
+const recordedWidth = (sheet: SheetHandle, column: number) => sheet.workbook.sheets[0]?.getColumnWidth(column);
+
+describe('fitColumns (ADR-0800)', () => {
+    it('widens a column to what it shows, a label as a number, on every Sheet, and is no step to undo and no width of the user\'s', () => {
+        const workbook = new Workbook(Culture.of('en-US'), ['Plan', 'Rates']);
+        workbook.do('Plan', SheetEdit.enter(CellAddress.parse('A1'), 'Reviewed by the risk committee'));
+        workbook.do('Plan', SheetEdit.enter(CellAddress.parse('B1'), '42'));
+        workbook.do('Rates', SheetEdit.enter(CellAddress.parse('C1'), 'The rate the desk is charged for its funding'));
+        const { sheet } = sheetOf({ document: workbook.toDocument() });
+
+        sheet.fitColumns();
+
+        expect(recordedWidth(sheet, 0)?.width).toBeGreaterThan(25);
+        expect(recordedWidth(sheet, 0)?.isSetByUser).toBe(false);
+        expect(recordedWidth(sheet, 1)).toBeUndefined();
+        expect(sheet.workbook.sheets[1]?.getColumnWidth(2)?.width).toBeGreaterThan(35);
+        expect(sheet.canUndo).toBe(false);
+    });
+
+    it('leaves a column the user has sized, makes none narrower, and stops at 60 characters', () => {
+        const workbook = new Workbook(Culture.of('en-US'));
+        for (const address of ['A1', 'B1', 'C1']) workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse(address), address === 'B1' ? 'x' : 'A long label that runs on and on, '.repeat(4)));
+        const [only] = workbook.sheets;
+        if (only === undefined) throw new Error('A Workbook has a Sheet.');
+        only.setColumnWidth(CellRange.wholeColumns(0, 0), 12);
+        const { sheet } = sheetOf({ document: workbook.toDocument() });
+
+        sheet.fitColumns();
+
+        expect(recordedWidth(sheet, 0)?.width).toBe(12);
+        expect(recordedWidth(sheet, 1)).toBeUndefined();
+        expect(recordedWidth(sheet, 2)?.width).toBe(60);
+    });
+});
 
 describe('Linked Tables (ADR-0049)', () => {
     it('ADR-0049: a declared table\'s readers wait for its first snapshot, which repaints them; the document hears the declaration, never the rows, and neither is a step to undo', async () => {

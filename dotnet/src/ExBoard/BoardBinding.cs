@@ -6,6 +6,7 @@ using ExGrid.Columns;
 using ExGrid.Data;
 using ExGrid.Selection;
 using ExPivot.Engine;
+using ExSheet.Engine;
 
 namespace ExBoard;
 
@@ -40,7 +41,8 @@ public sealed class BoundBoard
     public BoardDiff Diff => new(
         Parts(Views.OfType<BoundGridView>().Select(v => (v.View.Id, v.Change))),
         Parts(Views.OfType<BoundPivotView>().Select(v => (v.View.Id, v.Change))),
-        Parts(Views.OfType<BoundChartView>().Select(v => (v.View.Id, v.Change))));
+        Parts(Views.OfType<BoundChartView>().Select(v => (v.View.Id, v.Change))),
+        Parts(Views.OfType<BoundSheetView>().Select(v => (v.View.Id, v.Change))));
 
     // Each view's part read once, and those with none left out.
     private static Dictionary<string, T> Parts<T>(IEnumerable<(string Id, T? Part)> parts) where T : class
@@ -411,6 +413,10 @@ public sealed class BoundBoard
             case BoundFigureView figure:
                 ReadFigure(figure);
                 break;
+            case BoundSheetView sheet:
+                // Its Formulas read the rows let through, and are computed again as they come; its cells are the user's.
+                sheet.NarrowTo(conditions);
+                break;
         }
     }
 
@@ -569,7 +575,8 @@ public sealed class BoundBoard
     /// time, each fetch handed the narrowing the Board's links put on it; a pivot's Pivot Source is made
     /// by the source, given that narrowing, and its report built over it; a chart is read through the source's <see cref="BoardSource.Thin"/>
     /// (ADR-0344); a figure is asked of the source's Pivot Source, and waited for (ADR-0760); and a link from a pivot asks its <see cref="BoardSource.Under"/> (ADR-0345). A chart or
-    /// such a link over a source that answers no such question is refused by path.
+    /// such a link over a source that answers no such question is refused by path, and so is a sheet, whose Formulas read
+    /// their inputs whole (ADR-0800).
     /// </summary>
     /// <param name="board">The Board.</param>
     /// <param name="data">The Snapshot for each input held in memory, by the input's name.</param>
@@ -736,6 +743,10 @@ public sealed class BoundBoard
                 BoardChartView chart when chart.Data.Any(held.ContainsKey) => new BoundChartView(chart, null!) { Thinned = true },
                 BoardChartView chart => new BoundChartView(chart, ReadChart(chart, bound, inputs, $"{path}.chart", null)),
                 BoardFigureView figure => FigureOf(figure, $"{path}.figure", held, culture),
+                // A Linked Table is pushed whole (ADR-0049): there is no page of one a Formula could sum.
+                BoardSheetView sheet when sheet.Data.FirstOrDefault(held.ContainsKey) is { } served => throw new BoardRefusedException($"{path}.sheet",
+                    $"Input '{served}' is held on a server, and a sheet's Formulas read their inputs whole: bind it to a Snapshot."),
+                BoardSheetView sheet => new BoundSheetView(sheet, inputs, bound, culture ?? CultureInfo.InvariantCulture, $"{path}.sheet"),
                 var other => throw new InvalidOperationException($"Unknown view {other.GetType().Name}."),
             });
         }
@@ -760,6 +771,9 @@ public sealed class BoundBoard
                     break;
                 case BoundChartView chart when fitted.Diff.Charts.TryGetValue(chart.View.Id, out var change):
                     chart.LayOver(change);
+                    break;
+                case BoundSheetView sheet when fitted.Diff.Sheets.TryGetValue(sheet.View.Id, out var change):
+                    sheet.Edit(change.Workbook);
                     break;
             }
         }
@@ -1203,6 +1217,92 @@ public sealed class BoundFigureView : BoundView
         Shown = null;
         Failure = null;
     }
+}
+
+/// <summary>
+/// A sheet view (ADR-0800): the Workbook Document the Board writes, the rows its Formulas read by name as Linked Tables take
+/// them, and the Workbook as the user last left it.
+/// </summary>
+public sealed class BoundSheetView : BoundView
+{
+    private readonly Dictionary<string, BoardInput> _inputs;
+    private readonly IReadOnlyDictionary<string, Snapshot> _snapshots;
+    private IReadOnlyList<LinkCondition> _conditions = [];
+    private Dictionary<string, IReadOnlyList<IReadOnlyList<Value?>>>? _tables;
+    private Workbook? _computed;
+
+    internal BoundSheetView(BoardSheetView view, Dictionary<string, BoardInput> inputs, IReadOnlyDictionary<string, Snapshot> snapshots, CultureInfo culture, string path)
+        : base(view)
+    {
+        _inputs = inputs;
+        _snapshots = snapshots;
+        try
+        {
+            Written = SheetViewWorkbook.WrittenBy(view.Sheet, inputs, culture);
+        }
+        catch (NotSupportedException e)
+        {
+            throw new BoardRefusedException(path, $"A sheet cannot be written in '{HeldCultures.NameOf(culture)}': {e.Message}");
+        }
+        Document = Written;
+    }
+
+    /// <summary>The Workbook Document the Board writes: its Entries, formats, widths and Frozen Panes, and a Linked Table
+    /// declared for each input the sheet reads.</summary>
+    public WorkbookDocument Written { get; }
+
+    /// <summary>The Workbook Document shown: the Board's, until the user changes it.</summary>
+    public WorkbookDocument Document { get; private set; }
+
+    /// <summary>Each input's rows, by its name, as a Linked Table takes them (<see cref="Workbook.PushLinkedTable"/>):
+    /// every row, or, while links narrow the sheet, those they let through.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyList<Value?>>> Tables => _tables ??= View.Data.ToDictionary(name => name,
+        name => SheetViewWorkbook.TableRowsOf(_inputs[name], _snapshots[name], _conditions.Count == 0 ? null : Narrowing.Positions(_snapshots[name], _conditions)),
+        StringComparer.Ordinal);
+
+    /// <summary>The user changed the Workbook: what it now is.</summary>
+    public void Edit(WorkbookDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        Document = document;
+        _computed = null;
+    }
+
+    /// <summary>The user's changes, or null where the Workbook is as the Board writes it. A width ExSheet gave a column by
+    /// itself is no change of the user's.</summary>
+    public BoardSheetChange? Change => SheetViewWorkbook.Same(Document, Written) ? null : new BoardSheetChange(Written, Document);
+
+    internal void NarrowTo(IReadOnlyList<LinkCondition> conditions)
+    {
+        _conditions = conditions;
+        _tables = null;
+        _computed = null;
+    }
+
+    /// <summary>The Workbook computed over the rows shown, for what its cells say now; not the one on screen, and not to be
+    /// changed. <c>TODAY</c> and <c>NOW</c> wait in it, as they do until a screen says the day.</summary>
+    internal Workbook Computed
+    {
+        get
+        {
+            if (_computed is null)
+            {
+                var workbook = Workbook.Open(Document);
+                foreach (var (name, rows) in Tables)
+                    workbook.PushLinkedTable(name, rows);
+                _computed = workbook;
+            }
+            return _computed;
+        }
+    }
+
+    /// <summary>The columns of the inputs that hold a value no sheet number is, shown as <c>#NUM!</c>, each with how many:
+    /// an integer of more than fifteen digits, a double that is not finite, a date before 1900 (ADR-0800).</summary>
+    internal IReadOnlyList<(string Column, int Count)> Unheld =>
+    [
+        .. View.Data.SelectMany(name => _inputs[name].Columns.Select((column, c) => ($"{name}[{column.Name}]", Tables[name].Count(row => row[c] is { IsError: true }))))
+            .Where(one => one.Item2 > 0),
+    ];
 }
 
 /// <summary>A chart's table showing only the columns its input declares, and, while a link narrows

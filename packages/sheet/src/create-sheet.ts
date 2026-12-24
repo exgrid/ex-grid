@@ -647,6 +647,13 @@ export interface SheetHandle {
      */
     recalculateFunctions(...names: readonly string[]): void;
     /**
+     * For ExBoard's sheets, whose author, an AI, could not see that a figure did not fit (ADR-0800): widens each column
+     * the user has not sized to show what its cells hold now, on every Sheet. No column is made narrower, nor wider than
+     * 60 characters. The width is an automatic one, as an entry's is (ADR-0046): it is no step on the undo stack, `onWorkbookChanged` hears nothing, and
+     * a width the user sets stands. A Protected Sheet's columns are left as they are (ADR-0650).
+     */
+    fitColumns(): void;
+    /**
      * Replaces the Workbook with the Workbook Document `read` answers, taken at this call's place in the Input Order
      * (ADR-0330 §10), as `ExSheet.OpenAsync` does: the inputs made before it are taken against the Workbook they were
      * made on, and those made after it wait until the document arrives and are then taken against the new one, or
@@ -793,6 +800,7 @@ export function createSheet(element: HTMLElement, options: SheetOptions = {}): S
         declareLinkedTable: (name: string, columns: readonly string[], key?: string | readonly string[]) => { view.declareLinkedTable(name, columns, key); },
         pushLinkedTable: (name: string, rows: Iterable<readonly (Value | undefined)[]>) => { view.pushLinkedTable(name, rows); },
         recalculateFunctions: (...names: readonly string[]) => { view.recalculateFunctions(names); },
+        fitColumns: () => { view.fitColumns(); },
         open: (read: (signal: AbortSignal) => PromiseLike<WorkbookDocument>) => view.open(read),
         save: (write: (workbook: Workbook) => void | PromiseLike<void>) => view.save(write),
         focus: () => { view.focus(); },
@@ -1814,6 +1822,17 @@ class SheetView {
     recalculateFunctions(names: readonly string[]): void {
         this.#alive();
         this.#changed([this.#workbook.recalculateFunctions(names)], false, false);
+    }
+
+    fitColumns(): void {
+        this.#alive();
+        for (const sheet of this.#workbook.sheets) {
+            if (sheet.isProtected) continue;
+            for (const [column, characters] of this.#columns.fittedTo(sheet)) {
+                const change = sheet.setAutomaticColumnWidth(CellRange.wholeColumns(column, column), characters);
+                if (sheet === this.#source.sheet) this.#sheetChanged([change], false);
+            }
+        }
     }
 
     // A step taken under an open editor would change the cells, or the Sheet, it commits to: refused, as the C#

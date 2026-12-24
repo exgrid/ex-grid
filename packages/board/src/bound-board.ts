@@ -12,12 +12,13 @@ import {
 } from '@ex-grid/core';
 import { BoardRefusedError, type BoardInput, type DataShape, type DataShapeColumn, type Snapshot, type SnapshotKind } from '@ex-grid/data';
 import { SnapshotPivotSource, writePivotLayoutJson, type PivotLayout, type PivotSource } from '@ex-grid/pivot-engine';
-import { BoardChartChange, BoardDiff, BoardGridChange, BoardPivotChange, kindsOf, placed } from './board-diff';
+import { BoardChartChange, BoardDiff, BoardGridChange, BoardPivotChange, kindsOf, placed, type BoardSheetChange } from './board-diff';
 import { BoardOutput } from './board-output';
 import { valuesUnder, type BoardSource, type PivotCellItems } from './board-source';
 import {
     declaredInput, type BoardChartView, type BoardFigureView, type BoardGridView, type BoardLink, type BoardPivotView, type BoardReading,
 } from './board-spec';
+import { BoundSheetView } from './bound-sheet';
 import { divided, figureOver, figureShown, trendMeasured, trendOf, trendOver, type FigureAnswer, type FigureAnswers, type FigureShown, type TrendMeasured } from './figure';
 import { askSource, measureServed, sameQuestion, trendServed, type AskServed, type ServedAnswer, type ServedQuestion } from './figure-served';
 import type { FigureMeasure, FigurePart, FigureTrend } from './figure-spec';
@@ -50,7 +51,7 @@ export interface BindBoardThroughOptions extends BindBoardOptions {
 }
 
 /** A view of a bound Board. */
-export type BoundView = BoundGridView | BoundPivotView | BoundChartView | BoundFigureView;
+export type BoundView = BoundGridView | BoundPivotView | BoundChartView | BoundFigureView | BoundSheetView;
 
 /**
  * How many pixels a chart over a server input asks its source for (ADR-0344): the device pixels of a plot 1,024 CSS
@@ -62,7 +63,7 @@ export const boardChartPixels = 2048;
 /**
  * Binds each of `board`'s inputs to the Snapshot `data` holds under its name, and makes each view. Nothing is
  * drawn unless every input binds and every view can be made: an input with no data, a Snapshot whose shape is not
- * the declaration, and a chart its spec cannot draw from the data are refused, with a {@link @ex-grid/data#BoardRefusedError}
+ * the declaration, a chart its spec cannot draw from the data and a sheet in a locale ExSheet holds no culture for are refused, with a {@link @ex-grid/data#BoardRefusedError}
  * naming the input or the path. Data for a name the Board does not declare is not read.
  */
 export function bindBoard(board: BoardReading, data: Readonly<Record<string, Snapshot>>, options: BindBoardOptions = {}): BoundBoard {
@@ -215,6 +216,14 @@ function make(board: BoardReading, bound: ReadonlyMap<string, Snapshot>, held: R
                 }
                 return new BoundFigureView(view, parts.some(([part]) => held.has(part.data)), locale);
             }
+            case 'sheet': {
+                // A Linked Table is pushed whole (ADR-0049): there is no page of one a Formula could sum.
+                const served = view.data.find(name => held.has(name));
+                if (served !== undefined) {
+                    throw new BoardRefusedError(`views[${i}].sheet`, `Input '${served}' is held on a server, and a sheet's Formulas read their inputs whole: bind it to a Snapshot.`);
+                }
+                return new BoundSheetView(view, inputs, bound, locale, `views[${i}].sheet`);
+            }
             default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
         }
     }
@@ -256,6 +265,11 @@ function make(board: BoardReading, bound: ReadonlyMap<string, Snapshot>, held: R
             }
             // The user changes nothing in a figure (ADR-0760, section 9).
             case 'figure': break;
+            case 'sheet': {
+                const change = fitted.diff.sheets.get(view.view.id);
+                if (change !== undefined) view.edit(change.workbook);
+                break;
+            }
             default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
         }
     }
@@ -315,6 +329,7 @@ export class BoundBoard {
         const grids = new Map<string, BoardGridChange>();
         const pivots = new Map<string, BoardPivotChange>();
         const charts = new Map<string, BoardChartChange>();
+        const sheets = new Map<string, BoardSheetChange>();
         for (const view of this.views) {
             const id = view.view.id;
             switch (view.kind) {
@@ -322,10 +337,11 @@ export class BoundBoard {
                 case 'pivot': { const change = view.change; if (change !== undefined) pivots.set(id, change); break; }
                 case 'chart': { const change = view.change; if (change !== undefined) charts.set(id, change); break; }
                 case 'figure': break;
+                case 'sheet': { const change = view.change; if (change !== undefined) sheets.set(id, change); break; }
                 default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
             }
         }
-        return new BoardDiff({ grids, pivots, charts });
+        return new BoardDiff({ grids, pivots, charts, sheets });
     }
 
     /** The view whose id is `id`; an id the Board does not have is refused with a `RangeError`. */
@@ -755,6 +771,10 @@ export class BoundBoard {
                 else this.readFigure(view);
                 break;
             }
+            case 'sheet':
+                // Its Formulas read the rows let through, and are computed again as they come; its cells are the user's.
+                view.narrowTo(conditions);
+                break;
             default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
         }
     }

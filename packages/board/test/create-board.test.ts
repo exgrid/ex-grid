@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// A Board drawn into an element (layer 2, ADR-0350 section 13). What a grid, a pivot and a chart draw is theirs, tested in
+// A Board drawn into an element (layer 2, ADR-0350 section 13). What a grid, a pivot, a chart and a sheet draw is theirs, tested in
 // their packages: here each is a stand-in that records what the Board hands it, and the tests judge what the Board
 // decides — what it lays out, what a selection narrows, what a press hands on, which Diff it raises, what it refuses.
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -8,10 +8,12 @@ import type { GridHandle, GridOptions, GridSelection } from '@ex-grid/core';
 import type { Snapshot } from '@ex-grid/data';
 import type { PivotHandle, PivotViewOptions } from '@ex-grid/pivot';
 import { readPivotLayoutJson, SnapshotPivotSource, textItemKey } from '@ex-grid/pivot-engine';
+import type { SheetHandle, SheetOptions } from '@ex-grid/sheet';
+import { CellAddress, SheetEdit, Workbook, type WorkbookDocument } from '@ex-grid/sheet-engine';
 import { BoardDrawing, type BoardMounts, type BoardOptions } from '../src/create-board';
 import {
     boardInput, BoardDiff, narrowedPositions, narrowedSnapshot, readBoard, valuesUnder, type BoardOutput, type BoardReading, type BoardSource, type LinkCondition,
-    type ShapedRow,
+    type SheetTableRows, type ShapedRow,
 } from '../src/index';
 import { declaredChartData } from '../src/snapshot-values';
 
@@ -81,6 +83,8 @@ class StandIns implements BoardMounts {
     readonly grids: Mounted<GridOptions<ShapedRow>>[] = [];
     readonly pivots: Mounted<PivotViewOptions>[] = [];
     readonly charts: Mounted<ChartOptions>[] = [];
+    readonly sheets: Mounted<SheetOptions>[] = [];
+    readonly pushed: (readonly [string, SheetTableRows])[] = [];
 
     readonly grid = (element: HTMLElement, options: GridOptions<ShapedRow>): GridHandle<ShapedRow> => {
         const made = new Mounted(element, options);
@@ -123,6 +127,20 @@ class StandIns implements BoardMounts {
         const made = new Mounted(element, options);
         this.charts.push(made);
         return { ...made.handle(), download: () => Promise.resolve(false), dropRange: () => { throw new Error('A Board drops no range of its charts.'); } };
+    };
+
+    readonly sheet = (element: HTMLElement, options: SheetOptions): SheetHandle => {
+        const made = new Mounted(element, options);
+        this.sheets.push(made);
+        // The one member a Board calls beside the handle's own: a table's rows, whole.
+        const members: Pick<SheetHandle, 'update' | 'destroy' | 'pushLinkedTable' | 'fitColumns'> = {
+            ...made.handle(),
+            pushLinkedTable: (name, held) => { this.pushed.push([name, [...held]]); },
+            fitColumns: () => undefined,
+        };
+        return new Proxy(members as SheetHandle, {
+            get: (target, name) => Reflect.has(target, name) ? Reflect.get(target, name) as unknown : unused(`call a Sheet's ${String(name)}`),
+        });
     };
 }
 
@@ -308,6 +326,7 @@ describe('createBoard (ADR-0340)', () => {
         const flaky: BoardMounts = {
             grid: mounts.grid,
             pivot: mounts.pivot,
+            sheet: mounts.sheet,
             chart: (element, chartOptions) => { if (failing) throw new RangeError('No chart.'); return mounts.chart(element, chartOptions); },
         };
         const element = document.createElement('div');
@@ -364,7 +383,7 @@ describe('createBoard (ADR-0340)', () => {
 
     it('leaves no view running when one cannot be mounted', () => {
         const mounts = new StandIns();
-        const failing: BoardMounts = { grid: mounts.grid, pivot: mounts.pivot, chart: () => { throw new RangeError('No chart.'); } };
+        const failing: BoardMounts = { grid: mounts.grid, pivot: mounts.pivot, sheet: mounts.sheet, chart: () => { throw new RangeError('No chart.'); } };
         const element = document.createElement('div');
 
         expect(() => new BoardDrawing(element, { board: board(), data: data(board()) }, failing)).toThrow('No chart.');
@@ -603,6 +622,105 @@ describe('a Figure View drawn (ADR-0760, section 8)', () => {
         expect(text('value')).toBe('-50');
         call(only(mounts.grids).options.onSelectionChanged, rows());
         expect(text('value')).toBe('125');
+    });
+});
+
+function planOf(view: BoardDrawing) {
+    const plan = view.bound?.view('plan');
+    if (plan?.kind !== 'sheet') throw new Error('\'plan\' is not a sheet.');
+    return plan;
+}
+
+/** The Workbook Document the user leaves by typing `typed` into `address` of the Plan. */
+function typedInto(document: WorkbookDocument, address: string, typed: string): WorkbookDocument {
+    const workbook = Workbook.open(document);
+    workbook.do('Plan', SheetEdit.enter(CellAddress.parse(address), typed));
+    return workbook.toDocument();
+}
+
+describe('a sheet view drawn (ADR-0800)', () => {
+    const written = '{"name": "Plan", "cells": {"A1": "Rates", "B1": "=SUMIFS(trades[pnl],trades[desk],$A1)"}}';
+    const sheets = (more = '', extra = ''): BoardReading => readBoard(`{"version": 1,
+      "inputs": {"trades": {"columns": [{"name": "desk", "type": "text"}, {"name": "pnl", "type": "decimal"}, {"name": "day", "type": "date"}]}},
+      "views": [${String(views[0])}, {"id": "plan", "title": "Plan", "sheet": {"data": ["trades"], "sheets": [${written}${more}]}}],
+      "layout": [{"views": ["blotter", "plan"], "height": 260}]${extra}}`);
+
+    it('hands ExSheet the Workbook written and its table\'s rows, at the row\'s height, its Sheet Tabs only where there are Sheets to choose', () => {
+        const { mounts, view } = draw({ board: sheets() });
+        const { options } = only(mounts.sheets);
+
+        expect(options).toMatchObject({ viewportHeight: 260, viewportWidth: 'stretch', locale: 'invariant', showSheetTabs: false });
+        expect(options.document).toBe(planOf(view).written);
+        expect(mounts.pushed.map(([name, held]) => [name, held.length])).toEqual([['trades', 3]]);
+        expect(only(draw({ board: sheets(', {"name": "Notes", "cells": {"A1": "x"}}') }).mounts.sheets).options.showSheetTabs).toBe(true);
+    });
+
+    it('is handed the rows a link lets through, and nothing for a narrowing that does not reach it', () => {
+        const links = ', "links": [{"from": "blotter", "to": ["plan"], "on": ["desk"]}]';
+        const { mounts } = draw({ board: sheets('', links) });
+        call(only(mounts.grids).options.onSelectionChanged, rows(1));
+        call(only(mounts.grids).options.onSelectionChanged, rows());
+
+        expect(mounts.pushed.map(([, held]) => held.length)).toEqual([3, 1, 3]);
+        expect(only(mounts.sheets).updates).toBe(0);
+        const apart = draw({ board: sheets() });
+        call(only(apart.mounts.grids).options.onSelectionChanged, rows(1));
+        expect(apart.mounts.pushed).toHaveLength(1);
+    });
+
+    it('raises what the user typed as the sheet\'s part of the Diff, drops the part when it is undone, and draws it again when it is handed back', () => {
+        const reading = sheets();
+        const { mounts, view, diffs } = draw({ board: reading });
+        const plan = planOf(view);
+        const typed = typedInto(plan.written, 'A1', 'FX');
+        call(only(mounts.sheets).options.onWorkbookChanged, typed);
+
+        expect(diffs.at(-1)?.sheets.get('plan')?.workbook).toBe(typed);
+        expect(diffs.at(-1)?.sheets.get('plan')?.written).toBe(plan.written);
+        const [raised] = diffs;
+        if (raised === undefined) throw new Error('No Diff was raised.');
+        const kept = BoardDiff.read(raised.toJson());
+        const again = planOf(draw({ board: reading, diff: kept }).view);
+        expect(again.document.toJson()).toBe(typed.toJson());
+
+        call(only(mounts.sheets).options.onWorkbookChanged, typedInto(typed, 'A1', 'Rates'));
+        expect(diffs.at(-1)?.isEmpty).toBe(true);
+    });
+
+    it('is computed over the rows shown, a column that holds no sheet number named with how many', () => {
+        const reading = sheets('', ', "links": [{"from": "blotter", "to": ["plan"], "on": ["desk"]}]');
+        const { mounts, view } = draw({ board: reading });
+        const plan = planOf(view);
+        const total = () => plan.computed().sheets[0]?.getValue(CellAddress.parse('B1'))?.toString();
+
+        expect(total()).toBe('175');
+        call(only(mounts.grids).options.onSelectionChanged, rows(1));
+        expect(total()).toBe('0');
+        expect(plan.unheld).toEqual([]);
+        const old = draw({ board: reading, data: { trades: only(reading.inputs).fromJson('[{"desk": "Rates", "pnl": 1, "day": "1850-01-01"}, {"desk": "FX", "pnl": 1, "day": "2026-01-01"}]') } });
+        expect(planOf(old.view).unheld).toEqual([{ column: 'trades[day]', count: 1 }]);
+    });
+
+    it('holds nothing open: in an element as wide as what it holds it takes its share of the Board\'s width, never Excel\'s last column\'s', () => {
+        const reading = sheets();
+        const { mounts, view, options } = draw({ board: reading, width: 1000 });
+        const { style } = only(mounts.sheets).element;
+        const asked = () => Number.parseFloat(style.getPropertyValue('contain-intrinsic-inline-size'));
+
+        expect(style.getPropertyValue('contain')).toBe('inline-size');
+        const before = asked();
+        expect(before).toBeGreaterThan(450);
+        expect(before).toBeLessThanOrEqual(500);
+        view.update({ ...options, width: 600 });
+        expect(asked()).toBeLessThanOrEqual(300);
+    });
+
+    it('takes the sheets\' Chrome, and the grids\' where none is named', () => {
+        const grid = { contextMenu: slot() };
+        const sheet = { contextMenu: slot() };
+
+        expect(only(draw({ board: sheets(), chrome: { grid, sheet } }).mounts.sheets).options.chrome).toBe(sheet);
+        expect(only(draw({ board: sheets(), chrome: { grid } }).mounts.sheets).options.chrome).toBe(grid);
     });
 });
 

@@ -1,0 +1,42 @@
+@using ExBoard
+@using ExBoard.Components
+@using ExPivot.MudBlazor
+
+<MudTextField T="string" Label="draw_board call" Lines="12" Variant="Variant.Outlined" @bind-Value="_call" />
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="my-2" OnClick="Send">Send the call</MudButton>
+<MudAlert Severity="@(_accepted ? Severity.Info : Severity.Warning)" Dense="true" Class="my-2" Style="white-space: pre-wrap" role="status">@_said</MudAlert>
+@* The Wrapper's surface maps the views' colours onto the palette; the grids' Chrome dresses the sheet's grid too. *@
+<MudExGridPaper Elevation="0">
+    <ExBoard Board="_bound.Board" Data="_bound.Data" Diff="_diff" OnDiff="_onDiff" Width="900" Chrome="_chrome" PivotChrome="MudPivotChrome.Default" />
+</MudExGridPaper>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+    private static readonly BoardSpecAnswer First = SheetBoard.Answer(SheetBoard.Call);
+
+    // The Board drawn now: the first call's, then each accepted call's after it.
+    private BoundBoard _bound = First.Bound ?? throw new InvalidOperationException(First.Text);
+    private string _said = First.Text;
+    private bool _accepted = true;
+    private string _call = SheetBoard.Call;
+    // The Diff the answer bound, read once per answer, and what the user has changed since, as the Board last raised it.
+    private BoardDiff _diff = BoardDiff.Empty;
+    private BoardDiff _changed = BoardDiff.Empty;
+    private EventCallback<BoardDiff> _onDiff;
+
+    protected override void OnInitialized() => _onDiff = EventCallback.Factory.Create<BoardDiff>(this, diff => _changed = diff);
+
+    // The Board is sent again whole, with what the user changed on the Board drawn: a sheet the user typed into is
+    // kept as it stands, and a call that writes it anew is refused, naming what it would lose (ADR-0800).
+    private void Send()
+    {
+        var answered = SheetBoard.Answer(_call, _changed, _bound.Board);
+        _said = answered.Text;
+        _accepted = answered.Accepted;
+        if (answered.Bound is not { } bound)
+            return;
+        _bound = bound;
+        _diff = bound.Diff;
+        _changed = _diff;
+    }
+}

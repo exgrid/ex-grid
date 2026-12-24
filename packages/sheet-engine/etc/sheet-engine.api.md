@@ -677,6 +677,7 @@ export class Entry {
     // @internal
     static rewrite(entry: Entry, map: (reference: Reference) => Reference | undefined, requalify?: (sheet: string) => string | undefined): Entry;
     static same(a: Entry | undefined, b: Entry | undefined): boolean;
+    get sheetNames(): readonly string[];
     // @internal
     static signedFormula(typed: string): Entry | undefined;
     toString(): string;
@@ -1155,6 +1156,7 @@ export class Sheet {
     getColumnNumberFormat(column: number): NumberFormat | undefined;
     getColumnWidth(column: number): SheetColumnWidth | undefined;
     getDisplay(address: CellAddress, width?: number): CellDisplay;
+    getDisplayIn(address: CellAddress, culture: Culture): CellDisplay;
     getEdgeLines(range: CellRange): RangeEdgeLines;
     getEntry(address: CellAddress): Entry | undefined;
     getEntryText(address: CellAddress): string;

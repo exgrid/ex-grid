@@ -8,6 +8,9 @@ import { AggregateResult } from '@ex-grid/data';
 import { Aggregation } from '@ex-grid/data';
 import { AxisScale } from '@ex-grid/chart';
 import { BoardInput } from '@ex-grid/data';
+import { CellAddress } from '@ex-grid/sheet-engine';
+import { CellFormatChange } from '@ex-grid/sheet-engine';
+import { CellRange } from '@ex-grid/sheet-engine';
 import { ChartChrome } from '@ex-grid/chart';
 import { ChartHandle } from '@ex-grid/chart';
 import { ChartOptions } from '@ex-grid/chart';
@@ -18,6 +21,7 @@ import { ChartSourceReading } from '@ex-grid/chart';
 import { ChartSpecReading } from '@ex-grid/chart';
 import { DataShape } from '@ex-grid/data';
 import { DataShapeColumn } from '@ex-grid/data';
+import { Entry } from '@ex-grid/sheet-engine';
 import { FetchingGridSource } from '@ex-grid/core';
 import { GridChrome } from '@ex-grid/core';
 import { GridColumn } from '@ex-grid/core';
@@ -29,6 +33,7 @@ import { GridSource } from '@ex-grid/core';
 import { GridViewState } from '@ex-grid/core';
 import { InMemoryGridSource } from '@ex-grid/core';
 import { JsonValue } from '@ex-grid/data';
+import { NumberFormat } from '@ex-grid/sheet-engine';
 import { PivotChrome } from '@ex-grid/pivot';
 import { PivotFieldItem } from '@ex-grid/pivot-engine';
 import { PivotHandle } from '@ex-grid/pivot';
@@ -36,10 +41,16 @@ import { PivotLayout } from '@ex-grid/pivot-engine';
 import { PivotSource } from '@ex-grid/pivot-engine';
 import { PivotViewOptions } from '@ex-grid/pivot';
 import type { ShapedSource } from '@ex-grid/data';
+import { SheetChrome } from '@ex-grid/sheet';
+import { SheetHandle } from '@ex-grid/sheet';
+import { SheetOptions } from '@ex-grid/sheet';
 import { Snapshot } from '@ex-grid/data';
 import { SnapshotDecimal } from '@ex-grid/data';
 import { SnapshotKind } from '@ex-grid/data';
 import { TemporalLike } from '@ex-grid/core';
+import { Value } from '@ex-grid/sheet-engine';
+import { Workbook } from '@ex-grid/sheet-engine';
+import { WorkbookDocument } from '@ex-grid/sheet-engine';
 
 // @public
 export interface AnswerBoardOptions extends Pick<BindBoardOptions, 'locale' | 'diff' | 'drawn'> {
@@ -121,6 +132,7 @@ export interface BoardChrome {
     readonly chart?: ChartChrome;
     readonly grid?: GridChrome<unknown>;
     readonly pivot?: PivotChrome;
+    readonly sheet?: SheetChrome;
 }
 
 // @public
@@ -139,10 +151,12 @@ export class BoardDiff {
     static readonly empty: BoardDiff;
     fitTo(board: BoardReading): BoardDiffReading;
     readonly grids: ReadonlyMap<string, BoardGridChange>;
+    has(id: string): boolean;
     get isEmpty(): boolean;
     readonly pivots: ReadonlyMap<string, BoardPivotChange>;
     static read(json: string): BoardDiff;
     sameAs(other: BoardDiff | undefined): boolean;
+    readonly sheets: ReadonlyMap<string, BoardSheetChange>;
     since(drawn: BoardReading, board: BoardReading): BoardDiffReading;
     toJson(): string;
     static readonly version = 1;
@@ -154,6 +168,7 @@ export interface BoardDiffParts {
     readonly charts?: ReadonlyMap<string, BoardChartChange>;
     readonly grids?: ReadonlyMap<string, BoardGridChange>;
     readonly pivots?: ReadonlyMap<string, BoardPivotChange>;
+    readonly sheets?: ReadonlyMap<string, BoardSheetChange>;
 }
 
 // @public
@@ -213,6 +228,7 @@ export interface BoardMounts {
     readonly chart: (element: HTMLElement, options: ChartOptions) => ChartHandle;
     readonly grid: (element: HTMLElement, options: GridOptions<ShapedRow>) => GridHandle<ShapedRow>;
     readonly pivot: (element: HTMLElement, options: PivotViewOptions) => PivotHandle;
+    readonly sheet: (element: HTMLElement, options: SheetOptions) => SheetHandle;
 }
 
 // @public
@@ -310,6 +326,23 @@ export interface BoardRow {
 }
 
 // @public
+export class BoardSheetChange {
+    constructor(written: WorkbookDocument, workbook: WorkbookDocument);
+    readonly workbook: WorkbookDocument;
+    readonly written: WorkbookDocument;
+}
+
+// @public
+export interface BoardSheetView {
+    readonly data: readonly string[];
+    readonly id: string;
+    readonly kind: 'sheet';
+    readonly sheet: SheetViewSpecReading;
+    readonly spec: string;
+    readonly title: string;
+}
+
+// @public
 export interface BoardSource extends ShapedSource {
     fetch(query: BoardQuery, signal: AbortSignal): Promise<ShapedPage>;
     pivot?(narrowing: readonly LinkCondition[]): PivotSource;
@@ -352,7 +385,7 @@ export type BoardValue = string | SnapshotDecimal | number | bigint | boolean | 
 export const boardVersion = 1;
 
 // @public
-export type BoardView = BoardGridView | BoardPivotView | BoardChartView | BoardFigureView;
+export type BoardView = BoardGridView | BoardPivotView | BoardChartView | BoardFigureView | BoardSheetView;
 
 // @public
 export function boardView(board: BoardReading, id: string): BoardView | undefined;
@@ -522,7 +555,27 @@ export class BoundPivotView {
 }
 
 // @public
-export type BoundView = BoundGridView | BoundPivotView | BoundChartView | BoundFigureView;
+export class BoundSheetView {
+    // @internal
+    constructor(view: BoardSheetView, inputs: ReadonlyMap<string, BoardInput>, snapshots: ReadonlyMap<string, Snapshot>, locale: string, path: string);
+    get change(): BoardSheetChange | undefined;
+    computed(): Workbook;
+    get document(): WorkbookDocument;
+    edit(document: WorkbookDocument): void;
+    readonly kind = "sheet";
+    // @internal
+    narrowTo(conditions: readonly LinkCondition[]): void;
+    get tables(): ReadonlyMap<string, SheetTableRows>;
+    get unheld(): readonly {
+        readonly column: string;
+        readonly count: number;
+    }[];
+    readonly view: BoardSheetView;
+    readonly written: WorkbookDocument;
+}
+
+// @public
+export type BoundView = BoundGridView | BoundPivotView | BoundChartView | BoundFigureView | BoundSheetView;
 
 // @public
 export function checkShapedPage(page: Snapshot, spec: GridViewSpecReading, alsoRead?: readonly DataShapeColumn[]): void;
@@ -696,6 +749,11 @@ export function readBoard(json: string): BoardReading;
 // @public
 export function readGridViewSpec(spec: JsonValue, inputs: (name: string) => DataShape | undefined, path: string): GridViewSpecReading;
 
+// Warning: (ae-forgotten-export) The symbol "Shapes" needs to be exported by the entry point index.d.ts
+//
+// @public
+export function readSheetViewSpec(spec: JsonValue, inputs: Shapes, path: string): SheetViewSpecReading;
+
 // @public
 export function sayBoard(bound: BoundBoard): string;
 
@@ -748,6 +806,47 @@ export function shapedRows(snapshot: Snapshot): readonly ShapedRow[];
 
 // @public
 export type ShapedTone = 'sign' | 'negative';
+
+// @public
+export interface SheetSpec {
+    readonly cells: readonly SheetSpecCell[];
+    readonly formats: readonly SheetSpecFormat[];
+    readonly frozenColumns: number;
+    readonly frozenRows: number;
+    readonly name: string;
+    readonly widths: readonly SheetSpecWidth[];
+}
+
+// @public
+export interface SheetSpecCell {
+    readonly address: CellAddress;
+    readonly dateFormat: NumberFormat | undefined;
+    readonly entry: Entry;
+}
+
+// @public
+export interface SheetSpecFormat {
+    readonly change: CellFormatChange;
+    readonly range: CellRange;
+}
+
+// @public
+export const sheetSpecMostCells = 100000;
+
+// @public
+export interface SheetSpecWidth {
+    readonly columns: CellRange;
+    readonly width: number;
+}
+
+// @public
+export type SheetTableRows = readonly (readonly (Value | undefined)[])[];
+
+// @public
+export interface SheetViewSpecReading {
+    readonly data: readonly string[];
+    readonly sheets: readonly SheetSpec[];
+}
 
 // @public
 export type TrendPeriod = 'day' | 'month' | 'quarter' | 'year';

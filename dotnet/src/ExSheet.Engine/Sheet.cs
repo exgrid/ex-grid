@@ -223,6 +223,22 @@ public sealed partial class Sheet
         return new CellDisplay(cannotShow ? "" : text, Resolve(GetAlignment(address), value.Kind), value.Kind == ValueKind.Number, cannotShow, colour);
     }
 
+    /// <summary>
+    /// What the cell shows, written under <paramref name="culture"/> rather than the Sheet's own: its Value,
+    /// computed under the Sheet's culture, formatted as <see cref="GetDisplay(CellAddress)"/> formats it at no
+    /// particular width. For whoever says a cell's figure elsewhere than on the Sheet, as a Board says it to an
+    /// AI (ADR-0761, ADR-0800).
+    /// </summary>
+    /// <param name="address">The cell.</param>
+    /// <param name="culture">The culture its text is written in.</param>
+    public CellDisplay GetDisplayIn(CellAddress address, CultureInfo culture)
+    {
+        ArgumentNullException.ThrowIfNull(culture);
+        if (!_cells.TryGetValue(address, out var cell) || cell.Value is not { } value) return GetDisplay(address);
+        var (text, cannotShow, colour) = GetNumberFormat(address).Format(value, HeldCulture.Of(culture));
+        return new CellDisplay(cannotShow ? "" : text, Resolve(GetAlignment(address), value.Kind), value.Kind == ValueKind.Number, cannotShow, colour);
+    }
+
     private static HorizontalAlignment Resolve(HorizontalAlignment alignment, ValueKind? kind) =>
         alignment != HorizontalAlignment.General ? alignment : kind switch
         {

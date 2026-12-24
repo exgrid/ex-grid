@@ -2,13 +2,13 @@
 @using ExGrid.Docs.Examples.Board
 
 <DocsPage Product="ExBoard" Title="Overview"
-          Lead="A Board is JSON an AI composes once and a workflow runs again and again without AI: grids, pivots, charts and single figures laid out in rows over typed Board Inputs, each input checked against its data's shape before anything is drawn.">
+          Lead="A Board is JSON an AI composes once and a workflow runs again and again without AI: grids, pivots, charts, spreadsheets and single figures laid out in rows over typed Board Inputs, each input checked against its data's shape before anything is drawn.">
 
     <DocsSection Title="Composed once, run without AI">
         <p>
             The data a workflow obtains is not known until it runs: which columns, which types, a grid, a pivot, a
             chart or one number. A Board says it in JSON. Its <code>inputs</code> name the data and declare each column's type, written
-            while whoever composed it knew what the data means; its <code>views</code> are grids, pivots, charts and figures over
+            while whoever composed it knew what the data means; its <code>views</code> are grids, pivots, charts, figures and sheets over
             those inputs; its <code>layout</code> is rows of views, each its share of the row, never free placement. The
             Board is saved, and each run binds every input to that run's data. ExBoard holds no workflow: it reads the
             Board, checks its inputs, and draws it.
@@ -18,8 +18,9 @@
             and the reason, as a Chart Spec does: a version other than 1, a member a Board does not have, a view naming
             a column its input does not declare, a decimal column with no format, a layout that leaves a view out or
             places one twice. A grid view is <a href="exgrid/columns">a grid built at run time</a>, a pivot view holds a
-            Pivot Layout, a chart view is a Chart Spec whose series name inputs in their <code>data</code>, and
-            <a href="exboard#one-large-figure">a figure view</a> is one number and what it is compared with.
+            Pivot Layout, a chart view is a Chart Spec whose series name inputs in their <code>data</code>,
+            <a href="exboard#one-large-figure">a figure view</a> is one number and what it is compared with, and
+            <a href="exboard#a-sheet-to-work-in">a sheet view</a> is a spreadsheet whose formulas read the inputs.
         </p>
         <p>
             The <code>ExBoard</code> component draws a read Board with each input bound to a Snapshot. Binding checks the
@@ -75,6 +76,51 @@
             of figures is a row of the layout and is as tall as they are. Over <a href="exboard#a-board-over-a-server">an
             input held on a server</a> the figure is asked of the source's <code>Pivot</code>, so a source that answers a
             pivot answers a figure, its ranges and its line with it.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="A sheet to work in">
+        <p>
+            "Let me try next year with 5% growth" is asked of a spreadsheet: figures that follow from one another, some of
+            them typed over. A view of the kind <code>sheet</code> is one, drawn by <a href="exsheet">ExSheet</a>, with its
+            formulas, its Formula Bar, its undo and its copy and paste. It lists the inputs it reads in <code>data</code>, and
+            each is a table a formula names, <code>=SUMIFS(results[pnl],results[desk],$A2)</code>: the rows are never written
+            into the Board, whatever their number, and a run over other data computes the same sheet anew.
+        </p>
+        <ul>
+            <li><code>cells</code> writes by address. A formula given to a range is filled down it as Excel fills one, its
+                references moving with each cell, <code>"E2:E4": "=B2*(1+D2)-C2"</code>. A list of rows is a block to the
+                right and down from its cell, <code>null</code> leaving a cell empty.</li>
+            <li>What a cell holds is said by JSON's own types, never guessed: a number, <code>true</code>, a formula beginning with
+                <code>=</code>, a date written <code>2026-12-24</code>, and any other text as text. Text that reads as a number,
+                <code>"1,250"</code>, is refused, since a sum would pass over it: write <code>1250</code>, or
+                <code>{"text": "1,250"}</code> where it is meant.</li>
+            <li><code>formats</code> sets a number format, bold, colours, borders and alignment on ranges, <code>widths</code> a
+                column's width and <code>frozen</code> the rows and columns that stay in sight. A column given no width is drawn
+                as wide as what it shows.</li>
+        </ul>
+        <p>
+            A formula that could never answer is refused before anything is drawn, by the cell's address: one that does not
+            parse, that calls a function ExSheet does not have, or that reads a table, a column or a Sheet nothing here
+            declares. One that comes to an error on this run's data, a division by a month with no trades, is drawn, and
+            <code>draw_board</code>'s answer names the cell. A link narrows the rows the formulas read: below, select a quarter
+            in the pivot and the sheet is that quarter's. An integer of more than fifteen digits, which no spreadsheet holds, is
+            <code>#NUM!</code> in the table and never another number. A sheet's inputs are read whole, so one held on
+            <a href="exboard#a-board-over-a-server">a server</a> is refused, and a table of a million rows takes some seconds
+            to compute, where a pivot is the view for it.
+        </p>
+        <p>
+            What the user types is theirs. It is kept in <a href="exboard#what-the-user-changes--kept-as-a-board-diff">the
+            Board Diff</a> as the whole workbook, and laid over a Board that writes the same sheet. A model that sends the sheet
+            again changed, over one the user has typed into, is refused and told each cell it would have lost, with what it holds, so
+            that it writes them into the new sheet and names the view in <code>"reset"</code>. Below, type another growth rate, change a formula in
+            the call and send it.
+        </p>
+        <DocsExample Builtin="typeof(SheetBoardBuiltin)" Mud="typeof(SheetBoardMud)" Files="@(["Examples/Board/SheetBoard.cs"])" />
+        <p>
+            A Board that may hold a sheet needs ExSheet's stylesheet on the page beside the other products':
+            <a href="getting-started#link-the-stylesheets"><code>ExSheetStylesheet</code></a>, or
+            <code>@@ex-grid/sheet/styles.css</code> in TypeScript.
         </p>
     </DocsSection>
 
@@ -137,7 +183,7 @@
             and order, pin or hide a column, rearrange a pivot, hide a chart's series, narrow its range or switch its
             axis. Each change raises <code>OnDiff</code> with the whole <code>BoardDiff</code>: one part for each view
             that differs from what the Board writes, a grid's View State and the columns hidden from it, a pivot's
-            layout, a chart's series, range and axis. A selection, and the narrowing a link makes of it, is not a
+            layout, a chart's series, range and axis, a sheet's workbook. A selection, and the narrowing a link makes of it, is not a
             change to the Board and raises nothing. Sort the blotter above to see its JSON.
         </p>
         <p>
@@ -162,9 +208,9 @@
         <p>
             The definition is all the model is told, so it describes every view in full: a grid's columns, a chart's axis and
             series with what each series kind means (the Chart Spec's own definitions, word for word), a pivot's layout,
-            its fields' sorts, Hidden Items, Label and Value Filters and its values' Aggregations, and a figure with each of
-            its parts. A model given <code>draw_board</code> alone has what it needs to write any of the four. It costs about
-            21,100 characters, some 5,300 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
+            its fields' sorts, Hidden Items, Label and Value Filters and its values' Aggregations, a figure with each of
+            its parts, and a sheet's cells, formats and formulas. A model given <code>draw_board</code> alone has what it needs to write any of the five. It costs about
+            25,200 characters, some 6,300 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
             <code>@@ex-grid/board</code>'s <code>boardSpecTool</code> is the same definition, word for word.
         </p>
         <p>
@@ -187,8 +233,8 @@
         <p>
             The answer ends with <strong>the key figures of what was drawn</strong>, computed from the rows as the views show
             them, so the model can say the result and not only that it drew one: a figure with its comparisons, a pivot's
-            report as a small table, a grid's rows counted with each number column's sum, least and greatest, and a chart
-            series' first, last, least and greatest value. A large pivot is told by its first ten outermost Items and its
+            report as a small table, a grid's rows counted with each number column's sum, least and greatest, a chart
+            series' first, last, least and greatest value, and a sheet's formulas each with what it comes to, up to forty. A large pivot is told by its first ten outermost Items and its
             grand total, so the answer's length is bounded and no row of the data is in it. A host that has promised that no
             figure of its data reaches the model leaves them out:
             <code>BoardSpec.Answer(call, tables, culture, diff, drawn, figures: false)</code>,
@@ -393,9 +439,9 @@ const output = bound.confirm('chosen');                         // the values ch
         </p>
         <p>
             React's ExBoard has no Wrapper either. Its <code>chrome</code> takes each kind of view's Chrome, as that
-            product's component takes it: <code>grid</code> as ExGrid's, <code>pivot</code> as ExPivot's and
-            <code>chart</code> as ExChart's. The grid's also dresses the pivots' report grids where <code>pivot</code> names
-            no grid of its own, as <code>Chrome</code> does on the Board above. So a Mantine application hands it
+            product's component takes it: <code>grid</code> as ExGrid's, <code>pivot</code> as ExPivot's,
+            <code>chart</code> as ExChart's and <code>sheet</code> as ExSheet's. The grid's also dresses the pivots' report grids where <code>pivot</code> names
+            no grid of its own, and the sheets where <code>sheet</code> is left out, as <code>Chrome</code> does on the Board above. So a Mantine application hands it
             <code>mantineChrome</code>, <code>mantinePivotChrome</code> and <code>mantineChartChrome</code>, inside an
             element of the Wrappers' classes, <code>mantine-ex-grid mantine-ex-pivot mantine-ex-chart</code>, which map the
             views' colours onto the theme; an MUI application does the same with MUI's. Read this site for React and pick

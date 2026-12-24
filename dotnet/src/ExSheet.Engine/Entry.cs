@@ -59,6 +59,18 @@ public sealed class Entry : IEquatable<Entry>
     public IReadOnlyList<string> UnboundNames => Parsed is null ? [] : UnboundNameWalk.Of(Parsed);
 
     /// <summary>
+    /// The Sheets the Formula names in its References (<c>Rates!B2</c>, <c>'My rates'!A:A</c>), in the
+    /// text's order, each once without regard to case and as written; a 3D Reference names the two its span
+    /// ends at. A Reference to a Sheet the Workbook does not have gives <c>#REF!</c>, so whoever writes a
+    /// Formula can check them first (ADR-0800). Empty for a constant, and for a Formula that reads its own
+    /// Sheet unqualified.
+    /// </summary>
+    public IReadOnlyList<string> SheetNames =>
+        Parsed is null
+            ? []
+            : Parsed.References.SelectMany(r => new[] { r.SheetName, r.LastSheetName }).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+
+    /// <summary>
     /// The Entry as a copy writes it <paramref name="rows"/> down and <paramref name="columns"/>
     /// across from where it stands, as Excel writes a copied Formula and a shared formula's cells
     /// (ADR-0048, ADR-0330 §4): each relative part of a Reference moves by that distance, each

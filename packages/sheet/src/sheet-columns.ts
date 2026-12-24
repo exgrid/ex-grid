@@ -14,6 +14,9 @@ import { SheetPlaces } from './sheet-places';
 /** The narrowest a drag makes a column, as the grid's own default is, unless the Sheet's is narrower. */
 const defaultMinWidthPx = 40;
 
+/** The widest, in characters, a column is made to show what its cells hold. */
+const widestFitted = 60;
+
 /** A column's width in pixels from its width in characters (ADR-0047, third round). */
 export function pxOf(characters: number, metrics: CellTextMeasure): number {
     return Math.round((characters * metrics.digitWidthPx + 2 * metrics.cellHorizontalPaddingPx) * 1e6) / 1e6;
@@ -203,6 +206,30 @@ export class SheetColumns {
             if (width !== undefined) widths.push([column, width]);
         }
         return widths;
+    }
+
+    /**
+     * The columns narrower than what their cells show, each with the width in characters that shows it, by column: those
+     * the user has not sized, at most {@link widestFitted} characters. Text counts as numbers do: it is cut at its
+     * column's edge, whatever stands beside it (ADR-0046).
+     */
+    fittedTo(sheet: Sheet): readonly (readonly [number, number])[] {
+        const needed = new Map<number, number>();
+        for (const address of sheet.valueAddresses) {
+            const { column } = address;
+            if (sheet.getColumnWidth(column)?.isSetByUser === true) continue;
+            const shown = sheet.getDisplay(address, widestFitted);
+            const charged = sheet.getFont(address).bold ? this.#metrics.bold : this.#metrics;
+            const px = Math.ceil(charged.textWidthPx(shown.text) + 2 * charged.cellHorizontalPaddingPx);
+            const widest = needed.get(column);
+            if (widest === undefined || px > widest) needed.set(column, px);
+        }
+        return [...needed].toSorted(([a], [b]) => a - b).flatMap(([column, px]) => {
+            const recorded = sheet.getColumnWidth(column);
+            const standing = recorded === undefined ? this.#defaultWidthPx : pxOf(recorded.width, this.#metrics);
+            const width = px > standing ? charactersOfColumn(px, this.#metrics) : undefined;
+            return width === undefined ? [] : [[column, Math.min(width, widestFitted)] as const];
+        });
     }
 
     #widthPx(sheet: Sheet, index: number): number {

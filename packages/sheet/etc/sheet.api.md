@@ -427,6 +427,7 @@ export interface SheetHandle {
     do(edit: SheetEdit): void;
     do(sheet: string, edit: SheetEdit): void;
     filterColumn(column: number, criterion: AutoFilterCriterion | undefined, sheet?: string): boolean;
+    fitColumns(): void;
     focus(): void;
     freezePanes(rows: number, columns: number, sheet?: string): boolean;
     hideColumns(start: number, count: number, sheet?: string): boolean;

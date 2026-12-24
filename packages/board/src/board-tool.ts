@@ -11,7 +11,7 @@ import {
     type SnapshotDecimal,
 } from '@ex-grid/data';
 import { aggregationTitle } from '@ex-grid/pivot-engine';
-import { sameSorts } from './board-diff';
+import { sameSorts, type BoardDiff } from './board-diff';
 import { sayFigures } from './board-figures';
 import { bindBoard, type BindBoardOptions, type BoundBoard, type BoundView } from './bound-board';
 import { boardInput, boardVersion, readBoard, type BoardReading } from './board-spec';
@@ -21,6 +21,8 @@ import {
     figureName, keptText, measureName, trendAxis, whereText, type DifferenceTone, type FigureMeasure, type FigurePart,
 } from './figure-spec';
 import { defined, unreachable } from './must';
+import { saySheet, saySheetChange } from './sheet-said';
+import { writesSheet } from './sheet-workbook';
 import { and, count, grouped } from './words';
 
 /** The tool an AI calls with a Board, as a host hands it to a model: the counterpart of C#'s `BoardSpecTool`. */
@@ -133,8 +135,9 @@ export function answerBoardSpec(
         const { locale, diff, drawn, figures = true } = options;
         // The views the call resets lose the user's changes before anything is laid (ADR-0722); a view with none to
         // lose is not said.
-        const resetting = diff === undefined ? [] : reset.filter(id => diff.grids.has(id) || diff.pivots.has(id) || diff.charts.has(id));
+        const resetting = diff === undefined ? [] : reset.filter(id => diff.has(id));
         const laid = diff?.without(reset);
+        if (laid !== undefined) checkSheetsKept(board, laid);
         let bound: BoundBoard;
         try {
             bound = bindBoard(board, data, {
@@ -154,6 +157,18 @@ export function answerBoardSpec(
         if (!(error instanceof BoardRefusedError)) throw error;
         return { accepted: false, text: error.path === '' ? error.message : `${error.path}: ${error.message}`, board: undefined, bound: undefined };
     }
+}
+
+// What the user typed into a sheet is data, not a way of looking at it: a call that writes such a sheet anew is refused
+// with what it would lose, so that the AI writes it into the new one or asks (ADR-0800).
+function checkSheetsKept(board: BoardReading, diff: BoardDiff): void {
+    board.views.forEach((view, i) => {
+        const change = view.kind === 'sheet' ? diff.sheets.get(view.id) : undefined;
+        if (view.kind !== 'sheet' || change === undefined || writesSheet(board, view, change.written)) return;
+        throw new BoardRefusedError(`board.views[${i}].sheet`,
+            `The user has changed this sheet since it was drawn, and the call writes it anew: ${saySheetChange(change)}. `
+            + `Write what is to stay into the new sheet and name '${view.id}' in 'reset', or send the sheet as it was drawn, which keeps the user's changes.`);
+    });
 }
 
 interface CallRead {
@@ -369,6 +384,10 @@ function sayKept(bound: BoundBoard, view: BoundView): string | undefined {
         // The user changes nothing in a figure (ADR-0760, section 9).
         case 'figure':
             return undefined;
+        case 'sheet': {
+            const change = diff.sheets.get(id);
+            return change === undefined ? undefined : `${id}, changed by the user: ${saySheetChange(change)}`;
+        }
         default:
             return unreachable(view);
     }
@@ -415,6 +434,8 @@ function sayView(view: BoundView): string {
                 ...(figure.trend === undefined ? [] : [`its trend along ${trendAxis(figure.trend)}, ${sayPart(figure.trend)}`])];
             return `${named} is a figure: ${parts.join('; ')}.`;
         }
+        case 'sheet':
+            return `${named} is ${saySheet(view)}`;
         default:
             return unreachable(view);
     }
@@ -444,13 +465,13 @@ function toned(tone: DifferenceTone): string {
  * (`board`) and the Data Handle each of its inputs is bound to now (`data`). The counterpart of C#'s `BoardSpec.Tool`. */
 export const boardSpecTool: BoardSpecTool = Object.freeze({
     name: 'draw_board',
-    description: 'Draws a Board: grids, pivots, charts and single figures laid out in rows over data capabilities already made, with links that '
+    description: 'Draws a Board: grids, pivots, charts, spreadsheets and single figures laid out in rows over data capabilities already made, with links that '
         + 'narrow one view by what is selected in another, and outputs the user hands on with a confirm. Declare each input\'s '
         + 'columns and types as the capability or describe_data said its shape. In \'data\', bind each input to the Data Handle the capability '
         + 'returned, which costs no tokens whatever the data\'s size; only a small table you made yourself is written as its '
         + 'rows, each an array of its values in the declared order. The Board, not the data, is what is saved and run again '
         + 'without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the '
-        + 'Board said in words, to check against what was meant, and with the figures its views show: a figure, a pivot\'s report, a grid\'s sums and a '
+        + 'Board said in words, to check against what was meant, and with the figures its views show: a figure, a pivot\'s report, a grid\'s sums, what a sheet\'s formulas come to and a '
         + 'chart\'s first, last, least and greatest values. Answer the user from those figures, and never state one you worked out yourself; a large pivot is told by its first ten items, '
         + 'so sort it by its value to be told the greatest. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, '
         + 'and the answer says what was kept and dropped; name views in \'reset\' to drop the user\'s changes on them.',
@@ -469,7 +490,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
         "title": { "type": "string" },
         "inputs": {
           "type": "object",
-          "description": "Each input by name, its columns declared as the capability said its shape.",
+          "description": "Each input by name, its columns declared as the capability said its shape; {} for a Board of sheets that read none.",
           "additionalProperties": {
             "type": "object",
             "required": ["columns"],
@@ -498,7 +519,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
             "type": "object",
             "required": ["id"],
             "additionalProperties": false,
-            "description": "One of grid, pivot, chart and figure.",
+            "description": "One of grid, pivot, chart, figure and sheet.",
             "properties": {
               "id": { "type": "string" },
               "title": { "type": "string" },
@@ -602,6 +623,20 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
                     }
                   }
                 }
+              },
+              "sheet": {
+                "type": "object",
+                "required": ["sheets"],
+                "additionalProperties": false,
+                "description": "A spreadsheet the user works in and changes, with Excel's formulas: a budget, a plan, a what-if, a small model. Rows of data to read are a grid's, and a report of them a pivot's. Its title is the view's, not a cell's: a column is as wide as its longest text.",
+                "properties": {
+                  "data": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "The inputs its formulas read, each a table of the input's name, all of its rows there without being written: =SUMIFS(trades[pnl],trades[desk],$A4)."
+                  },
+                  "sheets": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/sheet" } }
+                }
               }
             }
           }
@@ -616,8 +651,8 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
             "additionalProperties": false,
             "properties": {
               "views": { "type": "array", "items": { "type": "string" } },
-              "widths": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
-              "height": { "type": "number" }
+              "widths": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "description": "The views' shares of the row's width, one each; equal by default. Give a view of more columns more." },
+              "height": { "type": "number", "description": "In pixels, by default 320, which shows about eight rows of a sheet or a grid; a view of more scrolls. Allow 30 a row and 80 for its headers to show it whole." }
             }
           }
         },
@@ -663,6 +698,74 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
     }
   },
   "$defs": {
+    "sheet": {
+      "type": "object",
+      "required": ["name", "cells"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "description": "On its tab, and in a reference to it from another: Rates!B2, 'My plan'!B2." },
+        "cells": {
+          "type": "object",
+          "description": "By address. A cell (B2) or a range (D4:D20) given one value holds it in every cell, a formula's relative references moving from the range's first cell as Excel's fill moves them. A cell given an array of rows is a block to the right and down from it, null leaving a cell empty. No cell is written twice. A figure that follows from others is a formula, never a number you worked out.",
+          "additionalProperties": { "$ref": "#/$defs/sheetCell" }
+        },
+        "formats": {
+          "type": "array",
+          "description": "Applied in order, each setting what it names and leaving the rest.",
+          "items": { "$ref": "#/$defs/sheetFormat" }
+        },
+        "widths": {
+          "type": "object",
+          "description": "In characters, by column (A) or columns (B:D); a column left out is as wide as what it shows.",
+          "additionalProperties": { "type": "number", "exclusiveMinimum": 0, "maximum": 255 }
+        },
+        "frozen": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Leading rows and columns that stay in sight.",
+          "properties": { "rows": { "type": "integer", "minimum": 0, "maximum": 20 }, "columns": { "type": "integer", "minimum": 0, "maximum": 10 } }
+        }
+      }
+    },
+    "sheetCell": {
+      "description": "A number, true and false are themselves. Text beginning with = is a formula in Excel's English spelling; 2026-12-24 and 2026-12-24T09:30 are dates; {\"text\": \"0042\"} is text whatever it looks like; other text is text. A formula that spills, =SORT(UNIQUE(trades[desk])), needs empty cells below it; beside it, sum row by row: =IF($A4=\"\",\"\",SUMIFS(trades[pnl],trades[desk],$A4)).",
+      "anyOf": [
+        { "type": ["number", "boolean", "string"] },
+        { "$ref": "#/$defs/sheetText" },
+        { "type": "array", "minItems": 1, "items": { "type": "array", "items": { "anyOf": [{ "type": ["number", "boolean", "string", "null"] }, { "$ref": "#/$defs/sheetText" }] } } }
+      ]
+    },
+    "sheetText": { "type": "object", "required": ["text"], "additionalProperties": false, "properties": { "text": { "type": "string" } } },
+    "sheetFormat": {
+      "type": "object",
+      "required": ["range"],
+      "additionalProperties": false,
+      "properties": {
+        "range": { "type": "string", "description": "A3:D3, a cell, whole columns (B:D) or whole rows (3:3)." },
+        "number": { "type": "string", "description": "An Excel format code, such as #,##0 or 0.0%." },
+        "align": { "enum": ["general", "left", "center", "right"] },
+        "bold": { "type": "boolean" },
+        "italic": { "type": "boolean" },
+        "underline": { "type": "boolean" },
+        "strikethrough": { "type": "boolean" },
+        "colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "description": "The text's." },
+        "fill": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "borders": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The range's edges, and the lines inside it.",
+          "properties": {
+            "top": { "$ref": "#/$defs/sheetLine" },
+            "bottom": { "$ref": "#/$defs/sheetLine" },
+            "left": { "$ref": "#/$defs/sheetLine" },
+            "right": { "$ref": "#/$defs/sheetLine" },
+            "insideHorizontal": { "$ref": "#/$defs/sheetLine" },
+            "insideVertical": { "$ref": "#/$defs/sheetLine" }
+          }
+        }
+      }
+    },
+    "sheetLine": { "enum": ["thin", "medium", "thick", "double", "dotted", "dashed"] },
     "figureAggregation": {
       "enum": ["sum", "count", "average", "max", "min", "product", "countNumbers", "stdDev", "stdDevp", "var", "varp"],
       "description": "sum when left out."

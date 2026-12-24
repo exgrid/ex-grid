@@ -13,6 +13,7 @@ import { chartRazorSlotKinds } from '@ex-grid/chart-blazor';
 import type { GridChrome, GridHandle, GridOptions } from '@ex-grid/core';
 import type { PivotChrome, PivotHandle, PivotViewOptions } from '@ex-grid/pivot';
 import { isPivotRazorSlotName, pivotRazorSlotKinds, pivotSlotHostOptions, type PivotGrids } from '@ex-grid/pivot-blazor';
+import type { SheetChrome, SheetHandle, SheetOptions } from '@ex-grid/sheet';
 import type { DotNetHandle } from './blazor-board';
 
 /** The slots .NET fills, by the core's names: the grids', the pivots', the pivots' report grids' and the charts'. A
@@ -43,6 +44,7 @@ interface EarlyHold {
 type ViewOfSlots =
     | { readonly kind: 'grid'; handle: GridHandle<ShapedRow> | undefined; readonly early: EarlyHold[] }
     | { readonly kind: 'pivot'; handle: PivotHandle | undefined; readonly early: EarlyHold[] }
+    | { readonly kind: 'sheet'; handle: SheetHandle | undefined; readonly early: EarlyHold[] }
     | { readonly kind: 'chart' };
 
 /** The view of each slot the Board's views mounted. */
@@ -89,6 +91,18 @@ class BoardViews {
                     update: { value: (next: ChartOptions) => { chart.update(chartDressed(next, dressed)); }, enumerable: true },
                 })) as ChartHandle;
             },
+            // A sheet's slots are its grid's, the Board's grid Chrome's (ADR-0800): they hold and hand back through the Sheet.
+            sheet: (element: HTMLElement, options: SheetOptions) => {
+                const view: ViewOfSlots = { kind: 'sheet', handle: undefined, early: [] };
+                const dressed = dressing<SheetChrome>(chrome => this.#noting(view, chrome));
+                const sheet = family.sheet(element, sheetDressed(options, dressed));
+                view.handle = sheet;
+                for (const early of view.early.splice(0)) if (!early.gone) early.release = sheet.holdSettled();
+                // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.create answers any; the members are the sheet's
+                return Object.freeze(Object.create(sheet, {
+                    update: { value: (next: SheetOptions) => { sheet.update(sheetDressed(next, dressed)); }, enumerable: true },
+                })) as SheetHandle;
+            },
         } satisfies BoardMounts);
     }
 
@@ -132,6 +146,12 @@ function gridDressed(options: GridOptions<ShapedRow>, dressed: (chrome: GridChro
 
 // A chart view's options, its Chrome's mount functions noting the view.
 function chartDressed(options: ChartOptions, dressed: (chrome: ChartChrome) => ChartChrome): ChartOptions {
+    const { chrome } = options;
+    return chrome === undefined ? options : { ...options, chrome: dressed(chrome) };
+}
+
+// A sheet view's options, its Chrome's mount functions noting the view.
+function sheetDressed(options: SheetOptions, dressed: (chrome: SheetChrome) => SheetChrome): SheetOptions {
     const { chrome } = options;
     return chrome === undefined ? options : { ...options, chrome: dressed(chrome) };
 }
@@ -190,7 +210,7 @@ export class RazorBoardSlots {
             keyboardBack: slot => {
                 const view = views.of(slot);
                 if (view.kind === 'pivot') pivotKeyboardBack(slot);
-                else if (view.kind === 'grid') gridOf(view).focus();
+                else if (view.kind === 'grid' || view.kind === 'sheet') gridOf(view).focus();
             },
         };
         const kinds = new Map<string, HostedSlotKind>([
@@ -244,20 +264,20 @@ export class RazorBoardSlots {
     }
 }
 
-// The grid view a slot that takes the keyboard stands in, as ExGrid's adapter has it: only a part the user opened takes
-// the keyboard, and the user opens nothing in a grid before it stands.
-function gridOf(view: ViewOfSlots): GridHandle<ShapedRow> {
-    if (view.kind !== 'grid') throw new Error(`Internal: a ${view.kind}'s Razor slot asked for its grid.`);
+// The grid or sheet view a slot that takes the keyboard stands in, as ExGrid's adapter has it: only a part the user opened
+// takes the keyboard, and the user opens nothing in a grid before it stands.
+function gridOf(view: ViewOfSlots): GridHandle<ShapedRow> | SheetHandle {
+    if (view.kind !== 'grid' && view.kind !== 'sheet') throw new Error(`Internal: a ${view.kind}'s Razor slot asked for its grid.`);
     if (view.handle === undefined) throw new Error('Internal: a Razor slot that takes the keyboard was mounted while its grid was being made.');
     return view.handle;
 }
 
-// Holds the Settled Mark of the view that mounted `slot`, or of the one being made once it is: a grid view's own, or
+// Holds the Settled Mark of the view that mounted `slot`, or of the one being made once it is: a grid's or a sheet's own, or
 // the grid of the pivot the slot stands for. A chart has no Settled Mark, and ExChart's own adapter holds none.
 function hold(view: ViewOfSlots, slot: Element): () => void {
     if (!(slot instanceof HTMLElement)) throw new TypeError('Internal: a Razor slot that is no HTML element.');
     if (view.kind === 'chart') return noHold;
-    if (view.kind === 'grid' && view.handle !== undefined) return view.handle.holdSettled();
+    if ((view.kind === 'grid' || view.kind === 'sheet') && view.handle !== undefined) return view.handle.holdSettled();
     if (view.kind === 'pivot' && view.handle !== undefined) return view.handle.holdSettled(slot);
     const early: EarlyHold = { slot, release: undefined, gone: false };
     view.early.push(early);

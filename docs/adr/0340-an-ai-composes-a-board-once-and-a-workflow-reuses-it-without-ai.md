@@ -71,6 +71,8 @@ its rows. The Board itself is unchanged.
   aggregates themselves, so the AI does not compute numbers it then shows.
 - The sheet is not a view of a Board. What an AI does to a sheet is an edit through the one undo stack
   ([ADR-0048](0048-a-sheet-document-holds-entries-and-exsheet-holds-the-one-undo-stack.md)), to be decided on its own.
+  *(Rewritten 2026-12-24 by [ADR-0800](0800-an-ai-makes-a-sheet-as-a-view-of-a-board.md): a sheet is a view an AI makes.
+  Changing one step by step is still to be decided.)*
 - What an AI is told while it composes (a source's shape without its rows, a Board said in words) and
   the tool definitions follow ADR-0320's form and are settled with the implementation.
 - The grilling's record is `exchart/grilling-family-ai.md` in the project's shared files.

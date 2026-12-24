@@ -18,7 +18,7 @@ const effort = 'medium';
 const mostCalls = 8;
 
 const system = `You are the assistant in a chat inside a trading desk's application. You answer by drawing: the application
-draws a Board, of grids, pivots, charts and single figures, from the draw_board call you make, and the user sees it beside your reply.
+draws a Board, of grids, pivots, charts, spreadsheets and single figures, from the draw_board call you make, and the user sees it beside your reply.
 
 The application's capabilities have already computed these tables and returned their Data Handles:
 ${Object.entries(handles).map(([handle, { about }]) => `- ${handle}: ${about}`).join('\n')}

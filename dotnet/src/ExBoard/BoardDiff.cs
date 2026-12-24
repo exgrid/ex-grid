@@ -6,13 +6,15 @@ using ExChart.Engine;
 using ExGrid;
 using ExGrid.Data;
 using ExPivot.Engine;
+using ExSheet.Engine;
 
 namespace ExBoard;
 
 /// <summary>
 /// What the user changed in a running Board (ADR-0340, Q7), one part per view that differs from what
-/// the Board writes: a grid's View State and the columns hidden from it, a pivot's layout, and a
-/// chart's hidden series, range and axis (ADR-0272). Running a Board never rewrites it; the host may
+/// the Board writes: a grid's View State and the columns hidden from it, a pivot's layout, a
+/// chart's hidden series, range and axis (ADR-0272), and a sheet's Workbook Document (ADR-0800).
+/// Running a Board never rewrites it; the host may
 /// keep this per user (<see cref="ToJson"/>), read it back (<see cref="Read"/>) and lay it over the
 /// Board next time (the <c>ExBoard</c> component's <c>Diff</c>, <see cref="FitTo"/>). Making it the default is writing a
 /// new Board.
@@ -23,10 +25,11 @@ public sealed class BoardDiff
     public const int Version = 1;
 
     private static readonly string[] RootKeys = ["version", "views"];
-    private static readonly string[] Kinds = ["grid", "pivot", "chart"];
+    private static readonly string[] Kinds = ["grid", "pivot", "chart", "sheet"];
     private static readonly string[] GridKeys = ["viewState", "hidden", "kinds"];
     private static readonly string[] PivotKeys = ["layout", "kinds"];
     private static readonly string[] ChartKeys = ["hidden", "range", "scale"];
+    private static readonly string[] SheetKeys = ["written", "workbook"];
     private static readonly string[] RangeKeys = ["from", "to", "yFrom", "yTo"];
 
     /// <summary>A Diff of nothing: the Board as it is written.</summary>
@@ -36,15 +39,25 @@ public sealed class BoardDiff
     /// <exception cref="ArgumentException">A view has more than one part.</exception>
     public BoardDiff(IReadOnlyDictionary<string, BoardGridChange>? grids, IReadOnlyDictionary<string, BoardPivotChange>? pivots,
         IReadOnlyDictionary<string, BoardChartChange>? charts)
+        : this(grids, pivots, charts, null)
+    {
+    }
+
+    /// <summary>A Diff of these parts, sheets' among them (ADR-0800), each keyed by its view's id; a view has one part at
+    /// most.</summary>
+    /// <exception cref="ArgumentException">A view has more than one part.</exception>
+    public BoardDiff(IReadOnlyDictionary<string, BoardGridChange>? grids, IReadOnlyDictionary<string, BoardPivotChange>? pivots,
+        IReadOnlyDictionary<string, BoardChartChange>? charts, IReadOnlyDictionary<string, BoardSheetChange>? sheets)
     {
         Grids = Copy(grids);
         Pivots = Copy(pivots);
         Charts = Copy(charts);
+        Sheets = Copy(sheets);
         var named = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var id in Grids.Keys.Concat(Pivots.Keys).Concat(Charts.Keys))
+        foreach (var id in Ids)
         {
             if (!named.Add(id))
-                throw new ArgumentException($"View '{id}' has more than one part; a view is one of grid, pivot and chart.");
+                throw new ArgumentException($"View '{id}' has more than one part; a view is one of grid, pivot, chart and sheet.");
         }
     }
 
@@ -57,15 +70,24 @@ public sealed class BoardDiff
     /// <summary>The charts' parts, by view id.</summary>
     public IReadOnlyDictionary<string, BoardChartChange> Charts { get; }
 
+    /// <summary>The sheets' parts, by view id (ADR-0800).</summary>
+    public IReadOnlyDictionary<string, BoardSheetChange> Sheets { get; }
+
     /// <summary>Whether the user changed nothing.</summary>
-    public bool IsEmpty => Grids.Count == 0 && Pivots.Count == 0 && Charts.Count == 0;
+    public bool IsEmpty => Grids.Count == 0 && Pivots.Count == 0 && Charts.Count == 0 && Sheets.Count == 0;
+
+    /// <summary>Whether the user changed view <paramref name="id"/>.</summary>
+    public bool Has(string id) => Grids.ContainsKey(id) || Pivots.ContainsKey(id) || Charts.ContainsKey(id) || Sheets.ContainsKey(id);
+
+    private IEnumerable<string> Ids => Grids.Keys.Concat(Pivots.Keys).Concat(Charts.Keys).Concat(Sheets.Keys);
 
     /// <summary>
     /// The Diff as JSON, its views in the order of their ids:
     /// <c>{"version": 1, "views": {"blotter": {"grid": {"viewState": {…}, "hidden": […], "kinds": {"pnl": "decimal"}}},
     /// "byDesk": {"pivot": {"layout": {…}, "kinds": {…}}}, "pnl": {"chart": {"hidden": […], "range": {"from": …, "to": …},
-    /// "scale": "categories"}}}}</c>. A grid's View State is <see cref="GridViewStateJson"/>'s and a pivot's layout
-    /// <see cref="PivotLayoutJson"/>'s, each with its own version; <c>kinds</c> are the kinds the input declared
+    /// "scale": "categories"}}}}</c>. A grid's View State is <see cref="GridViewStateJson"/>'s, a pivot's layout
+    /// <see cref="PivotLayoutJson"/>'s and a sheet's <c>written</c> and <c>workbook</c> are Workbook Documents, each with
+    /// its own version; <c>kinds</c> are the kinds the input declared
     /// the columns a part depends on as, when it was made.
     /// </summary>
     /// <exception cref="NotSupportedException">A grid's View State holds what its JSON cannot write
@@ -73,7 +95,7 @@ public sealed class BoardDiff
     public string ToJson()
     {
         var views = new JsonObject();
-        foreach (var id in Grids.Keys.Concat(Pivots.Keys).Concat(Charts.Keys).Order(StringComparer.Ordinal))
+        foreach (var id in Ids.Order(StringComparer.Ordinal))
         {
             views[id] = Grids.TryGetValue(id, out var grid)
                 ? new JsonObject
@@ -94,7 +116,16 @@ public sealed class BoardDiff
                             ["kinds"] = KindsJson(pivot.Kinds),
                         },
                     }
-                    : new JsonObject { ["chart"] = Chart(Charts[id]) };
+                    : Charts.TryGetValue(id, out var chart)
+                        ? new JsonObject { ["chart"] = Chart(chart) }
+                        : new JsonObject
+                        {
+                            ["sheet"] = new JsonObject
+                            {
+                                ["written"] = JsonNode.Parse(Sheets[id].Written.ToJson()),
+                                ["workbook"] = JsonNode.Parse(Sheets[id].Workbook.ToJson()),
+                            },
+                        };
         }
         return new JsonObject { ["version"] = Version, ["views"] = views }.ToJsonString();
     }
@@ -109,7 +140,7 @@ public sealed class BoardDiff
     /// </summary>
     /// <exception cref="BoardRefusedException">The JSON is not a Diff this reader reads: not JSON, a
     /// version other than <see cref="Version"/>, a member it does not have, a view that is not one of
-    /// grid, pivot and chart, a column both shown and hidden, an end of a chart's range that is no finite
+    /// grid, pivot, chart and sheet, a column both shown and hidden, an end of a chart's range that is no finite
     /// number, or a part its own reader refuses. Naming the path, as a Board's refusal does.</exception>
     public static BoardDiff Read(string json)
     {
@@ -136,11 +167,12 @@ public sealed class BoardDiff
         var grids = new Dictionary<string, BoardGridChange>(StringComparer.Ordinal);
         var pivots = new Dictionary<string, BoardPivotChange>(StringComparer.Ordinal);
         var charts = new Dictionary<string, BoardChartChange>(StringComparer.Ordinal);
+        var sheets = new Dictionary<string, BoardSheetChange>(StringComparer.Ordinal);
         foreach (var (id, value) in views)
         {
             var path = $"views.{id}";
             if (value is not JsonObject part || part.Count != 1 || !Kinds.Contains(part.First().Key))
-                throw new BoardRefusedException(path, $"View '{id}''s part is an object holding one of grid, pivot and chart.");
+                throw new BoardRefusedException(path, $"View '{id}''s part is an object holding one of grid, pivot, chart and sheet.");
             var (kind, inner) = part.First();
             path = $"{path}.{kind}";
             switch (kind)
@@ -151,12 +183,15 @@ public sealed class BoardDiff
                 case "pivot":
                     pivots[id] = ReadPivot(inner, path);
                     break;
-                default:
+                case "chart":
                     charts[id] = ReadChart(inner, path);
+                    break;
+                default:
+                    sheets[id] = ReadSheet(inner, path);
                     break;
             }
         }
-        return new BoardDiff(grids, pivots, charts);
+        return new BoardDiff(grids, pivots, charts, sheets);
     }
 
     /// <summary>
@@ -164,7 +199,7 @@ public sealed class BoardDiff
     /// does not dropped by name, never applied to something else (spine rule 1). A part of a view the
     /// Board no longer has, or no longer has of that kind, is dropped; so is a column, a sort level or
     /// a column's filter on a column the grid no longer shows, and a pivot layout placing a field its
-    /// input no longer declares. A column the grid shows that the part neither shows nor hides — one
+    /// input no longer declares, and a sheet the Board writes otherwise than when the user changed it (ADR-0800). A column the grid shows that the part neither shows nor hides — one
     /// the Board has added since — is shown, last. A part that comes to what the Board writes is left out.
     /// </summary>
     public BoardDiffReading FitTo(BoardReading board)
@@ -174,6 +209,7 @@ public sealed class BoardDiff
         var grids = new Dictionary<string, BoardGridChange>(StringComparer.Ordinal);
         var pivots = new Dictionary<string, BoardPivotChange>(StringComparer.Ordinal);
         var charts = new Dictionary<string, BoardChartChange>(StringComparer.Ordinal);
+        var sheets = new Dictionary<string, BoardSheetChange>(StringComparer.Ordinal);
         foreach (var (id, change) in Grids)
         {
             if (Of<BoardGridView>(board, id, "grid", dropped) is { } view && FitGrid(board, view, change, dropped) is { } fitted)
@@ -204,7 +240,18 @@ public sealed class BoardDiff
             if (Of<BoardChartView>(board, id, "chart", dropped) is not null && !change.IsNone)
                 charts[id] = change;
         }
-        return new BoardDiffReading(new BoardDiff(grids, pivots, charts), dropped.AsReadOnly());
+        foreach (var (id, change) in Sheets)
+        {
+            if (Of<BoardSheetView>(board, id, "sheet", dropped) is not { } view)
+                continue;
+            // The user's edits stand on the sheet they were made on: a row inserted moves what is under it, and laid over
+            // another sheet it would move something else (ADR-0800).
+            if (!SheetViewWorkbook.Writes(board, view, change.Written))
+                dropped.Add($"views.{id}.sheet: the Board writes this sheet anew, so what the user changed in it is dropped.");
+            else if (!SheetViewWorkbook.Same(change.Workbook, change.Written))
+                sheets[id] = change;
+        }
+        return new BoardDiffReading(new BoardDiff(grids, pivots, charts, sheets), dropped.AsReadOnly());
     }
 
     /// <summary>
@@ -213,7 +260,7 @@ public sealed class BoardDiff
     /// Board's newer word and drops the user's change to it — a grid's sorts, its filter, its columns' order, a
     /// column's width or pin; a pivot's layout; a chart's range and scale, when its axis changed — and every other part
     /// is kept. A part dropped where the user had changed it is named; one where the user had not is the Board's own
-    /// and goes unsaid. What no longer fits <paramref name="board"/> at all is <see cref="FitTo"/>'s, laid after this.
+    /// and goes unsaid. A sheet's part is kept whole or dropped whole, by what it was made on. What no longer fits <paramref name="board"/> at all is <see cref="FitTo"/>'s, laid after this.
     /// </summary>
     /// <param name="drawn">The Board this Diff was made on.</param>
     /// <param name="board">The Board sent since.</param>
@@ -257,7 +304,7 @@ public sealed class BoardDiff
                 charts[id] = change;
             }
         }
-        return new BoardDiffReading(new BoardDiff(grids, pivots, charts), dropped.AsReadOnly());
+        return new BoardDiffReading(new BoardDiff(grids, pivots, charts, Sheets), dropped.AsReadOnly());
     }
 
     /// <summary>This Diff without the parts of the views <paramref name="ids"/> names: what the user changed there
@@ -270,7 +317,8 @@ public sealed class BoardDiff
         return new BoardDiff(
             Grids.Where(p => !gone.Contains(p.Key)).ToDictionary(StringComparer.Ordinal),
             Pivots.Where(p => !gone.Contains(p.Key)).ToDictionary(StringComparer.Ordinal),
-            Charts.Where(p => !gone.Contains(p.Key)).ToDictionary(StringComparer.Ordinal));
+            Charts.Where(p => !gone.Contains(p.Key)).ToDictionary(StringComparer.Ordinal),
+            Sheets.Where(p => !gone.Contains(p.Key)).ToDictionary(StringComparer.Ordinal));
     }
 
     // A grid's part laid against a Board that sets its grid as `now`, where it set it as `was` when the user changed it.
@@ -528,6 +576,27 @@ public sealed class BoardDiff
         return kinds;
     }
 
+    private static BoardSheetChange ReadSheet(JsonNode? node, string path)
+    {
+        if (node is not JsonObject sheet)
+            throw new BoardRefusedException(path, "A sheet's part is an object holding the Workbook Documents 'written' and 'workbook'.");
+        Members(sheet, SheetKeys, path, "A sheet's part");
+        WorkbookDocument Document(string name)
+        {
+            if (sheet[name] is not JsonObject document)
+                throw new BoardRefusedException($"{path}.{name}", $"A sheet's part holds a Workbook Document in '{name}'.");
+            try
+            {
+                return WorkbookDocument.FromJson(document.ToJsonString());
+            }
+            catch (SheetDocumentException e)
+            {
+                throw new BoardRefusedException($"{path}.{name}", e.Message);
+            }
+        }
+        return new BoardSheetChange(Document("written"), Document("workbook"));
+    }
+
     private static BoardChartChange ReadChart(JsonNode? node, string path)
     {
         if (node is not JsonObject chart)
@@ -700,4 +769,26 @@ public sealed class BoardChartChange
     public AxisScale? Scale { get; }
 
     internal bool IsNone => HiddenSeries.Count == 0 && Range is null && Scale is null;
+}
+
+/// <summary>A sheet's part of a Board Diff (ADR-0800): the Workbook as the Board wrote it when the user changed it, and as
+/// the user left it. It is laid only over a Board that writes the same sheet.</summary>
+public sealed class BoardSheetChange
+{
+    /// <summary>A sheet's part.</summary>
+    /// <param name="written">The Workbook Document the Board wrote.</param>
+    /// <param name="workbook">The Workbook Document as the user left it.</param>
+    public BoardSheetChange(WorkbookDocument written, WorkbookDocument workbook)
+    {
+        ArgumentNullException.ThrowIfNull(written);
+        ArgumentNullException.ThrowIfNull(workbook);
+        Written = written;
+        Workbook = workbook;
+    }
+
+    /// <summary>The Workbook Document the Board wrote.</summary>
+    public WorkbookDocument Written { get; }
+
+    /// <summary>The Workbook Document as the user left it.</summary>
+    public WorkbookDocument Workbook { get; }
 }

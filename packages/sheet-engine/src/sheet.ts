@@ -861,6 +861,18 @@ export class Sheet {
         return { text: cannotShow ? '' : text, alignment: resolveAlignment(this.getAlignment(address), value.kind), isNumber: value.kind === 'number', cannotShow, colour };
     }
 
+    /**
+     * What the cell shows, written under `culture` rather than the Sheet's own: its Value, computed under the Sheet's
+     * culture, formatted as {@link Sheet.getDisplay} formats it at no particular width. For whoever says a cell's figure
+     * elsewhere than on the Sheet, as a Board says it to an AI (ADR-0761, ADR-0800).
+     */
+    getDisplayIn(address: CellAddress, culture: Culture): CellDisplay {
+        const value = this.#cells.get(address.key)?.value;
+        if (value === undefined) return this.getDisplay(address);
+        const { text, cannotShow, colour } = this.getNumberFormat(address).format(value, culture);
+        return { text: cannotShow ? '' : text, alignment: resolveAlignment(this.getAlignment(address), value.kind), isNumber: value.kind === 'number', cannotShow, colour };
+    }
+
     /** Takes text as the user typed it into a cell, read under the Sheet's culture, and recalculates. @internal */
     enter(address: CellAddress, typed: string): SheetChange {
         return this.enterMany([[address, typed]]);

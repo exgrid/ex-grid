@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { BoardRefusedError, decimalText, ticksText, type SnapshotKind } from '@ex-grid/data';
+import type { Entry } from '@ex-grid/sheet-engine';
 import { cases, integer, isObject, key, startingWith, text, type Json, type JsonObject } from '../../data/test/case-json';
 import { readBoard, type BoardReading, type BoardValue, type BoardView, type FigureBound, type FigureMeasure, type FigurePart } from '../src/index';
 
@@ -29,7 +30,28 @@ function view(shown: BoardView): Json {
                 compare: compare.map(one => ({ label: one.label, ...part(one), ...(one.tone === undefined ? {} : { tone: one.tone }) })),
                 ...(trend === undefined ? {} : { trend: { by: trend.by, ...(trend.every === undefined ? {} : { every: trend.every }), ...part(trend) } }) } };
         }
+        case 'sheet': return { ...base, sheets: shown.sheet.sheets.map(sheet => ({
+            name: sheet.name,
+            cells: Object.fromEntries(sheet.cells.map(({ address, entry }) => [address.toString(), holds(entry)])),
+            dates: Object.fromEntries(sheet.cells.flatMap(({ address, dateFormat }) => (dateFormat === undefined ? [] : [[address.toString(), dateFormat.code]]))),
+            formats: sheet.formats.map(({ range }) => range.toString()),
+            widths: sheet.widths.map(({ columns, width }) => [columns.toString(), width]),
+            frozen: [sheet.frozenRows, sheet.frozenColumns],
+        })) };
         default: throw new Error(`'${String(shown satisfies never)}' is not a view.`);
+    }
+}
+
+// An Entry as a case writes it: a Formula's text, or a constant's value, a date its serial.
+function holds({ formula, constant }: Entry): Json {
+    if (formula !== undefined) return formula;
+    if (constant === undefined) throw new Error('An Entry is a Formula or a constant.');
+    switch (constant.kind) {
+        case 'number': return constant.number;
+        case 'boolean': return constant.boolean;
+        case 'text': return { text: constant.text };
+        case 'error': return { error: constant.error };
+        default: throw new Error(`'${String(constant.kind satisfies never)}' is no kind.`);
     }
 }
 
