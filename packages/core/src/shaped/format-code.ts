@@ -232,18 +232,65 @@ function refusalOf(c: string): string | undefined {
 /** A section translated, or why it cannot be. */
 type Translated = { readonly format: string; readonly reason?: undefined } | { readonly format?: undefined; readonly reason: string };
 
+/** What a comma of a number section does (ADR-0342): groups the digits it stands between, divides by a thousand
+ * after the last of them, or neither. */
+type CommaUse = 'groups' | 'scales' | undefined;
+
+/** The use of the comma at `at`, an unquoted one: it follows a digit placeholder or another such comma, and what
+ * stands after it, before the decimal point and past it, says which. */
+function commaUse(section: string, at: number): CommaUse {
+    let before = at - 1;
+    while (before >= 0 && section.charAt(before) === ',') before--;
+    // The whole section's unquoted characters: where the point and the exponent stand, the last digit placeholder before
+    // this comma and the first after it.
+    let point = -1;
+    let exponent = -1;
+    let digitBefore = -1;
+    let digitAfter = -1;
+    walk(section, i => {
+        const c = section.charAt(i);
+        if (c === '.' && point < 0) point = i;
+        else if ((c === 'E' || c === 'e') && exponent < 0) exponent = i;
+        else if (c === '0' || c === '#') {
+            if (i < at) digitBefore = i;
+            else if (digitAfter < 0) digitAfter = i;
+        }
+        return true;
+    }, ignoreLiteral);
+    if (digitBefore < 0 || digitBefore !== before || (exponent >= 0 && at > exponent)) return undefined;
+    const inInteger = point < 0 || at < point;
+    if (digitAfter < 0) return 'scales';
+    if (inInteger && (point < 0 || digitAfter < point) && (exponent < 0 || digitAfter < exponent)) return 'groups';
+    return inInteger && exponent < 0 ? 'scales' : undefined;
+}
+
 function translateNumber(section: string): Translated {
     let output = '';
     let reason: string | undefined;
     let points = 0;
+    // Where the decimal point stands in the output: Excel divides by a thousand for a comma after the last digit, of the
+    // decimals too (`0.0,,`), and .NET only for one left of the point, so such a comma is moved there.
+    let point = -1;
     const ok = walk(section, i => {
         const c = section.charAt(i);
-        if (c === '.') points++;
+        if (c === '.') {
+            points++;
+            point = output.length;
+        }
         switch (c) {
+            case ',': {
+                const use = commaUse(section, i);
+                if (use === undefined) {
+                    reason = 'holds a comma that neither groups digits nor follows the last of them';
+                    return false;
+                }
+                if (use === 'scales' && point >= 0) output = `${output.slice(0, point)},${output.slice(point)}`;
+                else output += c;
+                return true;
+            }
             case '0':
             case '#':
             case '.':
-            case ',':
             case '%':
                 output += c;
                 return true;
