@@ -6,19 +6,19 @@
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=SU|'",
       "call": "FormulaEntry.complete",
       "args": ["=SU", 3, []],
-      "is": {"candidates": [{"name": "SUBSTITUTE"}, {"name": "SUBTOTAL"}, {"name": "SUM"}, {"name": "SUMIF"}, {"name": "SUMIFS"}, {"name": "SUMPRODUCT"}]}
+      "is": {"candidates": [{"name": "SUBSTITUTE"}, {"name": "SUBTOTAL"}, {"name": "SUM"}, {"name": "SUMIF"}, {"name": "SUMIFS"}, {"name": "SUMPRODUCT"}, {"name": "SUMSQ"}, {"name": "SUMX2MY2"}, {"name": "SUMX2PY2"}, {"name": "SUMXMY2"}]}
     },
     {
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=su|'",
       "call": "FormulaEntry.complete",
       "args": ["=su", 3, []],
-      "is": {"candidates": [{"name": "SUBSTITUTE"}, {"name": "SUBTOTAL"}, {"name": "SUM"}, {"name": "SUMIF"}, {"name": "SUMIFS"}, {"name": "SUMPRODUCT"}]}
+      "is": {"candidates": [{"name": "SUBSTITUTE"}, {"name": "SUBTOTAL"}, {"name": "SUM"}, {"name": "SUMIF"}, {"name": "SUMIFS"}, {"name": "SUMPRODUCT"}, {"name": "SUMSQ"}, {"name": "SUMX2MY2"}, {"name": "SUMX2PY2"}, {"name": "SUMXMY2"}]}
     },
     {
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=I|'",
       "call": "FormulaEntry.complete",
       "args": ["=I", 2, []],
-      "is": {"candidates": [{"name": "IF"}, {"name": "IFERROR"}, {"name": "IFNA"}, {"name": "IFS"}, {"name": "INDEX"}, {"name": "INDIRECT"}, {"name": "INT"}, {"name": "ISBLANK"}, {"name": "ISERROR"}, {"name": "ISNA"}, {"name": "ISNUMBER"}, {"name": "ISTEXT"}]}
+      "is": {"candidates": [{"name": "IF"}, {"name": "IFERROR"}, {"name": "IFNA"}, {"name": "IFS"}, {"name": "INDEX"}, {"name": "INDIRECT"}, {"name": "INT"}, {"name": "INTERCEPT"}, {"name": "ISBLANK"}, {"name": "ISERROR"}, {"name": "ISNA"}, {"name": "ISNUMBER"}, {"name": "ISTEXT"}]}
     },
     {
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=IFE|'",
@@ -30,13 +30,13 @@
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=1+co|'",
       "call": "FormulaEntry.complete",
       "args": ["=1+co", 5, []],
-      "is": {"candidates": [{"name": "COLUMN"}, {"name": "COLUMNS"}, {"name": "CONCAT"}, {"name": "CONCATENATE"}, {"name": "COS"}, {"name": "COSH"}, {"name": "COT"}, {"name": "COTH"}, {"name": "COUNT"}, {"name": "COUNTA"}, {"name": "COUNTBLANK"}, {"name": "COUNTIF"}, {"name": "COUNTIFS"}]}
+      "is": {"candidates": [{"name": "COLUMN"}, {"name": "COLUMNS"}, {"name": "CONCAT"}, {"name": "CONCATENATE"}, {"name": "CORREL"}, {"name": "COS"}, {"name": "COSH"}, {"name": "COT"}, {"name": "COTH"}, {"name": "COUNT"}, {"name": "COUNTA"}, {"name": "COUNTBLANK"}, {"name": "COUNTIF"}, {"name": "COUNTIFS"}, {"name": "COVAR"}, {"name": "COVARIANCE.P"}, {"name": "COVARIANCE.S"}]}
     },
     {
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=SUM(A1,m|'",
       "call": "FormulaEntry.complete",
       "args": ["=SUM(A1,m", 9, []],
-      "is": {"candidates": [{"name": "MATCH"}, {"name": "MAX"}, {"name": "MAXIFS"}, {"name": "MEDIAN"}, {"name": "MID"}, {"name": "MIN"}, {"name": "MINIFS"}, {"name": "MINUTE"}, {"name": "MOD"}, {"name": "MONTH"}, {"name": "MROUND"}]}
+      "is": {"candidates": [{"name": "MATCH"}, {"name": "MAX"}, {"name": "MAXA"}, {"name": "MAXIFS"}, {"name": "MEDIAN"}, {"name": "MID"}, {"name": "MIN"}, {"name": "MINA"}, {"name": "MINIFS"}, {"name": "MINUTE"}, {"name": "MOD"}, {"name": "MODE"}, {"name": "MODE.MULT"}, {"name": "MODE.SNGL"}, {"name": "MONTH"}, {"name": "MROUND"}]}
     },
     {
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=IF(A1>0,x|'",
@@ -120,7 +120,7 @@
       "name": "ADR-0049/0051: Linked Tables' names are offered beside the functions, in one alphabetical list: '=a|'",
       "call": "FormulaEntry.complete",
       "args": ["=a", 2, ["Positions", "Accounts"]],
-      "is": {"candidates": [{"name": "ABS"}, {"name": "Accounts"}, {"name": "ACOS"}, {"name": "ACOSH"}, {"name": "ACOT"}, {"name": "ACOTH"}, {"name": "AGGREGATE"}, {"name": "AND"}, {"name": "ASIN"}, {"name": "ASINH"}, {"name": "ATAN"}, {"name": "ATAN2"}, {"name": "ATANH"}, {"name": "AVERAGE"}, {"name": "AVERAGEIF"}, {"name": "AVERAGEIFS"}]}
+      "is": {"candidates": [{"name": "ABS"}, {"name": "Accounts"}, {"name": "ACOS"}, {"name": "ACOSH"}, {"name": "ACOT"}, {"name": "ACOTH"}, {"name": "AGGREGATE"}, {"name": "AND"}, {"name": "ASIN"}, {"name": "ASINH"}, {"name": "ATAN"}, {"name": "ATAN2"}, {"name": "ATANH"}, {"name": "AVEDEV"}, {"name": "AVERAGE"}, {"name": "AVERAGEA"}, {"name": "AVERAGEIF"}, {"name": "AVERAGEIFS"}]}
     },
     {
       "name": "ADR-0049/0051: Linked Tables' names are offered beside the functions, in one alphabetical list: '=SUM(pos|'",
@@ -132,7 +132,7 @@
       "name": "ADR-0051: accepting a candidate replaces the whole name at the caret with the candidate's text",
       "call": "FormulaEntry.complete",
       "args": ["=1+SUM(A1)", 6, []],
-      "is": {"start": 3, "length": 3, "candidates": [{"name": "SUM", "insertText": "SUM(", "kind": "function", "description": "Adds its arguments."}, {"name": "SUMIF"}, {"name": "SUMIFS"}, {"name": "SUMPRODUCT"}]}
+      "is": {"start": 3, "length": 3, "candidates": [{"name": "SUM", "insertText": "SUM(", "kind": "function", "description": "Adds its arguments."}, {"name": "SUMIF"}, {"name": "SUMIFS"}, {"name": "SUMPRODUCT"}, {"name": "SUMSQ"}, {"name": "SUMX2MY2"}, {"name": "SUMX2PY2"}, {"name": "SUMXMY2"}]}
     },
     {
       "name": "ADR-0051: the hint names the function whose argument list holds the caret, and the argument: '=SUM(|'",

@@ -7,9 +7,10 @@ import { Operand } from './operand';
  * each function ExSheet declares: read as one Value (`#REF!`, or `#VALUE!` handed on); read as one range across
  * its span, Sheet by Sheet in tab order (`SUM` and its kin); handed on as it is (`IF`'s and `CHOOSE`'s values);
  * `#VALUE!` where the function reads it (`IFS`'s and `SWITCH`'s values); or `#VALUE!` before anything of the
- * call is read, where the function asks for a range of one Sheet.
+ * call is read, where the function asks for a range of one Sheet. Of a function admitted from
+ * Microsoft's documentation Excel has not been asked it (`'unasked'`, ADR-0840 §4): the Formula is refused.
  */
-export type ThreeDArgument = 'value' | 'range' | 'handOn' | 'valueError' | 'oneSheet';
+export type ThreeDArgument = 'value' | 'range' | 'handOn' | 'valueError' | 'oneSheet' | 'unasked';
 
 /** One of a fixed list of values an argument takes, as completion lists it (ADR-0058): the value, and Excel's text for it. */
 export interface ArgumentValue {
@@ -120,6 +121,7 @@ export class FunctionCall {
             case 'valueError':
             case 'oneSheet':
                 return Operand.ofError('#VALUE!');
+            case 'unasked': return this.evaluator.refuse();
             case 'value': {
                 const value = this.evaluator.scalarOf(operand);
                 if (value === undefined) throw new Error('Internal: a 3D Reference read as one Value is an Error Value.');

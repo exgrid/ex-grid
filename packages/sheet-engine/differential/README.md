@@ -11,6 +11,7 @@ into `tests/cases/sheet/differential-findings.json`, cut down to the Formula tha
 |---|---|
 | `math.differential.ts` | Excel's arithmetic: random nests of the numeric functions and operators over numbers crowded near the places the last bit or a rounding goes wrong, each Value compared by its 64 bits |
 | `number-text.differential.ts` | Number to text: random numbers under random Number Formats, at no width and at random column widths, and through `TEXT` and `&` |
+| `functions.differential.ts` | The functions of ADR-0840: random calls of each over numbers, texts, booleans, blanks and Error Values, each argument of the kind it takes, now and then of another |
 | `workbook.differential.ts` | Whole Sheets: random texts typed under random cultures (numbers in the culture's spelling, dates, times, percentages, currencies, booleans, Error Values, words) and random Formulas over them, spills included |
 
 A Sheet is a request: its culture, the texts typed into it in order, the format codes set on ranges, the

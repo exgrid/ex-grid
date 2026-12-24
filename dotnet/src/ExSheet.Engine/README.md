@@ -196,6 +196,21 @@ them:
 | `TRANSPOSE` | `array` |
 | `LET` | `name1, name_value1, calculation_or_name2, [name_value2, calculation_or_name3...]` |
 | `SUMPRODUCT` | `array1, [array2], ...` |
+| `AVERAGEA`, `MAXA`, `MINA`, `STDEVA`, `STDEVPA`, `VARA`, `VARPA` | `value1, [value2], ...` |
+| `STDEV`, `STDEVP`, `VAR`, `VARP`, `SUMSQ` | `number1, [number2], ...` |
+| `RANK`, `RANK.AVG` | `number, ref, [order]` |
+| `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2` | `array_x, array_y` |
+| `PERCENTILE`, `PERCENTILE.INC`, `PERCENTILE.EXC` | `array, k` |
+| `QUARTILE`, `QUARTILE.INC`, `QUARTILE.EXC` | `array, quart` |
+| `PERCENTRANK`, `PERCENTRANK.INC`, `PERCENTRANK.EXC` | `array, x, [significance]` |
+| `MODE`, `MODE.SNGL`, `MODE.MULT`, `GEOMEAN`, `HARMEAN`, `AVEDEV`, `DEVSQ`, `SKEW`, `SKEW.P`, `KURT` | `number1, [number2], ...` |
+| `TRIMMEAN` | `array, percent` |
+| `CORREL`, `PEARSON`, `COVAR`, `COVARIANCE.P`, `COVARIANCE.S` | `array1, array2` |
+| `RSQ`, `SLOPE`, `INTERCEPT`, `STEYX` | `known_y's, known_x's` |
+| `FORECAST`, `FORECAST.LINEAR` | `x, known_y's, known_x's` |
+| `FREQUENCY` | `data_array, bins_array` |
+| `STANDARDIZE` | `x, mean, standard_dev` |
+| `PROB` | `x_range, prob_range, lower_limit, [upper_limit]` |
 
 A Formula whose result is an array of more than one Value **spills** (ADR-0125): its cell, the
 Anchor, shows the first Value, and the cells below and to the right show the rest, holding no
@@ -433,9 +448,7 @@ could depend on a Value, nothing spills (ADR-0125, 2026-10-13). The refusals:
   option that is not whole is truncated (`SUBTOTAL(9.5,…)` is `SUBTOTAL(9,…)`), and `AGGREGATE`'s
   array form takes a Value given directly as an array of that one Value: a number is that number, and
   text or a boolean holds none (`#NUM!`). `#VALUE!`: an argument that is no reference when it is
-  computed, and `AGGREGATE`'s function numbers for functions the engine does not support: 13
-  (`MODE.SNGL`) and 16 to 19 (`PERCENTILE` and `QUARTILE`), where Excel answers (AGGREGATE-027 to 031
-  record its answers).
+  computed.
 - **More of the refusal of unlifted functions.** `CONCATENATE` over a range of several cells, and a
   `TEXTJOIN` delimiter of several cells, are `#VALUE!`; `CONCAT` and `TEXTJOIN`'s texts take ranges.
 

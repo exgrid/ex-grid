@@ -93,7 +93,24 @@ function marked **Decide** waits for its ADR, and the P1 functions marked **Read
 | `VAR.S` | Supported | — | |
 | `VAR.P` | Supported | — | |
 | `SUBTOTAL` | Supported | — | Admitted while a Sheet cannot hide a row, behind a test that fails when one can; a cell whose Formula calls `SUBTOTAL` or `AGGREGATE` anywhere is nested and passed over, as Excel does (ADR-0047, 2026-10-10 and 2026-10-12). Ticket 16 |
-| `AGGREGATE` | Supported | — | As `SUBTOTAL`; options 0 to 3 pass over a nested cell and 4 to 7 count it, and a function number for a function the engine does not support (13, 16 to 19) is `#VALUE!`; text or a boolean given as the array holds no number. Ticket 16 |
+| `AGGREGATE` | Supported | — | As `SUBTOTAL`; options 0 to 3 pass over a nested cell and 4 to 7 count it; all nineteen function numbers since ADR-0840; text or a boolean given as the array holds no number. Ticket 16 |
+| `AVERAGEA` | Supported | — | In a range text counts as 0, TRUE as 1 and FALSE as 0 |
+| `MAXA` | Supported | — | As `AVERAGEA` |
+| `MINA` | Supported | — | As `AVERAGEA` |
+| `STDEVA` | Supported | — | As `AVERAGEA` |
+| `STDEVPA` | Supported | — | As `AVERAGEA` |
+| `VARA` | Supported | — | As `AVERAGEA` |
+| `VARPA` | Supported | — | As `AVERAGEA` |
+| `STDEV` | Supported | — | `STDEV.S` under its older name |
+| `STDEVP` | Supported | — | `STDEV.P` under its older name |
+| `VAR` | Supported | — | `VAR.S` under its older name |
+| `VARP` | Supported | — | `VAR.P` under its older name |
+| `RANK` | Supported | — | `RANK.EQ` under its older name |
+| `RANK.AVG` | Supported | — | As `RANK.EQ` |
+| `SUMSQ` | Supported | — | |
+| `SUMX2MY2` | Supported | — | A pair with text, a boolean or a blank is passed over; refused with no pair of numbers |
+| `SUMX2PY2` | Supported | — | As `SUMX2MY2` |
+| `SUMXMY2` | Supported | — | As `SUMX2MY2` |
 
 ### Logic and errors
 
@@ -274,6 +291,48 @@ A result of more than one cell spills (ADR-0125, which replaced ADR-0047's refus
 | `RAND` | Supported | — | Draws from the Sheet Seed, and draws again at each change, never on the clock (ADR-0180). Ticket 15 |
 | `RANDBETWEEN` | Supported | — | As `RAND`; a fractional bound and a bound past 2^53 are `#VALUE!` (ADR-0180). Ticket 15 |
 
+### Statistics
+
+Computed in doubles as Microsoft writes each formula, and refused where its pages leave a case open
+(ADR-0840).
+
+| Function | Status | Priority | Notes |
+|---|---|---|---|
+| `PERCENTILE.INC` | Supported | — | |
+| `PERCENTILE.EXC` | Supported | — | |
+| `PERCENTILE` | Supported | — | `PERCENTILE.INC` under its older name |
+| `QUARTILE.INC` | Supported | — | |
+| `QUARTILE.EXC` | Supported | — | |
+| `QUARTILE` | Supported | — | `QUARTILE.INC` under its older name |
+| `PERCENTRANK.INC` | Supported | — | Refused for an `x` just above a number that appears more than once, and over a single number |
+| `PERCENTRANK.EXC` | Supported | — | Refused for an `x` just above a number that appears more than once |
+| `PERCENTRANK` | Supported | — | `PERCENTRANK.INC` under its older name |
+| `MODE.SNGL` | Supported | — | Of several, the first met |
+| `MODE.MULT` | Supported | — | Spills, in the order the numbers are first met |
+| `MODE` | Supported | — | `MODE.SNGL` under its older name |
+| `GEOMEAN` | Supported | — | |
+| `HARMEAN` | Supported | — | |
+| `TRIMMEAN` | Supported | — | |
+| `AVEDEV` | Supported | — | |
+| `DEVSQ` | Supported | — | |
+| `SKEW` | Supported | — | |
+| `SKEW.P` | Supported | — | |
+| `KURT` | Supported | — | |
+| `CORREL` | Supported | — | |
+| `PEARSON` | Supported | — | |
+| `RSQ` | Supported | — | |
+| `COVARIANCE.P` | Supported | — | |
+| `COVARIANCE.S` | Supported | — | |
+| `COVAR` | Supported | — | `COVARIANCE.P` under its older name |
+| `SLOPE` | Supported | — | |
+| `INTERCEPT` | Supported | — | |
+| `STEYX` | Supported | — | |
+| `FORECAST.LINEAR` | Supported | — | |
+| `FORECAST` | Supported | — | `FORECAST.LINEAR` under its older name |
+| `FREQUENCY` | Supported | — | Spills one more count than there are bins; refused for bins that are not numbers in ascending order |
+| `STANDARDIZE` | Supported | — | |
+| `PROB` | Supported | — | Refused for a probability of 0 |
+
 ## Excel's functions not in the queue
 
 The rest of Excel's worksheet functions, as Microsoft documents them. None of them is queued: each
@@ -288,59 +347,53 @@ letter, in order, and has no row. Cataloguing a function moves its name from her
 function Excel adds is listed here.
 
 - **A**: `ACCRINT`, `ACCRINTM`, `ADDRESS`, `AMORDEGRC`, `AMORLINC`, `ARABIC`, `AREAS`,
-  `ARRAYTOTEXT`, `ASC`, `AVEDEV`, `AVERAGEA`
+  `ARRAYTOTEXT`, `ASC`
 - **B**: `BAHTTEXT`, `BASE`, `BESSELI`, `BESSELJ`, `BESSELK`, `BESSELY`, `BETA.DIST`, `BETA.INV`,
   `BETADIST`, `BETAINV`, `BIN2DEC`, `BIN2HEX`, `BIN2OCT`, `BINOM.DIST`, `BINOM.DIST.RANGE`,
   `BINOM.INV`, `BINOMDIST`, `BITAND`, `BITLSHIFT`, `BITOR`, `BITRSHIFT`, `BITXOR`, `BYCOL`, `BYROW`
 - **C**: `CALL`, `CEILING`, `CEILING.PRECISE`, `CELL`, `CHAR`, `CHIDIST`, `CHIINV`, `CHISQ.DIST`,
   `CHISQ.DIST.RT`, `CHISQ.INV`, `CHISQ.INV.RT`, `CHISQ.TEST`, `CHITEST`, `CHOOSECOLS`, `CHOOSEROWS`,
   `CLEAN`, `CODE`, `COMBIN`, `COMBINA`, `COMPLEX`, `CONFIDENCE`, `CONFIDENCE.NORM`, `CONFIDENCE.T`,
-  `CONVERT`, `COPILOT`, `CORREL`, `COUPDAYBS`, `COUPDAYS`, `COUPDAYSNC`, `COUPNCD`, `COUPNUM`,
-  `COUPPCD`, `COVAR`, `COVARIANCE.P`, `COVARIANCE.S`, `CRITBINOM`, `CUBEKPIMEMBER`, `CUBEMEMBER`,
-  `CUBEMEMBERPROPERTY`, `CUBERANKEDMEMBER`, `CUBESET`, `CUBESETCOUNT`, `CUBEVALUE`, `CUMIPMT`,
-  `CUMPRINC`
+  `CONVERT`, `COPILOT`, `COUPDAYBS`, `COUPDAYS`, `COUPDAYSNC`, `COUPNCD`, `COUPNUM`, `COUPPCD`,
+  `CRITBINOM`, `CUBEKPIMEMBER`, `CUBEMEMBER`, `CUBEMEMBERPROPERTY`, `CUBERANKEDMEMBER`, `CUBESET`,
+  `CUBESETCOUNT`, `CUBEVALUE`, `CUMIPMT`, `CUMPRINC`
 - **D**: `DATEVALUE`, `DAVERAGE`, `DAYS360`, `DB`, `DBCS`, `DCOUNT`, `DCOUNTA`, `DDB`, `DEC2BIN`,
-  `DEC2HEX`, `DEC2OCT`, `DECIMAL`, `DELTA`, `DETECTLANGUAGE`, `DEVSQ`, `DGET`, `DISC`, `DMAX`,
-  `DMIN`, `DOLLAR`, `DOLLARDE`, `DOLLARFR`, `DPRODUCT`, `DROP`, `DSTDEV`, `DSTDEVP`, `DSUM`,
-  `DURATION`, `DVAR`, `DVARP`
+  `DEC2HEX`, `DEC2OCT`, `DECIMAL`, `DELTA`, `DETECTLANGUAGE`, `DGET`, `DISC`, `DMAX`, `DMIN`,
+  `DOLLAR`, `DOLLARDE`, `DOLLARFR`, `DPRODUCT`, `DROP`, `DSTDEV`, `DSTDEVP`, `DSUM`, `DURATION`,
+  `DVAR`, `DVARP`
 - **E**: `ECMA.CEILING`, `EFFECT`, `ENCODEURL`, `ERF`, `ERF.PRECISE`, `ERFC`, `ERFC.PRECISE`,
   `EUROCONVERT`, `EVEN`, `EXPAND`, `EXPON.DIST`, `EXPONDIST`
 - **F**: `F.DIST`, `F.DIST.RT`, `F.INV`, `F.INV.RT`, `F.TEST`, `FACT`, `FACTDOUBLE`, `FALSE`,
   `FDIST`, `FIELDVALUE`, `FILTERXML`, `FINDB`, `FINV`, `FISHER`, `FISHERINV`, `FIXED`, `FLOOR`,
-  `FLOOR.PRECISE`, `FORECAST`, `FORECAST.ETS`, `FORECAST.ETS.CONFINT`, `FORECAST.ETS.SEASONALITY`,
-  `FORECAST.ETS.STAT`, `FORECAST.LINEAR`, `FORMULATEXT`, `FREQUENCY`, `FTEST`, `FVSCHEDULE`
+  `FLOOR.PRECISE`, `FORECAST.ETS`, `FORECAST.ETS.CONFINT`, `FORECAST.ETS.SEASONALITY`,
+  `FORECAST.ETS.STAT`, `FORMULATEXT`, `FTEST`, `FVSCHEDULE`
 - **G**: `GAMMA`, `GAMMA.DIST`, `GAMMA.INV`, `GAMMADIST`, `GAMMAINV`, `GAMMALN`, `GAMMALN.PRECISE`,
-  `GAUSS`, `GCD`, `GEOMEAN`, `GESTEP`, `GETPIVOTDATA`, `GROUPBY`, `GROWTH`
-- **H**: `HARMEAN`, `HEX2BIN`, `HEX2DEC`, `HEX2OCT`, `HSTACK`, `HYPERLINK`, `HYPGEOM.DIST`,
-  `HYPGEOMDIST`
+  `GAUSS`, `GCD`, `GESTEP`, `GETPIVOTDATA`, `GROUPBY`, `GROWTH`
+- **H**: `HEX2BIN`, `HEX2DEC`, `HEX2OCT`, `HSTACK`, `HYPERLINK`, `HYPGEOM.DIST`, `HYPGEOMDIST`
 - **I**: `IMABS`, `IMAGE`, `IMAGINARY`, `IMARGUMENT`, `IMCONJUGATE`, `IMCOS`, `IMCOSH`, `IMCOT`,
   `IMCSC`, `IMCSCH`, `IMDIV`, `IMEXP`, `IMLN`, `IMLOG10`, `IMLOG2`, `IMPOWER`, `IMPRODUCT`,
   `IMREAL`, `IMSEC`, `IMSECH`, `IMSIN`, `IMSINH`, `IMSQRT`, `IMSUB`, `IMSUM`, `IMTAN`, `INFO`,
-  `INTERCEPT`, `INTRATE`, `IPMT`, `ISERR`, `ISEVEN`, `ISFORMULA`, `ISLOGICAL`, `ISNONTEXT`,
-  `ISO.CEILING`, `ISODD`, `ISOMITTED`, `ISOWEEKNUM`, `ISPMT`, `ISREF`
+  `INTRATE`, `IPMT`, `ISERR`, `ISEVEN`, `ISFORMULA`, `ISLOGICAL`, `ISNONTEXT`, `ISO.CEILING`,
+  `ISODD`, `ISOMITTED`, `ISOWEEKNUM`, `ISPMT`, `ISREF`
 - **J**: `JIS`
-- **K**: `KURT`
 - **L**: `LAMBDA`, `LCM`, `LEFTB`, `LENB`, `LINEST`, `LOGEST`, `LOGINV`, `LOGNORM.DIST`,
   `LOGNORM.INV`, `LOGNORMDIST`, `LOOKUP`
-- **M**: `MAKEARRAY`, `MAP`, `MAXA`, `MDETERM`, `MDURATION`, `MIDB`, `MINA`, `MINVERSE`, `MIRR`,
-  `MMULT`, `MODE`, `MODE.MULT`, `MODE.SNGL`, `MULTINOMIAL`, `MUNIT`
+- **M**: `MAKEARRAY`, `MAP`, `MDETERM`, `MDURATION`, `MIDB`, `MINVERSE`, `MIRR`, `MMULT`,
+  `MULTINOMIAL`, `MUNIT`
 - **N**: `N`, `NEGBINOM.DIST`, `NEGBINOMDIST`, `NETWORKDAYS.INTL`, `NOMINAL`, `NORM.DIST`,
   `NORM.INV`, `NORM.S.DIST`, `NORM.S.INV`, `NORMDIST`, `NORMINV`, `NORMSDIST`, `NORMSINV`, `NPER`
 - **O**: `OCT2BIN`, `OCT2DEC`, `OCT2HEX`, `ODD`, `ODDFPRICE`, `ODDFYIELD`, `ODDLPRICE`, `ODDLYIELD`
-- **P**: `PDURATION`, `PEARSON`, `PERCENTILE`, `PERCENTILE.EXC`, `PERCENTILE.INC`, `PERCENTOF`,
-  `PERCENTRANK`, `PERCENTRANK.EXC`, `PERCENTRANK.INC`, `PERMUT`, `PERMUTATIONA`, `PHI`, `PHONETIC`,
-  `PIVOTBY`, `POISSON`, `POISSON.DIST`, `PPMT`, `PRICE`, `PRICEDISC`, `PRICEMAT`, `PROB`, `PY`
-- **Q**: `QUARTILE`, `QUARTILE.EXC`, `QUARTILE.INC`, `QUOTIENT`
-- **R**: `RANDARRAY`, `RANK`, `RANK.AVG`, `RECEIVED`, `REDUCE`, `REGEXEXTRACT`, `REGEXREPLACE`,
-  `REGEXTEST`, `REGISTER.ID`, `REPLACEB`, `RIGHTB`, `ROMAN`, `RRI`, `RSQ`, `RTD`
-- **S**: `SCAN`, `SEARCHB`, `SERIESSUM`, `SHEET`, `SHEETS`, `SKEW`, `SKEW.P`, `SLN`, `SLOPE`,
-  `SQRTPI`, `STANDARDIZE`, `STDEV`, `STDEVA`, `STDEVP`, `STDEVPA`, `STEYX`, `STOCKHISTORY`, `SUMSQ`,
-  `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`, `SYD`
+- **P**: `PDURATION`, `PERCENTOF`, `PERMUT`, `PERMUTATIONA`, `PHI`, `PHONETIC`, `PIVOTBY`,
+  `POISSON`, `POISSON.DIST`, `PPMT`, `PRICE`, `PRICEDISC`, `PRICEMAT`, `PY`
+- **Q**: `QUOTIENT`
+- **R**: `RANDARRAY`, `RECEIVED`, `REDUCE`, `REGEXEXTRACT`, `REGEXREPLACE`, `REGEXTEST`,
+  `REGISTER.ID`, `REPLACEB`, `RIGHTB`, `ROMAN`, `RRI`, `RTD`
+- **S**: `SCAN`, `SEARCHB`, `SERIESSUM`, `SHEET`, `SHEETS`, `SLN`, `SQRTPI`, `STOCKHISTORY`, `SYD`
 - **T**: `T`, `T.DIST`, `T.DIST.2T`, `T.DIST.RT`, `T.INV`, `T.INV.2T`, `T.TEST`, `TAKE`, `TBILLEQ`,
   `TBILLPRICE`, `TBILLYIELD`, `TDIST`, `TEXTAFTER`, `TEXTBEFORE`, `TEXTSPLIT`, `TIMEVALUE`, `TINV`,
-  `TOCOL`, `TOROW`, `TRANSLATE`, `TREND`, `TRIMMEAN`, `TRIMRANGE`, `TRUE`, `TTEST`, `TYPE`
+  `TOCOL`, `TOROW`, `TRANSLATE`, `TREND`, `TRIMRANGE`, `TRUE`, `TTEST`, `TYPE`
 - **U**: `UNICHAR`, `UNICODE`
-- **V**: `VALUETOTEXT`, `VAR`, `VARA`, `VARP`, `VARPA`, `VDB`, `VSTACK`
+- **V**: `VALUETOTEXT`, `VDB`, `VSTACK`
 - **W**: `WEBSERVICE`, `WEEKNUM`, `WEIBULL`, `WEIBULL.DIST`, `WORKDAY.INTL`, `WRAPCOLS`, `WRAPROWS`
 - **Y**: `YIELD`, `YIELDDISC`, `YIELDMAT`
 - **Z**: `Z.TEST`, `ZTEST`
@@ -442,3 +495,6 @@ observed result in `excelExpect` and names ADR-0047 in `engineDiffersByDecision`
 Formula's, and every Formula's that reads its cell, which no Formula catches (ADR-0047, 2026-10-12,
 decided with the user). The engine's
 README lists the admitted domains; broadening one requires evidence, not a relaxed assertion.
+17. **The rest of Excel's functions, from Microsoft's documentation** (2026-12-24, asked for by the user, ADR-0840), in
+    groups: the statistics (ticket 19) first. A case the documentation leaves open is refused, and its
+    `uncertain` and `documented` cases go to Excel by `oracle.ps1 -Area` before the next release candidate.

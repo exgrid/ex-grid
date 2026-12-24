@@ -1,0 +1,62 @@
+# Functions are admitted from Microsoft's documentation, and refused where it leaves a case open
+
+*Decided on 2026-12-24, in the project thread "ExSheet の関数を増やす". The user asked for the functions Excel has and
+ExSheet does not to be built, group by group (items 6 to 9 of the comparison with other spreadsheet components). The
+rule for admitting one is ADR-0047's and does not change; how it is met for a function no Windows run has asked Excel
+about, and what follows here, is this thread's, said in the pull requests for the user to see.*
+
+## Context
+
+ADR-0047 admits a function when it matches Excel or refuses. Every function admitted before this one was read against
+Excel itself, by a Windows run made before it was built or shortly after. 148 of Excel's 525 names were declared that
+way. The functions that are left are many and mostly plain arithmetic that Microsoft's reference states in full, with
+worked examples. Waiting for a run before each group would leave them all `#NAME?`, and a Formula with one of them is
+refused whole.
+
+## Decision
+
+1. **A function is built from its page in Microsoft's reference.** What the page states is the behaviour: the
+   formula, what is truncated, which argument gives which Error Value, what text, booleans and blanks do in a range
+   and typed. The page's examples are corpus cases of source `documented`, to the digits the page shows.
+2. **What the page leaves open and a user would meet is refused** (ADR-0047's refusal: the Formula is `#VALUE!` or
+   `#NAME?`, and no Formula catches it), and the refusal is named in the catalogue row. What the page says in words
+   and shows no example of is a corpus case of source `uncertain`. Both kinds are asked of Excel by
+   `oracle.ps1 -Area` before the next release candidate, as ADR-0208 requires, and an answer that differs corrects
+   the engine.
+3. **Excel's last digits are not claimed.** A result is computed in doubles as the page writes the formula, by a
+   method that keeps the digits where the plain one loses them, and both engines give the same double. Where Excel is
+   later seen to give another last digit, the difference is recorded as the case's, not silently accepted.
+4. **A 3D Reference is read as a range by the functions Microsoft lists for one** (`AVERAGEA`, `MAXA`, `MINA`,
+   `STDEV`, `STDEVA`, `STDEVP`, `STDEVPA`, `VAR`, `VARA`, `VARP`, `VARPA`, `HSTACK` and `VSTACK`, beside the ones
+   declared before) **and refuses the Formula of any other function admitted here**, because each function Excel was
+   asked about answered in one of five ways (ADR-0331 section 7) and the reference does not say which.
+5. **An older name is the same function** as the one that replaced it, where Microsoft says so: `STDEV` is
+   `STDEV.S`, `RANK` is `RANK.EQ`, `PERCENTILE` is `PERCENTILE.INC`. It keeps its own name in the Formula and in the
+   file.
+6. **The two engines are held together by a differential run of their own**
+   (`packages/sheet-engine/differential/functions.differential.ts`): random calls of each function over numbers,
+   texts, booleans, blanks and Error Values, every answer compared by its bits.
+
+## The first group: statistics
+
+`AVERAGEA`, `MAXA`, `MINA`, `STDEVA`, `STDEVPA`, `VARA`, `VARPA`; `STDEV`, `STDEVP`, `VAR`, `VARP`, `RANK`;
+`RANK.AVG`; `SUMSQ`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`; `PERCENTILE`, `PERCENTILE.INC`, `PERCENTILE.EXC`;
+`QUARTILE`, `QUARTILE.INC`, `QUARTILE.EXC`; `PERCENTRANK`, `PERCENTRANK.INC`, `PERCENTRANK.EXC`; `MODE`,
+`MODE.SNGL`, `MODE.MULT`; `GEOMEAN`, `HARMEAN`, `TRIMMEAN`; `AVEDEV`, `DEVSQ`; `SKEW`, `SKEW.P`, `KURT`; `CORREL`,
+`PEARSON`, `RSQ`; `COVAR`, `COVARIANCE.P`, `COVARIANCE.S`; `SLOPE`, `INTERCEPT`, `STEYX`, `FORECAST`,
+`FORECAST.LINEAR`; `FREQUENCY`; `STANDARDIZE`; `PROB`.
+
+`AGGREGATE` answers its function numbers 13 and 16 to 19 with them, as Excel was seen to (AGGREGATE-027 to 031,
+IFERROR-018, which were refused until now).
+
+Refused, and asked: `PERCENTRANK` for an `x` just above a number that appears more than once, and over a single
+number; `FREQUENCY` with bins that are not numbers in ascending order; `PROB` with a probability of 0, which the page
+calls an error and its formula does not; the `SUMX2MY2` family with no pair of numbers.
+
+## Considered options
+
+- **Observe each function first, as before.** Kept for what documentation cannot settle (the financial functions'
+  records of 2026-10-03 are used as they are). For the rest it puts the user at a Windows PC before anything can be
+  used, and the reference already answers most of what a run would ask.
+- **Answer the open cases as LibreOffice or the obvious reading does.** That is the quietly wrong answer ADR-0047
+  refuses: `PERCENTRANK` alone has LibreOffice round where Excel's page cuts.

@@ -80,6 +80,12 @@ internal enum ThreeDArgument
     /// Handed on to one, it is <c>#VALUE!</c> there too.
     /// </summary>
     OneSheet,
+
+    /// <summary>
+    /// Of a function admitted from Microsoft's documentation, Excel has not been asked it: the Formula is
+    /// refused (ADR-0840 §4).
+    /// </summary>
+    Unasked,
 }
 
 /// <summary>One call of a function: its argument nodes, evaluated only when the function asks (so <c>IF</c> is lazy, as in Excel).</summary>
@@ -141,6 +147,7 @@ internal sealed class FunctionCall(Evaluator evaluator, IReadOnlyList<Node> argu
             ThreeDArgument.Range => operand,
             ThreeDArgument.HandOn => operand.HandOn(),
             ThreeDArgument.ValueError or ThreeDArgument.OneSheet => Formulas.Operand.Of(ErrorValue.Value),
+            ThreeDArgument.Unasked => Evaluator.Refuse(),
             _ => Formulas.Operand.Of(Evaluator.ScalarOf(operand)!.Value),
         };
     }
