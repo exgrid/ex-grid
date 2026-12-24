@@ -260,6 +260,7 @@ public static class SheetWire
             json.WriteEndArray();
         }
         json.WriteEndArray();
+        if (block.ConditionalFormats.Count > 0) ConditionalFormatJson.Write(json, "conditionalFormats", block.ConditionalFormats);
         json.WriteEndObject();
     }
 

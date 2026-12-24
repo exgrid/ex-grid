@@ -43,11 +43,10 @@ public sealed partial class Workbook
         {
             throw new ArgumentOutOfRangeException(nameof(today), day, "The Sheet Day is a day from 1 January 1900, where Excel's dates begin.");
         }
-        var shown = _shown;
-        if (today == Today) return Collecting(shown, () => SheetChange.None);
+        if (today == Today) return Collecting(_shown, () => SheetChange.None);
         Today = today;
         var readers = new HashSet<SheetCell>(_sheets.SelectMany(sheet => sheet.TodayReaders));
-        return Collecting(shown, () => readers.Count == 0 ? SheetChange.None : shown.RecalculateCells(readers));
+        return RecalculateReaders(readers);
     }
 
     /// <summary>

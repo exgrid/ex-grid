@@ -428,10 +428,9 @@ public sealed partial class Workbook
         {
             throw new ArgumentOutOfRangeException(nameof(count), count, $"Every one of the Sheet's {name} would be hidden; a Sheet shows at least one (ADR-0731).");
         }
-        var shown = _shown;
-        if (!target.SetHidden(axis, after) || !rows) return Collecting(shown, () => SheetChange.None);
+        if (!target.SetHidden(axis, after) || !rows) return Collecting(_shown, () => SheetChange.None);
         var readers = new HashSet<SheetCell>(_sheets.SelectMany(each => each.SubtotalReaders));
-        return Collecting(shown, () => readers.Count == 0 ? SheetChange.None : shown.RecalculateCells(readers));
+        return RecalculateReaders(readers);
     }
 
     /// <summary>
@@ -511,11 +510,10 @@ public sealed partial class Workbook
 
     private WorkbookChange Filter(Sheet target, AutoFilterState state)
     {
-        var shown = _shown;
         var before = target.FilteredRows;
-        if (!target.SetAutoFilterState(state) || before.Equals(state.Filtered)) return Collecting(shown, () => SheetChange.None);
+        if (!target.SetAutoFilterState(state) || before.Equals(state.Filtered)) return Collecting(_shown, () => SheetChange.None);
         var readers = new HashSet<SheetCell>(_sheets.SelectMany(each => each.SubtotalReaders));
-        return Collecting(shown, () => readers.Count == 0 ? SheetChange.None : shown.RecalculateCells(readers));
+        return RecalculateReaders(readers);
     }
 
     /// <summary>Whether <see cref="Do(string, SheetEdit)"/> would refuse <paramref name="edit"/> on the Sheet named <paramref name="sheet"/> as it stands, and why; <see langword="null"/> when it would not.</summary>
@@ -620,6 +618,7 @@ public sealed partial class Workbook
         var outerReshaped = _reshaped;
         var collected = _collected = [];
         _reshaped = false;
+        if (outer is null) _looksMoved = false;
         Sheet sheet;
         bool reshaped;
         try
@@ -640,6 +639,15 @@ public sealed partial class Workbook
             {
                 if (!outer.TryGetValue(other, out var list)) outer[other] = list = [];
                 list.AddRange(changes);
+            }
+        }
+        // A rule that reads beyond a cell's row may show another look on rows the change does not name (ADR-0770 section 3).
+        if (outer is null && _looksMoved)
+        {
+            foreach (var each in _sheets.Where(each => each.LooksReachOtherRows))
+            {
+                if (!collected.TryGetValue(each, out var list)) collected[each] = list = [];
+                list.Add(SheetChange.None.ReformattingUnnamedRows());
             }
         }
         return new WorkbookChange(_sheets

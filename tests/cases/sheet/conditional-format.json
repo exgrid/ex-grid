@@ -212,7 +212,7 @@
         {"undo": "last"},
         {"read": true, "on": "Sheet1", "expect": {"conditionalFormats": [{"when": {"first": "=Limits!$A$1"}}]}},
         {"do": {"setConditionalFormats": [{"ranges": ["A1"], "when": {"kind": "formula", "formula": "=Limits!A1=Limits!A2"}, "look": {"color": "#9C0006", "fill": "#FFC7CE"}}]}, "on": "Limits"},
-        {"do": {"copySheet": null}, "on": "Limits"},
+        {"do": {"copySheet": true}, "on": "Limits"},
         {"read": true, "on": "Limits (2)", "expect": {"conditionalFormats": [{"ranges": ["A1"], "when": {"formula": "='Limits (2)'!A1='Limits (2)'!A2"}}]}}
       ]
     },

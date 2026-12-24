@@ -165,7 +165,7 @@ public sealed partial class Sheet
         {
             return new CellDisplay("", Resolve(GetAlignment(address), null), false, false);
         }
-        var (text, cannotShow, colour) = GetNumberFormat(address).Format(value, Culture, characters);
+        var (text, cannotShow, colour) = (GetLook(address).NumberFormat ?? GetNumberFormat(address)).Format(value, Culture, characters);
         return new CellDisplay(cannotShow ? "" : text, Resolve(GetAlignment(address), value.Kind), value.Kind == ValueKind.Number, cannotShow, colour);
     }
 

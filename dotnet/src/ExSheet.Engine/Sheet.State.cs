@@ -121,6 +121,7 @@ public sealed partial class Sheet
     /// <summary>Forgets and rebuilds the dependency graph from every Formula held.</summary>
     internal void RebuildDependencies()
     {
+        Workbook.ForgetLooks();
         _cellDependents.Clear();
         _areaPrecedents.Clear();
         foreach (var formulaCell in _remoteReferences.Keys.ToList()) UnregisterRemote(formulaCell);

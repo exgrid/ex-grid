@@ -54,12 +54,11 @@ public sealed partial class Workbook
     public WorkbookChange SetSeed(ulong? seed, long changes)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(changes);
-        var shown = _shown;
-        if (seed == Seed && changes == Changes) return Collecting(shown, () => SheetChange.None);
+        if (seed == Seed && changes == Changes) return Collecting(_shown, () => SheetChange.None);
         Seed = seed;
         Changes = changes;
         var readers = new HashSet<SheetCell>(_sheets.SelectMany(sheet => sheet.RandomReaders));
-        return Collecting(shown, () => readers.Count == 0 ? SheetChange.None : shown.RecalculateCells(readers));
+        return RecalculateReaders(readers);
     }
 
     /// <summary>Does <paramref name="operation"/> as one operation: whatever steps it takes, on whichever Sheets, it counts as one change at most.</summary>

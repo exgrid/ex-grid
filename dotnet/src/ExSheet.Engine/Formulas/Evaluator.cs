@@ -102,6 +102,12 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
     public CellAddress? Self { get; set; }
 
     /// <summary>
+    /// How far every relative Reference is read from where it is written, wrapping at the Sheet's edges: a Conditional
+    /// Format's Formula is written for one cell and judged for every cell it covers (ADR-0770).
+    /// </summary>
+    public (int Rows, int Columns) Offset { get; set; }
+
+    /// <summary>
     /// A Formula's result. It is never blank: a Formula that reads an empty cell shows 0. When the
     /// Formula's last operation is an addition or a subtraction whose result nearly cancels, the
     /// result is 0, as Excel's is (<see cref="Arithmetic.FinalAdd"/>). Parentheses around it make
@@ -322,15 +328,7 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
         BooleanNode b => Formulas.Operand.Of(Value.FromBoolean(b.Value)),
         ErrorNode e => Formulas.Operand.Of(e.Error),
         MissingNode => Formulas.Operand.Missing,
-        // A 3D Reference is its rectangle on every Sheet of its span; one that names a Sheet the Workbook
-        // lacks is #NAME?, and its spill #REF!, as Excel answered (ADR-0331 §7, ticket 12).
-        ReferenceNode { Reference: { IsThreeD: true } span } => span.Spilled ? Formulas.Operand.Of(ErrorValue.Ref)
-            : Cells.ResolveSpan(span.SheetName!, span.LastSheetName!) is { } sheets ? Formulas.Operand.Of(span.Area, sheets)
-            : Formulas.Operand.Of(ErrorValue.Name),
-        // A Reference reads the Sheet its qualifier names; a name no Sheet of the Workbook has names nothing (ADR-0046, ADR-0331).
-        ReferenceNode r => Cells.Resolve(r.Reference.SheetName) is not { } sheet ? Formulas.Operand.Of(ErrorValue.Ref)
-            : r.Reference.Spilled ? sheet.Spill(new CellAddress(r.Reference.Row1, r.Reference.Column1))
-            : Formulas.Operand.Of(r.Reference.Area, sheet),
+        ReferenceNode r => Read(ReferenceShift.Wrap(r.Reference, Offset.Rows, Offset.Columns)),
         StructuredReferenceNode s => Cells.TableColumn(s.Table, s.Column),
         NameNode or IntersectionNode => NamesLinkedTable(node) ? RefuseName() : Formulas.Operand.Of(ErrorValue.Name),
         _ => throw new InvalidOperationException($"No evaluation for {node.GetType().Name}."),
@@ -599,6 +597,22 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
 
     /// <summary>A node to compute, or (<see cref="Operands"/>) one whose operands are computed and stand on the stack of results.</summary>
     private readonly record struct Step(Node Node, bool Operands);
+
+    private Operand Read(Reference reference)
+    {
+        // A 3D Reference is its rectangle on every Sheet of its span; one that names a Sheet the Workbook
+        // lacks is #NAME?, and its spill #REF!, as Excel answered (ADR-0331 §7, ticket 12).
+        if (reference.IsThreeD)
+        {
+            return reference.Spilled ? Formulas.Operand.Of(ErrorValue.Ref)
+                : Cells.ResolveSpan(reference.SheetName!, reference.LastSheetName!) is { } sheets ? Formulas.Operand.Of(reference.Area, sheets)
+                : Formulas.Operand.Of(ErrorValue.Name);
+        }
+        // A Reference reads the Sheet its qualifier names; a name no Sheet of the Workbook has names nothing (ADR-0046, ADR-0331).
+        return Cells.Resolve(reference.SheetName) is not { } sheet ? Formulas.Operand.Of(ErrorValue.Ref)
+            : reference.Spilled ? sheet.Spill(new CellAddress(reference.Row1, reference.Column1))
+            : Formulas.Operand.Of(reference.Area, sheet);
+    }
 
     /// <summary>The slots of the bindings <see cref="Operator"/> has taken out of scope while their value is computed.</summary>
     private Dictionary<LetBinding, BindingSlot> _bindingsOutOfScope = [];

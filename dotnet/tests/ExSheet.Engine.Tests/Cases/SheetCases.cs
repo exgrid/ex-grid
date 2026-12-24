@@ -208,6 +208,22 @@ internal static class SheetCases
         ? new BorderLine(Enum<BorderLineStyle>(line["style"]!), line["colour"] is { } colour ? ColourOf(colour) : CellColour.Automatic)
         : (string)node! == "none" ? BorderLine.None : throw new InvalidDataException($"{node.ToJsonString()} is no line.");
 
+    /// <summary>The parts a Conditional Look sets, by the names a Cell Format change has; null where it sets none (ADR-0770).</summary>
+    internal static JsonObject? Look(ConditionalLook look) => look.IsEmpty ? null : new()
+    {
+        ["numberFormat"] = look.NumberFormat?.Code,
+        ["fontColour"] = look.FontColour is { } colour ? Colour(colour) : null,
+        ["bold"] = look.Bold,
+        ["italic"] = look.Italic,
+        ["underline"] = look.Underline,
+        ["strikethrough"] = look.Strikethrough,
+        ["fill"] = look.Fill is { } fill ? Fill(fill) : null,
+        ["top"] = look.Top is { } top ? Line(top) : null,
+        ["bottom"] = look.Bottom is { } bottom ? Line(bottom) : null,
+        ["left"] = look.Left is { } left ? Line(left) : null,
+        ["right"] = look.Right is { } right ? Line(right) : null,
+    };
+
     internal static JsonObject CellFormatJson(CellFormat format) => new()
     {
         ["numberFormat"] = format.NumberFormat.Code,
@@ -575,11 +591,14 @@ internal sealed class Run(CultureInfo culture)
     /// malformed case throws the same types, and the engine's broken invariants say "Internal", as the Script Core's
     /// do: each is a defect, never a refusal.
     /// </summary>
-    internal static bool IsRefusal(Exception e) =>
+    internal static bool IsRefusal(Exception e) => e is RuleRefusedException ||
         e is FormulaSyntaxException or SheetRefusedException or InvalidOperationException or ArgumentException or FormatException
             or RepeatedKeyException or SheetDocumentException
         && !e.Message.StartsWith("Internal", StringComparison.Ordinal)
         && !ThrownByTheRunner(e);
+
+    /// <summary>The engine's refusal of a rule an edit carries as JSON, said as the Script Core's wire says it (ADR-0770).</summary>
+    private sealed class RuleRefusedException(SheetDocumentException refusal) : FormatException(refusal.Message, refusal);
 
     /// <summary>Whether the innermost frame outside .NET's own libraries is this runner's rather than the engine's.</summary>
     private static bool ThrownByTheRunner(Exception e)
@@ -979,6 +998,12 @@ internal sealed class Run(CultureInfo culture)
                         CellAddress.TryParseColumn((string?)level!["column"], out var column) ? column : throw new InvalidDataException($"'{level["column"]}' is no column."),
                         (bool)level["descending"]!))],
                     new SortOptions { Header = argument["header"] is { } header && (bool)header, CaseSensitive = argument["caseSensitive"] is { } caseSensitive && (bool)caseSensitive });
+            case "setConditionalFormats":
+                return SheetEdit.SetConditionalFormats(Rules(argument));
+            case "addConditionalFormat":
+                return SheetEdit.AddConditionalFormat(Rules(new JsonArray(argument.DeepClone()))[0]);
+            case "clearConditionalFormats":
+                return SheetEdit.ClearConditionalFormats(argument is JsonArray cleared ? cleared.Select(r => CellRange.Parse((string)r!)) : null);
             case "paste":
             {
                 var block = argument["block"] is { } written ? Block(written)
@@ -1023,6 +1048,20 @@ internal sealed class Run(CultureInfo culture)
     }
 
     /// <summary>A block copied inside ExSheet as its text writes one: the range it came from, and each cell as copied, rows of columns.</summary>
+    /// <summary>Conditional Formats as a document writes them; what is not a rule is refused as an edit's text is (ADR-0770).</summary>
+    private static IReadOnlyList<ConditionalFormat> Rules(JsonNode node)
+    {
+        using var document = JsonDocument.Parse(node.ToJsonString());
+        try
+        {
+            return ConditionalFormatJson.Read(document.RootElement);
+        }
+        catch (SheetDocumentException e)
+        {
+            throw new RuleRefusedException(e);
+        }
+    }
+
     private SheetBlock Block(JsonNode node)
     {
         var source = CellRange.Parse((string)node["source"]!);
@@ -1041,7 +1080,7 @@ internal sealed class Run(CultureInfo culture)
             cell["borders"] is JsonObject sides
                 ? new CellBorders(SheetCases.LineOf(sides["top"]!), SheetCases.LineOf(sides["bottom"]!), SheetCases.LineOf(sides["left"]!), SheetCases.LineOf(sides["right"]!))
                 : null,
-            (bool?)cell["locked"]))]);
+            (bool?)cell["locked"]))], node["conditionalFormats"] is { } rules ? Rules(rules) : []);
     }
 
     /// <summary>A row or column and a count, as <c>[2]</c> or <c>[2, 3]</c>; the count left out is one.</summary>
@@ -1266,6 +1305,26 @@ internal sealed class Run(CultureInfo culture)
                         ["blanks"] = listed.Blanks,
                     });
                 }));
+                break;
+            case "conditionalFormats":
+                // The Sheet's Conditional Formats, as its document records them: none is written as no list (ADR-0770).
+                actual = JsonNode.Parse(Workbook.ToDocument(sheet.Name).ToJson())!["conditionalFormats"]?.DeepClone() ?? new JsonArray();
+                break;
+            case "judgedBy":
+                // The Formula each Conditional Format is judged by at the corner of its ranges; null for one that reads them all (ADR-0770).
+                actual = new JsonArray([.. sheet.ConditionalFormats.Select(rule => (JsonNode?)rule.JudgedBy)]);
+                break;
+            case "looks":
+                // What the Conditional Formats show on each cell: the parts set, or null for none (ADR-0770).
+                actual = PerCell(expected, a => SheetCases.Look(sheet.GetLook(a)));
+                break;
+            case "looked":
+                // The cells of each range a Conditional Format shows something on (ADR-0770).
+                actual = PerRange(expected, r => SheetCases.Addresses(r.Cells().Where(a => !sheet.GetLook(a).IsEmpty)));
+                break;
+            case "shownFormats":
+                // The Cell Format each cell is painted with, its Conditional Formats' looks over it (ADR-0770).
+                actual = PerCell(expected, a => SheetCases.CellFormatJson(sheet.GetShownFormat(a)));
                 break;
             case "frozen":
                 // The Frozen Panes as [rows, columns] (ADR-0730).

@@ -147,6 +147,45 @@ public abstract class SheetEdit
     }
 
     /// <summary>
+    /// The Sheet's Conditional Formats become <paramref name="rules"/>, the first first (ADR-0770): what Excel's Rules Manager
+    /// does, as one step. Refused on a Protected Sheet (<see cref="SheetRefusalReason.SheetProtected"/>).
+    /// </summary>
+    public static SheetEdit SetConditionalFormats(IEnumerable<ConditionalFormat> rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        IReadOnlyList<ConditionalFormat> list = [.. rules];
+        foreach (var rule in list) ArgumentNullException.ThrowIfNull(rule, nameof(rules));
+        return Wired(new ConditionalFormatsEdit(_ => list), json => ConditionalFormatJson.Write(json, "setConditionalFormats", list));
+    }
+
+    /// <summary><paramref name="rule"/> added before every rule the Sheet has, as Excel's New Rule adds one (ADR-0770). Refused as <see cref="SetConditionalFormats"/>.</summary>
+    public static SheetEdit AddConditionalFormat(ConditionalFormat rule)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        return Wired(new ConditionalFormatsEdit(rules => [rule, .. rules]), json =>
+        {
+            json.WritePropertyName("addConditionalFormat");
+            ConditionalFormatJson.Write(json, rule);
+        });
+    }
+
+    /// <summary>
+    /// The Conditional Formats taken off the cells of <paramref name="ranges"/>, or off the whole Sheet when it is
+    /// <see langword="null"/> (ADR-0770): Excel's Clear Rules. A rule goes on over the cells it keeps. Refused on a Protected
+    /// Sheet (<see cref="SheetRefusalReason.SheetProtected"/>).
+    /// </summary>
+    /// <exception cref="ArgumentException">There is no range in <paramref name="ranges"/>.</exception>
+    public static SheetEdit ClearConditionalFormats(IEnumerable<CellRange>? ranges = null)
+    {
+        if (ranges is null) return Wired(new ConditionalFormatsEdit(_ => []), json => json.WriteNull("clearConditionalFormats"));
+        IReadOnlyList<CellRange> list = [.. ranges];
+        if (list.Count == 0) throw new ArgumentException("There is no range to clear.", nameof(ranges));
+        return Wired(new ConditionalFormatsEdit(rules =>
+            [.. rules.Select(rule => list.Aggregate((ConditionalFormat?)rule, (left, range) => left?.Without(range))).OfType<ConditionalFormat>()]),
+            json => SheetWire.WriteRanges(json, "clearConditionalFormats", list));
+    }
+
+    /// <summary>
     /// A width the user set on every column <paramref name="columns"/> spans, in characters
     /// (<see cref="Sheet.SetColumnWidth"/>): <see cref="SheetColumnWidthKind.SetByUser"/>, so an
     /// entry never widens them; <see langword="null"/> puts them back at the default width. Undoing
@@ -207,7 +246,7 @@ public abstract class SheetEdit
         ArgumentNullException.ThrowIfNull(block);
         var refusal = Sheet.OffSheet(origin, block.RowCount, block.ColumnCount);
         return Wired(new PlacedEdit(refusal, () => Sheet.Place(block, origin),
-            refusal is null ? [new CellRange(origin, new CellAddress(origin.Row + block.RowCount - 1, origin.Column + block.ColumnCount - 1))] : []),
+            refusal is null ? [new CellRange(origin, new CellAddress(origin.Row + block.RowCount - 1, origin.Column + block.ColumnCount - 1))] : [], block, [origin]),
             json => WritePaste(json, block, at => at.WriteString("at", origin.ToString())));
     }
 
@@ -220,7 +259,8 @@ public abstract class SheetEdit
     {
         ArgumentNullException.ThrowIfNull(block);
         CheckWholeMultiple(block, target, nameof(target));
-        return Wired(new PlacedEdit(null, () => Tiles(block, target).SelectMany(origin => Sheet.Place(block, origin)), [target]),
+        IReadOnlyList<CellAddress> origins = [.. Tiles(block, target)];
+        return Wired(new PlacedEdit(null, () => origins.SelectMany(origin => Sheet.Place(block, origin)), [target], block, origins),
             json => WritePaste(json, block, at => at.WriteString("at", SheetWire.RangeText(target))));
     }
 
@@ -245,7 +285,7 @@ public abstract class SheetEdit
             var states = new Dictionary<CellAddress, CellState>();
             foreach (var (address, state) in ranges.SelectMany(target => Tiles(block, target)).SelectMany(origin => Sheet.Place(block, origin))) states[address] = state;
             return states.Select(p => (p.Key, p.Value));
-        }, ranges), json => WritePaste(json, block, at =>
+        }, ranges, block, [.. ranges.SelectMany(target => Tiles(block, target))]), json => WritePaste(json, block, at =>
         {
             at.WriteStartArray("at");
             foreach (var target in ranges) at.WriteStringValue(SheetWire.RangeText(target));
@@ -612,7 +652,8 @@ public abstract class SheetEdit
     /// Cells written whole — Entry and Cell Format — such as a paste of Entries or a fill:
     /// the states are computed when the edit is done, and a refusal known in advance stops it.
     /// </summary>
-    internal sealed class PlacedEdit(SheetRefusal? refusal, Func<IEnumerable<(CellAddress Address, CellState State)>> states, IReadOnlyList<CellRange> ranges) : SheetEdit
+    internal sealed class PlacedEdit(SheetRefusal? refusal, Func<IEnumerable<(CellAddress Address, CellState State)>> states, IReadOnlyList<CellRange> ranges,
+        SheetBlock block, IReadOnlyList<CellAddress> origins) : SheetEdit
     {
         internal override SheetRefusal? Check(Sheet sheet) => refusal;
 
@@ -623,7 +664,8 @@ public abstract class SheetEdit
         internal override SheetStep Apply(Sheet sheet)
         {
             var placed = sheet.Settle(states());
-            return new CellsEdit(placed.Select(p => p.Address), s => s.Restore(placed)).Apply(sheet);
+            var rules = ConditionalFormatPlacement.AfterPaste(sheet.ConditionalFormats, block.ConditionalFormats, block.Source, origins, ranges);
+            return WithRules(new CellsEdit(placed.Select(p => p.Address), s => s.Restore(placed)).Apply(sheet), rules);
         }
     }
 
@@ -664,10 +706,11 @@ public abstract class SheetEdit
         {
             var plan = sheet.PlanFill(source, target, direction, copyOnly);
             if (plan.Refusal is not null) throw new SheetRefusedException(plan.Refusal);
+            var rules = ConditionalFormatPlacement.AfterFill(sheet.ConditionalFormats, source, Sheet.FillTargetOf(source, target, direction));
             // From whole columns or whole rows: the target's own formats, then its cells.
-            if (plan.Levels is not null) return sheet.DoFillWithLevels(plan);
+            if (plan.Levels is not null) return WithRules(sheet.DoFillWithLevels(plan), rules);
             var settled = sheet.Settle(plan.States);
-            return new CellsEdit(settled.Select(s => s.Address), s => s.Restore(settled)).Apply(sheet);
+            return WithRules(new CellsEdit(settled.Select(s => s.Address), s => s.Restore(settled)).Apply(sheet), rules);
         }
     }
 
@@ -703,6 +746,29 @@ public abstract class SheetEdit
     }
 
     /// <summary>A width set on columns: undone by every column's width put back, redone by the widths it left.</summary>
+    /// <summary><paramref name="step"/>, just done, with the Sheet's Conditional Formats become <paramref name="rules"/> in it (ADR-0770 section 4).</summary>
+    private static SheetStep WithRules(SheetStep step, IReadOnlyList<ConditionalFormat> rules)
+    {
+        var before = step.Sheet.ConditionalFormats;
+        var change = step.Sheet.PutConditionalFormats(rules);
+        return ReferenceEquals(change, SheetChange.None) ? step : new SheetStep(step.Sheet, SheetChange.Merge([step.Change, change]),
+            s => SheetChange.Merge([step.Undo(), s.PutConditionalFormats(before)]),
+            s => SheetChange.Merge([step.Redo(), s.PutConditionalFormats(rules)]));
+    }
+
+    /// <summary>The Sheet's list of Conditional Formats changed: undone by the list it was, redone by the list it became (ADR-0770).</summary>
+    internal sealed class ConditionalFormatsEdit(Func<IReadOnlyList<ConditionalFormat>, IReadOnlyList<ConditionalFormat>> next) : SheetEdit
+    {
+        internal override SheetRefusal? CheckProtected(Sheet sheet) => sheet.ProtectedRefusal();
+
+        internal override SheetStep Apply(Sheet sheet)
+        {
+            var before = sheet.ConditionalFormats;
+            var after = next(before);
+            return new SheetStep(sheet, sheet.PutConditionalFormats(after), s => s.PutConditionalFormats(before), s => s.PutConditionalFormats(after));
+        }
+    }
+
     internal sealed class ColumnWidthEdit(CellRange columns, SheetColumnWidth? width) : SheetEdit
     {
         internal override SheetRefusal? CheckProtected(Sheet sheet) => sheet.ProtectedRefusal();
@@ -770,7 +836,7 @@ public abstract class SheetEdit
             new(made, change, () =>
             {
                 workbook.UncountSheetMade(counted);
-                return workbook.TakeOut(made, delete: false, []);
+                return workbook.TakeOut(made, delete: false, new Workbook.RewrittenFormulas());
             }, () =>
             {
                 workbook.CountSheetMade(numbered);
@@ -811,7 +877,7 @@ public abstract class SheetEdit
         {
             var index = workbook.IndexOf(sheet);
             var shown = workbook.Shown == sheet;
-            var rewritten = new List<(Sheet, CellAddress, Entry)>();
+            var rewritten = new Workbook.RewrittenFormulas();
             var change = workbook.TakeOut(sheet, delete: true, rewritten);
             return new Done(sheet, change, () => workbook.PutBack(sheet, index, rewritten, shown), () =>
             {
@@ -830,7 +896,7 @@ public abstract class SheetEdit
             var to = CheckIndex(index, workbook.Sheets.Count);
             var from = workbook.IndexOf(sheet);
             if (from == to) return new Done(sheet, SheetChange.None, () => SheetChange.None, () => SheetChange.None);
-            var rewritten = new List<(Sheet, CellAddress, Entry)>();
+            var rewritten = new Workbook.RewrittenFormulas();
             var change = workbook.Move(sheet, to, rewritten);
             return new Done(sheet, change, () => workbook.MoveBack(sheet, from, rewritten), () =>
             {

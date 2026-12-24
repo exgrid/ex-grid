@@ -514,7 +514,9 @@ function* criteriaResultReferences(call: FunctionNode): Generator<Reference> {
     const a = criteria.area;
     const b = result.area;
     if (b.row1 + a.rows > rowCount || b.column1 + a.columns > columnCount) return;
-    yield Reference.rectangle(result.sheetName, b.row1, b.column1, b.row1 + a.rows - 1, b.column1 + a.columns - 1, true, true, true, true)
+    // Its corners stay and move as the written range's first corner does, which a Conditional Format's Formula moves (ADR-0770).
+    yield Reference.rectangle(result.sheetName, b.row1, b.column1, b.row1 + a.rows - 1, b.column1 + a.columns - 1,
+        result.row1Absolute, result.column1Absolute, result.row1Absolute, result.column1Absolute)
         .with({ lastSheetName: result.lastSheetName });
 }
 
