@@ -184,8 +184,12 @@ export class DotNetPivotSource extends FetchingPivotSource {
             try {
                 const answer = await dotnet.invokeMethodAsync(method, generation, call, json);
                 if (typeof answer !== 'string') throw new TypeError(`Internal: .NET answered ${method} with something other than JSON text.`);
-                // The source failed, in its own words (PivotSourceCrossing.Failed): the question fails with them.
-                if (answer.startsWith('{"failed":')) throw new Error(failedMessage(answer));
+                // The source failed, in its own words (PivotSourceCrossing.Failed): the question fails with them. One
+                // called off is answered so too, once the source has let go of it, and fails as called off.
+                if (answer.startsWith('{"failed":')) {
+                    signal?.throwIfAborted();
+                    throw new Error(failedMessage(answer));
+                }
                 return answer;
             } finally {
                 signal?.removeEventListener('abort', cancel);
