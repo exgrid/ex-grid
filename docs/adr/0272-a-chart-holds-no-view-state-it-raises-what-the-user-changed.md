@@ -34,6 +34,8 @@ indices or pixels. So:
   Playwright run meets this at machine speed even where a hand rarely does.
 - *(2026-12-24, [ADR-0935](./0935-the-user-selects-points-of-a-chart-by-click-and-by-a-box-and-the-page-holds-them.md))* **The points selected are raised and taken back in the same way**, and go with
   their names when new data move these.
+- *(2026-12-24, [ADR-0937](./0937-a-position-opens-into-what-is-under-it-and-the-trail-above-the-plot-is-the-way-back.md))* **So is what was opened**, the
+  names gone into, and going in or back raises the whole range and an empty selection before it.
 
 ## Considered
 

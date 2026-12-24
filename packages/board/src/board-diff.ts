@@ -17,7 +17,7 @@ import {
 } from '@ex-grid/pivot-engine';
 import { SheetDocumentError, WorkbookDocument } from '@ex-grid/sheet-engine';
 import { valueJson } from './board-output';
-import { declaredInput, sourceField, type BoardGridView, type BoardReading, type BoardView } from './board-spec';
+import { declaredInput, sourceField, type BoardChartView, type BoardGridView, type BoardReading, type BoardView } from './board-spec';
 import type { GridViewSpecReading } from './grid-view-spec';
 import { members } from './json-members';
 import { tupleKey, valueAt, type BoardValue } from './link-condition';
@@ -34,7 +34,7 @@ const partKinds = ['grid', 'pivot', 'chart', 'sheet'] as const;
 const gridKeys = ['viewState', 'hidden', 'kinds', 'groups'];
 const groupKeys = ['by', 'openLevels', 'toggled'];
 const pivotKeys = ['layout', 'kinds'];
-const chartKeys = ['hidden', 'range', 'scale'];
+const chartKeys = ['hidden', 'range', 'scale', 'opened'];
 const sheetKeys = ['written', 'workbook', 'moved'];
 const rangeKeys = ['from', 'to', 'yFrom', 'yTo'] as const;
 const scales: readonly AxisScale[] = Object.freeze(['proportional', 'categories', 'logarithmic']);
@@ -127,18 +127,21 @@ export class BoardChartChange {
     readonly range: ChartRange | undefined;
     /** The axis the user switched to, or undefined for the declared one. */
     readonly scale: AxisScale | undefined;
+    /** The names of the positions gone into, outermost first (ADR-0937); none at the chart's top. */
+    readonly opened: readonly string[];
 
-    /** A chart's part: the series hidden, the range narrowed to, and the axis switched to. */
-    constructor(hiddenSeries: Iterable<string>, range?: ChartRange, scale?: AxisScale) {
+    /** A chart's part: the series hidden, the range narrowed to, the axis switched to and the names gone into. */
+    constructor(hiddenSeries: Iterable<string>, range?: ChartRange, scale?: AxisScale, opened: readonly string[] = []) {
         this.hiddenSeries = Object.freeze(ordinal(new Set(hiddenSeries)));
         this.range = range === undefined ? undefined : Object.freeze({ ...range });
         this.scale = scale;
+        this.opened = Object.freeze([...opened]);
         Object.freeze(this);
     }
 
     /** Whether the part changes nothing. */
     get isNone(): boolean {
-        return this.hiddenSeries.length === 0 && this.range === undefined && this.scale === undefined;
+        return this.hiddenSeries.length === 0 && this.range === undefined && this.scale === undefined && this.opened.length === 0;
     }
 }
 
@@ -340,6 +343,7 @@ export class BoardDiff {
             written.push(`"range":{${ends.join(',')}}`);
         }
         if (chart.scale !== undefined) written.push(`"scale":${jsonStringText(chart.scale)}`);
+        if (chart.opened.length > 0) written.push(`"opened":${strings(chart.opened)}`);
         return `{"chart":{${written.join(',')}}}`;
     }
 
@@ -442,7 +446,15 @@ export class BoardDiff {
         }
         for (const [id, change] of this.charts) {
             const view = viewOf(board, id, 'chart', dropped);
-            if ((view?.kind === 'chart' || view?.kind === 'pivotChart') && !change.isNone) charts.set(id, change);
+            // A pivot's chart opens into nothing (ADR-0895).
+            if (view?.kind === 'pivotChart' && !change.isNone) charts.set(id, change);
+            if (view?.kind !== 'chart') continue;
+            const { length } = drillOf(view.spec);
+            const fits = change.opened.length <= length;
+            if (!fits) dropped.push(`views.${id}.chart.opened: the chart opens into ${count(length, 'column')}, and the user had gone into ${change.opened.join(' › ')}.`);
+            // The range is of the positions that stood there (ADR-0937), so it goes with them.
+            const fitted = fits ? change : new BoardChartChange(change.hiddenSeries, undefined, change.scale);
+            if (!fitted.isNone) charts.set(id, fitted);
         }
         for (const [id, change] of this.sheets) {
             const view = viewOf(board, id, 'sheet', dropped);
@@ -471,7 +483,7 @@ export class BoardDiff {
     /**
      * This Diff, made on the Board `drawn`, laid against `board`, the Board sent since (ADR-0722): each part `board` sets
      * differently from `drawn` is the Board's newer word and drops the user's change to it — a grid's sorts, its filter,
-     * its columns' order, a column's width or pin, the groups opened or closed; a pivot's layout; a chart's range and scale, when its axis changed —
+     * its columns' order, a column's width or pin, the groups opened or closed; a pivot's layout; a chart's range, scale and what was gone into, when its axis changed —
      * and every other part is kept. A part dropped where the user had changed it is named; one where the user had not is
      * the Board's own and goes unsaid. A sheet's part is merged cell by cell by {@link BoardDiff.fitTo}, which needs no Board drawn: the part holds what it was made on (ADR-0804). What no longer fits `board` at all is {@link BoardDiff.fitTo}'s, laid after this.
      */
@@ -497,10 +509,14 @@ export class BoardDiff {
             const was = drawn.views.find(view => view.id === id);
             const now = board.views.find(view => view.id === id);
             const [before, after] = [was === undefined ? undefined : axisOf(drawn, was), now === undefined ? undefined : axisOf(board, now)];
-            if (before !== undefined && after !== undefined && before !== after
-                && (change.range !== undefined || change.scale !== undefined)) {
-                dropped.push(`views.${id}.chart.axis: the Board sets this chart's axis anew, so the range and the scale the user chose are dropped.`);
+            if (before === undefined || after === undefined) {
+                charts.set(id, change);
+            } else if (before !== after && !new BoardChartChange([], change.range, change.scale, change.opened).isNone) {
+                dropped.push(`views.${id}.chart.axis: the Board sets this chart's axis anew, so the range and the scale the user chose${change.opened.length === 0 ? '' : ', and what they had gone into,'} are dropped.`);
                 charts.set(id, new BoardChartChange(change.hiddenSeries));
+            } else if (change.opened.length > 0 && was?.kind === 'chart' && now?.kind === 'chart' && acrossOf(was) !== acrossOf(now)) {
+                dropped.push(`views.${id}.chart.opened: the Board stands this chart's series at other columns, so what the user had gone into is dropped.`);
+                charts.set(id, new BoardChartChange(change.hiddenSeries, undefined, change.scale));
             } else charts.set(id, change);
         }
         return Object.freeze({ diff: new BoardDiff({ grids, pivots, charts, sheets, inputs: this.inputs }), dropped: Object.freeze(dropped) });
@@ -758,6 +774,17 @@ function axisOf(board: BoardReading, view: BoardView): string | undefined {
     const axis = isJsonObject(root) ? jsonMember(root, 'axis') : undefined;
     return axis === undefined ? '' : writeJsonText(axis);
 }
+
+// The columns a Chart Spec's bars open into, in order (ADR-0937): its reader has read them.
+function drillOf(spec: string): readonly JsonValue[] {
+    const root = readJsonText(spec);
+    const axis = isJsonObject(root) ? jsonMember(root, 'axis') : undefined;
+    const drill = isJsonObject(axis) ? jsonMember(axis, 'drill') : undefined;
+    return isJsonArray(drill) ? drill : [];
+}
+
+// The columns a chart's series stand at, as text to compare: a name gone into is of theirs.
+const acrossOf = (view: BoardChartView): string => JSON.stringify([...new Set(view.series.map(s => s.x))]);
 
 /** The input's columns a layout reads: its filters, rows, columns and values, in that order, and the Base Fields its
  * values are calculated in (ADR-0780), which it need not place. A Field Group's is the field it groups (ADR-0783). */
@@ -1023,7 +1050,8 @@ function readChart(node: JsonValue | undefined, path: string): BoardChartChange 
         scale = scales.find(known => known === scaleNode);
         if (scale === undefined) throw new BoardRefusedError(`${path}.scale`, `A chart's scale is one of ${scales.join(', ')}.`);
     }
-    return new BoardChartChange(hidden, range, scale);
+    const opened = texts(jsonMember(node, 'opened'), `${path}.opened`, "A chart's 'opened' is a list of the names gone into, outermost first.");
+    return new BoardChartChange(hidden, range, scale, opened);
 }
 
 function readSheet(node: JsonValue | undefined, path: string): BoardSheetChange {

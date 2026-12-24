@@ -151,6 +151,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'Forty bonds chosen by a click, by Ctrl+click and by a box drawn with Shift held or with Select points on, their identifiers said under the chart, desks whose selection goes with their names as new figures rank them again, and a heat map\'s cells (ADR-0935).',
     },
     {
+        route: 'chart-open', title: 'Bars that open', group: 'ExChart',
+        description: 'The year\'s P&L by region, whose bars open into desks and then traders by a click, a second tap or Enter, with the names gone into above the plot as the way back, on a page of its own and on a Board, whose table follows (ADR-0937).',
+    },
+    {
         route: 'chart-bridge', title: 'Charting a selection', group: 'ExChart',
         description: 'A curve history charted from the grid\'s context menu: series in columns along the dates or in rows across the tenors, Add to chart, a refusal by name, a chart that keeps its rows through a recalculation and a deleted row, and a click that moves the grid\'s Focus (ADR-0258).',
     },

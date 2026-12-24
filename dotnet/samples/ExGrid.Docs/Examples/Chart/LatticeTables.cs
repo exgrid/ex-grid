@@ -45,6 +45,7 @@ public static class LatticeTables
         "desk-risk" => DeskRisk.Table,
         "desk-exposure" => DeskTargets.Exposures,
         "desk-limits" => DeskTargets.Limits,
+        "regional-pnl" => RegionalPnl.Table,
         _ => null,
     };
 
@@ -469,6 +470,18 @@ public static class LatticeTables
               "forecast": { "column": "scenario", "values": ["Forecast"] } },
             { "id": "budget", "name": "Budget", "kind": "level", "data": "outlook", "x": "month", "y": "budget",
               "format": "$#,##0,\"K\"", "line": "dashed", "colourAs": "pnl" }
+          ]
+        }
+        """;
+
+    /// <summary>A region's P&amp;L, whose bar opens into its desks, and a desk's into its traders: one table, a row a trader.</summary>
+    public const string DrillSpec = """
+        {
+          "version": 1,
+          "title": "P&L by region, USD millions",
+          "axis": { "values": "labels", "drill": ["desk", "trader"] },
+          "series": [
+            { "id": "pnl", "name": "P&L", "kind": "amount", "data": "regional-pnl", "x": "region", "y": "pnl", "format": "0.0" }
           ]
         }
         """;

@@ -18,7 +18,8 @@ user had changed, so the AI described a Board the user was not looking at.*
 - **The AI's change wins where the two meet, and nowhere else.** A Board laid over a Board Diff, given the Board the
   Diff was made on (`drawn`), drops each part of the Diff that the new Board sets differently from the Board drawn:
   a grid's sorts, its filter, its columns' order, a column's width, a column's pin; a pivot's layout; a chart's
-  range and axis scale, when its `axis` changed. Every other part of the user's change is kept. A part the AI did not
+  range and axis scale, when its `axis` changed, and what the user had gone into there, when that or its series' `x`
+  changed ([ADR-0937](0937-a-position-opens-into-what-is-under-it-and-the-trail-above-the-plot-is-the-way-back.md)). Every other part of the user's change is kept. A part the AI did not
   touch is the user's; a part the AI touched since the user changed it is the AI's newer instruction. Both are
   decided by what each said last, never by timing (spine rule 6).
 - **A hidden column and a hidden series are kept.** A Board cannot write either, so no new Board sets them

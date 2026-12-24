@@ -110,6 +110,7 @@ export interface ChartAxis {
     readonly groups: readonly (readonly string[])[];
     readonly labels: readonly string[];
     readonly named: readonly NamedPosition[];
+    readonly opens: readonly number[];
     readonly packed: boolean;
     readonly saysInFull: boolean;
     readonly scale?: AxisScale;
@@ -127,6 +128,7 @@ export interface ChartAxisOptions {
     readonly groups?: readonly (readonly string[])[];
     readonly labels?: readonly string[];
     readonly named?: readonly NamedPosition[];
+    readonly opens?: readonly number[];
     readonly packed?: boolean;
     readonly scale?: AxisScale;
     readonly title?: string;
@@ -288,11 +290,13 @@ export interface ChartOptions {
     readonly independentScales?: ReadonlySet<string> | readonly string[];
     readonly label?: ChartLabel;
     readonly legend?: LegendPlacement;
+    readonly onOpenedChanged?: (opened: readonly string[]) => void;
     readonly onPointClick?: (click: ChartPointClick) => void;
     readonly onRangeChanged?: (range: ChartRange | null) => void;
     readonly onScaleChanged?: (scale: AxisScale) => void;
     readonly onSelectionChanged?: (selected: readonly SelectedPoint[]) => void;
     readonly onSeriesVisibilityChanged?: (change: SeriesVisibility) => void;
+    readonly opened?: readonly string[];
     readonly range?: ChartRange | null;
     readonly sanitizeFormulas?: boolean;
     readonly scale?: AxisScale;
@@ -503,8 +507,11 @@ export type ChartSpecAnswer = {
 export class ChartSpecReading {
     constructor(options: ChartSpecReadingOptions);
     get definition(): ChartDefinition;
+    get opened(): readonly string[];
+    get opensInto(): readonly string[];
     get remarks(): readonly string[];
     rowsAt(point: SelectedPoint): ChartPointRows;
+    get rowsOpened(): readonly ChartPointRows[];
     get surface(): SurfaceDefinition | undefined;
     get title(): string;
     withLooksOf(whole: ChartSpecReading): ChartSpecReading;
@@ -516,6 +523,9 @@ export type ChartSpecReadingOptions = {
     readonly definition: ChartDefinition;
     readonly remarks?: readonly string[];
     readonly rowsAt?: (point: SelectedPoint) => ChartPointRows;
+    readonly opened?: readonly string[];
+    readonly opensInto?: readonly string[];
+    readonly rowsOpened?: readonly ChartPointRows[];
 } | {
     readonly title: string;
     readonly surface: SurfaceDefinition;
@@ -612,6 +622,12 @@ export const chartWordIds: Readonly<{
     boxThinned: "exchart.select.thinned";
     read: "exchart.read";
     nothingToRead: "exchart.read.nothing";
+    trail: "exchart.trail";
+    trailStart: "exchart.trail.start";
+    trailSaved: "exchart.trail.saved";
+    openByClick: "exchart.tooltip.open.click";
+    openByTap: "exchart.tooltip.open.tap";
+    openByKey: "exchart.tooltip.open.key";
     increase: "exchart.legend.increase";
     decrease: "exchart.legend.decrease";
     total: "exchart.legend.total";
@@ -1365,7 +1381,12 @@ export interface RankingRule {
 }
 
 // @public
-export function readChartSpec(text: string, tables: (handle: string) => ChartData | undefined): ChartSpecReading;
+export function readChartSpec(text: string, tables: (handle: string) => ChartData | undefined, options?: ReadChartSpecOptions): ChartSpecReading;
+
+// @public
+export interface ReadChartSpecOptions {
+    readonly opened?: readonly string[];
+}
 
 // @public
 export function readChartSpecThrough(text: string, sources: (handle: string) => ChartSource | undefined, pixels: number, options?: {

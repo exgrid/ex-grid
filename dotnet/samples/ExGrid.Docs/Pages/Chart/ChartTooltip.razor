@@ -2,7 +2,7 @@
 @using ExGrid.Docs.Examples.Chart
 
 <DocsPage Product="ExChart" Title="Tooltip and Chart Filters"
-          Lead="The tooltip shows every series of a panel at one position, read with a mouse, the arrow keys or a finger. A drag across the plot narrows the range, and one with Shift held selects points; the chart raises what the user changed and keeps none of it.">
+          Lead="The tooltip shows every series of a panel at one position, read with a mouse, the arrow keys or a finger. A drag across the plot narrows the range, and one with Shift held selects points; a click on a bar can go into what is under it. The chart raises what the user changed and keeps none of it.">
 
     <DocsSection Title="The tooltip">
         <p>
@@ -58,8 +58,8 @@
             <a href="exchart/series#times-of-the-day">times</a>, and refuse one they cannot read, saying why. The chart holds no View State:
             <code>OnRangeChanged</code>, <code>OnSeriesVisibilityChanged</code> and <code>OnScaleChanged</code>
             say what the user changed, and <code>Range</code>, <code>HiddenSeries</code> and <code>Scale</code>
-            hand it back. A page that hands the same definition again with tomorrow's values keeps what the user
-            chose.
+            hand it back; <a href="exchart/tooltip#bars-that-open">what was opened</a> and what is selected go the same way. A page that hands the
+            same definition again with tomorrow's values keeps what the user chose.
         </p>
         <DocsExample Builtin="typeof(RangeAndEvents)" Mud="typeof(RangeAndEventsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
     </DocsSection>
@@ -103,6 +103,49 @@
             gone is let go; the chart then raises what is left.
         </p>
         <DocsExample Builtin="typeof(SelectingPoints)" Mud="typeof(SelectingPointsMud)" Files="@(["Examples/Chart/CreditNames.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Bars that open">
+        <p>
+            A bar for Americas raises the question which desks, and a desk's bar which traders. Say on the axis which of its
+            positions open, <code>Opens</code>, and hear <code>OnOpenedChanged</code> (ADR-0937): a click on such a bar
+            raises the names gone into, outermost first. The page holds them, and hands them back as <code>Opened</code>
+            with the definition of what is there. The chart looks nothing up, so what is under a bar may come from the page's rows,
+            from a query or from a <a href="exchart/spec#bars-that-open-into-what-is-under-them">Chart Spec</a>.
+        </p>
+        <p>
+            <strong>The Trail</strong> above the plot, <code>All › Americas › Rates</code>, says whose bars these are, and
+            each name before the last goes back there. It stands at the top level too, as <code>All</code> alone, so that the
+            bars do not move as one is opened.
+        </p>
+        <DocsExample Builtin="typeof(OpeningBars)" Mud="typeof(OpeningBarsMud)" Files="@(["Examples/Chart/RegionalPnl.cs"])" CodeOpen="true" />
+        <MudSimpleTable Dense="true" Outlined="true" Class="docs-api-table mb-3">
+            <thead><tr><th style="width: 34%">Keys</th><th>What they do</th></tr></thead>
+            <tbody>
+                @foreach (var row in Keyboard.ExplainedAt("exchart/tooltip#bars-that-open"))
+                {
+                    <tr><td><KeyText Text="@row.Keys" /></td><td><KeyText Text="@row.What" /></td></tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        <p>
+            <strong>With a finger</strong>, the first tap shows the values, as it does everywhere, and a second one on the
+            same position goes in. The tooltip says which it is: "Click to open", "Tap again to open" or "Press Enter to open". A double
+            click goes in once.
+        </p>
+        <p>
+            <strong>Going in or back</strong> returns the range to the whole and lets the
+            <a href="exchart/tooltip#selecting-points">selected points</a> go, since both name positions of the level that is left. A series
+            hidden in the legend stays hidden. On a chart whose points can be selected, a plain click goes in where the
+            bar opens and selects where it does not; <kbd>Ctrl</kbd> with it, a box and <strong>Select points</strong> select on either.
+        </p>
+        <p>
+            <strong>A picture or a file says where it was saved.</strong> The summary a screen reader hears, the table's caption
+            and the name of a saved file carry the names gone into, and a saved picture's first note is "Opened: Americas › Rates".
+        </p>
+        <p>
+            Positions open on an axis of names. Pies, donuts and heat maps have none that do.
+        </p>
     </DocsSection>
 
     <DocsSection Title="The context menu">

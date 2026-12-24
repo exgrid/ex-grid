@@ -31,7 +31,8 @@ The page holds them, as it holds everything the user does to a chart ([ADR-0272]
 - **A plain drag still narrows the range** ([ADR-0273](0273-the-user-narrows-the-range-by-dragging-across-the-plot.md)). It is what every chart of the family does under a drag, and a chart that hears a selection must not lose it.
 - **Select points is there for whoever has no Shift key**: a finger, a switch, a hand that cannot hold and drag. While it is on, a finger's drag draws the box whichever way it goes, and the page does not scroll from the plot.
 - **The two commands are drawn only on a selectable chart**, by each Chrome as it draws the others: Select points shows in the toolbar that it is on, and reads *Stop selecting points* in the menu.
-- **What a click narrows, it still narrows**: a merged candle and a cell of several positions stand for a period, and a click goes into it ([ADR-0302](0302-past-the-plots-pixels-candles-merge-into-the-markets-own-periods.md), [ADR-0906](0906-a-heat-map-reads-each-series-as-a-row-of-colours-and-says-where-a-cell-has-no-value.md)). A box selects the rows under them.
+- **What a click narrows, it still narrows**: a merged candle and a cell of several positions stand for a period, and a click goes into it ([ADR-0302](0302-past-the-plots-pixels-candles-merge-into-the-markets-own-periods.md), [ADR-0906](0906-a-heat-map-reads-each-series-as-a-row-of-colours-and-says-where-a-cell-has-no-value.md)). A box selects the rows under them. So does a click go into a
+  position that opens ([ADR-0937](0937-a-position-opens-into-what-is-under-it-and-the-trail-above-the-plot-is-the-way-back.md)), and Ctrl, Select points and a box select it.
 
 ### What a box holds
 

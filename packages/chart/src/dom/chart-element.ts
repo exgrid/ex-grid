@@ -125,6 +125,14 @@ export interface ChartOptions {
      * definition's names no longer stand where the selection was made, with what is left of it there.
      */
     readonly onSelectionChanged?: (selected: readonly SelectedPoint[]) => void;
+    /** The names of the positions gone into, outermost first (ADR-0937), taken back from `onOpenedChanged`; none unless given. The definition handed beside it is of what is there. */
+    readonly opened?: readonly string[];
+    /**
+     * Hears the user go into a position the definition says opens (`axis.opens`), or back (ADR-0937), and is what makes a chart open: a click, a second tap
+     * and Enter go in, Backspace and a name of the Trail back. It is handed the whole new list, and answered with the definition of what is there and the
+     * list itself, together. The range and the selection, which name positions of the axis that is left, are returned and let go of first.
+     */
+    readonly onOpenedChanged?: (opened: readonly string[]) => void;
     /** The name a saved file takes, without its extension; the title's when absent, else `chart` (ADR-0282). */
     readonly fileName?: string;
     /** Whether a saved CSV puts a single quote before a field a spreadsheet would read as a formula, as
@@ -139,6 +147,9 @@ export interface ChartOptions {
 
 // The parts written over a panel's marks, before the first of which its chosen points are drawn (ADR-0935).
 const aboveMarks: ReadonlySet<string> = new Set(['event-rings', 'reference-labels', 'labels', 'legend']);
+
+// What stands between two names of the Trail where it is written as one text (ADR-0937).
+const trailBetween = ' › ';
 
 // The lattice, in CSS pixels, a drag across a scatter is followed on (ADR-0290).
 const dragCell = 4;
@@ -308,6 +319,12 @@ export class ChartElement {
     #box: BoxPress | null = null;
     #adds = false;
     #selecting = false;
+    // Going into a position (ADR-0937): whether the press chooses and so opens nothing, whether it is a tap on what was not read before, which reads it and no
+    // more, and whether the last click opened, so that the rest of a double click does nothing. And whether the keyboard pressed a name of the Trail.
+    #chooses = false;
+    #onlyReads = false;
+    #clickOpened = false;
+    #trailByKeys = false;
     // What is chosen, as the definition drawn counts it, and what is drawn of it, each kept while what it is made from stands.
     #chosenFrom: { readonly definition: ChartDefinition; readonly selected: readonly SelectedPoint[]; readonly points: ChosenPoints } | null = null;
     #chosenDrawn: { readonly built: Built; readonly points: ChosenPoints; readonly parts: ReadonlyMap<string, DrawingPart> } | null = null;
@@ -333,6 +350,7 @@ export class ChartElement {
     readonly #stage: HTMLDivElement;
     readonly #svg: SVGSVGElement;
     readonly #reader: HTMLDivElement;
+    #trail: { readonly element: HTMLElement; readonly shape: string } | null = null;
     readonly #title: SVGTitleElement;
     #filters: HTMLDivElement | null = null;
     readonly #notice: HTMLDivElement;
@@ -403,6 +421,7 @@ export class ChartElement {
         };
         listen('pointermove', e => { this.#onMove(e); });
         listen('pointerdown', e => { this.#onDown(e); });
+        listen('mousedown', e => { this.#onMouseDown(e); });
         listen('pointerup', e => { this.#onUp(e); });
         listen('pointercancel', () => { this.#onCancel(); });
         listen('pointerleave', () => { this.#onLeave(); });
@@ -439,9 +458,10 @@ export class ChartElement {
     /** Takes the options again, whole: what did not change costs nothing. */
     update(options: ChartOptions): void {
         this.#alive();
-        const { definition } = this.#options;
+        const { definition, opened: left = [] } = this.#options;
         this.#options = ChartElement.#checked(options);
         const handed = this.#take(this.#options);
+        this.#standAfter(left);
         // Names move as their values do, and a selection goes with its names (ADR-0935); one handed with the definition is in its terms already.
         const carried = handed ? this.#selected : carriedPoints(definition.axis, this.#options.definition.axis, this.#selected);
         const moved = carried !== this.#selected;
@@ -510,13 +530,14 @@ export class ChartElement {
         if (this.#destroyed || (format === 'csv' && this.#thinnedAtSource)) {
             return false;
         }
-        const name = fileName(this.#options.fileName, this.#options.title, format);
+        const name = fileName(this.#options.fileName, this.#titled(' - ', ' - '), format);
         if (format === 'csv') {
             save(name, mediaType(format), chartCsvWide(definition, metrics, view, { sanitizeFormulas: this.#options.sanitizeFormulas === true }));
             return true;
         }
         const svg = svgFile({
-            scene, width: this.#width, height: this.#height, fontSize: this.#fontSize, lineHeight: this.#lineHeight,
+            scene, notes: [...(this.#opened.length === 0 ? [] : [this.#word(chartWordIds.trailSaved, this.#opened.join(trailBetween))]), ...scene.notes],
+            width: this.#width, height: this.#height, fontSize: this.#fontSize, lineHeight: this.#lineHeight,
             summary: this.#summary, theme: screenTheme(this.#root), textWidth: resolveMetrics(metrics).textWidth,
         });
         if (format === 'svg') {
@@ -531,10 +552,10 @@ export class ChartElement {
 
     static #checked(options: ChartOptions): ChartOptions {
         // An untyped caller's options are checked here, at the boundary (CONVENTIONS.md).
-        const { definition, width, height, onSeriesVisibilityChanged, onRangeChanged, onScaleChanged, onPointClick, onSelectionChanged, selected, label, chrome }: {
+        const { definition, width, height, onSeriesVisibilityChanged, onRangeChanged, onScaleChanged, onPointClick, onSelectionChanged, onOpenedChanged, selected, opened, label, chrome }: {
             readonly definition?: unknown; readonly width?: unknown; readonly height?: unknown; readonly onSeriesVisibilityChanged?: unknown;
             readonly onRangeChanged?: unknown; readonly onScaleChanged?: unknown; readonly onPointClick?: unknown; readonly onSelectionChanged?: unknown;
-            readonly selected?: unknown; readonly label?: unknown; readonly chrome?: unknown;
+            readonly onOpenedChanged?: unknown; readonly selected?: unknown; readonly opened?: unknown; readonly label?: unknown; readonly chrome?: unknown;
         } = options;
         checkedChartChrome(chrome);
         if (!(definition instanceof ChartDefinition)) {
@@ -546,13 +567,16 @@ export class ChartElement {
             }
         }
         for (const [name, value] of [['onSeriesVisibilityChanged', onSeriesVisibilityChanged], ['onRangeChanged', onRangeChanged],
-            ['onScaleChanged', onScaleChanged], ['onPointClick', onPointClick], ['onSelectionChanged', onSelectionChanged], ['label', label]] as const) {
+            ['onScaleChanged', onScaleChanged], ['onPointClick', onPointClick], ['onSelectionChanged', onSelectionChanged], ['onOpenedChanged', onOpenedChanged], ['label', label]] as const) {
             if (value !== undefined && typeof value !== 'function') {
                 throw new TypeError(`An ExChart's ${name} is a function.`);
             }
         }
         if (selected !== undefined && !(Array.isArray(selected) && selected.every(isSelectedPoint))) {
             throw new TypeError('An ExChart\'s selected is a list of the points chosen, each its seriesId, a text, and its position, a finite number (ADR-0935).');
+        }
+        if (opened !== undefined && !(Array.isArray(opened) && opened.every(name => typeof name === 'string'))) {
+            throw new TypeError('An ExChart\'s opened is a list of the names gone into, each a text, outermost first (ADR-0937).');
         }
         return options;
     }
@@ -638,7 +662,7 @@ export class ChartElement {
     #inputs(): readonly unknown[] {
         const o = this.#options;
         return [o.definition, this.#width, this.#height, this.#density, o.legend, o.axisStyle, o.independentScales, o.colourSlots,
-            this.#hidden, this.#range, this.#scale, o.yScale, o.title, o.description,
+            this.#hidden, this.#range, this.#scale, o.yScale, o.title, o.description, this.#opened,
             // The words, not the caller's function, which a render may make again: they take room in the drawing (ADR-0751).
             ...Object.values(this.#changeWords)];
     }
@@ -713,7 +737,7 @@ export class ChartElement {
             ...(o.legend === undefined ? {} : { legend: o.legend }),
             changeWords: this.#changeWords,
         });
-        const summary = chartSummary(o.definition, scene, o.title, o.description);
+        const summary = chartSummary(o.definition, scene, this.#titled(': '), o.description);
         return { metrics, lineHeight, fontSize: font, view, scene, summary };
     }
 
@@ -865,6 +889,153 @@ export class ChartElement {
         return parts;
     }
 
+    // ---- Going into a position (ADR-0937) ----
+
+    // The names gone into, as the page last handed them: the chart draws what is there, never what it has asked for.
+    get #opened(): readonly string[] {
+        const { opened = [] } = this.#options;
+        return opened;
+    }
+
+    // Whether the axis' `position` opens: the definition says so, and someone hears it.
+    #isOpening(position: number): boolean {
+        return this.#options.onOpenedChanged !== undefined && this.#options.definition.axis.opens.includes(position);
+    }
+
+    // The position that opens where the pointer, a tap or a key counts `index` in a panel; `null` where none does.
+    #openingAt(panel: number, index: number): number | null {
+        const scene = this.#scene;
+        if (panel === stripPanel || scene.round !== null || scene.heatMap !== null) {
+            return null;
+        }
+        const position = scene.scatter ? this.#positionOfMark(index) : scene.positions[index]?.[0];
+        return position !== undefined && this.#isOpening(position) ? position : null;
+    }
+
+    #positionOfMark(index: number): number | undefined {
+        const m = this.#scene.marks[index];
+        return m === undefined ? undefined : elementAt(defined(this.#options.definition.series.find(s => s.id === m.seriesId), `the series ${m.seriesId}`).points, m.point).x;
+    }
+
+    // The position that opens and whose reading is on screen.
+    get #openingRead(): number | null {
+        return this.#reading === null || this.#pointerIndex === null || this.#tooltipDismissedAt !== null ? null : this.#openingAt(this.#pointerPanel, this.#pointerIndex);
+    }
+
+    // A click at `position`: whether it opens, and so chooses nothing. A tap that was the first to read it goes nowhere yet.
+    #into(position: number): boolean {
+        if (this.#chooses || !this.#isOpening(position)) {
+            return false;
+        }
+        if (!this.#onlyReads) {
+            this.#clickOpened = true;
+            this.#openTo([...this.#opened, labelName(this.#options.definition.axis, position)]);
+        }
+        return true;
+    }
+
+    // Asks for what stands under `opened`. The range and the selection name positions of the axis that is left, so each goes first, raised as it always is.
+    #openTo(opened: readonly string[]): void {
+        this.#resetRange();
+        if (!this.#destroyed && this.#selectable) {
+            this.#select(noPoints);
+        }
+        if (!this.#destroyed) {
+            this.#options.onOpenedChanged?.(opened);
+        }
+    }
+
+    // The page went into another level than `left`, whose positions are not this one's: what a tap read goes, and the keyboard stands on the name it came
+    // back from, or on the first.
+    #standAfter(left: readonly string[]): void {
+        const opened = this.#opened;
+        if (alike(left, opened)) {
+            return;
+        }
+        this.#tooltipDismissedAt = null;
+        if (this.#heldBy === 'tap') {
+            this.#setHeldBy('pointer');
+            this.#clearPointer();
+        }
+        if (this.#held !== null) {
+            const { axis } = this.#options.definition;
+            const from = left.length > opened.length && opened.every((name, i) => name === left[i]) ? left[opened.length] : undefined;
+            const x = Math.max(0, axis.labels.findIndex((_, i) => labelName(axis, i) === from));
+            this.#held = { ...this.#held, name: { ...this.#held.name, x } };
+        }
+    }
+
+    // What the tooltip says of going in where it stands, for whoever reads there.
+    get #hint(): string | null {
+        const [press, index] = [this.#press, this.#pointerIndex];
+        if (index === null || this.#selecting || this.#openingAt(this.#pointerPanel, index) === null || (press !== null && (press.index !== index || this.#onlyReads))) {
+            return null;
+        }
+        return this.#word(this.#heldBy === 'keys' ? chartWordIds.openByKey : this.#heldBy === 'tap' ? chartWordIds.openByTap : chartWordIds.openByClick);
+    }
+
+    // The title with what was opened after it, for what is read away from the Trail.
+    #titled(before: string, between: string = trailBetween): string | undefined {
+        const { title } = this.#options;
+        const named = title === undefined || title.trim() === '' ? [] : [title.trim()];
+        return this.#opened.length === 0 ? title : [...named, this.#opened.join(between)].join(before);
+    }
+
+    // The Trail over the plots: where the reader stands, and the way back. It stands at the top too, where the chart opens, so that the plot does not move.
+    // True where a name that held the keyboard was gone back to, and is a button no more.
+    #paintTrail(): boolean {
+        const opened = this.#opened;
+        const { definition, onOpenedChanged } = this.#options;
+        const old = this.#trail;
+        if (opened.length === 0 && (onOpenedChanged === undefined || definition.axis.opens.length === 0)) {
+            old?.element.remove();
+            this.#trail = null;
+            return false;
+        }
+        const names = [this.#word(chartWordIds.trailStart), ...opened];
+        const label = this.#word(chartWordIds.trail, this.#name);
+        const shape = JSON.stringify([label, names, onOpenedChanged !== undefined]);
+        if (old !== null && old.shape === shape) {
+            if (this.#stage.previousElementSibling !== old.element) {
+                this.#stage.before(old.element);
+            }
+            return false;
+        }
+        const active = old === null || !this.#holdsKeyboard(old.element) ? null : this.#activeElement();
+        const at = active === null ? null : active.getAttribute('data-ex-depth');
+        const trail = document.createElement('nav');
+        trail.className = 'ex-chart-trail';
+        trail.setAttribute('aria-label', label);
+        const list = document.createElement('ol');
+        for (const [depth, name] of names.entries()) {
+            const item = document.createElement('li');
+            if (depth === names.length - 1 || onOpenedChanged === undefined) {
+                item.textContent = name;
+            } else {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'ex-chart-trail-name';
+                button.setAttribute('data-ex-depth', String(depth));
+                button.textContent = name;
+                item.append(button);
+            }
+            if (depth === names.length - 1) {
+                item.setAttribute('aria-current', 'location');
+            }
+            list.append(item);
+        }
+        trail.append(list);
+        old?.element.remove();
+        this.#stage.before(trail);
+        this.#trail = { element: trail, shape };
+        if (at === null || !this.#keyboardDropped()) {
+            return false;
+        }
+        const same = trail.querySelector<HTMLElement>(`[data-ex-depth="${at}"]`);
+        same?.focus({ preventScroll: true });
+        return same === null;
+    }
+
     // ---- The keyboard and the finger (ADR-0930) ----
 
     // The series the keyboard is on, which stands out in the tooltip and on the guide.
@@ -954,6 +1125,14 @@ export class ChartElement {
             this.#select(noPoints);
             return;
         }
+        if (event.key === 'Backspace' && this.#opened.length > 0 && this.#options.onOpenedChanged !== undefined
+            && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+            event.preventDefault();
+            if (!event.repeat) {
+                this.#openTo(this.#opened.slice(0, -1));
+            }
+            return;
+        }
         // With Ctrl or Cmd held, Enter chooses one more point or one less (ADR-0935).
         const adds = chosen && this.#selectable && (event.ctrlKey || event.metaKey);
         if ((step === undefined && !chosen) || (!adds && (event.ctrlKey || event.metaKey)) || event.altKey || event.shiftKey) {
@@ -968,6 +1147,8 @@ export class ChartElement {
             this.#goTo(stepFrom(this.#options.definition, this.#scene, place, step));
         } else if (!event.repeat) {
             this.#adds = adds || this.#selecting;
+            this.#chooses = this.#adds;
+            this.#onlyReads = false;
             this.#clickAt(place);
         }
     }
@@ -975,10 +1156,12 @@ export class ChartElement {
     // A click where the keyboard is: what a press let go there raises. A series that has no value there names no point.
     #clickAt({ panel, index, series }: ReadPlace): void {
         const scene = this.#scene;
-        if (panel === stripPanel || series === null) {
+        if (panel === stripPanel) {
             return;
         }
-        if (scene.round !== null) {
+        if (series === null) {
+            this.#intoAt(panel, index);
+        } else if (scene.round !== null) {
             this.#clickSlice(index);
         } else if (scene.heatMap !== null) {
             this.#releaseCell(scene.heatMap, index, index);
@@ -988,7 +1171,16 @@ export class ChartElement {
             const position = elementAt(scene.positions, index)[0];
             if (linesAt(this.#options.definition, scene, position, panel).some(l => l.id === series && l.value !== null)) {
                 this.#clickSeries(series, position, panel);
+            } else {
+                this.#into(position);
             }
+        }
+    }
+
+    #intoAt(panel: number, index: number): void {
+        const position = this.#openingAt(panel, index);
+        if (position !== null) {
+            this.#into(position);
         }
     }
 
@@ -1004,13 +1196,15 @@ export class ChartElement {
         const [left, top] = [Math.min(...boxes.map(b => b.x)), Math.min(...boxes.map(b => b.y))];
         const [right, foot] = [Math.max(...boxes.map(b => b.x + b.width)), Math.max(...boxes.map(b => b.y + b.height))];
         reader.style.cssText = `left:${n(left)}px;top:${n(top)}px;width:${n(right - left)}px;height:${n(foot - top)}px`;
-        reader.setAttribute('aria-label', this.#word(chartWordIds.read, this.#name));
+        const titled = this.#titled(': ');
+        reader.setAttribute('aria-label', this.#word(chartWordIds.read, titled === undefined || titled.trim() === '' ? this.#name : titled));
         reader.setAttribute('aria-orientation', scene.down ? 'vertical' : 'horizontal');
         // With nothing to read it is no tab stop; a keyboard that is on it stays, and reads what the next data brings.
         reader.tabIndex = place === undefined ? -1 : 0;
         const said = place === undefined ? this.#word(chartWordIds.nothingToRead)
             : readingText(this.#readingOf(place.index, place.panel, this.#heightOf(place)), scene.scatter || scene.round !== null || scene.heatMap !== null ? null : place.series)
-                + (this.#isChosen(place) ? `, ${this.#word(chartWordIds.selected)}` : '');
+                + (this.#isChosen(place) ? `, ${this.#word(chartWordIds.selected)}` : '')
+                + (!this.#selecting && this.#openingAt(place.panel, place.index) !== null ? `, ${this.#word(chartWordIds.openByKey)}` : '');
         reader.setAttribute('aria-valuemin', '1');
         reader.setAttribute('aria-valuemax', String(place === undefined ? 1 : placesBeside(scene, place.panel)));
         reader.setAttribute('aria-valuenow', String(place === undefined ? 1 : place.index + 1));
@@ -1233,10 +1427,16 @@ export class ChartElement {
             return;
         }
         const at = this.#locate(event);
-        // A press begins a reading of its own, so what a tap or a key held goes (ADR-0930).
+        // What a finger or a pen taps opens where it was read before; until then the tap reads it (ADR-0937). A mouse reads as it moves.
+        const taps = event.pointerType === 'touch' || event.pointerType === 'pen';
+        const read = taps ? this.#openingRead : undefined;
+        // A press begins a reading of its own, so what a tap or a key held goes (ADR-0930). A mouse pressed where it rested reads there.
         if (at !== null && this.#heldBy !== 'pointer') {
             this.#setHeldBy('pointer');
             this.#clearPointer();
+            if (!taps) {
+                this.#report(at);
+            }
             this.#paintPointer();
         }
         // The strip narrows nothing and no point stands in it, so a press there starts nothing.
@@ -1250,6 +1450,8 @@ export class ChartElement {
         const index = this.#indexAt(at);
         const scene = this.#scene;
         this.#adds = this.#selecting || event.ctrlKey || event.metaKey;
+        this.#chooses = this.#selectable && (this.#adds || event.shiftKey);
+        this.#onlyReads = read !== undefined && (read === null || read !== this.#openingAt(at.panel, index));
         // With Shift held, or while Select points is on, a drag draws a box and narrows nothing (ADR-0935). There is none over circles.
         if (this.#selectable && scene.round === null && (this.#selecting || event.shiftKey) && at.panel >= 0 && at.panel < scene.panels.length) {
             this.#box = { version: this.#version, index, x: this.#snap(at.x), y: this.#snap(at.y), panel: at.panel, at: null };
@@ -1267,6 +1469,15 @@ export class ChartElement {
             return;
         }
         this.#press = { version: this.#version, index };
+    }
+
+    // The later clicks of a double click whose first went in are taken against bars nobody has seen, or against those gone from: they do nothing (ADR-0937).
+    #onMouseDown(event: MouseEvent): void {
+        if (event.detail <= 1) {
+            this.#clickOpened = false;
+        } else if (this.#clickOpened) {
+            [this.#press, this.#pressAt, this.#box] = [null, null, null];
+        }
     }
 
     #onUp(event: PointerEvent): void {
@@ -1371,7 +1582,7 @@ export class ChartElement {
             const line = reading === null || point === null ? undefined : this.#clicked(reading, position, point);
             if (line !== undefined) {
                 this.#clickSeries(line, position, this.#pointerPanel);
-            } else {
+            } else if (!this.#into(position)) {
                 this.#choose(noPoints, this.#adds);
             }
             return;
@@ -1393,11 +1604,12 @@ export class ChartElement {
         }
     }
 
-    // A click on `points`, told and then chosen. Where what heard it drew other data, they are no longer what is shown, and none is chosen (spine rule 6).
+    // A click on `points`, told, and then gone into or chosen. Where what heard it drew other data, they are no longer what is shown, and neither is done
+    // (spine rule 6).
     #raiseClick(click: ChartPointClick, points: ChosenPoints): void {
         const version = this.#version;
         this.#options.onPointClick?.(click);
-        if (!this.#destroyed && this.#version === version) {
+        if (!this.#destroyed && this.#version === version && !this.#into(click.position)) {
             this.#choose(points, this.#adds);
         }
     }
@@ -1655,6 +1867,13 @@ export class ChartElement {
         if (button === null || button.disabled || !this.#root.contains(button)) {
             return;
         }
+        const depth = button.getAttribute('data-ex-depth');
+        if (depth !== null && button.closest('.ex-chart-trail') !== null) {
+            // A click no pointer made has no count of presses.
+            this.#trailByKeys = event.detail === 0;
+            this.#openTo(this.#opened.slice(0, Number(depth)));
+            return;
+        }
         const command = button.getAttribute('data-ex-command');
         if (command !== null && button.closest('.ex-chart-menu') !== null) {
             const chosen = this.#menuCommands().find(c => c.id === command);
@@ -1675,7 +1894,7 @@ export class ChartElement {
     }
 
     #onDoubleClick(event: MouseEvent): void {
-        if (event.target instanceof Element && event.target.closest('.ex-chart-hit') !== null) {
+        if (!this.#clickOpened && event.target instanceof Element && event.target.closest('.ex-chart-hit') !== null) {
             this.#resetRange();
         }
     }
@@ -1834,7 +2053,12 @@ export class ChartElement {
         } else {
             this.#placeToolbarSlot();
         }
+        const wentBack = this.#paintTrail();
         this.#paintStage();
+        // The plots take the keyboard from a name it went back by, and never the page's body.
+        if (wentBack && this.#trailByKeys && this.#keyboardDropped()) {
+            this.#reader.focus({ preventScroll: true });
+        }
         this.#paintMenu();
         this.#paintNotes();
         this.#paintTable();
@@ -2221,10 +2445,13 @@ export class ChartElement {
         }
         const reading = this.#tooltipDismissedAt === null ? this.#reading : null;
         const box = this.#box;
+        // The pointer is a hand where its click goes in.
+        const opens = this.#heldBy === 'pointer' && this.#hint !== null;
+        this.#hits.forEach(hit => { hit.classList.toggle('ex-chart-hit-opens', opens); });
         const markup = box !== null && box.at !== null && box.version === this.#version && this.#isThinned(box.panel)
             ? boxRefusalMarkup(this.#word(chartWordIds.boxThinned), box, this.#width, this.#lineHeight) : tooltipMarkup(reading, this.#current, this.#tooltipPlace(), this.#lineHeight,
             count => this.#word(count === 1 ? chartWordIds.oneMoreSeries : chartWordIds.moreSeries, String(count)),
-            count => this.#word(count === 1 ? chartWordIds.oneMoreEvent : chartWordIds.moreEvents, String(count)));
+            count => this.#word(count === 1 ? chartWordIds.oneMoreEvent : chartWordIds.moreEvents, String(count)), this.#hint);
         if (markup === this.#tooltipMarkup) {
             return;
         }
@@ -2406,7 +2633,7 @@ export class ChartElement {
         const half = this.#lineHeight / 2;
         const reach = Math.max(half, ...bars.map(b => Math.abs(b.x - at) + b.halfWidth)) + half / 2;
         const { lines, more, totals } = this.#reading;
-        const height = (2 + lines.reduce((sum, l) => sum + linesTaken(l), 0) + totals.length + (more > 0 ? 1 : 0)) * this.#lineHeight;
+        const height = (2 + lines.reduce((sum, l) => sum + linesTaken(l), 0) + totals.length + (more > 0 ? 1 : 0) + (this.#hint === null ? 0 : 1)) * this.#lineHeight;
         const foot = plot.y + plot.height;
         const above = at + reach + height > foot && at - plot.y > foot - at;
         const flip = plot.x + plot.width / 2 > this.#width * 2 / 3;
@@ -2505,7 +2732,8 @@ export class ChartElement {
 
     #paintTable(): void {
         const shown: ChartTable | 'notice' | null = !this.#tableOpen ? null : this.#thinnedAtSource ? 'notice' : this.#table;
-        const caption = this.#options.title === undefined || this.#options.title.trim() === '' ? this.#word(chartWordIds.chartData) : this.#options.title;
+        const titled = this.#titled(': ');
+        const caption = titled === undefined || titled.trim() === '' ? this.#word(chartWordIds.chartData) : titled;
         // The notice's words matter only while it is shown: a table's cells are not walked for text they never hold.
         const notice = shown === 'notice' ? this.#word(chartWordIds.thinnedAtSource) : '';
         const block = this.#tableBlock;

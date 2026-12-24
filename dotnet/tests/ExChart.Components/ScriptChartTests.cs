@@ -174,6 +174,33 @@ public class ScriptChartTests : BunitContext
         Assert.Equal(1, Assert.Single(_chart.Invocations["dropRange"]).Arguments[0]);
     }
 
+    [Fact] // ADR-0937: the page holds the names gone into; the whole new list is raised, and what the page answers goes back with the definition of what is there
+    public async Task ADR0937_what_was_opened_is_raised_whole_and_handed_back()
+    {
+        static ChartDefinition Bars(IReadOnlyList<int> opens, params string[] names) =>
+            new(ChartAxis.Categories(names) with { Opens = opens.ToEquatableList() }, [ChartSeries.Of("pnl", "P&L", SeriesKind.Amount, [.. names.Select((_, i) => P(i, i + 1))])]);
+        IReadOnlyList<string>? raised = null;
+        var cut = Render<ScriptChart>(ps => ps
+            .Add(c => c.Definition, Bars([0], "Americas", "Asia"))
+            .Add(c => c.OnOpenedChanged, (IReadOnlyList<string> opened) => raised = opened));
+        var first = Attached(_module, "attachChart");
+        Assert.Equal("""["openedChanged"]""", first.GetProperty("options").GetProperty("hears").GetRawText());
+        Assert.Equal("[]", first.GetProperty("options").GetProperty("opened").GetRawText());
+        Assert.Equal("[0]", first.GetProperty("definition").GetProperty("axis").GetProperty("opens").GetRawText());
+
+        await Bridge("attachChart").Value.Heard("openedChanged", Parsed("""["Americas"]"""));
+        Assert.Equal(["Americas"], raised);
+        cut.Render(ps => ps.Add(c => c.Definition, Bars([], "Rates", "Credit")).Add(c => c.Opened, raised));
+        var sent = Parsed(_chart.Invocations["update"][^1].Arguments[0]);
+        Assert.Equal("""["Americas"]""", sent.GetProperty("options").GetProperty("opened").GetRawText());
+        Assert.Equal("[]", sent.GetProperty("definition").GetProperty("axis").GetProperty("opens").GetRawText());
+
+        // Named on data the page has replaced since, the names mean what they did.
+        cut.Render(ps => ps.Add(c => c.Definition, Bars([], "Rates", "Credit", "FX")));
+        await Bridge("attachChart").Value.Heard("openedChanged", Parsed("[]"));
+        Assert.Empty(raised!);
+    }
+
     [Fact] // ADR-0935: the points the user selected are raised whole with the Row Keys the points were handed in with, and what the page holds goes back by series
     public async Task ADR0935_the_selection_is_raised_and_handed_back()
     {

@@ -98,6 +98,9 @@ export function heatRefusal(heat: HeatMap, axis: ChartAxis, series: readonly Cha
     if (axis.down) {
         return 'A heat map\'s rows are its series, so its positions run across.';
     }
+    if (axis.opens.length > 0) {
+        return 'A heat map\'s positions do not open: a cell stands in a row and a column, and nothing says which of them a click goes into.';
+    }
     if (axis.effectiveScale === 'logarithmic') {
         return 'A heat map\'s columns are each a step of the axis\' own units, which a logarithmic axis draws ever narrower.';
     }

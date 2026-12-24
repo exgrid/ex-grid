@@ -1,0 +1,1626 @@
+{
+  "about": "A Chart Spec whose labels open into the columns under them (ADR-0937): the bars of what was opened, each the exact sum of the rows under its name, what still opens, the rows under a bar, and what is not said beside it.",
+  "kind": "chart",
+  "tables": {
+    "trades": {
+      "id": [
+        "t1",
+        "t2",
+        "t3",
+        "t4",
+        "t5",
+        "t6",
+        "t7"
+      ],
+      "region": [
+        "Americas",
+        "EMEA",
+        "Americas",
+        "Americas",
+        "EMEA",
+        "Americas",
+        "Asia"
+      ],
+      "desk": [
+        "Rates",
+        "Rates",
+        "Credit",
+        "Rates",
+        "FX",
+        "Rates",
+        null
+      ],
+      "trader": [
+        "Ito",
+        "Weber",
+        "Ruiz",
+        "Chen",
+        "Weber",
+        "Ito",
+        "Sato"
+      ],
+      "book": [
+        "Cash",
+        "Swap",
+        "Cash",
+        "Swap",
+        "Cash",
+        "Cash",
+        "Swap"
+      ],
+      "year": [
+        2025,
+        2026,
+        2026,
+        2025,
+        2026,
+        2026,
+        2026
+      ],
+      "pnl": [
+        {
+          "decimal": "0.1"
+        },
+        {
+          "decimal": "5"
+        },
+        {
+          "decimal": "2"
+        },
+        {
+          "decimal": "0.2"
+        },
+        {
+          "decimal": "-3"
+        },
+        {
+          "decimal": "0.4"
+        },
+        {
+          "decimal": "1"
+        }
+      ]
+    },
+    "gaps": {
+      "region": [
+        "Americas",
+        "Americas",
+        "EMEA",
+        "EMEA"
+      ],
+      "desk": [
+        "Rates",
+        "Credit",
+        "Rates",
+        "FX"
+      ],
+      "pnl": [
+        1,
+        null,
+        3,
+        4
+      ]
+    },
+    "none": {
+      "region": [],
+      "desk": [],
+      "pnl": []
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0937: a chart that drills opens on x, a bar the exact sum of the rows under its name, and every name opens",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            "trader"
+          ],
+          "title": "Region"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "points": [
+        {
+          "seriesId": "p",
+          "position": 0
+        },
+        {
+          "seriesId": "p",
+          "position": 1
+        },
+        {
+          "seriesId": "p",
+          "position": 2
+        },
+        {
+          "seriesId": "p",
+          "position": 3
+        }
+      ],
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Americas",
+            "EMEA",
+            "Asia"
+          ]
+        },
+        {
+          "at": "definition.series.0.points",
+          "map": "y",
+          "is": [
+            2.7,
+            2,
+            1
+          ]
+        },
+        {
+          "at": "definition.axis.opens",
+          "is": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "at": "definition.axis.title",
+          "is": "Region"
+        },
+        {
+          "at": "opened",
+          "empty": true
+        },
+        {
+          "at": "opensInto",
+          "is": [
+            "desk",
+            "trader"
+          ]
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "P&L: 7 rows are added up into 3 bars."
+          ]
+        },
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "trades",
+            "rows": [
+              0,
+              2,
+              3,
+              5
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "trades",
+            "rows": [
+              1,
+              4
+            ]
+          }
+        },
+        {
+          "at": "rows.2",
+          "is": {
+            "data": "trades",
+            "rows": [
+              6
+            ]
+          }
+        },
+        {
+          "at": "rows.3",
+          "is": {
+            "data": "trades",
+            "rows": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0937: one gone into stands by the next column, which is what its axis is then of, and its names open too",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            "trader"
+          ],
+          "title": "Region"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "opened": [
+        "Americas"
+      ],
+      "points": [
+        {
+          "seriesId": "p",
+          "position": 0
+        },
+        {
+          "seriesId": "p",
+          "position": 1
+        }
+      ],
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Rates",
+            "Credit"
+          ]
+        },
+        {
+          "at": "definition.series.0.points",
+          "map": "y",
+          "is": [
+            0.7,
+            2
+          ]
+        },
+        {
+          "at": "definition.axis.opens",
+          "is": [
+            0,
+            1
+          ]
+        },
+        {
+          "at": "definition.axis.title",
+          "is": "desk"
+        },
+        {
+          "at": "opened",
+          "is": [
+            "Americas"
+          ]
+        },
+        {
+          "at": "opensInto",
+          "is": [
+            "trader"
+          ]
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "P&L: 4 rows are added up into 2 bars."
+          ]
+        },
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "trades",
+            "rows": [
+              0,
+              3,
+              5
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "trades",
+            "rows": [
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0937: at the last column nothing opens",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            "trader"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "opened": [
+        "Americas",
+        "Rates"
+      ],
+      "points": [
+        {
+          "seriesId": "p",
+          "position": 0
+        }
+      ],
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Ito",
+            "Chen"
+          ]
+        },
+        {
+          "at": "definition.series.0.points",
+          "map": "y",
+          "is": [
+            0.5,
+            0.2
+          ]
+        },
+        {
+          "at": "definition.axis.opens",
+          "empty": true
+        },
+        {
+          "at": "definition.axis.title",
+          "is": "trader"
+        },
+        {
+          "at": "opened",
+          "is": [
+            "Americas",
+            "Rates"
+          ]
+        },
+        {
+          "at": "opensInto",
+          "empty": true
+        },
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "trades",
+            "rows": [
+              0,
+              5
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0937: a row that names nothing stands under (blank), and is gone into by that name",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            "trader"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "opened": [
+        "Asia"
+      ],
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "(blank)"
+          ]
+        },
+        {
+          "at": "definition.axis.opens",
+          "is": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0937: what is under (blank)",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            "trader"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "opened": [
+        "Asia",
+        "(blank)"
+      ],
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Sato"
+          ]
+        },
+        {
+          "at": "definition.series.0.points",
+          "map": "y",
+          "is": [
+            1
+          ]
+        },
+        {
+          "at": "remarks",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0937: a name no row is under is a chart of nothing",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            "trader"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "opened": [
+        "Africa"
+      ],
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "empty": true
+        },
+        {
+          "at": "definition.series.0.points",
+          "empty": true
+        },
+        {
+          "at": "remarks",
+          "empty": true
+        },
+        {
+          "at": "opened",
+          "is": [
+            "Africa"
+          ]
+        },
+        {
+          "at": "opensInto",
+          "is": [
+            "trader"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0937: a table of no rows is read too",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "none",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "empty": true
+        },
+        {
+          "at": "remarks",
+          "empty": true
+        },
+        {
+          "at": "opensInto",
+          "is": [
+            "desk"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0937: each value of a split is added up on its own, and a stack's parts are of the level shown",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            "trader"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl",
+            "split": "book",
+            "stack": "Net",
+            "noRow": "zero"
+          }
+        ]
+      },
+      "opened": [
+        "Americas"
+      ],
+      "points": [
+        {
+          "seriesId": "p/Swap",
+          "position": 0
+        },
+        {
+          "seriesId": "p/Swap",
+          "position": 1
+        }
+      ],
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Rates",
+            "Credit"
+          ]
+        },
+        {
+          "at": "definition.series.0.id",
+          "is": "p/Cash"
+        },
+        {
+          "at": "definition.series.0.points",
+          "map": "y",
+          "is": [
+            0.5,
+            2
+          ]
+        },
+        {
+          "at": "definition.series.1.points",
+          "map": "y",
+          "is": [
+            0.2,
+            0
+          ]
+        },
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "trades",
+            "rows": [
+              3
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "trades",
+            "rows": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0937: the names stand in the order of their sums, and the shares reached are of the level shown",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            "trader"
+          ],
+          "order": {
+            "most": 1
+          }
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl",
+            "cumulative": "Reached"
+          }
+        ]
+      },
+      "opened": [
+        "Americas"
+      ],
+      "points": [
+        {
+          "seriesId": "p",
+          "position": 0
+        }
+      ],
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Credit"
+          ]
+        },
+        {
+          "at": "definition.series.0.points",
+          "map": "y",
+          "is": [
+            2
+          ]
+        },
+        {
+          "at": "definition.series.1.id",
+          "is": "p/cumulative"
+        },
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "trades",
+            "rows": [
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0937: numbers name what opens as a split's values are named",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "year",
+            "desk"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "opened": [
+        "Americas"
+      ],
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "2025",
+            "2026"
+          ]
+        },
+        {
+          "at": "definition.series.0.points",
+          "map": "y",
+          "is": [
+            0.3,
+            2.4
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0937: a bar one of whose rows has no value has none, and the chart says how many",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "gaps",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.points",
+          "map": "y",
+          "is": [
+            null,
+            7
+          ]
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "P&L: 4 rows are added up into 2 bars.",
+            "P&L: 1 of 2 bars has no value, a row under it having none in \"pnl\"."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0937: two series of two tables each say what their rows are under",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          },
+          {
+            "id": "q",
+            "name": "q",
+            "kind": "amount",
+            "data": "gaps",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "opened": [
+        "Americas"
+      ],
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Rates",
+            "Credit"
+          ]
+        },
+        {
+          "at": "definition.series.0.points",
+          "map": "y",
+          "is": [
+            0.7,
+            2
+          ]
+        },
+        {
+          "at": "definition.series.1.points",
+          "map": "y",
+          "is": [
+            1,
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0937: the answer says where a click leads, and what was added up",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            "trader"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "has": "A click on a bar opens it into desk, then trader."
+        },
+        {
+          "at": "answer.text",
+          "has": "P&L: 7 rows are added up into 3 bars."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0937: only a labels axis drills",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "dates",
+          "drill": [
+            "desk"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.drill",
+        "message": "axis.drill: the axis places dates, and only a labels axis' names open into others: a period is gone into by narrowing the range."
+      }
+    },
+    {
+      "name": "ADR-0937: drill is a list of columns, not []",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": []
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.drill",
+        "message": "axis.drill is a list of columns, in the order they are gone into, such as [\"desk\", \"trader\"] under an x of regions."
+      }
+    },
+    {
+      "name": "ADR-0937: drill is a list of columns, not \"desk\"",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": "desk"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.drill",
+        "message": "axis.drill is a list of columns, in the order they are gone into, such as [\"desk\", \"trader\"] under an x of regions."
+      }
+    },
+    {
+      "name": "ADR-0937: a level is a column's name",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            3
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.drill[1]",
+        "message": "axis.drill[1] is a column's name."
+      }
+    },
+    {
+      "name": "ADR-0937: a column is gone into once",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            "desk"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.drill[1]",
+        "message": "axis.drill[1] \"desk\" is named twice: a name is gone into once."
+      }
+    },
+    {
+      "name": "ADR-0937: x is not under itself",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "region"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.drill[0]",
+        "message": "axis.drill[0] \"region\" is series[0].x itself: drill names the columns under x, the first one a click on a bar opens into first."
+      }
+    },
+    {
+      "name": "ADR-0937: y is no name to go into",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "pnl"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.drill[0]",
+        "message": "axis.drill[0] \"pnl\" is series[0].y itself: drill names the columns under x, the first one a click on a bar opens into first."
+      }
+    },
+    {
+      "name": "ADR-0937: the rows of every series say what they are under",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            "trader"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          },
+          {
+            "id": "q",
+            "name": "q",
+            "kind": "amount",
+            "data": "gaps",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.drill[1]",
+        "message": "axis.drill[1]: \"gaps\", which series[1] reads, has no column \"trader\"; its columns are region, desk, pnl. The rows of every series say what they are under."
+      }
+    },
+    {
+      "name": "ADR-0937: what does not add up does not drill",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            "trader"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          },
+          {
+            "id": "v",
+            "name": "v",
+            "kind": "level",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[1].kind",
+        "message": "series[1].kind \"level\" does not add up, and beside axis.drill a bar is the sum of what is under it: only an amount is."
+      }
+    },
+    {
+      "name": "ADR-0937: groups are not said beside it",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            "trader"
+          ],
+          "groups": [
+            "desk"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.groups",
+        "message": "axis.groups is not said beside drill: a group is what its names would be opened from."
+      }
+    },
+    {
+      "name": "ADR-0937: a line is read against the bars it was said for",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            "trader"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Limit",
+            "at": 5
+          }
+        ]
+      },
+      "refused": {
+        "path": "referenceLines",
+        "message": "referenceLines is not said beside axis.drill: a line is read against the bars it was said for, and a click opens others."
+      }
+    },
+    {
+      "name": "ADR-0937: a mark stands at a position of its own",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            "trader"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          }
+        ],
+        "eventMarks": [
+          {
+            "name": "Limit",
+            "at": "EMEA"
+          }
+        ]
+      },
+      "refused": {
+        "path": "eventMarks",
+        "message": "eventMarks is not said beside axis.drill: a mark stands at a position of its own, and a click opens others."
+      }
+    },
+    {
+      "name": "ADR-0937: a slice does not open",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            "trader"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl",
+            "split": "desk",
+            "stack": "All",
+            "share": true
+          }
+        ],
+        "round": "pie"
+      },
+      "refused": {
+        "path": "round",
+        "message": "round is not said beside axis.drill: a slice is a series, and only a position opens."
+      }
+    },
+    {
+      "name": "ADR-0937: a cell does not open",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            "trader"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl",
+            "split": "book"
+          }
+        ],
+        "heatMap": {}
+      },
+      "refused": {
+        "path": "heatMap",
+        "message": "heatMap is not said beside axis.drill: a cell stands in a row and a column, and nothing says which of them a click goes into."
+      }
+    },
+    {
+      "name": "ADR-0937: a target is of one level's bars",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            "trader"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl",
+            "target": {
+              "name": "Budget",
+              "column": "pnl"
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].target",
+        "message": "series[0].target is not said beside axis.drill: it is what one position is read against, and a click opens others."
+      }
+    },
+    {
+      "name": "ADR-0937: a row's own label is not a bar's",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            "trader"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl",
+            "label": "id"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].label",
+        "message": "series[0].label is not said beside axis.drill: it names one row, and a bar stands for every row under it."
+      }
+    },
+    {
+      "name": "ADR-0937: a wrong spec is refused the same when something is opened",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk",
+            "desk"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "trades",
+            "x": "region",
+            "y": "pnl"
+          }
+        ]
+      },
+      "opened": [
+        "Americas"
+      ],
+      "refused": {
+        "path": "axis.drill[1]",
+        "message": "axis.drill[1] \"desk\" is named twice: a name is gone into once."
+      }
+    },
+    {
+      "name": "ADR-0937: only a label opens",
+      "definition": {
+        "axis": {
+          "values": "numbers",
+          "opens": [
+            0
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "The axis places numbers, and only a label opens into what is under it: a period is gone into by narrowing the range."
+      ]
+    },
+    {
+      "name": "ADR-0937: position 2 is no label's place",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ],
+          "opens": [
+            0,
+            2
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "The axis has 2 labels and says position 2 opens: each is a label's place among them, from 0."
+      ]
+    },
+    {
+      "name": "ADR-0937: position -1 is no label's place",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ],
+          "opens": [
+            0,
+            -1
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "The axis has 2 labels and says position -1 opens: each is a label's place among them, from 0."
+      ]
+    },
+    {
+      "name": "ADR-0937: a heat map's columns do not open",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ],
+          "opens": [
+            0
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ],
+        "heatMap": {}
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "A heat map's positions do not open: a cell stands in a row and a column, and nothing says which of them a click goes into."
+      ]
+    },
+    {
+      "name": "ADR-0937: a donut's circles do not open",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ],
+          "opens": [
+            0
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "stack": "All",
+            "share": true,
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ],
+        "round": "donut"
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "A donut's positions do not open: a slice is a series, and a circle is every slice of it."
+      ]
+    }
+  ]
+}

@@ -278,6 +278,13 @@ hands them back, and what is not selected is drawn paler
 ([ADR-0935](./docs/adr/0935-the-user-selects-points-of-a-chart-by-click-and-by-a-box-and-the-page-holds-them.md)).
 _Avoid_: Selection (a grid's cells), highlighted point (what the pointer is on), brush
 
+**Trail**:
+The names gone into on a chart whose positions open into what is under them, outermost first, written
+above the plot as the way back: `All › Americas › Rates`. The Consumer holds them, as what was *opened*,
+and answers with the bars that are there
+([ADR-0937](./docs/adr/0937-a-position-opens-into-what-is-under-it-and-the-trail-above-the-plot-is-the-way-back.md)).
+_Avoid_: breadcrumb, drill-down (a pivot's Show Details)
+
 **Chart Spec**:
 A chart said in JSON, as an AI writes it: the Data Handles and columns it reads, each series' Series
 Kind, and its Notes, against a published schema with a version. It holds no data; a Reference Line's value
@@ -343,12 +350,13 @@ values in named columns are those of the rows selected or shown, compared as tup
 ([ADR-0340](./docs/adr/0340-an-ai-composes-a-board-once-and-a-workflow-reuses-it-without-ai.md),
 [ADR-0884](./docs/adr/0884-a-link-may-narrow-by-a-pivots-filters-so-its-slicers-filter-the-board.md)).
 The rows selected in a chart are those its Selected Points were read from
-([ADR-0936](./docs/adr/0936-a-boards-link-may-start-at-a-chart-whose-selected-points-narrow-by-the-rows-they-were-read-from.md)).
+([ADR-0936](./docs/adr/0936-a-boards-link-may-start-at-a-chart-whose-selected-points-narrow-by-the-rows-they-were-read-from.md)),
+or where none is, those under what was opened in it.
 _Avoid_: filter link, cross-filter, master-detail
 
 **Board Diff**:
 What the user changed while a Board ran (sorts, widths, the groups opened or closed in a grid, a pivot's
-layout, a chart's range, a sheet's cells, the Entered Columns' values), raised as one diff the host may lay over the Board next time
+layout, a chart's range and Trail, a sheet's cells, the Entered Columns' values), raised as one diff the host may lay over the Board next time
 ([ADR-0340](./docs/adr/0340-an-ai-composes-a-board-once-and-a-workflow-reuses-it-without-ai.md)).
 _Avoid_: board state, user settings
 

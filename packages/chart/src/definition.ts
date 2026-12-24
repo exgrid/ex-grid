@@ -29,7 +29,7 @@ const kinds = new Set(['level', 'rateOverInterval', 'amountPerPeriod', 'observat
 
 /** The horizontal axis with its defaults applied. */
 export function chartAxis(options: ChartAxisOptions): ChartAxis {
-    const { values, title = '', labels = [], groups = [], named = [], daysPerYear = 365.25, packed = false, down = false } = options;
+    const { values, title = '', labels = [], groups = [], named = [], daysPerYear = 365.25, packed = false, down = false, opens = [] } = options;
     const effectiveScale = options.scale === undefined ? (values === 'labels' ? 'categories' : 'proportional') : options.scale;
     return Object.freeze({
         values, title,
@@ -38,6 +38,7 @@ export function chartAxis(options: ChartAxisOptions): ChartAxis {
         groups: Object.freeze(groups.map(names => Object.freeze([...names]))),
         named: Object.freeze(named.map(n => Object.freeze([n[0], n[1]] as const))),
         daysPerYear, packed, down,
+        opens: Object.freeze([...opens]),
         ...(options.binWidth === undefined ? {} : { binWidth: options.binWidth }),
         ...(options.format === undefined ? {} : { format: options.format }),
         ...(options.formatCode === undefined ? {} : { formatCode: options.formatCode }),
@@ -507,6 +508,20 @@ function checkGroups(axis: ChartAxis): void {
     }
 }
 
+// Refuses positions said to open that a click could not name (ADR-0937).
+function checkOpens(axis: ChartAxis): void {
+    if (axis.opens.length === 0) {
+        return;
+    }
+    if (axis.values !== 'labels') {
+        throw new ChartRefusedError(`The axis places ${axis.values}, and only a label opens into what is under it: a period is gone into by narrowing the range.`);
+    }
+    const outside = axis.opens.find(at => !Number.isInteger(at) || at < 0 || at >= axis.labels.length);
+    if (outside !== undefined) {
+        throw new ChartRefusedError(`The axis has ${counted(axis.labels.length, 'label')} and says position ${String(outside)} opens: each is a label's place among them, from 0.`);
+    }
+}
+
 const counted = (count: number, what: string): string => `${String(count)} ${what}${count === 1 ? '' : 's'}`;
 
 /** Refuses a series' code it cannot write with, naming the series (ADR-0420), as C#'s `ChartCodes.CheckSeries`. */
@@ -560,6 +575,7 @@ function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
     }
     checkAxisCode(axis, clockOfSeries(series));
     checkGroups(axis);
+    checkOpens(axis);
     const binned = binRefusal(axis, series);
     if (binned !== undefined) {
         throw new ChartRefusedError(binned);

@@ -1,0 +1,9 @@
+@using ExBoard.Components
+@using ExChart.MudBlazor
+@using ExPivot.MudBlazor
+
+<ExBoard Board="OpeningBoard.Board" Data="OpeningBoard.Data" Width="900" Chrome="_chrome" PivotChrome="MudPivotChrome.Default" ChartChrome="MudChartChrome.Default" />
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+}

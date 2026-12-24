@@ -33,7 +33,7 @@ public sealed class BoardDiff
     private static readonly string[] GridKeys = ["viewState", "hidden", "kinds", "groups"];
     private static readonly string[] GroupKeys = ["by", "openLevels", "toggled"];
     private static readonly string[] PivotKeys = ["layout", "kinds"];
-    private static readonly string[] ChartKeys = ["hidden", "range", "scale"];
+    private static readonly string[] ChartKeys = ["hidden", "range", "scale", "opened"];
     private static readonly string[] SheetKeys = ["written", "workbook", "moved"];
     private static readonly string[] RangeKeys = ["from", "to", "yFrom", "yTo"];
 
@@ -377,8 +377,23 @@ public sealed class BoardDiff
         }
         foreach (var (id, change) in Charts)
         {
-            if ((board.View(id) as BoardPivotChartView ?? (BoardView?)Of<BoardChartView>(board, id, "chart", dropped)) is not null && !change.IsNone)
-                charts[id] = change;
+            // A pivot's chart opens into nothing (ADR-0895).
+            if (board.View(id) is BoardPivotChartView)
+            {
+                if (!change.IsNone)
+                    charts[id] = change;
+                continue;
+            }
+            if (Of<BoardChartView>(board, id, "chart", dropped) is not { } view)
+                continue;
+            var columns = DrillOf(view.Spec);
+            var fits = change.Opened.Count <= columns;
+            if (!fits)
+                dropped.Add($"views.{id}.chart.opened: the chart opens into {columns} {(columns == 1 ? "column" : "columns")}, and the user had gone into {string.Join(" › ", change.Opened)}.");
+            // The range is of the positions that stood there (ADR-0937), so it goes with them.
+            var laid = fits ? change : new BoardChartChange(change.HiddenSeries, null, change.Scale);
+            if (!laid.IsNone)
+                charts[id] = laid;
         }
         foreach (var (id, change) in Sheets)
         {
@@ -484,7 +499,7 @@ public sealed class BoardDiff
     /// This Diff, made on the Board <paramref name="drawn"/>, laid against <paramref name="board"/>, the Board sent
     /// since (ADR-0722): each part <paramref name="board"/> sets differently from <paramref name="drawn"/> is the
     /// Board's newer word and drops the user's change to it — a grid's sorts, its filter, its columns' order, a
-    /// column's width or pin, the groups opened or closed; a pivot's layout; a chart's range and scale, when its axis changed — and every other part
+    /// column's width or pin, the groups opened or closed; a pivot's layout; a chart's range, scale and what was gone into, when its axis changed — and every other part
     /// is kept. A part dropped where the user had changed it is named; one where the user had not is the Board's own
     /// and goes unsaid. A sheet's part is merged cell by cell by <see cref="FitTo"/>, which needs no Board drawn: the part holds what it was made on (ADR-0804). What no longer fits <paramref name="board"/> at all is <see cref="FitTo"/>'s, laid after this.
     /// </summary>
@@ -519,11 +534,20 @@ public sealed class BoardDiff
         }
         foreach (var (id, change) in Charts)
         {
-            if (drawn.View(id) is BoardChartView or BoardPivotChartView && board.View(id) is BoardChartView or BoardPivotChartView
-                && !SameAxis(drawn, board, id) && (change.Range is not null || change.Scale is not null))
+            if (drawn.View(id) is not (BoardChartView or BoardPivotChartView) || board.View(id) is not (BoardChartView or BoardPivotChartView))
             {
-                dropped.Add($"views.{id}.chart.axis: the Board sets this chart's axis anew, so the range and the scale the user chose are dropped.");
+                charts[id] = change;
+            }
+            else if (!SameAxis(drawn, board, id) && (change.Range is not null || change.Scale is not null || change.Opened.Count > 0))
+            {
+                dropped.Add($"views.{id}.chart.axis: the Board sets this chart's axis anew, so the range and the scale the user chose{(change.Opened.Count == 0 ? "" : ", and what they had gone into,")} are dropped.");
                 charts[id] = new BoardChartChange(change.HiddenSeries, null, null);
+            }
+            else if (change.Opened.Count > 0 && drawn.View(id) is BoardChartView was && board.View(id) is BoardChartView now
+                && !was.Series.Select(s => s.X).Distinct().SequenceEqual(now.Series.Select(s => s.X).Distinct()))
+            {
+                dropped.Add($"views.{id}.chart.opened: the Board stands this chart's series at other columns, so what the user had gone into is dropped.");
+                charts[id] = new BoardChartChange(change.HiddenSeries, null, change.Scale);
             }
             else
             {
@@ -666,6 +690,9 @@ public sealed class BoardDiff
 
     // The Field Group a layout places under a name, null where the name is a column's own (ADR-0783).
     internal static PivotFieldGroup? GroupNamed(PivotLayout layout, string name) => layout.Groups.FirstOrDefault(group => group.Name == name);
+
+    // How many columns a Chart Spec's bars open into (ADR-0937): its reader has read them.
+    private static int DrillOf(string spec) => AxisOf(spec) is JsonObject axis && axis["drill"] is JsonArray drill ? drill.Count : 0;
 
     private static T? Of<T>(BoardReading board, string id, string kind, List<string> dropped) where T : BoardView
     {
@@ -993,7 +1020,8 @@ public sealed class BoardDiff
                 ? Enum.Parse<AxisScale>(known)
                 : throw new BoardRefusedException($"{path}.scale", $"A chart's scale is one of {string.Join(", ", Enum.GetNames<AxisScale>().Select(Camel))}.");
         }
-        return new BoardChartChange(hidden, range, scale);
+        var opened = Texts(chart["opened"], $"{path}.opened", "A chart's 'opened' is a list of the names gone into, outermost first.");
+        return new BoardChartChange(hidden, range, scale, [.. opened]);
     }
 
     private static JsonObject Chart(BoardChartChange change)
@@ -1015,6 +1043,8 @@ public sealed class BoardDiff
         }
         if (change.Scale is { } scale)
             chart["scale"] = Camel(scale.ToString());
+        if (change.Opened.Count > 0)
+            chart["opened"] = Strings(change.Opened);
         return chart;
     }
 
@@ -1193,11 +1223,19 @@ public sealed class BoardChartChange
 {
     /// <summary>A chart's part: the series hidden, the range narrowed to, and the axis switched to.</summary>
     public BoardChartChange(IEnumerable<string> hiddenSeries, ChartRange? range, AxisScale? scale)
+        : this(hiddenSeries, range, scale, [])
+    {
+    }
+
+    /// <summary>A chart's part: the series hidden, the range narrowed to, the axis switched to and the names gone into (ADR-0937).</summary>
+    public BoardChartChange(IEnumerable<string> hiddenSeries, ChartRange? range, AxisScale? scale, IReadOnlyList<string> opened)
     {
         ArgumentNullException.ThrowIfNull(hiddenSeries);
+        ArgumentNullException.ThrowIfNull(opened);
         HiddenSeries = new SortedSet<string>(hiddenSeries, StringComparer.Ordinal);
         Range = range;
         Scale = scale;
+        Opened = Array.AsReadOnly([.. opened]);
     }
 
     /// <summary>The keys of the series hidden, in order.</summary>
@@ -1209,7 +1247,10 @@ public sealed class BoardChartChange
     /// <summary>The axis the user switched to, or null for the declared one.</summary>
     public AxisScale? Scale { get; }
 
-    internal bool IsNone => HiddenSeries.Count == 0 && Range is null && Scale is null;
+    /// <summary>The names of the positions gone into, outermost first (ADR-0937); none at the chart's top.</summary>
+    public IReadOnlyList<string> Opened { get; }
+
+    internal bool IsNone => HiddenSeries.Count == 0 && Range is null && Scale is null && Opened.Count == 0;
 }
 
 /// <summary>What the user filled in of one row (ADR-0806).</summary>

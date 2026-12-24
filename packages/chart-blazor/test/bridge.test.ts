@@ -31,7 +31,7 @@ function series(overrides: Partial<WireSeries> = {}): WireSeries {
 
 function definition(s: WireSeries = series()): WireDefinition {
     return {
-        axis: { values: 'numbers', title: '', scale: null, labels: [], groups: [], named: [], daysPerYear: 365, packed: false, down: false, binWidth: null, formatCode: null, formatScript: null },
+        axis: { values: 'numbers', title: '', scale: null, labels: [], groups: [], named: [], daysPerYear: 365, packed: false, down: false, opens: [], binWidth: null, formatCode: null, formatScript: null },
         series: [s],
         referenceLines: [],
         eventMarks: [],
@@ -45,11 +45,14 @@ function definition(s: WireSeries = series()): WireDefinition {
 
 const options: WireChartOptions = {
     width: 800, height: 400, density: 'standard', title: null, description: null, legend: null, axisStyle: null, independentScales: null,
-    colourSlots: 10, hiddenSeries: null, range: null, scale: null, yScale: null, selected: null, selectionHeard: 0, fileName: null, sanitizeFormulas: false, hears: ['pointClick'], razorSlots: null,
+    colourSlots: 10, hiddenSeries: null, range: null, scale: null, yScale: null, selected: null, selectionHeard: 0, opened: [], fileName: null, sanitizeFormulas: false, hears: ['pointClick'], razorSlots: null,
 };
 
 // A chart whose page hears its selection (ADR-0935).
 const selecting = (change: Partial<WireChartOptions>): WireChart => ({ circuit: false, options: { ...options, hears: ['selectionChanged'], ...change } });
+
+// A chart whose page hears what is gone into (ADR-0937).
+const opening = (opened: readonly string[]): WireChart => ({ circuit: false, options: { ...options, hears: ['openedChanged'], opened } });
 
 // A bar a desk, all of one height.
 function desksOf(labels: readonly string[]): WireDefinition {
@@ -599,6 +602,21 @@ describe('a Razor Chrome in the chart\'s slots', () => {
         await chart.update(JSON.stringify(selecting({ title: 'Bonds', selectionHeard: 1 })));
         expect(pale()).toBe(false);
         expect(dotnet.heard).toHaveLength(1);
+        chart.dispose();
+    });
+
+    it('ADR-0937: the positions that open, the names gone into and the whole list a click asks for cross as they are, whatever definition it was taken on', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        const desks = desksOf(['Rates', 'FX']);
+        const chart = await attachChart(element, dotnet, JSON.stringify({ ...opening(['Americas']), definition: { ...desks, axis: { ...desks.axis, opens: [1] } }, generation: 1 }));
+        expect([...element.querySelectorAll('.ex-chart-trail li')].map(li => li.textContent)).toEqual(['All', 'Americas']);
+        clickAt(element, 0.25, 0.9);
+        expect(dotnet.heard, 'Rates has nothing under it').toEqual([]);
+        clickAt(element, 0.75, 0.9);
+        expect(dotnet.heard).toEqual([{ kind: 'openedChanged', payload: ['Americas', 'FX'] }]);
+        await chart.update(JSON.stringify({ ...opening(['Americas', 'FX']), definition: desks, generation: 2 }));
+        expect(element.querySelector('.ex-chart-trail [aria-current]')?.textContent).toBe('FX');
         chart.dispose();
     });
 

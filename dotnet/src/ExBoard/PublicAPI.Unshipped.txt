@@ -161,6 +161,8 @@ ExBoard.BoardLinkBy.Selection = 0 -> ExBoard.BoardLinkBy
 ExBoard.BoundBoard.ApplyFilters(string! from) -> bool
 ExBoard.BoundBoard.ApplyFiltersAsync(string! from, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 ExBoard.BoundPivotView.FilterFailure.get -> string?
+ExBoard.BoardChartChange.BoardChartChange(System.Collections.Generic.IEnumerable<string!>! hiddenSeries, ExChart.ChartRange? range, ExChart.Engine.AxisScale? scale, System.Collections.Generic.IReadOnlyList<string!>! opened) -> void
+ExBoard.BoardChartChange.Opened.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExBoard.BoardChartSeries
 ExBoard.BoardChartSeries.<Clone>$() -> ExBoard.BoardChartSeries!
 ExBoard.BoardChartSeries.BoardChartSeries(string! Data, string? X) -> void
@@ -171,10 +173,10 @@ ExBoard.BoardChartSeries.Equals(ExBoard.BoardChartSeries? other) -> bool
 ExBoard.BoardChartSeries.X.get -> string?
 ExBoard.BoardChartSeries.X.init -> void
 ExBoard.BoardChartView.Series.get -> System.Collections.Generic.IReadOnlyList<ExBoard.BoardChartSeries!>!
-ExBoard.BoardDiff.Since(ExBoard.BoardReading! drawn, ExBoard.BoardReading! board) -> ExBoard.BoardDiffReading!
-ExBoard.BoardDiff.Without(System.Collections.Generic.IEnumerable<string!>! ids) -> ExBoard.BoardDiff!
 ExBoard.BoundBoard.ConditionOfPoints(ExBoard.BoardLink! link, System.Collections.Generic.IReadOnlyList<ExChart.SelectedPoint!>! points) -> ExBoard.LinkCondition?
+ExBoard.BoundBoard.OpenChart(string! id, System.Collections.Generic.IReadOnlyList<string!>! opened) -> bool
 ExBoard.BoundBoard.SelectPoints(string! from, System.Collections.Generic.IReadOnlyList<ExChart.SelectedPoint!>! points) -> bool
+ExBoard.BoundChartView.Opened.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExBoard.BoundChartView.Selected.get -> System.Collections.Generic.IReadOnlyList<ExChart.SelectedPoint!>!
 ExBoard.DataDescriptionAnswer
 ExBoard.DataDescriptionAnswer.<Clone>$() -> ExBoard.DataDescriptionAnswer!

@@ -108,6 +108,31 @@
     padding-bottom: 0.25em;
 }
 
+/* The Trail over the plots (ADR-0937): the names gone into, each but the last a way back. */
+.ex-chart-trail { padding-block: 0.3em 0.25em; }
+.ex-chart-trail ol { display: flex; flex-wrap: wrap; align-items: center; min-height: 24px; gap: 0 0.4em; margin: 0; padding: 0; list-style: none; }
+.ex-chart-trail li { min-width: 0; overflow-wrap: anywhere; }
+.ex-chart-trail li + li::before { content: "\203A"; content: "\203A" / ""; margin-right: 0.4em; color: var(--_ex-chart-muted); }
+.ex-chart-trail li[aria-current] { font-weight: 600; }
+.ex-chart-trail-name {
+    font: inherit;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: start;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    /* The least a finger finds (WCAG 2.5.8). */
+    min-width: 24px;
+    min-height: 24px;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    cursor: pointer;
+}
+.ex-chart-trail-name:focus-visible { outline: 2px solid var(--ex-focus-outline, Highlight); outline-offset: 1px; }
+
 .ex-chart-button {
     font: inherit;
     color: inherit;
@@ -143,6 +168,8 @@
 .ex-chart-hit { position: absolute; cursor: crosshair; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; }
 /* While Select points is on (ADR-0935) a finger draws a box whichever way it goes. */
 .ex-chart-hit-selecting { touch-action: none; }
+/* A click there goes into the position (ADR-0937). */
+.ex-chart-hit-opens { cursor: pointer; }
 /* The tab stop the arrow keys read the chart from (ADR-0930): over the plots, and never in the pointer's way. */
 .ex-chart-reader { position: absolute; pointer-events: none; }
 .ex-chart-reader:focus { outline: none; }
@@ -325,7 +352,8 @@
 .ex-chart-tooltip-current .ex-chart-tooltip-value { font-weight: 700; }
 .ex-chart-tooltip-value { color: var(--_ex-chart-text); font-variant-numeric: tabular-nums; margin-left: auto; }
 .ex-chart-tooltip-note,
-.ex-chart-tooltip-more { color: var(--_ex-chart-muted); }
+.ex-chart-tooltip-more,
+.ex-chart-tooltip-hint { color: var(--_ex-chart-muted); }
 /* A long note (a candle's change and volume) takes a line of its own rather than widening the tooltip off the chart. */
 .ex-chart-tooltip-note { white-space: normal; }
 .ex-chart-tooltip-total { font-weight: 600; }

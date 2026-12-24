@@ -25,6 +25,8 @@ desk.
 - **The rows of one value, in the table's order, are one series**, in the order the data first shows the values, as a
   labels axis has them (ADR-0251). Every kind takes it, and what a row carries (its interval, its label, its key) goes
   with the row. A position still holds one value: a value of the column with two rows at one position is refused.
+  *(2026-12-24: where the axis names a `drill` the spec says that a bar stands for the rows under it, and they are added up,
+  [ADR-0937](0937-a-position-opens-into-what-is-under-it-and-the-trail-above-the-plot-is-the-way-back.md).)*
 - **Its identity is `id/value`** (`pnl/Rates`), so a series hidden from the legend stays hidden when the rows change.
 - **It is named by its value alone where the spec has one series, and `P&L · Rates` where it has more.** One measure
   needs no name on every line, and the title says it; two need to be told apart, in the tooltip as in the legend.

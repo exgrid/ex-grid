@@ -83,6 +83,18 @@ export const chartWordIds = Object.freeze({
     read: 'exchart.read',
     /** What it says of a chart that draws nothing: `nothing to read`. */
     nothingToRead: 'exchart.read.nothing',
+    /** The name of the Trail over the plots (ADR-0937), `{0}` the chart's: `{0}: opened`. */
+    trail: 'exchart.trail',
+    /** Its first name, which goes back to the whole: `All`. */
+    trailStart: 'exchart.trail.start',
+    /** What a saved picture says under it of where it was taken, `{0}` the names opened: `Opened: {0}`. */
+    trailSaved: 'exchart.trail.saved',
+    /** The tooltip's word where a click goes into the position (ADR-0937): `Click to open`. */
+    openByClick: 'exchart.tooltip.open.click',
+    /** Where a tap has read it, and a second goes in: `Tap again to open`. */
+    openByTap: 'exchart.tooltip.open.tap',
+    /** Where the keyboard is on it: `Press Enter to open`. */
+    openByKey: 'exchart.tooltip.open.key',
     /** What a Change's hollow bar is, beside the legend (ADR-0751): `Increase`. */
     increase: 'exchart.legend.increase',
     /** Its half filled bar: `Decrease`. */
@@ -157,6 +169,12 @@ const english: Readonly<Record<string, string>> = {
     'exchart.select.thinned': 'Only some of the points in this range were sent, so a box would miss the others. Narrow the range first, or click a point.',
     'exchart.read': '{0}: values, read with the arrow keys',
     'exchart.read.nothing': 'nothing to read',
+    'exchart.trail': '{0}: opened',
+    'exchart.trail.start': 'All',
+    'exchart.trail.saved': 'Opened: {0}',
+    'exchart.tooltip.open.click': 'Click to open',
+    'exchart.tooltip.open.tap': 'Tap again to open',
+    'exchart.tooltip.open.key': 'Press Enter to open',
     'exchart.legend.increase': 'Increase',
     'exchart.legend.decrease': 'Decrease',
     'exchart.legend.total': 'Total',
@@ -216,6 +234,12 @@ const japanese: Readonly<Record<string, string>> = {
     'exchart.select.thinned': 'この範囲の点は一部だけが送られているため、囲むと残りが漏れます。先に範囲を狭めるか、点をクリックしてください。',
     'exchart.read': '{0}: 矢印キーで値を読む',
     'exchart.read.nothing': '読む値がありません',
+    'exchart.trail': '{0}: 内訳の位置',
+    'exchart.trail.start': 'すべて',
+    'exchart.trail.saved': '内訳: {0}',
+    'exchart.tooltip.open.click': 'クリックで内訳を表示',
+    'exchart.tooltip.open.tap': 'もう一度タップで内訳を表示',
+    'exchart.tooltip.open.key': 'Enter で内訳を表示',
     'exchart.legend.increase': '増加',
     'exchart.legend.decrease': '減少',
     'exchart.legend.total': '合計',

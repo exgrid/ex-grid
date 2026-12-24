@@ -1,0 +1,14 @@
+@using ExChart.Components
+@using ExChart.MudBlazor
+
+<MudExGridPaper Elevation="0" Outlined="true">
+    <ExChart Definition="RegionalPnl.Under(_opened)" Title="P&L" Width="720" Height="320"
+             Opened="_opened" OnOpenedChanged="Open" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+
+@code {
+    // The names gone into, outermost first. The page holds them, and answers with the bars that are there.
+    private IReadOnlyList<string> _opened = [];
+
+    private void Open(IReadOnlyList<string> opened) => _opened = opened;
+}

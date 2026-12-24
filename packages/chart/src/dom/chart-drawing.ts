@@ -858,7 +858,7 @@ export function boxRefusalMarkup(text: string, { x, y }: { readonly x: number; r
  * with its text wrapped under its name (ADR-0815), as HTML. The line of `current`, the series the keyboard is on, stands out (ADR-0930).
  */
 export function tooltipMarkup(reading: ChartReading | null, current: string | null, place: TooltipPlace, lineHeight: number, more: (count: number) => string,
-    moreEvents: (count: number) => string): string {
+    moreEvents: (count: number) => string, hint: string | null): string {
     if (reading === null) {
         return '';
     }
@@ -900,6 +900,9 @@ export function tooltipMarkup(reading: ChartReading | null, current: string | nu
     }
     if (reading.moreEvents > 0) {
         out += element('div', [['class', 'ex-chart-tooltip-more']], escapeText(moreEvents(reading.moreEvents)));
+    }
+    if (hint !== null) {
+        out += element('div', [['class', 'ex-chart-tooltip-hint']], escapeText(hint));
     }
     return element('div', [
         ['class', `ex-chart-tooltip${place.above ? ' ex-chart-tooltip-above' : ''}`],

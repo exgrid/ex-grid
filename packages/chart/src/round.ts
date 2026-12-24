@@ -67,6 +67,9 @@ export function roundRefusal(shape: RoundShape, axis: ChartAxis, series: readonl
     if (axis.down) {
         return `${a} has no axis to run down.`;
     }
+    if (axis.opens.length > 0) {
+        return `${a}'s positions do not open: a slice is a series, and a circle is every slice of it.`;
+    }
     const value = series.find(s => !s.share);
     if (value !== undefined) {
         return `${a} is drawn of shares, and '${value.name}' is none: name the stack it is a part of and draw it as its share.`;

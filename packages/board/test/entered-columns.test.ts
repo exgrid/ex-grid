@@ -102,6 +102,32 @@ describe('what the user fills in', () => {
         expect(pivot(bound).source).not.toBe(source);
     });
 
+    it.each([['what is selected in it', false], ['what was opened, with what is selected under it', true]])('ADR-0806: a chart that draws what was typed keeps %s, and goes on narrowing by it (ADR-0936, ADR-0937)', (_, opens) => {
+        const bars = '{"id": "bars", "chart": {"version": 1, "axis": {"values": "labels", "drill": ["id"]}, "series": [{"id": "agreed", "name": "Agreed", "kind": "amount", "data": "breaks", "x": "desk", "y": "agreed"}]}}';
+        const limits = '"limits": {"columns": [{"name": "desk", "type": "text"}]}';
+        const other = '{"id": "other", "grid": {"data": "limits", "columns": [{"column": "desk"}]}}';
+        const reading = readBoard(`{"version": 1, "inputs": {${breaks}, ${limits}}, "views": [${blotter}, ${bars}, ${other}],
+            "layout": [{"views": ["blotter", "bars", "other"]}], "links": [{"from": "bars", "to": ["other"], "on": ["desk"]}]}`);
+        const desks = boardInput(reading, 'limits')?.fromJson('[{"desk": "Rates"}, {"desk": "FX"}, {"desk": "Credit"}]');
+        if (desks === undefined) throw new Error("No input 'limits'.");
+        const bound = bindBoard(reading, { breaks: rows(reading), limits: desks });
+        const chart = bound.view('bars');
+        const left = bound.view('other');
+        if (chart.kind !== 'chart' || left.kind !== 'grid') throw new Error('The views are not a chart and a grid.');
+        if (opens) bound.openChart('bars', ['FX']);
+        const selected = [{ seriesId: 'agreed', position: 1 }];
+        bound.selectPoints('bars', selected);
+        expect(left.source.snapshot().window).toHaveLength(1);
+
+        // Row 2 is B-3 of FX: the second bar, by desk as under FX.
+        expect(bound.enter('breaks', [wrote(2, 'agreed', amount('150.5'))])).toBeUndefined();
+
+        expect(chart.opened).toEqual(opens ? ['FX'] : []);
+        expect(chart.selected).toEqual(selected);
+        expect(chart.reading.definition.series[0]?.points.map(p => Number(p.y))).toEqual(opens ? [200, 150.5] : [100, 350.5]);
+        expect(left.source.snapshot().window).toHaveLength(1);
+    });
+
     it('ADR-0806: entries that name a choice there is not write none of them', () => {
         const bound = bind();
         expect(bound.enter('breaks', [wrote(0, 'agreed', amount('1')), wrote(0, 'decision', 'Maybe')]))

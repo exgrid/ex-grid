@@ -530,6 +530,35 @@ describe('createBoard (ADR-0340)', () => {
         expect(diffs).toEqual([]);
     });
 
+    it('stands a chart in what was opened, narrows the views beside it, and raises it as a change of the user\'s (ADR-0937)', () => {
+        const reading = readBoard(JSON.stringify({
+            ...boardJson(),
+            views: [...views.slice(0, 2).map(view => JSON.parse(view) as unknown), {
+                id: 'curve', chart: {
+                    version: 1, axis: { values: 'labels', drill: ['day'] },
+                    series: [{ id: 'pnl', name: 'P&L', kind: 'amount', data: 'trades', x: 'desk', y: 'pnl' }],
+                },
+            }],
+            links: [{ from: 'curve', to: ['byDesk'], on: ['desk'] }],
+        }));
+        const { mounts, diffs } = draw({ board: reading });
+        const chart = only(mounts.charts);
+        const pivot = only(mounts.pivots);
+        const before = pivot.options.source;
+        expect(chart.options.opened).toEqual([]);
+        expect(chart.options.definition.axis.labels).toEqual(['Rates', 'FX']);
+
+        call(chart.options.onOpenedChanged, ['Rates']);
+        expect(chart.options.opened).toEqual(['Rates']);
+        expect(chart.options.definition.axis.labels).toHaveLength(2);
+        expect(pivot.options.source).not.toBe(before);
+        expect(only(diffs).charts.get('curve')?.opened).toEqual(['Rates']);
+
+        call(chart.options.onOpenedChanged, []);
+        expect(pivot.options.source).toBe(before);
+        expect(diffs.at(-1)?.isEmpty).toBe(true);
+    });
+
     it('hears no selection from a chart no link leaves, which is then not offered', () => {
         const { options } = only(draw({ board: board() }).mounts.charts);
         expect(options.onSelectionChanged).toBeUndefined();

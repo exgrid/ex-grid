@@ -8,8 +8,12 @@ ExChart.ChartSelection.Points.get -> ExChart.Engine.EquatableList<ExChart.Select
 ExChart.ChartSelection.Points.init -> void
 ExChart.Chrome.ChartCommandView.Pressed.get -> bool?
 ExChart.Chrome.ChartCommandView.Pressed.init -> void
+ExChart.Components.ExChart.OnOpenedChanged.get -> Microsoft.AspNetCore.Components.EventCallback<System.Collections.Generic.IReadOnlyList<string!>!>
+ExChart.Components.ExChart.OnOpenedChanged.set -> void
 ExChart.Components.ExChart.OnSelectionChanged.get -> Microsoft.AspNetCore.Components.EventCallback<ExChart.ChartSelection!>
 ExChart.Components.ExChart.OnSelectionChanged.set -> void
+ExChart.Components.ExChart.Opened.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExChart.Components.ExChart.Opened.set -> void
 ExChart.Components.ExChart.Selected.get -> ExChart.ChartSelection?
 ExChart.Components.ExChart.Selected.set -> void
 ExChart.SelectedPoint

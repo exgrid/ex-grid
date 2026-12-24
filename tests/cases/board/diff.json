@@ -7,6 +7,8 @@
     "deskInteger": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"integer\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"id\", \"pinned\": true}, {\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0\", \"width\": 90}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"byDesk\"]}, {\"views\": [\"curve\"]}]}",
     "pnlGone": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"id\"}, {\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"byDesk\"]}, {\"views\": [\"curve\"]}]}",
     "deskGone": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"id\", \"pinned\": true}, {\"column\": \"pnl\", \"format\": \"#,##0\", \"width\": 90}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"byDesk\"]}, {\"views\": [\"curve\"]}]}",
+    "drilled": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"byRegion\", \"chart\": {\"version\": 1, \"title\": \"P&L\", \"axis\": {\"values\": \"labels\", \"title\": \"Region\", \"drill\": [\"desk\", \"trader\"]}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"region\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"byRegion\"]}]}",
+    "drilledLess": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"byRegion\", \"chart\": {\"version\": 1, \"title\": \"P&L\", \"axis\": {\"values\": \"labels\", \"title\": \"Region\", \"drill\": [\"desk\"]}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"region\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"byRegion\"]}]}",
     "grouped": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"id\", \"pinned\": true}, {\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0\", \"width\": 90, \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\"]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
     "groupedPinned": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\", \"pinned\": true}, {\"column\": \"id\", \"pinned\": true}, {\"column\": \"pnl\", \"format\": \"#,##0\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\", \"id\"]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
     "levels": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"id\", \"pinned\": true}, {\"column\": \"desk\"}, {\"column\": \"day\"}, {\"column\": \"pnl\", \"format\": \"#,##0\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\", \"day\"], \"openLevels\": 1}}], \"layout\": [{\"views\": [\"blotter\"]}]}"
@@ -386,6 +388,42 @@
         "views.blotter.grid: the filter on column 'day', which view 'blotter' no longer shows."
       ],
       "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0937: the names the user had gone into are written after the rest of a chart's part, outermost first, and lie over the Board they were taken on",
+      "read": "{\"version\":1,\"views\":{\"byRegion\":{\"chart\":{\"hidden\":[],\"range\":{\"from\":1},\"opened\":[\"Americas\",\"Rates\"]}}}}",
+      "fitTo": "drilled",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{\"byRegion\":{\"chart\":{\"hidden\":[],\"range\":{\"from\":1},\"opened\":[\"Americas\",\"Rates\"]}}}}"
+    },
+    {
+      "name": "ADR-0937: a name of no text is a name",
+      "read": "{\"version\":1,\"views\":{\"byRegion\":{\"chart\":{\"hidden\":[],\"opened\":[\"\"]}}}}",
+      "writes": "{\"version\":1,\"views\":{\"byRegion\":{\"chart\":{\"hidden\":[],\"opened\":[\"\"]}}}}"
+    },
+    {
+      "name": "ADR-0937: no name gone into is no change",
+      "read": "{\"version\":1,\"views\":{\"byRegion\":{\"chart\":{\"hidden\":[],\"opened\":[]}}}}",
+      "fitTo": "drilled",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0937: more names than the chart opens into are dropped by name, with the range that was of what stood there",
+      "read": "{\"version\":1,\"views\":{\"byRegion\":{\"chart\":{\"hidden\":[],\"range\":{\"from\":1},\"opened\":[\"Americas\",\"Rates\"]}}}}",
+      "fitTo": "drilledLess",
+      "dropped": [
+        "views.byRegion.chart.opened: the chart opens into 1 column, and the user had gone into Americas › Rates."
+      ],
+      "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0937: what the user had gone into is a list of names",
+      "read": "{\"version\":1,\"views\":{\"byRegion\":{\"chart\":{\"hidden\":[],\"opened\":[1]}}}}",
+      "refused": {
+        "path": "views.byRegion.chart.opened",
+        "message": "A chart's 'opened' is a list of the names gone into, outermost first."
+      }
     },
     {
       "name": "ADR-0801: a hidden column the Board now groups by is shown again where the Board has it, and said",

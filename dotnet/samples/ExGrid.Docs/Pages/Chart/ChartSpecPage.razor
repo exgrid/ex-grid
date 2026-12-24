@@ -26,7 +26,7 @@
             Below, a lattice priced by the page's own capability is drawn from the spec beside it. Edit the spec and
             leave the field to see the answer change, or load the spec with numbers in it to see a refusal.
         </p>
-        <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs", "Examples/Chart/LimitUse.cs", "Examples/Chart/DeskPnl.cs", "Examples/Chart/Outlook.cs", "Examples/Chart/DeskHeat.cs", "Examples/Chart/DeskSpread.cs", "Examples/Chart/DeskRisk.cs", "Examples/Chart/DeskTargets.cs"])" CodeOpen="true" />
+        <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs", "Examples/Chart/LimitUse.cs", "Examples/Chart/DeskPnl.cs", "Examples/Chart/Outlook.cs", "Examples/Chart/DeskHeat.cs", "Examples/Chart/DeskSpread.cs", "Examples/Chart/DeskRisk.cs", "Examples/Chart/DeskTargets.cs", "Examples/Chart/RegionalPnl.cs"])" CodeOpen="true" />
     </DocsSection>
 
     <DocsSection Title="Percentages and dates">
@@ -209,6 +209,28 @@
             <code>Asia / Other</code>; <code>Japan</code> alone is enough while one region has it. A name that says two positions
             marks neither, and the answer says how to name one. Every series' table holds the groups' columns, and one that does not
             is refused at <code>axis.groups[0]</code>. A row with an empty region stands in no group.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Bars that open into what is under them">
+        <p>
+            <code>"drill": ["desk", "trader"]</code> on an axis of labels names the columns a bar
+            <a href="exchart/tooltip#bars-that-open">opens into</a> (ADR-0937). The chart starts on the series' <code>x</code>, a region; a click on
+            Americas shows its desks, and one on Rates its traders, as the "Regions that open" button above does. One table with a
+            row a trader is all it takes: <strong>each bar is the exact sum of the rows under it</strong>, and the answer says how many rows were
+            added up into how many bars, so a model that took a year of days for one day reads it there.
+        </p>
+        <p>
+            Only an <code>amount</code> adds up, so a rate, a price or a VaR beside a <code>drill</code> is refused. A row whose
+            value is empty leaves its bar without one, counted in the notes, since the sum of the others would look whole. A
+            <code>split</code>, a <code>stack</code>, a <code>share</code> and an <code>order</code> are worked out anew at each
+            level: the ten largest desks of Americas, then the ten largest traders of Rates. A limit, a target or an event is of
+            the first level alone and is refused beside it.
+        </p>
+        <p>
+            The host reads the chart that stands there with the names gone into, <code>ChartSpec.Read(json, tables, opened)</code> or
+            <code>readChartSpec(json, tables, { opened })</code>, on each <code>OnOpenedChanged</code>. A
+            <a href="exboard#bars-that-open">Board</a> does it by itself.
         </p>
     </DocsSection>
 
