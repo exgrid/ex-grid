@@ -87,6 +87,28 @@ function press(element: HTMLElement, row: number, column: number, init: MouseEve
     }
 }
 
+/** What the cells at `addresses` hold, as words. */
+const held = (sheet: SheetHandle, ...addresses: string[]): (string | undefined)[] => addresses.map(address => sheet.workbook.shown.getValue(CellAddress.parse(address))?.toString());
+
+/** Drags the Fill Handle from where it is painted onto the grid's `row`, in its column. */
+async function dragHandle(element: HTMLElement, row: number): Promise<void> {
+    const viewport = element.querySelector<HTMLElement>('.ex-viewport');
+    if (viewport === null) throw new Error('The grid has no viewport.');
+    const handle = await vi.waitFor(() => {
+        const found = element.querySelector<HTMLElement>('.ex-selection .ex-fill-handle');
+        if (found === null) throw new Error('No Fill Handle is painted.');
+        return found;
+    });
+    const centre = (side: 'left' | 'top'): number => Number.parseFloat(handle.style[side]) + (Number.parseFloat(handle.style.width) / 2);
+    const x = centre('left');
+    for (const [type, left, top] of [['mousedown', x, centre('top')], ['mousemove', x - 20, (row * 28) + 5], ['mouseup', x - 20, (row * 28) + 5]] as const) {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === 'mouseup' ? 0 : 1 });
+        Object.defineProperty(event, 'offsetX', { value: left });
+        Object.defineProperty(event, 'offsetY', { value: top });
+        viewport.dispatchEvent(event);
+    }
+}
+
 function key(name: string, init: KeyboardEventInit = {}): void {
     const target = document.activeElement;
     if (target === null) throw new Error('Nothing holds the keyboard.');
@@ -230,6 +252,69 @@ describe('Hide and Unhide (ADR-0731 section 5)', () => {
         expect(noticeOf(locked.element)).toBe('Nothing was changed: Sheet1 is protected, so its formats, its column widths and its rows and columns stay as they are.');
         expect(() => locked.sheet.hideRows(0, 1)).toThrow(SheetRefusedError);
         expect(locked.sheet.workbook.shown.hiddenRows.isEmpty).toBe(true);
+    });
+});
+
+describe('a fill over hidden rows and columns (ADR-0731 section 4)', () => {
+    it('SH-91: Ctrl+D writes the hidden rows between the row it copies and the next one shown, as one step', async () => {
+        const { element, sheet, selected } = await sheetOf({ document: workbookOf(workbook => { workbook.hideRows('Sheet1', 2, 2); }) });
+        const before = held(sheet, 'A2', 'A3', 'A4', 'A5', 'A6');
+        // The grid's rows 1 and 2 are the Sheet's rows 2 and 5.
+        press(element, 1, 0);
+        press(element, 2, 0, { shiftKey: true });
+        await vi.waitFor(() => { expect(selected()).toBe('1,0 2x1'); });
+        key('d', { ctrlKey: true });
+        await vi.waitFor(() => { expect(held(sheet, 'A2', 'A3', 'A4', 'A5', 'A6')).toEqual([before[0], before[0], before[0], before[0], before[4]]); });
+        expect(sheet.undo()).toBe(true);
+        expect(held(sheet, 'A2', 'A3', 'A4', 'A5', 'A6')).toEqual(before);
+    });
+
+    it('SH-91: Ctrl+R writes the hidden columns between the column it copies and the next one shown', async () => {
+        const { element, sheet, selected } = await sheetOf({ document: workbookOf(workbook => { workbook.hideColumns('Sheet1', 1, 1); }) });
+        press(element, 1, 0);
+        press(element, 1, 1, { shiftKey: true });
+        await vi.waitFor(() => { expect(selected()).toBe('1,0 1x2'); });
+        key('r', { ctrlKey: true });
+        await vi.waitFor(() => { expect(held(sheet, 'A2', 'B2', 'C2', 'D2')).toEqual(['2', '2', '2', undefined]); });
+    });
+
+    it('SH-91: the Fill Handle dragged down and up over hidden rows writes them too, a series counted through them', async () => {
+        const { element, sheet, selected } = await sheetOf({ document: workbookOf(workbook => {
+            for (const row of [3, 4, 5, 6]) workbook.do('Sheet1', SheetEdit.clear([CellRange.parse(`A${String(row)}`)]));
+            workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse('A1'), '10'));
+            workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse('A2'), '20'));
+            workbook.hideRows('Sheet1', 2, 2);
+        }) });
+        // The grid shows the Sheet's rows 1, 2, 5, 6: from A1:A2, dragged two rows down, over the hidden 3 and 4.
+        press(element, 0, 0);
+        press(element, 1, 0, { shiftKey: true });
+        await vi.waitFor(() => { expect(selected()).toBe('0,0 2x1'); });
+        await dragHandle(element, 3);
+        await vi.waitFor(() => { expect(held(sheet, 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7')).toEqual(['10', '20', '30', '40', '50', '60', '7']); });
+        await vi.waitFor(() => { expect(selected()).toBe('0,0 4x1'); });
+        // And up from the Sheet's row 5, over the hidden rows, to its row 2: a lone number is copied.
+        press(element, 2, 2);
+        await vi.waitFor(() => { expect(selected()).toBe('2,2 1x1'); });
+        key('Escape');
+        press(element, 2, 0);
+        await vi.waitFor(() => { expect(selected()).toBe('2,0 1x1'); });
+        await dragHandle(element, 1);
+        await vi.waitFor(() => { expect(held(sheet, 'A1', 'A2', 'A3', 'A4', 'A5')).toEqual(['10', '50', '50', '50', '50']); });
+    });
+
+    it('SH-91: Ctrl+D on one row under hidden ones writes nothing it was not given, and the notice says why', async () => {
+        const { element, sheet, selected } = await sheetOf({ document: workbookOf(workbook => { workbook.hideRows('Sheet1', 2, 2); }) });
+        press(element, 2, 0);
+        await vi.waitFor(() => { expect(selected()).toBe('2,0 1x1'); });
+        key('d', { ctrlKey: true });
+        await vi.waitFor(() => { expect(noticeOf(element)).toBe('Nothing was filled: the row above the selection, or the column to its left, is hidden. Unhide it, or select the cells to fill from as well.'); });
+        expect(held(sheet, 'A2', 'A3', 'A4', 'A5')).toEqual(['2', '3', '4', '5']);
+        expect(sheet.canUndo).toBe(false);
+        // A row whose neighbour above is shown fills as it always has.
+        press(element, 3, 0);
+        await vi.waitFor(() => { expect(selected()).toBe('3,0 1x1'); });
+        key('d', { ctrlKey: true });
+        await vi.waitFor(() => { expect(held(sheet, 'A6')).toEqual(['5']); });
     });
 });
 

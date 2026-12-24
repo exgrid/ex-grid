@@ -1369,6 +1369,16 @@ class SheetView {
         if (this.#gridElement.contains(standing.panel.element)) this.#grid?.closePopover();
     }
 
+    // Whether the Selection is one range that holds the grid's `range`.
+    #selectionHolds(range: SelectionRange): boolean {
+        const selection = this.#grid?.readView().selection;
+        if (selection?.ranges.length !== 1) return false;
+        const [only] = selection.ranges;
+        return only !== undefined && only.topRow <= range.topRow && only.leftColumn <= range.leftColumn
+            && range.topRow + range.rowCount <= only.topRow + only.rowCount
+            && range.leftColumn + range.columnCount <= only.leftColumn + only.columnCount;
+    }
+
     // Whether `range` spans a row its Sheet's AutoFilter leaves out.
     #spansFiltered(range: CellRange): boolean {
         return this.#source.sheet.filteredRows.hasAny(range.first.row, range.last.row);
@@ -2117,14 +2127,22 @@ class SheetView {
         // Ctrl+D and Ctrl+R (ADR-0035): the range the grid read, its Entries copied with relative References
         // shifted, never a series (ADR-0050 item 5).
         if (intent.fillSource !== undefined) {
-            const target = this.#rangeOf(firstTarget(intent));
+            const { fillSource } = intent;
+            const direction: FillDirection = firstTarget(intent).topRow > fillSource.topRow + fillSource.rowCount - 1 ? 'down' : 'right';
+            const target = this.#source.places.filled(fillSource, firstTarget(intent), direction);
             // Ctrl+D over rows the AutoFilter leaves out would write them too (ADR-0733 section 5).
             if (this.#spansFiltered(target)) {
                 intent.refuse();
                 this.#tell(this.#words.filterFillRefused);
                 return;
             }
-            const direction: FillDirection = firstTarget(intent).topRow > intent.fillSource.topRow + intent.fillSource.rowCount - 1 ? 'down' : 'right';
+            // A Selection one row tall fills from the row shown above it: with rows hidden between, they are not selected
+            // and are not written, and the row above the Selection is one nobody can see (ADR-0731 section 4).
+            if (!target.equals(this.#rangeOf(firstTarget(intent))) && !this.#selectionHolds(fillSource)) {
+                intent.refuse();
+                this.#tell(this.#words.fillFromHidden);
+                return;
+            }
             this.#performChecked(intent, SheetEdit.fillCopy(this.#rangeOf(intent.fillSource), target, direction));
             return;
         }
@@ -2218,12 +2236,13 @@ class SheetView {
             return;
         }
         // A fill over rows the AutoFilter leaves out would write them too (ADR-0733 section 5, note of 2026-12-22).
-        if (this.#spansFiltered(this.#rangeOf(intent.target))) {
+        const target = this.#source.places.filled(intent.source, intent.target, intent.direction);
+        if (this.#spansFiltered(target)) {
             intent.refuse();
             this.#tell(this.#words.filterFillRefused);
             return;
         }
-        this.#performChecked(intent, SheetEdit.fill(this.#rangeOf(intent.source), this.#rangeOf(intent.target), intent.direction));
+        this.#performChecked(intent, SheetEdit.fill(this.#rangeOf(intent.source), target, intent.direction));
     };
 
     readonly #onClear = (intent: GridClearIntent): void => {

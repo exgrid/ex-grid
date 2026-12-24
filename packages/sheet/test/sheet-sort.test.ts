@@ -87,6 +87,12 @@ function press(element: HTMLElement, row: number, column: number, init: MouseEve
     }
 }
 
+function key(name: string, init: KeyboardEventInit = {}): void {
+    const target = document.activeElement;
+    if (target === null) throw new Error('Nothing holds the keyboard.');
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }));
+}
+
 /** The grid's Context Menu opened over the cell at `row`, `column`. */
 function openMenu(element: HTMLElement, row: number, column: number): void {
     const viewport = element.querySelector<HTMLElement>('.ex-viewport');
@@ -278,6 +284,33 @@ describe('the Sort Toolbar Item and the Sort dialog (ADR-0732 section 5)', () =>
         expect(columnShown(element, 0, 4)).toEqual(['Fruit', 'banana', 'Apple', 'cherry']);
     });
 
+    it('SH-98: Move Up, Move Down and Delete Level act on the level chosen, and Case sensitive sorts a lowercase letter first', async () => {
+        const { element } = await sheetOf({ document: workbookOf(workbook => {
+            workbook.do('Sheet1', SheetEdit.enter(new CellAddress(4, 0), 'apple'));
+            workbook.do('Sheet1', SheetEdit.enter(new CellAddress(4, 1), '4'));
+        }), showToolbar: true, toolbar: sortRow });
+        press(element, 1, 0);
+        toolbarItem(element, 'Sort').click();
+        await vi.waitFor(() => { expect(choiceNames(element).length).toBe(3); });
+        choose(element, 'Custom Sort…');
+        await vi.waitFor(() => { expect(levelsShown(element)).toEqual(['Fruit A to Z']); });
+        // The level added is the one chosen.
+        dialogButton(element, 'Add Level').click();
+        dialogButton(element, 'Move Up').click();
+        expect(levelsShown(element)).toEqual(['Count Smallest to Largest', 'Fruit A to Z']);
+        dialogButton(element, 'Move Down').click();
+        expect(levelsShown(element)).toEqual(['Fruit A to Z', 'Count Smallest to Largest']);
+        dialogButton(element, 'Delete Level').click();
+        expect(levelsShown(element)).toEqual(['Fruit A to Z']);
+        const [, caseSensitive] = dialog(element).querySelectorAll<HTMLInputElement>('input[type=checkbox]');
+        if (caseSensitive === undefined) throw new Error('The dialog has no Case sensitive checkbox.');
+        expect(caseSensitive.closest('label')?.textContent).toBe('Case sensitive');
+        caseSensitive.checked = true;
+        dialogButton(element, 'OK').click();
+        // Without it the two are equal, and Apple, first in the rows, would stay first.
+        await vi.waitFor(() => { expect(columnShown(element, 0, 5)).toEqual(['Fruit', 'apple', 'Apple', 'banana', 'cherry']); });
+    });
+
     it('SH-98: without headers the first row is sorted and each column is named by its letter', async () => {
         const { element } = await sheetOf({ document: workbookOf(), showToolbar: true, toolbar: sortRow });
         press(element, 1, 0);
@@ -326,6 +359,33 @@ describe('what a sort by the user refuses, and says (ADR-0732 section 4)', () =>
         openMenu(element, 8, 5);
         chooseMenuItem(element, 'Sort A to Z');
         await vi.waitFor(() => { expect(noticeOf(element)).toBe('Nothing was sorted: there is nothing to sort here. Select a cell in the data, then try again.'); });
+        expect(sheet.canUndo).toBe(false);
+    });
+
+    it('SH-99: a sort that would cut a Spill Range is refused, and says so', async () => {
+        const { element, sheet, selected } = await sheetOf({ document: workbookOf(workbook => {
+            workbook.do('Sheet1', SheetEdit.enter(new CellAddress(4, 0), '=SEQUENCE(2)'));
+            workbook.do('Sheet1', SheetEdit.enter(new CellAddress(4, 1), '9'));
+        }) });
+        press(element, 1, 0);
+        await selected('1,0 1x1');
+        openMenu(element, 1, 0);
+        chooseMenuItem(element, 'Sort A to Z');
+        await vi.waitFor(() => { expect(noticeOf(element)).toBe("Nothing was sorted: you can't change part of an array."); });
+        expect(columnShown(element, 0, 6)).toEqual(['Fruit', 'banana', 'Apple', 'cherry', '1', '2']);
+        expect(sheet.canUndo).toBe(false);
+    });
+
+    it('SH-99: an open edit keeps the rows as they are, and the Sort item says why', async () => {
+        const { element, sheet, selected } = await sheetOf({ document: workbookOf(), showToolbar: true, toolbar: sortRow });
+        press(element, 1, 0);
+        await selected('1,0 1x1');
+        key('7');
+        await vi.waitFor(() => { expect(sheet.isEditing).toBe(true); });
+        // The toolbar takes nothing during an edit (ADR-0300): the Sort item is shown unavailable, naming why, and opens no list.
+        await vi.waitFor(() => { expect(toolbarItem(element, 'Sort').title).toBe('Sort: A cell is being edited. Press Enter to commit the edit or Escape to cancel it first.'); });
+        toolbarItem(element, 'Sort').click();
+        expect(choiceNames(element)).toEqual([]);
         expect(sheet.canUndo).toBe(false);
     });
 

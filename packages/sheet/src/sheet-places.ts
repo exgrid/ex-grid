@@ -4,7 +4,7 @@
 // nothing is hidden it is the identity, and a Sheet reads as it always has.
 
 import type { CellPosition, HeadingGap, SelectionRange } from '@ex-grid/core';
-import { CellAddress, CellRange, HiddenPositions, type Sheet } from '@ex-grid/sheet-engine';
+import { CellAddress, CellRange, HiddenPositions, type FillDirection, type Sheet } from '@ex-grid/sheet-engine';
 
 /** The grid's rows and columns of one Sheet as it stands: those it does not hide. */
 export class SheetPlaces {
@@ -110,6 +110,21 @@ export class SheetPlaces {
         return new CellRange(
             new CellAddress(this.sheetRow(range.topRow), this.sheetColumn(range.leftColumn)),
             new CellAddress(this.sheetRow(range.topRow + range.rowCount - 1), this.sheetColumn(range.leftColumn + range.columnCount - 1)));
+    }
+
+    /**
+     * What a fill from the grid's `source` over its `target` writes: the Sheet's cells from beside the source to the end of
+     * the target, the hidden rows and columns between the two included as those inside the target are, which Excel writes
+     * where they are hidden by hand (ADR-0731 section 4).
+     */
+    filled(source: SelectionRange, target: SelectionRange, direction: FillDirection): CellRange {
+        const from = this.range(source);
+        const { first, last } = this.range(target);
+        const top = direction === 'down' ? from.last.row + 1 : first.row;
+        const left = direction === 'right' ? from.last.column + 1 : first.column;
+        const bottom = direction === 'up' ? from.first.row - 1 : last.row;
+        const right = direction === 'left' ? from.first.column - 1 : last.column;
+        return new CellRange(new CellAddress(top, left), new CellAddress(bottom, right));
     }
 
     /**

@@ -47,6 +47,7 @@ export const englishSheetWordTable: Readonly<Record<SheetWordId, string>> = Obje
     'goToHiddenRow': "Row {0} is hidden: unhide it to go there.",
     'goToHiddenColumn': "Column {0} is hidden: unhide it to go there.",
     'goToHiddenSheet': "Sheet '{0}' is hidden: unhide it to go there.",
+    'fillFromHidden': "Nothing was filled: the row above the selection, or the column to its left, is hidden. Unhide it, or select the cells to fill from as well.",
     'structureKeyNeedsWholeRowsOrColumns.insert':
         "Nothing was inserted: select whole rows (Shift+Space) or whole columns (Ctrl+Space) to insert. A Sheet does not shift cells.",
     'structureKeyNeedsWholeRowsOrColumns.delete':
@@ -463,6 +464,7 @@ export const japaneseSheetWordTable: Readonly<Record<SheetWordId, string>> = Obj
     'goToHiddenRow': "{0} 行目は非表示です。移動するには再表示してください。",
     'goToHiddenColumn': "{0} 列は非表示です。移動するには再表示してください。",
     'goToHiddenSheet': "シート '{0}' は非表示です。移動するには再表示してください。",
+    'fillFromHidden': "フィルはしませんでした: 選択範囲のすぐ上の行、またはすぐ左の列が非表示です。再表示するか、コピー元のセルも含めて選択してください。",
     'structureKeyNeedsWholeRowsOrColumns.insert':
         "何も挿入されませんでした: 挿入するには、行全体 (Shift+Space) または列全体 (Ctrl+Space) を選択してください。シートではセルをシフトしません。",
     'structureKeyNeedsWholeRowsOrColumns.delete':

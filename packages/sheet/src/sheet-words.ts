@@ -84,7 +84,7 @@ export type SheetWordId =
     | 'openingCancelled' | 'openingRefused' | 'openingAlreadyLanded'
     | 'openingNothingToCancel' | 'editDiscardedByOpening' | 'formatKeyWhileEditing'
     | 'structureKeyWhileEditing.insert' | 'structureKeyWhileEditing.delete' | 'hidingWhileEditing' | 'hideEveryRow' | 'hideEveryColumn'
-    | 'goToHiddenRow' | 'goToHiddenColumn' | 'goToHiddenSheet'
+    | 'goToHiddenRow' | 'goToHiddenColumn' | 'goToHiddenSheet' | 'fillFromHidden'
     | `sort.${SheetSortChoice}` | 'sortWhileEditing' | 'sortMultipleSelections' | 'sortNothing' | 'sortCutsArray' | 'sortProtected' | 'sortWarning.title'
     | 'sortWarning.said' | 'sortWarning.expand' | 'sortWarning.continue' | `sortDialog.${SheetSortDialogWord}` | 'sortDialog.columnName'
     | 'sortDialog.sameColumnTwice' | `filterPanel.${SheetFilterWord}` | 'filterPanel.clearFrom' | 'filterPanel.showRowsWhere'
@@ -475,6 +475,11 @@ export class SheetWords {
     /** Why Clear is unavailable: no column of the AutoFilter holds a criterion. */
     get filterChoiceNothingToClear(): string {
         return this.word('filterChoiceNothingToClear');
+    }
+
+    /** A fill key refused where the row above the Selection, or the column to its left, is hidden (ADR-0731 section 4). */
+    get fillFromHidden(): string {
+        return this.word('fillFromHidden');
     }
 
     /** A fill refused over rows an AutoFilter leaves out (ADR-0733 section 5, note of 2026-12-22). */
