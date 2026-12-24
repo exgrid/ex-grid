@@ -183,6 +183,22 @@ public sealed class ScriptBoardTests : BunitContext
         Assert.Contains($"\"{shared}\"", shipped, StringComparison.Ordinal);
     }
 
+    [Fact] // ADR-0803: the script for sheets is apart, imported by the address of the one shipped beside it, whose stamp the module knows
+    public void ADR0803_the_script_for_sheets_is_the_one_the_module_was_built_with()
+    {
+        const string sheets = "ex-board-sheet.min.js";
+        var module = File.ReadAllText(ShippedFiles.PathOf("ExBoard", "ex-board.min.js"));
+        var shipped = File.ReadAllText(ShippedFiles.PathOf("ExBoard", sheets));
+        var stamp = Regex.Match(shipped, "^/\\*! ex-board-sheet\\.js sha256:(?<stamp>[0-9a-f]{64}) ").Groups["stamp"].Value;
+        Assert.Matches("^[0-9a-f]{64}$", stamp);
+        Assert.Contains($"\"{stamp}\"", module, StringComparison.Ordinal);
+        Assert.Contains($"import(\"./{sheets}?v={ShippedFiles.Version("ExBoard", sheets)}\")", module, StringComparison.Ordinal);
+        Assert.Contains($"sourceMappingURL={sheets}.map", shipped, StringComparison.Ordinal);
+        // The engine stands in one of them alone.
+        Assert.Contains("#GETTING_DATA", shipped, StringComparison.Ordinal);
+        Assert.DoesNotContain("#GETTING_DATA", module, StringComparison.Ordinal);
+    }
+
     [Fact] // ADR-0343, ADR-0370 section 1: a source stays in .NET and crosses as a number, the same while a message names it for its input, and a new one once dropped
     public async Task ADR0343_a_source_crosses_as_a_number_and_is_let_go_when_the_browser_says()
     {

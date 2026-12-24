@@ -47,7 +47,7 @@
 
   <!-- ExBoard's Script Core's module for ExBoard.Components.ExBoard (ADR-0370 section 1): the bridge, @ex-grid/board and
        the views it lays out, bundled from their sources in packages/ as this project builds, never committed, as
-       ExPivot's is. The grid it draws through, and the data it reads, it imports from the Shared Script ExGrid ships,
+       ExPivot's is, with a second script for the sheets, loaded once a Board holds one (ADR-0803). The grid it draws through, and the data it reads, it imports from the Shared Script ExGrid ships,
        built against the same sources (ADR-0411). The module goes to wwwroot, where the package serves it; its version
        and stamp (ADR-0123) are compiled in as ScriptCoreAsset. The npm workspace's dependencies are ExGrid's build's to install:
        the bundle is built once the project references are, so the two never run npm in the workspace at once. -->
@@ -63,7 +63,7 @@
     <!-- The Shared Script it imports, whose stamp it carries: built from more of blazor/src than this module reads, so a
          change there that reaches the Shared Script alone builds this module again. -->
     <ScriptCoreSource Include="$(MSBuildThisFileDirectory)../ExGrid/wwwroot/ex-grid-script.min.js" />
-    <Content Remove="wwwroot/ex-board.min.js;wwwroot/ex-board.min.js.map" />
+    <Content Remove="wwwroot/ex-board.min.js;wwwroot/ex-board.min.js.map;wwwroot/ex-board-sheet.min.js;wwwroot/ex-board-sheet.min.js.map" />
   </ItemGroup>
 
   <!-- Once per project, never once per target framework, as ExGrid's is (see ExGrid.csproj): after this inner build's
@@ -74,7 +74,7 @@
 
   <Target Name="BundleScriptCore"
           Inputs="@(ScriptCoreSource)" Outputs="$(ScriptCoreModule);$(ScriptCoreConstants)">
-    <Exec Command="node ../../tools/scripts/build-blazor.mjs --name ex-board --namespace ExBoard.Components --out &quot;$(MSBuildThisFileDirectory)wwwroot&quot; --stamp &quot;$(MSBuildThisFileDirectory)$(BaseIntermediateOutputPath)ScriptCore/ex-board.stamp.json&quot; --cs &quot;$(ScriptCoreConstants)&quot;"
+    <Exec Command="node ../../tools/scripts/build-blazor.mjs --name ex-board --later-sheet --namespace ExBoard.Components --out &quot;$(MSBuildThisFileDirectory)wwwroot&quot; --stamp &quot;$(MSBuildThisFileDirectory)$(BaseIntermediateOutputPath)ScriptCore/ex-board.stamp.json&quot; --cs &quot;$(ScriptCoreConstants)&quot;"
           WorkingDirectory="$(ScriptCoreWorkspace)packages/board-blazor" />
   </Target>
 
@@ -83,8 +83,8 @@
   <Target Name="IncludeScriptCore" DependsOnTargets="BuildScriptCore"
           BeforeTargets="BeforeBuild;CoreCompile;ResolveProjectStaticWebAssets;ResolveStaticWebAssetsConfiguration">
     <ItemGroup>
-      <Content Remove="wwwroot/ex-board.min.js;wwwroot/ex-board.min.js.map" />
-      <Content Include="wwwroot/ex-board.min.js;wwwroot/ex-board.min.js.map" />
+      <Content Remove="wwwroot/ex-board.min.js;wwwroot/ex-board.min.js.map;wwwroot/ex-board-sheet.min.js;wwwroot/ex-board-sheet.min.js.map" />
+      <Content Include="wwwroot/ex-board.min.js;wwwroot/ex-board.min.js.map;wwwroot/ex-board-sheet.min.js;wwwroot/ex-board-sheet.min.js.map" />
       <Compile Remove="$(ScriptCoreConstants)" />
       <Compile Include="$(ScriptCoreConstants)" />
     </ItemGroup>

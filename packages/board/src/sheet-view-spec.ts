@@ -74,9 +74,10 @@ const emphases = ['bold', 'italic', 'underline', 'strikethrough'] as const;
 const edges = ['top', 'bottom', 'left', 'right', 'insideHorizontal', 'insideVertical'] as const;
 const lineStyles: readonly BorderLineStyle[] = ['thin', 'medium', 'thick', 'double', 'dotted', 'dashed'];
 
-const isoDate = NumberFormat.parse('yyyy-mm-dd');
-const isoDateTime = NumberFormat.parse('yyyy-mm-dd hh:mm');
-const isoDateTimeSeconds = NumberFormat.parse('yyyy-mm-dd hh:mm:ss');
+// Parsed where one is read, not as the module loads: Blazor's script has the engine only once a Board holds a sheet (ADR-0803).
+const isoDate = 'yyyy-mm-dd';
+const isoDateTime = 'yyyy-mm-dd hh:mm';
+const isoDateTimeSeconds = 'yyyy-mm-dd hh:mm:ss';
 
 type Shapes = (name: string) => DataShape | undefined;
 
@@ -265,7 +266,7 @@ function cellOf(address: CellAddress, value: JsonValue, path: string, check: (en
         if (serial === undefined || (timed && (hour > 23 || partOf(minute) > 59 || (second !== undefined && second > 59)))) {
             throw new BoardRefusedError(path, `'${value}' is not a date a sheet holds, 1900-01-01 to 9999-12-31; write {"text": "${value}"} for the text itself.`);
         }
-        return constant(Value.fromNumber(serial + seconds / 86400), !timed ? isoDate : second === undefined ? isoDateTime : isoDateTimeSeconds);
+        return constant(Value.fromNumber(serial + seconds / 86400), NumberFormat.parse(!timed ? isoDate : second === undefined ? isoDateTime : isoDateTimeSeconds));
     }
     if (numberLike.test(value)) {
         throw new BoardRefusedError(path, `'${value}' is text that reads as a number, which a total would pass over: write the number itself, or {"text": "${value}"} for text.`);

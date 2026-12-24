@@ -60,6 +60,8 @@ dotnet/src/ExChart/wwwroot/ex-chart-core.min.js.map
 # ExBoard's, bundled from packages/ as ExBoard builds (ADR-0370 section 1)
 dotnet/src/ExBoard/wwwroot/ex-board.min.js
 dotnet/src/ExBoard/wwwroot/ex-board.min.js.map
+dotnet/src/ExBoard/wwwroot/ex-board-sheet.min.js
+dotnet/src/ExBoard/wwwroot/ex-board-sheet.min.js.map
 
 # The Docs Site's React Examples (ADR-0350 section 12): the frame the Docs project's build writes into the site's
 # static files

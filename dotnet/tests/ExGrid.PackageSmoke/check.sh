@@ -200,14 +200,15 @@ if grep -qiE '\.(js|mjs|cjs)$' <<<"$(entries ExChart.MudBlazor)"; then fail "ExC
 
 # ExBoard depends on exactly the four products it lays out (ExSheet since ADR-0800), of the version it was built with, and on the
 # Arrow form its Script adapter sends each input's Snapshot in (ADR-0065's note of 2026-10-28), and on nothing
-# else: no engine references it (ADR-0340). The one file it serves is its Script Core's module (ADR-0370 section 1).
+# else: no engine references it (ADR-0340). The files it serves are its Script Core's module (ADR-0370 section 1) and the
+# one a Board with a sheet loads (ADR-0803).
 boarddeps=$(grep -o '<dependency id="[^"]*" version="[^"]*"' <<<"$(group ExBoard)" | sort)
 [ "$boarddeps" = "$(printf '%s\n' "<dependency id=\"ExChart\" version=\"[$version]\"" "<dependency id=\"ExGrid\" version=\"[$version]\"" "<dependency id=\"ExGrid.Data.Arrow\" version=\"[$version]\"" "<dependency id=\"ExPivot\" version=\"[$version]\"" "<dependency id=\"ExSheet\" version=\"[$version]\"" | sort)" ] \
   || fail "ExBoard's dependencies are not exactly ExGrid, ExGrid.Data.Arrow, ExPivot, ExSheet and ExChart $version: $boarddeps"
 done
 boardassets=$(grep -E '^staticwebassets/' <<<"$(entries ExBoard)" | sort)
-[ "$boardassets" = "$(printf '%s\n' staticwebassets/ex-board.min.js staticwebassets/ex-board.min.js.map)" ] \
-  || fail "ExBoard's static assets are not exactly its Script Core module and its source map: $boardassets"
+[ "$boardassets" = "$(printf '%s\n' staticwebassets/ex-board-sheet.min.js staticwebassets/ex-board-sheet.min.js.map staticwebassets/ex-board.min.js staticwebassets/ex-board.min.js.map | sort)" ] \
+  || fail "ExBoard's static assets are not exactly its Script Core module, the one for sheets (ADR-0803) and their source maps: $boardassets"
 
 # The Starter (ADR-0550): a template package, MIT, with its readme and the commit it was packed from; no
 # dependency, no assembly, no symbols; and a template whose manifest says this version, which the application it

@@ -119,9 +119,9 @@ a constant nobody can check, and a table it copies into cells costs tokens by th
   products. ADR-0046's rule that nothing references ExSheet meant that no product of the family is built on it; ExBoard
   lays the products out. The spec's reader is ExBoard's: the engines read no Board Input, and an engine gains no
   reference (ADR-0340).
-- **The Board's bundle carries the sheet.** Blazor's `ex-board.min.js` grows from 214 kB to 408 kB, gzipped, for a
-  Board that draws none too: the script is loaded before the Board is read, and the tool offers a sheet on every
-  turn. Loading it apart, when a Board first asks for one, stays open.
+- **Blazor's script for sheets is apart.** *(Rewritten the same day. As first built, `ex-board.min.js` carried the sheet and grew
+  from 214 kB to 408 kB, gzipped, for a Board that draws none too.)* It is loaded once a Board holds a sheet
+  ([ADR-0803](0803-blazors-board-loads-the-script-for-sheets-once-a-board-holds-one.md)).
 
 ## Consequences
 

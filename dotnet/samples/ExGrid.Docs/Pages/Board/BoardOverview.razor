@@ -121,7 +121,9 @@
         <p>
             A Board that may hold a sheet needs ExSheet's stylesheet on the page beside the other products':
             <a href="getting-started#link-the-stylesheets"><code>ExSheetStylesheet</code></a>, or
-            <code>@@ex-grid/sheet/styles.css</code> in TypeScript.
+            <code>@@ex-grid/sheet/styles.css</code> in TypeScript. In Blazor the script that draws sheets,
+            <code>_content/ExBoard/ex-board-sheet.min.js</code>, is loaded once a Board holds one, so a page whose Boards hold none
+            never loads it. In React your own bundler decides.
         </p>
     </DocsSection>
 

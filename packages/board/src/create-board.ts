@@ -113,7 +113,8 @@ export interface BoardMounts {
 }
 
 /** The family's own mounts, `createGrid`, `createPivot`, `createChart` and `createSheet`, which {@link createBoard} draws with. */
-export const familyMounts: BoardMounts = Object.freeze({ grid: createGrid<ShapedRow>, pivot: createPivot, chart: createChart, sheet: createSheet });
+// The sheet's is called by its name, not held: Blazor's script has it only once a Board draws a sheet (ADR-0803).
+export const familyMounts: BoardMounts = Object.freeze({ grid: createGrid<ShapedRow>, pivot: createPivot, chart: createChart, sheet: (element: HTMLElement, options: SheetOptions) => createSheet(element, options) });
 
 /**
  * Draws a Board into `element`, which becomes its root (ADR-0370 section 1): its views laid out in its rows, each
