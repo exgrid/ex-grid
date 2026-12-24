@@ -122,6 +122,26 @@ public class ScriptGridRowToggleTests : BunitContext
             (span.GetProperty("at").GetInt32(), span.GetProperty("through").GetInt32(), span.TryGetProperty("row", out _))));
     }
 
+    [Fact] // ADR-0861: a closed row whose last child goes is sent again without its toggle, though it is the same instance
+    public async Task ADR0861_a_row_that_lost_its_children_crosses_without_its_toggle()
+    {
+        var parent = new TestRow { Book = "Desk" };
+        var child = new TestRow { Book = "Trade" };
+        var source = GridSource.From([parent, child], new GridRowTree<TestRow>(row => ReferenceEquals(row, child) ? "Desk" : null) { OpenLevels = 0 }, row => row.Book);
+        source.GatherInterval = TimeSpan.Zero;
+        var cut = Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => ps
+            .Add(g => g.Source, source).Add(g => g.Columns, Columns)
+            .Add(g => g.RowToggleColumn, "Book").Add(g => g.RowOpen, source.Tree!.IsOpen).Add(g => g.RowDepth, source.Tree.DepthOf)
+            .Add(g => g.OnRowToggled, (RowToggled<TestRow> toggle) => source.Tree.SetOpen(toggle.Row, toggle.Open)));
+        Assert.False(Attached().GetProperty("state").GetProperty("window")[0].GetProperty("e").GetBoolean());
+
+        await cut.InvokeAsync(() => source.Apply(new GridChangeBatch<TestRow>(removedKeys: ["Trade"])));
+        await cut.InvokeAsync(() => { });
+
+        var sent = Payload(Assert.IsType<string>(_grid.Invocations["state"][^1].Arguments[0]));
+        Assert.False(Assert.Single(sent.GetProperty("window").EnumerateArray()).TryGetProperty("e", out _));
+    }
+
     // A Consumer's own source, whose Window starts past the group rows that head it.
     private sealed class HeadedSource(IReadOnlyList<TestRow> rows) : IGridSource<TestRow>, IGroupSpansSource<TestRow>
     {

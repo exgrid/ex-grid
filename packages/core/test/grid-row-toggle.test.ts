@@ -228,3 +228,27 @@ describe('how deep a row stands', () => {
         expect(() => gridOf(grouped(), { rowDepth: () => -1 })).toThrow(/whole number of at least 0/);
     });
 });
+
+describe('a tree\'s toggle', () => {
+    it('ADR-0861: goes and comes with the row\'s children, though the row is the same object', async () => {
+        interface Node { readonly id: string; readonly under: string | null }
+        const source = GridSource.from<Node>([{ id: 'A', under: null }, { id: 'B', under: 'A' }], {
+            rowKey: node => node.id, tree: { parentKey: node => node.under, openLevels: 0 },
+        });
+        source.gatherInterval = 0;
+        const { root } = mount<Node>({
+            rowHeight: 24, headerHeight: 28, viewportHeight: 320, viewportWidth: 720, source, columns: [{ name: 'Id', type: 'text', value: node => node.id, width: 160 }],
+            rowToggleColumn: 'Id', rowOpen: source.tree.isOpen, rowDepth: source.tree.depthOf, onRowToggled: ({ row, open }) => { source.tree.setOpen(row, open); },
+        });
+        await painted();
+        expect(toggles(root).map(each => each.getAttribute('aria-expanded'))).toEqual(['false']);
+        source.apply({ removedKeys: ['B'] });
+        await painted();
+        expect(toggles(root)).toHaveLength(0);
+        source.apply({ added: [{ id: 'C', under: 'A' }] });
+        await painted();
+        click(nth(root, 0));
+        await painted();
+        expect([...root.querySelectorAll('.ex-row')].map(row => row.getAttribute('aria-level'))).toEqual(['1', '2']);
+    });
+});

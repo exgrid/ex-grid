@@ -1772,6 +1772,16 @@ export interface GridRowToggled<Row> {
 }
 
 // @public
+export interface GridRowTree<Row> {
+    readonly filterKeeps?: 'parents' | 'branches';
+    readonly hasChildren?: (row: Row) => boolean;
+    readonly holdParentRows?: boolean;
+    readonly openLevels?: number;
+    readonly parentKey: (row: Row) => RowKey | null | undefined;
+    readonly parentRow?: (node: GridTreeNode<Row>) => Row;
+}
+
+// @public
 export class GridRuleset<Row extends object> {
     constructor(rowKey?: RowKeyOf<Row>);
     get breaches(): readonly Breach[];
@@ -1835,6 +1845,10 @@ export const GridSource: Readonly<{
     from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & {
         readonly grouping: GridRowGrouping<Row>;
     }): GroupedGridSource<Row>;
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & {
+        readonly rowKey: RowKeyOf<Row>;
+        readonly tree: GridRowTree<Row>;
+    }): TreeGridSource<Row>;
     from<Row>(rows: readonly Row[], options?: InMemorySourceOptions<Row>): InMemoryGridSource<Row>;
     fetch<Row>(fetch: (query: GridQuery, signal: AbortSignal) => Promise<GridPage<Row>>, options?: FetchingSourceOptions<Row>): FetchingGridSource<Row>;
 }>;
@@ -1913,6 +1927,16 @@ export interface GridTextOptions {
     readonly document?: Document;
     readonly font?: GridFont;
     readonly presentationDefaults?: GridPresentationDefaults;
+}
+
+// @public
+export interface GridTreeNode<Row> {
+    aggregate(aggregation: Aggregation, value: (row: Row) => unknown, over?: 'leaves' | 'rows'): AggregateResult;
+    readonly depth: number;
+    readonly leaves: readonly Row[];
+    readonly open: boolean;
+    readonly row: Row;
+    readonly rows: readonly Row[];
 }
 
 // @public
@@ -2033,6 +2057,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     snapshot(): GridSourceState<Row>;
     subscribe(listener: () => void): () => void;
     summarize(request: GridSummaryRequest, signal: AbortSignal): Promise<GridSummaryResult>;
+    get tree(): RowTree<Row> | undefined;
     get vouchesDistinctRows(): boolean;
 }
 
@@ -2059,6 +2084,7 @@ export interface InMemorySourceOptions<Row> {
     readonly grouping?: GridRowGrouping<Row>;
     readonly rowKey?: RowKeyOf<Row>;
     readonly trailingRows?: (result: readonly Row[]) => readonly Row[];
+    readonly tree?: GridRowTree<Row>;
 }
 
 // @public
@@ -2333,6 +2359,16 @@ export interface RowRange {
 }
 
 // @public
+export interface RowTree<Row> {
+    readonly depthOf: (row: Row) => number;
+    readonly isOpen: (row: Row) => boolean | undefined;
+    readonly nodeOf: (row: Row) => GridTreeNode<Row> | undefined;
+    readonly openLevels: (count: number) => void;
+    readonly openTo: (key: RowKey) => void;
+    readonly setOpen: (row: Row, open: boolean) => void;
+}
+
+// @public
 export interface RuleViolation {
     readonly column: string;
     readonly message: string;
@@ -2466,6 +2502,11 @@ export interface TemporalLike {
 
 // @public
 export function textOf<Row>(column: Pick<QueryColumn<Row>, 'name' | 'value' | 'format'>, row: Row): string;
+
+// @public
+export interface TreeGridSource<Row> extends InMemoryGridSource<Row> {
+    readonly tree: RowTree<Row>;
+}
 
 // @public
 export interface ValueListKeyEvent extends MenuItemKeyEvent {

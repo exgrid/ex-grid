@@ -1149,6 +1149,13 @@ told whether the row is open, and notifies a press. A closed Row Group's rows ar
 ([ADR-0710](./docs/adr/0710-the-bundled-source-groups-its-rows-and-the-grid-still-computes-nothing.md)).
 _Avoid_: outline, tree, parent and child (a group row is made, not one of the data), Header Group (columns), pivot group
 
+**Row Tree**:
+The rows of a result shown each under its **parent row**, which it names by Row Key. A parent is one of the data's own rows,
+unlike a **Row Group**'s group row, and may show figures of the rows under it in place of its own. Like Row Groups it is the
+**source's**: `GridSource.from` arranges the rows and holds which are open, and the grid is told of no parent and no child
+([ADR-0861](./docs/adr/0861-the-bundled-source-shows-rows-as-a-tree-by-their-parents-keys.md)).
+_Avoid_: tree data, nested rows, master-detail (a panel under a row), Row Group (rows that share a value)
+
 **Row Depth**:
 How many rows a row stands under, 0 for the outermost, as the Consumer or the source declares it (`rowDepth`). The grid sets the
 row's toggle and text in by it and tells assistive technology the level; it learns no parent and no children, and computes
