@@ -100,7 +100,7 @@ jobs:
 
       - name: Publish the WebAssembly DemoHost
         working-directory: dotnet
-        run: dotnet publish samples/ExGrid.DemoHost -c Release -o ../hosts/wasm
+        run: dotnet publish samples/ExGrid.DemoHost -c Release -o ../hosts/wasm -p:CompressionEnabled=false
 
       - name: Publish the Server host
         working-directory: dotnet

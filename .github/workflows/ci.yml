@@ -550,7 +550,9 @@ jobs:
 
   # The hosts layer 3 drives, published once in Release and handed to every runner that drives
   # them: the WebAssembly DemoHost, the Server host and the demo API server (ADR-0069), as
-  # `dotnet publish -c Release` writes them, which is how a Consumer deploys. The suite starts
+  # `dotnet publish -c Release` writes them, which is how a Consumer deploys, but for the .br and .gz
+  # copies beside WebAssembly's files: tests/browser/static-host.mjs, which serves those here, sends
+  # none of them (ADR-0920). The suite starts
   # them from EXGRID_HOSTS (playwright.config.mjs) instead of `dotnet run`; the environment they
   # run in stays Development, as under `dotnet run`, so what changes is only how they are built.
   hosts:
@@ -571,7 +573,7 @@ jobs:
 
       - name: Publish the WebAssembly DemoHost
         working-directory: dotnet
-        run: dotnet publish samples/ExGrid.DemoHost -c Release -o ../hosts/wasm
+        run: dotnet publish samples/ExGrid.DemoHost -c Release -o ../hosts/wasm -p:CompressionEnabled=false
 
       - name: Publish the Server host
         working-directory: dotnet
@@ -940,7 +942,7 @@ jobs:
       - name: Publish the WebAssembly DemoHost, the Server host and the demo API server
         working-directory: dotnet
         run: |
-          dotnet publish samples/ExGrid.DemoHost -c Release -o ../hosts/wasm
+          dotnet publish samples/ExGrid.DemoHost -c Release -o ../hosts/wasm -p:CompressionEnabled=false
           dotnet publish samples/ExGrid.DemoHost.Server -c Release -o ../hosts/server
           dotnet publish samples/ExGrid.DemoApi -c Release -o ../hosts/api
 

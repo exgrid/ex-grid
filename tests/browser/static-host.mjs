@@ -11,7 +11,7 @@
 //   app runs in the environment it runs in under `dotnet run`.
 //
 // The precompressed copies (.br, .gz) are not used: the browser asks for the plain file, and
-// on localhost the bytes cost nothing.
+// on localhost the bytes cost nothing. CI does not write them (ADR-0920).
 //
 //   node static-host.mjs <root> <port>
 
