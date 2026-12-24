@@ -300,7 +300,7 @@
     {
       "name": "ADR-0800: a link does not start at a sheet",
       "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1}}]}},{\"id\":\"g\",\"grid\":{\"data\":\"trades\",\"columns\":[{\"column\":\"desk\"}]}}],\"layout\":[{\"views\":[\"plan\",\"g\"]}],\"links\":[{\"from\":\"plan\",\"to\":[\"g\"],\"on\":[\"desk\"]}]}",
-      "refused": {"path": "links[0].from", "message": "The link starts at view 'plan', a sheet; a link starts at a grid, whose selected rows narrow, or a pivot, whose selected cells do."}
+      "refused": {"path": "links[0].from", "message": "The link starts at view 'plan', a sheet; a link starts at a grid, whose selected rows narrow, a pivot, whose selected cells do, or a chart, whose selected points do."}
     },
     {
       "name": "ADR-0800: a link reaches a sheet, on a column its inputs declare",

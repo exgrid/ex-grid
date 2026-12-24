@@ -658,7 +658,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                     .Concat(stacks.Where(stack => stack.Members[0].Axis == side).SelectMany(stack => Rooms(TotalLabelsOf(stack, _ => true), lh / 5))).ToList();
             }
             (VerticalAxis? Left, VerticalAxis? Right, bool Independent) Axes(int count) =>
-                VerticalAxes(members, drawings, from, to, plot, independentScales?.Contains(name) == true, logY, view.YFrom, view.YTo, axis.Down, count,
+                VerticalAxes(members, drawings, from, to, plot, independentScales?.Contains(name) == true, logY, view.YFrom, view.YTo, axis.Down, axis.BinWidth is not null, count,
                     side => TickWriting.SharedCode(definition.Series, name, side), Headroom,
                 side => definition.ReferenceLines.Where(l => l.Axis != ReferenceAxis.Positions && Engine.ReferenceLines.Side(l) == side && l.OwnPanel == name && l.Reach).SelectMany(Engine.ReferenceLines.Values));
             var (left, right, independent) = lain is null ? Axes(UsualSteps) : LyingAxes(Axes, metrics.EffectiveTextWidth, lh);
@@ -1483,7 +1483,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     }
 
     private static (VerticalAxis? Left, VerticalAxis? Right, bool Independent) VerticalAxes(List<ChartSeries> members, Dictionary<string, SeriesDrawing> drawings, double from, double to, Box plot, bool declaredIndependent,
-        bool logarithmic, double? yFrom, double? yTo, bool lies, int count, Func<AxisSide, string?> codeOf,
+        bool logarithmic, double? yFrom, double? yTo, bool lies, bool binned, int count, Func<AxisSide, string?> codeOf,
         Func<AxisSide, List<(PointLabelling.Side Side, double Height, double Room)>> headroom, Func<AxisSide, IEnumerable<double>> reaching)
     {
         AxisRange? Range(AxisSide side)
@@ -1499,9 +1499,11 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 .Concat((s.Target?.Values ?? []).Where(t => t.Value is not null && t.X >= from && t.X <= to).Select(t => t.Value!.Value.ToDouble()))
                 // A walk that may leave zero is not held to it by its totals (ADR-0751).
                 .Concat(drawings[s.Id].Bars.Where(b => b.X >= from && b.X <= to).SelectMany(b => b.Role == BarRole.Total && !s.ReachesZero ? new[] { b.End } : [b.Base, b.End]))
-                .Concat(drawings[s.Id].Whiskers.Concat(drawings[s.Id].Bands.SelectMany(b => b)).Where(w => w.X >= from && w.X <= to).SelectMany(w => new[] { w.Lower, w.Upper })))
-                // A line the values are read against is on the chart however far from them it lies (ADR-0814).
-                .Concat(reaching(side)).ToList();
+                .Concat(drawings[s.Id].Whiskers.Concat(drawings[s.Id].Bands.SelectMany(b => b)).Where(w => w.X >= from && w.X <= to).SelectMany(w => new[] { w.Lower, w.Upper }))).ToList();
+            // Counts, and nothing between two of them (ADR-0903).
+            var counts = binned && ys.TrueForAll(double.IsInteger);
+            // A line the values are read against is on the chart however far from them it lies (ADR-0814).
+            ys.AddRange(reaching(side));
             var lo = ys.Count > 0 ? ys.Min() : logarithmic ? 1 : 0;
             var hi = ys.Count > 0 ? ys.Max() : logarithmic ? 10 : 1;
             // The left axis narrowed by a rectangle shows what was asked, unrounded (ADR-0290).
@@ -1516,7 +1518,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             if (narrowed && hi > lo) return new(lo, hi, TickLayout.Nice(lo, hi, count).Step, lo <= 0 && hi >= 0, ofShares);
             if (ofShares) return new(0, RoomOverWhole(headroom(side), lies ? plot.Width : plot.Height), TickLayout.Nice(0, 1, count).Step, true, ofShares);
             if (ss.Any(s => s.ReachesZero)) { lo = Math.Min(lo, 0); hi = Math.Max(hi, 0); }
-            var (nlo, nhi, step) = NiceWithLabels(lo, hi, count, headroom(side), lies ? plot.Width : plot.Height);
+            var (nlo, nhi, step) = NiceWithLabels(counts ? TickLayout.NiceCounts : TickLayout.Nice, lo, hi, count, headroom(side), lies ? plot.Width : plot.Height);
             // Away from zero, a total that ends on the axis' foot, or its head where negative, would have no bar to
             // see: the axis goes one step further (ADR-0751).
             var ends = ss.SelectMany(s => drawings[s.Id].Bars).Where(b => b.Role == BarRole.Total && b.X >= from && b.X <= to).Select(b => b.End).ToList();
@@ -1549,9 +1551,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
 
     // Round steps from `lo` to `hi`, and as many more as the labels above the highest and below the lowest of the points
     // need inside the plot (ADR-0813), never past zero for a label's sake.
-    private static (double Min, double Max, double Step) NiceWithLabels(double lo, double hi, int count, List<(PointLabelling.Side Side, double Height, double Room)> labels, double height)
+    private static (double Min, double Max, double Step) NiceWithLabels(Func<double, double, int, (double Min, double Max, double Step)> round, double lo, double hi, int count, List<(PointLabelling.Side Side, double Height, double Room)> labels, double height)
     {
-        var n = TickLayout.Nice(lo, hi, count);
+        var n = round(lo, hi, count);
         var above = labels.Where(l => l.Side == PointLabelling.Side.Above).ToList();
         var below = labels.Where(l => l.Side == PointLabelling.Side.Below).ToList();
         if (above.Count + below.Count == 0 || height <= 4 * labels.Max(l => l.Room))
@@ -1566,7 +1568,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             var to = hi <= 0 ? Math.Min(0, top) : top;
             if (from >= n.Min && to <= n.Max)
                 break;
-            n = TickLayout.Nice(Math.Min(from, n.Min), Math.Max(to, n.Max), count);
+            n = round(Math.Min(from, n.Min), Math.Max(to, n.Max), count);
         }
         return n;
     }

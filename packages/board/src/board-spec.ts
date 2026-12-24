@@ -7,7 +7,7 @@ import {
     readJsonText, shapeColumn, type DataShape, type JsonObject, type JsonValue,
 } from '@ex-grid/data';
 import { isPivotTimeline, pivotExpressionReads, pivotFoldedText, pivotTakesBaseField, PivotFormatError, PivotVersionError, readPivotLayoutJson, type PivotLayout } from '@ex-grid/pivot-engine';
-import { readChartView } from './chart-view';
+import { readChartView, type BoardChartSeries } from './chart-view';
 import { figureInputs, readFigureSpec, type FigureSpecReading } from './figure-spec';
 import { readGridViewSpec, type GridViewSpecReading } from './grid-view-spec';
 import { readHighlight, withoutHighlight, type GridHighlight } from './grid-highlight';
@@ -61,8 +61,10 @@ export interface BoardChartView {
     readonly title: string;
     /** The Chart Spec, as JSON. */
     readonly spec: string;
-    /** The inputs its series read, in the order they first name them. */
+    /** The inputs its series read, in the order they first name them, and those its targets, its lines and its events do. */
     readonly data: readonly string[];
+    /** What each of its series reads its points from: what a link that starts at the chart is held to (ADR-0936). */
+    readonly series: readonly BoardChartSeries[];
 }
 
 /** The chart of one of the Board's pivots (ADR-0895): made from that pivot's report, and following it. */
@@ -201,8 +203,8 @@ type Shapes = (name: string) => DataShape | undefined;
  * other than one of grid, pivot, chart, figure and sheet; a view naming an input the Board does not declare, or a column or field the
  * input does not declare; a pivot layout its reader refuses; a Chart Spec its reader refuses when read against the
  * declarations; a sheet's spec {@link readSheetViewSpec} refuses; a layout that places a view twice, leaves one out, names one that is not there, or gives widths or
- * heights that are no widths or heights; a link from a view that is not a grid or a pivot, on a field a pivot does
- * not place in its rows or columns, to a view that is not there, to its own view or one that narrows it, on a column
+ * heights that are no widths or heights; a link from a view that is not a grid, a pivot or a chart, on a field a pivot does
+ * not place in its rows or columns or a column a chart's series do not all have, to a view that is not there, to its own view or one that narrows it, on a column
  * its views' inputs do not all declare of one kind; a pivot that sums a column dividing by another (ADR-0802); and an
  * output from a view that is not a grid, on a column its input does not declare or computes, or with no confirm action to raise it.
  */
@@ -368,18 +370,15 @@ function readLinks(root: JsonObject, views: readonly BoardView[], shape: Shapes)
         if (typeof fromId !== 'string' || fromId === '') throw new BoardRefusedError(`${path}.from`, "A link names the view whose selection narrows in 'from'.");
         const from = views.find(v => v.id === fromId);
         if (from === undefined) throw new BoardRefusedError(`${path}.from`, `The link starts at view '${fromId}', which the Board does not have.`);
-        let fromData: string;
-        switch (from.kind) {
-            case 'grid': fromData = from.grid.data; break;
-            case 'pivot': fromData = from.input; break;
-            case 'chart':
-            case 'pivotChart':
-            case 'figure':
-            case 'sheet':
-                throw new BoardRefusedError(`${path}.from`,
-                    `The link starts at view '${fromId}', a ${kindOf(from)}; a link starts at a grid, whose selected rows narrow, or a pivot, whose selected cells do.`);
-            default: throw new Error(`Internal: ${String(from satisfies never)} is not a view.`);
+        if (from.kind === 'pivotChart') {
+            throw new BoardRefusedError(`${path}.from`, `The link starts at view '${fromId}', the chart of a pivot; start it at the pivot, whose selected cells narrow.`);
         }
+        if (from.kind !== 'grid' && from.kind !== 'pivot' && from.kind !== 'chart') {
+            throw new BoardRefusedError(`${path}.from`,
+                `The link starts at view '${fromId}', a ${kindOf(from)}; a link starts at a grid, whose selected rows narrow, a pivot, whose selected cells do, or a chart, whose selected points do.`);
+        }
+        // A point of any of a chart's series may be selected, so each one's input says every column compared (ADR-0936).
+        const [fromData, ...alsoFrom] = selectedIn(from);
 
         const by = linkBy(jsonMember(link, 'by'), `${path}.by`);
         if (by === 'filters' && from.kind !== 'pivot') {
@@ -410,10 +409,10 @@ function readLinks(root: JsonObject, views: readonly BoardView[], shape: Shapes)
                 throw new BoardRefusedError(`${path}.on[${c}]`, `The link compares field '${column}', which pivot '${fromId}' does not place in its rows or columns; `
                     + "a pivot's cell names the items of its rows and columns.");
             }
-            for (const target of to) {
+            for (const target of [fromId, ...to]) {
                 const view = views.find(v => v.id === target);
                 if (view === undefined) throw new Error(`Internal: view '${target}' was checked and is missing.`);
-                for (const data of view.data) {
+                for (const data of target === fromId ? alsoFrom : view.data) {
                     const other = shapeColumn(declared(shape, data), column);
                     if (other === undefined) {
                         throw new BoardRefusedError(`${path}.on[${c}]`, `The link compares column '${column}', which input '${data}' of view '${target}' does not declare.`);
@@ -442,6 +441,20 @@ function linkBy(value: JsonValue | undefined, path: string): BoardLinkBy {
     if (value === undefined || value === 'selection') return 'selection';
     if (value === 'filters') return 'filters';
     throw new BoardRefusedError(path, "A link narrows by 'selection', the view's own unless it says otherwise, or by 'filters', a pivot's.");
+}
+
+// The inputs the rows selected in a view are of: its one, or those of a chart's series.
+function selectedIn(view: BoardGridView | BoardPivotView | BoardChartView): readonly [string, ...string[]] {
+    switch (view.kind) {
+        case 'grid': return [view.grid.data];
+        case 'pivot': return [view.input];
+        case 'chart': {
+            const [first, ...others] = new Set(view.series.map(s => s.data));
+            if (first === undefined) throw new Error(`Internal: chart '${view.id}' was read with no series.`);
+            return [first, ...others];
+        }
+        default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
+    }
 }
 
 function reaches(links: readonly BoardLink[], from: string, to: string): boolean {
@@ -493,8 +506,8 @@ function readView(view: JsonValue, path: string, shape: Shapes): BoardView {
         case 'chart': {
             // Its input is its pivot's, which may stand after it: filled in once every view is read.
             if (namesPivot(spec)) return Object.freeze({ kind: 'pivotChart', id, title, chart: readPivotChartSpec(spec, at), data: Object.freeze([]) });
-            const data = readChartView(spec, at, shape);
-            return Object.freeze({ kind, id, title, spec: jsonRawText(spec), data });
+            const { data, series } = readChartView(spec, at, shape);
+            return Object.freeze({ kind, id, title, spec: jsonRawText(spec), data, series });
         }
         case 'figure': {
             const figure = readFigureSpec(spec, at, shape);

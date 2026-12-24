@@ -18,7 +18,8 @@ public enum BoardLinkBy
 /// <paramref name="To"/> to the rows whose values in the columns <paramref name="On"/> are those the
 /// selection holds.
 /// </summary>
-/// <param name="From">The view whose selection narrows; a grid, whose selected rows are taken.</param>
+/// <param name="From">The view whose selection narrows: a grid's selected rows, the rows under a pivot's selected cells, or those a
+/// chart's selected points were read from (ADR-0936).</param>
 /// <param name="To">The views it narrows.</param>
 /// <param name="On">The columns compared, declared by the input of <paramref name="From"/> and by every
 /// input each of <paramref name="To"/> reads, of the same kind in each.</param>

@@ -43,6 +43,9 @@ internal sealed class LabelPositions
     /// <summary>Whether <paramref name="path"/> was met.</summary>
     public bool Has(string[] path) => _at.ContainsKey(Key(path));
 
+    /// <summary>Where <paramref name="path"/> stands, or null where it was never met.</summary>
+    public int? Find(string[] path) => _at.TryGetValue(Key(path), out var at) ? at : null;
+
     /// <summary>The position <paramref name="at"/> named alone: <c>North America / Canada</c>.</summary>
     public string NameOf(int at) => string.Join(" / ", _paths[at]);
 

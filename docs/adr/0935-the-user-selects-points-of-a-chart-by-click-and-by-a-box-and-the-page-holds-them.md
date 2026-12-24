@@ -68,4 +68,5 @@ would take away what was chosen since: the browser numbers them, and holds what 
 
 ## What this leaves
 
-What a selection does to the rest of a page is the page's: item 14 lets a Board tie it to its other views.
+What a selection does to the rest of a page is the page's. In a Board a link ties it to the other views
+([ADR-0936](0936-a-boards-link-may-start-at-a-chart-whose-selected-points-narrow-by-the-rows-they-were-read-from.md)).

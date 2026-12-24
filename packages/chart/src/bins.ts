@@ -148,8 +148,15 @@ export class Bins {
             }
             held[i] = elementAt(held, i) + 1;
         }
-        return Object.freeze(held.map((y, i) => Object.freeze({ x: onGrid((this.#first + i + 0.5) * this.#width, this.#width), y })));
+        return Object.freeze(held.map((y, i) => Object.freeze({ x: this.#middle(this.#first + i), y })));
     }
+
+    /** The middle of the bin `value` is counted in, where its bar stands: `undefined` for a missing value, which is counted nowhere. */
+    middleOf(value: ChartValue | null): number | undefined {
+        return value === null ? undefined : this.#middle(indexOf(finite(value), this.#width));
+    }
+
+    readonly #middle = (index: number): number => onGrid((index + 0.5) * this.#width, this.#width);
 
     /** The bins of `values` by `rule`; none, and a width of 1 where the rule names no other, where there are no values. */
     static of(values: Iterable<ChartValue | null>, rule: BinRule = {}): Bins {

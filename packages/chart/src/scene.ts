@@ -41,7 +41,7 @@ import { isStackedLevel, standingAt, standingLevels, type StandingLevel, type St
 import { alone, thin, thinnedLine, thinnedThrough } from './thinning';
 import { measureShare, targetNotes } from './targets';
 import { digitsOfStep, digitsOfTick, sharedCode, writeTick, writeWithin } from './tick-writing';
-import { cut, decades, fitLabels, horizontalTicks, logSteps, nameTicks, nice, tenor, type AxisStyle, type AxisTicks, type Sessions } from './ticks';
+import { cut, decades, fitLabels, horizontalTicks, logSteps, nameTicks, nice, niceCounts, tenor, type AxisStyle, type AxisTicks, type NiceTicks, type Sessions } from './ticks';
 import { axisWrites, standsAt, toNumber, writePoint, writePosition, writeValue } from './values';
 import { walkBars, walkNotes, walkOf } from './walks';
 
@@ -895,7 +895,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             ];
         };
         const axes = (count: number): VerticalAxes => verticalAxes(members, drawingOf, from, to, plot, independentPanels.has(name), logY, view.yFrom, view.yTo,
-            axis.down, count, side => sharedCode(definition.series, name, side), headroom,
+            axis.down, axis.binWidth !== undefined, count, side => sharedCode(definition.series, name, side), headroom,
             side => definition.referenceLines.filter(l => l.axis === side && l.panel === name && l.reach !== false).flatMap(valuesOf));
         const { left, right, independent } = lain === undefined ? axes(usualSteps) : lyingAxes(axes, m.textWidth, lh);
         if (independent) {
@@ -1914,7 +1914,7 @@ function lyingAxes(axes: (count: number) => VerticalAxes, textWidth: (text: stri
 }
 
 function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSeries) => SeriesDrawing, from: number, to: number, plot: Box,
-    declaredIndependent: boolean, logarithmic: boolean, yFrom: number | undefined, yTo: number | undefined, lies: boolean, count: number,
+    declaredIndependent: boolean, logarithmic: boolean, yFrom: number | undefined, yTo: number | undefined, lies: boolean, binned: boolean, count: number,
     codeOf: (side: AxisSide) => string | undefined,
     headroom: (side: AxisSide) => readonly LabelHeadroom[], reaching: (side: AxisSide) => readonly number[]): VerticalAxes {
     const inRange = (x: number): boolean => x >= from && x <= to;
@@ -1938,6 +1938,8 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
                 ...[...d.whiskers, ...d.bands.flat()].filter(w => inRange(w.x)).flatMap(w => [w.lower, w.upper]),
             ];
         });
+        // Counts, and nothing between two of them (ADR-0903).
+        const counts = binned && ys.every(Number.isInteger);
         // A line the values are read against is on the chart however far from them it lies (ADR-0814).
         ys.push(...reaching(side));
         let lo = ys.length > 0 ? least(ys) : logarithmic ? 1 : 0;
@@ -1963,7 +1965,7 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
             lo = Math.min(lo, 0);
             hi = Math.max(hi, 0);
         }
-        const n = niceWithLabels(lo, hi, count, headroom(side), lies ? plot.width : plot.height);
+        const n = niceWithLabels(counts ? niceCounts : nice, lo, hi, count, headroom(side), lies ? plot.width : plot.height);
         // Away from zero, a total that ends on the axis' foot, or its head where negative, would have no bar to
         // see: the axis goes one step further (ADR-0751).
         const ends = ss.flatMap(s => drawingOf(s).bars.filter(b => b.role === 'total' && inRange(b.x)).map(b => b.end));
@@ -2010,8 +2012,8 @@ interface LabelHeadroom {
 
 // Round steps from `lo` to `hi`, and as many more as the labels above the highest and below the lowest of the points
 // need inside the plot (ADR-0813), never past zero for a label's sake.
-function niceWithLabels(lo: number, hi: number, count: number, labels: readonly LabelHeadroom[], height: number): ReturnType<typeof nice> {
-    let n = nice(lo, hi, count);
+function niceWithLabels(round: typeof nice, lo: number, hi: number, count: number, labels: readonly LabelHeadroom[], height: number): NiceTicks {
+    let n = round(lo, hi, count);
     const above = labels.filter(l => l.side === 'above');
     const below = labels.filter(l => l.side === 'below');
     if (above.length + below.length === 0 || height <= 4 * greatest(labels.map(l => l.room))) {
@@ -2026,7 +2028,7 @@ function niceWithLabels(lo: number, hi: number, count: number, labels: readonly 
         if (from >= n.min && to <= n.max) {
             break;
         }
-        n = nice(Math.min(from, n.min), Math.max(to, n.max), count);
+        n = round(Math.min(from, n.min), Math.max(to, n.max), count);
     }
     return n;
 }

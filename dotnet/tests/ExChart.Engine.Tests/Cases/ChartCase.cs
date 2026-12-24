@@ -328,13 +328,15 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     {
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
-        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "eventMarks", "stackLabels", "round", "heatMap");
+        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "eventMarks", "stackLabels", "round", "heatMap", "firstKeys");
         var definition = new ChartDefinition(Axis(e.GetProperty("axis")), e.GetProperty("series").EnumerateArray().Select(Series).ToList(),
             e.TryGetProperty("notes", out var notes) ? notes.EnumerateArray().Select(n => n.GetString()!).ToList() : null);
         if (e.TryGetProperty("referenceLines", out var lines))
             definition = definition with { ReferenceLines = lines.EnumerateArray().Select(l => Reference(l, definition.Series)).ToList() };
         if (e.TryGetProperty("eventMarks", out var events))
             definition = definition with { EventMarks = events.EnumerateArray().Select(Event).ToList() };
+        if (e.TryGetProperty("firstKeys", out var first))
+            definition = definition with { FirstKeys = first.EnumerateArray().Select(Keys).ToList() };
         if (e.TryGetProperty("round", out var round))
             definition = definition with { Round = Enum<RoundShape>(round) };
         if (e.TryGetProperty("heatMap", out var heat))
@@ -347,6 +349,8 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         }
         return e.TryGetProperty("stackLabels", out var totals) ? definition with { StackLabels = Labels(totals) } : definition;
     }
+
+    private static AppearanceKeys Keys(JsonElement e) => new(e.GetProperty("colour").GetString()!, Text(e, "lineStyle"), Text(e, "marker"));
 
     // An Event Mark (ADR-0815).
     private static EventMark Event(JsonElement e)
@@ -612,7 +616,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         if (e.TryGetProperty("keys", out var keys))
         {
             Allow(keys, "keys", "colour", "lineStyle", "marker");
-            s = s with { Keys = new AppearanceKeys(keys.GetProperty("colour").GetString()!, Text(keys, "lineStyle"), Text(keys, "marker")) };
+            s = s with { Keys = Keys(keys) };
         }
         if (e.TryGetProperty("fromZero", out var fromZero)) s = s with { FromZero = fromZero.GetBoolean() };
         if (e.TryGetProperty("interpolated", out var interpolated)) s = s with { Interpolated = interpolated.GetBoolean() };
@@ -1361,11 +1365,28 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 
     private static string Text(JsonNode? node) => node is null ? "null" : node.ToJsonString();
 
+    // The rows a point is read from, or the refusal of one of a series the chart does not have.
+    private static JsonNode RowsAt(ChartSpecReading reading, JsonElement point)
+    {
+        Allow(point, "a point", ["seriesId", "position", "row"]);
+        try
+        {
+            var read = reading.RowsAt(point.GetProperty("seriesId").GetString()!, point.GetProperty("position").GetDouble(),
+                point.TryGetProperty("row", out var row) ? row.GetString() : null);
+            return new JsonObject { ["data"] = read.Data, ["rows"] = Serialise(read.Rows) };
+        }
+        catch (ArgumentException)
+        {
+            return new JsonObject { ["refused"] = true };
+        }
+    }
+
     // ---- The Chart Spec reader (ADR-0320; ADR-0370, section 3) ----
 
     // A spec case reads a Chart Spec against tables, and expects the reading or a refusal at a path. The reading
-    // carries what the tool answers the AI, said at the case's "metrics" or the tool's own 800 by 400.
-    private static readonly string[] SpecCaseKeys = ["name", "spec", "specText", "tables", "metrics", "refused", "expect"];
+    // carries what the tool answers the AI, said at the case's "metrics" or the tool's own 800 by 400, and the rows each of
+    // the case's "points" was read from (ADR-0936).
+    private static readonly string[] SpecCaseKeys = ["name", "spec", "specText", "tables", "metrics", "points", "refused", "expect"];
 
     private bool IsSpecCase => entry.TryGetProperty("spec", out _) || entry.TryGetProperty("specText", out _);
 
@@ -1413,6 +1434,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         {
             ["title"] = reading.Title, ["definition"] = definition, ["surface"] = Serialise(reading.Surface), ["remarks"] = Serialise(reading.Remarks),
             ["answer"] = new JsonObject { ["accepted"] = told.Accepted, ["text"] = told.Text },
+            ["rows"] = entry.TryGetProperty("points", out var points) ? new JsonArray([.. points.EnumerateArray().Select(p => RowsAt(reading, p))]) : null,
         };
         Assert.True(checks.GetArrayLength() > 0, $"\"{Name}\" checks nothing.");
         foreach (var check in checks.EnumerateArray())

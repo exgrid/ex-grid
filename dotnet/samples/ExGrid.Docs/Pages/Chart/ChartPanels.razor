@@ -35,6 +35,13 @@
             whose <code>LineStyleKey</code> is <code>dashed</code> is dashed on every chart (ADR-0811). A Chart Spec
             says the same with <code>line</code> and <code>marker</code>.
         </p>
+        <p>
+            Keys take their looks in the order they are met, so a chart made again from some of its rows would give the
+            first desk left the first colour. A page that filters rows puts the whole chart's keys first,
+            <code>FirstKeys</code> (<code>firstKeys</code>), and each series keeps its look;
+            <code>ChartSpecReading.WithLooksOf</code> (<code>withLooksOf</code>) does it for a Chart Spec. A
+            <a href="exboard#links-narrow-by-values">Board</a> does it by itself.
+        </p>
     </DocsSection>
 
     <DocsSection Title="The legend">

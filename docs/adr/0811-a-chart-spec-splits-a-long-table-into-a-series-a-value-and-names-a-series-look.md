@@ -77,6 +77,8 @@ the refusal is what it corrects itself by.
 
 - **A value's colour follows the order the data first shows it.** Rows narrowed to other desks can hand a desk another
   colour. It is so for every definition made again from other rows, and is not solved for a split alone.
+  *(Solved for a chart a Board narrows, and for whoever asks, on 2026-12-24:
+  [ADR-0936](0936-a-boards-link-may-start-at-a-chart-whose-selected-points-narrow-by-the-rows-they-were-read-from.md).)*
 - **Bubbles told apart by a group's colour.** They need one size scale, and one size key, over several series.
 - **A forecast's part of a line**, drawn apart from what was measured, is a decision of its own: a split by scenario
   draws two lines with a gap between them.

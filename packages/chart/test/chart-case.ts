@@ -36,7 +36,7 @@ import { invariantText } from '../src/values';
 import { decimalFromText, ticksOfTemporal } from '@ex-grid/data';
 import { Temporal } from 'temporal-polyfill';
 import { chartDataOf, type ChartData } from '../src/chart-data';
-import { ChartSpecRefusedError, readChartSpec, readChartSpecThrough } from '../src/spec';
+import { ChartSpecRefusedError, readChartSpec, readChartSpecThrough, type ChartSpecReading } from '../src/spec';
 import { thinChartData, type ChartSource, type ChartSourceAnswer, type ChartSourceQuery } from '../src/chart-source';
 import type { AxisValues } from '../src/model';
 import { answerChartSpec } from '../src/spec-answer';
@@ -519,7 +519,7 @@ export class ChartCase {
     }
 
     #definition(given: Json | undefined): ChartDefinition {
-        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'eventMarks', 'stackLabels', 'round', 'heatMap']);
+        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'firstKeys']);
         const series = list(d['series'], 'series').map(s => this.#series(s));
         return new ChartDefinition({
             axis: axis(d['axis']),
@@ -529,6 +529,7 @@ export class ChartCase {
             ...optionalPart('stackLabels', optional(d, 'stackLabels', pointLabelsOf)),
             ...optionalPart('round', optional(d, 'round', v => oneOf(v, ['pie', 'donut'], 'RoundShape'))),
             ...optionalPart('heatMap', optional(d, 'heatMap', heatMapOf)),
+            ...optionalPart('firstKeys', optional(d, 'firstKeys', v => list(v, 'firstKeys').map(appearanceKeys))),
             ...optionalPart('notes', optional(d, 'notes', v => list(v, 'notes').map(n => string(n, 'a note')))),
         });
     }
@@ -1788,8 +1789,9 @@ function has(v: Json, wanted: Json, near: number, where: string): boolean {
 
 // ---- The Chart Spec reader (ADR-0320; ADR-0370, section 3) ----
 
-// The reading carries what the tool answers the AI, said at the case's "metrics" or the tool's own 800 by 400.
-const specCaseKeys = ['name', 'spec', 'specText', 'tables', 'metrics', 'refused', 'expect'];
+// The reading carries what the tool answers the AI, said at the case's "metrics" or the tool's own 800 by 400, and the rows each of
+// the case's "points" was read from (ADR-0936).
+const specCaseKeys = ['name', 'spec', 'specText', 'tables', 'metrics', 'points', 'refused', 'expect'];
 
 /**
  * Reads a spec case's Chart Spec against its tables. A refused case is held to its refusal here, and
@@ -1848,7 +1850,26 @@ function specAnswer(file: ChartFile, given: JsonObject, name: string): Json | un
         }
         definition = { refused: refusal(error) };
     }
-    return { title: reading.title, definition, surface: plain(reading.surface), remarks: plain(reading.remarks), answer: { accepted: told.accepted, text: told.text } };
+    const asked = entry['points'];
+    return {
+        title: reading.title, definition, surface: plain(reading.surface), remarks: plain(reading.remarks), answer: { accepted: told.accepted, text: told.text },
+        rows: asked === undefined ? null : list(asked, 'points').map(p => rowsAt(reading, p)),
+    };
+}
+
+// The rows a point is read from, or the refusal of one of a series the chart does not have.
+function rowsAt(reading: ChartSpecReading, given: Json): Json {
+    const point = allow(given, 'a point', ['seriesId', 'position', 'row']);
+    const row = point['row'];
+    try {
+        const read = reading.rowsAt({ seriesId: string(point['seriesId'], 'a point\'s seriesId'), position: number(point['position']), ...(row === undefined ? {} : { row: string(row, 'a point\'s row') }) });
+        return { data: read.data, rows: plain(read.rows) };
+    } catch (error) { // oxlint-disable-line ex-grid/no-catch -- the refusal the case expects is what it answers
+        if (!(error instanceof RangeError)) {
+            throw error;
+        }
+        return { refused: true };
+    }
 }
 
 // The size the tool says the chart at: the case's "metrics", or undefined for the tool's own.

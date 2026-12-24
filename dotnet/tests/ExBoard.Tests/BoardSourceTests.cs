@@ -383,6 +383,47 @@ public sealed class BoardSourceTests : BunitContext
         Assert.Equal([100.0, 300.0], chart.Reading.Definition.Series.Single().Points.Select(p => p.Y!.Value.ToDouble()));
     }
 
+    private static string FromChart(string on) => $$"""{"from": "curve", "to": ["blotter"], "on": [{{on}}]}""";
+
+    [Fact] // ADR-0936: a server's chart knows a point's place alone, so its link compares the column of its axis and no other
+    public async Task A_link_from_a_server_chart_compares_the_column_of_its_axis_alone()
+    {
+        var server = new Server();
+        var board = await Bind(Board($"{Blotter}, {Chart}", FromChart("\"day\"")), server);
+        var blotter = (BoundGridView)board["blotter"];
+
+        Assert.True(board.SelectPoints("curve", [new SelectedPoint("pnl", new DateOnly(2026, 10, 20).DayNumber)]));
+
+        Assert.Equal([[new DateTime(2026, 10, 20)]], Assert.Single(server.Asked[^1].Narrowing).Values);
+        Assert.Equal(["FX"], blotter.Source.Window.Select(r => (string)blotter.Columns[0].Value(r)!));
+
+        var refused = await Assert.ThrowsAsync<BoardRefusedException>(() => Bind(Board($"{Blotter}, {Chart}", FromChart("\"day\", \"desk\"")), server));
+        Assert.Equal("links[0].on[1]", refused.Path);
+        Assert.Equal("The link compares column 'desk', and chart 'curve' is over input 'trades', held on a server, which answers its points and not its rows: "
+            + "a link from it compares the column they stand at, 'day', and no other.", refused.Message);
+    }
+
+    [Fact] // ADR-0936: a point selected before the source was asked again keeps its row, though the answer leaves it out
+    public async Task A_point_the_next_answer_leaves_out_keeps_its_row()
+    {
+        var server = new Server();
+        var board = await Bind(Board($"{Blotter}, {Chart}", FromChart("\"day\"")), server);
+        var chart = (BoundChartView)board["curve"];
+        var blotter = (BoundGridView)board["blotter"];
+        var answered = 0;
+        chart.Answered += () => answered++;
+        var first = new SelectedPoint("pnl", new DateOnly(2026, 10, 19).DayNumber);
+        board.SelectPoints("curve", [first]);
+        chart.ChangeRange(new ChartRange(new DateOnly(2026, 10, 20).DayNumber, null));
+        await WaitFor(() => answered == 1);
+        Assert.Equal(3, chart.Reading.Definition.Series.Single().Points.Count);
+        Assert.Equal([first], chart.Selected);
+
+        board.SelectPoints("curve", [first, new SelectedPoint("pnl", new DateOnly(2026, 10, 22).DayNumber)]);
+
+        Assert.Equal(["Rates", "Credit"], blotter.Source.Window.Select(r => (string)blotter.Columns[0].Value(r)!));
+    }
+
     [Fact] // ADR-0344: a range the user narrows the chart to is asked of the source, so it is drawn at full detail
     public async Task A_range_narrowed_is_asked_of_the_source()
     {

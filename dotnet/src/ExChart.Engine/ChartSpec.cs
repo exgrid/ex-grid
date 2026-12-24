@@ -58,6 +58,38 @@ public sealed record ChartSpecReading
     /// </summary>
     public IReadOnlyList<string> Remarks { get; init; } = [];
 
+    // What answers RowsAt: the reader's own, over the tables it read.
+    internal Func<string, double, object?, ChartPointRows>? Rows { get; init; }
+
+    /// <summary>
+    /// The rows a point of this chart, one the user selected, was read from (ADR-0936), and the table they are in: the row at its position, those its bin counts
+    /// or its box is worked out from, or every row of the walk its last bar adds up. None for a 0 the spec reads where there is no row, and where the
+    /// chart has no such point.
+    /// </summary>
+    /// <param name="seriesId">The series' identity, as the definition gives it.</param>
+    /// <param name="position">The point's position, in the axis' own values.</param>
+    /// <param name="row">The point's Row Key, where it gives one (ADR-0290), by which it is then known; null otherwise.</param>
+    /// <exception cref="ArgumentException">The chart has no series <paramref name="seriesId"/>.</exception>
+    /// <exception cref="InvalidOperationException">The spec is of a 3D surface, whose points are not selected, or the reading was made with no tables.</exception>
+    public ChartPointRows RowsAt(string seriesId, double position, object? row = null)
+    {
+        ArgumentNullException.ThrowIfNull(seriesId);
+        return Rows is { } rows ? rows(seriesId, position, row) : throw new InvalidOperationException(Surface is null
+            ? "This reading was made with no tables, so it cannot say which rows a point was read from."
+            : "This Chart Spec is of a 3D surface, whose points are not selected.");
+    }
+
+    /// <summary>
+    /// This chart, read from a part of the rows <paramref name="whole"/> was read from, with each series looking as it does there
+    /// (ADR-0936): a desk narrowed to alone keeps its colour, and does not take the first one's.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Either spec is of a 3D surface.</exception>
+    public ChartSpecReading WithLooksOf(ChartSpecReading whole)
+    {
+        ArgumentNullException.ThrowIfNull(whole);
+        return new ChartSpecReading(Title, Definition with { FirstKeys = [.. whole.Definition.Series.Select(s => s.EffectiveKeys)] }) { Remarks = Remarks, Rows = Rows };
+    }
+
     // Printed from what it holds: the generated one would read Definition, which throws for a surface.
     private bool PrintMembers(System.Text.StringBuilder builder)
     {
@@ -67,6 +99,12 @@ public sealed record ChartSpecReading
         return true;
     }
 }
+
+/// <summary>The rows a point of a Chart Spec's chart was read from (ADR-0936).</summary>
+/// <param name="Data">The Data Handle of the table they are in.</param>
+/// <param name="Table">The table, as the spec was read from it.</param>
+/// <param name="Rows">Their positions in it, in its order: none for a 0 the spec reads where there is no row (ADR-0905).</param>
+public sealed record ChartPointRows(string Data, IChartData Table, IReadOnlyList<int> Rows);
 
 /// <summary>The tool an AI calls with a Chart Spec, as a host hands it to a model (ADR-0320).</summary>
 /// <param name="Name">The tool's name.</param>
@@ -626,9 +664,17 @@ public static class ChartSpec
     // series is a count of its rows in bins (ADR-0903), which has no points until every series is read. Spread is what they hold where they are the
     // values of its boxes. Cumulative is what the line that says how much
     // of the whole is reached is called, where an amount asks for one (ADR-0904), and NoRowIsZero whether the series says that having no row in Handle's table means zero
-    // (ADR-0905). Against is what it is read against where that is not in its own rows (ADR-0909), found a place once every series' rows are read.
+    // (ADR-0905). Against is what it is read against where that is not in its own rows (ADR-0909), found a place once every series' rows are read. Origin is where its
+    // rows are, and what says which point each was read into (ADR-0936).
     private sealed record SeriesRead(ChartSeries Series, List<SplitValue>? Split, string? Line, string? Marker, string? ColourAs, string? Sum,
-        double[] Positions, string?[]? Expected, ChartValue?[]? Counted, Spread? Spread, string? Cumulative, bool NoRowIsZero, TargetElsewhere? Against, string Handle);
+        double[] Positions, string?[]? Expected, ChartValue?[]? Counted, Spread? Spread, string? Cumulative, bool NoRowIsZero, TargetElsewhere? Against, string Handle, SeriesOrigin Origin);
+
+    // The table a series was read from, and the columns that say which of its points a row was read into: X is null where its rows are the slices of one circle, named
+    // by Stack (ADR-0902), and OfRows which end of a Span each row is, null for a row that is neither and so none of the series' (ADR-0908).
+    private sealed record SeriesOrigin(IChartData Table, string? X, string? Split, string? Key, string? Stack, bool?[]? OfRows);
+
+    // The rows of a series that one of its points was read from: all of them, and those at each position and of each Row Key.
+    private sealed record RowsOfPoints(List<int> All, Dictionary<double, List<int>> At, Dictionary<object, List<int>> Keyed);
 
     // The values of a target that a series' own rows do not hold (ADR-0909), each with the place it was read at, a category's name or a position; and whether the
     // spec writes them.
@@ -641,8 +687,9 @@ public static class ChartSpec
     private sealed record AxisOrder(string? By, bool SmallestFirst, int? Most);
 
     // A series of the chart, the path of the spec's series it was read from, and the bar a walk asks to have added up after
-    // its last row (ADR-0751); and what the rows hold that it counts in bins (ADR-0903).
-    private sealed record PlacedSeries(ChartSeries Series, string Path, string? Sum, IReadOnlyList<ChartValue?>? Counted);
+    // its last row (ADR-0751); and what the rows hold that it counts in bins (ADR-0903). Own is the series of the spec it is, and Value which value of its split: null
+    // for one with no split, and for a line of the whole's shares.
+    private sealed record PlacedSeries(ChartSeries Series, string Path, string? Sum, IReadOnlyList<ChartValue?>? Counted, SeriesRead Own, string? Value);
 
     // A reader through Chart Sources is handed each series' answer, in the series' order (ReadAsync).
     private sealed class Reader(Func<string, IChartData?> tables, IReadOnlyList<ChartSourceAnswer>? answers = null)
@@ -709,7 +756,7 @@ public static class ChartSpec
             foreach (var s in seriesArray.EnumerateArray())
                 read.Add(Series(s, $"series[{read.Count}]", values, round is not null, rule is not null));
             read = Ordered(Targeted(Filled(read)), order);
-            var (binWidth, counted) = Counted(Summed(Placed(read)), rule);
+            var (bins, counted) = Counted(Summed(Placed(read)), rule);
             // Every name's value, as a mean and a line of the shares reached are of, and then the names that are kept (ADR-0904).
             var whole = WithReached(counted, read);
             var placed = Kept(whole, order);
@@ -723,7 +770,7 @@ public static class ChartSpec
                 Groups = _groupColumns.Count == 0 ? [] : _labels.Groups,
                 Packed = Bool(axisElement, "packed", "axis") ?? false,
                 Down = Bool(axisElement, "down", "axis") ?? false,
-                BinWidth = binWidth,
+                BinWidth = bins?.Width,
                 FormatCode = String(axisElement, "format", "axis"),
             };
             // A format code is refused at its own path (ADR-0810).
@@ -732,7 +779,7 @@ public static class ChartSpec
             var uncoded = axis with { FormatCode = null };
             // Each series is checked on its own first, so a refusal names the series it belongs to.
             var first = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var (own, path, _, _) in placed)
+            foreach (var (own, path, _, _, _, _) in placed)
             {
                 if (!first.TryAdd(own.Id, path))
                     throw Refuse($"{path}.id", $"{path}.id \"{own.Id}\" is {first[own.Id]}'s too: each series needs an identity of its own.");
@@ -753,7 +800,56 @@ public static class ChartSpec
                 var chart = Defined("", () => new ChartDefinition(axis, series));
                 Defined("stackLabels", () => chart with { StackLabels = totals });
             }
-            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines, EventMarks = events, StackLabels = totals, Round = round, HeatMap = heatMap })) { Remarks = _remarks };
+            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines, EventMarks = events, StackLabels = totals, Round = round, HeatMap = heatMap }))
+            {
+                Remarks = _remarks,
+                Rows = RowsUnder(placed, bins, values),
+            };
+        }
+
+        // The rows each point was read from (ADR-0936), sought for a series the first time one of its points is asked about: a chart nobody selects in seeks none.
+        private Func<string, double, object?, ChartPointRows> RowsUnder(List<PlacedSeries> placed, Bins? bins, AxisValues values)
+        {
+            var sought = new Dictionary<string, RowsOfPoints>(StringComparer.Ordinal);
+            return (seriesId, position, rowKey) =>
+            {
+                var of = placed.Find(p => p.Series.Id == seriesId) ?? throw new ArgumentException($"This chart has no series '{seriesId}'.", nameof(seriesId));
+                var (table, key) = (of.Own.Origin.Table, of.Own.Origin.Key);
+                if (!sought.TryGetValue(seriesId, out var stood))
+                {
+                    sought[seriesId] = stood = new([], [], []);
+                    for (var r = 0; r < table.RowCount; r++)
+                    {
+                        if (PlaceOf(of, r, bins, values) is not { } at) continue;
+                        stood.All.Add(r);
+                        AddTo(stood.At, at, r);
+                        if (key is not null) AddTo(stood.Keyed, Key(table.Value(key, r), "", of.Own.Handle, r), r);
+                    }
+                }
+                // The bar a walk adds after its last row is all of them added up (ADR-0751), and a point that has a Row Key is known by it (ADR-0935).
+                var rows = of.Sum is { } sum && _labels.Find([sum]) == position ? stood.All
+                    : rowKey is null || key is null ? stood.At.GetValueOrDefault(position) : stood.Keyed.GetValueOrDefault(rowKey);
+                return new ChartPointRows(of.Own.Handle, table, rows is null ? [] : [.. rows]);
+            };
+
+            static void AddTo<K>(Dictionary<K, List<int>> rows, K key, int row) where K : notnull
+            {
+                if (rows.TryGetValue(key, out var own)) own.Add(row);
+                else rows[key] = [row];
+            }
+        }
+
+        // Where along the axis a row of the series stands, or null for one none of its points was read from.
+        private double? PlaceOf(PlacedSeries of, int row, Bins? bins, AxisValues values)
+        {
+            var (handle, counted, (table, x, split, _, stack, ends)) = (of.Own.Handle, of.Own.Counted, of.Own.Origin);
+            if (ends is not null && ends[row] is null) return null;
+            if (of.Value is { } value && split is not null && SplitText(table.Value(split, row), "", handle, row) != value) return null;
+            if (x is null) return stack is null ? null : _labels.Find([stack]);
+            if (counted is not null) return bins?.MiddleOf(counted[row]);
+            return values == AxisValues.Labels && table.Value(x, row) is string category
+                ? _labels.Find([.. GroupNames(table, row, handle), category])
+                : Position(table.Value(x, row), values, "", handle, row);
         }
 
         // What an amount that is a count does not say beside its x (ADR-0903).
@@ -793,12 +889,12 @@ public static class ChartSpec
         }
 
         // The series that count their rows, each counted in one set of bins made of what they all hold, whose note says the width and the rule (ADR-0903).
-        private (double? BinWidth, List<PlacedSeries> Placed) Counted(List<PlacedSeries> placed, (double? Width, int? Count)? rule)
+        private (Bins? Bins, List<PlacedSeries> Placed) Counted(List<PlacedSeries> placed, (double? Width, int? Count)? rule)
         {
             if (rule is not { } asked) return (null, placed);
             var bins = Defined("axis.bins", () => Bins.Of(placed.SelectMany(p => p.Counted ?? []), asked.Width, asked.Count));
             _remarks.Add(bins.Note);
-            return (bins.Width, placed.ConvertAll(p => p.Counted is null ? p : p with { Series = p.Series with { Points = bins.Count(p.Counted) } }));
+            return (bins, placed.ConvertAll(p => p.Counted is null ? p : p with { Series = p.Series with { Points = bins.Count(p.Counted) } }));
         }
 
         // What a chart drawn round cannot be read with, refused by the path that says it (ADR-0902), before its rows are read.
@@ -1197,14 +1293,14 @@ public static class ChartSpec
             var splitIn = new Dictionary<(bool Bars, string Panel), int>();
             for (var i = 0; i < read.Count; i++)
             {
-                var (series, split, line, marker, colourAs, sum, positions, expected, counted, spread, _, _, _, _) = read[i];
+                var (series, split, line, marker, colourAs, sum, positions, expected, counted, spread, _, _, _, _, _) = read[i];
                 if (split is null or { Count: 0 })
                     series = Boxed(series, spread, positions, Enumerable.Range(0, positions.Length));
                 var path = $"series[{i}]";
                 if (split is null)
                 {
                     var colour = colourAs is null ? series.Id : ColourOf(read, colourAs, path);
-                    placed.Add(new(colourAs is null && line is null && marker is null ? series : series with { Keys = new AppearanceKeys(colour, line, marker) }, path, sum, counted));
+                    placed.Add(new(colourAs is null && line is null && marker is null ? series : series with { Keys = new AppearanceKeys(colour, line, marker) }, path, sum, counted, read[i], null));
                     continue;
                 }
                 if (colourAs is not null)
@@ -1215,7 +1311,7 @@ public static class ChartSpec
                 var lineStyle = line ?? (nth > 0 && !drawnAsBars ? Appearance.LinePatterns[nth % Appearance.LinePatterns.Length] : null);
                 // No rows, as where a Board checks a spec against what its inputs declare: the series stands, with no points.
                 if (split.Count == 0)
-                    placed.Add(new(series, path, sum, counted));
+                    placed.Add(new(series, path, sum, counted, read[i], null));
                 foreach (var (value, rows) in split)
                 {
                     var named = $"{series.Name} · {value}";
@@ -1226,7 +1322,7 @@ public static class ChartSpec
                         // A bar has no pattern to tell a second split's from the first's by, so its values have colours of their own.
                         Keys = new AppearanceKeys(drawnAsBars && nth > 0 ? named : value, lineStyle, marker ?? (series.Kind == SeriesKind.Observation ? value : null)),
                         Forecasts = expected is null ? [] : ForecastParts(positions, rows, expected),
-                    }, path, sum, counted is null ? null : rows.ConvertAll(r => counted[r])));
+                    }, path, sum, counted is null ? null : rows.ConvertAll(r => counted[r]), read[i], value));
                 }
             }
             return placed;
@@ -1897,7 +1993,7 @@ public static class ChartSpec
             // Written as the amount is; a code that cannot be read is refused at its own path.
             var code = ChartCodes.Read(series.FormatCode).Read;
             Remark(reached.NoteOf($"\"{name}\"", value => code is null ? Ranking.Figure(value) : series.Write(value)));
-            return new(ChartSeries.Of($"{series.Id}/cumulative", name, SeriesKind.Level, reached.Points) with { Panel = series.Panel, Axis = axis, FormatCode = "0.0%" }, path, null, null);
+            return new(ChartSeries.Of($"{series.Id}/cumulative", name, SeriesKind.Level, reached.Points) with { Panel = series.Panel, Axis = axis, FormatCode = "0.0%" }, path, null, null, read, null);
         }
 
         // The points of a stack's parts, and at a position that lacks one a point with no value: the stack has no total there (ADR-0750).
@@ -2207,7 +2303,8 @@ public static class ChartSpec
             if (expected is not null)
                 result = result with { Forecasts = ForecastParts(positions, Enumerable.Range(0, positions.Length), expected) };
             var (own, ofSplit) = Along(result, split, positions);
-            return new SeriesRead(own, ofSplit, line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, noRow, against, handle);
+            return new SeriesRead(own, ofSplit, line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, noRow, against, handle,
+                new SeriesOrigin(table, x, splitColumn, key, stack, twoEnds?.OfRows));
         }
 
         // What each bar is read against (ADR-0909): a column of the series' own rows, one a row; or another table's or the spec's values, whose places are found later.

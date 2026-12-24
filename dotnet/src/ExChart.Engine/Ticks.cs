@@ -140,8 +140,19 @@ public static class TickLayout
         var raw = (max - min) / Math.Max(target, 1);
         var mag = Math.Pow(10, Math.Floor(Math.Log10(raw)));
         var step = new[] { 1, 2, 2.5, 5, 10 }.Select(f => f * mag).First(s => s >= raw * (1 - 1e-9));
-        return (Math.Floor(min / step + 1e-9) * step, Math.Ceiling(max / step - 1e-9) * step, step);
+        return Covering(min, max, step);
     }
+
+    /// <summary><see cref="Nice"/> for counts, none of whose ticks is a part of one (ADR-0903): a step of 1 where it would be less, and of 2
+    /// where it would be 2.5, the one round step above 1 that is no whole number.</summary>
+    internal static (double Min, double Max, double Step) NiceCounts(double min, double max, int target = 5)
+    {
+        var (_, _, step) = Nice(min, max, target);
+        return Covering(min, max == min ? min + 1 : max, double.IsInteger(step) ? step : step < 1 ? 1 : 2);
+    }
+
+    private static (double Min, double Max, double Step) Covering(double lo, double hi, double step) =>
+        (Math.Floor(lo / step + 1e-9) * step, Math.Ceiling(hi / step - 1e-9) * step, step);
 
     /// <summary>The positions of round-number ticks from <paramref name="min"/> to <paramref name="max"/> at <paramref name="step"/>.</summary>
     public static IReadOnlyList<double> Steps(double min, double max, double step)

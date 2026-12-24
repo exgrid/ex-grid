@@ -32,7 +32,8 @@ public enum MarkerShape
 /// <summary>
 /// Chooses each series' look from its Appearance Keys (ADR-0256). A key takes the next slot the first
 /// time any series of the definition names it, hidden series included, so the same key keeps the same
-/// look when another series is hidden, filtered or added after it.
+/// look when another series is hidden, filtered or added after it. The keys the definition puts first
+/// (<see cref="ChartDefinition.FirstKeys"/>) take theirs before any (ADR-0936).
 /// </summary>
 public static class Appearance
 {
@@ -68,16 +69,17 @@ public static class Appearance
             table.TryGetValue(key, out var i) ? i : table[key] = table.Count;
         static int NamedSlot(string[] names, Dictionary<string, int> table, string key) =>
             Array.IndexOf(names, key) is var named and >= 0 ? named : Slot(table, key) % names.Length;
+        SeriesLook LookOf(AppearanceKeys k) => new(
+            Slot(colours, k.Colour) % colourSlots,
+            k.LineStyle is { } l ? NamedSlot(LinePatterns, lines, l) : 0,
+            k.Marker is { } m ? NamedSlot(MarkerShapes, markers, m) : 0);
+        foreach (var k in definition.FirstKeys)
+            LookOf(k);
         var looks = new Dictionary<string, SeriesLook>();
         foreach (var s in definition.Series)
-        {
-            var k = s.EffectiveKeys;
-            looks[s.Id] = new SeriesLook(
-                Slot(colours, k.Colour) % colourSlots,
-                k.LineStyle is { } l ? NamedSlot(LinePatterns, lines, l) : 0,
-                k.Marker is { } m ? NamedSlot(MarkerShapes, markers, m) : 0);
-        }
-        return (looks, colours.Count > colourSlots);
+            looks[s.Id] = LookOf(s.EffectiveKeys);
+        // Two keys of its own series in one slot: a key it only put first is drawn nowhere.
+        return (looks, definition.Series.Select(s => s.EffectiveKeys.Colour).Distinct().Count() > looks.Values.Select(l => l.Colour).Distinct().Count());
     }
 }
 

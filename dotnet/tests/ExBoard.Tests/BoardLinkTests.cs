@@ -1,4 +1,5 @@
 using Bunit;
+using ExChart;
 using ExGrid;
 using ExGrid.Components;
 using ExGrid.Data;
@@ -433,5 +434,125 @@ public sealed class BoardLinkTests : BunitContext
     {
         var board = FilteredBoard(AfterJanuary6.Replace("01-06", "01-07", StringComparison.Ordinal), """{"from": "byDesk", "to": ["blotter"], "on": ["desk"]}""");
         Assert.Equal([["Credit"], ["FX"]], board.ConditionOf(board.Board.Links[0], [Cell()])!.Values);
+    }
+
+    private static BoundBoard ChartBoard(string links, string views = $"{Blotter}, {Other}, {Limits}, {Chart}")
+    {
+        var reading = BoardSpec.Read(Board(links, views));
+        return BoundBoard.Bind(reading, Data(reading));
+    }
+
+    private static SelectedPoint On(int day) => new("pnl", new DateOnly(2026, 1, day).DayNumber);
+
+    [Fact] // ADR-0936: a selected point narrows by the rows it was read from, on a column that is not its axis'
+    public void Selected_points_narrow_by_the_rows_they_were_read_from()
+    {
+        var board = ChartBoard("""{"from": "curve", "to": ["other", "limits"], "on": ["desk"]}""");
+        var link = board.Board.Links[0];
+
+        Assert.True(board.SelectPoints("curve", [On(6)]));
+        Assert.Equal([["Credit"]], board.ConditionOf(link)!.Values);
+        Assert.Equal(["Credit", "Credit"], Desks((BoundGridView)board["other"]));
+        Assert.Equal(["Credit"], Desks((BoundGridView)board["limits"]));
+        // Another day of the same desk narrows nothing again.
+        Assert.False(board.SelectPoints("curve", [On(6), On(8)]));
+        Assert.True(board.SelectPoints("curve", [On(6), On(5)]));
+        Assert.Equal(["rates", "Credit"], Desks((BoundGridView)board["limits"]));
+
+        Assert.True(board.SelectPoints("curve", []));
+        Assert.Equal(5, Desks((BoundGridView)board["other"]).Count());
+    }
+
+    [Fact] // ADR-0936: the date and the desk of a point are compared as one tuple, the date as the Snapshot hands it out
+    public void The_condition_of_points_is_their_rows_tuples()
+    {
+        var board = ChartBoard("""{"from": "curve", "to": ["other"], "on": ["day", "desk"]}""");
+        var link = board.Board.Links[0];
+
+        Assert.Equal([[new DateTime(2026, 1, 5), "Rates"], [new DateTime(2026, 1, 6), "Credit"]], board.ConditionOfPoints(link, [On(5), On(6)])!.Values);
+        Assert.Null(board.ConditionOfPoints(link, []));
+        board.SelectPoints("curve", [On(5)]);
+        Assert.Equal(["Rates"], Desks((BoundGridView)board["other"]));
+    }
+
+    [Fact] // ADR-0936 with ADR-0905: a 0 read where there is no row lets no row through
+    public void A_zero_with_no_row_lets_no_row_through()
+    {
+        const string stacked = """{"id": "curve", "chart": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "pnl", "name": "P&L", "kind": "amount", "data": "trades", "x": "month", "y": "pnl", "split": "desk", "stack": "All", "noRow": "zero"}]}}""";
+        // One row a desk and month: the trades hold no FX in February.
+        var board = ChartBoard("""{"from": "curve", "to": ["other"], "on": ["desk", "month"]}""", $"{Other}, {stacked}");
+
+        board.SelectPoints("curve", [new SelectedPoint("pnl/FX", 1)]);
+        Assert.Empty(Desks((BoundGridView)board["other"]));
+        board.SelectPoints("curve", [new SelectedPoint("pnl/FX", 1), new SelectedPoint("pnl/FX", 0)]);
+        Assert.Equal(["FX"], Desks((BoundGridView)board["other"]));
+    }
+
+    [Fact] // ADR-0936 / ADR-0011: a chart narrowed itself drops its selection, and lets go of what it narrowed
+    public void A_chart_narrowed_lets_go_of_its_selection()
+    {
+        var board = ChartBoard("""{"from": "blotter", "to": ["curve"], "on": ["desk"]}, {"from": "curve", "to": ["other"], "on": ["desk"]}""");
+        var curve = (BoundChartView)board["curve"];
+        board.SelectPoints("curve", [On(6)]);
+        Assert.Equal([On(6)], curve.Selected);
+
+        board.Select("blotter", Rows(0));
+
+        Assert.Empty(curve.Selected);
+        Assert.Null(board.ConditionOf(board.Board.Links[1]));
+        Assert.Equal(5, Desks((BoundGridView)board["other"]).Count());
+    }
+
+    [Fact] // ADR-0936: a narrowed chart draws each series in the colour it has in the whole
+    public void A_narrowed_chart_keeps_its_series_looks()
+    {
+        const string stacked = """{"id": "curve", "chart": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "pnl", "name": "P&L", "kind": "amount", "data": "trades", "x": "day", "y": "pnl", "split": "desk", "stack": "all"}]}}""";
+        var board = ChartBoard("""{"from": "other", "to": ["curve"], "on": ["desk"]}""", $"{Other}, {stacked}");
+        var curve = (BoundChartView)board["curve"];
+        var whole = curve.Reading;
+        var fx = ExChart.Engine.Appearance.Of(whole.Definition).Looks.Single(l => l.Key.EndsWith("FX", StringComparison.Ordinal));
+        Assert.Equal(2, fx.Value.Colour);
+
+        board.Select("other", Rows(4));
+
+        Assert.Equal(fx, Assert.Single(ExChart.Engine.Appearance.Of(curve.Reading.Definition).Looks));
+        board.Select("other", GridSelection.Empty);
+        Assert.Same(whole, curve.Reading);
+    }
+
+    [Fact] // ADR-0936: points are selected in a chart, and in nothing else
+    public void Points_are_read_as_a_charts()
+    {
+        var board = ChartBoard("""{"from": "blotter", "to": ["other"], "on": ["desk"]}, {"from": "curve", "to": ["other"], "on": ["desk"]}""");
+        var (fromGrid, fromChart) = (board.Board.Links[0], board.Board.Links[1]);
+
+        Assert.StartsWith("The link starts at grid 'blotter', and points are selected in a chart.",
+            Assert.Throws<ArgumentException>(() => board.ConditionOfPoints(fromGrid, [])).Message, StringComparison.Ordinal);
+        Assert.StartsWith("The link starts at chart 'curve', and rows are selected in a grid.",
+            Assert.Throws<ArgumentException>(() => board.ConditionOf(fromChart, Rows(0))).Message, StringComparison.Ordinal);
+        Assert.StartsWith("The link starts at chart 'curve', and cells are selected in a pivot.",
+            Assert.Throws<ArgumentException>(() => board.ConditionOf(fromChart, [Cell()])).Message, StringComparison.Ordinal);
+        Assert.Throws<ArgumentException>(() => board.SelectPoints("blotter", []));
+    }
+
+    [Theory] // ADR-0936: what a host's source answers is read back as the Snapshot holds it, and never as the nearest value of another kind
+    [InlineData(200.5, "200.5")]
+    [InlineData(0.0000001, "0.0000001")]
+    [InlineData(100.0, "100")]
+    public void A_double_a_source_answers_for_a_decimal_is_the_one_its_text_says(double answered, string read) =>
+        Assert.Equal(decimal.Parse(read, System.Globalization.CultureInfo.InvariantCulture), ChartValues.Read(answered, SnapshotKind.Decimal, "pnl"));
+
+    [Fact] // ADR-0936
+    public void A_value_of_another_kind_is_refused()
+    {
+        Assert.Equal(new DateTime(2026, 1, 5), ChartValues.Read(new DateOnly(2026, 1, 5), SnapshotKind.Date, "day"));
+        Assert.Equal(3L, ChartValues.Read(3.0, SnapshotKind.Integer, "n"));
+        Assert.Null(ChartValues.Read(null, SnapshotKind.Text, "desk"));
+        Assert.Equal("The chart's column 'desk' is declared a text, and its source answered a Double there.",
+            Assert.Throws<InvalidOperationException>(() => ChartValues.Read(3.0, SnapshotKind.Text, "desk")).Message);
+        Assert.Throws<InvalidOperationException>(() => ChartValues.Read(1e-30, SnapshotKind.Decimal, "pnl"));
+        Assert.Throws<InvalidOperationException>(() => ChartValues.Read(1e30, SnapshotKind.Decimal, "pnl"));
+        Assert.Throws<InvalidOperationException>(() => ChartValues.Read(double.NaN, SnapshotKind.Decimal, "pnl"));
+        Assert.Throws<InvalidOperationException>(() => ChartValues.Read(3.5, SnapshotKind.Integer, "n"));
     }
 }

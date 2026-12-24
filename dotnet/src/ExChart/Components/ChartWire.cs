@@ -83,6 +83,10 @@ internal static class ChartWire
             else
                 w.WriteNull("round");
             WriteHeatMap(w, definition.HeatMap);
+            w.WriteStartArray("firstKeys");
+            foreach (var keys in definition.FirstKeys)
+                WriteKeys(w, keys);
+            w.WriteEndArray();
             WriteStrings(w, "notes", definition.Notes);
             w.WriteEndObject();
         });
@@ -291,6 +295,15 @@ internal static class ChartWire
         w.WriteEndArray();
     }
 
+    private static void WriteKeys(Utf8JsonWriter w, AppearanceKeys keys)
+    {
+        w.WriteStartObject();
+        w.WriteString("colour", keys.Colour);
+        WriteOptional(w, "lineStyle", keys.LineStyle);
+        WriteOptional(w, "marker", keys.Marker);
+        w.WriteEndObject();
+    }
+
     private static void WriteReferenceLines(Utf8JsonWriter w, IReadOnlyList<ReferenceLine> lines)
     {
         w.WriteStartArray("referenceLines");
@@ -327,18 +340,11 @@ internal static class ChartWire
         w.WriteBoolean("share", s.Share);
         WriteOptional(w, "formatCode", s.FormatCode);
         WriteScript(w, "formatScript", s.FormatScript);
+        w.WritePropertyName("keys");
         if (s.Keys is { } keys)
-        {
-            w.WriteStartObject("keys");
-            w.WriteString("colour", keys.Colour);
-            WriteOptional(w, "lineStyle", keys.LineStyle);
-            WriteOptional(w, "marker", keys.Marker);
-            w.WriteEndObject();
-        }
+            WriteKeys(w, keys);
         else
-        {
-            w.WriteNull("keys");
-        }
+            w.WriteNullValue();
         if (s.FromZero is { } fromZero)
             w.WriteBoolean("fromZero", fromZero);
         else

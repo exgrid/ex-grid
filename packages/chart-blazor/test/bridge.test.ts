@@ -38,6 +38,7 @@ function definition(s: WireSeries = series()): WireDefinition {
         stackLabels: null,
         round: null,
         heatMap: null,
+        firstKeys: [],
         notes: [],
     };
 }

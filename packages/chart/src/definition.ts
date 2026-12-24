@@ -313,6 +313,11 @@ export interface ChartDefinitionOptions {
     readonly round?: RoundShape;
     /** That its series are rows and their values cells, read by colour (ADR-0906); by height by default. */
     readonly heatMap?: HeatMap;
+    /**
+     * Appearance Keys that take their looks before those of its own series, in this order (ADR-0936): those of the whole this
+     * chart draws a part of, so that what is left of it looks as it did there. None by default.
+     */
+    readonly firstKeys?: readonly AppearanceKeys[];
 }
 
 /**
@@ -329,10 +334,11 @@ export class ChartDefinition {
     readonly #stackLabels: Required<PointLabels> | undefined;
     readonly #round: RoundShape | undefined;
     readonly #heatMap: HeatMap | undefined;
+    readonly #firstKeys: readonly AppearanceKeys[];
 
     /** A chart of the given series on the given axis; refused when it cannot be drawn as asked. */
     constructor(options: ChartDefinitionOptions) {
-        const { notes = [], referenceLines = [], eventMarks = [] } = options;
+        const { notes = [], referenceLines = [], eventMarks = [], firstKeys = [] } = options;
         const axis = chartAxis(options.axis);
         this.#series = Object.freeze(options.series.map(chartSeries));
         this.#axis = timed(axis, this.#series);
@@ -359,6 +365,7 @@ export class ChartDefinition {
             throw new ChartRefusedError(heatProblem);
         }
         this.#heatMap = heat === undefined ? undefined : Object.freeze({ ...heat });
+        this.#firstKeys = Object.freeze(firstKeys.map(k => Object.freeze({ ...k })));
     }
 
     /** The horizontal axis. */
@@ -399,6 +406,11 @@ export class ChartDefinition {
     /** How its series are read by colour, or `undefined` for a chart read by height (ADR-0906). */
     get heatMap(): HeatMap | undefined {
         return this.#heatMap;
+    }
+
+    /** The Appearance Keys that take their looks before those of its own series (ADR-0936). */
+    get firstKeys(): readonly AppearanceKeys[] {
+        return this.#firstKeys;
     }
 }
 

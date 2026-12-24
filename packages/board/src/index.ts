@@ -9,6 +9,7 @@ export type {
     BoardCell, BoardChartView, BoardFigureView, BoardGridView, BoardLink, BoardLinkBy, BoardOutputDeclaration, BoardPivotChartView, BoardPivotView, BoardReading, BoardRow,
     BoardSheetView, BoardView,
 } from './board-spec';
+export type { BoardChartSeries } from './chart-view';
 export type { BoardPivotChartSpec } from './pivot-chart-spec';
 export { boardDefaultRowHeight, boardInput, boardVersion, boardView, readBoard } from './board-spec';
 export type { GridHighlight, GridLook, GridPaint } from './grid-highlight';

@@ -342,6 +342,8 @@ A Board's statement that a selection in one view, or the filters of a pivot, nar
 values in named columns are those of the rows selected or shown, compared as tuples, never as a list per column
 ([ADR-0340](./docs/adr/0340-an-ai-composes-a-board-once-and-a-workflow-reuses-it-without-ai.md),
 [ADR-0884](./docs/adr/0884-a-link-may-narrow-by-a-pivots-filters-so-its-slicers-filter-the-board.md)).
+The rows selected in a chart are those its Selected Points were read from
+([ADR-0936](./docs/adr/0936-a-boards-link-may-start-at-a-chart-whose-selected-points-narrow-by-the-rows-they-were-read-from.md)).
 _Avoid_: filter link, cross-filter, master-detail
 
 **Board Diff**:

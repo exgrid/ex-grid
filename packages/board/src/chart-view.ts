@@ -9,8 +9,22 @@ import { ChartSpecRefusedError, readChartSpec, type ChartData } from '@ex-grid/c
 export const surfaceRefusal =
     "A Board's chart view draws series; a Chart Spec of a 3D surface is drawn on its own, by ExSurface, and is not yet a view of a Board.";
 
-/** Reads a chart view's spec standing at `path`, and returns the inputs its series, their targets, its lines and its events read, in the order first named. */
-export function readChartView(spec: JsonValue, path: string, shape: (name: string) => DataShape | undefined): readonly string[] {
+/** What a series of a chart view reads its points from (ADR-0936). */
+export interface BoardChartSeries {
+    /** The input. */
+    readonly data: string;
+    /** The column that places its points along the axis; undefined for the slices of one circle, which stand at one place. */
+    readonly x: string | undefined;
+}
+
+/** What a chart view reads: the inputs its series, their targets, its lines and its events name, in the order first named, and each of its series. */
+export interface ChartViewReads {
+    readonly data: readonly string[];
+    readonly series: readonly BoardChartSeries[];
+}
+
+/** Reads a chart view's spec standing at `path`. */
+export function readChartView(spec: JsonValue, path: string, shape: (name: string) => DataShape | undefined): ChartViewReads {
     if (!isJsonObject(spec)) throw new BoardRefusedError(path, 'A chart is a Chart Spec, an object.');
     // A Board draws a chart of series; a spec of a 3D surface is drawn by ExSurface on its own.
     if (jsonMember(spec, 'surface') !== undefined) throw new BoardRefusedError(`${path}.surface`, surfaceRefusal);
@@ -51,7 +65,13 @@ export function readChartView(spec: JsonValue, path: string, shape: (name: strin
         if (!(error instanceof ChartSpecRefusedError)) throw error;
         throw new BoardRefusedError(error.path === '' ? path : `${path}.${error.path}`, error.message, { cause: error });
     }
-    return Object.freeze(data);
+    // Each has its input, and every one but the slices of one circle its x: the reader has refused any that lacks them.
+    const read = (isJsonArray(series) ? series : []).flatMap((one): BoardChartSeries[] => {
+        const from = isJsonObject(one) ? jsonMember(one, 'data') : undefined;
+        const x = isJsonObject(one) ? jsonMember(one, 'x') : undefined;
+        return typeof from === 'string' ? [Object.freeze({ data: from, x: typeof x === 'string' ? x : undefined })] : [];
+    });
+    return Object.freeze({ data: Object.freeze(data), series: Object.freeze(read) });
 }
 
 /** An input's declared columns as a table of no rows. */

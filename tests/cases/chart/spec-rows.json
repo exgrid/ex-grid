@@ -1,0 +1,1236 @@
+{
+  "about": "The rows a point of a Chart Spec's chart was read from (ADR-0936): a name's and a group's, a value of the split, a bin's, a box's, both ends of a span, the whole of a walk, a point known by its Row Key, and none for a 0 the spec reads where there is no row.",
+  "kind": "chart",
+  "tables": {
+    "desks": {
+      "region": [
+        "EMEA",
+        "APAC",
+        "EMEA",
+        "APAC"
+      ],
+      "desk": [
+        "Rates",
+        "Rates",
+        "Credit",
+        "Other"
+      ],
+      "pnl": [
+        5,
+        3,
+        9,
+        7
+      ]
+    },
+    "long": {
+      "month": [
+        {
+          "date": "2026-01-01"
+        },
+        {
+          "date": "2026-01-01"
+        },
+        {
+          "date": "2026-02-01"
+        },
+        {
+          "date": "2026-03-01"
+        }
+      ],
+      "desk": [
+        "Rates",
+        "Credit",
+        "Rates",
+        null
+      ],
+      "pnl": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    "trades": {
+      "id": [
+        "t1",
+        "t2",
+        "t3",
+        "t4",
+        "t5"
+      ],
+      "price": [
+        1.5,
+        2.5,
+        2.4,
+        null,
+        9.9
+      ],
+      "size": [
+        10,
+        20,
+        30,
+        40,
+        50
+      ]
+    },
+    "same": {
+      "price": [
+        1,
+        1,
+        2
+      ],
+      "size": [
+        4,
+        5,
+        6
+      ]
+    },
+    "cash": {
+      "what": [
+        "Open",
+        "In",
+        "Out",
+        "Close"
+      ],
+      "usd": [
+        100,
+        40,
+        -30,
+        110
+      ],
+      "total": [
+        true,
+        false,
+        false,
+        true
+      ]
+    },
+    "years": {
+      "desk": [
+        "Rates",
+        "Rates",
+        "Credit",
+        "Credit",
+        "FX"
+      ],
+      "year": [
+        "2025",
+        "2026",
+        "2025",
+        "2024",
+        "2026"
+      ],
+      "pnl": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "times": {
+      "at": [
+        {
+          "dateTime": "2026-07-01T09:30:00"
+        },
+        {
+          "dateTime": "2026-07-01T09:31:00"
+        }
+      ],
+      "mid": [
+        10,
+        11
+      ]
+    },
+    "bars": {
+      "day": [
+        {
+          "date": "2026-07-01"
+        },
+        {
+          "date": "2026-07-02"
+        }
+      ],
+      "h": [
+        3,
+        4
+      ],
+      "l": [
+        1,
+        2
+      ],
+      "c": [
+        2,
+        3
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0936: a bar of a name is the row that holds it, and a position nothing stands at is none",
+      "spec": {
+        "version": 1,
+        "title": "T",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "pnl",
+            "split": "region"
+          }
+        ]
+      },
+      "points": [
+        {
+          "seriesId": "p/EMEA",
+          "position": 0
+        },
+        {
+          "seriesId": "p/APAC",
+          "position": 0
+        },
+        {
+          "seriesId": "p/APAC",
+          "position": 2
+        },
+        {
+          "seriesId": "p/EMEA",
+          "position": 2
+        },
+        {
+          "seriesId": "p/EMEA",
+          "position": 9
+        },
+        {
+          "seriesId": "p",
+          "position": 0
+        },
+        {
+          "seriesId": "q",
+          "position": 0
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "desks",
+            "rows": [
+              0
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "desks",
+            "rows": [
+              1
+            ]
+          }
+        },
+        {
+          "at": "rows.2",
+          "is": {
+            "data": "desks",
+            "rows": [
+              3
+            ]
+          }
+        },
+        {
+          "at": "rows.3",
+          "is": {
+            "data": "desks",
+            "rows": []
+          }
+        },
+        {
+          "at": "rows.4",
+          "is": {
+            "data": "desks",
+            "rows": []
+          }
+        },
+        {
+          "at": "rows.5",
+          "is": {
+            "refused": true
+          }
+        },
+        {
+          "at": "rows.6",
+          "is": {
+            "refused": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0936: a name in two groups is one position in each",
+      "spec": {
+        "version": 1,
+        "title": "T",
+        "axis": {
+          "values": "labels",
+          "groups": [
+            "region"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "pnl"
+          }
+        ]
+      },
+      "points": [
+        {
+          "seriesId": "p",
+          "position": 0
+        },
+        {
+          "seriesId": "p",
+          "position": 1
+        },
+        {
+          "seriesId": "p",
+          "position": 2
+        },
+        {
+          "seriesId": "p",
+          "position": 3
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "desks",
+            "rows": [
+              0
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "desks",
+            "rows": [
+              2
+            ]
+          }
+        },
+        {
+          "at": "rows.2",
+          "is": {
+            "data": "desks",
+            "rows": [
+              1
+            ]
+          }
+        },
+        {
+          "at": "rows.3",
+          "is": {
+            "data": "desks",
+            "rows": [
+              3
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0936: a ranked name is found where it now stands, and one left out is none",
+      "spec": {
+        "version": 1,
+        "title": "T",
+        "axis": {
+          "values": "labels",
+          "order": {
+            "first": "largest",
+            "most": 2
+          }
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "held",
+            "x": "desk",
+            "y": "pnl"
+          }
+        ]
+      },
+      "tables": {
+        "held": {
+          "desk": [
+            "Rates",
+            "Credit",
+            "FX"
+          ],
+          "pnl": [
+            1,
+            5,
+            9
+          ]
+        }
+      },
+      "points": [
+        {
+          "seriesId": "p",
+          "position": 0
+        },
+        {
+          "seriesId": "p",
+          "position": 1
+        },
+        {
+          "seriesId": "p",
+          "position": 2
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "held",
+            "rows": [
+              2
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "held",
+            "rows": [
+              1
+            ]
+          }
+        },
+        {
+          "at": "rows.2",
+          "is": {
+            "data": "held",
+            "rows": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0936: a date and a value of the split are one row, a blank value too, and a 0 said for no row is none",
+      "spec": {
+        "version": 1,
+        "title": "T",
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "long",
+            "x": "month",
+            "y": "pnl",
+            "split": "desk",
+            "stack": "All",
+            "noRow": "zero"
+          }
+        ]
+      },
+      "points": [
+        {
+          "seriesId": "p/Rates",
+          "position": 739616
+        },
+        {
+          "seriesId": "p/Credit",
+          "position": 739616
+        },
+        {
+          "seriesId": "p/Credit",
+          "position": 739647
+        },
+        {
+          "seriesId": "p/(blank)",
+          "position": 739675
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "long",
+            "rows": [
+              0
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "long",
+            "rows": [
+              1
+            ]
+          }
+        },
+        {
+          "at": "rows.2",
+          "is": {
+            "data": "long",
+            "rows": []
+          }
+        },
+        {
+          "at": "rows.3",
+          "is": {
+            "data": "long",
+            "rows": [
+              3
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0936: a bar of a histogram is every row its bin counts, and one with no value is in none",
+      "spec": {
+        "version": 1,
+        "title": "T",
+        "axis": {
+          "values": "numbers",
+          "bins": {
+            "width": 1
+          }
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "n",
+            "kind": "amount",
+            "data": "trades",
+            "x": "price"
+          }
+        ]
+      },
+      "points": [
+        {
+          "seriesId": "n",
+          "position": 1.5
+        },
+        {
+          "seriesId": "n",
+          "position": 2.5
+        },
+        {
+          "seriesId": "n",
+          "position": 3.5
+        },
+        {
+          "seriesId": "n",
+          "position": 9.5
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "trades",
+            "rows": [
+              0
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "trades",
+            "rows": [
+              1,
+              2
+            ]
+          }
+        },
+        {
+          "at": "rows.2",
+          "is": {
+            "data": "trades",
+            "rows": []
+          }
+        },
+        {
+          "at": "rows.3",
+          "is": {
+            "data": "trades",
+            "rows": [
+              4
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0936: a histogram of a split counts the rows of one of its values",
+      "spec": {
+        "version": 1,
+        "title": "T",
+        "axis": {
+          "values": "numbers",
+          "bins": {
+            "width": 2
+          }
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "n",
+            "kind": "amount",
+            "data": "sides",
+            "x": "price",
+            "split": "side",
+            "stack": "All"
+          }
+        ]
+      },
+      "tables": {
+        "sides": {
+          "price": [
+            1,
+            1,
+            1.5
+          ],
+          "side": [
+            "Buy",
+            "Sell",
+            "Buy"
+          ]
+        }
+      },
+      "points": [
+        {
+          "seriesId": "n/Buy",
+          "position": 1
+        },
+        {
+          "seriesId": "n/Sell",
+          "position": 1
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "sides",
+            "rows": [
+              0,
+              2
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "sides",
+            "rows": [
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0936: a point with a Row Key is known by it, wherever it stands",
+      "spec": {
+        "version": 1,
+        "title": "T",
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "t",
+            "name": "t",
+            "kind": "observation",
+            "data": "trades",
+            "x": "size",
+            "y": "size",
+            "key": "id"
+          }
+        ]
+      },
+      "points": [
+        {
+          "seriesId": "t",
+          "position": 20,
+          "row": "t2"
+        },
+        {
+          "seriesId": "t",
+          "position": 0,
+          "row": "t5"
+        },
+        {
+          "seriesId": "t",
+          "position": 30,
+          "row": "gone"
+        },
+        {
+          "seriesId": "t",
+          "position": 30
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "trades",
+            "rows": [
+              1
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "trades",
+            "rows": [
+              4
+            ]
+          }
+        },
+        {
+          "at": "rows.2",
+          "is": {
+            "data": "trades",
+            "rows": []
+          }
+        },
+        {
+          "at": "rows.3",
+          "is": {
+            "data": "trades",
+            "rows": [
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0936: two points at one position with no Row Key are both rows",
+      "spec": {
+        "version": 1,
+        "title": "T",
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "t",
+            "name": "t",
+            "kind": "observation",
+            "data": "same",
+            "x": "price",
+            "y": "size"
+          }
+        ]
+      },
+      "points": [
+        {
+          "seriesId": "t",
+          "position": 1
+        },
+        {
+          "seriesId": "t",
+          "position": 2
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "same",
+            "rows": [
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "same",
+            "rows": [
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0936: the bar a walk adds after its last row is the whole walk, and a total is its own row",
+      "spec": {
+        "version": 1,
+        "title": "T",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "w",
+            "name": "w",
+            "kind": "change",
+            "data": "cash",
+            "x": "what",
+            "y": "usd",
+            "total": "total",
+            "sum": "Now"
+          }
+        ]
+      },
+      "points": [
+        {
+          "seriesId": "w",
+          "position": 1
+        },
+        {
+          "seriesId": "w",
+          "position": 3
+        },
+        {
+          "seriesId": "w",
+          "position": 4
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "cash",
+            "rows": [
+              1
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "cash",
+            "rows": [
+              3
+            ]
+          }
+        },
+        {
+          "at": "rows.2",
+          "is": {
+            "data": "cash",
+            "rows": [
+              0,
+              1,
+              2,
+              3
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0936: a box is every row it was worked out from",
+      "spec": {
+        "version": 1,
+        "title": "T",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "b",
+            "kind": "distribution",
+            "data": "years",
+            "x": "desk",
+            "y": "pnl"
+          }
+        ]
+      },
+      "points": [
+        {
+          "seriesId": "b",
+          "position": 0
+        },
+        {
+          "seriesId": "b",
+          "position": 1
+        },
+        {
+          "seriesId": "b",
+          "position": 2
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "years",
+            "rows": [
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "years",
+            "rows": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "at": "rows.2",
+          "is": {
+            "data": "years",
+            "rows": [
+              4
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0936: a span of two rows is both, and a row that is neither end is in none",
+      "spec": {
+        "version": 1,
+        "title": "T",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "d",
+            "name": "d",
+            "kind": "span",
+            "data": "years",
+            "x": "desk",
+            "y": "pnl",
+            "ends": {
+              "column": "year",
+              "values": [
+                "2025",
+                "2026"
+              ]
+            }
+          }
+        ]
+      },
+      "points": [
+        {
+          "seriesId": "d",
+          "position": 0
+        },
+        {
+          "seriesId": "d",
+          "position": 1
+        },
+        {
+          "seriesId": "d",
+          "position": 2
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "years",
+            "rows": [
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "years",
+            "rows": [
+              2
+            ]
+          }
+        },
+        {
+          "at": "rows.2",
+          "is": {
+            "data": "years",
+            "rows": [
+              4
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0936: a slice of a pie is the row of its value",
+      "spec": {
+        "version": 1,
+        "title": "T",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "slices",
+            "y": "usd",
+            "split": "desk",
+            "stack": "Exposure",
+            "share": true
+          }
+        ],
+        "round": "pie"
+      },
+      "tables": {
+        "slices": {
+          "desk": [
+            "Rates",
+            "Credit"
+          ],
+          "usd": [
+            3,
+            1
+          ]
+        }
+      },
+      "points": [
+        {
+          "seriesId": "p/Rates",
+          "position": 0
+        },
+        {
+          "seriesId": "p/Credit",
+          "position": 0
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "slices",
+            "rows": [
+              0
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "slices",
+            "rows": [
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0936: the line of the shares reached is, at a name, that name's rows",
+      "spec": {
+        "version": 1,
+        "title": "T",
+        "axis": {
+          "values": "labels",
+          "order": {
+            "first": "largest"
+          }
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "p",
+            "kind": "amount",
+            "data": "held",
+            "x": "desk",
+            "y": "pnl",
+            "cumulative": "Reached"
+          }
+        ]
+      },
+      "tables": {
+        "held": {
+          "desk": [
+            "Rates",
+            "Credit",
+            "FX"
+          ],
+          "pnl": [
+            1,
+            5,
+            9
+          ]
+        }
+      },
+      "points": [
+        {
+          "seriesId": "p/cumulative",
+          "position": 0
+        },
+        {
+          "seriesId": "p/cumulative",
+          "position": 2
+        },
+        {
+          "seriesId": "p",
+          "position": 0
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "held",
+            "rows": [
+              2
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "held",
+            "rows": [
+              0
+            ]
+          }
+        },
+        {
+          "at": "rows.2",
+          "is": {
+            "data": "held",
+            "rows": [
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0936: a moment is the row at it, and the day it is of is none",
+      "spec": {
+        "version": 1,
+        "title": "T",
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "m",
+            "name": "m",
+            "kind": "level",
+            "data": "times",
+            "x": "at",
+            "y": "mid"
+          }
+        ]
+      },
+      "points": [
+        {
+          "seriesId": "m",
+          "position": 739797.3958333334
+        },
+        {
+          "seriesId": "m",
+          "position": 739797
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "times",
+            "rows": [
+              0
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "times",
+            "rows": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0936: a candle is the row it was read from",
+      "spec": {
+        "version": 1,
+        "title": "T",
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "c",
+            "kind": "priceRange",
+            "data": "bars",
+            "x": "day",
+            "high": "h",
+            "low": "l",
+            "close": "c"
+          }
+        ]
+      },
+      "points": [
+        {
+          "seriesId": "c",
+          "position": 739797
+        },
+        {
+          "seriesId": "c",
+          "position": 739798
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "bars",
+            "rows": [
+              0
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "bars",
+            "rows": [
+              1
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 // A Board over sources held where the data lives (ADR-0343 to ADR-0345), as ExBoard.Tests' BoardSourceTests hold the
 // C# BoundBoard to them.
 import { describe, expect, it } from 'vitest';
-import { thinChartData, type ChartSourceAnswer } from '@ex-grid/chart';
+import { chartDataOf, thinChartData, type ChartSourceAnswer } from '@ex-grid/chart';
 import { BoardRefusedError, createSnapshot, decimalFromText, ticksFromText, type DataShape, type Snapshot } from '@ex-grid/data';
 import { numberItemKey, readPivotLayoutJson, SnapshotPivotSource, textItemKey, type PivotSource } from '@ex-grid/pivot-engine';
 import {
@@ -182,6 +182,10 @@ function refusalOf(promise: Promise<unknown>): Promise<BoardRefusedError> {
 
 function linked(): BoardReading {
     return board(`${pivot}, ${blotter}`, '{"from": "byDesk", "to": ["blotter"], "on": ["desk"]}');
+}
+
+function fromChart(on: string): BoardReading {
+    return board(`${blotter}, ${chart}`, `{"from": "curve", "to": ["blotter"], "on": [${on}]}`);
 }
 
 function dayNumber(text: string): number {
@@ -512,6 +516,53 @@ describe('a chart over a source held on a server (ADR-0344)', () => {
         const refused = await refusalOf(bind(board(chart.replace('"kind": "level"', '"kind": "observation"')), server));
         expect(refused.path).toBe('views[0].chart.series[0].kind');
         expect(server.charted).toHaveLength(0);
+    });
+
+    it('narrows by the place of a selected point, and by nothing else a link could compare (ADR-0936)', async () => {
+        const server = new Server();
+        const bound = await bind(fromChart('"day"'), server);
+        await desks(bound, 'blotter');
+
+        expect(bound.selectPoints('curve', [{ seriesId: 'pnl', position: dayNumber('2026-10-20') }])).toBe(true);
+        expect(await desks(bound, 'blotter')).toEqual(['FX']);
+        expect(server.asked.at(-1)?.narrowing.map(condition => condition.values)).toEqual([[[ticksFromText('2026-10-20')]]]);
+
+        const refused = await refusalOf(bind(fromChart('"day", "desk"'), server));
+        expect(refused.path).toBe('links[0].on[1]');
+        expect(refused.message).toBe("The link compares column 'desk', and chart 'curve' is over input 'trades', held on a server, which answers its points and not its rows: "
+            + "a link from it compares the column they stand at, 'day', and no other.");
+    });
+
+    it('keeps a point selected before its source was asked again and left it out (ADR-0936)', async () => {
+        const server = new Server();
+        const bound = await bind(fromChart('"day"'), server);
+        const first = { seriesId: 'pnl', position: dayNumber('2026-10-19') };
+        bound.selectPoints('curve', [first]);
+        const answered = told(bound);
+        chartOf(bound).changeRange({ from: dayNumber('2026-10-20') });
+        await answered;
+        expect(points(bound)).toEqual([200, 300, 400]);
+        expect(chartOf(bound).selected).toEqual([first]);
+
+        bound.selectPoints('curve', [first, { seriesId: 'pnl', position: dayNumber('2026-10-22') }]);
+
+        expect(await desks(bound, 'blotter')).toEqual(['Rates', 'Credit']);
+    });
+
+    it('reads a number a source answers for a decimal as the decimal, which the rows hold (ADR-0936)', async () => {
+        const server = new Server();
+        const strikes = '{"id": "curve", "chart": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "trades", "x": "pnl", "y": "pnl"}]}}';
+        const reading = board(`${blotter}, ${strikes}`, '{"from": "curve", "to": ["blotter"], "on": ["pnl"]}');
+        const source: BoardSource = {
+            ...server.source(),
+            thin: () => Promise.resolve({ version: 7n, points: chartDataOf([['pnl', [100, 200.5]]]), thinned: [] }),
+        };
+        const bound = await bindBoardThrough(reading, {}, { trades: source });
+
+        bound.selectPoints('curve', [{ seriesId: 'pnl', position: 100 }, { seriesId: 'pnl', position: 200.5 }]);
+
+        expect(bound.conditionOf(firstLink(reading))?.values).toEqual([[decimalFromText('100')], [decimalFromText('200.5')]]);
+        expect(await desks(bound, 'blotter')).toEqual(['Rates']);
     });
 
     it('hands a link\'s narrowing to the source, and is drawn from its answer', async () => {

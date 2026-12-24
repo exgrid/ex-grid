@@ -87,11 +87,12 @@ public sealed record BoardPivotView : BoardView
 /// ADR-0340), kept as written and read against its inputs' data when the Board is drawn.</summary>
 public sealed record BoardChartView : BoardView
 {
-    internal BoardChartView(string id, string title, string spec, IReadOnlyList<string> data)
+    internal BoardChartView(string id, string title, string spec, IReadOnlyList<string> data, IReadOnlyList<BoardChartSeries> series)
         : base(id, title)
     {
         Spec = spec;
         Data = data;
+        Series = series;
     }
 
     /// <summary>The Chart Spec, as JSON.</summary>
@@ -99,6 +100,9 @@ public sealed record BoardChartView : BoardView
 
     /// <inheritdoc />
     public override IReadOnlyList<string> Data { get; }
+
+    /// <summary>What each of its series reads its points from: what a link that starts at the chart is held to (ADR-0936).</summary>
+    public IReadOnlyList<BoardChartSeries> Series { get; }
 }
 
 /// <summary>A Figure View (ADR-0760): one Aggregation of one column, large, with what it is compared with.</summary>
@@ -138,6 +142,11 @@ public sealed record BoardSheetView : BoardView
     /// <summary>The inputs its Formulas read by name; none for a sheet that stands on its own.</summary>
     public override IReadOnlyList<string> Data => Sheet.Data;
 }
+
+/// <summary>What a series of a chart view reads its points from (ADR-0936).</summary>
+/// <param name="Data">The input.</param>
+/// <param name="X">The column that places its points along the axis; null for the slices of one circle, which stand at one place.</param>
+public sealed record BoardChartSeries(string Data, string? X);
 
 /// <summary>A row of a Board's layout: its views, left to right, each with its share of the row's
 /// width, and the height their data is drawn at.</summary>
@@ -442,13 +451,13 @@ public static partial class BoardSpec
                 throw new BoardRefusedException($"{path}.from", "A link names the view whose selection narrows in 'from'.");
             var from = views.FirstOrDefault(v => v.Id == fromId)
                 ?? throw new BoardRefusedException($"{path}.from", $"The link starts at view '{fromId}', which the Board does not have.");
-            var fromData = from switch
-            {
-                BoardGridView grid => grid.Grid.Data,
-                BoardPivotView pivot => pivot.Input,
-                _ => throw new BoardRefusedException($"{path}.from",
-                    $"The link starts at view '{fromId}', a {KindOf(from)}; a link starts at a grid, whose selected rows narrow, or a pivot, whose selected cells do."),
-            };
+            if (from is BoardPivotChartView)
+                throw new BoardRefusedException($"{path}.from", $"The link starts at view '{fromId}', the chart of a pivot; start it at the pivot, whose selected cells narrow.");
+            if (from is not (BoardGridView or BoardPivotView or BoardChartView))
+                throw new BoardRefusedException($"{path}.from", $"The link starts at view '{fromId}', a {KindOf(from)}; a link starts at a grid, whose selected rows narrow, a pivot, whose selected cells do, or a chart, whose selected points do.");
+            // A point of any of a chart's series may be selected, so each one's input says every column compared (ADR-0936).
+            var selectedIn = from is BoardChartView chart ? [.. chart.Series.Select(s => s.Data).Distinct(StringComparer.Ordinal)] : from.Data;
+            var fromData = selectedIn[0];
 
             var by = !link.TryGetProperty("by", out var narrows) ? BoardLinkBy.Selection
                 : (narrows.ValueKind == JsonValueKind.String ? narrows.GetString() : null) switch
@@ -488,9 +497,9 @@ public static partial class BoardSpec
                     throw new BoardRefusedException($"{path}.on[{c}]", $"The link compares field '{on[c]}', which pivot '{fromId}' does not place in its rows or columns; "
                         + "a pivot's cell names the items of its rows and columns.");
                 }
-                foreach (var target in to)
+                foreach (var target in to.Prepend(fromId))
                 {
-                    foreach (var data in views.First(v => v.Id == target).Data)
+                    foreach (var data in target == fromId ? selectedIn.Skip(1) : views.First(v => v.Id == target).Data)
                     {
                         if (!shape(data)!.TryGetColumn(on[c], out var other))
                             throw new BoardRefusedException($"{path}.on[{c}]", $"The link compares column '{on[c]}', which input '{data}' of view '{target}' does not declare.");
@@ -764,7 +773,11 @@ public static partial class BoardSpec
         {
             throw new BoardRefusedException(e.Path.Length == 0 ? path : $"{path}.{e.Path}", e.Message);
         }
-        return new BoardChartView(id, title, raw, data);
+        // Each has its input, and every one but the slices of one circle its x: the reader has refused any that lacks them.
+        var reads = new List<BoardChartSeries>();
+        foreach (var one in series.EnumerateArray())
+            reads.Add(new BoardChartSeries(one.GetProperty("data").GetString()!, one.TryGetProperty("x", out var x) ? x.GetString() : null));
+        return new BoardChartView(id, title, raw, data, reads.AsReadOnly());
     }
 
     // An input's declared columns as a table of no rows.
