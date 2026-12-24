@@ -2594,6 +2594,20 @@ describe('A Sheet Size (ADR-0460)', () => {
         expect(nameBox(element).value).toBe('C1');
     });
 
+    it('ADR-0460, ADR-0331: undoing and redoing rows or columns inserted or deleted selects them as far as the size\'s edge', async () => {
+        const { element, sheet } = sheetOf({ sheetSize: { rows: 10, columns: 6 }, document: documentOf({ A3: 'x' }) });
+        await vi.waitFor(() => { expect(textAt(element, 2, 0)).toBe('x'); });
+        press(element, 5, 5);
+        for (const [edit, focus] of [[SheetEdit.deleteRows(2, 2), 'A3'], [SheetEdit.insertRows(1, 1), 'A2'], [SheetEdit.insertColumns(1, 2), 'B1'], [SheetEdit.deleteColumns(4, 1), 'E1']] as const) {
+            sheet.do(edit);
+            expect(sheet.undo()).toBe(true);
+            await vi.waitFor(() => { expect(nameBox(element).value).toBe(focus); });
+            expect(sheet.redo()).toBe(true);
+            expect(sheet.undo()).toBe(true);
+        }
+        await vi.waitFor(() => { expect(textAt(element, 2, 0)).toBe('x'); });
+    });
+
     it('ADR-0460: a document with an Entry past the size is refused by name, and a size that would leave one outside keeps the one it had', async () => {
         expect(() => sheetOf({ sheetSize: { rows: 10, columns: 10 }, document: documentOf({ L12: 'x' }) }))
             .toThrow('Sheet1!L12 holds an Entry, and a Sheet of 10 rows by 10 columns ends at J10.');
