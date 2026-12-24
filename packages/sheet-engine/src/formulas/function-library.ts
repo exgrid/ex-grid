@@ -14,8 +14,8 @@ import * as core from './functions/core';
 import * as criteria from './functions/criteria';
 import * as database from './functions/database';
 import * as dates from './functions/dates';
-import * as distributions from './functions/distributions';
 import * as depreciation from './functions/depreciation';
+import * as distributions from './functions/distributions';
 import * as financial from './functions/financial';
 import * as information from './functions/information';
 import * as loans from './functions/loans';
@@ -25,6 +25,7 @@ import * as math from './functions/math';
 import * as matrices from './functions/matrices';
 import * as regression from './functions/regression';
 import * as reshaping from './functions/reshaping';
+import * as securities from './functions/securities';
 import * as splitting from './functions/splitting';
 import * as statistics from './functions/statistics';
 import * as subtotal from './functions/subtotal';
@@ -661,6 +662,33 @@ function declare(): FunctionDefinition[] {
         new FunctionDefinition('VDB', 5, 7, 'cost, salvage, life, start_period, end_period, [factor], [no_switch]', 'Returns the depreciation of an asset between two times by a declining balance.', depreciation.vdb, { threeD: unasked }),
         new FunctionDefinition('AMORLINC', 6, 7, 'cost, date_purchased, first_period, salvage, period, rate, [basis]', 'Returns the depreciation of an asset in a French accounting period.', depreciation.amorLinc, { threeD: unasked }),
         new FunctionDefinition('AMORDEGRC', 6, 7, 'cost, date_purchased, first_period, salvage, period, rate, [basis]', 'Returns the depreciation of an asset in a French accounting period, with a coefficient for its life.', depreciation.amorDegrc, { threeD: unasked }),
+        // ADR-0844: bonds, bills and other securities.
+        new FunctionDefinition('ACCRINT', 6, 8, 'issue, first_interest, settlement, rate, par, frequency, [basis], [calc_method]', 'Returns the interest accrued on a security that pays it periodically.', securities.accrInt, { threeD: unasked }),
+        new FunctionDefinition('ACCRINTM', 4, 5, 'issue, settlement, rate, par, [basis]', 'Returns the interest accrued on a security that pays it at maturity.', securities.accrIntM, { threeD: unasked }),
+        new FunctionDefinition('COUPDAYBS', 3, 4, 'settlement, maturity, frequency, [basis]', 'Returns the days from the start of the coupon period to the settlement.', securities.coupDayBs, { threeD: unasked }),
+        new FunctionDefinition('COUPDAYS', 3, 4, 'settlement, maturity, frequency, [basis]', 'Returns the days in the coupon period that holds the settlement.', securities.coupDays, { threeD: unasked }),
+        new FunctionDefinition('COUPDAYSNC', 3, 4, 'settlement, maturity, frequency, [basis]', 'Returns the days from the settlement to the next coupon.', securities.coupDaysNc, { threeD: unasked }),
+        new FunctionDefinition('COUPNCD', 3, 4, 'settlement, maturity, frequency, [basis]', 'Returns the date of the next coupon after the settlement.', securities.coupNcd, { threeD: unasked }),
+        new FunctionDefinition('COUPNUM', 3, 4, 'settlement, maturity, frequency, [basis]', 'Returns the coupons payable between the settlement and the maturity.', securities.coupNum, { threeD: unasked }),
+        new FunctionDefinition('COUPPCD', 3, 4, 'settlement, maturity, frequency, [basis]', 'Returns the date of the last coupon before the settlement.', securities.coupPcd, { threeD: unasked }),
+        new FunctionDefinition('DISC', 4, 5, 'settlement, maturity, pr, redemption, [basis]', 'Returns the discount rate of a security.', securities.disc, { threeD: unasked }),
+        new FunctionDefinition('DURATION', 5, 6, 'settlement, maturity, coupon, yld, frequency, [basis]', 'Returns the Macaulay duration of a bond in years.', securities.duration, { threeD: unasked }),
+        new FunctionDefinition('INTRATE', 4, 5, 'settlement, maturity, investment, redemption, [basis]', 'Returns the interest rate of a fully invested security.', securities.intRate, { threeD: unasked }),
+        new FunctionDefinition('MDURATION', 5, 6, 'settlement, maturity, coupon, yld, frequency, [basis]', 'Returns the modified duration of a bond.', securities.mDuration, { threeD: unasked }),
+        new FunctionDefinition('ODDFPRICE', 8, 9, 'settlement, maturity, issue, first_coupon, rate, yld, redemption, frequency, [basis]', 'Returns the price of a bond with an odd first period.', securities.oddFPrice, { threeD: unasked }),
+        new FunctionDefinition('ODDFYIELD', 8, 9, 'settlement, maturity, issue, first_coupon, rate, pr, redemption, frequency, [basis]', 'Returns the yield of a bond with an odd first period.', securities.oddFYield, { threeD: unasked }),
+        new FunctionDefinition('ODDLPRICE', 7, 8, 'settlement, maturity, last_interest, rate, yld, redemption, frequency, [basis]', 'Returns the price of a bond with an odd last period.', securities.oddLPrice, { threeD: unasked }),
+        new FunctionDefinition('ODDLYIELD', 7, 8, 'settlement, maturity, last_interest, rate, pr, redemption, frequency, [basis]', 'Returns the yield of a bond with an odd last period.', securities.oddLYield, { threeD: unasked }),
+        new FunctionDefinition('PRICE', 6, 7, 'settlement, maturity, rate, yld, redemption, frequency, [basis]', 'Returns the price of a bond per 100 of face value.', securities.price, { threeD: unasked }),
+        new FunctionDefinition('PRICEDISC', 4, 5, 'settlement, maturity, discount, redemption, [basis]', 'Returns the price of a discounted security per 100 of face value.', securities.priceDisc, { threeD: unasked }),
+        new FunctionDefinition('PRICEMAT', 5, 6, 'settlement, maturity, issue, rate, yld, [basis]', 'Returns the price of a security that pays interest at maturity.', securities.priceMat, { threeD: unasked }),
+        new FunctionDefinition('RECEIVED', 4, 5, 'settlement, maturity, investment, discount, [basis]', 'Returns the amount received at maturity for a fully invested security.', securities.received, { threeD: unasked }),
+        new FunctionDefinition('TBILLEQ', 3, 3, 'settlement, maturity, discount', 'Returns the bond-equivalent yield of a Treasury bill.', securities.tBillEq, { threeD: unasked }),
+        new FunctionDefinition('TBILLPRICE', 3, 3, 'settlement, maturity, discount', 'Returns the price of a Treasury bill per 100 of face value.', securities.tBillPrice, { threeD: unasked }),
+        new FunctionDefinition('TBILLYIELD', 3, 3, 'settlement, maturity, pr', 'Returns the yield of a Treasury bill.', securities.tBillYield, { threeD: unasked }),
+        new FunctionDefinition('YIELD', 6, 7, 'settlement, maturity, rate, pr, redemption, frequency, [basis]', 'Returns the yield of a bond.', securities.yieldOf, { threeD: unasked }),
+        new FunctionDefinition('YIELDDISC', 4, 5, 'settlement, maturity, pr, redemption, [basis]', 'Returns the yearly yield of a discounted security.', securities.yieldDisc, { threeD: unasked }),
+        new FunctionDefinition('YIELDMAT', 5, 6, 'settlement, maturity, issue, rate, pr, [basis]', 'Returns the yearly yield of a security that pays interest at maturity.', securities.yieldMat, { threeD: unasked }),
     ];
 }
 

@@ -81,6 +81,14 @@ const kinds = {
     money: (r: Draw) => r.pick([String(r.int(200000) - 100000), `${String(r.int(9000))}/7`, '0', '10000', '-250.5']),
     due: (r: Draw) => r.pick(['', '0', '1', '0', '1', '2']),
     basis: (r: Draw) => r.pick(['', '0', '1', '2', '3', '4', '5']),
+    /** A security's dates, most of them in order, some at a month's end, and its terms. */
+    issued: (r: Draw) => r.pick([String(43831 + r.int(300)), 'DATE(2020,2,29)', 'DATE(2019,8,31)', 'DATE(2020,1,15)']),
+    settled: (r: Draw) => r.pick([String(44150 + r.int(200)), `DATE(2020,12,${String(1 + r.int(31))})`, 'DATE(2021,2,28)']),
+    firstPaid: (r: Draw) => r.pick([String(44360 + r.int(200)), 'DATE(2021,6,30)', 'DATE(2021,8,15)', 'DATE(2021,8,31)']),
+    matures: (r: Draw) => r.pick([String(44400 + r.int(9000)), 'DATE(2031,6,30)', 'DATE(2026,8,15)', 'DATE(2029,2,28)', 'DATE(2021,8,31)', 'DATE(2021,6,1)']),
+    yearly: (r: Draw) => r.pick(['1', '2', '4', '2', '2.9', '3']),
+    interest: (r: Draw) => r.pick([`${String(r.int(120))}/1000`, String(r.next() / 10), '0', '-0.01']),
+    paid: (r: Draw) => r.pick([`${String(8000 + r.int(4000))}/100`, '100', '1000', '0']),
     table: (r: Draw) => r.pick(['A1:C12', 'A1:E3', 'C1:D12', 'E1:E12']),
 } as const;
 type Kind = keyof typeof kinds;
@@ -157,6 +165,15 @@ const calls: readonly (readonly [string, ...Kind[]])[] = [
     ...['EFFECT', 'NOMINAL', 'DOLLARDE', 'DOLLARFR'].map(name => [name, 'number', 'term'] as const), ['SLN', 'money', 'money', 'term'], ['SYD', 'money', 'money', 'term', 'term'],
     ['DB', 'money', 'money', 'term', 'term', 'count'], ['DDB', 'money', 'money', 'term', 'term', 'abs'], ['VDB', 'money', 'money', 'term', 'term', 'term', 'abs', 'flag'],
     ...['AMORLINC', 'AMORDEGRC'].map(name => [name, 'money', 'day', 'day', 'money', 'abs', 'rate', 'basis'] as const),
+    ...['COUPDAYBS', 'COUPDAYS', 'COUPDAYSNC', 'COUPNCD', 'COUPNUM', 'COUPPCD'].map(name => [name, 'settled', 'matures', 'yearly', 'basis'] as const),
+    ['PRICE', 'settled', 'matures', 'interest', 'interest', 'paid', 'yearly', 'basis'], ['YIELD', 'settled', 'matures', 'interest', 'paid', 'paid', 'yearly', 'basis'],
+    ...['DURATION', 'MDURATION'].map(name => [name, 'settled', 'matures', 'interest', 'interest', 'yearly', 'basis'] as const),
+    ['ODDFPRICE', 'settled', 'matures', 'issued', 'firstPaid', 'interest', 'interest', 'paid', 'yearly', 'basis'], ['ODDFYIELD', 'settled', 'matures', 'issued', 'firstPaid', 'interest', 'paid', 'paid', 'yearly', 'basis'],
+    ['ODDLPRICE', 'settled', 'matures', 'issued', 'interest', 'interest', 'paid', 'yearly', 'basis'], ['ODDLYIELD', 'settled', 'matures', 'issued', 'interest', 'paid', 'paid', 'yearly', 'basis'],
+    ['ACCRINT', 'issued', 'firstPaid', 'settled', 'interest', 'paid', 'yearly', 'basis', 'flag'], ['ACCRINTM', 'issued', 'settled', 'interest', 'paid', 'basis'],
+    ...['DISC', 'INTRATE', 'YIELDDISC'].map(name => [name, 'settled', 'matures', 'paid', 'paid', 'basis'] as const), ['PRICEDISC', 'settled', 'matures', 'interest', 'paid', 'basis'], ['RECEIVED', 'settled', 'matures', 'paid', 'interest', 'basis'],
+    ['PRICEMAT', 'settled', 'matures', 'issued', 'interest', 'interest', 'basis'], ['YIELDMAT', 'settled', 'matures', 'issued', 'interest', 'paid', 'basis'],
+    ...['TBILLEQ', 'TBILLPRICE'].map(name => [name, 'settled', 'firstPaid', 'interest'] as const), ['TBILLYIELD', 'settled', 'firstPaid', 'paid'],
     ['FORECAST', 'number', 'x', 'y'], ['FREQUENCY', 'positive', 'bins'], ['STANDARDIZE', 'number', 'number', 'number'], ['PROB', 'ties', 'ties', 'small', 'small'],
 ];
 

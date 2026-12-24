@@ -345,6 +345,32 @@ Dates are serial day numbers in Excel's 1900 date system, 29 February 1900 inclu
 | `VDB` | Supported | — | A start within a period is refused |
 | `AMORLINC` | Supported | — | |
 | `AMORDEGRC` | Supported | — | The last periods are refused: the page does not say which are raised to 50 and 100 percent |
+| `ACCRINT` | Supported | — | A settlement after the first interest date is refused |
+| `ACCRINTM` | Supported | — | |
+| `COUPDAYBS` | Supported | — | A maturity at a month's end has its coupons at month ends |
+| `COUPDAYS` | Supported | — | A maturity at a month's end has its coupons at month ends |
+| `COUPDAYSNC` | Supported | — | A maturity at a month's end has its coupons at month ends |
+| `COUPNCD` | Supported | — | A maturity at a month's end has its coupons at month ends |
+| `COUPNUM` | Supported | — | A maturity at a month's end has its coupons at month ends |
+| `COUPPCD` | Supported | — | A maturity at a month's end has its coupons at month ends |
+| `DISC` | Supported | — | |
+| `DURATION` | Supported | — | The days of the period must add up under the basis, or it is refused (ADR-0844) |
+| `INTRATE` | Supported | — | |
+| `MDURATION` | Supported | — | The days of the period must add up under the basis, or it is refused (ADR-0844) |
+| `ODDFPRICE` | Supported | — | The days of the period must add up under the basis, or it is refused (ADR-0844) |
+| `ODDFYIELD` | Supported | — | Exact; the days of the period must add up under the basis, or it is refused (ADR-0844) |
+| `ODDLPRICE` | Supported | — | The days of the period must add up under the basis, or it is refused (ADR-0844) |
+| `ODDLYIELD` | Supported | — | The days of the period must add up under the basis, or it is refused (ADR-0844) |
+| `PRICE` | Supported | — | The days of the period must add up under the basis, or it is refused (ADR-0844) |
+| `PRICEDISC` | Supported | — | |
+| `PRICEMAT` | Supported | — | |
+| `RECEIVED` | Supported | — | |
+| `TBILLEQ` | Supported | — | More than 182 days are refused |
+| `TBILLPRICE` | Supported | — | |
+| `TBILLYIELD` | Supported | — | |
+| `YIELD` | Supported | — | Exact; the days of the period must add up under the basis, or it is refused (ADR-0844) |
+| `YIELDDISC` | Supported | — | |
+| `YIELDMAT` | Supported | — | |
 
 ### Dynamic arrays
 
@@ -588,12 +614,11 @@ Excel has beyond its rows, and `LetTests` binds each name-shaped one as a `LET` 
 letter, in order, and has no row. Cataloguing a function moves its name from here to a row; a
 function Excel adds is listed here.
 
-- **A**: `ACCRINT`, `ACCRINTM`, `AREAS`
+- **A**: `AREAS`
 - **B**: `BAHTTEXT`, `BESSELI`, `BESSELJ`, `BESSELK`, `BESSELY`, `BYCOL`, `BYROW`
-- **C**: `CALL`, `CELL`, `COMPLEX`, `CONVERT`, `COPILOT`, `COUPDAYBS`, `COUPDAYS`, `COUPDAYSNC`,
-  `COUPNCD`, `COUPNUM`, `COUPPCD`, `CUBEKPIMEMBER`, `CUBEMEMBER`, `CUBEMEMBERPROPERTY`,
-  `CUBERANKEDMEMBER`, `CUBESET`, `CUBESETCOUNT`, `CUBEVALUE`
-- **D**: `DETECTLANGUAGE`, `DISC`, `DURATION`
+- **C**: `CALL`, `CELL`, `COMPLEX`, `CONVERT`, `COPILOT`, `CUBEKPIMEMBER`, `CUBEMEMBER`,
+  `CUBEMEMBERPROPERTY`, `CUBERANKEDMEMBER`, `CUBESET`, `CUBESETCOUNT`, `CUBEVALUE`
+- **D**: `DETECTLANGUAGE`
 - **E**: `ECMA.CEILING`, `EUROCONVERT`
 - **F**: `FIELDVALUE`, `FILTERXML`, `FINDB`, `FORECAST.ETS`, `FORECAST.ETS.CONFINT`,
   `FORECAST.ETS.SEASONALITY`, `FORECAST.ETS.STAT`
@@ -602,17 +627,15 @@ function Excel adds is listed here.
 - **I**: `IMABS`, `IMAGE`, `IMAGINARY`, `IMARGUMENT`, `IMCONJUGATE`, `IMCOS`, `IMCOSH`, `IMCOT`,
   `IMCSC`, `IMCSCH`, `IMDIV`, `IMEXP`, `IMLN`, `IMLOG10`, `IMLOG2`, `IMPOWER`, `IMPRODUCT`,
   `IMREAL`, `IMSEC`, `IMSECH`, `IMSIN`, `IMSINH`, `IMSQRT`, `IMSUB`, `IMSUM`, `IMTAN`, `INFO`,
-  `INTRATE`, `ISOMITTED`
+  `ISOMITTED`
 - **J**: `JIS`
 - **L**: `LAMBDA`, `LEFTB`, `LENB`
-- **M**: `MAKEARRAY`, `MAP`, `MDURATION`, `MIDB`
-- **O**: `ODDFPRICE`, `ODDFYIELD`, `ODDLPRICE`, `ODDLYIELD`
-- **P**: `PHONETIC`, `PIVOTBY`, `PRICE`, `PRICEDISC`, `PRICEMAT`, `PY`
-- **R**: `RECEIVED`, `REDUCE`, `REGISTER.ID`, `REPLACEB`, `RIGHTB`, `RTD`
+- **M**: `MAKEARRAY`, `MAP`, `MIDB`
+- **P**: `PHONETIC`, `PIVOTBY`, `PY`
+- **R**: `REDUCE`, `REGISTER.ID`, `REPLACEB`, `RIGHTB`, `RTD`
 - **S**: `SCAN`, `SEARCHB`, `SHEET`, `SHEETS`, `STOCKHISTORY`
-- **T**: `TBILLEQ`, `TBILLPRICE`, `TBILLYIELD`, `TRANSLATE`
+- **T**: `TRANSLATE`
 - **W**: `WEBSERVICE`
-- **Y**: `YIELD`, `YIELDDISC`, `YIELDMAT`
 
 ## Order of work
 
