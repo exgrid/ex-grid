@@ -600,7 +600,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             return Fitted(fitted).Series(e.GetProperty("id").GetString()!, e.GetProperty("name").GetString()!);
         }
         Allow(e, "a series", "id", "name", "kind", "step", "axis", "panel", "keys", "fromZero", "interpolated", "segments", "forecasts", "pointLabels", "points", "colourBy", "sizeBy",
-            "details", "edges", "bars", "distribution", "mergeTo", "interval", "xInterval", "thinned", "sampler", "format", "formatCode", "stack", "share");
+            "details", "edges", "bars", "distribution", "spans", "ends", "mergeTo", "interval", "xInterval", "thinned", "sampler", "format", "formatCode", "stack", "share");
         var id = e.GetProperty("id").GetString()!;
         // A series that leaves out its kind declares none, which the definition refuses (ADR-0253).
         var s = new ChartSeries { Id = id, Name = e.GetProperty("name").GetString()!, Kind = e.TryGetProperty("kind", out var kind) ? Enum<SeriesKind>(kind) : SeriesKind.Undeclared };
@@ -664,6 +664,8 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             s = s with { Edges = edges.EnumerateArray().Select(g => new ChartEdge(Key(g[0]), Key(g[1]))).ToList() };
         if (e.TryGetProperty("bars", out var bars)) s = s with { Bars = Bars(bars) };
         if (e.TryGetProperty("distribution", out var distribution)) s = s with { Distribution = Boxes(distribution) };
+        if (e.TryGetProperty("ends", out var ends)) s = s with { Ends = new SpanEnds(ends[0].GetString()!, ends[1].GetString()!) };
+        if (e.TryGetProperty("spans", out var spans)) s = s with { Spans = spans.EnumerateArray().Select(b => new ChartSpan(Position(b[0]), Value(b[1]), Value(b[2]))).ToArray() };
         if (e.TryGetProperty("mergeTo", out var merge)) s = s with { MergeTo = Enum<CandlePeriod>(merge) };
         if (e.TryGetProperty("interval", out var interval)) s = s with { Interval = Interval(interval) };
         if (e.TryGetProperty("xInterval", out var xInterval)) s = s with { XInterval = Interval(xInterval) };

@@ -83,6 +83,8 @@ internal static class PointLabelling
             return $"'{s.Name}' asks for Point Labels that say nothing: name what they say (\"value\", \"series\", \"name\").";
         if (s.Kind == SeriesKind.Distribution)
             return $"'{s.Name}' asks for Point Labels, but each of its boxes holds five values and those beyond: the tooltip says each.";
+        if (s.Kind == SeriesKind.Span)
+            return $"'{s.Name}' asks for Point Labels, but each of its spans has two values: the tooltip says both.";
         if (s.Sampler is not null)
             return $"'{s.Name}' asks for Point Labels, but it is a function, which has no points of its own to label.";
         if (s.Kind == SeriesKind.Observation && labels.At.Any(a => a is LabelAt.First or LabelAt.Last))

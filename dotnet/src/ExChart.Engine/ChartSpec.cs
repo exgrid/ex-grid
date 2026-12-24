@@ -101,7 +101,8 @@ public static class ChartSpec
     internal static readonly string[] OrderKeys = ["by", "first", "most"];
     internal static readonly string[] SeriesKeys =
         ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "mergeTo", "label", "panel", "stack", "share", "total", "sum", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
-         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "noRow", "whiskers"];
+         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "noRow", "whiskers", "from", "to", "ends"];
+    internal static readonly string[] EndKeys = ["column", "values"];
     internal static readonly string[] ForecastKeys = ["column", "values", "meaning"];
     internal static readonly string[] PointLabelKeys = ["at", "text"];
     private static readonly Dictionary<string, LabelAt> LabelAts = new()
@@ -137,6 +138,7 @@ public static class ChartSpec
         ["observation"] = SeriesKind.Observation,
         ["priceRange"] = SeriesKind.PriceRange,
         ["distribution"] = SeriesKind.Distribution,
+        ["span"] = SeriesKind.Span,
     };
 
     internal static IEnumerable<string> KindNames => Kinds.Keys;
@@ -194,7 +196,8 @@ public static class ChartSpec
         parts.Add($"Laid out at {size.Width.ToString("R", CultureInfo.InvariantCulture)} by {size.Height.ToString("R", CultureInfo.InvariantCulture)} pixels, where "
             + (thinned == 0 ? "no pixel holds more than one point."
                 : $"{thinned} {(thinned == 1 ? "pixel holds more than one point, and says its range" : "pixels each hold more than one point, and say their range")}."));
-        var missing = reading.Definition.Series.Sum(s => s.Points.Count(p => p.Y is null));
+        // A pair that has one of its two values is drawn, and the summary counts it; a range needs both (ADR-0908).
+        var missing = reading.Definition.Series.Sum(s => s.Kind == SeriesKind.Span ? s.Points.Count - Spans.Of(s).Count : s.Points.Count(p => p.Y is null));
         parts.Add(missing == 0 ? "No point is missing." : $"{missing} {(missing == 1 ? "point is" : "points are")} missing, drawn as {(missing == 1 ? "a gap" : "gaps")}.");
         // The spec's own notes are the AI's words; what the reading found to say is not (ADR-0812).
         parts.AddRange(scene.Notes.Except(reading.Definition.Notes.Except(reading.Remarks)));
@@ -362,10 +365,10 @@ public static class ChartSpec
               "properties": {
                 "id": { "type": "string", "description": "Its identity, unique in the chart." },
                 "name": { "type": "string", "description": "Its name in the legend and the tooltip." },
-                "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange", "distribution"] },
+                "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange", "distribution", "span"] },
                 "data": { "type": "string", "description": "The Data Handle of the table its values are read from." },
                 "x": { "type": "string", "description": "The column of its positions across; left out only beside round, for one circle." },
-                "y": { "type": "string", "description": "The column of its values; every kind but priceRange, and left out for an amount on an axis with bins." },
+                "y": { "type": "string", "description": "The column of its values; every kind but priceRange and a span with from and to, and left out for an amount on an axis with bins." },
                 "open": { "type": "string", "description": "A priceRange's open column, optional." },
                 "high": { "type": "string", "description": "A priceRange's high column." },
                 "low": { "type": "string", "description": "A priceRange's low column." },
@@ -383,6 +386,15 @@ public static class ChartSpec
                 "whiskers": {
                   "anyOf": [{ "enum": ["extremes"] }, { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }],
                   "description": "What the whiskers of a distribution's boxes reach: \"extremes\" for the lowest and the highest value, or two percentiles, such as [5, 95]. Left out, the last value within 1.5 times the box's length, and each value past it is a circle."
+                },
+                "from": { "type": "string", "description": "A span's column of where it begins: the lower value, or the first of two that ends names." },
+                "to": { "type": "string", "description": "A span's column of where it ends." },
+                "ends": {
+                  "anyOf": [
+                    { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 2 },
+                    { "type": "object", "additionalProperties": false, "required": ["column", "values"], "properties": { "column": { "type": "string" }, "values": { "type": "array", "items": { "type": ["string", "boolean"] }, "minItems": 2, "maxItems": 2 } } }
+                  ],
+                  "description": "What a span's two values are, for one quantity at two moments, or planned and actual: [\"2025\", \"2026\"] names from and to, which may then go either way. Where one column, y, holds both, a row each: {\"column\": \"year\", \"values\": [\"2025\", \"2026\"]} instead of from and to. Left out, a span is a range from the lower value to the higher."
                 },
                 "axis": { "enum": ["left", "right"], "description": "The vertical axis it reads on." },
                 "fromZero": { "type": "boolean", "description": "Whether its axis reaches zero; false for a rate or a volatility." },
@@ -1127,16 +1139,18 @@ public static class ChartSpec
                 throw Refuse(at, $"{at} is a JSON object: a column, and what it equals in the rows meant.");
             Known(where, at, WhereKeys);
             var own = Column(where, "column", at, handle, table, required: true)!;
-            return (own, where.TryGetProperty("equals", out var equals) ? equals.ValueKind switch
-            {
-                // A moment is one however it is spelled, `2026-07-01T09:30:00` or `2026-07-01 09:30` (ADR-0816).
-                JsonValueKind.String => Moments.Read(equals.GetString()) is { } moment ? Moments.Text(moment, Moments.ClockOf(moment)) : equals.GetString()!,
-                JsonValueKind.True or JsonValueKind.False => Text(equals.GetBoolean()),
-                _ => throw NoText(),
-            } : throw NoText());
-            ChartSpecRefusedException NoText() =>
-                Refuse($"{at}.equals", $"{at}.equals is text, or true or false: a number the column holds is written as text, such as \"1\", and a date as \"2026-07-01\".");
+            return (own, (where.TryGetProperty("equals", out var equals) ? WrittenName(equals) : null)
+                ?? throw Refuse($"{at}.equals", $"{at}.equals is text, or true or false: a number the column holds is written as text, such as \"1\", and a date as \"2026-07-01\"."));
         }
+
+        // A value as WhereText names it, from what a spec writes, and null where that is neither text nor true or false: a moment is one however it is spelled,
+        // `2026-07-01T09:30:00` or `2026-07-01 09:30` (ADR-0816).
+        private static string? WrittenName(JsonElement value) => value.ValueKind switch
+        {
+            JsonValueKind.String => Moments.Read(value.GetString()) is { } moment ? Moments.Text(moment, Moments.ClockOf(moment)) : value.GetString()!,
+            JsonValueKind.True or JsonValueKind.False => Text(value.GetBoolean()),
+            _ => null,
+        };
 
         // A value as a `where` names it: a date as its day, with its time where it has one, and any other as a `forecast` names it.
         private static string WhereText(object? value) => value switch
@@ -1166,7 +1180,7 @@ public static class ChartSpec
                 }
                 if (colourAs is not null)
                     throw Refuse($"{path}.colourAs", $"{path}.colourAs is not said beside split: each value of the split has a colour of its own.");
-                var drawnAsBars = series.Kind is SeriesKind.Amount or SeriesKind.Change or SeriesKind.Distribution;
+                var drawnAsBars = series.Kind is SeriesKind.Amount or SeriesKind.Change or SeriesKind.Distribution or SeriesKind.Span;
                 var nth = splitIn.GetValueOrDefault((drawnAsBars, series.Panel));
                 splitIn[(drawnAsBars, series.Panel)] = nth + 1;
                 var lineStyle = line ?? (nth > 0 && !drawnAsBars ? Appearance.LinePatterns[nth % Appearance.LinePatterns.Length] : null);
@@ -1211,8 +1225,8 @@ public static class ChartSpec
         {
             T[] Pick<T>(IReadOnlyList<T> of) => rows.Select(r => of[r]).ToArray();
             SeriesInterval? Bounds(SeriesInterval? iv) => iv is null ? null : iv with { Bounds = Pick(iv.Bounds) };
-            // A price range's points are its bars' closes, which setting its bars makes; no other kind's are set twice.
-            var own = s.Kind == SeriesKind.PriceRange ? s with { Bars = Pick(s.Bars) } : s with { Points = Pick(s.Points) };
+            // A price range's points are its bars' closes, and a span's where each ends, which setting those makes; no other kind's are set twice.
+            var own = s.Kind == SeriesKind.PriceRange ? s with { Bars = Pick(s.Bars) } : s.Spans is { } spans ? s with { Spans = Pick(spans) } : s with { Points = Pick(s.Points) };
             return own with
             {
                 Interval = Bounds(s.Interval),
@@ -1222,11 +1236,11 @@ public static class ChartSpec
         }
 
         // A split column's values in the order the data first shows them, each with its rows (ADR-0811).
-        private static List<SplitValue> SplitValues(IChartData table, string column, string path, string handle)
+        private static List<SplitValue> SplitValues(IChartData table, string column, string path, string handle, Func<int, bool> meant)
         {
             var values = new List<SplitValue>();
             var index = new Dictionary<string, List<int>>(StringComparer.Ordinal);
-            for (var r = 0; r < table.RowCount; r++)
+            foreach (var r in Enumerable.Range(0, table.RowCount).Where(meant))
             {
                 var value = SplitText(table.Value(column, r), path, handle, r);
                 if (!index.TryGetValue(value, out var rows))
@@ -1260,7 +1274,7 @@ public static class ChartSpec
         // remark and no refusal: a saved chart is drawn again over rows that may hold no forecast any more.
         private string?[] Expected(JsonElement f, string path, SeriesKind kind, string kindText, string handle, IChartData table)
         {
-            if (kind is SeriesKind.Observation or SeriesKind.PriceRange or SeriesKind.Distribution)
+            if (kind is SeriesKind.Observation or SeriesKind.PriceRange or SeriesKind.Distribution or SeriesKind.Span)
                 throw Refuse(path, $"{path} belongs to a series with one value at a position, a level, a rateOverInterval, an amountPerPeriod, an amount or a change; kind \"{kindText}\" is none of these.");
             if (f.ValueKind != JsonValueKind.Object)
                 throw Refuse(path, $"{path} is a JSON object: the column that says which rows are a forecast, and the values it holds there.");
@@ -1290,15 +1304,102 @@ public static class ChartSpec
                 // A column of true and false, or of numbers, marks a row without saying what it is.
                 expected[r] = !wanted.Contains(text) ? null : meaning ?? (value is string && text.Length > 0 ? text : "Forecast");
             }
-            if (held.Count == 0)
-                return expected;
-            var shown = string.Join(", ", held.Take(MostHeld).Select(h => $"\"{h}\""));
-            foreach (var value in wanted.Where(w => !known.Contains(w)))
-            {
-                Remark($"No row's \"{column}\" is \"{value}\": it holds {shown}{(held.Count > MostHeld ? $" and {held.Count - MostHeld} more" : "")}.");
-            }
+            RemarkUnheld(column, wanted, held);
             return expected;
         }
+
+        // The values of a column a spec names that no row holds, where there are rows; `held` is what they hold, each once, in the order they first do.
+        private void RemarkUnheld(string column, IEnumerable<string> wanted, List<string> held)
+        {
+            if (held.Count == 0) return;
+            var shown = string.Join(", ", held.Take(MostHeld).Select(h => $"\"{h}\""));
+            foreach (var value in wanted.Where(w => !held.Contains(w)))
+                Remark($"No row's \"{column}\" is \"{value}\": it holds {shown}{(held.Count > MostHeld ? $" and {held.Count - MostHeld} more" : "")}.");
+        }
+
+        // What the ends of a series' Spans are called, the column that says which end a row is, and which each is where one column holds both values: true for the
+        // second, null for a row that is neither (ADR-0908). OfRows is null where the two values are two columns of a row.
+        private sealed record EndsRead(SpanEnds? Ends, string Column, bool?[]? OfRows);
+
+        private EndsRead EndsOf(JsonElement s, string path, string name, string handle, IChartData table)
+        {
+            var at = $"{path}.ends";
+            var says = s.TryGetProperty("ends", out var said);
+            if (!says || said.ValueKind == JsonValueKind.Array)
+            {
+                if (s.TryGetProperty("y", out _))
+                    throw Refuse($"{path}.y", $"{path}.y is not read where a span's two values are columns, named in from and to; where one column holds both, a row each, ends says which row is which: {{\"column\": …, \"values\": [the first, the second]}}.");
+                if (!says) return new EndsRead(null, "", null);
+                if (said.GetArrayLength() != 2 || said.EnumerateArray().Any(v => v.ValueKind != JsonValueKind.String))
+                    throw Refuse(at, $"{at} is what the two ends are called, the first and then the second, such as [\"2025\", \"2026\"].");
+                return new EndsRead(new SpanEnds(said[0].GetString()!, said[1].GetString()!), "", null);
+            }
+            if (said.ValueKind != JsonValueKind.Object)
+                throw Refuse(at, $"{at} is what the two ends are called, such as [\"2025\", \"2026\"], or the column that says which end a row is: {{\"column\": …, \"values\": [the first, the second]}}.");
+            Known(said, at, EndKeys);
+            foreach (var key in new[] { "from", "to" })
+                if (s.TryGetProperty(key, out _))
+                    throw Refuse($"{path}.{key}", $"{path}.{key} is not said beside a column of ends: y names the column that holds both values, a row each.");
+            var column = Column(said, "column", at, handle, table, required: true)!;
+            var wanted = said.TryGetProperty("values", out var list) && list.ValueKind == JsonValueKind.Array ? list.EnumerateArray().Select(WrittenName).ToList() : [];
+            if (wanted is not [{ } from, { } to])
+                throw Refuse($"{at}.values", $"{at}.values is the two values of \"{column}\" that say which end a row is, the first and then the second, such as [\"2025\", \"2026\"]; a number the column holds is written as text.");
+            if (from == to)
+                throw Refuse($"{at}.values", $"{at}.values names \"{from}\" twice, and nobody could tell the ends apart.");
+            var texts = Enumerable.Range(0, table.RowCount).Select(r => WhereText(table.Value(column, r))).ToList();
+            RemarkUnheld(column, [from, to], texts.Distinct(StringComparer.Ordinal).ToList());
+            var others = texts.Count(t => t != from && t != to);
+            if (others > 0)
+                Remark($"{name}: {others.ToString("N0", CultureInfo.InvariantCulture)} of {texts.Count.ToString("N0", CultureInfo.InvariantCulture)} rows of \"{handle}\" {(others == 1 ? "has" : "have")} another \"{column}\" than {from} and {to}, and {(others == 1 ? "is" : "are")} not drawn.");
+            return new EndsRead(new SpanEnds(from, to), column, texts.Select(t => t == from ? false : t == to ? true : (bool?)null).ToArray());
+        }
+
+        // The Spans of rows that hold both their values.
+        private static ChartSpan[] WideSpans(JsonElement s, string path, string handle, IChartData table, double[] positions)
+        {
+            string Named(string key) => Column(s, key, path, handle, table, required: false)
+                ?? throw Missing(path, key, "a span lies between the values of two columns, from and to, or of one, y, whose rows ends tells apart: {\"column\": …, \"values\": [the first, the second]}");
+            var (from, to) = (Named("from"), Named("to"));
+            return positions.Select((x, r) => new ChartSpan(x, ValueOf(table.Value(from, r), $"{path}.from", handle, r), ValueOf(table.Value(to, r), $"{path}.to", handle, r))).ToArray();
+        }
+
+        // The Spans of rows that each hold one end (ADR-0908), one for each position and value of the split, and the split's values with the Spans that are theirs.
+        private (ChartSpan[] Spans, List<SplitValue>? Split) PairsOf(JsonElement s, string path, string handle, IChartData table, double[] positions, EndsRead ends, List<SplitValue>? split,
+            string? splitColumn, AxisValues values)
+        {
+            var y = Column(s, "y", path, handle, table, required: true)!;
+            var spans = new List<ChartSpan>();
+            var parts = (split ?? [new SplitValue("", Enumerable.Range(0, positions.Length).ToList())]).ConvertAll(own =>
+            {
+                var held = new Dictionary<double, (int? From, int? To)>();
+                var order = new List<double>();
+                foreach (var r in own.Rows)
+                {
+                    if (ends.OfRows![r] is not { } second) continue;
+                    var x = positions[r];
+                    if (!held.TryGetValue(x, out var pair)) order.Add(x);
+                    if ((second ? pair.To : pair.From) is { } before)
+                        throw Refuse($"{path}.x", $"{path}.x: rows {before + 1} and {r + 1} of \"{handle}\" both stand at {PlaceOf(x, values)}{(split is null ? "" : $" with {splitColumn} \"{own.Value}\"")} and hold {ends.Column} \"{(second ? ends.Ends!.To : ends.Ends!.From)}\", and a span has one value at each end: {(split is null ? $"name the column that tells such rows apart {Apart(values)}" : "split by a column that tells them apart")}, or aggregate them first.");
+                    held[x] = second ? pair with { To = r } : pair with { From = r };
+                }
+                ChartValue? Read(int? row) => row is { } r ? ValueOf(table.Value(y, r), $"{path}.y", handle, r) : null;
+                var first = spans.Count;
+                spans.AddRange(order.Select(x => new ChartSpan(x, Read(held[x].From), Read(held[x].To))));
+                return new SplitValue(own.Value, Enumerable.Range(first, order.Count).ToList());
+            });
+            return (spans.ToArray(), split is null ? null : parts);
+        }
+
+        // Where the column that tells two rows of one position apart is named: two rows of one label may be two series' or two positions', the Other of two regions (ADR-0755).
+        private string Apart(AxisValues values) => values == AxisValues.Labels && _groupColumns.Count == 0 ? "in split, or in axis.groups where they are two positions" : "in split";
+
+        // A position as a refusal names it.
+        private string PlaceOf(double x, AxisValues values) => values switch
+        {
+            AxisValues.Dates => Moments.Text(x, Moments.ClockOf(x)),
+            AxisValues.Labels => _labels.NameOf((int)x),
+            _ => Write(x),
+        };
 
         // The Forecast Parts of a series drawn from these rows (ADR-0812): those after one another along the axis whose values are one
         // thing. Bars take their rows in any order.
@@ -1324,9 +1425,8 @@ public static class ChartSpec
         // since a long table read without it is the usual cause.
         private void OnePosition(double[] positions, List<SplitValue>? split, string? column, AxisValues values, string kind, string path, string handle, bool splittable, bool placed)
         {
-            var holds = $"{("aeiou".Contains(kind[0]) ? "an" : "a")} {kind} holds one value a position";
-            // Two rows of one label may be two series' or two positions': the Other of two regions (ADR-0755).
-            var apart = values == AxisValues.Labels && _groupColumns.Count == 0 ? "in split, or in axis.groups where they are two positions" : "in split";
+            var holds = kind == "span" ? "a series has one span a position" : $"{("aeiou".Contains(kind[0]) ? "an" : "a")} {kind} holds one value a position";
+            var apart = Apart(values);
             IEnumerable<(string? Value, IEnumerable<int> Rows)> lines =
                 split is null ? [(null, Enumerable.Range(0, positions.Length))] : split.Select(v => ((string?)v.Value, (IEnumerable<int>)v.Rows));
             foreach (var (value, rows) in lines)
@@ -1338,13 +1438,7 @@ public static class ChartSpec
                         continue;
                     if (!placed)
                         throw Refuse($"{path}.x", $"{path}.x is left out, so its rows are the slices of one circle, and rows {seen[positions[r]] + 1} and {r + 1} of \"{handle}\" are both {(value is null ? "one slice's" : $"the slice of {column} \"{value}\"")}: name the column whose values are circles of their own in x, or aggregate them first.");
-                    object at = values switch
-                    {
-                        AxisValues.Dates => Moments.Text(positions[r], Moments.ClockOf(positions[r])),
-                        AxisValues.Labels => _labels.NameOf((int)positions[r]),
-                        _ => positions[r],
-                    };
-                    var both = $"{path}.x: rows {seen[positions[r]] + 1} and {r + 1} of \"{handle}\" both stand at {Write(at)}";
+                    var both = $"{path}.x: rows {seen[positions[r]] + 1} and {r + 1} of \"{handle}\" both stand at {PlaceOf(positions[r], values)}";
                     throw Refuse($"{path}.x", value is null
                         ? $"{both}, and {holds}: {(splittable ? $"name the column that tells such rows apart {apart}, or " : "")}aggregate them first."
                         : $"{both} with {column} \"{value}\", and {holds}: split by a column that tells them apart, or aggregate them first.");
@@ -1603,9 +1697,9 @@ public static class ChartSpec
                 throw Refuse($"{at}.most", $"{at}.most is a whole number from 1 up: how many names are kept, from the first.");
             foreach (var (s, i) in list.EnumerateArray().Select((s, i) => (s, i)))
                 if (s.ValueKind == JsonValueKind.Object && s.TryGetProperty("kind", out var said) && said.ValueKind == JsonValueKind.String
-                    && Kinds.TryGetValue(said.GetString()!, out var kind) && kind is not (SeriesKind.Amount or SeriesKind.Level))
+                    && Kinds.TryGetValue(said.GetString()!, out var kind) && kind is not (SeriesKind.Amount or SeriesKind.Level or SeriesKind.Span))
                     throw Refuse(at, kind == SeriesKind.Change ? $"{at} is not said beside a change: series[{i}] is a walk, whose steps stand in the order they add up in."
-                        : $"{at} arranges the names of amounts and levels, which have one value at each, and series[{i}] is of kind \"{said.GetString()}\".");
+                        : $"{at} arranges the names of amounts, levels and spans, which have one value at each to go by, and series[{i}] is of kind \"{said.GetString()}\".");
             return new AxisOrder(by, smallest, cut ? kept : null);
         }
 
@@ -1670,7 +1764,8 @@ public static class ChartSpec
             return read.ConvertAll(own =>
             {
                 var positions = own.Positions.Select(x => places[(int)x]).ToArray();
-                var series = own.Series with { Points = own.Series.Points.Select(p => p with { X = places[(int)p.X] }).ToArray() };
+                var series = own.Series.Spans is { } spans ? own.Series with { Spans = spans.Select(b => b with { X = places[(int)b.X] }).ToArray() }
+                    : own.Series with { Points = own.Series.Points.Select(p => p with { X = places[(int)p.X] }).ToArray() };
                 if (own.Expected is { } expected)
                     series = series with { Forecasts = ForecastParts(positions, Enumerable.Range(0, positions.Length), expected) };
                 var (sorted, split) = Sorted(series, own.Split, positions);
@@ -1692,12 +1787,13 @@ public static class ChartSpec
             return by;
         }
 
-        // What `by` comes to at each of `count` names, null where it has no value there, or lacks a part of its stack, which then has no total (ADR-0750).
+        // What `by` comes to at each of `count` names, null where it has no value there, or lacks a part of its stack, which then has no total (ADR-0750). A Span
+        // goes by its second value (ADR-0908).
         private static List<ChartValue?> ValuesAlong(SeriesRead by, int count)
         {
             var parts = Enumerable.Range(0, count).Select(_ => new List<ChartValue?>()).ToList();
             for (var r = 0; r < by.Series.Points.Count; r++)
-                parts[(int)by.Positions[r]].Add(by.Series.Points[r].Y);
+                parts[(int)by.Positions[r]].Add(by.Series.Spans is { } spans ? spans[r].To : by.Series.Points[r].Y);
             var all = by.Split?.Count ?? 1;
             return parts.ConvertAll(ys => ys.Count < all || ys.Contains(null) ? (ChartValue?)null : Bars.ExactSum(ys.Select(y => y!.Value)));
         }
@@ -1852,9 +1948,19 @@ public static class ChartSpec
                     throw Refuse($"{path}.{other}", $"{path}.{other} {why}.");
             if (kind != SeriesKind.Distribution && s.TryGetProperty("whiskers", out _))
                 throw Refuse($"{path}.whiskers", $"{path}.whiskers belongs to a distribution, whose boxes have them; a series of kind \"{kindText}\" has none.");
+            foreach (var (other, why) in kind == SeriesKind.Span ? SpanRefuses : [])
+                if (s.TryGetProperty(other, out _))
+                    throw Refuse($"{path}.{other}", $"{path}.{other} {why}.");
+            if (kind != SeriesKind.Span)
+                foreach (var end in new[] { "from", "to", "ends" })
+                    if (s.TryGetProperty(end, out _))
+                        throw Refuse($"{path}.{end}", $"{path}.{end} belongs to a span, which lies between two values; a series of kind \"{kindText}\" does not.");
+            var twoEnds = kind == SeriesKind.Span ? EndsOf(s, path, name, handle, table) : null;
+            // A row that is neither end of a span is none of the series', and makes no place on the axis.
+            bool Meant(int r) => twoEnds?.OfRows is not { } of || of[r] is not null;
             var positions = new double[counted is null ? rows : 0];
             for (var r = 0; r < positions.Length; r++)
-                positions[r] = x is null ? _labels.At([String(s, "stack", path) ?? throw Missing(path, "stack", "the whole its shares are of")])
+                positions[r] = !Meant(r) ? double.NaN : x is null ? _labels.At([String(s, "stack", path) ?? throw Missing(path, "stack", "the whole its shares are of")])
                     : values == AxisValues.Labels && table.Value(x, r) is string category
                     ? _labels.At([.. GroupNames(table, r, handle), category])
                     : Position(table.Value(x, r), values, $"{path}.x", handle, r);
@@ -1865,7 +1971,7 @@ public static class ChartSpec
                 foreach (var (other, why) in SplitRefuses)
                     if (s.TryGetProperty(other, out _))
                         throw Refuse($"{path}.{other}", $"{path}.{other} is not said beside split: {why}.");
-            var split = splitColumn is null ? null : SplitValues(table, splitColumn, $"{path}.split", handle);
+            var split = splitColumn is null ? null : SplitValues(table, splitColumn, $"{path}.split", handle, Meant);
             var result = new ChartSeries { Id = id, Name = name, Kind = kind };
             string? sum = null;
             Spread? spread = null;
@@ -1881,6 +1987,14 @@ public static class ChartSpec
                     bars[r] = new PriceBar(positions[r], At("open"), At("high"), At("low"), At("close"), At("volume"));
                 }
                 result = result with { Bars = bars };
+            }
+            else if (twoEnds is not null)
+            {
+                foreach (var c in PriceColumns)
+                    if (s.TryGetProperty(c, out _))
+                        throw Refuse($"{path}.{c}", $"{path}.{c} belongs to a priceRange; a span reads its two values from the columns named in from and to.");
+                WalkOf(s, path, kindText, values, handle, table);
+                result = result with { Ends = twoEnds.Ends, Spans = twoEnds.OfRows is null ? WideSpans(s, path, handle, table, positions) : null };
             }
             else
             {
@@ -1990,6 +2104,8 @@ public static class ChartSpec
             var drawnAsBars = kind is SeriesKind.Amount or SeriesKind.Change;
             if (line is not null && drawnAsBars)
                 throw Refuse($"{path}.line", $"{path}.line is a line's pattern, and kind \"{kindText}\" is drawn as bars.");
+            if (line is not null && kind == SeriesKind.Span && twoEnds?.Ends is null)
+                throw Refuse($"{path}.line", $"{path}.line is a line's pattern, and a span without ends draws none.");
             if (line is not null && (kind is SeriesKind.PriceRange or SeriesKind.Distribution || (kind == SeriesKind.Observation && !s.TryGetProperty("edges", out _))))
                 throw Refuse($"{path}.line", $"{path}.line is a line's pattern, and {(kind == SeriesKind.Observation ? "an observation without edges" : $"a {kindText}")} draws none.");
             var marker = s.TryGetProperty("marker", out _) ? Choice(s, "marker", path, Appearance.MarkerShapes.ToDictionary(m => m), "its markers' shape") : null;
@@ -1999,11 +2115,19 @@ public static class ChartSpec
                 throw Refuse($"{path}.marker", $"{path}.marker is a point's shape, and a priceRange draws candles.");
             if (marker is not null && kind == SeriesKind.Distribution)
                 throw Refuse($"{path}.marker", $"{path}.marker is a point's shape, and a distribution draws boxes.");
+            if (marker is not null && kind == SeriesKind.Span)
+                throw Refuse($"{path}.marker", $"{path}.marker is a point's shape, and the ends of a span are told apart by an open and a filled circle.");
             var colourAs = String(s, "colourAs", path);
             var expected = s.TryGetProperty("forecast", out var forecastElement) ? Expected(forecastElement, $"{path}.forecast", kind, kindText, handle, table) : null;
             if (s.TryGetProperty("pointLabels", out var labelsElement))
                 result = result with { PointLabels = Labels(labelsElement, $"{path}.pointLabels", kind, kindText) };
-            if (kind != SeriesKind.Observation && counted is null && spread is null)
+            if (twoEnds?.OfRows is not null)
+            {
+                (var paired, split) = PairsOf(s, path, handle, table, positions, twoEnds, split, splitColumn, values);
+                result = result with { Spans = paired };
+                positions = paired.Select(b => b.X).ToArray();
+            }
+            else if (kind != SeriesKind.Observation && counted is null && spread is null)
                 OnePosition(positions, split, splitColumn, values, kindText, path, handle, splittable: answer is null, placed: x is not null);
             if (expected is not null)
                 result = result with { Forecasts = ForecastParts(positions, Enumerable.Range(0, positions.Length), expected) };
@@ -2020,6 +2144,17 @@ public static class ChartSpec
             ("size", "is read a row at a time, and a box stands for every row at its position"),
             ("tooltip", "is read a row at a time, and a box stands for every row at its position: its tooltip gives its five figures"),
             ("pointLabels", "writes one value beside a point, and a box has five"),
+        ];
+
+        // What a series of Spans does not say beside its x and its two values (ADR-0908).
+        private static readonly (string Key, string Why)[] SpanRefuses =
+        [
+            ("label", "names a point, and a span is named by where it stands"),
+            ("key", "says which row a point is, and a span may be of two"),
+            ("colour", "is read a value at a time, and a span has two: name the column in split, and each of its values has spans of its own"),
+            ("size", "sizes a point, and a span has two ends"),
+            ("tooltip", "is read a point at a time, and a span may be of two rows: its tooltip gives both values"),
+            ("pointLabels", "writes one value beside a point, and a span has two"),
         ];
 
         // What the whiskers of a distribution's boxes reach, as the spec asks for them (ADR-0907).

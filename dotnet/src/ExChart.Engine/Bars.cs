@@ -62,8 +62,8 @@ internal static class Bars
     /// <summary>Whether a series is drawn as bars: an Amount or a Change.</summary>
     public static bool Drawn(ChartSeries s) => s.Kind is SeriesKind.Amount or SeriesKind.Change;
 
-    /// <summary>Whether a series takes a place beside the others at a position (ADR-0750): as bars, or as a Distribution's boxes (ADR-0907).</summary>
-    public static bool Beside(ChartSeries s) => Drawn(s) || s.Kind == SeriesKind.Distribution;
+    /// <summary>Whether a series takes a place beside the others at a position (ADR-0750): as bars, as a Distribution's boxes (ADR-0907), or as Spans (ADR-0908).</summary>
+    public static bool Beside(ChartSeries s) => Drawn(s) || s.Kind is SeriesKind.Distribution or SeriesKind.Span;
 
     /// <summary>
     /// The Stacks among <paramref name="members"/>, the series of one panel, in the order each is first named. <paramref name="all"/> is every series
@@ -132,7 +132,7 @@ internal static class Bars
     }
 
     /// <summary>
-    /// The place each Amount, Change and Distribution among <paramref name="members"/> has at a position, by its identity, from 0, and how
+    /// The place each Amount, Change, Distribution and Span among <paramref name="members"/> has at a position, by its identity, from 0, and how
     /// many places there are: one for each that stands alone, and one a Stack's series share, where the first of them stands.
     /// </summary>
     public static (Dictionary<string, int> Places, int Count) PlacesOf(IEnumerable<ChartSeries> members)
@@ -218,7 +218,7 @@ internal static class Bars
             return $"'{s.Name}' is drawn as a share, but names no stack: a share is of what its stack comes to.";
         if (s.Kind != SeriesKind.Amount)
             return s.Stack is null || s.Kind == SeriesKind.Level ? null
-                : $"'{s.Name}' is in the stack '{s.Stack}', but is not an Amount or a Level: a {(s.Kind == SeriesKind.Distribution ? "box" : "rate or a price")} added to another is no quantity.";
+                : $"'{s.Name}' is in the stack '{s.Stack}', but is not an Amount or a Level: a {s.Kind switch { SeriesKind.Distribution => "box", SeriesKind.Span => "span", _ => "rate or a price" }} added to another is no quantity.";
         if (s.FromZero == false)
             return $"'{s.Name}' is an Amount, which is always drawn from zero.";
         if (s.Segments.Count > 0 || s.Interpolated)

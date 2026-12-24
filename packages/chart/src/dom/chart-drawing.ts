@@ -12,7 +12,7 @@ import type { ColourKey, SizeKey } from '../point-scales';
 import type { PlacedGroup } from '../axis-groups';
 import { isInkTurned, type HeatKey, type PlacedHeatMap } from '../heat-map';
 import { onCircle, type PlacedCircle, type PlacedSlice } from '../round';
-import { beyondRadius, type ChangeKeyEntry, type ChartScene, type HorizontalTick, type LegendEntry, type PanelScene, type PlacedTotal, type SeriesPiece, type VerticalAxis } from '../scene';
+import { beyondRadius, endRadius, type ChangeKeyEntry, type ChartScene, type HorizontalTick, type LegendEntry, type PanelScene, type PlacedTotal, type SeriesPiece, type VerticalAxis } from '../scene';
 import type { DrawnWhisker } from '../series-drawing';
 import type { SeriesKind, ReferenceTone, SeriesLook } from '../model';
 import { elementAt } from '../must';
@@ -202,6 +202,9 @@ export function seriesMarkup(piece: SeriesPiece, plot: Box, lineHeight: number, 
     if (piece.boxes.length > 0) {
         out += boxesMarkup(piece, lineHeight, at);
     }
+    if (piece.spans.length > 0) {
+        out += spansMarkup(piece, lineHeight, at);
+    }
     out += element('path', [['class', 'ex-chart-path'], ['d', polylines(piece.lines, at)]]);
     if (piece.forecastLines.length > 0) {
         // Where the values are a forecast, the line's own colour in another pattern (ADR-0812).
@@ -244,6 +247,26 @@ export function seriesMarkup(piece: SeriesPiece, plot: Box, lineHeight: number, 
     }
     const classes = `ex-chart-series ${lookClasses(piece.look)}${piece.interpolated ? ' ex-chart-interpolated' : ''}`;
     return element('g', [['class', classes], ['data-series', piece.id]], out);
+}
+
+// A Span series' Spans (ADR-0908), however many in two or three paths (CH-3): ranges as bars with a line at each end, pairs as an open and a filled circle and
+// the line between them.
+function spansMarkup(piece: SeriesPiece, lineHeight: number, at: Place): string {
+    let [bodies, froms, tos] = ['', '', ''];
+    for (const b of piece.spans) {
+        const [left, right] = [b.x - b.halfWidth, b.x + b.halfWidth];
+        const r = Math.min(endRadius(lineHeight), b.halfWidth);
+        const circle = (y: number): string => (at === lying ? markerPath('circle', y, b.x, r) : markerPath('circle', b.x, y, r));
+        const end = (y: number): string => `M${at(left, y)}L${at(right, y)}`;
+        if (b.body !== null) {
+            const [lower, upper] = b.body;
+            bodies += b.paired ? `M${at(b.x, lower)}L${at(b.x, upper)}` : `M${at(left, lower)}L${at(right, lower)}L${at(right, upper)}L${at(left, upper)}Z`;
+        }
+        froms += b.fromY === null ? '' : b.paired ? circle(b.fromY) : end(b.fromY);
+        tos += b.toY === null ? '' : b.paired ? circle(b.toY) : end(b.toY);
+    }
+    return piece.spans.some(b => b.paired) ? path('ex-chart-span-line', bodies) + path('ex-chart-span-from', froms) + path('ex-chart-span-to', tos)
+        : path('ex-chart-span', bodies) + path('ex-chart-span-end', froms + tos);
 }
 
 // A Distribution's boxes (ADR-0907), however many in five paths (CH-3): the boxes, their whiskers, the medians, the means and the values beyond.
@@ -366,7 +389,7 @@ function areasMarkup(piece: SeriesPiece, down: boolean): string {
 
 // A series' swatch, a line and a half of text wide from `x`: its line with its marker, a bar's box (ADR-0750), an area under its line (ADR-0900), or a
 // total, a rise and a fall beside one another (ADR-0751).
-function swatchMarkup({ kind, look, stacked }: { readonly kind: SeriesKind; readonly look: SeriesLook; readonly stacked: boolean }, x: number, mid: number, lineHeight: number): string {
+function swatchMarkup({ kind, look, stacked, paired }: { readonly kind: SeriesKind; readonly look: SeriesLook; readonly stacked: boolean; readonly paired: boolean }, x: number, mid: number, lineHeight: number): string {
     const width = lineHeight * 1.5;
     if (stacked) {
         const half = lineHeight * 0.3;
@@ -376,6 +399,13 @@ function swatchMarkup({ kind, look, stacked }: { readonly kind: SeriesKind; read
     if (kind === 'amount') {
         const half = lineHeight * 0.3;
         return path('ex-chart-bars', rect(x + width / 2 - lineHeight / 2, mid - half, x + width / 2 + lineHeight / 2, mid + half));
+    }
+    if (kind === 'span') {
+        // It lies: two circles and the line between them, or a bar with a line at each end.
+        const [half, r] = [lineHeight * 0.3, lineHeight * 0.22];
+        return paired
+            ? path('ex-chart-span-line', `M${n(x + r)},${n(mid)}H${n(x + width - r)}`) + path('ex-chart-span-from', markerPath('circle', x + r, mid, r)) + path('ex-chart-span-to', markerPath('circle', x + width - r, mid, r))
+            : path('ex-chart-span', rect(x, mid - half, x + width, mid + half)) + path('ex-chart-span-end', vLine(x, mid - half, mid + half) + vLine(x + width, mid - half, mid + half));
     }
     if (kind === 'distribution') {
         // A box that lies, its whiskers to either side.

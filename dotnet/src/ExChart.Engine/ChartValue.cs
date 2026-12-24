@@ -26,6 +26,9 @@ public readonly record struct ChartValue
     /// <summary>The value as a <see cref="double"/>, for geometry only.</summary>
     public double ToDouble() => IsDecimal ? (double)_decimal : _double;
 
+    /// <summary>The value with its sign turned; a zero has none.</summary>
+    internal ChartValue Negated => IsDecimal ? new(-_decimal) : new(0 - _double);
+
     /// <summary>The value as handed in, boxed.</summary>
     public object Value => IsDecimal ? _decimal : _double;
 

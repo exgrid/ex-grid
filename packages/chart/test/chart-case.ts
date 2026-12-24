@@ -632,10 +632,10 @@ export class ChartCase {
         }
         const e = allow(given, 'a series', [
             'id', 'name', 'kind', 'step', 'axis', 'panel', 'keys', 'fromZero', 'interpolated', 'segments', 'forecasts', 'pointLabels', 'points', 'colourBy', 'sizeBy',
-            'details', 'edges', 'bars', 'distribution', 'mergeTo', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack', 'share',
+            'details', 'edges', 'bars', 'distribution', 'spans', 'ends', 'mergeTo', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack', 'share',
         ]);
         const id = string(e['id'], 'a series\' id');
-        const kind = optional(e, 'kind', v => oneOf(v, ['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution'], 'SeriesKind'));
+        const kind = optional(e, 'kind', v => oneOf(v, ['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution', 'span'], 'SeriesKind'));
         return {
             id,
             name: string(e['name'], 'a series\' name'),
@@ -668,6 +668,14 @@ export class ChartCase {
             ...optionalPart('edges', optional(e, 'edges', v => list(v, 'edges').map(edge))),
             ...optionalPart('bars', optional(e, 'bars', bars)),
             ...optionalPart('distribution', optional(e, 'distribution', distribution)),
+            ...optionalPart('spans', optional(e, 'spans', v => list(v, 'spans').map(b => {
+                const [x, from, to] = list(b, 'a span');
+                return { x: position(x), from: chartValue(from), to: chartValue(to) };
+            }))),
+            ...optionalPart('ends', optional(e, 'ends', v => {
+                const named = list(v, 'ends').map(end => string(end, 'an end'));
+                return { from: itemAt(named, 0), to: itemAt(named, 1) };
+            })),
             ...optionalPart('mergeTo', optional(e, 'mergeTo', v => oneOf(v, candlePeriods, 'CandlePeriod'))),
             ...optionalPart('interval', optional(e, 'interval', interval)),
             ...optionalPart('xInterval', optional(e, 'xInterval', interval)),

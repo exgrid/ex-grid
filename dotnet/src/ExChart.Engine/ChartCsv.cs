@@ -51,8 +51,8 @@ public static partial class ChartCsv
             if (Extra(s, points) is { Count: > 0 } extra)
             {
                 // A Price Range's every row, and an Interval's bounds named by their meaning (ADR-0300, ADR-0303).
-                var kind = s.Kind == SeriesKind.PriceRange ? "price range" : s.Kind == SeriesKind.Distribution ? "distribution" : "interval";
-                if (s.Kind is not (SeriesKind.PriceRange or SeriesKind.Distribution))
+                var kind = s.Kind == SeriesKind.PriceRange ? "price range" : s.Kind == SeriesKind.Distribution ? "distribution" : s.Kind == SeriesKind.Span ? "span" : "interval";
+                if (s.Kind is not (SeriesKind.PriceRange or SeriesKind.Distribution or SeriesKind.Span))
                     foreach (var p in points)
                     {
                         var (pk, pm) = KindOf(s, p.X);
@@ -117,7 +117,7 @@ public static partial class ChartCsv
         var columns = new List<(string Header, Dictionary<double, string> Values)>();
         foreach (var (s, points) in shown)
         {
-            if (s.Kind is SeriesKind.PriceRange or SeriesKind.Distribution)
+            if (s.Kind is SeriesKind.PriceRange or SeriesKind.Distribution or SeriesKind.Span)
             {
                 columns.AddRange(Extra(s, points));
                 continue;
@@ -267,7 +267,7 @@ public static partial class ChartCsv
     }
 
     // The columns a series carries beyond its points: a Price Range's open, high, low, close and
-    // volume, a Distribution's figures, and an Interval's lower and upper bounds, each named by its meaning.
+    // volume, a Distribution's figures, a Span's two ends, and an Interval's lower and upper bounds, each named by its meaning.
     private static List<(string Header, Dictionary<double, string> Values)> Extra(ChartSeries s, IReadOnlyList<ChartPoint> points)
     {
         var xs = points.Select(p => p.X).ToHashSet();
@@ -282,6 +282,12 @@ public static partial class ChartCsv
             cols.AddRange([("high", x => V(bars[x].High)), ("low", x => V(bars[x].Low)), ("close", x => V(bars[x].Close))]);
             if (s.Bars.Any(b => b.Volume is not null)) cols.Add(("volume", x => V(bars[x].Volume)));
             return Of([.. cols]);
+        }
+        if (s.Spans is { } held)
+        {
+            var spans = held.Where(b => xs.Contains(b.X)).ToDictionary(b => b.X);
+            var ends = s.Ends ?? new SpanEnds("from", "to");
+            return Of([(ends.From, x => V(spans[x].From)), (ends.To, x => V(spans[x].To))]);
         }
         if (s.Distribution is { } distribution)
         {

@@ -26,7 +26,7 @@ import { eventMarkAt, type EventStrip } from '../event-marks';
 import { linesTaken, readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice, type ChartReading } from '../reading';
 import { cellAt, type PlacedHeatMap } from '../heat-map';
 import { pointedAt, pointedSlices, sliceAt } from '../round';
-import { buildScene, extentOf, isInArea, legendMembers, positionAt, valueAt, type ChangeWords, type ChartScene, type LegendPlacement } from '../scene';
+import { buildScene, isInArea, legendMembers, positionAt, standingIn, valueAt, type ChangeWords, type ChartScene, type LegendPlacement } from '../scene';
 import { chartSummary } from '../summary';
 import type { AxisStyle } from '../ticks';
 import { labelName } from '../values';
@@ -1038,11 +1038,9 @@ export class ChartElement {
                 id: p.id,
                 away: Math.hypot(Math.max(0, Math.abs(point.x - b.x) - b.halfWidth), Math.max(0, Math.min(b.baseY, b.endY) - point.y, point.y - Math.max(b.baseY, b.endY))),
             })),
-            // A box with its whiskers and the values beyond them, as wide as the box (ADR-0907).
-            ...p.boxes.filter(b => b.position === position).map(b => {
-                const [top, foot] = extentOf(b);
-                return { id: p.id, away: Math.hypot(Math.max(0, Math.abs(point.x - b.x) - b.halfWidth), Math.max(0, top - point.y, point.y - foot)) };
-            }),
+            // A box with its whiskers and the values beyond them, as wide as the box (ADR-0907), or a Span (ADR-0908).
+            ...standingIn(p).filter(b => b.position === position)
+                .map(b => ({ id: p.id, away: Math.hypot(Math.max(0, Math.abs(point.x - b.x) - b.halfWidth), Math.max(0, b.top - point.y, point.y - b.foot)) })),
             ...p.areas.filter(a => isInArea(a, point.x, point.y)).map(() => ({ id: p.id, away: 0 })),
         ]);
         const [line] = away(false).toSorted((a, b) => a.away - b.away);
@@ -1925,7 +1923,7 @@ export class ChartElement {
         const scene = this.#scene;
         const { plot, series } = elementAt(scene.panels, this.#pointerPanel);
         const position = elementAt(scene.positions, index)[0];
-        const bars = series.flatMap(p => [...p.bars.filter(b => b.from <= position && position <= b.to), ...p.boxes.filter(b => b.position === position)]);
+        const bars = series.flatMap(p => [...p.bars.filter(b => b.from <= position && position <= b.to), ...standingIn(p).filter(b => b.position === position)]);
         const half = this.#lineHeight / 2;
         const reach = Math.max(half, ...bars.map(b => Math.abs(b.x - at) + b.halfWidth)) + half / 2;
         const { lines, more, totals } = this.#reading;

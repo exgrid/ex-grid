@@ -9,15 +9,16 @@ import { eventPosition, eventTextWidth } from './event-marks';
 import { forecastAt, standForecastAt, sumMeaning } from './forecast';
 import { grouped } from './invariant-text';
 import { resolveMetrics, type ChartMetrics, type ChartMetricsResolved } from './metrics';
-import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, DistributionBox, ForecastPart, ReferenceTone, SeriesInterval, SeriesKind, SeriesLook, StepSide } from './model';
+import type { ChartAxis, ChartPoint, ChartSeries, ChartSpan, ChartValue, DistributionBox, ForecastPart, ReferenceTone, SeriesInterval, SeriesKind, SeriesLook, StepSide } from './model';
 import { defined, elementAt, unreachable } from './must';
-import { firstBy, greatest } from './numbers';
+import { firstBy, greatest, least } from './numbers';
 import { pointName } from './point-labels';
 import { candlesOf, hasOpen, percentChange, periodStart, wholeBar } from './price-ranges';
 import { yOf, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
 import { pointedSlices } from './round';
 import { segmentAt } from './series-drawing';
 import { withoutShares, writeShare, type Shares } from './shares';
+import { differenceOf, heldEnds, spansOf } from './spans';
 import { isStackedLevel, standingAt } from './stacked-areas';
 import { writeComputed, writeWithin } from './tick-writing';
 import { invariantText, toNumber, writeObject, writePosition, writeSpan, writeValue, yearsBetween } from './values';
@@ -35,6 +36,8 @@ export interface ReadingLine {
     readonly kind: SeriesKind;
     /** Whether it is a Level that stands in a Stack, whose swatch is an area's (ADR-0900). */
     readonly stacked: boolean;
+    /** Whether it is of Spans whose ends have names, whose swatch is an open and a filled circle (ADR-0908). */
+    readonly paired: boolean;
     /** The colour of its cell, which its swatch is filled with, where the chart is read by colour (ADR-0906); `null` on any other. */
     readonly cell: ReadingCell | null;
     /** Its value at the position, written through the series' format; `null` when it has none there. */
@@ -290,7 +293,7 @@ function reading(position: string, lines: readonly ReadingLine[], more: number, 
 }
 
 function readingLine(s: ChartSeries, name: string, look: SeriesLook, value: string | null, note: string | null, y: number | null): ReadingLine {
-    return Object.freeze({ id: s.id, name, look, kind: s.kind, stacked: isStackedLevel(s), cell: null, value, note, y });
+    return Object.freeze({ id: s.id, name, look, kind: s.kind, stacked: isStackedLevel(s), paired: s.ends !== undefined, cell: null, value, note, y });
 }
 
 // What each Stack of two visible series or more adds up to at `x`. A total of what is shown says how many of the
@@ -460,6 +463,11 @@ function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: Chart
         const drawn = boxesOf(s).find(b => b.x === x);
         return drawn === undefined || held.median === null ? make(null, 'missing', null) : make(writeValue(s, held.median), boxNote(s, held, drawn), y(drawn.median));
     }
+    if (s.kind === 'span') {
+        const held = s.spans?.find(b => b.x === x);
+        const drawn = spansOf(s).find(b => b.x === x);
+        return held === undefined ? make(null, 'no span here', null) : drawn === undefined ? make(null, 'missing', null) : make(...spanSays(s, held), y(drawn.to === null ? least(heldEnds(drawn)) : drawn.to));
+    }
     if (s.kind === 'level') {
         const point = points.find(q => q.x === x);
         if (point === undefined) {
@@ -490,6 +498,16 @@ function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: Chart
     return make(writeValue(s, held), join(`${written} a year`, note), y(yearly));
 }
 
+
+// What a Span says (ADR-0908): a range from where to where it runs, and a pair its second value and beside it the first and how far it is from it.
+function spanSays(s: ChartSeries, { from, to }: ChartSpan): readonly [value: string | null, note: string | null] {
+    const written = (v: ChartValue | null): string => (v === null ? 'missing' : writeValue(s, v));
+    if (s.ends === undefined) {
+        return [`${written(from)} – ${written(to)}`, null];
+    }
+    const difference = from === null || to === null ? '' : `, difference ${writeValue(s, differenceOf(from, to))}`;
+    return [written(to), `${s.ends.to}; ${s.ends.from} ${written(from)}${difference}`];
+}
 
 // What a box says beside its median (ADR-0907); its mean is in the table.
 function boxNote(s: ChartSeries, { beyond = [], count = null }: DistributionBox, drawn: DrawnBox): string {

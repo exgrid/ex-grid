@@ -42,7 +42,7 @@ export interface ChartCsvOptions {
 
 /**
  * A row per point, after a byte-order mark: Series, the axis' title, Value, Kind (quoted, interpolated,
- * extrapolated, forecast; a Price Range's columns are "price range", a Distribution's "distribution", an Interval's bounds "interval"; a Change's are change,
+ * extrapolated, forecast; a Price Range's columns are "price range", a Distribution's "distribution", a Span's "span", an Interval's bounds "interval"; a Change's are change,
  * total and sum, a forecast's too) and Method (the Segment's, or what a forecast is). Its empty Value is only ever a missing one, but in the rows after the points: one per
  * Event Mark in the range (ADR-0815), its name as the Series, of the Kind "event", which has no value.
  */
@@ -69,8 +69,8 @@ export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics,
         const more = extra(s, points);
         if (more.length > 0) {
             // A Price Range's every row, and an Interval's bounds named by their meaning (ADR-0300, ADR-0303).
-            const kind = s.kind === 'priceRange' ? 'price range' : s.kind === 'distribution' ? 'distribution' : 'interval';
-            if (s.kind !== 'priceRange' && s.kind !== 'distribution') {
+            const kind = s.kind === 'priceRange' ? 'price range' : s.kind === 'distribution' || s.kind === 'span' ? s.kind : 'interval';
+            if (s.kind !== 'priceRange' && s.kind !== 'distribution' && s.kind !== 'span') {
                 for (const p of points) {
                     const [pk, pm] = kindOf(s, p.x);
                     csv += row([s.name, position(axis, p.x), text(p.y), pk, pm]);
@@ -120,7 +120,7 @@ export function chartTable(definition: ChartDefinition, metrics: ChartMetrics, v
     }
     const columns: Column[] = [];
     for (const [s, points] of all) {
-        if (s.kind === 'priceRange' || s.kind === 'distribution') {
+        if (s.kind === 'priceRange' || s.kind === 'distribution' || s.kind === 'span') {
             columns.push(...extra(s, points));
             continue;
         }
@@ -292,7 +292,7 @@ function walkColumns(s: ChartSeries, points: readonly ChartPoint[]): Column[] {
     });
 }
 
-// The columns a series carries beyond its points: a Price Range's open, high, low, close and volume, a Distribution's figures, and an
+// The columns a series carries beyond its points: a Price Range's open, high, low, close and volume, a Distribution's figures, a Span's two ends, and an
 // Interval's lower and upper bounds, each named by its meaning.
 function extra(s: ChartSeries, points: readonly ChartPoint[]): Column[] {
     const xs = new Set(points.map(p => p.x));
@@ -325,6 +325,12 @@ function extra(s: ChartSeries, points: readonly ChartPoint[]): Column[] {
             ...([...boxes.values()].some(b => b.mean !== undefined && b.mean !== null) ? [['mean', of(b => b.mean)] as const] : []),
             ...([...boxes.values()].some(b => b.count !== undefined && b.count !== null) ? [['values', of(b => b.count)] as const] : []),
         ]);
+    }
+    if (s.spans !== undefined) {
+        const spans = new Map(s.spans.filter(b => xs.has(b.x)).map(b => [b.x, b] as const));
+        const { from, to } = s.ends === undefined ? { from: 'from', to: 'to' } : s.ends;
+        const of = (end: 'from' | 'to') => (x: number): string => text(defined(spans.get(x), `the span at ${roundTrip(x)}`)[end]);
+        return columns([[from, of('from')], [to, of('to')]]);
     }
     const iv = s.interval;
     if (iv !== undefined) {

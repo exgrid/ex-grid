@@ -222,6 +222,8 @@ internal static class EventMarks
         // Its bars' points may be handed in any order (ADR-0750), and one of a walk with no bar holds none (ADR-0751).
         if (s.Kind == SeriesKind.Distribution)
             return Distributions.Of(s).Find(b => b.X == x)?.High;
+        if (s.Kind == SeriesKind.Span)
+            return Spans.Of(s).Find(b => b.X == x)?.Reach.High;
         if (s.Kind == SeriesKind.Amount)
             return s.Points.Where(p => p.X == x).Select(p => p.Y).FirstOrDefault()?.ToDouble();
         if (s.Kind == SeriesKind.Change)

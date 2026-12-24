@@ -403,7 +403,7 @@
       },
       "throws": "chartRefused",
       "saying": [
-        "'Hazard' is a Rate over an interval, whose steps run across: a down axis takes Amounts, Changes, Distributions and Levels."
+        "'Hazard' is a Rate over an interval, whose steps run across: a down axis takes Amounts, Changes, Distributions, Spans and Levels."
       ]
     },
     {
@@ -433,7 +433,7 @@
       },
       "throws": "chartRefused",
       "saying": [
-        "'CVA' is an Amount per period, whose steps run across: a down axis takes Amounts, Changes, Distributions and Levels."
+        "'CVA' is an Amount per period, whose steps run across: a down axis takes Amounts, Changes, Distributions, Spans and Levels."
       ]
     },
     {
@@ -464,7 +464,7 @@
       },
       "throws": "chartRefused",
       "saying": [
-        "'Index' is a Price Range, whose candles run across: a down axis takes Amounts, Changes, Distributions and Levels."
+        "'Index' is a Price Range, whose candles run across: a down axis takes Amounts, Changes, Distributions, Spans and Levels."
       ]
     },
     {
@@ -494,7 +494,7 @@
       },
       "throws": "chartRefused",
       "saying": [
-        "'Trades' is an Observation, which is turned by swapping its two columns: a down axis takes Amounts, Changes, Distributions and Levels."
+        "'Trades' is an Observation, which is turned by swapping its two columns: a down axis takes Amounts, Changes, Distributions, Spans and Levels."
       ]
     },
     {
@@ -524,7 +524,7 @@
       },
       "throws": "chartRefused",
       "saying": [
-        "'Fit' is a function, which is sampled across the plot: a down axis takes Amounts, Changes, Distributions and Levels."
+        "'Fit' is a function, which is sampled across the plot: a down axis takes Amounts, Changes, Distributions, Spans and Levels."
       ]
     },
     {

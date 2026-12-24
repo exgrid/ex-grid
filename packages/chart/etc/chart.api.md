@@ -372,6 +372,7 @@ export interface ChartSeries {
     readonly distribution?: Distribution;
     readonly edges: readonly ChartEdge[];
     readonly effectiveKeys: AppearanceKeys;
+    readonly ends?: SpanEnds;
     readonly forecasts: readonly Required<ForecastPart>[];
     readonly format?: (value: ChartValue) => string;
     readonly formatCode?: string;
@@ -391,6 +392,7 @@ export interface ChartSeries {
     readonly segments: readonly Segment[];
     readonly share: boolean;
     readonly sizeBy?: PointSize;
+    readonly spans?: readonly ChartSpan[];
     readonly stack?: string;
     readonly step: StepSide;
     readonly thinned: readonly PixelSummary[];
@@ -405,6 +407,7 @@ export interface ChartSeriesOptions {
     readonly details?: readonly PointDetail[];
     readonly distribution?: Distribution;
     readonly edges?: readonly ChartEdge[];
+    readonly ends?: SpanEnds;
     readonly forecasts?: readonly ForecastPart[];
     readonly format?: (value: ChartValue) => string;
     readonly formatCode?: string;
@@ -423,6 +426,7 @@ export interface ChartSeriesOptions {
     readonly segments?: readonly Segment[];
     readonly share?: boolean;
     readonly sizeBy?: PointSize;
+    readonly spans?: readonly ChartSpan[];
     readonly stack?: string;
     readonly step?: StepSide;
     readonly thinned?: readonly PixelSummary[];
@@ -459,6 +463,13 @@ export interface ChartSourceQuery {
 export interface ChartSourceReading {
     readonly reading: ChartSpecReading;
     readonly versions: ReadonlyMap<string, bigint>;
+}
+
+// @public
+export interface ChartSpan {
+    readonly from: ChartValue | null;
+    readonly to: ChartValue | null;
+    readonly x: number;
 }
 
 // @public
@@ -1027,6 +1038,7 @@ export interface LegendEntry {
     readonly kind: SeriesKind;
     readonly look: SeriesLook;
     readonly name: string;
+    readonly paired: boolean;
     readonly stacked: boolean;
 }
 
@@ -1226,6 +1238,18 @@ export interface PlacedSlice {
 }
 
 // @public
+export interface PlacedSpan {
+    readonly body: readonly [lower: number, upper: number] | null;
+    readonly fromY: number | null;
+    readonly halfWidth: number;
+    readonly paired: boolean;
+    readonly point: number;
+    readonly position: number;
+    readonly toY: number | null;
+    readonly x: number;
+}
+
+// @public
 export interface PlacedTotal {
     readonly halfWidth: number;
     readonly position: number;
@@ -1341,6 +1365,7 @@ export interface ReadingLine {
     readonly look: SeriesLook;
     readonly name: string;
     readonly note: string | null;
+    readonly paired: boolean;
     readonly stacked: boolean;
     readonly value: string | null;
     readonly y: number | null;
@@ -1458,7 +1483,9 @@ export type SeriesKind =
 /** What a position adds to the ones before it: a bar from where they had come to, between the totals (ADR-0751). */
 | 'change'
 /** Many values at one position, said by their quartiles, their median and how far they reach: a box with whiskers (ADR-0907). */
-| 'distribution';
+| 'distribution'
+/** Two values at one position and what lies between them: a bar from the lower to the higher, or two marks where its ends have names (ADR-0908). */
+| 'span';
 
 // @public
 export interface SeriesLook {
@@ -1492,6 +1519,7 @@ export interface SeriesPiece {
     readonly markers: readonly DrawnMarker[];
     readonly name: string;
     readonly period: CandlePeriod;
+    readonly spans: readonly PlacedSpan[];
     readonly stacked: boolean;
     readonly thinned: readonly PixelSummary[];
     readonly volumes: readonly PlacedVolume[];
@@ -1530,6 +1558,12 @@ export interface SizeKey {
     readonly entries: readonly SizeEntry[];
     readonly seriesId: string;
     readonly title: string;
+}
+
+// @public
+export interface SpanEnds {
+    readonly from: string;
+    readonly to: string;
 }
 
 // @public

@@ -166,8 +166,8 @@ export function distributionNotes(members: readonly ChartSeries[], from: number,
     return [...[...held].map(([says, of]) => `${listed(of)}: ${says}`), ...rest];
 }
 
-// Up to three names, or two and how many more.
-const listed = (of: readonly string[]): string => (of.length <= 3 ? of.join(', ') : `${of.slice(0, 2).join(', ')} and ${String(of.length - 2)} more`);
+/** Up to three names, or two and how many more. */
+export const listed = (of: readonly string[]): string => (of.length <= 3 ? of.join(', ') : `${of.slice(0, 2).join(', ')} and ${String(of.length - 2)} more`);
 
 /**
  * The boxes of the values at each position (ADR-0907), for a series of the kind `distribution`: the quartiles as Excel's QUARTILE.INC computes them, the

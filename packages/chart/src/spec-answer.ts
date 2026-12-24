@@ -5,6 +5,7 @@ import type { ChartData } from './chart-data';
 import { roundTrip } from './invariant-text';
 import type { ChartMetrics } from './metrics';
 import { buildScene, type ChartScene } from './scene';
+import { spansOf } from './spans';
 import { ChartSpecRefusedError, readChartSpec, type ChartSpecReading } from './spec';
 import { chartSummary } from './summary';
 import { surfaceSummary } from './surface-mesh';
@@ -67,7 +68,8 @@ export function answerChartSpec(
     // What is thinned, merged or left out is that size's, and a page may draw the chart at another.
     parts.push(`Laid out at ${roundTrip(metrics.width)} by ${roundTrip(metrics.height)} pixels, where ${thinned === 0 ? 'no pixel holds more than one point'
         : `${String(thinned)} ${thinned === 1 ? 'pixel holds more than one point, and says its range' : 'pixels each hold more than one point, and say their range'}`}.`);
-    const missing = definition.series.reduce((sum, s) => sum + s.points.filter(p => p.y === null).length, 0);
+    // A pair that has one of its two values is drawn, and the summary counts it; a range needs both (ADR-0908).
+    const missing = definition.series.reduce((sum, s) => sum + (s.kind === 'span' ? s.points.length - spansOf(s).length : s.points.filter(p => p.y === null).length), 0);
     parts.push(missing === 0 ? 'No point is missing.'
         : `${String(missing)} ${missing === 1 ? 'point is' : 'points are'} missing, drawn as ${missing === 1 ? 'a gap' : 'gaps'}.`);
     // The spec's own notes are the AI's words; what the reading found to say is not (ADR-0812).

@@ -428,6 +428,22 @@ public class ScriptChartTests : BunitContext
         Assert.Equal("""{"centre":null,"title":null}""", Sent(new HeatMap()).GetRawText());
     }
 
+    [Fact] // ADR-0908: Spans cross as their two values and their ends' names, and with them how a .NET format writes each and how far it is between them
+    public void Spans_reach_the_browser_half_as_their_two_values()
+    {
+        JsonElement Sent(ChartSeries s) => Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["Rates", "FX"]), [s])).Json).GetProperty("series")[0];
+        var pair = Sent(ChartSeries.Between("e", "Exposure", [new ChartSpan(0, 5.1m, 3.2m), new ChartSpan(1, null, 2m)], new SpanEnds("2025", "2026")) with { Format = v => $"{v} m" });
+        Assert.Equal("span", pair.GetProperty("kind").GetString());
+        Assert.Equal("[[0,5.1,3.2],[1,null,2]]", pair.GetProperty("spans").GetRawText());
+        Assert.Equal("""["2025","2026"]""", pair.GetProperty("ends").GetRawText());
+        Assert.Equal(0, pair.GetProperty("x").GetArrayLength());
+        Assert.Contains(pair.GetProperty("texts").EnumerateArray(), t => t[1].GetString() == "-1.9 m");
+        var range = Sent(ChartSeries.Between("d", "Day range", [new ChartSpan(0, 1m, 2m)]));
+        Assert.Equal(JsonValueKind.Null, range.GetProperty("ends").ValueKind);
+        var bar = Sent(ChartSeries.Of("a", "A", SeriesKind.Amount, [P(0, 1)]));
+        Assert.Equal(JsonValueKind.Null, bar.GetProperty("spans").ValueKind);
+    }
+
     [Fact] // ADR-0907: a Distribution crosses as its boxes and what they say, its medians made again in the browser half, and its figures' writing with it
     public void A_distribution_reaches_the_browser_half_as_its_boxes()
     {

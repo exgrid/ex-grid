@@ -29,6 +29,9 @@ export function pointLabelsRefusal(s: ChartSeries): string | undefined {
     if (s.kind === 'distribution') {
         return `'${s.name}' asks for Point Labels, but each of its boxes holds five values and those beyond: the tooltip says each.`;
     }
+    if (s.kind === 'span') {
+        return `'${s.name}' asks for Point Labels, but each of its spans has two values: the tooltip says both.`;
+    }
     if (s.sampler !== undefined) {
         return `'${s.name}' asks for Point Labels, but it is a function, which has no points of its own to label.`;
     }

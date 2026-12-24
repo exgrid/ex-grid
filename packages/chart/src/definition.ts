@@ -9,7 +9,7 @@ import { eventRefusal } from './event-marks';
 import { forecastRefusal } from './forecast';
 import { roundTrip } from './invariant-text';
 import type {
-    AppearanceKeys, AxisClock, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartValue, Distribution, EventMark, HeatMap, PointLabels, ReferenceLine, RoundShape, SeriesInterval,
+    AppearanceKeys, AxisClock, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartSpan, ChartValue, Distribution, EventMark, HeatMap, PointLabels, ReferenceLine, RoundShape, SeriesInterval,
 } from './model';
 import { elementAt, unreachable } from './must';
 import { pointLabelsRefusal, stackLabelsRefusal } from './point-labels';
@@ -19,11 +19,12 @@ import { meanOfSeries, medianOfSeries, referenceRefusal } from './reference-line
 import { heatRefusal } from './heat-map';
 import { roundRefusal } from './round';
 import { partsWritten, writesDate } from './ticks';
+import { spanRefusal } from './spans';
 import { stackedLevelRefusal } from './stacked-areas';
 import { ChartRefusedError, isDatePosition, readCode, toNumber, writeCodePosition, writePosition, writeValue } from './values';
 import { changeRefusal } from './walks';
 
-const kinds = new Set(['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution']);
+const kinds = new Set(['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution', 'span']);
 
 /** The horizontal axis with its defaults applied. */
 export function chartAxis(options: ChartAxisOptions): ChartAxis {
@@ -131,8 +132,10 @@ export function chartSeries(options: ChartSeriesOptions): ChartSeries {
     // A Price Range's points are its bars' closes, as C#'s Bars sets them. A series handed back as options, as
     // C#'s `with` copies one, carries `bars: []` beside its own points, which stand.
     const distribution = options.distribution === undefined ? undefined : checkedDistribution(options.distribution, where);
-    // A Distribution's are its boxes' medians (ADR-0907).
+    const spans = options.spans === undefined ? undefined : checkedSpans(options.spans, where);
+    // A Distribution's are its boxes' medians (ADR-0907), and a Span series' where each ends (ADR-0908).
     const points: readonly ChartPoint[] = distribution !== undefined ? distribution.boxes.map(b => Object.freeze({ x: b.x, y: isWhole(b) ? b.median : null }))
+        : spans !== undefined ? spans.map(b => Object.freeze({ x: b.x, y: options.ends === undefined && b.from === null ? null : b.to }))
         : options.bars === undefined || options.bars.length === 0
             ? given.map(p => Object.freeze({ ...p, y: checkedValue(p.y, () => `${where}'s value at ${roundTrip(p.x)}`) }))
             : bars.map(b => Object.freeze({ x: b.x, y: wholeBar(b, open) ? b.close : null }));
@@ -140,7 +143,7 @@ export function chartSeries(options: ChartSeriesOptions): ChartSeries {
     const effectiveKeys: AppearanceKeys = Object.freeze(keys === undefined ? { colour: options.id } : { ...keys });
     const kind = options.kind;
     const reachesZero = kind === 'amountPerPeriod' || kind === 'amount'
-        || (kind === 'observation' || kind === 'priceRange' || kind === 'distribution' ? options.fromZero === true : options.fromZero !== false);
+        || (kind === 'observation' || kind === 'priceRange' || kind === 'distribution' || kind === 'span' ? options.fromZero === true : options.fromZero !== false);
     const scaled = (values: readonly (ChartValue | null)[], title: string): readonly (ChartValue | null)[] =>
         Object.freeze(values.map(v => checkedValue(v, () => `${where}'s ${title}`)));
     // The Consumer's function answers at the boundary as a point does: a value it cannot be is refused where
@@ -176,6 +179,8 @@ export function chartSeries(options: ChartSeriesOptions): ChartSeries {
         bars: Object.freeze(bars),
         ...(options.mergeTo === undefined ? {} : { mergeTo: options.mergeTo }),
         ...(distribution === undefined ? {} : { distribution }),
+        ...(spans === undefined ? {} : { spans }),
+        ...(options.ends === undefined ? {} : { ends: Object.freeze({ ...options.ends }) }),
         ...(options.interval === undefined ? {} : { interval: checkedInterval(options.interval, where) }),
         ...(options.xInterval === undefined ? {} : { xInterval: checkedInterval(options.xInterval, where) }),
         thinned: Object.freeze(thinned.map(t => Object.freeze({ ...t }))),
@@ -247,6 +252,12 @@ export function meanLine(series: ChartSeriesOptions, name = 'Average'): Referenc
 /** The line at the median of every value a Level, an Amount or an Observation holds, as {@link meanLine} is at their mean. */
 export function medianLine(series: ChartSeriesOptions, name = 'Median'): ReferenceLine {
     return medianOfSeries(chartSeries(series), name);
+}
+
+function checkedSpans(spans: readonly ChartSpan[], where: string): readonly ChartSpan[] {
+    return Object.freeze(spans.map(({ x, from, to }) => Object.freeze({
+        x, from: checkedValue(from, () => `${where}'s span at ${roundTrip(x)}`), to: checkedValue(to, () => `${where}'s span at ${roundTrip(x)}`),
+    })));
 }
 
 function checkedDistribution(distribution: Distribution, where: string): Distribution {
@@ -508,6 +519,7 @@ function notLying(s: ChartSeries): string | undefined {
         case 'change':
         case 'distribution':
         case 'level':
+        case 'span':
             return undefined;
         case 'rateOverInterval':
             return 'is a Rate over an interval, whose steps run across';
@@ -541,7 +553,7 @@ function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
         checkSeriesCode(s);
         ids.add(s.id);
         if (!kinds.has(s.kind)) {
-            throw new ChartRefusedError(`'${s.name}' declares no Series Kind: say whether it is a Level, a Rate over an interval, an Amount per period, an Amount, a Change or a Distribution.`);
+            throw new ChartRefusedError(`'${s.name}' declares no Series Kind: say whether it is a Level, a Rate over an interval, an Amount per period, an Amount, a Change, a Distribution or a Span.`);
         }
         if (s.kind === 'amountPerPeriod' && s.fromZero === false) {
             throw new ChartRefusedError(`'${s.name}' is an Amount per period, which is always drawn from zero.`);
@@ -556,7 +568,7 @@ function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
             throw new ChartRefusedError(`'${s.name}' is a function, which has no values between categories to sample.`);
         }
         if (s.sampler !== undefined && s.kind !== 'level') {
-            throw new ChartRefusedError(`'${s.name}' is a function, which is drawn as a Level; ${s.kind === 'amount' ? 'an Amount' : s.kind === 'change' ? 'a Change' : s.kind === 'distribution' ? 'a Distribution' : 'a step'} is handed in as its ${s.kind === 'distribution' ? 'boxes' : 'points'}.`);
+            throw new ChartRefusedError(`'${s.name}' is a function, which is drawn as a Level; ${s.kind === 'amount' ? 'an Amount' : s.kind === 'change' ? 'a Change' : s.kind === 'distribution' ? 'a Distribution' : s.kind === 'span' ? 'a Span' : 'a step'} is handed in as its ${s.kind === 'distribution' ? 'boxes' : s.kind === 'span' ? 'two values' : 'points'}.`);
         }
         const edge = s.kind === 'amountPerPeriod' ? edgeWithoutInterval(s) : undefined;
         if (edge !== undefined) {
@@ -580,9 +592,9 @@ function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
         }
         const across = axis.down ? notLying(s) : undefined;
         if (across !== undefined) {
-            throw new ChartRefusedError(`'${s.name}' ${across}: a down axis takes Amounts, Changes, Distributions and Levels.`);
+            throw new ChartRefusedError(`'${s.name}' ${across}: a down axis takes Amounts, Changes, Distributions, Spans and Levels.`);
         }
-        const unfit = amountRefusal(s, axis) ?? changeRefusal(s, axis) ?? stackedLevelRefusal(s) ?? distributionRefusal(s, axis);
+        const unfit = amountRefusal(s, axis) ?? changeRefusal(s, axis) ?? stackedLevelRefusal(s) ?? distributionRefusal(s, axis) ?? spanRefusal(s, axis);
         if (unfit !== undefined) {
             throw new ChartRefusedError(unfit);
         }

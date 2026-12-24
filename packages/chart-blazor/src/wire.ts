@@ -124,6 +124,10 @@ export interface WireSeries {
         readonly boxes: readonly (readonly [x: WireNumber, low: WireValue, lowerQuartile: WireValue, median: WireValue, upperQuartile: WireValue, high: WireValue, mean: WireValue,
             count: number | null, beyond: readonly WireValue[]])[];
     } | null;
+    /** A Span series' two values at each position, `null` for any other series (ADR-0908). */
+    readonly spans: readonly (readonly [x: WireNumber, from: WireValue, to: WireValue])[] | null;
+    /** What the two ends of its Spans are called, `null` where they have no names. */
+    readonly ends: readonly [from: string, to: string] | null;
     readonly mergeTo: CandlePeriod | null;
     readonly interval: WireInterval | null;
     readonly xInterval: WireInterval | null;
@@ -379,8 +383,12 @@ function series(s: WireSeries, calls: ScriptCalls): ChartSeriesOptions {
         forecasts: s.forecasts.map((f): ForecastPart => ({ from: wireNumber(f.from), to: wireNumber(f.to), meaning: f.meaning })),
         ...(s.pointLabels === null ? {} : { pointLabels: s.pointLabels }),
         ...(sampled === undefined ? {} : { sampler: sampled }),
-        // A Price Range's points are its closes, and a Distribution's its medians, which the definition makes from its rows or its boxes, as C#'s does.
-        ...(s.distribution !== null ? { distribution: distribution(s.distribution) } : s.bars === null
+        // A Price Range's points are its closes, a Distribution's its medians and a Span series' where each ends, which the definition makes from its rows, its boxes or
+        // its Spans, as C#'s does.
+        ...(s.ends === null ? {} : { ends: { from: s.ends[0], to: s.ends[1] } }),
+        ...(s.distribution !== null ? { distribution: distribution(s.distribution) }
+            : s.spans !== null ? { spans: s.spans.map(([x, from, to]) => ({ x: wireNumber(x), from: wireValue(from), to: wireValue(to) })) }
+            : s.bars === null
             ? { points: points(s) }
             : {
                 bars: s.bars.map(([x, open, high, low, close, volume]): PriceBar => ({

@@ -57,6 +57,9 @@ public sealed record SeriesDrawing(IReadOnlyList<IReadOnlyList<DrawnPoint>> Line
     /// <summary>A Distribution's boxes (ADR-0907).</summary>
     public IReadOnlyList<DrawnBox> Boxes { get; init; } = [];
 
+    /// <summary>A Span series' Spans (ADR-0908).</summary>
+    public IReadOnlyList<DrawnSpan> Spans { get; init; } = [];
+
     /// <summary>
     /// What a series draws. A sampled series is asked at about <paramref name="pixels"/> positions over
     /// the part of its range inside <paramref name="from"/>–<paramref name="to"/>, and always at each
@@ -76,6 +79,7 @@ public sealed record SeriesDrawing(IReadOnlyList<IReadOnlyList<DrawnPoint>> Line
             SeriesKind.Amount => new SeriesDrawing([], []) { Bars = Engine.Bars.Of([series], [])[series.Id] },
             SeriesKind.Change => new SeriesDrawing([], []) { Bars = Walks.Bars(series) },
             SeriesKind.Distribution => new SeriesDrawing([], []) { Boxes = Distributions.Of(series) },
+            SeriesKind.Span => new SeriesDrawing([], []) { Spans = Engine.Spans.Of(series) },
             _ => throw new ChartRefusedException($"'{series.Name}' declares no Series Kind."),
         };
 

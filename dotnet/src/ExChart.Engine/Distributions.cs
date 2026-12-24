@@ -286,7 +286,7 @@ internal static class Distributions
     }
 
     // Up to three names, or two and how many more.
-    private static string Listed(List<string> of) => of.Count <= 3 ? string.Join(", ", of) : $"{string.Join(", ", of.Take(2))} and {of.Count - 2} more";
+    internal static string Listed(List<string> of) => of.Count <= 3 ? string.Join(", ", of) : $"{string.Join(", ", of.Take(2))} and {of.Count - 2} more";
 
     private static string Grouped(int n) => n.ToString("N0", CultureInfo.InvariantCulture);
 

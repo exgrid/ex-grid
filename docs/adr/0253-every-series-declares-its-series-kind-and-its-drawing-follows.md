@@ -27,6 +27,9 @@ names a Stack, which says that it adds up with the others there, is drawn as an 
 An eighth, the **Distribution** — many values at one position, drawn as a box with its median and its whiskers — was added by
 [ADR-0907](./0907-a-distribution-is-a-box-a-position-that-says-what-its-whiskers-reach.md).
 
+A ninth, the **Span** — two values at one position and what lies between them, a range or, where its ends have names, a pair — was added by
+[ADR-0908](./0908-a-span-lies-between-two-values-and-is-two-marks-where-its-ends-have-names.md).
+
 *2026-10-19:* a fourth kind, **Observation** — one thing measured on two quantities, drawn as an
 unjoined marker on two value axes — was added for scatter (ADR-0290).
 

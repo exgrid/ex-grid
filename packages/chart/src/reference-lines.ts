@@ -67,6 +67,9 @@ function computedLine(series: ChartSeries, name: string, what: string, compute: 
     if (series.kind === 'distribution') {
         throw new ChartRefusedError(`${where} is of values the chart does not hold: each of its boxes stands for many. Compute it from them.`);
     }
+    if (series.kind === 'span') {
+        throw new ChartRefusedError(`${where} is not one value: each of its spans has two.`);
+    }
     if (series.kind === 'change') {
         throw new ChartRefusedError(`${where} is no height its walk comes to: its values are the steps between them, and its totals.`);
     }

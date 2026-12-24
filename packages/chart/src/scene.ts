@@ -36,6 +36,7 @@ import {
 import { placeCircles, slicesAt, type AskedCircle, type PlacedCircle } from './round';
 import { withoutShares, type Shares } from './shares';
 import { drawSeries, marker, seriesDrawing, type Bounds, type DrawnMarker, type DrawnPoint, type DrawnWhisker, type SeriesDrawing } from './series-drawing';
+import { heldEnds, reachOfSpan, spanNotes, spansOf, type DrawnSpan } from './spans';
 import { isStackedLevel, standingAt, standingLevels, type StandingLevel, type StandingStack } from './stacked-areas';
 import { alone, thin, thinnedLine, thinnedThrough } from './thinning';
 import { digitsOfStep, digitsOfTick, sharedCode, writeTick, writeWithin } from './tick-writing';
@@ -79,6 +80,8 @@ export interface LegendEntry {
     readonly kind: SeriesKind;
     /** Whether it is a Level that stands in a Stack, whose swatch is an area's (ADR-0900). */
     readonly stacked: boolean;
+    /** Whether it is of Spans whose ends have names, whose swatch is an open and a filled circle (ADR-0908). */
+    readonly paired: boolean;
     /** Whether it is hidden, which fades the entry. */
     readonly hidden: boolean;
     /** Where the entry sits, swatch first. */
@@ -223,6 +226,26 @@ export interface PlacedBox {
     readonly beyondY: readonly number[];
 }
 
+/** A Span in pixels (ADR-0908), cut at the plot's edges where its axis was narrowed. */
+export interface PlacedSpan {
+    /** Its centre across. */
+    readonly x: number;
+    /** Half its width, which two circles have too for the pointer. */
+    readonly halfWidth: number;
+    /** The position it stands at. */
+    readonly position: number;
+    /** The index of the series' Span it is. */
+    readonly point: number;
+    /** The heights it lies between, the lower value's first; `null` where a pair has one value, or the axis shows nothing between them. */
+    readonly body: readonly [lower: number, upper: number] | null;
+    /** The height of its first value, or `null` where it has none or the axis does not show it. */
+    readonly fromY: number | null;
+    /** The height of its second value, or `null` where it has none or the axis does not show it. */
+    readonly toY: number | null;
+    /** Whether its ends have names, and are drawn as an open and a filled circle. */
+    readonly paired: boolean;
+}
+
 /** The line that joins the end of a Change's bar to the start of the next, in pixels (ADR-0751). */
 export interface PlacedJoin {
     /** Where it leaves the one, across. */
@@ -329,6 +352,8 @@ export interface SeriesPiece {
     readonly bars: readonly PlacedBar[];
     /** A Distribution's boxes in pixels, drawn where bars are (ADR-0907). */
     readonly boxes: readonly PlacedBox[];
+    /** A Span series' Spans in pixels, drawn where bars are (ADR-0908). */
+    readonly spans: readonly PlacedSpan[];
     /** The lines that join a Change's bars (ADR-0751). */
     readonly joins: readonly PlacedJoin[];
     /** Whether it is a Level that stands in a Stack (ADR-0900): its lines and its markers are then at its areas' outer edge. */
@@ -833,6 +858,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             : s.kind === 'amount' ? seriesDrawing([], [], { bars: defined(bars.get(s.id), `the bars of '${s.id}'`) })
             : s.kind === 'change' ? seriesDrawing([], [], { bars: walkBars(s) })
             : s.kind === 'distribution' ? seriesDrawing([], [], { boxes: boxesOf(s) })
+            : s.kind === 'span' ? seriesDrawing([], [], { spans: spansOf(s) })
             : isStackedLevel(s) ? standingDrawing(defined(standingOf(s), `the areas of '${s.id}'`))
             : drawSeries(s, axis, { from, to, pixels: devicePixels, quotes: quotesOf(s, visible) })] as const));
         const drawingOf = (s: ChartSeries): SeriesDrawing => defined(drawings.get(s.id), `the drawing of '${s.id}'`);
@@ -878,6 +904,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
                 m.devicePixelRatio));
         }
         const pieces = members.map(s => (s.kind === 'distribution' && laid !== undefined ? boxPiece(s, lookOf(s), drawingOf(s), axisFor(s, left, right), map, plot, from, to, laid)
+            : s.kind === 'span' && laid !== undefined ? spanPiece(s, lookOf(s), drawingOf(s), axisFor(s, left, right), map, plot, from, to, laid)
             : isBars(s) && laid !== undefined ? barPiece(s, lookOf(s), drawingOf(s), axisFor(s, left, right), map, plot, from, to, laid,
             s.kind === 'amount' && laid.width < narrowestOutlined ? 0 : forecastStyleOf(s))
             : isStackedLevel(s) && s.stack !== undefined ? areaPiece(s, lookOf(s), marked(s, visible), defined(standing.get(s.stack), `the stack '${s.stack}'`),
@@ -1033,7 +1060,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             if (item.role === undefined) {
                 const { series: s } = item;
                 const allHidden = definition.series.filter(o => keyOf(o) === keyOf(s)).every(o => !visibleIds.has(o.id));
-                entries.push(Object.freeze({ id: keyOf(s), name: item.name, look: lookOf(s), kind: s.kind, stacked: isStackedLevel(s), hidden: allHidden, box }));
+                entries.push(Object.freeze({ id: keyOf(s), name: item.name, look: lookOf(s), kind: s.kind, stacked: isStackedLevel(s), paired: s.ends !== undefined, hidden: allHidden, box }));
             } else {
                 changeKey.push(Object.freeze({ role: item.role, name: item.name, look: item.series === undefined ? null : lookOf(item.series), box }));
             }
@@ -1166,7 +1193,7 @@ function roundScene(definition: ChartDefinition, shape: RoundShape, m: ChartMetr
     }
     // A slice is filled as a bar is, whichever kind its series is of, and so is its key.
     const legend = placeLegend(items, rows, position, align, m, plot, position === 'top' ? pad : plot.y + plot.height + pad / 2, width).flatMap(({ item, box }) => (item.role === undefined
-        ? [Object.freeze({ id: defined(keys.get(item.series.id), item.series.id), name: item.name, look: lookOf(item.series), kind: 'amount', stacked: false,
+        ? [Object.freeze({ id: defined(keys.get(item.series.id), item.series.id), name: item.name, look: lookOf(item.series), kind: 'amount', stacked: false, paired: false,
             hidden: definition.series.filter(o => keys.get(o.id) === keys.get(item.series.id)).every(o => !ids.has(o.id)), box } as const)]
         : []));
     return Object.freeze({
@@ -1366,7 +1393,7 @@ function logarithmicRefusal(visible: readonly ChartSeries[], axis: ChartAxis, fr
         if (s.kind === 'change') {
             return `${upright} stays proportional: '${s.name}' is a Change, whose bars' lengths add up.`;
         }
-        const reaching = boxesOf(s).map(b => ({ x: b.x, lowest: reachOf(b)[0] })).find(b => !(b.lowest > 0));
+        const reaching = [...boxesOf(s).map(b => ({ x: b.x, lowest: reachOf(b)[0] })), ...spansOf(s).map(b => ({ x: b.x, lowest: reachOfSpan(b)[0] }))].find(b => !(b.lowest > 0));
         if (reaching !== undefined) {
             return `${upright} stays proportional: '${s.name}' reaches ${writeValue(s, reaching.lowest)} at ${writePosition(axis, reaching.x)}, which a logarithmic axis cannot place.`;
         }
@@ -1889,6 +1916,7 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
                 ...d.candles.flatMap(c => [c.low, c.high]),
                 // A walk that may leave zero is not held to it by its totals (ADR-0751).
                 ...d.boxes.filter(b => inRange(b.x)).flatMap(reachOf),
+                ...d.spans.filter(b => inRange(b.x)).flatMap(heldEnds),
                 ...d.bars.filter(b => inRange(b.x)).flatMap(b => (b.role === 'total' && !s.reachesZero ? [b.end] : [b.base, b.end])),
                 ...[...d.whiskers, ...d.bands.flat()].filter(w => inRange(w.x)).flatMap(w => [w.lower, w.upper]),
             ];
@@ -2197,9 +2225,8 @@ function drawnColumns(pieces: readonly SeriesPiece[], plot: Box, zeroY: number |
         for (const b of p.bars) {
             box(b.x - b.halfWidth, b.baseY, b.x + b.halfWidth, b.endY);
         }
-        for (const b of p.boxes) {
-            const [top, foot] = extentOf(b);
-            box(b.x - b.halfWidth, top, b.x + b.halfWidth, foot);
+        for (const b of standingIn(p)) {
+            box(b.x - b.halfWidth, b.top, b.x + b.halfWidth, b.foot);
         }
         for (const c of p.candles) {
             columns.box(c.x, c.highY, c.x, c.lowY);
@@ -2287,6 +2314,7 @@ interface PieceParts {
     readonly edges?: readonly DrawnEdge[];
     readonly bars?: readonly PlacedBar[];
     readonly boxes?: readonly PlacedBox[];
+    readonly spans?: readonly PlacedSpan[];
     readonly joins?: readonly PlacedJoin[];
     readonly areas?: readonly PlacedArea[];
 }
@@ -2294,14 +2322,14 @@ interface PieceParts {
 function pieceOf(s: ChartSeries, look: SeriesLook, name: string, interpolated: boolean, parts: PieceParts): SeriesPiece {
     const {
         lines = [], forecastLines = [], forecastLineStyle: forecastStyle = 0, markers = [], extrapolated = [], thinned = [], candles = [], period = 'row', volumes = [], whiskers = [], bands = [],
-        intervalMeaning = null, colourDiverging = false, edges = [], bars = [], boxes = [], joins = [], areas = [],
+        intervalMeaning = null, colourDiverging = false, edges = [], bars = [], boxes = [], spans = [], joins = [], areas = [],
     } = parts;
     return Object.freeze({
         id: s.id, name, keys: s.effectiveKeys, look, kind: s.kind, interpolated,
         lines: Object.freeze(lines), forecastLines: Object.freeze(forecastLines), forecastLineStyle: forecastStyle,
         markers: Object.freeze(markers), extrapolated: Object.freeze(extrapolated), thinned: Object.freeze(thinned),
         candles: Object.freeze(candles), period, volumes: Object.freeze(volumes), whiskers: Object.freeze(whiskers), bands: Object.freeze(bands),
-        intervalMeaning, colourDiverging, edges: Object.freeze(edges), bars: Object.freeze(bars), boxes: Object.freeze(boxes), joins: Object.freeze(joins),
+        intervalMeaning, colourDiverging, edges: Object.freeze(edges), bars: Object.freeze(bars), boxes: Object.freeze(boxes), spans: Object.freeze(spans), joins: Object.freeze(joins),
         stacked: isStackedLevel(s), areas: Object.freeze(areas),
     });
 }
@@ -2693,7 +2721,7 @@ function boxPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis
         const whiskers = [[b.lowerQuartile, b.low], [b.upperQuartile, b.high]] as const;
         const pixels = new Set<number>();
         return Object.freeze({
-            x: map(b.x) + laid.offset(s.id), halfWidth: (laid.width - Math.min(widestApart, laid.width / 5)) / 2, position: b.x, point: b.point,
+            x: map(b.x) + laid.offset(s.id), halfWidth: boxHalfWidth(laid), position: b.x, point: b.point,
             body: seen(b.lowerQuartile, b.upperQuartile) ? Object.freeze([y(b.lowerQuartile), y(b.upperQuartile)] as const) : null,
             medianY: shown(b.median) ? y(b.median) : null,
             whiskers: Object.freeze(whiskers.filter(([box, end]) => box !== end && seen(Math.min(box, end), Math.max(box, end))).map(([box, end]) => Object.freeze([y(box), y(end)] as const))),
@@ -2711,33 +2739,78 @@ function boxPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis
     return pieceOf(s, look, s.name, false, { boxes });
 }
 
-// What a series draws in its place at a position: its bar there, or its box with all that belongs to it.
+// A Span series' Spans in their places (ADR-0908); none where they would be too narrow to read, as boxes are.
+function spanPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis: VerticalAxis, map: Map1, plot: Box, from: number, to: number, laid: BarLayout): SeriesPiece {
+    if (!boxesFit(laid)) {
+        return pieceOf(s, look, s.name, false, {});
+    }
+    const y = (v: number): number => yOf(axis, Math.min(Math.max(v, axis.min), axis.max), plot);
+    const shown = (v: number | null): number | null => (v !== null && onAxis(axis, v) ? y(v) : null);
+    const placed = (b: DrawnSpan): PlacedSpan => {
+        const [low, high] = reachOfSpan(b);
+        return Object.freeze({
+            x: map(b.x) + laid.offset(s.id), halfWidth: boxHalfWidth(laid), position: b.x, point: b.point,
+            body: b.from !== null && b.to !== null && low <= axis.max && high >= axis.min ? Object.freeze([y(low), y(high)] as const) : null,
+            fromY: shown(b.from), toY: shown(b.to), paired: s.ends !== undefined,
+        });
+    };
+    return pieceOf(s, look, s.name, false, {
+        spans: drawing.spans.filter(b => b.x >= from && b.x <= to && Number.isFinite(map(b.x))).map(placed).filter(b => b.body !== null || b.fromY !== null || b.toY !== null),
+    });
+}
+
+// What a series draws in its place at a position: its bar there, or its box or Span with all that belongs to it.
 function barAt(of: SeriesPiece | undefined, at: number, lineHeight: number): Pick<PlacedBar, 'x' | 'halfWidth' | 'baseY' | 'endY'> | undefined {
-    const box = of?.boxes.find(b => b.position === at);
-    if (box === undefined) {
+    const own = of === undefined ? undefined : standingIn(of).find(b => b.position === at);
+    if (of === undefined || own === undefined) {
         return of?.bars.find(b => b.from <= at && at <= b.to);
     }
-    const [top, foot] = extentOf(box);
-    const r = beyondRadius(lineHeight);
-    return { x: box.x, halfWidth: box.halfWidth, baseY: foot + r, endY: top - r };
+    const r = of.kind === 'distribution' ? beyondRadius(lineHeight) : of.spans.some(b => b.paired) ? endRadius(lineHeight) : 0;
+    return { x: own.x, halfWidth: own.halfWidth, baseY: own.foot + r, endY: own.top - r };
 }
 
 /** The radius of the circle a value beyond the whiskers is, and half the cross a mean is (ADR-0907). */
 export const beyondRadius = (lineHeight: number): number => lineHeight / 7;
 
-/** The heights a box is drawn between, its values beyond the whiskers and its mean included (ADR-0907). */
-export function extentOf({ body, whiskers, meanY, beyondY }: PlacedBox): readonly [top: number, foot: number] {
-    const all = [...(body === null ? [] : body), ...whiskers.flat(), ...(meanY === null ? [] : [meanY]), ...beyondY];
-    return [least(all), greatest(all)];
+/** The radius of the circles a Span's named ends are, where its place is wide enough (ADR-0908). */
+export const endRadius = (lineHeight: number): number => lineHeight / 4;
+
+/** What stands in a place of its own at a position beside bars, in pixels: a box with its whiskers and the values beyond them, or a Span. */
+export interface StandingPiece {
+    /** The position it stands at. */
+    readonly position: number;
+    /** Its centre across. */
+    readonly x: number;
+    /** Half its width. */
+    readonly halfWidth: number;
+    /** The height of its highest value. */
+    readonly top: number;
+    /** The height of its lowest. */
+    readonly foot: number;
+}
+
+const between = ({ position, x, halfWidth }: PlacedBox | PlacedSpan, heights: readonly number[]): StandingPiece => ({ position, x, halfWidth, top: least(heights), foot: greatest(heights) });
+
+/** The boxes and the Spans of a series, each with the heights it is drawn between. */
+export function standingIn({ boxes, spans }: SeriesPiece): readonly StandingPiece[] {
+    return [
+        ...boxes.map(b => between(b, [...(b.body === null ? [] : b.body), ...b.whiskers.flat(), ...(b.meanY === null ? [] : [b.meanY]), ...b.beyondY])),
+        ...spans.map(b => between(b, [...(b.body === null ? [] : b.body), b.fromY, b.toY].filter(y => y !== null))),
+    ];
 }
 
 const boxesFit = (laid: BarLayout): boolean => laid.fits && laid.width >= narrowestBox;
 
-// What a panel's Distributions say of their boxes, or where those are too narrow to be drawn that they are (ADR-0907).
+const boxHalfWidth = (laid: BarLayout): number => (laid.width - Math.min(widestApart, laid.width / 5)) / 2;
+
+// What a panel's Distributions and Spans say of themselves, or where those are too narrow to be drawn that they are (ADR-0907, ADR-0908).
 function boxNotes(members: readonly ChartSeries[], laid: BarLayout, from: number, to: number): string[] {
-    const held = members.reduce((sum, s) => sum + boxesOf(s).filter(b => b.x >= from && b.x <= to).length, 0);
-    return boxesFit(laid) || held === 0 ? distributionNotes(members, from, to)
-        : [`${held === 1 ? '1 box does' : `${grouped(held)} boxes do`} not fit; narrow the range or ${laid.down ? 'make the chart taller' : 'widen the chart'}.`];
+    if (boxesFit(laid)) {
+        return [...distributionNotes(members, from, to), ...spanNotes(members, from, to)];
+    }
+    const held = (of: (s: ChartSeries) => readonly { readonly x: number }[]): number => members.reduce((sum, s) => sum + of(s).filter(b => b.x >= from && b.x <= to).length, 0);
+    return ([[held(boxesOf), 'box', 'boxes'], [held(spansOf), 'span', 'spans']] as const).filter(([count]) => count > 0).map(([count, one, many]) =>
+        `${count === 1 ? `1 ${one} does` : `${grouped(count)} ${many} do`} not fit; narrow the range or ${laid.down ? 'make the chart taller' : 'widen the chart'}.`);
 }
 
 // The lines that join each bar of a walk to the next, where it stands between them; none over a change with no value,

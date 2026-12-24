@@ -8,6 +8,7 @@ import { elementAt, unreachable } from './must';
 import { bitDecrement } from './numbers';
 import { colourBand, colourRun, sizeShare, valueRange } from './point-scales';
 import { candlesOf, type DrawnCandle } from './price-ranges';
+import { spansOf, type DrawnSpan } from './spans';
 import { toNumber, yearsBetween } from './values';
 
 /** A point of a drawn line, in the axes' own units: the horizontal position and the height. */
@@ -69,15 +70,17 @@ export interface SeriesDrawing {
     readonly bars: readonly DrawnBar[];
     /** A Distribution's boxes (ADR-0907). */
     readonly boxes: readonly DrawnBox[];
+    /** A Span series' Spans (ADR-0908). */
+    readonly spans: readonly DrawnSpan[];
 }
 
 /** A drawing of these lines and markers, and nothing else. */
 export function seriesDrawing(lines: readonly (readonly DrawnPoint[])[], markers: readonly DrawnMarker[],
-    more: Partial<Pick<SeriesDrawing, 'candles' | 'whiskers' | 'bands' | 'bars' | 'boxes'>> = {}): SeriesDrawing {
-    const { candles = [], whiskers = [], bands = [], bars = [], boxes = [] } = more;
+    more: Partial<Pick<SeriesDrawing, 'candles' | 'whiskers' | 'bands' | 'bars' | 'boxes' | 'spans'>> = {}): SeriesDrawing {
+    const { candles = [], whiskers = [], bands = [], bars = [], boxes = [], spans = [] } = more;
     return Object.freeze({
         lines: Object.freeze(lines), markers: Object.freeze(markers),
-        candles: Object.freeze(candles), whiskers: Object.freeze(whiskers), bands: Object.freeze(bands), bars: Object.freeze(bars), boxes: Object.freeze(boxes),
+        candles: Object.freeze(candles), whiskers: Object.freeze(whiskers), bands: Object.freeze(bands), bars: Object.freeze(bars), boxes: Object.freeze(boxes), spans: Object.freeze(spans),
     });
 }
 
@@ -125,6 +128,8 @@ export function drawSeries(series: ChartSeries, axis: ChartAxis, range: DrawingR
             return seriesDrawing([], [], { bars: walkBars(series) });
         case 'distribution':
             return seriesDrawing([], [], { boxes: boxesOf(series) });
+        case 'span':
+            return seriesDrawing([], [], { spans: spansOf(series) });
         default:
             return unreachable(series.kind);
     }

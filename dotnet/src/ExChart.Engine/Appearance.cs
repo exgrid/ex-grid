@@ -135,6 +135,9 @@ public sealed record LegendEntry(string Id, string Name, SeriesLook Look, bool H
 
     /// <summary>Whether it is a Level that stands in a Stack, whose swatch is an area's (ADR-0900).</summary>
     public bool Stacked { get; init; }
+
+    /// <summary>Whether it is of Spans whose ends have names, whose swatch is an open and a filled circle (ADR-0908).</summary>
+    public bool Paired { get; init; }
 }
 
 /// <summary>What a way of filling a Change's bar means, said once beside a panel's legend and never a button (ADR-0751).</summary>

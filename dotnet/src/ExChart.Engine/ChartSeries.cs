@@ -150,6 +150,38 @@ public sealed record ChartSeries
     private readonly Distribution? _distribution;
 
     /// <summary>
+    /// A Span series' two values at each position (ADR-0908), one a position, in any order. Setting them also sets <see cref="Points"/> to where each ends, or a
+    /// gap where it is not drawn, as <see cref="Bars"/> sets a Price Range's closes.
+    /// </summary>
+    public IReadOnlyList<ChartSpan>? Spans
+    {
+        get => _spans;
+        init
+        {
+            _spans = value;
+            if (value is not null) Points = EndsOf(value, _ends);
+        }
+    }
+
+    private readonly IReadOnlyList<ChartSpan>? _spans;
+
+    /// <summary>What the two ends of its Spans are; null where a Span runs from its lower value to its higher (ADR-0908).</summary>
+    public SpanEnds? Ends
+    {
+        get => _ends;
+        init
+        {
+            _ends = value;
+            if (_spans is not null) Points = EndsOf(_spans, value);
+        }
+    }
+
+    private readonly SpanEnds? _ends;
+
+    private static ChartPoint[] EndsOf(IReadOnlyList<ChartSpan> spans, SpanEnds? ends) =>
+        spans.Select(b => new ChartPoint(b.X, ends is null && b.From is null ? null : b.To)).ToArray();
+
+    /// <summary>
     /// The series' vertical Interval, its bounds and their meaning (ADR-0303): a Level's, by position,
     /// or an Observation's, one bound a row in the points' order (ADR-0304).
     /// </summary>
@@ -216,7 +248,7 @@ public sealed record ChartSeries
     public AppearanceKeys EffectiveKeys => Keys ?? new AppearanceKeys(Id);
 
     /// <summary>Whether its axis reaches zero, defaults applied.</summary>
-    public bool ReachesZero => Kind is SeriesKind.AmountPerPeriod or SeriesKind.Amount || (Kind is SeriesKind.Observation or SeriesKind.PriceRange or SeriesKind.Distribution ? FromZero == true : FromZero != false);
+    public bool ReachesZero => Kind is SeriesKind.AmountPerPeriod or SeriesKind.Amount || (Kind is SeriesKind.Observation or SeriesKind.PriceRange or SeriesKind.Distribution or SeriesKind.Span ? FromZero == true : FromZero != false);
 
     /// <summary>A series of points.</summary>
     public static ChartSeries Of(string id, string name, SeriesKind kind, IEnumerable<ChartPoint> points) =>
@@ -229,6 +261,10 @@ public sealed record ChartSeries
     /// <summary>A Distribution of these boxes (ADR-0907).</summary>
     public static ChartSeries Boxes(string id, string name, Distribution distribution) =>
         new() { Id = id, Name = name, Kind = SeriesKind.Distribution, Distribution = distribution };
+
+    /// <summary>The Spans between two values at each position (ADR-0908): ranges from the lower to the higher, or pairs either way round where <paramref name="ends"/> names their ends.</summary>
+    public static ChartSeries Between(string id, string name, IEnumerable<ChartSpan> spans, SpanEnds? ends = null) =>
+        new() { Id = id, Name = name, Kind = SeriesKind.Span, Ends = ends, Spans = spans.ToArray() };
 
     /// <summary>A series sampled from the Consumer's function over a range.</summary>
     public static ChartSeries Sampled(string id, string name, SeriesKind kind, double from, double to, Func<double, ChartValue?> valueAt) =>

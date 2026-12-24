@@ -416,7 +416,7 @@
       },
       "refused": {
         "path": "axis.order",
-        "message": "axis.order arranges the names of amounts and levels, which have one value at each, and series[0] is of kind \"distribution\"."
+        "message": "axis.order arranges the names of amounts, levels and spans, which have one value at each to go by, and series[0] is of kind \"distribution\"."
       }
     },
     {

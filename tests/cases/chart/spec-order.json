@@ -580,7 +580,7 @@
       },
       "refused": {
         "path": "axis.order",
-        "message": "axis.order arranges the names of amounts and levels, which have one value at each, and series[1] is of kind \"observation\"."
+        "message": "axis.order arranges the names of amounts, levels and spans, which have one value at each to go by, and series[1] is of kind \"observation\"."
       }
     },
     {

@@ -11,6 +11,7 @@
             <li><strong>Amount per period</strong>: a total over its interval, as CVA by bucket. A step whose height is the amount per year, so buckets that widen from quarters to years do not read as a jump in risk. The tooltip gives both, the amount and the amount a year, and the Notes say which one the height is.</li>
             <li><strong>Amount</strong>: a quantity that belongs whole to one position, as a desk's P&amp;L, a counterparty's notional or a cash flow on its date. A bar from zero to its value. See <a href="exchart/series#amounts-as-bars">Amounts as bars</a> below.</li>
             <li><strong>Distribution</strong>: many values at one position, as a desk's days. A box from its lower to its upper quartile, with its median and its whiskers. See <a href="exchart/series#box-plots">Box plots</a> below.</li>
+            <li><strong>Span</strong>: two values at one position and what lies between them, as a day's low and high, or a desk's risk last year and this. A bar from the lower to the higher, or two circles and a line where the two have names. See <a href="exchart/series#ranges-and-dumbbells">Ranges and dumbbells</a> below.</li>
             <li><strong>Change</strong>: what a position adds to the ones before it, as each step of a P&amp;L explain. A bar from where the last one ended. See <a href="exchart/series#waterfall">Waterfall</a> below.</li>
         </ul>
         <DocsExample Builtin="typeof(SeriesKinds)" Mud="typeof(SeriesKindsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
@@ -274,6 +275,35 @@
             <a href="exchart/candles#intervals">Interval</a>. A stack, a forecast and Point Labels are refused by name.
         </p>
         <DocsExample Builtin="typeof(BoxPlots)" Mud="typeof(BoxPlotsMud)" Files="@(["Examples/Chart/DeskSpread.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Ranges and dumbbells">
+        <p>
+            How far each desk's risk moved in a year, and from where to where a price ran on each day: two values at a position. A series declared
+            <code>SeriesKind.Span</code> (<code>kind: 'span'</code> in TypeScript and in a Chart Spec, ADR-0908) holds both, <code>From</code> and
+            <code>To</code>, and draws what lies between them. <code>ChartSeries.Between</code> makes one.
+        </p>
+        <p>
+            <strong>Whether the ends have names decides the drawing.</strong> Without <code>Ends</code> it is a range: a pale bar from the lower value to
+            the higher with a heavy line at each end, so that nobody reads its height as an amount from zero. A range whose lower value is above
+            its higher one is refused and named. With <code>Ends</code>, such as "end of 2025" and "end of 2026", it is a pair, a dumbbell: an open circle at the
+            first, a filled one at the second, and either may be the larger. The Notes say which circle is which, so the chart reads in print and
+            without its colours. Up and down are not green and red: whether more risk is good is not the chart's to say.
+        </p>
+        <p>
+            <strong>A pair that has only one of its values shows that one</strong>, a circle without a line, and the tooltip says which is missing: in the first
+            chart below Structured credit closed in 2026 and Repo opened. A range that lacks an end is not drawn, and the tooltip says "missing".
+            The tooltip of a pair gives the exact difference, "View as table" a column for each end, and the chart's summary, which an AI reads, at how many positions the
+            second value is above the first and the largest move each way.
+        </p>
+        <p>
+            Several series stand side by side, beside Amounts and boxes too, on names, dates or numbers, upright or on
+            <a href="exchart/series#horizontal-bars">an axis that runs down</a>. The vertical axis does not start at zero unless
+            <code>FromZero = true</code> asks for it. Spans narrower than three pixels are not drawn, and the Notes count them; for many positions draw a Level's
+            <a href="exchart/candles#intervals">Interval</a>, a band. To show how sure a value is, use an Interval too: a Span says only that there are
+            two values. A stack, a forecast and Point Labels are refused by name.
+        </p>
+        <DocsExample Builtin="typeof(Spans)" Mud="typeof(SpansMud)" Files="@(["Examples/Chart/DeskRisk.cs"])" />
     </DocsSection>
 
     <DocsSection Title="Horizontal bars">

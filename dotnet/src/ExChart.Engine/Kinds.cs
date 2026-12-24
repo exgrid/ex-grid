@@ -48,6 +48,12 @@ public enum SeriesKind
     /// from zero (<see cref="ChartSeries.Distribution"/>, ADR-0907).
     /// </summary>
     Distribution,
+
+    /// <summary>
+    /// Two values at one position and what lies between them: a bar from the lower to the higher, or two marks where its ends have names, its axis not from
+    /// zero (<see cref="ChartSeries.Spans"/>, ADR-0908).
+    /// </summary>
+    Span,
 }
 
 /// <summary>What a point of a Change is in its walk (ADR-0751).</summary>

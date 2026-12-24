@@ -1812,6 +1812,7 @@
               "look": {"colour": 0, "lineStyle": 0, "marker": 0, "shape": "circle"},
               "kind": "amount",
               "stacked": false,
+              "paired": false,
               "value": "20",
               "note": null,
               "y": null
@@ -1822,6 +1823,7 @@
               "look": {"colour": 1, "lineStyle": 0, "marker": 0, "shape": "circle"},
               "kind": "amount",
               "stacked": false,
+              "paired": false,
               "value": null,
               "note": "missing",
               "y": null
@@ -1908,6 +1910,7 @@
             "look": {"colour": 0, "lineStyle": 0, "marker": 0, "shape": "circle"},
             "kind": "amount",
             "stacked": false,
+            "paired": false,
             "value": "20",
             "note": "20%, Budget",
             "y": null

@@ -847,6 +847,7 @@
               "look": {"colour": 0, "lineStyle": 0, "marker": 0, "shape": "circle"},
               "kind": "level",
               "stacked": true,
+              "paired": false,
               "value": "0 – 6",
               "note": "7 points, 2499 – 2505",
               "y": 336.5
@@ -857,6 +858,7 @@
               "look": {"colour": 1, "lineStyle": 0, "marker": 0, "shape": "circle"},
               "kind": "level",
               "stacked": true,
+              "paired": false,
               "value": "0 – 4",
               "note": "7 points, 2499 – 2505",
               "y": 336.5

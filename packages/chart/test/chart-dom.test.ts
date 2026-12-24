@@ -160,10 +160,23 @@ function spread(count: number): ChartDefinition {
     });
 }
 
-// The paths within the first element a selector names, by their class and how many strokes each has.
-const boxPaths = (root: HTMLElement, within: string): (readonly [name: string | null, strokes: number | undefined])[] =>
-    [...root.querySelectorAll(`${within} path`)].filter(e => e.matches('[class^="ex-chart-whiskers"], [class^="ex-chart-box"]'))
+// Spans a step apart on an axis of numbers: ranges, or pairs whose second value is the lower, the last one without its first (ADR-0908).
+function between(count: number, ends?: { readonly from: string; readonly to: string }): ChartDefinition {
+    return new ChartDefinition({
+        axis: { values: 'numbers' },
+        series: [{
+            id: 'e', name: 'Exposure', kind: 'span', ...(ends === undefined ? {} : { ends }),
+            spans: Array.from({ length: count }, (_, x) => (ends === undefined ? { x, from: x + 1, to: x + 4 } : { x, from: x === count - 1 ? null : x + 4, to: x + 1 })),
+        }],
+    });
+}
+
+// The paths within the first element a selector names whose class `of` matches, by their class and how many strokes each has.
+const pathsOf = (of: string) => (root: HTMLElement, within: string): (readonly [name: string | null, strokes: number | undefined])[] =>
+    [...root.querySelectorAll(`${within} path`)].filter(e => e.matches(of))
         .map(e => [e.getAttribute('class'), e.getAttribute('d')?.match(/M/g)?.length] as const);
+const boxPaths = pathsOf('[class^="ex-chart-whiskers"], [class^="ex-chart-box"]');
+const spanPaths = pathsOf('[class^="ex-chart-span"]');
 
 // The paths of a heat map's cells in their svg, by their class.
 const cellPaths = (root: HTMLElement): (readonly [name: string | null, boxes: number | undefined])[] =>
@@ -873,6 +886,32 @@ describe('createChart', () => {
         expect(clicks).toEqual(['swaps 0', 'futures 0']);
         expect(ranges).toEqual([]);
         expect(root.querySelector('.ex-chart-band')).toBeNull();
+    });
+
+    it('ADR-0908, CH-57: Spans are two paths, or three where their ends have names, however many there are, and so are their swatches', () => {
+        const years = { from: '2025', to: '2026' };
+        const range = mount({ definition: between(3) }).root;
+        expect(spanPaths(range, '.ex-chart-svg .ex-chart-series')).toEqual([['ex-chart-span', 3], ['ex-chart-span-end', 6]]);
+        expect(spanPaths(range, '.ex-chart-legend-entry')).toEqual([['ex-chart-span', 1], ['ex-chart-span-end', 2]]);
+        expect(range.querySelector('.ex-chart-notes li')).toBeNull();
+        const pair = mount({ definition: between(3, years) }).root;
+        // The pair that lacks its first value has no line and no open circle.
+        expect(spanPaths(pair, '.ex-chart-svg .ex-chart-series')).toEqual([['ex-chart-span-line', 2], ['ex-chart-span-from', 2], ['ex-chart-span-to', 3]]);
+        expect(spanPaths(pair, '.ex-chart-legend-entry')).toEqual([['ex-chart-span-line', 1], ['ex-chart-span-from', 1], ['ex-chart-span-to', 1]]);
+        expect(q(pair, '.ex-chart-notes').textContent).toBe('Exposure: the open circle is 2025, the filled one 2026.');
+        expect(spanPaths(mount({ definition: between(60, years) }).root, '.ex-chart-svg .ex-chart-series')).toHaveLength(3);
+        const none = mount({ definition: between(400) }).root;
+        expect(spanPaths(none, '.ex-chart-svg .ex-chart-series')).toEqual([]);
+        expect(q(none, '.ex-chart-notes').textContent).toBe('400 spans do not fit; narrow the range or widen the chart.');
+    });
+
+    it('ADR-0908, CH-57: the tooltip says a pair\'s two values and how far apart they are, and a click between them names its position', () => {
+        const clicks: string[] = [];
+        const { root } = mount({ definition: between(3, { from: '2025', to: '2026' }), onPointClick: c => { clicks.push(`${c.seriesId} ${String(c.position)}`); } });
+        pointer('pointermove', at(root, 0.5));
+        expect(q(root, '.ex-chart-tooltip').textContent).toBe('1Exposure22026; 2025 5, difference -3');
+        ['pointerdown', 'pointerup'].forEach(type => { pointer(type, at(root, 0.5)); });
+        expect(clicks).toEqual(['e 1']);
     });
 
     it('ADR-0907, CH-56: a Distribution is five paths however many boxes it has, its swatch a box, and the text on a phone\'s width in full', () => {
