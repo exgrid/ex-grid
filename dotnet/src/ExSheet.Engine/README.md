@@ -620,15 +620,18 @@ An argument outside these domains gives `#VALUE!` unless another Error Value is 
   recalculation and cycle detection. Resizing a computed Reference is refused. Whole-column
   counts include absent cells without materialising the column.
 - Criteria distinguish an absent cell, formula-empty text, numbers, numeric text, booleans and
-  Error Values. Equality and inequality of ASCII text support `*`, `?` and `~` escapes; numeric
-  comparisons retain the observed distinctions between Values. Text relational ordering and
-  non-ASCII matching are refused. Criteria over 255 characters, numeric text over 15 mantissa
+  Error Values. Equality and inequality of text support `*`, `?` and `~` escapes; numeric
+  comparisons retain the observed distinctions between Values. Text beyond ASCII matches wherever
+  case, width, Hiragana or Katakana and the size of a kana would not change the answer:
+  `=COUNTIF(A1:A5,"会議費")` counts, and `"ア"` against `あ` is refused. A criterion that Excel may
+  read as a number, such as `１００` or `1月5日`, answers only what holds either way. Text relational
+  ordering is refused. Criteria over 255 characters, numeric text over 15 mantissa
   digits, and culture-sensitive spellings with commas, currency, percentage or date/time syntax
   are refused. Decimal-point numeric text is admitted only for cultures with a decimal point.
   An Error Value's spelling, such as `#N/A`, remains a valid equality criterion. `#CIRC!` and
   `#GETTING_DATA` retain their strict propagation through all References.
-- `VLOOKUP`, `HLOOKUP` and `MATCH` admit exact matching of ASCII text, including wildcards, and
-  numbers or booleans. Approximate lookup requires a sorted vector of one kind, without blanks
+- `VLOOKUP`, `HLOOKUP` and `MATCH` admit exact matching of text, including wildcards, and of
+  numbers or booleans; text beyond ASCII matches as a criterion's does. Approximate lookup requires a sorted vector of one kind, without blanks
   or Error Values; ordered text contains only ASCII letters, digits and spaces. Lookup text
   over 255 characters, a match after an Error Value, and an unmatched search containing errors
   other than `#N/A` are refused. Descending MATCH with a repeated nearest larger key is refused
@@ -661,10 +664,11 @@ An argument outside these domains gives `#VALUE!` unless another Error Value is 
 - `UPPER`, `LOWER` and `PROPER` admit ASCII plus `éÉßẞıİǱǲǳﬃ`, nonbreaking space and `σςΣ`.
   `LOWER` also admits `ΑΟ`; a word containing `Σ` must contain only `ΑΟΣ`, with words separated
   by ASCII spaces. `PROPER` admits sigma only as a single-letter word separated by ASCII spaces.
+  The three leave a character that has no case, such as a kana, an ideograph, Hangul or a sign;
+  `PROPER` is refused where a letter directly follows a kana or an ideograph.
   `SEARCH` admits ASCII plus `éÉßıİσςΣ`, with its own observed case matching and wildcard rules, and
-  beyond them letters, kana, ideographs and Hangul wherever case, width, Hiragana or Katakana and the
-  size of a kana would not change the answer: `=SEARCH("会議","臨時会議費")` is 3, and
-  `=SEARCH("ア","あいう")` is refused. Other characters, supplementary-plane text and other sigma contexts are refused. These
+  other text wherever no folding would change the answer: `=SEARCH("会議","臨時会議費")` is 3, and
+  `=SEARCH("ア","あいう")` is refused. Other characters and other sigma contexts are refused. These
   explicit mappings do not depend on the operating system's Unicode casing tables.
 
 `NPV`, `IRR`, `XIRR`, `RATE` and the functions on loans and depreciation give the mathematically exact value, rounded

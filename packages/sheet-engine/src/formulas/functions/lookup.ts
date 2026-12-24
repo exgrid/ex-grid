@@ -1,7 +1,7 @@
 // XLOOKUP and XMATCH and their search (C#'s Functions.cs); INDEX, CHOOSE, ROW, COLUMN, ROWS, COLUMNS, OFFSET and
 // INDIRECT (Functions.Lookup.cs); VLOOKUP, HLOOKUP and MATCH (Functions.LegacyLookup.cs); Excel's wildcards.
 import { CellAddress, columnCount, rowCount } from '../../cell-address';
-import { isAscii, isAsciiLetterOrDigit, upperInvariant } from '../../dotnet';
+import { isAsciiLetterOrDigit, upperInvariant } from '../../dotnet';
 import { elementAt } from '../../must';
 import { Value } from '../../value';
 import { compareValues, type Evaluator } from '../evaluator';
@@ -10,6 +10,7 @@ import { matchReference, readReference, readStructuredReference } from '../lexer
 import { Operand } from '../operand';
 import { firstMatch } from '../portable-regex';
 import { Area, Reference } from '../reference';
+import { isAsciiText, wholeTextMatcher } from '../text-search';
 import { ValueArray } from '../value-array';
 import { arrayOrValue, isArray, numberArgument, scalarArgument, truthOf, unlifted } from './shared';
 
@@ -964,19 +965,13 @@ function legacySearch(evaluator: Evaluator, vector: Vector, lookup: Value | unde
     return { found };
 }
 
-function allAscii(text: string): boolean {
-    for (let i = 0; i < text.length; i++) {
-        if (!isAscii(text.charCodeAt(i))) return false;
-    }
-    return true;
-}
-
 /**
- * Exact legacy matching, including wildcards, is observed for ASCII text only. An absent key with #N/A in the
- * vector is #N/A; whether a later matching key wins over an earlier Error Value is not pinned, and is refused.
+ * Exact legacy matching, including wildcards, is observed for ASCII text; text beyond it is matched where no folding of
+ * it would change the answer (text-search.ts). An absent key with #N/A in the vector is #N/A; whether a later matching
+ * key wins over an earlier Error Value is not pinned, and is refused.
  */
 function legacyExact(evaluator: Evaluator, candidates: readonly Candidate[], wanted: Value): SearchOutcome {
-    if (wanted.kind === 'text' && !allAscii(wanted.text)) return { failure: evaluator.refuse() };
+    const isWanted = wanted.kind === 'text' ? textKeyMatcher(wanted.text) : (value: Value): boolean => sameKindEqual(value, wanted);
     let errorSeen = false;
     let unobservedError = false;
     for (const { index: at, value } of candidates) {
@@ -986,9 +981,16 @@ function legacyExact(evaluator: Evaluator, candidates: readonly Candidate[], wan
             continue;
         }
         if (value.kind !== wanted.kind) continue;
-        if (value.kind === 'text' && !allAscii(value.text)) return { failure: evaluator.refuse() };
-        const matches = wanted.kind === 'text' ? wildcardMatches(wanted.text, value.text) : sameKindEqual(value, wanted);
-        if (matches) return errorSeen ? { failure: evaluator.refuse() } : { found: at };
+        const matches = isWanted(value);
+        if (matches === undefined || (matches && errorSeen)) return { failure: evaluator.refuse() };
+        if (matches) return { found: at };
     }
     return unobservedError ? { failure: evaluator.refuse() } : {};
+}
+
+/** Whether a text Value is the key wanted; `undefined` where Excel's answer is not known. */
+function textKeyMatcher(wanted: string): (value: Value) => boolean | undefined {
+    const ascii = isAsciiText(wanted);
+    const beyondAscii = wholeTextMatcher(wanted, 'escapesItself');
+    return ({ text }) => (ascii && isAsciiText(text) ? wildcardMatches(wanted, text) : beyondAscii(text));
 }

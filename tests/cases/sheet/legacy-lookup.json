@@ -51,24 +51,34 @@
       ]
     },
     {
-      "name": "ADR-0047: an exact lookup refuses Unicode matching Excel was not observed to do: =VLOOKUP(\"é\",A1:B2,2,FALSE)",
+      "name": "ADR-0047: an exact lookup of text beyond ASCII, or among it, finds the first text no folding would change",
+      "culture": "ja-JP",
       "steps": [
-        {"enter": {"A1": "é", "B1": "10"}},
-        {"enter": {"ZZ1000": "=VLOOKUP(\"é\",A1:B2,2,FALSE)"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
+        {"enter": {"A1": "科目", "A2": "会議費", "A3": "旅費", "A4": "会議費", "A5": "Rent",
+                   "B1": "金額", "B2": "100", "B3": "200", "B4": "300", "B5": "50"}},
+        {"enter": {"D1": "=VLOOKUP(\"旅費\",A1:B5,2,FALSE)",
+                   "D2": "=VLOOKUP(\"rent\",A1:B5,2,FALSE)",
+                   "D3": "=VLOOKUP(\"会議*\",A1:B5,2,FALSE)",
+                   "D4": "=MATCH(\"会議費\",A1:A5,0)",
+                   "D5": "=MATCH(\"交通費\",A1:A5,0)",
+                   "D6": "=MATCH(\"?費\",A1:A5,0)",
+                   "D7": "=INDEX(B1:B5,MATCH(\"旅費\",A1:A5,0))",
+                   "D8": "=HLOOKUP(\"旅費\",TRANSPOSE(A1:B5),2,FALSE)"},
+         "expect": {"values": {"D1": 200, "D2": 50, "D3": 100, "D4": 2, "D5": {"error": "#N/A"}, "D6": 3, "D7": 200, "D8": 200}}}
       ]
     },
     {
-      "name": "ADR-0047: an exact lookup refuses Unicode matching Excel was not observed to do: =HLOOKUP(\"é\",TRANSPOSE(A1:B2),2,FALSE)",
+      "name": "ADR-0047: an exact lookup is refused at the first text whose folding would decide it, and not past the text it finds",
       "steps": [
-        {"enter": {"A1": "é", "B1": "10"}},
-        {"enter": {"ZZ1000": "=HLOOKUP(\"é\",TRANSPOSE(A1:B2),2,FALSE)"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
-      ]
-    },
-    {
-      "name": "ADR-0047: an exact lookup refuses Unicode matching Excel was not observed to do: =MATCH(\"é\",A1:A2,0)",
-      "steps": [
-        {"enter": {"A1": "é", "B1": "10"}},
-        {"enter": {"ZZ1000": "=MATCH(\"é\",A1:A2,0)"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
+        {"do": {"setEntries": {"A1": {"constant": "é"}, "A2": {"constant": "あ"}, "A3": {"constant": "ア"}, "A4": {"constant": "~会"}}}},
+        {"enter": {"D1": "=MATCH(\"é\",A1:A4,0)",
+                   "D2": "=MATCH(\"É\",A1:A4,0)",
+                   "D3": "=MATCH(\"あ\",A1:A4,0)",
+                   "D4": "=MATCH(\"ア\",A1:A4,0)",
+                   "D5": "=MATCH(\"ア\",A3:A4,0)",
+                   "D6": "=MATCH(\"~~会\",A1:A4,0)",
+                   "D7": "=MATCH(\"ア\",A1:A4,1)"},
+         "expect": {"values": {"D1": 1, "D2": {"error": "#VALUE!", "refused": true}, "D3": 2, "D4": {"error": "#VALUE!", "refused": true}, "D5": 1, "D6": 4, "D7": {"error": "#VALUE!", "refused": true}}}}
       ]
     },
     {
