@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 export {
-    createSheet, type FocusFormatReading, type SheetChrome, type SheetHandle, type SheetHistoryState, type SheetOptions, type SheetsChange, type SheetSizeOptions, type SheetToolbarButton, type SheetToolbarEntry, type SheetToolbarRowOptions, type SheetTurn,
+    createSheet, type FocusFormatReading, type SheetCellMark, type SheetChrome, type SheetHandle, type SheetHistoryState, type SheetOptions, type SheetsChange, type SheetSizeOptions, type SheetToolbarButton, type SheetToolbarEntry, type SheetToolbarRowOptions, type SheetTurn,
 } from './create-sheet';
 export type {
     SheetFormatCellsSlot, SheetFormatCellsSlotContext, SheetTabAddSlot, SheetTabSlot, SheetTabSlotContext,

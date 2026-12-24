@@ -7,7 +7,7 @@
 <MudAlert Severity="@(_accepted ? Severity.Info : Severity.Warning)" Dense="true" Class="my-2" Style="white-space: pre-wrap" role="status">@_said</MudAlert>
 @* The Wrapper's surface maps the views' colours onto the palette; the grids' Chrome dresses the sheet's grid too. *@
 <MudExGridPaper Elevation="0">
-    <ExBoard Board="_bound.Board" Data="_bound.Data" Diff="_diff" OnDiff="_onDiff" Width="900" Chrome="_chrome" PivotChrome="MudPivotChrome.Default" />
+    <ExBoard Board="_bound.Board" Data="_bound.Data" Diff="_diff" OnDiff="_onDiff" ReviewChanges="true" Width="900" Chrome="_chrome" PivotChrome="MudPivotChrome.Default" />
 </MudExGridPaper>
 <MudStack Row="true" AlignItems="AlignItems.Center" Class="my-2">
     <MudTextField T="string" Label="Cells" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_cells" Class="flex-grow-0" Style="width: 220px" />

@@ -37,6 +37,12 @@ public class BoardCallCaseTests
         var answer = BoardSpec.Answer((string)entry["call"]!, _ => null, null, diff, drawn);
         Assert.Equal((string)entry["text"]!, answer.Text);
         Assert.Equal((bool)entry["accepted"]!, answer.Accepted);
+        // What the host is told of the cells the call changes (ADR-0890).
+        if (entry["revisions"] is { } revisions)
+        {
+            Assert.Equal(revisions.AsArray().Select(cell => new BoardCellRevision((string)cell!["view"]!, (string)cell["sheet"]!, (string)cell["at"]!,
+                (string)cell["before"]!, (string)cell["after"]!, (bool)cell["restyled"]!)), answer.Revisions);
+        }
     }
 
     private static JsonObject Read(string path) => JsonNode.Parse(File.ReadAllText(path))!.AsObject();

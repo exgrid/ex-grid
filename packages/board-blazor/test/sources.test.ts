@@ -47,7 +47,7 @@ class Drawn {
 }
 
 function attachJson(sources: WireAttach['sources'], hears: WireAttach['options']['hears'] = [], circuit = false): string {
-    const init: WireAttach = { options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, hears }, circuit, board: boardJson, data: {}, sent: [], sources, diff: null, diffsSent: 0, razorSlots: null };
+    const init: WireAttach = { options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, reviewChanges: false, hears }, circuit, board: boardJson, data: {}, sent: [], sources, diff: null, diffsSent: 0, razorSlots: null };
     return JSON.stringify(init);
 }
 
@@ -153,11 +153,11 @@ describe('a source held where the data lives, asked through .NET (ADR-0343, ADR-
         const board = await attach(document.createElement('div'), dotnet, attachJson({ trades: { number: 3, thin: false, under: false, pivot: null, within: false } }), [], drawn.draw);
         const first = drawn.source('trades');
 
-        await board.update(updateJson({ options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, hears: [] }, sent: [], sources: { trades: { number: 3, thin: false, under: false, pivot: null, within: false } } }), []);
+        await board.update(updateJson({ options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, reviewChanges: false, hears: [] }, sent: [], sources: { trades: { number: 3, thin: false, under: false, pivot: null, within: false } } }), []);
         expect(drawn.source('trades')).toBe(first);
         expect(dotnet.of('ReleaseSources')).toEqual([]);
 
-        await board.update(updateJson({ options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, hears: [] }, sent: [], sources: { trades: { number: 4, thin: false, under: false, pivot: null, within: false } } }), []);
+        await board.update(updateJson({ options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, reviewChanges: false, hears: [] }, sent: [], sources: { trades: { number: 4, thin: false, under: false, pivot: null, within: false } } }), []);
         expect(drawn.source('trades')).not.toBe(first);
         expect(dotnet.of('ReleaseSources')).toEqual([[[3]]]);
     });

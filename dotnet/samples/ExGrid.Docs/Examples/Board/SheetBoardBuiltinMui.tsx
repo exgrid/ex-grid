@@ -46,7 +46,7 @@ export default function SheetBoardMui(): ReactElement {
             <Button variant="contained" sx={{ my: 1 }} onClick={send}>Send the call</Button>
             <Alert role="status" severity={said.accepted ? 'info' : 'warning'} sx={{ my: 1, whiteSpace: 'pre-wrap' }}>{said.text}</Alert>
             <Paper variant="outlined" className="mui-ex-grid mui-ex-pivot mui-ex-sheet">
-                <ExBoard board={drawn.board} data={data} diff={diff} onDiff={setChanged} width={900} temporal={Temporal} chrome={chrome} />
+                <ExBoard board={drawn.board} data={data} diff={diff} onDiff={setChanged} reviewChanges width={900} temporal={Temporal} chrome={chrome} />
             </Paper>
             <Stack direction="row" spacing={1} sx={{ my: 1 }}>
                 <TextField size="small" label="Cells" value={cells} onChange={event => { setCells(event.target.value); }} />

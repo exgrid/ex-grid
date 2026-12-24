@@ -1,4 +1,21 @@
 #nullable enable
+ExBoard.BoardCellRevision
+ExBoard.BoardCellRevision.<Clone>$() -> ExBoard.BoardCellRevision!
+ExBoard.BoardCellRevision.After.get -> string!
+ExBoard.BoardCellRevision.After.init -> void
+ExBoard.BoardCellRevision.At.get -> string!
+ExBoard.BoardCellRevision.At.init -> void
+ExBoard.BoardCellRevision.Before.get -> string!
+ExBoard.BoardCellRevision.Before.init -> void
+ExBoard.BoardCellRevision.BoardCellRevision(string! View, string! Sheet, string! At, string! Before, string! After, bool Restyled) -> void
+ExBoard.BoardCellRevision.Deconstruct(out string! View, out string! Sheet, out string! At, out string! Before, out string! After, out bool Restyled) -> void
+ExBoard.BoardCellRevision.Equals(ExBoard.BoardCellRevision? other) -> bool
+ExBoard.BoardCellRevision.Restyled.get -> bool
+ExBoard.BoardCellRevision.Restyled.init -> void
+ExBoard.BoardCellRevision.Sheet.get -> string!
+ExBoard.BoardCellRevision.Sheet.init -> void
+ExBoard.BoardCellRevision.View.get -> string!
+ExBoard.BoardCellRevision.View.init -> void
 ExBoard.BoardDiff.BoardDiff(System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardGridChange!>? grids, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardPivotChange!>? pivots, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardChartChange!>? charts, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardSheetChange!>? sheets) -> void
 ExBoard.BoardDiff.BoardDiff(System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardGridChange!>? grids, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardPivotChange!>? pivots, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardChartChange!>? charts, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardSheetChange!>? sheets, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardEnteredChange!>? inputs) -> void
 ExBoard.BoardDiff.Has(string! id) -> bool
@@ -47,6 +64,8 @@ ExBoard.BoardSheetView.Sheet.get -> ExBoard.SheetViewSpecReading!
 ExBoard.BoardSheetView.Spec.get -> string!
 ExBoard.BoardSource.PivotWithin.get -> System.Func<System.Collections.Generic.IReadOnlyList<ExBoard.LinkCondition!>!, System.Collections.Generic.IReadOnlyList<ExBoard.BoardRange!>!, ExPivot.Engine.PivotSource!>?
 ExBoard.BoardSource.PivotWithin.init -> void
+ExBoard.BoardSpecAnswer.Revisions.get -> System.Collections.Generic.IReadOnlyList<ExBoard.BoardCellRevision!>!
+ExBoard.BoardSpecAnswer.Revisions.init -> void
 ExBoard.BoundBoard.EnteredRows(string! name) -> System.Collections.Generic.IReadOnlyList<int>!
 ExBoard.BoundFigureView
 ExBoard.BoundFigureView.Answered -> System.Action?
@@ -62,6 +81,8 @@ ExBoard.BoundSheetView.Edit(ExSheet.Engine.WorkbookDocument! document) -> void
 ExBoard.BoundSheetView.Edit(ExSheet.Engine.WorkbookDocument! document, bool moved) -> void
 ExBoard.BoundSheetView.Tables.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExSheet.Engine.Value?>!>!>!
 ExBoard.BoundSheetView.Written.get -> ExSheet.Engine.WorkbookDocument!
+ExBoard.Components.ExBoard.ReviewChanges.get -> bool
+ExBoard.Components.ExBoard.ReviewChanges.set -> void
 ExBoard.DataDescriptionAnswer
 ExBoard.DataDescriptionAnswer.<Clone>$() -> ExBoard.DataDescriptionAnswer!
 ExBoard.DataDescriptionAnswer.Accepted.get -> bool
@@ -210,6 +231,9 @@ ExBoard.TrendPeriod.Day = 0 -> ExBoard.TrendPeriod
 ExBoard.TrendPeriod.Month = 1 -> ExBoard.TrendPeriod
 ExBoard.TrendPeriod.Quarter = 2 -> ExBoard.TrendPeriod
 ExBoard.TrendPeriod.Year = 3 -> ExBoard.TrendPeriod
+override ExBoard.BoardCellRevision.Equals(object? obj) -> bool
+override ExBoard.BoardCellRevision.GetHashCode() -> int
+override ExBoard.BoardCellRevision.ToString() -> string!
 override ExBoard.BoardFigureView.<Clone>$() -> ExBoard.BoardFigureView!
 override ExBoard.BoardFigureView.Data.get -> System.Collections.Generic.IReadOnlyList<string!>!
 override ExBoard.BoardFigureView.Equals(object? obj) -> bool
@@ -246,6 +270,8 @@ override ExBoard.SheetReadingAnswer.GetHashCode() -> int
 override ExBoard.SheetReadingAnswer.ToString() -> string!
 override sealed ExBoard.BoardFigureView.Equals(ExBoard.BoardView? other) -> bool
 override sealed ExBoard.BoardSheetView.Equals(ExBoard.BoardView? other) -> bool
+static ExBoard.BoardCellRevision.operator !=(ExBoard.BoardCellRevision? left, ExBoard.BoardCellRevision? right) -> bool
+static ExBoard.BoardCellRevision.operator ==(ExBoard.BoardCellRevision? left, ExBoard.BoardCellRevision? right) -> bool
 static ExBoard.BoardFigureView.operator !=(ExBoard.BoardFigureView? left, ExBoard.BoardFigureView? right) -> bool
 static ExBoard.BoardFigureView.operator ==(ExBoard.BoardFigureView? left, ExBoard.BoardFigureView? right) -> bool
 static ExBoard.BoardSheetView.operator !=(ExBoard.BoardSheetView? left, ExBoard.BoardSheetView? right) -> bool

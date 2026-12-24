@@ -28,7 +28,7 @@ class FakeDotNet implements DotNetHandle {
 
 function attachJson(razorSlots: WireRazorSlots | null): string {
     const init: WireAttach = {
-        options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, hears: [] }, circuit: false, board: boardJson, data: {}, sent: [], sources: {}, diff: null, diffsSent: 0, razorSlots,
+        options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, reviewChanges: false, hears: [] }, circuit: false, board: boardJson, data: {}, sent: [], sources: {}, diff: null, diffsSent: 0, razorSlots,
     };
     return JSON.stringify(init);
 }
@@ -121,7 +121,7 @@ describe('A Board\'s Razor slots', () => {
         const [gridMade, pivotMade, gridAgain, pivotAgain] = viewsGiven.map(given => given.chrome);
         expect(gridAgain).toBe(gridMade);
         expect(pivotAgain).toBe(pivotMade);
-        await board.update(JSON.stringify({ options: { width: 900, locale: 'en-GB', sanitizeFormulas: false, hears: [] }, sent: [] }), []);
+        await board.update(JSON.stringify({ options: { width: 900, locale: 'en-GB', sanitizeFormulas: false, reviewChanges: false, hears: [] }, sent: [] }), []);
         expect(drawnWith).toHaveLength(1);
         board.dispose();
     });

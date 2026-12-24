@@ -9,10 +9,7 @@ import { errorSource, formulasOf, nameOf, shown, type CellPlace } from './sheet-
 import { checksOf, type SheetCheck } from './sheet-checks';
 import type { SheetConflict } from './sheet-merge';
 import { cellJson, changedCells } from './sheet-workbook';
-import { and, count, grouped } from './words';
-
-/** How many cells of a sheet an answer names, whatever it says of them. */
-const cellsTold = 40;
+import { and, count, told } from './words';
 
 /** A sheet said in words: its Sheets, each with the cells in use and its Formulas, then the Formulas that answer an
  * error, each with the cell where it began, the values of its inputs no sheet number holds, and what looks wrong in it
@@ -106,12 +103,6 @@ function held(workbook: Workbook, sheet: string, at: string): string {
     const found = workbook.find(sheet);
     const json = found === undefined ? 'null' : cellJson(found, CellAddress.parse(at));
     return json === 'null' ? 'empty' : json;
-}
-
-// The first cells said, and how many more there are: only those are worked out.
-function told<T>(items: readonly T[], say: (item: T) => string): string {
-    const more = items.length - cellsTold;
-    return `${items.slice(0, cellsTold).map(item => say(item)).join('; ')}${more > 0 ? `; and ${grouped(more)} more` : ''}`;
 }
 
 // The cells from the first to the last that hold or show anything.

@@ -40,6 +40,7 @@ export { answerBoardSpec, boardChartViewId, boardDeclarationOf, boardOfChart, bo
 export { sayFigures } from './board-figures';
 export type { DataDescriptionAnswer, DescribeDataTool } from './describe-data';
 export { answerDescribeData, describeDataTool, describeSnapshot } from './describe-data';
+export type { BoardCellRevision } from './sheet-revision';
 export type { SheetReadingAnswer } from './sheet-reading';
 export { answerReadSheet, readSheetTool } from './sheet-reading';
 export type { BoardColumnKinds, BoardDiffParts, BoardDiffReading, BoardEnteredRow } from './board-diff';

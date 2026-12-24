@@ -8,7 +8,7 @@
 @* A Board whose sheet an AI wrote (/board-sheet, ADR-0800), the Board of the React DemoHost's page: Excel's Formulas over the
    Board's input, which the user works in. The Board crosses as JSON and the sheet is computed in the browser; what the user
    changes comes back as its Board Diff, and "Draw again" binds the Board afresh with it laid over. "The AI changes
-   the sheet" lays its next Board over what the user typed, in the sheet where it stands (ADR-0804). *@
+   the sheet" lays its next Board over what the user typed, in the sheet where it stands (ADR-0804), and marks each cell it changes for the user to keep or put back (ADR-0890). *@
 <DemoChromeAssets>
     <Head>
         <ExPivotStylesheet />
@@ -18,7 +18,7 @@
 </DemoChromeAssets>
 
 <h1>A sheet on a Board</h1>
-<ExBoard.Components.ExBoard Board="_drawn" Data="_data" Width="1100" Diff="_laid" OnDiff="Changed" />
+<ExBoard.Components.ExBoard Board="_drawn" Data="_data" Width="1100" ReviewChanges Diff="_laid" OnDiff="Changed" />
 <button type="button" id="again" @onclick="DrawAgain">Draw again with these changes</button>
 <button type="button" id="change" @onclick="Change">The AI changes the sheet</button>
 <pre id="diff" role="log" style="white-space: pre-wrap">@_diff</pre>

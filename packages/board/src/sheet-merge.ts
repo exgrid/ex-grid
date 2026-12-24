@@ -26,6 +26,8 @@ type Run = readonly [first: number, last: number, parts: Json];
 
 /** The members that say what a cell holds; a cell has one of them, or none. */
 const contentKeys = ['formula', 'number', 'text', 'boolean', 'error'] as const;
+/** The members that say how what a cell holds looks, and so say nothing of an empty one. */
+const unseenKeys = ['format', 'align', 'font'] as const;
 const axisKeys = ['columns', 'rows', 'columnWidths'] as const;
 const noParts: Json = Object.freeze({});
 
@@ -70,6 +72,33 @@ export function revertCells(written: WorkbookDocument, user: WorkbookDocument, c
         return { ...sheet, cells: inOrder([...kept, ...(was === undefined ? [] : cellsOf(was).filter(picked))]) };
     });
     return WorkbookDocument.fromJson(JSON.stringify({ ...mine, sheets }));
+}
+
+/** The cells of `now` that look otherwise than in `was`, whatever they hold. One empty in both looks otherwise by its fill or its borders
+ * alone: the format or the font of nothing is not seen. */
+export function restyledCells(was: WorkbookDocument, now: WorkbookDocument): readonly { readonly sheet: string; readonly at: string }[] {
+    const before = sheetsOf(parsed(was));
+    return [...sheetsOf(parsed(now))].flatMap(([key, sheet]) => {
+        const old = before.get(key);
+        const [had, has] = [new Cells(old === undefined ? noParts : old), new Cells(sheet)];
+        return [...new Set([...had.keys(), ...has.keys()])].filter(at => {
+            const cells = [had.at(at), has.at(at)];
+            const isEmpty = cells.every(cell => same(contentOf(cell), noParts));
+            const [looked, looks] = cells.map(cell => others(noParts, cell, noParts, ['at', ...contentKeys, ...(isEmpty ? unseenKeys : [])]));
+            return !same(looked, looks);
+        }).map(at => ({ sheet: nameOf(sheet), at }));
+    });
+}
+
+/** `before` as a document its cells can be laid back from, cell by cell, over `now`: the Sheets of `now` with the cells `before` holds of
+ * each, and a Sheet `before` does not have as it is, since it is put back by its tab and not by its cells (ADR-0890). */
+export function reviewBase(before: WorkbookDocument, now: WorkbookDocument): WorkbookDocument {
+    const [was, root] = [sheetsOf(parsed(before)), parsed(now)];
+    const sheets = [...sheetsOf(root)].map(([key, sheet]) => {
+        const old = was.get(key);
+        return old === undefined ? sheet : { ...sheet, cells: cellsOf(old) };
+    });
+    return WorkbookDocument.fromJson(JSON.stringify({ ...root, sheets }));
 }
 
 function mergedSheet(was: Json, mine: Json, now: Json, conflicts: SheetConflict[]): Json {

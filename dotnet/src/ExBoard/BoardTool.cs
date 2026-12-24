@@ -21,7 +21,13 @@ public sealed record BoardSpecTool(string Name, string Description, string Input
 /// <param name="Text">The Board said in words, or the refusal: one sentence naming the path and the reason.</param>
 /// <param name="Board">The Board read, when accepted: what a workflow saves and runs again.</param>
 /// <param name="Bound">The Board bound to the tables its Data Handles name, when accepted: what the host draws now.</param>
-public sealed record BoardSpecAnswer(bool Accepted, string Text, BoardReading? Board, BoundBoard? Bound);
+public sealed record BoardSpecAnswer(bool Accepted, string Text, BoardReading? Board, BoundBoard? Bound)
+{
+    /// <summary>The cells of the sheets drawn before that the Board changes, of what the user had before them (ADR-0890), in
+    /// their order: for a host that keeps a record of what an AI did, or asks before it draws. Empty where the call was answered
+    /// without the Board drawn before, and where it is refused.</summary>
+    public IReadOnlyList<BoardCellRevision> Revisions { get; init; } = [];
+}
 
 public static partial class BoardSpec
 {
@@ -135,7 +141,12 @@ public static partial class BoardSpec
             }
             var reverted = resetting.Count == 0 ? "" : $" The user's changes to {And(resetting)} are dropped, as the call asks.";
             var told = figures ? $"\n{SayFigures(bound)}" : "";
-            return new BoardSpecAnswer(true, SayCall(Say(bound), data, byValue) + reverted + told, board, bound);
+            var revisions = drawn is null ? [] : SheetRevision.Of(bound, drawn, diff, culture ?? CultureInfo.InvariantCulture);
+            var revised = string.Concat(bound.Views.OfType<BoundSheetView>()
+                .Select(view => (View: view, Cells: revisions.Where(cell => cell.View == view.View.Id).ToList()))
+                .Where(sheet => sheet.Cells.Count > 0)
+                .Select(sheet => $" {SheetRevision.Say(sheet.View.View.Id, sheet.Cells, sheet.View.Document.Sheets.Count > 1)}"));
+            return new BoardSpecAnswer(true, SayCall(Say(bound), data, byValue) + reverted + revised + told, board, bound) { Revisions = revisions };
         }
         catch (BoardRefusedException e)
         {

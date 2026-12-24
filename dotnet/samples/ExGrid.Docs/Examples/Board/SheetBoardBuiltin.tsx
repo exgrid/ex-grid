@@ -36,7 +36,7 @@ export default function SheetBoardBuiltin(): ReactElement {
                       onChange={event => { setCall(event.target.value); }} />
             <button type="button" onClick={send}>Send the call</button>
             <p role="status" style={{ fontSize: 13, whiteSpace: 'pre-wrap' }}>{said.text}</p>
-            <ExBoard board={drawn.board} data={data} diff={diff} onDiff={setChanged} width={900} temporal={Temporal} />
+            <ExBoard board={drawn.board} data={data} diff={diff} onDiff={setChanged} reviewChanges width={900} temporal={Temporal} />
             <p>
                 <input aria-label="Cells" value={cells} onChange={event => { setCells(event.target.value); }} />{' '}
                 <button type="button" onClick={() => { setRead(readCells(cells, drawn.board, changed)); }}>Read the cells</button>

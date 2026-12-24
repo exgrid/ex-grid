@@ -77,6 +77,14 @@ public sealed class ExBoard : ComponentBase, IAsyncDisposable
     /// </summary>
     [Parameter] public bool SanitizeFormulas { get; set; }
 
+    /// <summary>
+    /// Whether the user goes through what an AI changed of a sheet (ADR-0890): off unless set. A Board drawn after another that
+    /// had the sheet marks each cell it changes, and under the sheet a strip walks them, and keeps each or puts it back. A cell put
+    /// back is the user's word against the Board's, in the Diff as any the user typed. What was not gone through stands as the Board
+    /// wrote it.
+    /// </summary>
+    [Parameter] public bool ReviewChanges { get; set; }
+
     /// <summary>Raised when the user confirms an output the Board declares (ADR-0340, Q6), and only then: a selection on
     /// the way raises nothing.</summary>
     [Parameter] public EventCallback<BoardOutput> OnOutput { get; set; }
@@ -575,6 +583,7 @@ public sealed class ExBoard : ComponentBase, IAsyncDisposable
         var culture = global::ExGrid.Data.HeldCultures.NameOf(Culture ?? CultureInfo.InvariantCulture);
         json.WriteString("locale", culture.Length == 0 ? "invariant" : culture);
         json.WriteBoolean("sanitizeFormulas", SanitizeFormulas);
+        json.WriteBoolean("reviewChanges", ReviewChanges);
         json.WriteStartArray("hears");
         if (OnOutput.HasDelegate)
             json.WriteStringValue("output");

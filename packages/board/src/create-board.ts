@@ -15,6 +15,7 @@ import type { BoardCell, BoardReading, BoardRow } from './board-spec';
 import { bindBoard, bindBoardThrough, type BoundBoard, type BoundChartView, type BoundFigureView, type BoundGridView, type BoundPivotView } from './bound-board';
 import type { BoundSheetView } from './bound-sheet';
 import type { BoardEntry } from './entered-input';
+import { SheetReview } from './sheet-review';
 import { sameWorkbook } from './sheet-workbook';
 import { emsOf, type FigureTrendPoint } from './figure';
 import { figureName, keptText } from './figure-spec';
@@ -68,6 +69,12 @@ export interface BoardOptions {
      * layout, a chart's series, range or axis, a sheet's cells, what they fill in of a grid's rows — with the whole Board Diff. The Board is never rewritten; the host
      * keeps this ({@link BoardDiff.toJson}) and hands it back as `diff` next time. */
     readonly onDiff?: (diff: BoardDiff) => void;
+    /**
+     * Whether the user goes through what an AI changed of a sheet (ADR-0890): off unless set. A Board drawn after another that had
+     * the sheet marks each cell it changes, and under the sheet a strip walks them, and keeps each or puts it back. A cell put back is the
+     * user's word against the Board's, in the Diff as any the user typed. What was not gone through stands as the Board wrote it.
+     */
+    readonly reviewChanges?: boolean;
     /** The Chrome each kind of view is drawn with (ADR-0390): a Wrapper's, or the Consumer's own; the built-in
      * markup where a kind has none. A new one dresses the views again, and the same one costs nothing. */
     readonly chrome?: BoardChrome | undefined;
@@ -161,6 +168,8 @@ interface KeptSheet {
     given: WorkbookDocument;
     /** Whether the user had moved cells before the Sheet was made, which its undo stack does not know. */
     movedBefore: boolean;
+    /** What a Board changed of it that the user has not gone through (ADR-0890). */
+    review?: SheetReview;
 }
 
 /** @internal Draws a Board with the mounts it is given; {@link createBoard} hands it the family's. */
@@ -442,7 +451,7 @@ export class BoardDrawing {
             case 'pivot': this.#mounted.push(this.#pivot(bound, view, row, host, section)); break;
             case 'chart': this.#mounted.push(this.#chart(bound, view, row, cell, shares, host)); break;
             case 'figure': this.#mounted.push(drawnFigure(view, host, () => this.#share(row, cell, shares))); break;
-            case 'sheet': this.#mounted.push(this.#sheet(bound, view, row, cell, shares, host)); break;
+            case 'sheet': this.#mounted.push(this.#sheet(bound, view, row, cell, shares, host, section)); break;
             default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
         }
         return section;
@@ -778,7 +787,9 @@ export class BoardDrawing {
         return kept;
     }
 
-    #sheet(bound: BoundBoard, view: BoundSheetView, row: BoardRow, cell: BoardCell, shares: number, empty: HTMLElement): Mounted {
+    #sheet(bound: BoundBoard, view: BoundSheetView, row: BoardRow, cell: BoardCell, shares: number, empty: HTMLElement, section: HTMLElement): Mounted {
+        const had = this.#kept.find(kept => kept.id === view.view.id);
+        const [was, movedBefore] = [had?.sheet.workbook.toDocument(), had === undefined || had.movedBefore || had.sheet.cellsMoved];
         const before = this.#keptSheet(view);
         const host = before === undefined ? empty : before.host;
         if (before !== undefined) empty.replaceWith(host);
@@ -799,11 +810,13 @@ export class BoardDrawing {
             onWorkbookChanged: raised => {
                 if (this.#bound !== bound) return;
                 drawn.given = raised;
-                view.edit(raised, drawn.movedBefore || drawn.sheet.cellsMoved);
+                const moved = drawn.movedBefore || drawn.sheet.cellsMoved;
+                view.edit(raised, moved);
+                if (!this.#binding) drawn.review?.edited(raised, moved);
                 this.#changed();
             },
         });
-        const drawn = before === undefined
+        const drawn: KeptSheet = before === undefined
             ? { id: view.view.id, host, sheet: this.#mounts.sheet(host, options(view.document)), given: view.document, movedBefore: view.change?.moved === true }
             : before;
         const { sheet } = drawn;
@@ -815,6 +828,13 @@ export class BoardDrawing {
             sheet.fitColumns();
         };
         push();
+        // What the Board changed of the sheet the user had is told from the two documents, however the sheet came to it. Cells the user had moved
+        // stand where the Board writes others, so the new sheet is not compared with theirs.
+        if (this.#options.reviewChanges === true && was !== undefined && !movedBefore && !sameWorkbook(was, view.document)) {
+            drawn.review ??= new SheetReview(sheet, view.view.id, view.document, made);
+            drawn.review.changed(was, sheet.workbook.toDocument());
+        }
+        if (drawn.review !== undefined) section.append(drawn.review.element);
         this.#sheets.push(drawn);
         return {
             destroy: () => {
