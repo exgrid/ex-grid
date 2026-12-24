@@ -46,6 +46,7 @@ import { ComputedColumnsPage } from './pages/computed-columns';
 import { PinnedRows } from './pages/pinned-rows';
 import { RowHeightsPage } from './pages/row-heights';
 import { WrappedTextPage } from './pages/wrapped-text';
+import { RepeatedValuesPage } from './pages/repeated-values';
 import { RowGroupsPage } from './pages/row-groups';
 import { RowPanelsPage } from './pages/row-panels';
 import { Features } from './pages/features';
@@ -102,7 +103,7 @@ declare global {
 window.exDemo = Object.freeze({ navigateTo });
 
 const pages = { '': Home, virtual: Virtual, wide: Wide, fetch: Fetch, 'grid-live-local': GridLiveLocal, features: Features, 'editable-rows': EditableRows, 'column-editors': ColumnEditors, search: Search, undo: Undo, 'undo-server': UndoServer, 'pinned-rows': PinnedRows, 'computed-columns': ComputedColumnsPage, 'row-groups': RowGroupsPage, 'group-toggle': GroupToggle, 'filter-panel': FilterPanel, cells: Cells, chart: Chart, 'chart-amounts': ChartAmounts, 'chart-lying': ChartLying, 'chart-walk': ChartWalk, 'chart-groups': ChartGroups, 'chart-select': ChartSelect, 'chart-open': ChartOpen, 'chart-sync': ChartSyncPage, 'chart-zoom': ChartZoomPage, 'chart-breaks': ChartBreaks, 'chart-periods': ChartPeriodsPage, 'chart-navigator': ChartNavigatorPage, 'chart-followed': ChartFollowed, 'chart-crosshair': ChartCrosshair, 'chart-updates': ChartUpdatesPage, 'chart-sketches': ChartSketches, 'chart-bridge': ChartBridge, 'chart-candles': ChartCandles, scatter: Scatter, 'chart-spec': ChartSpecPage, surface: Surface,
-    'row-heights': RowHeightsPage, 'wrapped-text': WrappedTextPage, 'row-panels': RowPanelsPage,
+    'row-heights': RowHeightsPage, 'wrapped-text': WrappedTextPage, 'row-panels': RowPanelsPage, 'repeated-values': RepeatedValuesPage,
     'chart-showcase/exposure': ExposureShowcase, 'chart-showcase/cds-spread': CdsSpreadShowcase,
     'chart-showcase/fx-volatility': FxVolatilityShowcase, 'chart-showcase/equity-index': EquityIndexShowcase,
     'chart-showcase/binomial-lattice': BinomialLatticeShowcase, 'chart-showcase/curves': CurvesShowcase,

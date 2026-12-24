@@ -734,6 +734,8 @@ const INTERNAL_CLASSES = [
     'ex-row-panel', 'ex-row-panel-slot', 'ex-row-panel-empty',
     // The painted cells of a Merged Cell and its text (ADR-0877, entered in ADR-0029).
     'ex-merged', 'ex-merged-on', 'ex-merged-down', 'ex-merged-rows', 'ex-merged-lines', 'ex-merged-text', 'ex-merged-drawing',
+    // The cells of a Value Run (ADR-0878, entered in ADR-0029).
+    'ex-repeated', 'ex-repeated-on',
 ];
 
 /** The same section's prefixes: every popover part not named above, and every part of Find. */

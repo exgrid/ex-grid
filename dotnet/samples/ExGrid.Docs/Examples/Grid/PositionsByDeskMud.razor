@@ -1,0 +1,29 @@
+@using System.Globalization
+@using ExGrid.Cells
+@using ExGrid.Columns
+
+@* Positions by desk, trader and instrument, each name shown once for the rows that hold it (ADR-0878). Every row still has its own. *@
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExGrid TRow="Position" Source="_source" Columns="_columns" Chrome="_chrome" PinnedColumnCount="1" ViewportHeight="400"
+            ViewportWidth="ViewportSize.Stretch" />
+</MudExGridPaper>
+
+@code {
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+    private static readonly MudGridChrome _chrome = new();
+
+    // Handed in by desk and by trader, so that the rows of one stand together.
+    private readonly InMemoryGridSource<Position> _source = GridSource.From(Position.Sample(3_000)
+        .OrderBy(p => p.Desk, StringComparer.Ordinal).ThenBy(p => p.Trader, StringComparer.Ordinal).ThenBy(p => p.Instrument, StringComparer.Ordinal).ToArray());
+
+    // The first three columns show a value that goes on down the rows once.
+    private readonly GridColumn<Position>[] _columns =
+    [
+        new("Desk", ColumnType.Text, p => p.Desk, width: new(ColumnWidth.Fixed(100))) { RepeatedValues = RepeatedValues.Once },
+        new("Trader", ColumnType.Text, p => p.Trader, width: new(ColumnWidth.Fixed(110))) { RepeatedValues = RepeatedValues.Once },
+        new("Instrument", ColumnType.Text, p => p.Instrument, width: new(ColumnWidth.Fixed(130))) { RepeatedValues = RepeatedValues.Once },
+        new("Id", ColumnType.Number, p => p.Id, width: new(ColumnWidth.Fixed(80))),
+        new("Quantity", ColumnType.Number, p => p.Quantity, format: v => ((int)v).ToString("N0", Invariant), width: new(ColumnWidth.Fixed(110))),
+        new("Pnl", ColumnType.Number, p => p.Pnl, header: "P&L", format: v => ((decimal)v).ToString("N2", Invariant), width: new(ColumnWidth.Fixed(140))),
+    ];
+}

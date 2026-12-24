@@ -70,3 +70,8 @@ ADR-0027's "Zebra striping — resolved: not offered" and ADR-0030's "`Striped` 
 rewritten to point here, each keeping what it said and why it changed. The Focus band is not
 superseded: it answers *where am I*, which a stripe does not — a stripe is appearance, and is off
 unless a Consumer asks for it.
+
+## A joined cell takes no stripe *(2026-12-24, [ADR-0878](./0878-repeated-values-in-a-column-are-shown-once-and-every-row-still-holds-its-own.md))*
+
+The cells of a Value Run, in a column that shows repeated values once, stand on the grid's own ground, in a Pinned Column and
+beside it: a band across half of them would divide what the column paints as one. The row's other cells keep their stripe.

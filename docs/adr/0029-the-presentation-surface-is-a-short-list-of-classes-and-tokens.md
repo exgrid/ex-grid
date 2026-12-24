@@ -433,6 +433,8 @@ is added to the stable table, so what a Consumer may style does not grow:
 - a Merged Cell's painted cells, `ex-merged`, with `ex-merged-on`, `ex-merged-down` and `ex-merged-rows` for how it goes on beyond
   each, its text's `ex-merged-text` and `ex-merged-lines`, and `ex-merged-drawing`, which its Data Bar, icon and mark stand in
   ([ADR-0877](./0877-a-sheets-merged-cells-are-one-cell-to-select-edit-and-paint-and-hold-one-entry.md), entered here on 2026-12-24);
+- a cell of a Value Run, `ex-repeated`, and `ex-repeated-on` where the run goes on below it
+  ([ADR-0878](./0878-repeated-values-in-a-column-are-shown-once-and-every-row-still-holds-its-own.md), entered here on 2026-12-24);
 - the Sheet's appearance families, generated from document data: `ex-lined`, `ex-fill-<rgb>`,
   `ex-font-xb`, `ex-font-xi`, and the Border sides `ex-lt-…`, `ex-lr-…`, `ex-lb-…`, `ex-ll-…` (a side,
   a style and a colour); and beside them a Split Fill's `ex-fill-<rgb>-<rgb>`, its upper-left colour

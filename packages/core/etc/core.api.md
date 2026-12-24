@@ -1205,6 +1205,7 @@ export interface GridColumn<Row> extends QueryColumn<Row> {
     readonly headerAlign?: CellAlign;
     readonly headingGap?: HeadingGap;
     readonly mark?: boolean;
+    readonly repeatedValues?: 'everyRow' | 'once';
     readonly template?: GridTemplate<Row>;
     readonly tone?: (value: unknown) => CellTone;
     readonly validate?: (row: Row, text: string, signal: AbortSignal) => EditVerdict | PromiseLike<EditVerdict>;

@@ -437,6 +437,16 @@ describe('rows let go', () => {
         expect(told()).toHaveLength(3);
     });
 
+    it('ADR-0878: a column .NET shows repeats once in is painted so: two dates .NET sent apart are one value, and figures of one text are two', () => {
+        const once = { ...book, repeatsOnce: true } as const;
+        const { root } = mount({
+            options: options({ columns: [{ ...once, name: 'AsOf', type: 'date' }, { ...once, name: 'Rate', type: 'number', format: 'N2 en-GB' }] }),
+            state: state(1, [1.234, 1.234, 1.2341].map((rate, at) => ({ i: at + 1, c: [{ $: 'd', v: '639029952000000000' }, rate], t: [null, '1.23'] }))),
+        });
+        const shown = [1, 2].map(column => Array.from(root.querySelectorAll(`.ex-row > [aria-colindex="${column}"]`), cell => cell.textContent));
+        expect(shown.map(texts => texts.map(text => text !== ''))).toEqual([[true, false, false], [true, false, true]]);
+    });
+
     it('ADR-0872: a .NET source that does not fit its rows is told nothing, and its wrapped cells show the lines their rows hold', () => {
         const dotnet = new FakeDotNet();
         const { root } = mount({

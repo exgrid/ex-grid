@@ -335,12 +335,16 @@
    grid's own ground and paints the rule on its last row alone, as a Pinned Column's cell does on every one. */
 :where(.ex-cell.ex-merged) { position: relative; }
 .ex-cell.ex-merged-on { --ex-column-rule-color: transparent; }
-:where(.ex-cell.ex-merged-rows) {
+:where(.ex-cell.ex-merged-rows, .ex-cell.ex-repeated) {
     --ex-row-rule: linear-gradient(to top, var(--ex-row-rule-color, transparent) 0 var(--ex-rule-dp, 1px), transparent var(--ex-rule-dp, 1px));
     background-color: var(--ex-background, Canvas);
     background-image: var(--ex-row-rule), var(--ex-split, none);
 }
-.ex-cell.ex-merged-down { --ex-row-rule: none; }
+.ex-cell.ex-merged-down, .ex-cell.ex-repeated-on { --ex-row-rule: none; }
+/* A Value Run in a column that shows repeated values once (ADR-0878) stands on that ground too, over its row's stripe and rule,
+   with the rule on the run's last row alone. No stripe on a Pinned Column's either, whose cells paint their row's for themselves:
+   at that rule's specificity, after it, and before the grounds that carry meaning. */
+.ex-row-stripe .ex-pinned:where(.ex-repeated) { --ex-tint: linear-gradient(transparent, transparent); }
 .ex-merged-text {
     box-sizing: border-box;
     padding-left: var(--ex-cell-padding-x, 8px);
