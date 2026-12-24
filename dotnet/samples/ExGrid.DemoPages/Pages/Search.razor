@@ -11,7 +11,7 @@
         ShowFilterBuilder="Conditions is not null" RowHeight="28" ViewportHeight="360" ViewportWidth="@(Edges is null ? 560 : 360)"
         ColumnChoices="_choices" OnColumnsChosen="_chosen" PinnedColumnCount="_pinned"
         PinnedTrailingColumnCount="_trailing" OnPinnedTrailingCountChanged="_trailingChanged"
-        OnEdit="_edited" OnInsertRows="_inserted" OnDeleteRows="_deleted" />
+        OnEdit="_edited" OnInsertRows="_inserted" OnDeleteRows="_deleted" ShowEmptyMessage="Cut is not null" />
 
 @code {
     // `/search?conditions=1` shows the Filter Builder too, whose button stands between the box and the grid (ADR-0855).
@@ -25,6 +25,9 @@
 
     // `/search?edits=1` takes rows added and deleted, and a Book typed (ADR-0858).
     [SupplyParameterFromQuery] private string? Edits { get; set; }
+
+    // `/search?cut=1` leaves Notional too narrow for its header and its figures, and says when no row is left (ADR-0859).
+    [SupplyParameterFromQuery] private string? Cut { get; set; }
 
     private EventCallback<GridEditIntent<SearchedTrade>> _edited;
     private EventCallback<GridInsertRowsIntent<SearchedTrade>> _inserted;
@@ -66,6 +69,8 @@
             _inserted = EventCallback.Factory.Create<GridInsertRowsIntent<SearchedTrade>>(this, Insert);
             _deleted = EventCallback.Factory.Create<GridDeleteRowsIntent>(this, Delete);
         }
+        if (Cut is not null)
+            _columns = [.. Columns.Select(c => c.Name == "Notional" ? new("Notional", ColumnType.Number, t => t.Notional, header: "Notional in euros", width: Fixed(44), format: v => ((decimal)v).ToString("N0", CultureInfo.InvariantCulture)) : c)];
         if (Edges is not null)
         {
             (_pinned, _trailing) = (1, 1);

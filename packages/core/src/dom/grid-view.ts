@@ -41,7 +41,7 @@ import { GridPasteIntent } from '../clipboard/paste-intent';
 import { ColumnGeometry, type ColumnBand, type ColumnRange } from '../columns/column-geometry';
 import { HeaderGroup, HeaderGroupLayout, type HeaderGroupToggle, type HiddenMark, type ResolvedHeaderGroup } from '../columns/header-groups';
 import { reorderColumns } from '../columns/header-reorder';
-import { decideOverflow } from '../columns/overflow-rules';
+import { decideOverflow, type OverflowDecision } from '../columns/overflow-rules';
 import { changeHighlightShowingUntil } from '../cells/change-highlight';
 import { entryFor, rawText, textFor } from '../cells/display-text';
 import { checkedVerdict, GridEditIntent, type EditDiscardReason, type EditVerdict, type GridOverwriteNotice } from '../cells/edit-intent';
@@ -101,6 +101,7 @@ import { checkedGridFont, familyNames, fontKeyText, type FontKey, type FontReadi
 import { gridFontKey } from '../text-geometry';
 import { ClipboardLedger, type LedgerWrite } from './clipboard-ledger';
 import { GridDeleteRowsIntent, GridInsertRowsIntent, insertionBeside, placeOfAdded, rowsRefusal, rowsTouched, type RowsAdded, type RowsRefusalReason } from '../rows/row-intents';
+import { emptyLabelIds } from '../chrome/empty-words';
 import { rowLabelIds, rowsRefusalLabelIds } from '../chrome/row-words';
 import { ColumnStyles, trailingEdge } from './column-styles';
 import { cellBox, editorAway, keyFieldBox, opensAnEdit } from './cell-editing';
@@ -137,6 +138,7 @@ import { barElements, iconElement, markElement } from './cell-drawing';
 import { CellPaint, type CellPaintOptions, type GridCellButton } from './cell-paint';
 import { GroupPanel, groupPanelDeclarations, groupedWith, type GroupPanelDeclarations, type GroupPanelOptions } from './group-panel';
 import { checkedHeaderButton, type GridHeaderBox, type GridHeaderButton, type GridHeaderButtonPress, type GridHeaderPlace } from './header-button';
+import { EmptyMessage } from './empty-message';
 import { FilterRow, type FilterRowField, type FilterRowOptions } from './filter-row';
 import { FilterBuilderBand, FilterBuilderPanel, type FilterBuilderOptions } from './filter-builder';
 import { groupSummary, type FilterBuilderColumn } from '../chrome/filter-builder-model';
@@ -808,6 +810,13 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
      * column is filtered, a mark with nothing to press: an Auto column its header decides is that much wider while
      * the Filter names it, and a width that was set stands (ADR-0502). */
     readonly hideColumnMenu?: boolean;
+    /** Shows nothing where the pointer rests on a cell or a header that is cut (ADR-0859): its whole text is shown there unless
+     * given, below it, and `cellMessage`'s sentence stands in its place where it has one. */
+    readonly hideFullText?: boolean;
+    /** Says that there is nothing to show where the grid has no rows, and offers to clear a filter that left none (ADR-0859).
+     * Off unless given, because a grid handed no rows cannot tell whether they are still on their way: a Grid Source that
+     * fetches says so, and nothing is said until it has answered. */
+    readonly showEmptyMessage?: boolean;
     /**
      * How every header lays out what stands beside its label (ADR-0500); `'standard'` unless given, which is the
      * layout an untouched grid always had. Under either, the ▾ of a column the Filter holds a spec for is painted as
@@ -1254,6 +1263,21 @@ interface SettledMessage<Row> {
     readonly awaited: boolean;
 }
 
+/** What a cell that paints its value holds, and how it fits (ADR-0016). */
+interface CellFit {
+    readonly value: unknown;
+    /** The value as text: its accessible name. */
+    readonly text: string;
+    /** What it paints where that fits: the text, or what the Consumer paints in its place (ADR-0050). */
+    readonly painted: string;
+    readonly numeric: boolean;
+    readonly toggles: boolean;
+    readonly button: GridCellButton | undefined;
+    readonly metrics: CellTextMetrics;
+    readonly widthPx: number;
+    readonly decision: OverflowDecision;
+}
+
 /** A row as it was last painted: what decides whether it is painted again (ADR-0003). */
 interface PaintedRow<Row> {
     readonly element: HTMLElement;
@@ -1443,6 +1467,8 @@ interface Taken<Row> {
     readonly hideCopyWithHeaders: boolean;
     readonly chrome: GridChrome<Row> | undefined;
     readonly hideColumnMenu: boolean;
+    readonly hideFullText: boolean;
+    readonly showEmptyMessage: boolean;
     readonly headerDisplay: GridHeaderDisplay;
     readonly onColumnHidden: ((column: string) => void) | undefined;
     readonly onPinnedCountChanged: ((count: number) => void) | undefined;
@@ -2764,6 +2790,12 @@ export class GridView<Row> {
     // once the pass that reveals it has painted it (ADR-0853).
     readonly #filterRow: FilterRow;
     #showFilterRow = false;
+    #hideFullText = true;
+    #showEmptyMessage = false;
+    // Where the pointer has come to rest (ADR-0859): a cell, or a column's header.
+    #restsOn: CellPosition | { readonly header: number } | undefined;
+    #stopEscape: (() => void) | undefined;
+    readonly #empty = new EmptyMessage();
     #filterFieldOwed: string | undefined;
     #barRead: BarReading<Row> | undefined;
     readonly #appearances = new RowAppearances<Row>();
@@ -3466,6 +3498,7 @@ export class GridView<Row> {
     destroy(): void {
         if (this.#destroyed) return;
         this.#destroyed = true;
+        this.#hearEscape(false);
         this.#watchFonts(undefined);
         for (const drawn of this.#heldDrawn.splice(0)) drawn();
         this.#cancelSettle?.();
@@ -3903,6 +3936,9 @@ export class GridView<Row> {
         // The band comes off the scroll budget, and the refusal names the band (ADR-0032): a Viewport that
         // cannot hold it and one row shows headers and no data, which reads as an empty result.
         // A hidden header takes no band (ADR-0050, item 1).
+        const { hideFullText, showEmptyMessage }: { readonly hideFullText?: unknown; readonly showEmptyMessage?: unknown } = options;
+        if (hideFullText !== undefined && typeof hideFullText !== 'boolean') throw new TypeError('hideFullText is true or false.');
+        if (showEmptyMessage !== undefined && typeof showEmptyMessage !== 'boolean') throw new TypeError('showEmptyMessage is true or false.');
         const { showFilterRow }: { readonly showFilterRow?: unknown } = options;
         if (showFilterRow !== undefined && typeof showFilterRow !== 'boolean') throw new TypeError('showFilterRow is true or false.');
         const filterPx = showFilterRow === true && hideHeader !== true ? metrics.headerHeightPx : 0;
@@ -3959,7 +3995,7 @@ export class GridView<Row> {
             onPinnedCountChanged: options.onPinnedCountChanged, onPinnedTrailingCountChanged: options.onPinnedTrailingCountChanged, onParentWithoutHeight: options.onParentWithoutHeight, onHeaderGroupToggled: options.onHeaderGroupToggled, rowToggle, culture, temporal,
             fontKey, onFontProblem: options.onFontProblem,
             onReplace: options.onReplace, findMatch: options.findMatch, findError: options.findError, countErrors: options.countErrors, findsHeaders: options.findsHeaders !== false,
-            cellPaint: CellPaint.take(options, this.#cellPaint), headerClickSelects: headerClickSelects === true, formulaBar, grouping, showSearchBox: showSearchBox === true, showFilterBuilder: showFilterBuilder === true, columnPanel: columnPanelDeclaration(options, columns.map(({ column: { name } }) => name)), showFilterRow: filterPx > 0,
+            cellPaint: CellPaint.take(options, this.#cellPaint), headerClickSelects: headerClickSelects === true, formulaBar, grouping, showSearchBox: showSearchBox === true, hideFullText: hideFullText === true, showEmptyMessage: showEmptyMessage === true, showFilterBuilder: showFilterBuilder === true, columnPanel: columnPanelDeclaration(options, columns.map(({ column: { name } }) => name)), showFilterRow: filterPx > 0,
             rowHeadings: options.rowHeadings, rowHeadingGaps: options.rowHeadingGaps, rowNumber: options.rowNumber, rowHeadingWidth: options.rowHeadingWidth, hideHeader: hideHeader === true,
             dataEdge: options.dataEdge, ...summary, referenceOutlines: referenceOutlineOptions(options),
             point: pointOptions(options), completeEditorText: checkedCompleteEditorText(options), pointedAt: checkedPointedAt(options.pointedAt),
@@ -4215,21 +4251,27 @@ export class GridView<Row> {
         }
         this.#declaredKeys = taken.declaredKeys;
         this.#onDeclaredKey = taken.onDeclaredKey;
+        // The pointer is heard for a rest while its cell's whole text may be shown, or somebody asks why (ADR-0021's fifth entry).
+        const heardRest = this.#cellMessage !== undefined || !this.#hideFullText;
+        const hearsRest = taken.cellMessage !== undefined || !taken.hideFullText;
+        this.#hideFullText = taken.hideFullText;
+        if (hearsRest && !heardRest) {
+            this.#root.addEventListener('mousemove', this.#onRestMove);
+            this.#root.addEventListener('mouseleave', this.#onRestLeave);
+        } else if (heardRest && !hearsRest) {
+            this.#root.removeEventListener('mousemove', this.#onRestMove);
+            this.#root.removeEventListener('mouseleave', this.#onRestLeave);
+            this.#dropRest();
+        }
         if (taken.cellMessage !== this.#cellMessage) {
             const heard = this.#cellMessage !== undefined;
             this.#cellMessage = taken.cellMessage;
-            // The pointer is heard for a rest only while somebody asks why (ADR-0021's fifth entry); a message
-            // opened before goes with the question.
+            // A message opened before goes with the question.
             if (taken.cellMessage === undefined) {
-                this.#root.removeEventListener('mousemove', this.#onRestMove);
-                this.#root.removeEventListener('mouseleave', this.#onRestLeave);
                 this.#closeMessage();
                 this.#cancelMessage?.();
                 this.#cancelMessage = undefined;
-                this.#dropRest();
             } else if (!heard) {
-                this.#root.addEventListener('mousemove', this.#onRestMove);
-                this.#root.addEventListener('mouseleave', this.#onRestLeave);
                 // The Focus may already stand on a cell with something to say: it is asked as a Focus arriving is.
                 this.#scheduleMessage(this.#held.selection.focus);
             } else {
@@ -4269,6 +4311,7 @@ export class GridView<Row> {
         this.#showFilterBuilder = taken.showFilterBuilder;
         this.#columnPanel = taken.columnPanel;
         this.#showFilterRow = taken.showFilterRow;
+        this.#showEmptyMessage = taken.showEmptyMessage;
         this.#headerDisplay = taken.headerDisplay;
         this.#onColumnHidden = taken.onColumnHidden;
         this.#onPinnedCountChanged = taken.onPinnedCountChanged;
@@ -6276,10 +6319,25 @@ export class GridView<Row> {
     // message itself nothing is asked, and what is open stands. A move records where and when; the one timer
     // waits out what is left of the delay, so a pointer crossing the grid arms nothing per event.
     readonly #onRestMove = (event: MouseEvent): void => {
+        const resting = this.#restsOn;
         if (event.target !== this.#viewport) {
+            const header = this.#headerUnder(event);
+            if (header !== undefined && resting !== undefined && 'header' in resting && resting.header === header) return;
             this.#dropRest();
+            if (header !== undefined && !this.#hideFullText) {
+                this.#cancelRest = this.#reports.clock.setTimer(() => {
+                    this.#cancelRest = undefined;
+                    if (!this.#destroyed) this.#restOn({ header });
+                }, popoverDelayMs);
+            }
             return;
         }
+        // What the pointer has left says no more of itself; the next is shown once it has rested there.
+        if (resting !== undefined) {
+            const cell = this.#cellUnder(event);
+            if (cell === undefined || 'header' in resting || !sameCell(cell, resting)) this.#restOn(undefined);
+        }
+        if (this.#restAt === undefined) this.#dropRestTimer();
         this.#restAt = { x: event.offsetX, y: event.offsetY, movedAt: this.#reports.clock.now() };
         this.#cancelRest ??= this.#reports.clock.setTimer(this.#onRestWaited, popoverDelayMs);
     };
@@ -6298,16 +6356,72 @@ export class GridView<Row> {
     };
 
     #dropRest(): void {
+        this.#dropRestTimer();
+        this.#restAt = undefined;
+        this.#restOn(undefined);
+    }
+
+    #dropRestTimer(): void {
         this.#cancelRest?.();
         this.#cancelRest = undefined;
-        this.#restAt = undefined;
+    }
+
+    // The whole text of what the pointer rests on is read as it is painted (#paintMessage), so it follows the row, the
+    // width and the format under it, and goes where nothing is cut any more.
+    #restOn(target: CellPosition | { readonly header: number } | undefined): void {
+        if (this.#restsOn === target) return;
+        this.#restsOn = target;
+        this.#invalidate();
+    }
+
+    // A text on hover is dismissed without moving the pointer (WCAG 1.4.13, ADR-0583), wherever the keyboard is: the document
+    // is heard only while one stands, and the key does what it does besides.
+    #hearEscape(on: boolean): void {
+        if (on === (this.#stopEscape !== undefined)) return;
+        if (!on) {
+            this.#stopEscape?.();
+            this.#stopEscape = undefined;
+            return;
+        }
+        const heard = (event: KeyboardEvent): void => {
+            if (event.key === 'Escape') this.#dropRest();
+        };
+        const doc = this.#root.ownerDocument;
+        doc.addEventListener('keydown', heard, true);
+        this.#stopEscape = () => { doc.removeEventListener('keydown', heard, true); };
+    }
+
+    // The column whose header the pointer is over. A header's cells take no pointer of their own, so it is read by arithmetic, as a
+    // press on one is; the ▾ takes one, and in a column narrow enough it covers the label it stands beside.
+    #headerUnder(event: MouseEvent): number | undefined {
+        if (event.target === this.#header) return this.#headerColumnAt(event);
+        const button = isA(event.target, 'Element') ? event.target.closest('.ex-menu-button') : null;
+        const cell = button === null || !this.#header.contains(button) ? null : button.closest('.ex-header-cell');
+        const at = cell === null ? -1 : Number(cell.getAttribute('aria-colindex')) - 1;
+        return at >= 0 && at < this.#columns.length ? at : undefined;
+    }
+
+    // The whole text of a cell painted cut or as `####`, or of a header whose label is cut, by the widths the grid decides
+    // both from, never by a measurement (ADR-0016, ADR-0021): an estimate errs wide, so a text that is cut is never missed.
+    #cutText(target: CellPosition | { readonly header: number }): string | undefined {
+        if ('header' in target) {
+            const column = this.#columns[target.header];
+            return column !== undefined && this.#headerNeedPx(target.header) > this.#styles.geometry.declaredWidthPxOf(target.header) ? column.header : undefined;
+        }
+        const row = this.#placeholderMode && this.#bandOf(target.row) === undefined ? undefined : this.#rowAt(target.row)?.row;
+        const column = this.#columns[target.column];
+        if (row === undefined || column === undefined || !column.paintsValue || column.editor?.kind === 'checkbox') return undefined;
+        const { text, painted, decision, metrics, widthPx } = this.#fitOf(row, target.column, [...this.#painted.values()].find(({ index }) => index === target.row)?.appearance);
+        return text !== '' && (decision.isHashed || metrics.estimatePx(painted) > widthPx) ? text : undefined;
     }
 
     #onRest(x: number, y: number): void {
-        if (this.#cellMessage === undefined || this.#edit !== undefined || this.#dragging) return;
+        if (this.#edit !== undefined || this.#dragging) return;
         // Over a Row Heading there is no cell (ADR-0050, item 1).
         if (this.#rowHeadingStyle !== undefined && this.#styles.geometry.isInLead(x, this.#scrollLeftPx)) return;
         const cell = this.#cellAt(x, y);
+        if (!this.#hideFullText) this.#restOn(cell);
+        if (this.#cellMessage === undefined) return;
         const settled = this.#settledMessage;
         // Settled on already, whatever it said or has yet to say: a rest on the same cell asks nothing more.
         if (cell === undefined || (settled !== undefined && sameCell(settled.cell, cell))) return;
@@ -15298,6 +15412,7 @@ export class GridView<Row> {
         this.#paintMessage();
         this.#paintSizeTip();
         this.#paintLoading();
+        this.#paintEmpty();
         this.#paintFormulaBar();
         this.#paintGroupPanel();
         this.#paintSearchBox();
@@ -16704,9 +16819,28 @@ export class GridView<Row> {
             if (this.#message.parentNode !== dialog.said) dialog.said.append(this.#message);
             return;
         }
-        if (said === undefined || geometry === undefined || visible === undefined || this.#editorAway(said.cell, visible)) {
-            this.#messageSlot.hide();
-            this.#message.remove();
+        if (geometry === undefined || visible === undefined) {
+            this.#hideMessage();
+            return;
+        }
+        if (said === undefined) {
+            // While the Consumer is still asked about the cell, its sentence is waited for rather than drawn over.
+            const rests = edit !== undefined || this.#dragging || this.#popover !== undefined || this.#settledMessage?.awaited === true ? undefined : this.#restsOn;
+            const whole = rests === undefined ? undefined : this.#cutText(rests);
+            if (rests === undefined || whole === undefined || (!('header' in rests) && this.#editorAway(rests, visible))) this.#hideMessage();
+            else {
+                const columnAt = 'header' in rests ? rests.header : rests.column;
+                this.#placeMessage('ex-message ex-full-text', columnAt, 'header' in rests ? this.#bandHeightPx
+                    : this.#bandHeightPx + geometry.viewportTopPxOf(rests.row, this.#scrollTopPx) + this.#metrics.rowHeightPx,
+                    this.#metrics.cellMetrics.estimatePx(whole));
+                this.#sayMessage({ row: 'header' in rests ? -1 : rests.row, column: columnAt }, whole, false, 'normal');
+                if (this.#message.parentNode !== this.#root) this.#scroller.after(this.#message);
+                this.#hearEscape(true);
+            }
+            return;
+        }
+        if (this.#editorAway(said.cell, visible)) {
+            this.#hideMessage();
             return;
         }
         // What the cell wears, asked as a painted cell's state is (ADR-0006). The box is the error's only where the
@@ -16714,13 +16848,49 @@ export class GridView<Row> {
         // cell, and is drawn so that nobody takes it for a Reject (ADR-0034's note of 2026-12-08).
         const askState = this.#cellPaint.cellState;
         const cellState = askState === undefined ? 'normal' : askState(said.row, itemAt(this.#columns, said.cell.column).column);
-        setAttribute(this.#message, 'class', edit !== undefined || cellState === 'error' ? 'ex-message ex-message-error' : 'ex-message');
-        const width = Math.min(messageMaxWidthPx, this.#visibleWidthPx);
-        const left = Math.min(Math.max(0, this.#cellLeftPx(said.cell.column)), Math.max(0, this.#visibleWidthPx - width));
-        const top = this.#bandHeightPx + geometry.viewportTopPxOf(said.cell.row, this.#scrollTopPx) + this.#metrics.rowHeightPx;
-        setAttribute(this.#message, 'style', this.#underBar(`left: ${left}px; top: ${top}px; max-width: ${width}px`));
+        this.#placeMessage(edit !== undefined || cellState === 'error' ? 'ex-message ex-message-error' : 'ex-message', said.cell.column,
+            this.#bandHeightPx + geometry.viewportTopPxOf(said.cell.row, this.#scrollTopPx) + this.#metrics.rowHeightPx);
         this.#sayMessage(said.cell, said.text, edit !== undefined, cellState);
         if (this.#message.parentNode !== this.#root) this.#scroller.after(this.#message);
+    }
+
+    #hideMessage(): void {
+        this.#hearEscape(false);
+        this.#messageSlot.hide();
+        this.#message.remove();
+    }
+
+    // The message's box below the column's cell, kept inside the readable width: moved left by what its text may need, where
+    // that is known, and by the widest box otherwise.
+    #placeMessage(classes: string, column: number, top: number, needPx = messageMaxWidthPx): void {
+        setAttribute(this.#message, 'class', classes);
+        const width = Math.min(messageMaxWidthPx, this.#visibleWidthPx);
+        const left = Math.min(Math.max(0, this.#cellLeftPx(column)), Math.max(0, this.#visibleWidthPx - Math.min(width, needPx)));
+        setAttribute(this.#message, 'style', this.#underBar(`left: ${left}px; top: ${top}px; max-width: ${width}px`));
+    }
+
+    // Says that no row is there (ADR-0859), in the middle of where they would stand, and once aloud. Nothing is said while an
+    // answer is on its way or one failed, since whether there are rows is not known then.
+    #paintEmpty(): void {
+        const { loading, lastError, filter } = this.#state;
+        const nothing = this.#showEmptyMessage && this.#totalRows === 0 && !loading && lastError === undefined && this.#columns.length > 0;
+        if (!nothing) {
+            this.#empty.hide();
+            return;
+        }
+        const filtered = filter !== undefined && (filter.where !== undefined || filter.search !== undefined || Object.keys(filter.columns).length > 0);
+        const said = this.#labelOf(filtered ? emptyLabelIds.noMatch : emptyLabelIds.noRows);
+        const appeared = this.#empty.show(this.#root, this.#scroller, {
+            style: this.#underBar(`left: 0; top: ${this.#bandHeightPx}px; width: ${this.#visibleWidthPx}px; height: ${Math.max(0, this.#visibleHeightPx - this.#bandHeightPx)}px`),
+            said, clear: filtered ? this.#labelOf(emptyLabelIds.clear) : undefined,
+            onClear: () => {
+                const { filter: now } = this.#state;
+                this.#source.setFilter(now?.opaque === undefined ? undefined : { columns: {}, opaque: now.opaque });
+                this.#takeKeyboard();
+                this.#invalidate();
+            },
+        });
+        if (appeared) this.#say(said);
     }
 
     // Writes the message's text, or has the Chrome's cellMessage slot draw it (ADR-0390). The slot's close takes away
@@ -16964,18 +17134,12 @@ export class GridView<Row> {
         return matched;
     }
 
-    #cell(row: Row, index: number, c: number, pinned: boolean, marks: MatchMarks<Row> | undefined,
-        current: number, paint: RowPaint<Row>): { readonly element: HTMLElement; readonly mark: MatchMark } {
-        const { column, numeric: columnNumeric, paintsValue } = itemAt(this.#columns, c);
-        if (!paintsValue) {
-            const mark = this.#markOf(row, c, marks, current);
-            return { element: this.#contentCell(row, index, c, pinned, mark, paint), mark };
-        }
+    // What a cell that paints its value holds, and whether that fits the room its column gives it.
+    #fitOf(row: Row, c: number, appearance: RowAppearance | undefined): CellFit {
+        const { column, numeric: columnNumeric } = itemAt(this.#columns, c);
         const cellPaint = this.#cellPaint;
-        const { appearance } = paint;
         const value = column.value(row);
         const text = textFor(column, value);
-        const mark = this.#markOf(row, c, marks, current, text);
         // A cell's own kind and alignment, where the Consumer declares them, over its column's (ADR-0050, items 6
         // and 7); a bold cell is judged by the bold widths (ADR-0016).
         const type = cellPaint.cellType === undefined ? column.type : checkedType(cellPaint.cellType(row, column));
@@ -16991,7 +17155,21 @@ export class GridView<Row> {
         const widthPx = this.#styles.geometry.declaredWidthPxOf(c) - (toggles ? this.#toggleRoomPx(column.name, row) : 0)
             - (button === undefined || button.atFocus === true ? 0 : this.#metrics.menuButtonBandPx) - (drawing?.icon === undefined ? 0 : this.#metrics.cellIconRoomPx);
         const painted = cellPaint.paintedText?.(row, column, metrics.contentWidthPx(widthPx), metrics) ?? text;
-        const decision = decideOverflow(type, painted, widthPx, metrics);
+        return { value, text, painted, numeric, toggles, button, metrics, widthPx, decision: decideOverflow(type, painted, widthPx, metrics) };
+    }
+
+    #cell(row: Row, index: number, c: number, pinned: boolean, marks: MatchMarks<Row> | undefined,
+        current: number, paint: RowPaint<Row>): { readonly element: HTMLElement; readonly mark: MatchMark } {
+        const { column, paintsValue } = itemAt(this.#columns, c);
+        if (!paintsValue) {
+            const mark = this.#markOf(row, c, marks, current);
+            return { element: this.#contentCell(row, index, c, pinned, mark, paint), mark };
+        }
+        const cellPaint = this.#cellPaint;
+        const { appearance } = paint;
+        const { value, text, numeric, toggles, button, decision } = this.#fitOf(row, c, appearance);
+        const drawing = appearance?.drawingOf(c);
+        const mark = this.#markOf(row, c, marks, current, text);
         const cell = this.#root.ownerDocument.createElement('div');
         const align = cellPaint.cellAlign === undefined ? column.align ?? 'auto' : cellPaint.cellAlign(row, column); // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0006: a column that declares no alignment aligns by its type
         const state = cellPaint.cellState === undefined ? 'normal' : cellPaint.cellState(row, column);

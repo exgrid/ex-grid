@@ -53,6 +53,7 @@ export type { MenuKey, MenuKeyKind } from './chrome/menu-keys';
 export { gridCommandIds, gridLabelIds, reloadNoticeLabelIds } from './chrome/command-ids';
 export { markLabelIds } from './chrome/mark-words';
 export { selectionLabelIds } from './chrome/selection-words';
+export { emptyLabelIds } from './chrome/empty-words';
 export { rowLabelIds, rowsRefusalLabelIds } from './chrome/row-words';
 export { columnPanelLabelIds } from './chrome/column-panel-words';
 export type { ColumnChoice, ColumnPanelOptions, ColumnsChosen } from './dom/column-choice';

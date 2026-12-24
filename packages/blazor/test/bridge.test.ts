@@ -618,6 +618,16 @@ describe('the grid', () => {
         expect(() => { source.take(state(4, [rates], { asked: 3 })); }).toThrow('Internal: .NET took in query 3, and the grid asked for 2.');
     });
 
+    it('FL-48 / ADR-0859: a fetch that failed in .NET is a failure of the source\'s here, until an answer lands', () => {
+        const source = sourceOf(new FakeDotNet());
+        source.take(state(1, []));
+        expect(source.snapshot().lastError).toBeUndefined();
+        source.take(state(2, [], { failed: true }));
+        expect(source.snapshot().lastError).toBeInstanceOf(Error);
+        source.take(state(3, [rates]));
+        expect(source.snapshot().lastError).toBeUndefined();
+    });
+
     it('ADR-0001: a sort .NET answers before the call returns, as WebAssembly does, is taken in as answered', () => {
         const dotnet = new FakeDotNet();
         const source = sourceOf(dotnet);

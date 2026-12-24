@@ -29,6 +29,9 @@ export interface GridSourceState<Row> {
     readonly totalCount: number | undefined;
     /** Whether an answer is in flight. */
     readonly loading: boolean;
+    /** What the last answer asked for failed with, or `undefined` once one lands: left out by a source that asks nobody. A
+     * grid with no rows does not say that there are none while it stands (ADR-0859). */
+    readonly lastError?: unknown;
     /** Names the sequence of the rows, not their values: it moves when, and only when, the result's order
      * or membership moved (ADR-0011). */
     readonly rowSequenceVersion: number;

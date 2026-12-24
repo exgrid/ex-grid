@@ -29,6 +29,8 @@ export interface WireState {
     readonly windowStart: number;
     readonly totalCount: number | null;
     readonly loading: boolean;
+    /** Whether the last answer the source asked for failed; left out where it did not. */
+    readonly failed?: true;
     readonly rowSequenceVersion: number;
     readonly query: string;
     /** The last Sort or Filter this source asked .NET for that `query` has taken in, by the source's own count. */
@@ -189,6 +191,7 @@ export class DotNetSource implements GridSource<BlazorRow> {
             windowStart: state.windowStart,
             totalCount: state.totalCount === null ? undefined : state.totalCount,
             loading: state.loading,
+            ...(state.failed === undefined ? {} : { lastError: new Error('The source\'s last answer failed: .NET has the error.') }),
             rowSequenceVersion: state.rowSequenceVersion,
             sorts: query.sorts,
             filter,

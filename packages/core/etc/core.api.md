@@ -609,6 +609,13 @@ export type EditVerdict = {
 };
 
 // @public
+export const emptyLabelIds: Readonly<{
+    readonly noRows: 'empty-no-rows';
+    readonly noMatch: 'empty-no-match';
+    readonly clear: 'empty-clear-filters';
+}>;
+
+// @public
 export function engineFilterOf(filter: GridFilter | undefined, columnOf: (column: string) => FilteredColumn | undefined): GridFilter | undefined;
 
 // @public
@@ -1756,6 +1763,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly headerHeight?: number;
     readonly hideColumnMenu?: boolean;
     readonly hideCopyWithHeaders?: boolean;
+    readonly hideFullText?: boolean;
     readonly hideHeader?: boolean;
     readonly highlightFocusColumn?: boolean;
     readonly highlightFocusRow?: boolean;
@@ -1825,6 +1833,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly rows?: readonly Row[];
     readonly rowToggleColumn?: string;
     readonly rowToggleLabel?: (row: Row) => string | undefined;
+    readonly showEmptyMessage?: boolean;
     readonly showFillHandle?: boolean;
     readonly showSelectionSummary?: boolean;
     readonly source?: GridSource<Row>;
@@ -2262,6 +2271,7 @@ export interface GridSourceState<Row> {
     readonly beyond?: readonly BeyondRow<Row>[];
     readonly filter: GridFilter | undefined;
     readonly groupSpans?: GroupSpans<Row>;
+    readonly lastError?: unknown;
     readonly loading: boolean;
     readonly pinned?: readonly BeyondRow<Row>[];
     readonly rowSequenceVersion: number;

@@ -51,7 +51,8 @@ Rejected:
   the place for it is the selection count display added in
   [ADR-0014](./0014-paste-shape-rules-and-selection-count.md). Excel users already know to look
   there when a cell is unreadable, so nothing has to be learned.
-- **A tooltip on hover.** The value is in the Window, so no extra fetch is needed.
+- **A tooltip on hover.** The value is in the Window, so no extra fetch is needed. *(Built on 2026-12-24, for a cut text and a cut
+  header as well: [ADR-0859](./0859-what-is-cut-is-read-whole-under-the-pointer-and-a-grid-with-no-rows-says-so.md).)*
 - **Widen the column.** By dragging, or through the column menu's "size to fit".
 
 `####` is presentation only, so **selecting the cell and copying yields the correct value** (per

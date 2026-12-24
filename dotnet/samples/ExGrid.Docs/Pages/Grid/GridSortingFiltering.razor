@@ -215,6 +215,25 @@
                      Files="@(["Examples/Data/Trade.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="When no row is left">
+        <p>
+            <code>ShowEmptyMessage</code> (<code>showEmptyMessage</code> in React) has a grid with no rows say so in
+            their place: that there are none, or, with a filter in force, that no row matches it. The button clears every
+            condition and the search, which is a way back even when the filtered column is scrolled out of sight. A part
+            of the filter your own code set (<code>GridFilter.Opaque</code>) stays.
+        </p>
+        <p>
+            It is off unless you ask for it. A grid handed an empty list cannot tell whether the rows are still on their
+            way, and "There are no rows." would then be wrong for as long as the request takes. A
+            <code>FetchingGridSource</code> knows: nothing is said until it has answered, nor after an answer that failed.
+            If you hold the rows yourself, turn it on once they have arrived. The words are
+            <code>EmptyLabelIds</code>' ids, and <code>CommandLabel</code> changes them.
+        </p>
+        <p>Search below for a word that is in no row.</p>
+        <DocsExample Title="When no row is left" Builtin="typeof(NoRowLeft)" Mud="typeof(NoRowLeftMud)"
+                     Files="@(["Examples/Data/Trade.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Find in the headers">
         <p>
             <strong>Find searches the column headers and the Header Group labels too</strong>, as they are shown,

@@ -385,6 +385,8 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     /// Cleared by the next answer that lands.</summary>
     public Exception? LastError { get; private set; }
 
+    bool IGridSource<TRow>.AnswerFailed => LastError is not null;
+
     /// <summary>Raised when something the grid paints moved: a fetch started or failed,
     /// an answer landed, or a Sort or Filter change dropped the Window.</summary>
     public event Action? StateChanged;

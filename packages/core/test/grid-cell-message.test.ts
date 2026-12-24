@@ -486,8 +486,8 @@ describe('a flagged cell\'s message', () => {
         expect([asked, shown(root)]).toEqual([['Book-0/Notional'], 'out of range']);
     });
 
-    it('ADR-0021: the pointer is not heard for a rest while nobody asks why', async () => {
-        const { root, told } = mount({ columns, rows: trades(20), rowHeight: 24, viewportHeight: 480 });
+    it('ADR-0021: the pointer is not heard for a rest while nobody asks why and no whole text is shown', async () => {
+        const { root, told } = mount({ columns, rows: trades(20), rowHeight: 24, viewportHeight: 480, hideFullText: true });
         await painted();
         mouse(root, 'mousemove', 150, 50);
         expect(told.clock.pending).toBe(0);

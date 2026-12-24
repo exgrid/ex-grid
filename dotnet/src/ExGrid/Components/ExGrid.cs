@@ -239,6 +239,15 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     /// </summary>
     [Parameter] public bool ShowFilterRow { get; set; }
 
+    /// <summary>Shows nothing where the pointer rests on a cell or a header that is cut (ADR-0859): its whole text is shown
+    /// there unless set, below it, and <see cref="CellMessageOf"/>'s sentence stands in its place where it has one.</summary>
+    [Parameter] public bool HideFullText { get; set; }
+
+    /// <summary>Says that there is nothing to show where the grid has no rows, and offers to clear a filter that left none
+    /// (ADR-0859). Off unless set, because a grid handed no rows cannot tell whether they are still on their way: say so with
+    /// <see cref="IGridSource{TRow}.IsLoading"/>, as a source that fetches does, and nothing is said until they are there.</summary>
+    [Parameter] public bool ShowEmptyMessage { get; set; }
+
     /// <summary>
     /// Shows the Filter Builder (ADR-0855): a band above the header that says the conditions across columns, and whose
     /// button opens a panel to put them together with And, Or and groups. The source is handed them as its
@@ -1296,6 +1305,8 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             else
                 json.WriteNull("totalCount");
             json.WriteBoolean("loading", source.IsLoading);
+            if (source.AnswerFailed)
+                json.WriteBoolean("failed", true);
             json.WriteNumber("rowSequenceVersion", source.RowSequenceVersion);
             json.WriteString("query", GridViewStateJson.WriteQuery(new GridQuery(new RowRange(0, 1), source.Sorts, source.Filter)));
             json.WriteNumber("asked", _queryAsked);
@@ -1366,6 +1377,8 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         }
         json.WriteBoolean("showSearchBox", ShowSearchBox);
         json.WriteBoolean("showFilterRow", ShowFilterRow);
+        json.WriteBoolean("hideFullText", HideFullText);
+        json.WriteBoolean("showEmptyMessage", ShowEmptyMessage);
         json.WriteBoolean("showFilterBuilder", ShowFilterBuilder);
         json.WriteBoolean("findsHeaders", FindsHeaders);
         WriteSurfaceOptions(json);

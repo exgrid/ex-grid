@@ -1700,6 +1700,37 @@ select.ex-filter-field { padding: 0; }
     color: var(--ex-message-color, var(--ex-header-color, inherit));
     outline: var(--ex-message-outline, 1px solid color-mix(in srgb, currentColor 45%, transparent));
 }
+/* The whole text of a cell or a header that is cut (ADR-0859): the message's box, over many lines where it needs them,
+   and cut again, visibly, where a value is longer than anyone reads in a tip. */
+.ex-message.ex-full-text { white-space: pre-line; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 12; line-clamp: 12; }
+/* What stands where no row does (ADR-0859), in the box the rows would fill: the words let every press through to the
+   grid, and the button takes its own. */
+.ex-empty {
+    position: absolute;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px;
+    text-align: center;
+    pointer-events: none;
+}
+.ex-empty-words { opacity: 0.75; }
+.ex-empty-clear {
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: var(--ex-rule-width, 1px) solid color-mix(in srgb, currentColor 45%, transparent);
+    border-radius: 4px;
+    padding: 2px 12px;
+    cursor: pointer;
+    pointer-events: auto;
+}
+/* While a Formula elsewhere is pointed at this grid, a press clears no filter of it (ADR-0058). */
+.ex-pointed-at > .ex-empty > .ex-empty-clear { pointer-events: none; }
+.ex-empty-clear:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
 /* An error's message: what an editor is held with, a Reject or a refusal, and what a
    cell in the Error state says (ADR-0034's note of 2026-12-08). The core says which
    with this class; the error token colours it, as it colours the cell. Its ground is a frame's and
