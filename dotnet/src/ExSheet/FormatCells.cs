@@ -215,7 +215,7 @@ public static class FormatCellsOffer
 
     /// <summary>The Alignment tab's horizontal alignments, as Excel lists them.</summary>
     public static IReadOnlyList<HorizontalAlignment> Alignments { get; } =
-        [HorizontalAlignment.General, HorizontalAlignment.Left, HorizontalAlignment.Center, HorizontalAlignment.Right];
+        [HorizontalAlignment.General, HorizontalAlignment.Left, HorizontalAlignment.Center, HorizontalAlignment.Right, HorizontalAlignment.CenterAcross];
 
     /// <summary>The Font tab's styles, as Excel lists them.</summary>
     public static IReadOnlyList<FontStyle> FontStyles { get; } =
@@ -293,7 +293,12 @@ public static class FormatCellsOffer
     };
 
     /// <summary>Excel's name for a horizontal alignment.</summary>
-    public static string NameOf(HorizontalAlignment alignment) => alignment == HorizontalAlignment.Center ? "Centre" : alignment.ToString();
+    public static string NameOf(HorizontalAlignment alignment) => alignment switch
+    {
+        HorizontalAlignment.Center => "Centre",
+        HorizontalAlignment.CenterAcross => "Centre Across Selection",
+        _ => alignment.ToString(),
+    };
 
     private static PaletteSwatch Swatch(string name, int rgb) => new(name, CellColour.FromRgb(rgb));
 

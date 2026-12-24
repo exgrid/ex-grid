@@ -177,6 +177,7 @@ export interface CellPaintOptions<Row> {
     readonly edgeBorder?: EdgeBorderOf;
     readonly editorAppearance?: (row: Row, column: GridColumn<Row>) => CellAppearance;
     readonly editorText?: (row: Row, column: GridColumn<Row>) => string | undefined;
+    readonly nearestHeldCell?: (row: Row, column: GridColumn<Row>, toward: 'left' | 'right') => string | undefined;
     readonly paintedText?: (row: Row, column: GridColumn<Row>, contentWidthPx: number, metrics: CellTextMeasure) => string | FilledText | undefined;
 }
 
@@ -1110,6 +1111,7 @@ export interface GridCellEditorSlotContext {
 
 // @public
 export interface GridCellLayout {
+    readonly centerTo?: string;
     readonly indentPx?: number;
     readonly verticalAlign?: GridVerticalAlign;
     readonly wrap?: boolean;

@@ -581,3 +581,8 @@ differ.
 A Text or Boolean column may declare `wrap`: its text stands on as many lines as it takes, and its rows are as tall as they are, over a source
 that names their heights. It declares a width, since an Auto one leaves nothing to wrap at. **Numbers and dates are as they were**: shown whole or as `####`, never over two lines.
 Without `wrap`, text that does not fit is cut with an ellipsis, as before, and "there is no vertical alignment anywhere" holds: a wrapped cell's first line stands where the text beside it does.
+
+## In a Sheet a text runs over the empty cells beside it *(2026-12-24, [ADR-0874](./0874-text-runs-over-the-empty-cells-beside-it-in-a-sheet-and-is-centred-across-a-selection.md))*
+
+Where a Consumer says which cells of a row hold something (`nearestHeldCell`, as ExSheet does), text on one line that does not fit runs on over the empty cells beside it, and is cut with the same ellipsis where a cell that holds something stops it. **Numbers and dates never do**: one that
+does not fit is `####`, judged by its own cell's width, or by all the cells it is centred across. A grid that does not say so is as before.

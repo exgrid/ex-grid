@@ -17,6 +17,12 @@ public enum HorizontalAlignment
 
     /// <summary>Right.</summary>
     Right,
+
+    /// <summary>
+    /// Excel's Center Across Selection (ADR-0874): a cell that holds something is centred over itself and the
+    /// empty cells after it that are aligned so too.
+    /// </summary>
+    CenterAcross,
 }
 
 /// <summary>

@@ -54,7 +54,7 @@ export class StyleTable {
         // A cell aligned as Excel aligns one nobody has touched writes no alignment.
         const { placement } = format;
         const alignment: XlsxAlignment | null = format.alignment === 'general' && placement.equals(TextPlacement.default) ? null
-            : { ...defaultAlignment, horizontal: format.alignment, vertical: placement.verticalAlignment, wrapText: placement.wrap, indent: placement.indent };
+            : { ...defaultAlignment, horizontal: format.alignment === 'centerAcross' ? 'centerContinuous' : format.alignment, vertical: placement.verticalAlignment, wrapText: placement.wrap, indent: placement.indent };
         const index = this.#cellFormats.length;
         // A Locked cell writes no protection, as Excel's own default format writes none; one that is not writes it (ADR-0650).
         this.#cellFormats.push({ numberFormatId: numberFormat, fontId: font, fillId: fill, borderId: border, alignment, protection: format.locked ? null : { locked: false, hidden: false } });

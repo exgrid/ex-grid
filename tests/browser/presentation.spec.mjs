@@ -728,6 +728,8 @@ const INTERNAL_CLASSES = [
     'ex-row-resize-grip', 'ex-row-resize-guide',
     // A cell with a vertical alignment, and the Reference Text of an editor of lines (ADR-0873, entered in ADR-0029).
     'ex-placed', 'ex-reference-text-lines',
+    // A text that runs over the empty cells beside it (ADR-0874, entered in ADR-0029).
+    'ex-overhang', 'ex-overhang-edited', 'ex-overhung', 'ex-overhung-on',
 ];
 
 /** The same section's prefixes: every popover part not named above, and every part of Find. */

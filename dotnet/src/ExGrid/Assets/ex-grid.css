@@ -264,6 +264,16 @@
    a row of the grid's height its line stands, written on the cell by the core. Lines are placed by their own top. */
 .ex-cell.ex-placed:not(.ex-wrapped) { padding-top: var(--ex-cell-shift); }
 .ex-wrapped.ex-placed > .ex-row-toggle { margin-top: calc(var(--ex-cell-shift) - var(--ex-lines-top)); }
+/* The piece of a text that runs over the empty cells beside its own (ADR-0874): the text's whole box, moved by the
+   distance between the two cells, of which the cell shows the part inside it. Its place, its width and the side its text
+   stands at are written on it by the core. A cell that holds nothing holds no text either: its piece is painted from an
+   attribute. Where a text runs on into the next cell there is no gridline between the two, a Border recorded there
+   aside; while the text is edited, the editor holds it and its pieces are not shown. */
+:where(.ex-cell.ex-overhung) { position: relative; }
+.ex-overhang { position: absolute; top: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.ex-overhang[data-ex-text]::before { content: attr(data-ex-text); }
+.ex-cell.ex-overhung-on:not(.ex-overhang-edited) { --ex-column-rule-color: transparent; }
+.ex-overhang-edited > .ex-overhang { visibility: hidden; }
 /* The header is the delegated click target the way .ex-viewport is for the rows: its
    cells and gap spacer are transparent to the mouse, so the sort click's offsets are
    measured from the header's own left edge and the column is read from the geometry

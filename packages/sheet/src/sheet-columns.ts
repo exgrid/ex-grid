@@ -4,7 +4,7 @@
 // the grid's pixels as the painted text converts them (ADR-0047, third round).
 
 import type { CellAlign, CellAppearance, CellState, CellTextMeasure, ColumnType, EditVerdict, FilledText, GridCellLayout, GridColumn } from '@ex-grid/core';
-import { CellAddress, Sheet, type CellRange } from '@ex-grid/sheet-engine';
+import { CellAddress, Sheet, type CellRange, type HiddenPositions, type SheetAutoFilter } from '@ex-grid/sheet-engine';
 import { charactersIn, type SheetCellText, type SheetRow } from './sheet-row';
 import { elementAt } from './must';
 import type { SheetMarks } from './sheet-annotations';
@@ -55,7 +55,10 @@ const formatText = (value: unknown): string => {
 /** The per-cell declarations the grid asks of a Sheet's rows, one instance each, so they are the same functions
  * on every update (ADR-0003). */
 export const sheetCellPaint = Object.freeze({
-    cellType: (row: SheetRow, column: GridColumn<SheetRow>): ColumnType => (row.at(indexOf(column))?.isNumber === true ? 'number' : 'text'),
+    cellType: (row: SheetRow, column: GridColumn<SheetRow>): ColumnType => {
+        const shown = row.at(indexOf(column));
+        return shown === undefined ? 'text' : shown.type;
+    },
     cellAlign: (row: SheetRow, column: GridColumn<SheetRow>): CellAlign => {
         const shown = row.at(indexOf(column));
         return shown === undefined ? 'auto' : shown.align;
@@ -92,10 +95,40 @@ export function appearanceLookup(reading: number, icons: SheetIcons, marks: Shee
 export type SheetEntryJudge = (row: SheetRow, column: number, typed: string, signal: AbortSignal) => EditVerdict | Promise<EditVerdict>;
 
 /** Where each cell's text stands (ADR-0873), in a grid whose text `metrics` charge: an indent is three spaces a step, and
- * moves text aligned left or right only. */
-export function layoutLookup(metrics: CellTextMeasure): (row: SheetRow, column: GridColumn<SheetRow>) => GridCellLayout {
+ * moves text aligned left or right only. One centred across the cells after it names the last of them the grid shows, which
+ * `hiddenColumns` leaves out (ADR-0874). */
+export function layoutLookup(metrics: CellTextMeasure, hiddenColumns: () => HiddenPositions): (row: SheetRow, column: GridColumn<SheetRow>) => GridCellLayout {
     const indentStepPx = 3 * metrics.textWidthPx(' ');
-    return (row, column) => row.layoutAt(indexOf(column), indentStepPx);
+    return (row, column) => {
+        const at = indexOf(column);
+        const layout = row.layoutAt(at, indentStepPx);
+        let last = row.centeredTo(at);
+        if (last === undefined) return layout;
+        const hidden = hiddenColumns();
+        while (hidden.has(last)) last -= 1;
+        return { ...layout, centerTo: CellAddress.columnName(last) };
+    };
+}
+
+/** Which cell of a row is the nearest that holds something (ADR-0874), among the columns `hiddenColumns` leaves shown. The
+ * header cells of the AutoFilter `filter` hold their buttons. */
+export function heldLookup(hiddenColumns: HiddenPositions, filter: SheetAutoFilter | undefined): (row: SheetRow, column: GridColumn<SheetRow>, toward: 'left' | 'right') => string | undefined {
+    const nearest = (row: SheetRow, at: number, toward: 'left' | 'right'): number | undefined => {
+        const held = row.heldAt(at, toward);
+        if (filter === undefined || row.index !== filter.headerRow) return held;
+        const first = filter.range.first.column;
+        const last = filter.range.last.column;
+        // Where no cell holds a Value, the button is the nearest.
+        if (toward === 'right') return at > last ? held : Math.min(Math.max(at, first), held ?? last);
+        return at < first ? held : Math.max(Math.min(at, last), held ?? first);
+    };
+    return (row, column, toward) => {
+        const step = toward === 'left' ? -1 : 1;
+        for (let at = nearest(row, indexOf(column), toward); at !== undefined; at = nearest(row, at + step, toward)) {
+            if (!hiddenColumns.has(at)) return CellAddress.columnName(at);
+        }
+        return undefined;
+    };
 }
 
 /**

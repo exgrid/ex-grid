@@ -181,6 +181,8 @@ rather than two ExSheets sharing one. The section is kept as it was written.)*
 - **Long text does not overflow into empty neighbours; it is cut with an ellipsis.** This is a
   known difference from Excel. A truncated text is visibly truncated, so it is the safe side, and
   painting across cell boundaries would reach outside the row's own cells.
+  *(2026-12-24: replaced by [ADR-0874](./0874-text-runs-over-the-empty-cells-beside-it-in-a-sheet-and-is-centred-across-a-selection.md), asked for by the user. A text runs over the empty cells beside it, as in Excel, each cell painting its own piece of it, and
+  is cut with the ellipsis only where a cell that holds something stops it.)*
 - **A Sheet has a name**, `Sheet1` by default, recorded in the Sheet Document. A Reference
   qualified with it resolves; any other qualifier is `#REF!` until there are several Sheets.
 - **An inserted row takes the formatting of the row above it, and an inserted column that of the

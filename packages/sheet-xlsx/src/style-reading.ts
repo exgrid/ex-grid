@@ -12,7 +12,8 @@ import type { NotCarriedKind } from './open-report';
 import { equalsIgnoreCase } from './text-casing';
 
 // Reads the styles part's cell formats into the engine's Cell Formats (ADR-0330 §4, §8, ADR-0071), each once, as
-// ExSheet.Xlsx's StyleReading reads them. Carried: the Number Format, horizontal alignment (General, left, centre, right),
+// ExSheet.Xlsx's StyleReading reads them. Carried: the Number Format, horizontal alignment (General, left, centre, right, centred
+// across the selection),
 // the Font's colour, bold, italic, underline and strikethrough, a solid Fill, and the four sides' borders in Excel's thirteen
 // line styles, whether the cell is Locked (ADR-0650), and its Text Placement: top, centre or bottom, wrapping and the indent
 // (ADR-0873). A colour is the RGB the file's theme or palette gives it; the default font's own colour, where it is black,
@@ -110,9 +111,11 @@ export class StyleReading {
             case 'right':
                 alignment = a.horizontal;
                 break;
+            case 'centerContinuous':
+                alignment = 'centerAcross';
+                break;
             case 'fill':
             case 'justify':
-            case 'centerContinuous':
             case 'distributed':
                 note('horizontalAlignment');
                 break;

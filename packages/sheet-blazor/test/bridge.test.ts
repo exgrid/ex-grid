@@ -4,13 +4,14 @@
 // that a document crosses as .NET wrote it and comes back as the documents the Razor component raises, that one the
 // Sheet raised and handed back opens nothing, that a refusal crosses as data, and that the Consumer's words reach the
 // grid and the Sheet by the Razor component's ids.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createGrid, gridCommandIds, type GridHandle, type GridPointedAt } from '@ex-grid/core';
 import { CellAddress, Culture, SheetDocument, SheetEdit, Workbook, WorkbookDocument } from '@ex-grid/sheet-engine';
 import { awaitPointingScope, inlineBytes, type WireHeld } from '@ex-grid/blazor-shared';
 import {
     attach, attachWithFunctions, labelIds, wordsOf, type BlazorSheet, type DotNetHandle, type WireAttach, type WireDocuments, type WireOptions, type WireSaved,
 } from '../src/blazor-sheet';
+import { fontsLikeABrowser } from '../../sheet/test/fonts-like-a-browser';
 
 /** .NET, as the bridge calls it: every event recorded. */
 class FakeDotNet implements DotNetHandle {
@@ -537,6 +538,9 @@ describe('files across the bridge (ADR-0330 section 10)', () => {
 
 describe('messages too large for a circuit (Blazor Server\'s hub limit, ADR-0005 as amended 2026-10-28)', () => {
     it('holds an event, an answer and a save larger than a message carries, and hands each to .NET once, as a stream', async () => {
+        // Its texts are longer than their cells, beside empty ones: the grid reads its font for where they end (ADR-0874).
+        const browser = fontsLikeABrowser((text, sizePx) => Array.from(text).length * sizePx * 0.5);
+        onTestFinished(() => { browser.restore(); });
         const entries = Object.fromEntries(Array.from({ length: 600 }, (_, at) => [`A${String(at + 1)}`, `a text of some length, row ${String(at + 1)}`]));
         const { element, sheet, dotnet } = mount({ document: workbookJson(['Long', entries]), documentsSent: 1, circuit: true });
         await vi.waitFor(() => { expect(cellText(element, 0, 0)).toBe('a text of some length, row 1'); });

@@ -874,7 +874,7 @@ public static class XlsxWorkbookReader
             NotCarriedKind.VerticalAlignment => $"Cells of '{sheet}', the first at {detail}, are justified or distributed over their row's height, which is not carried; they open wrapped, at the bottom.",
             NotCarriedKind.TextLayout => string.Create(CultureInfo.InvariantCulture,
                 $"Cells of '{sheet}', the first at {detail}, rotate or shrink their text, or indent it by more than {TextPlacement.MaxIndent} steps, which is not carried."),
-            NotCarriedKind.HorizontalAlignment => $"Cells of '{sheet}', the first at {detail}, are aligned to fill, justify, distribute or centre across the selection, which is not carried; they open aligned as General, wrapped where they were justified or distributed.",
+            NotCarriedKind.HorizontalAlignment => $"Cells of '{sheet}', the first at {detail}, are aligned to fill, justify or distribute, which is not carried; they open aligned as General, wrapped where they were justified or distributed.",
             NotCarriedKind.Underline => $"Cells of '{sheet}', the first at {detail}, are underlined twice or for accounting; they open with a single underline.",
             NotCarriedKind.PatternFills => $"Cells of '{sheet}', the first at {detail}, have a pattern or gradient fill, or a solid fill of no colour, which is not carried; they open with no Fill.",
             NotCarriedKind.DiagonalBorders => $"Cells of '{sheet}', the first at {detail}, have diagonal borders, which are not carried; their four sides are.",

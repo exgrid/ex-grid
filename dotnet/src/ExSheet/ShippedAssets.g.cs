@@ -15,10 +15,10 @@ internal static class ShippedAssets
     internal const string StylesheetPath = "_content/ExSheet/ex-sheet.min.css";
 
     /// <summary>The first 12 hex digits of the SHA-256 of that file as shipped: the version its address carries.</summary>
-    internal const string StylesheetVersion = "49eedccd2a08";
+    internal const string StylesheetVersion = "cbccf4e7f4b1";
 
     /// <summary>The SHA-256 of <c>Assets/ex-sheet.css</c>, which the shipped file names and answers: its stamp.</summary>
-    internal const string StylesheetStamp = "7115d1f08e117cba8d6c48ec51e2a0b9a4f8e942c7bd844cbb067e0d7ad08cf9";
+    internal const string StylesheetStamp = "fdb3b1d606ef27700c5ec1665c5720835d10be60c5dc31454fd244603ce8df2d";
 
     /// <summary>The source's name, by which the stylesheet's notice rules find this package's notice.</summary>
     internal const string StylesheetName = "ex-sheet.css";

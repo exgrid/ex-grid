@@ -488,6 +488,7 @@ ExSheet.Engine.NumberFormatFill.Deconstruct(out int At, out char Character) -> v
 ExSheet.Engine.NumberFormatFill.Equals(ExSheet.Engine.NumberFormatFill other) -> bool
 ExSheet.Engine.NumberFormatFill.NumberFormatFill() -> void
 ExSheet.Engine.NumberFormatFill.NumberFormatFill(int At, char Character) -> void
+ExSheet.Engine.HorizontalAlignment.CenterAcross = 4 -> ExSheet.Engine.HorizontalAlignment
 ExSheet.Engine.Sheet.AutoFilter.get -> ExSheet.Engine.SheetAutoFilter?
 ExSheet.Engine.Sheet.BreaksValidation(ExSheet.Engine.CellAddress address) -> bool
 ExSheet.Engine.Sheet.ConditionalFormats.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.ConditionalFormat!>!

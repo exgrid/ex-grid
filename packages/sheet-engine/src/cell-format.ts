@@ -65,8 +65,12 @@ export class CellColour {
     }
 }
 
-/** A cell's horizontal alignment, settable per cell as in Excel (ADR-0046). `general` is Excel's default: numbers to the right, text to the left, booleans and Error Values centred. */
-export type HorizontalAlignment = 'general' | 'left' | 'center' | 'right';
+/** A cell's horizontal alignment, settable per cell as in Excel (ADR-0046). `general` is Excel's default: numbers to the right, text to the left, booleans and Error Values centred.
+ * `centerAcross` is Excel's Center Across Selection (ADR-0874): a cell that holds something is centred over itself and the empty cells after it that are aligned so too. */
+export type HorizontalAlignment = 'general' | 'left' | 'center' | 'right' | 'centerAcross';
+
+/** Every horizontal alignment, in Excel's order. @internal */
+export const horizontalAlignments: readonly HorizontalAlignment[] = Object.freeze(['general', 'left', 'center', 'right', 'centerAcross']);
 
 /** Where a cell's text stands in the height of its row (ADR-0873), as Excel names it: `bottom` where no level records one. */
 export type VerticalAlignment = 'top' | 'center' | 'bottom';

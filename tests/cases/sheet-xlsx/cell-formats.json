@@ -666,7 +666,7 @@
                   "kind": "horizontalAlignment",
                   "sheet": "Trades",
                   "detail": "B7",
-                  "description": "Cells of 'Trades', the first at B7, are aligned to fill, justify, distribute or centre across the selection, which is not carried; they open aligned as General, wrapped where they were justified or distributed."
+                  "description": "Cells of 'Trades', the first at B7, are aligned to fill, justify or distribute, which is not carried; they open aligned as General, wrapped where they were justified or distributed."
                 }
               ],
               "unsupportedFunctions": []
@@ -810,7 +810,7 @@
                   "kind": "horizontalAlignment",
                   "sheet": "Trades",
                   "detail": "B7",
-                  "description": "Cells of 'Trades', the first at B7, are aligned to fill, justify, distribute or centre across the selection, which is not carried; they open aligned as General, wrapped where they were justified or distributed."
+                  "description": "Cells of 'Trades', the first at B7, are aligned to fill, justify or distribute, which is not carried; they open aligned as General, wrapped where they were justified or distributed."
                 }
               ],
               "unsupportedFunctions": []
@@ -828,7 +828,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: horizontal alignment crosses where a Sheet has it; the others open as General, wrapped where they were justified or distributed (ADR-0873), and are listed: centerContinuous",
+      "name": "ADR-0874 §5: centred across the selection crosses, and nothing of it is listed",
       "steps": [
         {
           "open": {
@@ -938,22 +938,16 @@
                   "cells": [
                     {
                       "at": "B7",
-                      "number": 1
+                      "number": 1,
+                      "align": "centerAcross"
                     }
                   ]
                 }
               ]
             },
             "report": {
-              "isEmpty": false,
-              "notCarried": [
-                {
-                  "kind": "horizontalAlignment",
-                  "sheet": "Trades",
-                  "detail": "B7",
-                  "description": "Cells of 'Trades', the first at B7, are aligned to fill, justify, distribute or centre across the selection, which is not carried; they open aligned as General, wrapped where they were justified or distributed."
-                }
-              ],
+              "isEmpty": true,
+              "notCarried": [],
               "unsupportedFunctions": []
             }
           }
@@ -962,7 +956,99 @@
           "read": true,
           "expect": {
             "alignments": {
-              "B7": "general"
+              "B7": "centerAcross"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0874 §5 (SH-222): a title centred across empty cells is saved as Excel writes it, the empty cells with it, and comes back",
+      "sheets": [
+        "Trades"
+      ],
+      "steps": [
+        {
+          "on": "Trades",
+          "do": {
+            "enter": {
+              "A1": "Quarterly revenue by desk"
+            }
+          }
+        },
+        {
+          "on": "Trades",
+          "do": {
+            "setCellFormat": {
+              "ranges": [
+                "A1:C1"
+              ],
+              "change": {
+                "alignment": "centerAcross"
+              }
+            }
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml",
+            "xl/styles.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/sharedStrings.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\" s=\"1\" t=\"s\"><v>0</v></c><c r=\"B1\" s=\"1\" /><c r=\"C1\" s=\"1\" /></row></sheetData></worksheet>"
+              ],
+              [
+                "xl/styles.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"1\"><font><sz val=\"11\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"2\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyAlignment=\"1\"><alignment horizontal=\"centerContinuous\" /></xf></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Quarterly revenue by desk",
+                      "align": "centerAcross"
+                    },
+                    {
+                      "at": "B1",
+                      "align": "centerAcross"
+                    },
+                    {
+                      "at": "C1",
+                      "align": "centerAcross"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
@@ -1095,7 +1181,7 @@
                   "kind": "horizontalAlignment",
                   "sheet": "Trades",
                   "detail": "B7",
-                  "description": "Cells of 'Trades', the first at B7, are aligned to fill, justify, distribute or centre across the selection, which is not carried; they open aligned as General, wrapped where they were justified or distributed."
+                  "description": "Cells of 'Trades', the first at B7, are aligned to fill, justify or distribute, which is not carried; they open aligned as General, wrapped where they were justified or distributed."
                 }
               ],
               "unsupportedFunctions": []

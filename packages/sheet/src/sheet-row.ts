@@ -7,7 +7,7 @@
 // safe because an instance is retired the moment the Sheet reports a change on its row: while it is current,
 // what it would read has not changed since it was made.
 
-import type { CellAlign, CellAppearance, CellBar, CellBorder, CellState, CellTextMeasure, EditVerdict, FilledText, GridCellLayout } from '@ex-grid/core';
+import type { CellAlign, CellAppearance, CellBar, CellBorder, CellState, CellTextMeasure, ColumnType, EditVerdict, FilledText, GridCellLayout } from '@ex-grid/core';
 import {
     CellAddress, Entry, FormulaSyntaxError, numberFormatColourRgb, Sheet, TextPlacement,
     type BorderLine, type CellColour, type CellDisplay, type CellFormat, type HorizontalAlignment, type NumberFormatColour, type NumberFormatFill, type ShownDataBar, type UnreadMark, type Value,
@@ -23,16 +23,20 @@ import type { SheetIcons } from './sheet-icons';
 export const unshowable = '#'.repeat(256);
 
 /**
- * What one cell hands ExGrid as its value: the engine's formatted text, whether it is a number, the unformatted
+ * What one cell hands ExGrid as its value: the engine's formatted text, its kind, the unformatted
  * Value as the engine writes it for its own copy, its alignment, and the colour its Number Format paints it in.
  */
 export interface SheetCellText {
     readonly text: string;
     /** The Value unformatted, which the grid's own copy writes in its table, as `raw` is. */
     toString(): string;
-    readonly isNumber: boolean;
+    /** The kind of cell the grid paints: `text` for a text alone, which may wrap and run over the empty cells beside it
+     * (ADR-0873, ADR-0874); `boolean` for an Error Value too, which like a boolean does neither. */
+    readonly type: ColumnType;
     readonly raw: string;
     readonly align: CellAlign;
+    /** Whether the cell is centred across the ones after it that are aligned so too and hold nothing (ADR-0874). */
+    readonly across: boolean;
     readonly colour: NumberFormatColour | undefined;
     /** Where its Number Format's `*` fills the column (ADR-0830), or undefined where it fills nothing. */
     readonly fill: NumberFormatFill | undefined;
@@ -46,7 +50,9 @@ export interface SheetCellText {
 function alignOf(display: CellDisplay, setting: HorizontalAlignment): CellAlign {
     switch (setting) {
         case 'left': return 'left';
-        case 'center': return 'center';
+        case 'center':
+        case 'centerAcross':
+            return 'center';
         case 'right': return 'right';
         case 'general': return display.alignment === 'center' ? 'center' : 'auto';
         default: return unreachable(setting);
@@ -58,10 +64,12 @@ function alignOf(display: CellDisplay, setting: HorizontalAlignment): CellAlign 
 function cellTextOf(display: CellDisplay, value: Value | undefined, setting: HorizontalAlignment): SheetCellText | undefined {
     const raw = value === undefined ? '' : value.toString();
     const align = alignOf(display, setting);
+    const across = setting === 'centerAcross';
     const toString = (): string => raw;
-    if (display.cannotShow) return Object.freeze({ text: unshowable, isNumber: true, raw, align, colour: display.colour, fill: undefined, toString });
+    if (display.cannotShow) return Object.freeze({ text: unshowable, type: 'number', raw, align, across, colour: display.colour, fill: undefined, toString });
     if (display.text === '') return undefined;
-    return Object.freeze({ text: display.text, isNumber: display.isNumber, raw, align, colour: display.colour, fill: display.fill, toString });
+    const type = display.isNumber ? 'number' : value?.kind === 'text' ? 'text' : 'boolean';
+    return Object.freeze({ text: display.text, type, raw, align, across, colour: display.colour, fill: display.fill, toString });
 }
 
 /** The text the cell at `address` is shown with, a `####` included, or `''` for a blank cell: what Find searches
@@ -89,6 +97,11 @@ export class SheetRow {
     readonly #painted = new Map<number, { readonly widthPx: number; readonly metrics: CellTextMeasure; readonly text: string | FilledText | undefined; readonly fits: boolean; readonly hidden: boolean }>();
     #appearances = new Map<number, CellAppearance>();
     #appearancesRead = -1;
+    // The runs of cells that hold nothing asked about so far, each from its first column to the next cell that holds
+    // something, or none (ADR-0874): a row is walked once, however often the grid asks.
+    readonly #blanks: { readonly first: number; readonly next: number | undefined }[] = [];
+    // The last column of each cell centred across others, since a whole row may be aligned so.
+    readonly #centered = new Map<number, number>();
 
     constructor(sheet: Sheet, index: number) {
         this.#sheet = sheet;
@@ -122,7 +135,7 @@ export class SheetRow {
     get showsAnotherText(): boolean {
         for (const [column, was] of this.#cells) {
             const now = this.#read(column);
-            if (was?.text !== now?.text || was?.isNumber !== now?.isNumber || was?.align !== now?.align || was?.colour !== now?.colour
+            if (was?.text !== now?.text || was?.type !== now?.type || was?.align !== now?.align || was?.colour !== now?.colour
                 || was?.fill?.at !== now?.fill?.at || was?.fill?.character !== now?.fill?.character) return true;
         }
         for (const [column, was] of this.#painted) if (was.fits !== this.#fitsNumbers(column) || was.hidden !== this.#isHidden(column)) return true;
@@ -150,12 +163,12 @@ export class SheetRow {
      */
     paintedAt(column: number, contentWidthPx: number, metrics: CellTextMeasure): string | FilledText | undefined {
         const shown = this.at(column);
-        if (shown === undefined || shown.text === unshowable || (!shown.isNumber && shown.fill === undefined)) return undefined;
+        if (shown === undefined || shown.text === unshowable || (shown.type !== 'number' && shown.fill === undefined)) return undefined;
         const cached = this.#painted.get(column);
         if (cached?.widthPx === contentWidthPx && cached.metrics === metrics) return cached.text;
         const fits = this.#fitsNumbers(column);
         const hidden = this.#isHidden(column);
-        const { text, fill } = shown.isNumber && fits && !hidden
+        const { text, fill } = shown.type === 'number' && fits && !hidden
             ? this.#fittedGeneral(new CellAddress(this.#index, column), contentWidthPx, metrics)
             : shown;
         const painted = hidden ? ''
@@ -213,6 +226,44 @@ export class SheetRow {
      * (ticket 88), and the recorded ones, since what a rule shows is of the Value being replaced (ADR-0770). */
     editorAppearanceAt(column: number): CellAppearance {
         return appearanceOf(this.#sheet.getCellFormat(new CellAddress(this.#index, column)), undefined);
+    }
+
+    #holds(column: number): boolean {
+        return this.#sheet.getValue(new CellAddress(this.#index, column)) !== undefined;
+    }
+
+    /** The nearest column at `column`, or beyond it `toward` the left or the right, whose cell in the row holds a Value: what
+     * stops a text running over the cells beside it (ADR-0874). A Formula that gives an empty text holds one. */
+    heldAt(column: number, toward: 'left' | 'right'): number | undefined {
+        const count = this.#sheet.valueColumnCount;
+        if (column < 0 || (column >= count && toward === 'right')) return undefined;
+        const from = Math.min(column, count - 1);
+        if (from < 0) return undefined;
+        if (this.#holds(from)) return from;
+        let run = this.#blanks.find(({ first, next }) => first <= from && (next === undefined || from < next));
+        if (run === undefined) {
+            let first = from;
+            while (first > 0 && !this.#holds(first - 1)) first -= 1;
+            let next = from + 1;
+            while (next < count && !this.#holds(next)) next += 1;
+            run = { first, next: next < count ? next : undefined };
+            this.#blanks.push(run);
+        }
+        return toward === 'right' ? run.next : run.first > 0 ? run.first - 1 : undefined;
+    }
+
+    /** The last column the cell in `column` is centred across, its own where no cell after it is aligned so and holds
+     * nothing; undefined for a cell not aligned Center Across Selection (ADR-0874). */
+    centeredTo(column: number): number | undefined {
+        if (this.at(column)?.across !== true) return undefined;
+        const known = this.#centered.get(column);
+        if (known !== undefined) return known;
+        const next = this.heldAt(column + 1, 'right');
+        const end = next === undefined ? this.#sheet.workbook.size.columns : next;
+        let last = column;
+        while (last + 1 < end && this.#sheet.getAlignment(new CellAddress(this.#index, last + 1)) === 'centerAcross') last += 1;
+        this.#centered.set(column, last);
+        return last;
     }
 
     /** Where the cell's text stands in its row (ADR-0873): under General and Center an indent moves nothing. */

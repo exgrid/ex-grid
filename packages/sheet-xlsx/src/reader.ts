@@ -928,7 +928,7 @@ function describe(kind: NotCarriedKind, sheet: string, detail: string | undefine
         case 'textLayout':
             return `Cells of '${sheet}', the first at ${at}, rotate or shrink their text, or indent it by more than ${String(maxIndent)} steps, which is not carried.`;
         case 'horizontalAlignment':
-            return `Cells of '${sheet}', the first at ${at}, are aligned to fill, justify, distribute or centre across the selection, which is not carried; they open aligned as General, wrapped where they were justified or distributed.`;
+            return `Cells of '${sheet}', the first at ${at}, are aligned to fill, justify or distribute, which is not carried; they open aligned as General, wrapped where they were justified or distributed.`;
         case 'underline': return `Cells of '${sheet}', the first at ${at}, are underlined twice or for accounting; they open with a single underline.`;
         case 'patternFills':
             return `Cells of '${sheet}', the first at ${at}, have a pattern or gradient fill, or a solid fill of no colour, which is not carried; they open with no Fill.`;

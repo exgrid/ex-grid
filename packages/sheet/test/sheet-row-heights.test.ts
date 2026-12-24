@@ -245,7 +245,8 @@ describe('a row as tall as its wrapped text (ADR-0873 section 2)', () => {
     });
 
     it('ADR-0873, ADR-0630: a Sheet reads no font until a cell of it wraps, and hears it from then', async () => {
-        const { element, sheet } = await sheetOf({ document: documentOf([SheetEdit.enter(at('A1'), threeLines)]) });
+        // Beside a cell that holds something, where the text does not run on (ADR-0874).
+        const { element, sheet } = await sheetOf({ document: documentOf([SheetEdit.enter(at('A1'), threeLines), SheetEdit.enter(at('B1'), 'x')]) });
         expect([read, browser.listeners()]).toEqual([0, 0]);
         sheet.do(wrap('A1'));
         await vi.waitFor(() => { expect(heights(element, 1)).toEqual(['68px']); });

@@ -200,7 +200,7 @@ every font. It errs towards `####`, never towards a cut number.
       ([ADR-0830](./0830-a-number-format-reads-the-codes-practical-workbooks-carry-and-an-accounting-format-fills-its-cell.md)
       section 3). Special is the one left disabled.)*
     - Custom takes a code, and a code ExSheet does not read is refused by name.
-  - **Alignment**: horizontal only.
+  - **Alignment**: horizontal only. *(2026-12-24, [ADR-0874](./0874-text-runs-over-the-empty-cells-beside-it-in-a-sheet-and-is-centred-across-a-selection.md): a fifth beside General, Left, Center and Right, Center Across Selection. The dialog and code set it; no button does, as in Excel.)*
   - **Palette**: Excel's default. That is the theme colours in six tints, ten standard colours, and
     More Colours. The values are the current Excel's, as the eleventh run reads them. Excel's
     default theme changed with Aptos.

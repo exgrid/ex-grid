@@ -861,7 +861,7 @@ export interface HiddenRun {
 }
 
 // @public
-export type HorizontalAlignment = 'general' | 'left' | 'center' | 'right';
+export type HorizontalAlignment = 'general' | 'left' | 'center' | 'right' | 'centerAcross';
 
 // @public
 export function iconCount(set: IconSetName): number;
@@ -1487,6 +1487,7 @@ export class Sheet {
     unrestructure(edit: StructuralEdit, outcome: StructuralOutcome): SheetChange;
     validationChoices(address: CellAddress): readonly ValidationChoice[] | undefined;
     get valueAddresses(): CellAddress[];
+    get valueColumnCount(): number;
     // @internal
     valuesIn(ranges: readonly CellRange[]): Value[];
     // @internal
