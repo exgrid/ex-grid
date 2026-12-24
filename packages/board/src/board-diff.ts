@@ -24,10 +24,11 @@ import { tupleKey, valueAt, type BoardValue } from './link-condition';
 import { defined, elementAt } from './must';
 import { sayConflicts } from './sheet-said';
 import { sameWorkbook, sheetOver } from './sheet-workbook';
-import { count } from './words';
+import { and, count } from './words';
 
 const rootKeys = ['version', 'views', 'inputs'];
-const enteredKeys = ['key', 'kinds', 'rows'];
+const enteredKeys = ['key', 'kinds', 'rows', 'answered'];
+const answerKeys = ['key', 'value', 'of'];
 const enteredRowKeys = ['key', 'values'];
 const partKinds = ['grid', 'pivot', 'chart', 'sheet'] as const;
 const gridKeys = ['viewState', 'hidden', 'kinds', 'groups'];
@@ -167,7 +168,17 @@ export interface BoardEnteredRow {
     readonly values: ReadonlyMap<string, Exclude<BoardValue, null>>;
 }
 
-/** An input's part of a Board Diff (ADR-0806): what the user filled in of its rows, each known by its key. */
+/** What an AI answered of one row, for an AI Column (ADR-0893). */
+export interface BoardAnswer {
+    /** The row's values in the key's columns, in its order. */
+    readonly key: readonly BoardValue[];
+    /** The value, of the column's kind; `null` where the AI said that the row does not tell. */
+    readonly value: BoardValue;
+    /** A digest of the question and of the values the row was read by: the answer is dropped once either has moved. */
+    readonly of: string;
+}
+
+/** An input's part of a Board Diff (ADR-0806): what the user filled in of its rows, each known by its key, and what an AI answered. */
 export class BoardEnteredChange {
     /** The columns of the key, as the input declared them then. */
     readonly key: readonly string[];
@@ -175,10 +186,12 @@ export class BoardEnteredChange {
     readonly kinds: BoardColumnKinds;
     /** The rows filled in. */
     readonly rows: readonly BoardEnteredRow[];
+    /** What an AI answered, by its AI Column (ADR-0893); a column with no answer is left out. */
+    readonly answered: ReadonlyMap<string, readonly BoardAnswer[]>;
 
     /** An input's part. A key of no column, a row whose key has another number of values, two rows with one key, a row with
      * nothing filled in and a column whose kind `kinds` does not say are refused with a `TypeError`. */
-    constructor(key: readonly string[], kinds: BoardColumnKinds, rows: Iterable<BoardEnteredRow>) {
+    constructor(key: readonly string[], kinds: BoardColumnKinds, rows: Iterable<BoardEnteredRow>, answered: ReadonlyMap<string, readonly BoardAnswer[]> = new Map()) {
         if (key.length === 0) throw new TypeError('A key names one column at least.');
         this.key = Object.freeze([...key]);
         this.kinds = new Map(kinds);
@@ -192,6 +205,16 @@ export class BoardEnteredChange {
             const unknown = [...key, ...row.values.keys()].find(column => !kinds.has(column));
             if (unknown !== undefined) throw new TypeError(`The kind of column '${unknown}' is not given.`);
             return Object.freeze({ key: Object.freeze([...row.key]), values: new Map(row.values) });
+        }));
+        this.answered = new Map([...answered].filter(([, answers]) => answers.length > 0).map(([column, answers]) => {
+            if (!kinds.has(column)) throw new TypeError(`The kind of column '${column}' is not given.`);
+            const of = new Set<string>();
+            return [column, Object.freeze(answers.map(({ key: own, value, of: digest }) => {
+                if (own.length !== key.length) throw new TypeError(`A row's key holds ${key.length} values, and ${own.length} are given.`);
+                if (of.has(tupleKey(own))) throw new TypeError(`Two answers in column '${column}' have one key.`);
+                of.add(tupleKey(own));
+                return Object.freeze({ key: Object.freeze([...own]), value, of: digest });
+            }))];
         }));
         Object.freeze(this);
     }
@@ -249,7 +272,7 @@ export class BoardDiff {
         this.pivots = new Map(parts.pivots);
         this.charts = new Map(parts.charts);
         this.sheets = new Map(parts.sheets);
-        this.inputs = new Map([...(parts.inputs === undefined ? [] : parts.inputs)].filter(([, change]) => change.rows.length > 0));
+        this.inputs = new Map([...(parts.inputs === undefined ? [] : parts.inputs)].filter(([, change]) => change.rows.length > 0 || change.answered.size > 0));
         const named = new Set<string>();
         for (const id of this.#ids()) {
             if (named.has(id)) throw new TypeError(`View '${id}' has more than one part; a view is one of grid, pivot, chart and sheet.`);
@@ -433,7 +456,8 @@ export class BoardDiff {
         for (const [name, change] of this.inputs) {
             const input = board.inputs.find(one => one.name === name);
             if (input === undefined) {
-                dropped.push(`inputs.${name}: the Board no longer declares input '${name}', which the user filled in ${count(change.rows.length, 'row')} of.`);
+                if (change.rows.length > 0) dropped.push(`inputs.${name}: the Board no longer declares input '${name}', which the user filled in ${count(change.rows.length, 'row')} of.`);
+                if (change.answered.size > 0) dropped.push(`inputs.${name}: the Board no longer declares input '${name}', of which an AI answered ${sayAnswers(change)}.`);
                 continue;
             }
             const fitted = fitEntered(input, change, dropped);
@@ -493,8 +517,11 @@ function fitEntered(input: BoardInput, change: BoardEnteredChange, dropped: stri
     const path = `inputs.${input.name}`;
     const { key, entered } = input;
     if (key.length !== change.key.length || key.some((name, i) => change.key[i] !== name || input.column(name)?.kind !== change.kinds.get(name))) {
-        dropped.push(entered.length === 0 ? `${path}: the user fills in no column of input '${input.name}' now, and had filled in ${count(change.rows.length, 'row')}.`
-            : `${path}: the Board names the rows of input '${input.name}' by another key, so what the user filled in of ${count(change.rows.length, 'row')} is dropped.`);
+        if (change.rows.length > 0) {
+            dropped.push(entered.length === 0 ? `${path}: the user fills in no column of input '${input.name}' now, and had filled in ${count(change.rows.length, 'row')}.`
+                : `${path}: the Board names the rows of input '${input.name}' by another key, so what the user filled in of ${count(change.rows.length, 'row')} is dropped.`);
+        }
+        if (change.answered.size > 0) dropped.push(`${path}: the rows of input '${input.name}' are named by another key now, or by none, so what an AI answered of ${sayAnswers(change)} is dropped.`);
         return undefined;
     }
     const taken = new Set<string>();
@@ -521,9 +548,22 @@ function fitEntered(input: BoardInput, change: BoardEnteredChange, dropped: stri
         return values.size === 0 ? [] : [{ key: row.key, values }];
     });
     dropped.push(...refused.values());
-    if (rows.length === 0) return undefined;
-    const named = new Set([...key, ...rows.flatMap(row => [...row.values.keys()])]);
-    return new BoardEnteredChange(key, new Map([...change.kinds].filter(([column]) => named.has(column))), rows);
+    // Whether an answer is still to the question the Board asks is known once the data is bound.
+    const answered = new Map(ordinal(change.answered.keys()).flatMap(column => {
+        const answers = present(change.answered, column);
+        const now = entered.find(({ name }) => name === column);
+        if (now?.ask !== undefined && now.kind === kindAt(change.kinds, column)) return [[column, answers] as const];
+        dropped.push(`${path}: an AI no longer answers column '${column}'${now?.ask === undefined ? '' : ` as ${kindAt(change.kinds, column)}`}, and had in ${count(answers.length, 'row')}.`);
+        return [];
+    }));
+    if (rows.length === 0 && answered.size === 0) return undefined;
+    const named = new Set([...key, ...rows.flatMap(row => [...row.values.keys()]), ...answered.keys()]);
+    return new BoardEnteredChange(key, new Map([...change.kinds].filter(([column]) => named.has(column))), rows, answered);
+}
+
+// The columns an AI answered, each with how many rows: `team in 40 rows`.
+function sayAnswers({ answered }: BoardEnteredChange): string {
+    return and(ordinal(answered.keys()).map(column => `${column} in ${count(present(answered, column).length, 'row')}`));
 }
 
 /** The choice `text` names, without regard to case, or undefined for none of them. */
@@ -537,11 +577,13 @@ function present<T>(held: ReadonlyMap<string, T>, name: string): T {
     return value;
 }
 
-function enteredJson({ key, kinds, rows }: BoardEnteredChange): string {
+function enteredJson({ key, kinds, rows, answered }: BoardEnteredChange): string {
     const written = (value: BoardValue, column: string): string => valueJson(value, kindAt(kinds, column), jsonStringText, jsonDoubleText);
     const lines = rows.map(row => `{"key":[${row.key.map((value, i) => written(value, elementAt(key, i))).join(',')}],`
         + `"values":{${ordinal(row.values.keys()).map(column => `${jsonStringText(column)}:${written(present(row.values, column), column)}`).join(',')}}}`);
-    return `{"key":${strings(key)},"kinds":${kindsJson(kinds)},"rows":[${lines.join(',')}]}`;
+    const answers = ordinal(answered.keys()).map(column => `${jsonStringText(column)}:[${present(answered, column).map(answer =>
+        `{"key":[${answer.key.map((value, i) => written(value, elementAt(key, i))).join(',')}],"value":${written(answer.value, column)},"of":${jsonStringText(answer.of)}}`).join(',')}]`);
+    return `{"key":${strings(key)},"kinds":${kindsJson(kinds)},"rows":[${lines.join(',')}]${answers.length === 0 ? '' : `,"answered":{${answers.join(',')}}`}}`;
 }
 
 function readEntered(node: JsonValue | undefined, path: string): BoardEnteredChange {
@@ -577,6 +619,33 @@ function readEntered(node: JsonValue | undefined, path: string): BoardEnteredCha
             return [column, value] as const;
         }));
         return { key: tuple, values };
+    }), readAnswered(jsonMember(node, 'answered'), `${path}.answered`, keyed, of));
+}
+
+function readAnswered(node: JsonValue | undefined, path: string, keyed: readonly { readonly name: string; readonly kind: SnapshotKind }[],
+    of: (column: string, at: string) => { readonly name: string; readonly kind: SnapshotKind }): ReadonlyMap<string, readonly BoardAnswer[]> {
+    if (node === undefined) return new Map();
+    if (!isJsonObject(node)) throw new BoardRefusedError(path, "What an AI answered stands in 'answered', an object keyed by column.");
+    return new Map(jsonMemberNames(node).map(column => {
+        const list = jsonMember(node, column);
+        const declared = of(column, `${path}.${column}`);
+        if (!isJsonArray(list)) throw new BoardRefusedError(`${path}.${column}`, `What an AI answered in column '${column}' is a list of rows.`);
+        const met = new Set<string>();
+        return [column, list.map((answer, i): BoardAnswer => {
+            const at = `${path}.${column}[${i}]`;
+            if (!isJsonObject(answer)) throw new BoardRefusedError(at, "An answer is an object holding its row's 'key', its 'value' and what it is 'of'.");
+            members(answer, answerKeys, at, 'An answer');
+            const own = jsonMember(answer, 'key');
+            if (!isJsonArray(own) || own.length !== keyed.length) throw new BoardRefusedError(`${at}.key`, `A row's key holds a value for each column of the input's, ${keyed.length} here.`);
+            const key = own.map((value, k) => readValue(value, elementAt(keyed, k), `${at}.key[${k}]`));
+            if (met.has(tupleKey(key))) throw new BoardRefusedError(`${at}.key`, 'Two answers have one key.');
+            met.add(tupleKey(key));
+            const value = jsonMember(answer, 'value');
+            if (value === undefined) throw new BoardRefusedError(`${at}.value`, "An answer holds its 'value', null where the row does not tell.");
+            const digest = jsonMember(answer, 'of');
+            if (typeof digest !== 'string') throw new BoardRefusedError(`${at}.of`, "An answer says what it is 'of', by a digest.");
+            return { key, value: readValue(value, declared, `${at}.value`), of: digest };
+        })];
     }));
 }
 

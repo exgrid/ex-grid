@@ -155,6 +155,10 @@ const bareLengths = new Map<string, string>([
     ['.ex-hidden-mark | height | 6px', mark],
     ['.ex-cell.ex-state-modified::after | width | 6px', mark],
     ['.ex-cell.ex-state-modified::after | height | 6px', mark],
+    ['.ex-cell.ex-state-generated::after | top | 1px', mark],
+    ['.ex-cell.ex-state-generated::after | right | 1px', mark],
+    ['.ex-cell.ex-state-generated::after | width | 9px', mark],
+    ['.ex-cell.ex-state-generated::after | height | 9px', mark],
     ['.ex-placeholder::after | border-radius | 2px', mark],
 
     ['.ex-announce | width | 1px', visuallyHidden],

@@ -37,6 +37,9 @@ internal sealed class ScriptBridge(ExBoard board)
     public Task<string> Under(int number, long call, string question) => Calls.InOrder(() => board.UnderAsync(number, call, question));
 
     [JSInvokable]
+    public Task<string> Ask(long call, string question) => Calls.InOrder(() => board.AskAiAsync(call, question));
+
+    [JSInvokable]
     public Task MakePivot(int source, int pivot, string narrowing, string ranges) => Calls.InOrder(() => board.MakePivotAsync(source, pivot, narrowing, ranges));
 
     [JSInvokable]

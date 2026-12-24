@@ -9,10 +9,10 @@ import { elementAt } from '../must';
 
 /**
  * The generic vocabulary for "this cell is in an unusual state" (ADR-0006), which cannot be derived from
- * the value and is supplied from outside: nothing unusual, Stale, Missing, in Error, or Modified and not
- * yet saved. `normal` paints exactly as a cell nobody said anything about.
+ * the value and is supplied from outside: nothing unusual, Stale, Missing, in Error, Modified and not
+ * yet saved, or Generated, written by an AI and by no person (ADR-0893). `normal` paints exactly as a cell nobody said anything about.
  */
-export type CellState = 'normal' | 'stale' | 'missing' | 'error' | 'modified';
+export type CellState = 'normal' | 'stale' | 'missing' | 'error' | 'modified' | 'generated';
 
 /** The meaning a Column's rule attaches to a value, a gain or a loss, for the theme to paint (ADR-0006): a
  * tone names a meaning, never a colour. `none` paints as an ordinary cell. */
@@ -53,7 +53,7 @@ type Member = readonly [place: number, adds: string];
 // before the vocabularies existed (ADR-0006/0016/0068).
 const states: Readonly<Record<CellState, Member>> = {
     normal: [0, ''], stale: [1, ' ex-state-stale'], missing: [2, ' ex-state-missing'], error: [3, ' ex-state-error'],
-    modified: [4, ' ex-state-modified'],
+    modified: [4, ' ex-state-modified'], generated: [5, ' ex-state-generated'],
 };
 const tones: Readonly<Record<CellTone, Member>> = { none: [0, ''], positive: [1, ' ex-tone-positive'], negative: [2, ' ex-tone-negative'] };
 const aligns: Readonly<Record<CellAlign, Member>> = {
@@ -62,7 +62,7 @@ const aligns: Readonly<Record<CellAlign, Member>> = {
 const marks: Readonly<Record<MatchMark, Member>> = {
     none: [0, ''], match: [1, ' ex-match-mark'], current: [2, ' ex-match-mark ex-match-mark-current'],
 };
-const stateCount = 5;
+const stateCount = 6;
 const toneCount = 3;
 const alignCount = 4;
 

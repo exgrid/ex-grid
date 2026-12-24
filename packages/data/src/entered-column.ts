@@ -15,6 +15,10 @@ export interface EnteredColumn {
     /** The input's column of the same kind whose value stands in each row until the user writes another, or `undefined` for a
      * column that starts Blank. */
     readonly startsAs: string | undefined;
+    /** For an AI Column (ADR-0893), the question an AI answers for each row; `undefined` for a column the user alone fills in. */
+    readonly ask: string | undefined;
+    /** The input's own columns the AI is shown of a row to answer `ask`; empty without one. */
+    readonly reads: readonly string[];
 }
 
 /** What a declaration writes of an Entered Column. */
@@ -27,10 +31,16 @@ export interface EnteredColumnInput {
     readonly choices?: readonly string[] | undefined;
     /** The column whose value stands in each row until the user writes another. */
     readonly startsAs?: string | undefined;
+    /** The question an AI answers for each row (ADR-0893); with `reads`. */
+    readonly ask?: string | undefined;
+    /** The columns the AI is shown of a row; with `ask`. */
+    readonly reads?: readonly string[] | undefined;
 }
 
 /** What of a declaration a refusal is of: the key, one of its names, or a member of an entered column. */
-export type EnteredPlace = { readonly key: number | undefined } | { readonly entered: number; readonly member: 'name' | 'choices' | 'startsAs' };
+export type EnteredPlace = { readonly key: number | undefined } | { readonly entered: number; readonly member: EnteredMember };
+
+type EnteredMember = 'name' | 'choices' | 'startsAs' | 'ask' | 'reads';
 
 /** The columns the user fills in, checked against the input's `columns` and the key that names a row. `refused` makes the
  * error of a refusal of what stands at a place. */
@@ -51,8 +61,8 @@ export function readEnteredColumns(input: string, columns: readonly { readonly n
         if (key.indexOf(name) !== i) throw refused({ key: i }, `The key of input '${input}' names column '${name}' twice.`);
     });
     const names = new Set<string>();
-    return Object.freeze(list.map(({ name, kind, choices, startsAs }, i) => {
-        const says = (member: 'name' | 'choices' | 'startsAs', what: string): Error => refused({ entered: i, member }, what);
+    return Object.freeze(list.map(({ name, kind, choices, startsAs, ask, reads }, i) => {
+        const says = (member: EnteredMember, what: string): Error => refused({ entered: i, member }, what);
         if (name === '') throw says('name', `A column of input '${input}' the user fills in has no name.`);
         if (declared.has(name)) throw says('name', `The user fills in column '${name}' of input '${input}', which it also declares; give it a name of its own, and "startsAs" to start from the data's.`);
         if (names.has(name)) throw says('name', `The user fills in column '${name}' of input '${input}' twice.`);
@@ -68,6 +78,16 @@ export function readEnteredColumns(input: string, columns: readonly { readonly n
             if (from === undefined) throw says('startsAs', `Column '${name}' starts as column '${startsAs}', which input '${input}' does not declare.`);
             if (from !== kind) throw says('startsAs', `Column '${name}' is ${kind} and starts as column '${startsAs}', which is ${from}; both are of one kind.`);
         }
-        return Object.freeze({ name, kind, choices: choices === undefined ? undefined : Object.freeze([...choices]), startsAs });
+        if (ask === undefined && reads !== undefined) throw says('reads', `Column '${name}' reads columns and asks nothing of them: write the question in 'ask'.`);
+        if (ask !== undefined) {
+            if (ask.trim() === '') throw says('ask', `Column '${name}' asks nothing: write the question an AI answers for each row.`);
+            if (startsAs !== undefined) throw says('ask', `Column '${name}' is answered by an AI, so it starts as no other column.`);
+            if (reads === undefined || reads.length === 0) throw says('reads', `Column '${name}' is answered by an AI: name the columns it reads of each row, in 'reads'.`);
+            reads.forEach((column, r) => {
+                if (!declared.has(column)) throw says('reads', `Column '${name}' reads column '${column}', which input '${input}' does not declare.`);
+                if (reads.indexOf(column) !== r) throw says('reads', `Column '${name}' reads column '${column}' twice.`);
+            });
+        }
+        return Object.freeze({ name, kind, choices: choices === undefined ? undefined : Object.freeze([...choices]), startsAs, ask, reads: Object.freeze(reads === undefined ? [] : [...reads]) });
     }));
 }

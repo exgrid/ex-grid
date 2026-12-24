@@ -25,13 +25,15 @@ export interface EnteredCell {
     readonly choices: readonly string[] | undefined;
     /** Whether its dates have a time: where those it starts as have. A time the grid does not show is refused, never kept unseen. */
     readonly withTime: boolean;
+    /** Whether an AI answers it row by row (ADR-0893). */
+    readonly asked: boolean;
 }
 
 /** The Entered Columns `spec` shows of `input`, by name. */
 export function enteredCells(input: BoardInput, spec: GridViewSpecReading, snapshot: Snapshot): ReadonlyMap<string, EnteredCell> {
-    return new Map(input.entered.filter(({ name }) => spec.columns.some(({ column }) => column === name)).map(({ name, kind, choices, startsAs }) => {
+    return new Map(input.entered.filter(({ name }) => spec.columns.some(({ column }) => column === name)).map(({ name, kind, choices, startsAs, ask }) => {
         const from = startsAs === undefined ? undefined : snapshot.column(startsAs);
-        return [name, Object.freeze({ column: name, kind, choices, withTime: from?.kind === 'date' && hasTime(from, snapshot.rowCount) })];
+        return [name, Object.freeze({ column: name, kind, choices, withTime: from?.kind === 'date' && hasTime(from, snapshot.rowCount), asked: ask !== undefined })];
     }));
 }
 

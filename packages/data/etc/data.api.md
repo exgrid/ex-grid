@@ -336,17 +336,21 @@ export interface DoubleColumn extends SnapshotColumnBase<'double', number> {
 
 // @public
 export interface EnteredColumn {
+    readonly ask: string | undefined;
     readonly choices: readonly string[] | undefined;
     readonly kind: SnapshotKind;
     readonly name: string;
+    readonly reads: readonly string[];
     readonly startsAs: string | undefined;
 }
 
 // @public
 export interface EnteredColumnInput {
+    readonly ask?: string | undefined;
     readonly choices?: readonly string[] | undefined;
     readonly kind: SnapshotKind;
     readonly name: string;
+    readonly reads?: readonly string[] | undefined;
     readonly startsAs?: string | undefined;
 }
 

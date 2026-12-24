@@ -26,7 +26,8 @@ public sealed class BoardDiff
     public const int Version = 1;
 
     private static readonly string[] RootKeys = ["version", "views", "inputs"];
-    private static readonly string[] EnteredKeys = ["key", "kinds", "rows"];
+    private static readonly string[] EnteredKeys = ["key", "kinds", "rows", "answered"];
+    private static readonly string[] AnswerKeys = ["key", "value", "of"];
     private static readonly string[] EnteredRowKeys = ["key", "values"];
     private static readonly string[] Kinds = ["grid", "pivot", "chart", "sheet"];
     private static readonly string[] GridKeys = ["viewState", "hidden", "kinds", "groups"];
@@ -63,7 +64,7 @@ public sealed class BoardDiff
         IReadOnlyDictionary<string, BoardChartChange>? charts, IReadOnlyDictionary<string, BoardSheetChange>? sheets,
         IReadOnlyDictionary<string, BoardEnteredChange>? inputs)
     {
-        Inputs = (inputs ?? new Dictionary<string, BoardEnteredChange>()).Where(input => input.Value.Rows.Count > 0).ToDictionary(StringComparer.Ordinal).AsReadOnly();
+        Inputs = (inputs ?? new Dictionary<string, BoardEnteredChange>()).Where(input => input.Value.Rows.Count > 0 || input.Value.Answered.Count > 0).ToDictionary(StringComparer.Ordinal).AsReadOnly();
         Grids = Copy(grids);
         Pivots = Copy(pivots);
         Charts = Copy(charts);
@@ -140,7 +141,23 @@ public sealed class BoardDiff
         return root.ToJsonString();
     }
 
-    private static JsonObject Entered(BoardEnteredChange change) => new()
+    private static JsonObject Entered(BoardEnteredChange change)
+    {
+        var part = Written(change);
+        if (change.Answered.Count > 0)
+        {
+            part["answered"] = new JsonObject(change.Answered.OrderBy(column => column.Key, StringComparer.Ordinal).Select(column => KeyValuePair.Create(column.Key,
+                (JsonNode?)new JsonArray([.. column.Value.Select(answer => (JsonNode)new JsonObject
+                {
+                    ["key"] = new JsonArray([.. answer.Key.Select(Value)]),
+                    ["value"] = Value(answer.Value),
+                    ["of"] = answer.Of,
+                })]))));
+        }
+        return part;
+    }
+
+    private static JsonObject Written(BoardEnteredChange change) => new()
     {
         ["key"] = Strings(change.Key),
         ["kinds"] = KindsJson(change.Kinds),
@@ -274,7 +291,43 @@ public sealed class BoardDiff
             }
             rows.Add(new BoardEnteredRow(tuple, values));
         }
-        return new BoardEnteredChange(key, kinds, rows);
+        return new BoardEnteredChange(key, kinds, rows, ReadAnswered(part, $"{path}.answered", keyed, Of));
+    }
+
+    private static Dictionary<string, IReadOnlyList<BoardAnswer>> ReadAnswered(JsonObject part, string path, DataShapeColumn[] keyed, Func<string, string, DataShapeColumn> of)
+    {
+        var answered = new Dictionary<string, IReadOnlyList<BoardAnswer>>(StringComparer.Ordinal);
+        if (!part.TryGetPropertyValue("answered", out var node))
+            return answered;
+        if (node is not JsonObject columns)
+            throw new BoardRefusedException(path, "What an AI answered stands in 'answered', an object keyed by column.");
+        foreach (var (column, value) in columns)
+        {
+            var declared = of(column, $"{path}.{column}");
+            if (value is not JsonArray list)
+                throw new BoardRefusedException($"{path}.{column}", $"What an AI answered in column '{column}' is a list of rows.");
+            var met = new HashSet<object?[]>(LinkCondition.TupleComparer.Instance);
+            var answers = new List<BoardAnswer>();
+            foreach (var one in list)
+            {
+                var at = $"{path}.{column}[{answers.Count}]";
+                if (one is not JsonObject answer)
+                    throw new BoardRefusedException(at, "An answer is an object holding its row's 'key', its 'value' and what it is 'of'.");
+                Members(answer, AnswerKeys, at, "An answer");
+                if (answer["key"] is not JsonArray own || own.Count != keyed.Length)
+                    throw new BoardRefusedException($"{at}.key", $"A row's key holds a value for each column of the input's, {keyed.Length} here.");
+                object?[] key = [.. own.Select((part, k) => ReadValue(part, keyed[k], $"{at}.key[{k}]"))];
+                if (!met.Add(key))
+                    throw new BoardRefusedException($"{at}.key", "Two answers have one key.");
+                if (!answer.TryGetPropertyValue("value", out var said))
+                    throw new BoardRefusedException($"{at}.value", "An answer holds its 'value', null where the row does not tell.");
+                if (answer["of"] is not JsonValue digest || !digest.TryGetValue<string>(out var text))
+                    throw new BoardRefusedException($"{at}.of", "An answer says what it is 'of', by a digest.");
+                answers.Add(new BoardAnswer(key, ReadValue(said, declared, $"{at}.value"), text));
+            }
+            answered[column] = answers;
+        }
+        return answered;
     }
 
     /// <summary>
@@ -345,7 +398,12 @@ public sealed class BoardDiff
         foreach (var (name, change) in Inputs)
         {
             if (board.Input(name) is not { } input)
-                dropped.Add($"inputs.{name}: the Board no longer declares input '{name}', which the user filled in {Words.Count(change.Rows.Count, "row")} of.");
+            {
+                if (change.Rows.Count > 0)
+                    dropped.Add($"inputs.{name}: the Board no longer declares input '{name}', which the user filled in {Words.Count(change.Rows.Count, "row")} of.");
+                if (change.Answered.Count > 0)
+                    dropped.Add($"inputs.{name}: the Board no longer declares input '{name}', of which an AI answered {SayAnswers(change)}.");
+            }
             else if (FitEntered(input, change, dropped) is { } fitted)
                 inputs[name] = fitted;
         }
@@ -360,8 +418,13 @@ public sealed class BoardDiff
         if (!input.Key.SequenceEqual(change.Key, StringComparer.Ordinal)
             || input.Key.Any(name => !input.Shape.TryGetColumn(name, out var column) || column.Kind != change.Kinds[name]))
         {
-            dropped.Add(input.Entered.Count == 0 ? $"{path}: the user fills in no column of input '{input.Name}' now, and had filled in {filled}."
-                : $"{path}: the Board names the rows of input '{input.Name}' by another key, so what the user filled in of {filled} is dropped.");
+            if (change.Rows.Count > 0)
+            {
+                dropped.Add(input.Entered.Count == 0 ? $"{path}: the user fills in no column of input '{input.Name}' now, and had filled in {filled}."
+                    : $"{path}: the Board names the rows of input '{input.Name}' by another key, so what the user filled in of {filled} is dropped.");
+            }
+            if (change.Answered.Count > 0)
+                dropped.Add($"{path}: the rows of input '{input.Name}' are named by another key now, or by none, so what an AI answered of {SayAnswers(change)} is dropped.");
             return null;
         }
         var taken = new Dictionary<string, EnteredColumn>(StringComparer.Ordinal);
@@ -397,11 +460,25 @@ public sealed class BoardDiff
                 rows.Add(new BoardEnteredRow(row.Key, values));
         }
         dropped.AddRange(refused);
-        if (rows.Count == 0)
+        // Whether an answer is still to the question the Board asks is known once the data is bound.
+        var answered = new Dictionary<string, IReadOnlyList<BoardAnswer>>(StringComparer.Ordinal);
+        foreach (var (column, answers) in change.Answered.OrderBy(column => column.Key, StringComparer.Ordinal))
+        {
+            var now = input.Entered.FirstOrDefault(entered => entered.Name == column);
+            if (now?.Ask is not null && now.Kind == change.Kinds[column])
+                answered[column] = answers;
+            else
+                dropped.Add($"{path}: an AI no longer answers column '{column}'{(now?.Ask is null ? "" : $" as {BoardInput.NameOf(change.Kinds[column])}")}, and had in {Words.Count(answers.Count, "row")}.");
+        }
+        if (rows.Count == 0 && answered.Count == 0)
             return null;
-        var named = rows.SelectMany(row => row.Values.Keys).Concat(change.Key).ToHashSet(StringComparer.Ordinal);
-        return new BoardEnteredChange(change.Key, change.Kinds.Where(kind => named.Contains(kind.Key)).ToDictionary(StringComparer.Ordinal), rows);
+        var named = rows.SelectMany(row => row.Values.Keys).Concat(change.Key).Concat(answered.Keys).ToHashSet(StringComparer.Ordinal);
+        return new BoardEnteredChange(change.Key, change.Kinds.Where(kind => named.Contains(kind.Key)).ToDictionary(StringComparer.Ordinal), rows, answered);
     }
+
+    // The columns an AI answered, each with how many rows: `team in 40 rows`.
+    private static string SayAnswers(BoardEnteredChange change) => Words.And([.. change.Answered.OrderBy(column => column.Key, StringComparer.Ordinal)
+        .Select(column => $"{column.Key} in {Words.Count(column.Value.Count, "row")}")]);
 
     /// <summary>
     /// This Diff, made on the Board <paramref name="drawn"/>, laid against <paramref name="board"/>, the Board sent
@@ -1137,7 +1214,35 @@ public sealed class BoardEnteredRow
     public IReadOnlyDictionary<string, object> Values { get; }
 }
 
-/// <summary>An input's part of a Board Diff (ADR-0806): what the user filled in of its rows, each known by its key.</summary>
+/// <summary>What an AI answered of one row, for an AI Column (ADR-0893).</summary>
+public sealed class BoardAnswer
+{
+    /// <summary>What an AI answered of the row <paramref name="key"/> names.</summary>
+    /// <param name="key">The row's values in the key's columns, in its order.</param>
+    /// <param name="value">The value, of the type <see cref="Snapshot.ValueAt"/> answers for the column's kind; null where the AI said that
+    /// the row does not tell.</param>
+    /// <param name="of">A digest of the question and of the values the row was read by.</param>
+    public BoardAnswer(IReadOnlyList<object?> key, object? value, string of)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(of);
+        Key = key.ToArray().AsReadOnly();
+        Value = value;
+        Of = of;
+    }
+
+    /// <summary>The row's values in the key's columns, in its order.</summary>
+    public IReadOnlyList<object?> Key { get; }
+
+    /// <summary>The value, of the column's kind; null where the AI said that the row does not tell.</summary>
+    public object? Value { get; }
+
+    /// <summary>A digest of the question and of the values the row was read by: the answer is dropped once either has moved.</summary>
+    public string Of { get; }
+}
+
+/// <summary>An input's part of a Board Diff (ADR-0806): what the user filled in of its rows, each known by its key, and what an AI
+/// answered (ADR-0893).</summary>
 public sealed class BoardEnteredChange
 {
     /// <summary>An input's part.</summary>
@@ -1147,6 +1252,20 @@ public sealed class BoardEnteredChange
     /// <exception cref="ArgumentException">The key names no column, a row's key holds another number of values, two rows have one
     /// key, or a column's kind is not given.</exception>
     public BoardEnteredChange(IReadOnlyList<string> key, IReadOnlyDictionary<string, SnapshotKind> kinds, IEnumerable<BoardEnteredRow> rows)
+        : this(key, kinds, rows, null)
+    {
+    }
+
+    /// <summary>An input's part, with what an AI answered (ADR-0893).</summary>
+    /// <param name="key">The columns of the key, as the input declared them then.</param>
+    /// <param name="kinds">The kinds of the key's columns, of those filled in and of those an AI answered, as the input declared them
+    /// then.</param>
+    /// <param name="rows">The rows filled in.</param>
+    /// <param name="answered">What an AI answered, by its AI Column; null for nothing.</param>
+    /// <exception cref="ArgumentException">The key names no column, a row's key holds another number of values, two rows or two answers of
+    /// a column have one key, or a column's kind is not given.</exception>
+    public BoardEnteredChange(IReadOnlyList<string> key, IReadOnlyDictionary<string, SnapshotKind> kinds, IEnumerable<BoardEnteredRow> rows,
+        IReadOnlyDictionary<string, IReadOnlyList<BoardAnswer>>? answered)
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(kinds);
@@ -1164,7 +1283,20 @@ public sealed class BoardEnteredChange
             if (!met.Add([.. row.Key]))
                 throw new ArgumentException("Two rows filled in have one key.", nameof(rows));
         }
-        if (Key.Concat(Rows.SelectMany(row => row.Values.Keys)).FirstOrDefault(column => !Kinds.ContainsKey(column)) is { } unknown)
+        Answered = (answered ?? new Dictionary<string, IReadOnlyList<BoardAnswer>>()).Where(column => column.Value.Count > 0)
+            .ToDictionary(column => column.Key, column => (IReadOnlyList<BoardAnswer>)column.Value.ToArray().AsReadOnly(), StringComparer.Ordinal).AsReadOnly();
+        foreach (var (column, answers) in Answered)
+        {
+            var of = new HashSet<object?[]>(LinkCondition.TupleComparer.Instance);
+            foreach (var answer in answers)
+            {
+                if (answer.Key.Count != Key.Count)
+                    throw new ArgumentException($"A row's key holds {Key.Count} values, and {answer.Key.Count} are given.", nameof(answered));
+                if (!of.Add([.. answer.Key]))
+                    throw new ArgumentException($"Two answers in column '{column}' have one key.", nameof(answered));
+            }
+        }
+        if (Key.Concat(Rows.SelectMany(row => row.Values.Keys)).Concat(Answered.Keys).FirstOrDefault(column => !Kinds.ContainsKey(column)) is { } unknown)
             throw new ArgumentException($"The kind of column '{unknown}' is not given.", nameof(kinds));
     }
 
@@ -1176,6 +1308,9 @@ public sealed class BoardEnteredChange
 
     /// <summary>The rows filled in.</summary>
     public IReadOnlyList<BoardEnteredRow> Rows { get; }
+
+    /// <summary>What an AI answered, by its AI Column (ADR-0893); a column with no answer is left out.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<BoardAnswer>> Answered { get; }
 }
 
 /// <summary>A sheet's part of a Board Diff (ADR-0800): the Workbook as the Board wrote it when the user changed it, and as

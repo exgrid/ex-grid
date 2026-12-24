@@ -23,6 +23,10 @@ independently.** Both are states that cannot be derived from the value and can o
 from outside, and both want to be signalled by changing appearance. That is enough to justify
 putting a vocabulary in the grid.
 
+*(2026-12-24: a sixth member, `generated`, a value an AI wrote and no person has written over, with a mark of its own shape. It is
+said from outside like the others, and is wanted by any Consumer whose data an AI has part in;
+[ADR-0893](0893-a-column-an-ai-answers-row-by-row-is-asked-once-and-kept.md), section 5.)*
+
 ## It is distinct from value-derived decoration
 
 Easy to conflate, so state it plainly. "Changing how a cell looks" has **three different

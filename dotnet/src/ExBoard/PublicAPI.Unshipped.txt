@@ -1,4 +1,33 @@
 #nullable enable
+ExBoard.BoardAi
+ExBoard.BoardAi.Ask.get -> System.Func<ExBoard.BoardAsk!, System.Threading.CancellationToken, System.Threading.Tasks.Task<string!>!>!
+ExBoard.BoardAi.Batch.get -> int
+ExBoard.BoardAi.Batch.init -> void
+ExBoard.BoardAi.BoardAi(System.Func<ExBoard.BoardAsk!, System.Threading.CancellationToken, System.Threading.Tasks.Task<string!>!>! ask) -> void
+ExBoard.BoardAi.Parallel.get -> int
+ExBoard.BoardAi.Parallel.init -> void
+ExBoard.BoardAi.UpTo.get -> int
+ExBoard.BoardAi.UpTo.init -> void
+ExBoard.BoardAnswer
+ExBoard.BoardAnswer.BoardAnswer(System.Collections.Generic.IReadOnlyList<object?>! key, object? value, string! of) -> void
+ExBoard.BoardAnswer.Key.get -> System.Collections.Generic.IReadOnlyList<object?>!
+ExBoard.BoardAnswer.Of.get -> string!
+ExBoard.BoardAnswer.Value.get -> object?
+ExBoard.BoardAsk
+ExBoard.BoardAsk.<Clone>$() -> ExBoard.BoardAsk!
+ExBoard.BoardAsk.BoardAsk(string! Input, string! Column, int RowCount, string! Prompt, string! Schema) -> void
+ExBoard.BoardAsk.Column.get -> string!
+ExBoard.BoardAsk.Column.init -> void
+ExBoard.BoardAsk.Deconstruct(out string! Input, out string! Column, out int RowCount, out string! Prompt, out string! Schema) -> void
+ExBoard.BoardAsk.Equals(ExBoard.BoardAsk? other) -> bool
+ExBoard.BoardAsk.Input.get -> string!
+ExBoard.BoardAsk.Input.init -> void
+ExBoard.BoardAsk.Prompt.get -> string!
+ExBoard.BoardAsk.Prompt.init -> void
+ExBoard.BoardAsk.RowCount.get -> int
+ExBoard.BoardAsk.RowCount.init -> void
+ExBoard.BoardAsk.Schema.get -> string!
+ExBoard.BoardAsk.Schema.init -> void
 ExBoard.BoardCellRevision
 ExBoard.BoardCellRevision.<Clone>$() -> ExBoard.BoardCellRevision!
 ExBoard.BoardCellRevision.After.get -> string!
@@ -24,7 +53,9 @@ ExBoard.BoardDiff.Sheets.get -> System.Collections.Generic.IReadOnlyDictionary<s
 ExBoard.BoardDiff.Since(ExBoard.BoardReading! drawn, ExBoard.BoardReading! board) -> ExBoard.BoardDiffReading!
 ExBoard.BoardDiff.Without(System.Collections.Generic.IEnumerable<string!>! ids) -> ExBoard.BoardDiff!
 ExBoard.BoardEnteredChange
+ExBoard.BoardEnteredChange.Answered.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<ExBoard.BoardAnswer!>!>!
 ExBoard.BoardEnteredChange.BoardEnteredChange(System.Collections.Generic.IReadOnlyList<string!>! key, System.Collections.Generic.IReadOnlyDictionary<string!, ExGrid.Data.SnapshotKind>! kinds, System.Collections.Generic.IEnumerable<ExBoard.BoardEnteredRow!>! rows) -> void
+ExBoard.BoardEnteredChange.BoardEnteredChange(System.Collections.Generic.IReadOnlyList<string!>! key, System.Collections.Generic.IReadOnlyDictionary<string!, ExGrid.Data.SnapshotKind>! kinds, System.Collections.Generic.IEnumerable<ExBoard.BoardEnteredRow!>! rows, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<ExBoard.BoardAnswer!>!>? answered) -> void
 ExBoard.BoardEnteredChange.Key.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExBoard.BoardEnteredChange.Kinds.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExGrid.Data.SnapshotKind>!
 ExBoard.BoardEnteredChange.Rows.get -> System.Collections.Generic.IReadOnlyList<ExBoard.BoardEnteredRow!>!
@@ -43,6 +74,7 @@ ExBoard.BoardGridGroups.By.get -> System.Collections.Generic.IReadOnlyList<strin
 ExBoard.BoardGridGroups.OpenLevels.get -> int
 ExBoard.BoardGridGroups.Toggled.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<object?>!>!
 ExBoard.BoardOutput.Entered.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExBoard.BoardOutput.FromAi.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<string!>!>!
 ExBoard.BoardOutputDeclaration.Entered.get -> bool
 ExBoard.BoardOutputDeclaration.Entered.init -> void
 ExBoard.BoardRange
@@ -67,6 +99,8 @@ ExBoard.BoardSource.PivotWithin.init -> void
 ExBoard.BoardSpecAnswer.Revisions.get -> System.Collections.Generic.IReadOnlyList<ExBoard.BoardCellRevision!>!
 ExBoard.BoardSpecAnswer.Revisions.init -> void
 ExBoard.BoundBoard.EnteredRows(string! name) -> System.Collections.Generic.IReadOnlyList<int>!
+ExBoard.BoundBoard.FilledRows(string! name) -> System.Collections.Generic.IReadOnlyList<int>!
+ExBoard.BoundBoard.IsFromAi(string! name, int row, string! column) -> bool
 ExBoard.BoundFigureView
 ExBoard.BoundFigureView.Answered -> System.Action?
 ExBoard.BoundFigureView.Failure.get -> string?
@@ -83,6 +117,8 @@ ExBoard.BoundSheetView.LinkedTableFormat(string! table, string! column) -> ExShe
 ExBoard.BoundSheetView.Tables.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExSheet.Engine.Value?>!>!>!
 ExBoard.BoundSheetView.ToWorkbook(System.DateTime? now = null) -> ExSheet.Engine.Workbook!
 ExBoard.BoundSheetView.Written.get -> ExSheet.Engine.WorkbookDocument!
+ExBoard.Components.ExBoard.Ai.get -> ExBoard.BoardAi?
+ExBoard.Components.ExBoard.Ai.set -> void
 ExBoard.Components.ExBoard.ReviewChanges.get -> bool
 ExBoard.Components.ExBoard.ReviewChanges.set -> void
 ExBoard.DataDescriptionAnswer
@@ -233,6 +269,9 @@ ExBoard.TrendPeriod.Day = 0 -> ExBoard.TrendPeriod
 ExBoard.TrendPeriod.Month = 1 -> ExBoard.TrendPeriod
 ExBoard.TrendPeriod.Quarter = 2 -> ExBoard.TrendPeriod
 ExBoard.TrendPeriod.Year = 3 -> ExBoard.TrendPeriod
+override ExBoard.BoardAsk.Equals(object? obj) -> bool
+override ExBoard.BoardAsk.GetHashCode() -> int
+override ExBoard.BoardAsk.ToString() -> string!
 override ExBoard.BoardCellRevision.Equals(object? obj) -> bool
 override ExBoard.BoardCellRevision.GetHashCode() -> int
 override ExBoard.BoardCellRevision.ToString() -> string!
@@ -272,6 +311,8 @@ override ExBoard.SheetReadingAnswer.GetHashCode() -> int
 override ExBoard.SheetReadingAnswer.ToString() -> string!
 override sealed ExBoard.BoardFigureView.Equals(ExBoard.BoardView? other) -> bool
 override sealed ExBoard.BoardSheetView.Equals(ExBoard.BoardView? other) -> bool
+static ExBoard.BoardAsk.operator !=(ExBoard.BoardAsk? left, ExBoard.BoardAsk? right) -> bool
+static ExBoard.BoardAsk.operator ==(ExBoard.BoardAsk? left, ExBoard.BoardAsk? right) -> bool
 static ExBoard.BoardCellRevision.operator !=(ExBoard.BoardCellRevision? left, ExBoard.BoardCellRevision? right) -> bool
 static ExBoard.BoardCellRevision.operator ==(ExBoard.BoardCellRevision? left, ExBoard.BoardCellRevision? right) -> bool
 static ExBoard.BoardFigureView.operator !=(ExBoard.BoardFigureView? left, ExBoard.BoardFigureView? right) -> bool
@@ -281,6 +322,7 @@ static ExBoard.BoardSheetView.operator ==(ExBoard.BoardSheetView? left, ExBoard.
 static ExBoard.BoardSpec.Answer(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables, System.Globalization.CultureInfo? culture, ExBoard.BoardDiff? diff, ExBoard.BoardReading? drawn) -> ExBoard.BoardSpecAnswer!
 static ExBoard.BoardSpec.Answer(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables, System.Globalization.CultureInfo? culture, ExBoard.BoardDiff? diff, ExBoard.BoardReading? drawn, bool figures) -> ExBoard.BoardSpecAnswer!
 static ExBoard.BoardSpec.Answer(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables, System.Globalization.CultureInfo? culture, ExBoard.BoardDiff? diff, ExBoard.BoardReading? drawn, bool figures, double? width) -> ExBoard.BoardSpecAnswer!
+static ExBoard.BoardSpec.Answer(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables, System.Globalization.CultureInfo? culture, ExBoard.BoardDiff? diff, ExBoard.BoardReading? drawn, bool figures, double? width, bool asks) -> ExBoard.BoardSpecAnswer!
 static ExBoard.BoardSpec.Describe(ExGrid.Data.Snapshot! snapshot) -> string!
 static ExBoard.BoardSpec.Describe(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables) -> ExBoard.DataDescriptionAnswer!
 static ExBoard.BoardSpec.DescribeTool.get -> ExBoard.DescribeDataTool!

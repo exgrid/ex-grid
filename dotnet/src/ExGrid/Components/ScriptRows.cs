@@ -204,7 +204,7 @@ internal sealed class ScriptRows<TRow>
         for (var c = 0; c < columns.Count; c++)
         {
             var state = cellState(row, columns[c]);
-            if (state is not (CellState.Normal or CellState.Stale or CellState.Missing or CellState.Error or CellState.Modified))
+            if (state is not (CellState.Normal or CellState.Stale or CellState.Missing or CellState.Error or CellState.Modified or CellState.Generated))
                 throw new ArgumentOutOfRangeException(nameof(cellState), state, $"CellState answered a state the grid does not know for column '{columns[c].Name}' (ADR-0006).");
             if (state != CellState.Normal)
                 states ??= new CellState[columns.Count];

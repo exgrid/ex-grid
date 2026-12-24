@@ -7,12 +7,12 @@ import { sameGridFilter } from '@ex-grid/core';
 import { buildScene, chartSummary, ChartRefusedError, ChartSpecRefusedError, readChartSpec, type ChartScene } from '@ex-grid/chart';
 import {
     BoardRefusedError, decimalAdd, decimalCanonical, decimalText, decimalZero, isJsonArray, isJsonObject, jsonDoubleText, jsonMember, jsonMemberNames,
-    jsonRawText, jsonStringText, JsonTextError, readJsonText, type BoardInput, type DataShape, type JsonValue, type Snapshot,
+    jsonRawText, jsonStringText, JsonTextError, readJsonText, type BoardInput, type DataShape, type EnteredColumn, type JsonValue, type Snapshot,
     type SnapshotDecimal,
 } from '@ex-grid/data';
 import { aggregationTitle } from '@ex-grid/pivot-engine';
 import { CellAddress, CellRange, Culture } from '@ex-grid/sheet-engine';
-import { BoardDiff, BoardSheetChange, sameSorts } from './board-diff';
+import { BoardDiff, BoardEnteredChange, BoardSheetChange, sameSorts } from './board-diff';
 import { sayFigures } from './board-figures';
 import { bindBoard, type BindBoardOptions, type BoundBoard, type BoundGridView, type BoundView } from './bound-board';
 import { boardInput, boardVersion, readBoard, type BoardReading, type BoardSheetView } from './board-spec';
@@ -77,6 +77,9 @@ export interface AnswerBoardOptions extends Pick<BindBoardOptions, 'locale' | 'd
     /** The width the Board is drawn at, in CSS pixels, as `ExBoard`'s own `width` (ADR-0892). With it the answer says which columns of a
      * sheet lie past its right edge and how many of a chart's names are written; left out, it says nothing of them. */
     readonly width?: number;
+    /** Whether the Board is drawn with an AI that answers its AI Columns, `ExBoard`'s own `ai` (ADR-0893); false unless said, and then a
+     * call that asks for such a column is refused, as nobody would ever fill it in. */
+    readonly asks?: boolean;
 }
 
 /** The id of the one view of a Board {@link boardOfChart} makes. */
@@ -146,7 +149,8 @@ export function answerBoardSpec(
 ): BoardSpecAnswer {
     try {
         const { board, data, byValue, reset } = readCall(json, tables);
-        const { locale, diff, drawn, figures = true, width } = options;
+        const { locale, diff, drawn, figures = true, width, asks = false } = options;
+        if (!asks) checkNoneAsked(board);
         // The views the call resets lose the user's changes before anything is laid (ADR-0722); a view with none to
         // lose is not said.
         const resetting = diff === undefined ? [] : reset.views.filter(id => diff.has(id) || diff.inputs.has(id));
@@ -214,12 +218,24 @@ function withoutCells(diff: BoardDiff, cells: readonly ResetCells[], resetting: 
     return new BoardDiff({ grids: diff.grids, pivots: diff.pivots, charts: diff.charts, sheets, inputs: diff.inputs });
 }
 
+// A host with no AI for a column has the call refused (ADR-0893): a column nobody will ever fill in is worse than none.
+function checkNoneAsked(board: BoardReading): void {
+    for (const { name, entered } of board.inputs) {
+        entered.forEach(({ name: column, ask }, i) => {
+            if (ask === undefined) return;
+            throw new BoardRefusedError(`board.inputs.${name}.entered[${i}].ask`, `This application has no AI that answers a column row by row, so nobody would fill in '${column}'. `
+                + "Leave 'ask' and 'reads' out for a column the user fills in, or leave the column out and say so.");
+        });
+    }
+}
+
 // What the user filled in is data too (ADR-0806): a call that would lose some of it by declaring the input otherwise is refused with
 // what would go. An input it no longer declares goes with the views over it, and the answer says so.
 function checkEnteredKept(board: BoardReading, diff: BoardDiff): void {
     for (const [name, change] of diff.inputs) {
         if (boardInput(board, name) === undefined) continue;
-        const { dropped } = new BoardDiff({ inputs: new Map([[name, change]]) }).fitTo(board);
+        // What an AI answered is asked again for what the call now asks (ADR-0893), and nobody typed it.
+        const { dropped } = new BoardDiff({ inputs: new Map([[name, new BoardEnteredChange(change.key, change.kinds, change.rows)]]) }).fitTo(board);
         if (dropped.length === 0) continue;
         throw new BoardRefusedError(`board.inputs.${name}`, `The call would lose what the user has filled in: ${dropped.map(said => said.slice(`inputs.${name}: `.length)).join(' ')} `
             + `Declare the input's key and entered columns as they were, or name '${name}' in 'reset' to let it go.`);
@@ -472,14 +488,27 @@ export function sayBoard(bound: BoundBoard): string {
 }
 
 // What the user fills in of `input`, and how far they are (ADR-0806). A column no grid shows is one nobody can fill in, which is said.
-function sayEntered({ name, key, entered }: BoardInput, bound: BoundBoard): string {
+function sayEntered(input: BoardInput, bound: BoundBoard): string {
+    const { name, key } = input;
+    const answered = input.entered.filter(({ ask }) => ask !== undefined).map(column => sayAnswered(input, column, bound));
+    const entered = input.entered.filter(({ ask }) => ask === undefined);
+    if (entered.length === 0) return answered.join(' ');
     const columns = entered.map(({ name: column, kind, choices, startsAs }) => `${oneLine(column)} (${choices === undefined ? kind : `one of ${and(choices.map(oneLine))}`}`
         + `${startsAs === undefined ? '' : `, starting as ${oneLine(startsAs)}`})`);
     const grids = bound.board.views.filter(view => view.kind === 'grid').filter(view => view.grid.data === name);
     const unshown = entered.map(column => column.name).filter(column => !grids.some(view => view.grid.columns.some(shown => shown.column === column)));
     const rows = bound.enteredRows(name).length;
     return `The user fills in ${and(columns)} of ${oneLine(name)}, each row known by ${and(key.map(oneLine))}, and has filled in ${rows === 0 ? 'none' : count(rows, 'row')} so far`
-        + `${unshown.length === 0 ? '' : `; no grid shows ${and(unshown.map(oneLine))}, so nobody can fill ${unshown.length === 1 ? 'it' : 'them'} in`}.`;
+        + `${unshown.length === 0 ? '' : `; no grid shows ${and(unshown.map(oneLine))}, so nobody can fill ${unshown.length === 1 ? 'it' : 'them'} in`}.${answered.map(said => ` ${said}`).join('')}`;
+}
+
+// How far an AI is with an AI Column (ADR-0893). Its values are not told: a view by the column counts them.
+function sayAnswered({ name }: BoardInput, { name: column, kind, choices, reads }: EnteredColumn, bound: BoundBoard): string {
+    const { rowCount } = defined(bound.data.get(name), `input '${name}'`);
+    const done = bound.answeredCount(name, column);
+    const shown = bound.board.views.some(view => view.kind === 'grid' && view.grid.data === name && view.grid.columns.some(one => one.column === column));
+    return `Another AI answers ${oneLine(column)} (${choices === undefined ? kind : `one of ${and(choices.map(oneLine))}`}) of ${oneLine(name)} row by row, from ${and(reads.map(oneLine))}, and has answered `
+        + `${done === 0 ? 'none' : grouped(done)} of ${count(rowCount, 'row')} so far; ${!shown ? 'no grid shows it, so nobody can have it answered' : done === rowCount ? 'the user may write over any answer' : 'the user has the rest answered from under the grid, and may write over any answer'}.`;
 }
 
 // What `input` computes, and how many of its rows have no answer and why (ADR-0802): an empty cell alone says neither.
@@ -698,7 +727,9 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
                     "name": { "type": "string" },
                     "type": { "enum": ["text", "decimal", "double", "integer", "date", "boolean"] },
                     "choices": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "For text: the only values it takes." },
-                    "startsAs": { "type": "string", "description": "A column of 'columns', of the same type, whose value stands in each row until the user types another: how a user tries other values of a column, which is itself never changed. Left out, each row starts empty." }
+                    "startsAs": { "type": "string", "description": "A column of 'columns', of the same type, whose value stands in each row until the user types another: how a user tries other values of a column, which is itself never changed. Left out, each row starts empty." },
+                    "ask": { "type": "string", "description": "A question about one row, which another AI answers for each: a class, a summary, a sentiment of a text no formula can read, never what a formula computes. You see none of the values: count them with a pivot, a figure or a chart by the column. Say in it what each choice means where that is not plain. Give 'choices' wherever the answer is one of a few." },
+                    "reads": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "With 'ask': the columns of 'columns' that AI is shown of a row, no more than the question needs." }
                   }
                 }
               },

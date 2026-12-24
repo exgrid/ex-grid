@@ -81,6 +81,17 @@ public sealed class BoundBoard
     /// Column.</summary>
     public IReadOnlyList<int> EnteredRows(string name) => _entered.TryGetValue(name, out var entered) ? entered.Positions : [];
 
+    /// <summary>The positions of the rows of input <paramref name="name"/> that the user or an AI has filled in (ADR-0893): those an
+    /// output of what is filled in hands on.</summary>
+    public IReadOnlyList<int> FilledRows(string name) => _entered.TryGetValue(name, out var entered) ? entered.Filled : [];
+
+    /// <summary>Whether what stands in <paramref name="column"/> of the row at <paramref name="row"/> of input <paramref name="name"/> is
+    /// an AI's, and no person has written over it (ADR-0893).</summary>
+    public bool IsFromAi(string name, int row, string column) => _entered.TryGetValue(name, out var entered) && entered.IsFromAi(row, column);
+
+    /// <summary>How many rows of input <paramref name="name"/> an AI has answered in its AI Column <paramref name="column"/>.</summary>
+    internal int AnsweredCount(string name, string column) => _entered[name].AnsweredCount(column);
+
     /// <summary>Whether the user filled in <paramref name="column"/> of input <paramref name="name"/> in the row at
     /// <paramref name="row"/>.</summary>
     internal bool IsEntered(string name, int row, string column) => _entered.TryGetValue(name, out var entered) && entered.Has(row, column);
@@ -382,7 +393,7 @@ public sealed class BoundBoard
     /// <summary>Whether output <paramref name="name"/> can be confirmed: its grid selects something; for one of what the user
     /// filled in, whether anything is (ADR-0806).</summary>
     public bool CanConfirm(string name) => Board.Outputs.FirstOrDefault(output => output.Name == name) is { Entered: true } filled
-        ? EnteredRows(InputOf(filled)).Count > 0
+        ? FilledRows(InputOf(filled)).Count > 0
         : _taken.ContainsKey(name);
 
     private string InputOf(BoardOutputDeclaration output) => ((BoardGridView)Board.View(output.From)!).Grid.Data;
@@ -405,14 +416,17 @@ public sealed class BoundBoard
         SnapshotKind[] kinds = [.. declared.On.Select(c => shape.Columns.First(k => k.Name == c).Kind)];
         if (declared.Entered)
         {
-            var positions = EnteredRows(input);
+            var positions = FilledRows(input);
             if (positions.Count == 0)
                 return null;
             var whole = _read[input];
             var columns = declared.On.Select(column => whole[column]).ToArray();
             var filled = new LinkCondition(declared.On,
                 positions.Select(row => (IReadOnlyList<object?>)[.. columns.Select(column => whole.ValueAt(whole.Rows[row], column))]));
-            return new BoardOutput(name, input, Data[input], filled, kinds, [.. Board.Input(input)!.Entered.Select(column => column.Name)]);
+            var entered = Board.Input(input)!.Entered;
+            return new BoardOutput(name, input, Data[input], filled, kinds, [.. entered.Select(column => column.Name)],
+                entered.Any(column => column.Ask is not null)
+                    ? [.. positions.Select(row => (IReadOnlyList<string>)[.. entered.Where(column => IsFromAi(input, row, column.Name)).Select(column => column.Name)])] : []);
         }
         if (!_taken.TryGetValue(name, out var taken))
             return null;

@@ -1,0 +1,29 @@
+@using ExBoard
+@using ExBoard.Components
+@using ExChart.MudBlazor
+@using ExPivot.MudBlazor
+
+<MudTextField T="string" Label="draw_board call" Lines="12" Variant="Variant.Outlined" @bind-Value="_call" @bind-Value:after="Answer" />
+<MudAlert Severity="@(_answer.Accepted ? Severity.Info : Severity.Warning)" Dense="true" Class="my-2" Style="white-space: pre-wrap" role="status">@_answer.Text</MudAlert>
+@* The Wrapper's surface maps the views' colours, a tone's among them, onto the palette (ADR-0721). *@
+<MudExGridPaper Elevation="0" Class="mud-ex-chart">
+    @if (_answer is { Board: { } board, Bound: { } bound })
+    {
+        <ExBoard Board="board" Data="bound.Data" Width="940" Ai="AskedBoard.Ai" OnOutput="Raised" Chrome="_chrome" PivotChrome="MudPivotChrome.Default" ChartChrome="MudChartChrome.Default" />
+    }
+</MudExGridPaper>
+<MudText Typo="Typo.caption" role="log" Style="font-family: monospace">@_raised</MudText>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+
+    private string _call = AskedBoard.Call;
+    private BoardSpecAnswer _answer = AskedBoard.Answer(AskedBoard.Call);
+    private string? _raised;
+
+    // What the tool answers the model: the Board said in words and its key figures, or one sentence naming the path and the reason.
+    private void Answer() => _answer = AskedBoard.Answer(_call);
+
+    // The rows with their team, those the AI answered named in `fromAi`, which the workflow's next step takes.
+    private void Raised(BoardOutput output) => _raised = output.ToJson();
+}

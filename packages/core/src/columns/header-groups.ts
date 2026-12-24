@@ -26,7 +26,7 @@ export interface HeaderGroupToggle {
     readonly focusColumn?: string;
 }
 
-const markedStates: ReadonlySet<unknown> = new Set<Exclude<CellState, 'normal'>>(['stale', 'missing', 'error', 'modified']);
+const markedStates: ReadonlySet<unknown> = new Set<Exclude<CellState, 'normal'>>(['stale', 'missing', 'error', 'modified', 'generated']);
 
 function isMarkedState(state: unknown): state is HiddenMark['state'] {
     return markedStates.has(state);
@@ -142,7 +142,7 @@ function markOf(label: string, expanded: boolean | undefined, given: unknown): H
     const { state, reason }: { readonly state?: unknown; readonly reason?: unknown } = given;
     if (!isMarkedState(state)) {
         throw new TypeError(`Header Group '${label}' wears a Hidden Mark in ${typeof state === 'string' ? `'${state}'` : `a ${typeof state}`}, which is no Cell State a mark says: `
-            + 'stale, missing, error or modified (ADR-0400).');
+            + 'stale, missing, error, modified or generated (ADR-0400).');
     }
     if (typeof reason !== 'string' || reason.trim() === '') {
         throw new TypeError(`Header Group '${label}' wears a Hidden Mark with no reason: the mark must say what it hides (ADR-0400 section 2).`);

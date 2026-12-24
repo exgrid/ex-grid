@@ -278,7 +278,7 @@
             series with what each series kind means (the Chart Spec's own definitions, word for word), a pivot's layout,
             its fields' sorts, Hidden Items, Label and Value Filters and its values' Aggregations, a figure with each of
             its parts, and a sheet's cells, formats and formulas. A model given <code>draw_board</code> alone has what it needs to write any of the five. It costs about
-            29,100 characters, some 7,300 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
+            29,600 characters, some 7,400 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
             <code>@@ex-grid/board</code>'s <code>boardSpecTool</code> is the same definition, word for word.
         </p>
         <p>
@@ -453,6 +453,31 @@
         </p>
         <DocsExample Title="Breaks, with a decision to fill in for each" Builtin="typeof(EntryBoardBuiltin)" Mud="typeof(EntryBoardMud)"
                      Files="@(["Examples/Board/EntryBoard.cs"])" />
+        <p>
+            <strong>A column can be filled in by an AI, row by row</strong>: which team a complaint goes to, a comment in five
+            words. No source has such a column and no formula computes it. The model that draws the Board asks for it with
+            <code>"ask": "Which team should handle this complaint?", "reads": ["product", "comment"]</code>, and never sees the
+            rows. They go, a batch at a time, to the function your app hands the Board as <code>Ai</code> (<code>ai</code> in
+            React), which calls a small model of your own and returns what it wrote. ExBoard calls no model and holds no key.
+        </p>
+        <ul>
+            <li><strong>Nothing is asked until the user presses the button</strong> under the grid, as an answer costs time and money.
+                <em>Stop</em> keeps what has come so far. <code>UpTo</code> has a few rows filled in without a press.</li>
+            <li><strong>A value an AI wrote is marked</strong> with a small star in the cell's corner. The user types over it where it is
+                wrong, and the cell then says what the AI had written. An output with <code>"entered": true</code> names in
+                <code>fromAi</code> each value no person has written, so that a workflow can hold those back.</li>
+            <li><strong>An answer is kept.</strong> It is part of the Board Diff, so opening the Board tomorrow shows the same values and asks
+                nothing. It is dropped only when its question or the row it was made from changes.</li>
+            <li><strong>What the model writes is checked</strong> as typed text is. A value that is none of the <code>choices</code> is not
+                taken, and the row stays unanswered. A row that does not tell is left Blank.</li>
+        </ul>
+        <p>
+            Below, press <em>Have the AI fill in Team</em>, then type <code>b</code> over a Team and press Tab. This page has no model: a
+            stand-in looks each comment up. Pass <code>asks</code> to the tool's answer once your app hands over the function; without it,
+            a call with such a column is refused.
+        </p>
+        <DocsExample Title="Complaints, with the team and the gist filled in by an AI" Builtin="typeof(AskedBoardBuiltin)" Mud="typeof(AskedBoardMud)"
+                     Files="@(["Examples/Board/AskedBoard.cs"])" />
         <p>
             To change what it drew ("sort it by P&amp;L", "show the losses in red"), the model sends the Board again,
             whole, through the same tool: the data travels by name, so the Board costs the few hundred tokens of its

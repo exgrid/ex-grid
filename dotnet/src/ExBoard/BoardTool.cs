@@ -126,12 +126,31 @@ public static partial class BoardSpec
     /// <param name="width">The width the Board is drawn at, in CSS pixels, as <c>ExBoard</c>'s own <c>Width</c>; null to say nothing of
     /// what depends on it.</param>
     public static BoardSpecAnswer Answer(string json, Func<string, Snapshot?> tables, CultureInfo? culture, BoardDiff? diff, BoardReading? drawn, bool figures, double? width)
+        => Answer(json, tables, culture, diff, drawn, figures, width, asks: false);
+
+    /// <summary>
+    /// Reads the tool's input and answers as <see cref="Answer(string, Func{string, Snapshot?}, CultureInfo?, BoardDiff?, BoardReading?, bool, double?)"/>
+    /// does, for a Board drawn with an AI that answers its AI Columns where <paramref name="asks"/> says so (ADR-0893). Otherwise a call
+    /// that asks for such a column is refused, as nobody would ever fill it in.
+    /// </summary>
+    /// <param name="json">The tool's input: <c>{"board": {…}, "data": {…}, "reset": ["table"]}</c>.</param>
+    /// <param name="tables">The host's lookup from a Data Handle to its table, null for a handle it does not know.</param>
+    /// <param name="culture">The culture a grid's text is written in.</param>
+    /// <param name="diff">What the user has changed, as the Board last raised it; null for nothing.</param>
+    /// <param name="drawn">The Board <paramref name="diff"/> was made on, the one the host drew last.</param>
+    /// <param name="figures">Whether the answer ends with the key figures of what was drawn, so that the AI can say them.</param>
+    /// <param name="width">The width the Board is drawn at, in CSS pixels; null to say nothing of what depends on it.</param>
+    /// <param name="asks">Whether <c>ExBoard</c> is given an <c>Ai</c>.</param>
+    public static BoardSpecAnswer Answer(string json, Func<string, Snapshot?> tables, CultureInfo? culture, BoardDiff? diff, BoardReading? drawn, bool figures, double? width,
+        bool asks)
     {
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(tables);
         try
         {
             var (board, data, byValue, reset) = ReadCall(json, tables);
+            if (!asks)
+                CheckNoneAsked(board);
             // The views the call resets lose the user's changes before anything is laid (ADR-0722); a view with none to
             // lose is not said.
             var resetting = diff is null ? [] : reset.Views.Where(id => diff.Has(id) || diff.Inputs.ContainsKey(id)).ToList();
@@ -200,6 +219,22 @@ public static partial class BoardSpec
         return new BoardDiff(diff.Grids, diff.Pivots, diff.Charts, sheets, diff.Inputs);
     }
 
+    // A host with no AI for a column has the call refused (ADR-0893): a column nobody will ever fill in is worse than none.
+    private static void CheckNoneAsked(BoardReading board)
+    {
+        foreach (var input in board.Inputs)
+        {
+            for (var i = 0; i < input.Entered.Count; i++)
+            {
+                if (input.Entered[i].Ask is null)
+                    continue;
+                throw new BoardRefusedException($"board.inputs.{input.Name}.entered[{i}].ask",
+                    $"This application has no AI that answers a column row by row, so nobody would fill in '{input.Entered[i].Name}'. "
+                    + "Leave 'ask' and 'reads' out for a column the user fills in, or leave the column out and say so.");
+            }
+        }
+    }
+
     // What the user filled in is data too (ADR-0806): a call that would lose some of it by declaring the input otherwise is
     // refused with what would go. An input it no longer declares goes with the views over it, and the answer says so.
     private static void CheckEnteredKept(BoardReading board, BoardDiff diff)
@@ -208,7 +243,9 @@ public static partial class BoardSpec
         {
             if (board.Input(name) is null)
                 continue;
-            var dropped = new BoardDiff(null, null, null, null, new Dictionary<string, BoardEnteredChange> { [name] = change }).FitTo(board).Dropped;
+            // What an AI answered is asked again for what the call now asks (ADR-0893), and nobody typed it.
+            var typed = new BoardEnteredChange(change.Key, change.Kinds, change.Rows);
+            var dropped = new BoardDiff(null, null, null, null, new Dictionary<string, BoardEnteredChange> { [name] = typed }).FitTo(board).Dropped;
             if (dropped.Count == 0)
                 continue;
             throw new BoardRefusedException($"board.inputs.{name}",
@@ -388,14 +425,27 @@ public static partial class BoardSpec
     // is said.
     private static string SayEntered(BoardInput input, BoundBoard board)
     {
-        var columns = input.Entered.Select(column =>
+        var answered = input.Entered.Where(column => column.Ask is not null).Select(column => SayAnswered(input, column, board)).ToList();
+        var typed = input.Entered.Where(column => column.Ask is null).ToList();
+        if (typed.Count == 0)
+            return string.Join(' ', answered);
+        var columns = typed.Select(column =>
             $"{OneLine(column.Name)} ({(column.Choices is { } choices ? $"one of {And(choices.Select(OneLine))}" : BoardInput.NameOf(column.Kind))}"
             + $"{(column.StartsAs is { } startsAs ? $", starting as {OneLine(startsAs)}" : "")})");
         var grids = board.Board.Views.OfType<BoardGridView>().Where(view => view.Grid.Data == input.Name).ToList();
-        var unshown = input.Entered.Select(column => column.Name).Where(column => !grids.Any(view => view.Grid.Columns.Any(shown => shown.Column == column))).ToList();
+        var unshown = typed.Select(column => column.Name).Where(column => !grids.Any(view => view.Grid.Columns.Any(shown => shown.Column == column))).ToList();
         var rows = board.EnteredRows(input.Name).Count;
         return $"The user fills in {And(columns)} of {OneLine(input.Name)}, each row known by {And(input.Key.Select(OneLine))}, and has filled in {(rows == 0 ? "none" : Count(rows, "row"))} so far"
-            + $"{(unshown.Count == 0 ? "" : $"; no grid shows {And(unshown.Select(OneLine))}, so nobody can fill {(unshown.Count == 1 ? "it" : "them")} in")}.";
+            + $"{(unshown.Count == 0 ? "" : $"; no grid shows {And(unshown.Select(OneLine))}, so nobody can fill {(unshown.Count == 1 ? "it" : "them")} in")}.{string.Concat(answered.Select(said => $" {said}"))}";
+    }
+
+    // How far an AI is with an AI Column (ADR-0893). Its values are not told: a view by the column counts them.
+    private static string SayAnswered(BoardInput input, EnteredColumn column, BoundBoard board)
+    {
+        var done = board.AnsweredCount(input.Name, column.Name);
+        var shown = board.Board.Views.OfType<BoardGridView>().Any(view => view.Grid.Data == input.Name && view.Grid.Columns.Any(one => one.Column == column.Name));
+        return $"Another AI answers {OneLine(column.Name)} ({(column.Choices is { } choices ? $"one of {And(choices.Select(OneLine))}" : BoardInput.NameOf(column.Kind))}) of {OneLine(input.Name)} row by row, from {And(column.Reads.Select(OneLine))}, and has answered "
+            + $"{(done == 0 ? "none" : done.ToString("N0", CultureInfo.InvariantCulture))} of {Count(board.Data[input.Name].RowCount, "row")} so far; {(!shown ? "no grid shows it, so nobody can have it answered" : done == board.Data[input.Name].RowCount ? "the user may write over any answer" : "the user has the rest answered from under the grid, and may write over any answer")}.";
     }
 
     // What `input` computes, and how many of its rows have no answer and why (ADR-0802): an empty cell alone says neither.
@@ -723,7 +773,9 @@ public static partial class BoardSpec
                             "name": { "type": "string" },
                             "type": { "enum": ["text", "decimal", "double", "integer", "date", "boolean"] },
                             "choices": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "For text: the only values it takes." },
-                            "startsAs": { "type": "string", "description": "A column of 'columns', of the same type, whose value stands in each row until the user types another: how a user tries other values of a column, which is itself never changed. Left out, each row starts empty." }
+                            "startsAs": { "type": "string", "description": "A column of 'columns', of the same type, whose value stands in each row until the user types another: how a user tries other values of a column, which is itself never changed. Left out, each row starts empty." },
+                            "ask": { "type": "string", "description": "A question about one row, which another AI answers for each: a class, a summary, a sentiment of a text no formula can read, never what a formula computes. You see none of the values: count them with a pivot, a figure or a chart by the column. Say in it what each choice means where that is not plain. Give 'choices' wherever the answer is one of a few." },
+                            "reads": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "With 'ask': the columns of 'columns' that AI is shown of a row, no more than the question needs." }
                           }
                         }
                       },

@@ -71,6 +71,7 @@
     /* Cell State (ADR-0006): the theme's error, and the primary for a Modified mark. */
     --ex-state-error-color: var(--mui-palette-error-main);
     --ex-state-modified-mark: var(--mui-palette-primary-main);
+    --ex-state-generated-mark: var(--mui-palette-secondary-main);
     --ex-state-stale-color: var(--mui-palette-text-secondary);
     --ex-state-missing-background: var(--mui-palette-action-hover);
     /* A Header Group's toggle (ADR-0400 section 7): Material's ChevronRight while the group is collapsed and its

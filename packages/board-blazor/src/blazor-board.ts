@@ -14,13 +14,13 @@
 // and ExPivot's adapters fill their own, through one Shared Script RazorSlotHost (razor-board-slots.ts).
 
 import {
-    BoardDiff, createBoardWith, familyMounts, readBoard, type BoardChrome, type BoardHandle, type BoardMounts, type BoardOptions, type BoardReading, type BoardSource,
+    BoardDiff, createBoardWith, familyMounts, readBoard, type BoardAi, type BoardChrome, type BoardHandle, type BoardMounts, type BoardOptions, type BoardReading, type BoardSource,
 } from '@ex-grid/board';
 import { crossingCalls, HeldMessages, HeldSnapshots, type DotNetStream } from '@ex-grid/blazor-shared';
 import type { TemporalLike } from '@ex-grid/core';
 import type { BoardInput, Snapshot } from '@ex-grid/data';
 import type { DotNetPivotSource } from '@ex-grid/pivot-blazor';
-import { dotNetBoardSource, type PivotMaking, type WireSource } from './dotnet-board-source';
+import { askDotNet, dotNetBoardSource, type PivotMaking, type WireSource } from './dotnet-board-source';
 import { loadSheet } from './later-sheet';
 import { RazorBoardSlots, type WireRazorSlots } from './razor-board-slots';
 
@@ -44,6 +44,8 @@ export interface WireOptions {
     readonly sanitizeFormulas: boolean;
     /** Whether the user goes through what an AI changed of a sheet (ADR-0890). */
     readonly reviewChanges: boolean;
+    /** How .NET's AI is asked to answer AI Columns (ADR-0893), or `null` where the component was given none. */
+    readonly ai: { readonly batch: number; readonly parallel: number; readonly upTo: number } | null;
     readonly hears: readonly HeardKind[];
 }
 
@@ -100,7 +102,7 @@ export interface BlazorBoard {
 
 /** The calls .NET's `Held` makes: each one that can carry what the Board or the Consumer made, an output, a Diff or a
  * link's narrowing of thousands of values, and the slot calls, whose view can list thousands of a pivot's items. */
-const heldBoardCalls: ReadonlySet<string> = new Set(['Heard', 'Fetch', 'Thin', 'Under', 'MakePivot', 'PivotAggregate', 'PivotItems', 'PivotDetails', 'MountSlot', 'UpdateSlot']);
+const heldBoardCalls: ReadonlySet<string> = new Set(['Heard', 'Ask', 'Fetch', 'Thin', 'Under', 'MakePivot', 'PivotAggregate', 'PivotItems', 'PivotDetails', 'MountSlot', 'UpdateSlot']);
 
 /** What tells .NET that the browser let a Pivot Source made over a source go. */
 export interface PivotCollector {
@@ -211,7 +213,11 @@ export async function attach(
     // The Chromes' slots, the same Chrome for the Board's life: a standing part is not drawn again for an update.
     const slots = init.razorSlots === null ? undefined : new RazorBoardSlots(bridge, init.razorSlots);
     const chrome = slots?.chrome();
-    const optionsOf = (): BoardOptions => boardOptions(options, board, data, sources, diff, chrome, onOutput, onDiff);
+    // The question crosses as the Script Core made it, and the answer is the text the model wrote, which the Script Core reads (ADR-0893).
+    const ask: BoardAi['ask'] = (question, signal) => askDotNet(bridge, cancel, 'Ask', JSON.stringify(question), signal);
+    const optionsOf = (): BoardOptions => ({
+        ...boardOptions(options, board, data, sources, diff, chrome, onOutput, onDiff), ...(options.ai === null ? {} : { ai: { ...options.ai, ask } }),
+    });
     const handle = draw(root, optionsOf(), family => (slots === undefined ? family : slots.mounts(family)));
     release(held, numbers, send);
     releaseSources(asked, sourceNumbers, send);

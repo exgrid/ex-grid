@@ -16,7 +16,10 @@ public sealed class EnteredColumn
     /// <param name="choices">The only values it takes, for a text column; <see langword="null"/> for one that takes any.</param>
     /// <param name="startsAs">The input's column of the same kind whose value stands in each row until the user writes
     /// another; <see langword="null"/> for a column that starts Blank.</param>
-    public EnteredColumn(string name, SnapshotKind kind, IEnumerable<string>? choices = null, string? startsAs = null)
+    /// <param name="ask">The question an AI answers for each row (ADR-0893); <see langword="null"/> for a column the user alone fills in.</param>
+    /// <param name="reads">The input's own columns the AI is shown of a row; with <paramref name="ask"/>.</param>
+    public EnteredColumn(string name, SnapshotKind kind, IEnumerable<string>? choices = null, string? startsAs = null,
+        string? ask = null, IEnumerable<string>? reads = null)
     {
         ArgumentNullException.ThrowIfNull(name);
         if (!Enum.IsDefined(kind))
@@ -25,7 +28,12 @@ public sealed class EnteredColumn
         Kind = kind;
         Choices = choices?.ToArray().AsReadOnly();
         StartsAs = startsAs;
+        Ask = ask;
+        _readsGiven = reads is not null;
+        Reads = (reads ?? []).ToArray().AsReadOnly();
     }
+
+    private readonly bool _readsGiven;
 
     /// <summary>The column's name, one of the input's from here on.</summary>
     public string Name { get; }
@@ -39,6 +47,13 @@ public sealed class EnteredColumn
     /// <summary>The input's column of the same kind whose value stands in each row until the user writes another, or
     /// <see langword="null"/> for a column that starts Blank.</summary>
     public string? StartsAs { get; }
+
+    /// <summary>For an AI Column (ADR-0893), the question an AI answers for each row; <see langword="null"/> for a column the user
+    /// alone fills in.</summary>
+    public string? Ask { get; }
+
+    /// <summary>The input's own columns the AI is shown of a row to answer <see cref="Ask"/>; empty without one.</summary>
+    public IReadOnlyList<string> Reads { get; }
 
     /// <summary>Checks the columns the user fills in against the input's <paramref name="columns"/> and the
     /// <paramref name="key"/> that names a row. <paramref name="refused"/> makes the exception of a refusal, from the path
@@ -95,6 +110,26 @@ public sealed class EnteredColumn
                     throw refused($"{at}.startsAs",
                         $"Column '{name}' is {BoardInput.NameOf(kind)} and starts as column '{startsAs}', which is {BoardInput.NameOf(from)}; both are of one kind.");
                 }
+            }
+            if (list[i].Ask is not { } ask)
+            {
+                if (list[i]._readsGiven)
+                    throw refused($"{at}.reads", $"Column '{name}' reads columns and asks nothing of them: write the question in 'ask'.");
+                continue;
+            }
+            if (string.IsNullOrWhiteSpace(ask))
+                throw refused($"{at}.ask", $"Column '{name}' asks nothing: write the question an AI answers for each row.");
+            if (list[i].StartsAs is not null)
+                throw refused($"{at}.ask", $"Column '{name}' is answered by an AI, so it starts as no other column.");
+            var reads = list[i].Reads;
+            if (reads.Count == 0)
+                throw refused($"{at}.reads", $"Column '{name}' is answered by an AI: name the columns it reads of each row, in 'reads'.");
+            for (var r = 0; r < reads.Count; r++)
+            {
+                if (!declared.ContainsKey(reads[r]))
+                    throw refused($"{at}.reads", $"Column '{name}' reads column '{reads[r]}', which input '{input}' does not declare.");
+                if (reads.Take(r).Contains(reads[r], StringComparer.Ordinal))
+                    throw refused($"{at}.reads", $"Column '{name}' reads column '{reads[r]}' twice.");
             }
         }
     }

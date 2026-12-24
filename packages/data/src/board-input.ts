@@ -28,7 +28,7 @@ export const boardKindNames: readonly SnapshotKind[] = kindNames;
 const declarationKeys = ['columns', 'key', 'entered', 'computed'];
 const columnKeys = ['name', 'type'];
 const computedKeys = ['name', 'formula'];
-const enteredKeys = ['name', 'type', 'choices', 'startsAs'];
+const enteredKeys = ['name', 'type', 'choices', 'startsAs', 'ask', 'reads'];
 
 /** A source that answers its shape before any row (ADR-0341), as `IShapedSource` does in C#: `undefined` where it
  * was given none to say, which a Board refuses to bind rather than guess from rows. */
@@ -178,8 +178,8 @@ export class BoardInput {
     writeDeclaration(): string {
         const columns = this.#columns.map(column => `{"name":${jsonStringText(column.name)},"type":${jsonStringText(column.kind)}}`);
         const computed = this.#computed.map(column => `{"name":${jsonStringText(column.name)},"formula":${jsonStringText(column.formula)}}`);
-        const entered = this.#entered.map(({ name, kind, choices, startsAs }) => `{"name":${jsonStringText(name)},"type":${jsonStringText(kind)}`
-            + `${choices === undefined ? '' : `,"choices":${jsonStrings(choices)}`}${startsAs === undefined ? '' : `,"startsAs":${jsonStringText(startsAs)}`}}`);
+        const entered = this.#entered.map(({ name, kind, choices, startsAs, ask, reads }) => `{"name":${jsonStringText(name)},"type":${jsonStringText(kind)}`
+            + `${choices === undefined ? '' : `,"choices":${jsonStrings(choices)}`}${startsAs === undefined ? '' : `,"startsAs":${jsonStringText(startsAs)}`}${ask === undefined ? '' : `,"ask":${jsonStringText(ask)},"reads":${jsonStrings(reads)}`}}`);
         return `{"columns":[${columns.join(',')}]${entered.length === 0 ? '' : `,"key":${jsonStrings(this.#key)},"entered":[${entered.join(',')}]`}${computed.length === 0 ? '' : `,"computed":[${computed.join(',')}]`}}`;
     }
 
@@ -343,7 +343,19 @@ function readEnteredList(input: string, list: JsonValue | undefined, path: strin
         }
         const startsAs = jsonMember(column, 'startsAs');
         if (startsAs !== undefined && typeof startsAs !== 'string') throw new BoardRefusedError(`${at}.startsAs`, `Column '${name}' starts as a column of the input, named by a string.`);
-        return { name, kind, choices, startsAs };
+        const ask = jsonMember(column, 'ask');
+        if (ask !== undefined && typeof ask !== 'string') throw new BoardRefusedError(`${at}.ask`, `The question of column '${name}' is a text.`);
+        const readsValue = jsonMember(column, 'reads');
+        let reads: readonly string[] | undefined;
+        if (readsValue !== undefined) {
+            const said = `Column '${name}' lists the columns it reads, in 'reads'.`;
+            if (!isJsonArray(readsValue)) throw new BoardRefusedError(`${at}.reads`, said);
+            reads = readsValue.map(read => {
+                if (typeof read !== 'string') throw new BoardRefusedError(`${at}.reads`, said);
+                return read;
+            });
+        }
+        return { name, kind, choices, startsAs, ask, reads };
     });
 }
 

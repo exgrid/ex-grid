@@ -26,7 +26,8 @@
         {"static": "for", "args": {"numeric": false, "pinned": false, "state": "stale"}, "is": "ex-cell ex-state-stale"},
         {"static": "for", "args": {"numeric": false, "pinned": false, "state": "missing"}, "is": "ex-cell ex-state-missing"},
         {"static": "for", "args": {"numeric": false, "pinned": false, "state": "error"}, "is": "ex-cell ex-state-error"},
-        {"static": "for", "args": {"numeric": false, "pinned": false, "state": "modified"}, "is": "ex-cell ex-state-modified"}
+        {"static": "for", "args": {"numeric": false, "pinned": false, "state": "modified"}, "is": "ex-cell ex-state-modified"},
+        {"static": "for", "args": {"numeric": false, "pinned": false, "state": "generated"}, "is": "ex-cell ex-state-generated"}
       ]
     },
     {

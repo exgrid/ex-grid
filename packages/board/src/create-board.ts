@@ -15,14 +15,15 @@ import { boardGap, shareOf } from './board-sight';
 import type { BoardCell, BoardReading, BoardRow } from './board-spec';
 import { bindBoard, bindBoardThrough, type BoundBoard, type BoundChartView, type BoundFigureView, type BoundGridView, type BoundPivotView } from './bound-board';
 import type { BoundSheetView } from './bound-sheet';
+import { askColumn, type BoardAi } from './board-ask';
 import type { BoardEntry } from './entered-input';
 import { SheetReview } from './sheet-review';
 import { sameWorkbook } from './sheet-workbook';
 import { emsOf, type FigureTrendPoint } from './figure';
 import { figureName, keptText } from './figure-spec';
-import { elementAt, messageOf, unreachable } from './must';
+import { defined, elementAt, messageOf, unreachable } from './must';
 import { shapedRowKind, type ShapedRow } from './shaped-grid';
-import { count } from './words';
+import { count, grouped } from './words';
 
 /** The height a view's title takes, in CSS pixels, written on the title itself so the view under it is drawn at
  * exactly what is left. */
@@ -74,6 +75,12 @@ export interface BoardOptions {
      * user's word against the Board's, in the Diff as any the user typed. What was not gone through stands as the Board wrote it.
      */
     readonly reviewChanges?: boolean;
+    /**
+     * The host's own AI, which answers the Board's AI Columns row by row (ADR-0893). Under a grid that shows one stands how many rows
+     * have no answer, and a button that has them answered; nothing is asked before it is pressed, unless `upTo` says so. Without it the
+     * grid says that nobody answers the column. A new one is asked from the next press on.
+     */
+    readonly ai?: BoardAi | undefined;
     /** The Chrome each kind of view is drawn with (ADR-0390): a Wrapper's, or the Consumer's own; the built-in
      * markup where a kind has none. A new one dresses the views again, and the same one costs nothing. */
     readonly chrome?: BoardChrome | undefined;
@@ -191,6 +198,10 @@ export class BoardDrawing {
     #kept: KeptSheet[] = [];
     #keptLocale: string | undefined;
     #unsubscribe: (() => void)[] = [];
+    // Each AI Column asked for on the Board as bound, by its input and name: what stops it while it is, and what was said once it ended.
+    readonly #asks = new Map<string, { readonly stop: AbortController | undefined; readonly ended: string | undefined }>();
+    // What tells each line under a grid how far its AI Column is.
+    #askLines: (() => void)[] = [];
     // Set while a binding is under way, and left set by one that threw, so the next update binds again rather than
     // keep the emptied Board.
     #binding = false;
@@ -229,6 +240,7 @@ export class BoardDrawing {
         if (!this.#binding && options.board === was.board && options.data === was.data && options.sources === was.sources
             && options.locale === was.locale && options.temporal === was.temporal && (!newDiff || shown())) {
             if (options.chrome !== was.chrome) for (const mounted of this.#mounted) mounted.dress();
+            if (options.ai !== was.ai) this.#sayAsks();
             if (options.width !== was.width) for (const mounted of this.#mounted) mounted.redraw();
             return;
         }
@@ -253,6 +265,9 @@ export class BoardDrawing {
         this.#generation++;
         this.#asking?.abort();
         this.#asking = undefined;
+        for (const { stop } of this.#asks.values()) stop?.abort();
+        this.#asks.clear();
+        this.#askLines = [];
         for (const unsubscribe of this.#unsubscribe) unsubscribe();
         this.#unsubscribe = [];
         for (const mounted of this.#mounted) mounted.destroy();
@@ -389,6 +404,17 @@ export class BoardDrawing {
         this.#raised = bound.dropped.length > 0 ? undefined : bound.diff;
         this.#binding = false;
         this.#changed();
+        // A few rows the host says need no press (ADR-0893), after what the host hears of the Board as drawn, which may bind it again.
+        const upTo = this.#options.ai?.upTo;
+        if (upTo === undefined) return;
+        for (const view of bound.views) {
+            if (view.kind !== 'grid') continue;
+            const { data } = view.view.grid;
+            for (const column of view.asked) {
+                const left = bound.unanswered(data, column).length;
+                if (this.#bound === bound && left > 0 && left <= upTo && !this.#asks.has(JSON.stringify([data, column]))) this.#ask(bound, data, column);
+            }
+        }
     }
 
     // A grid whose filter offers dates is made with Temporal, which the core refuses to draw without (ADR-0350 section
@@ -545,7 +571,12 @@ export class BoardDrawing {
                 // Some of the rows filled in may be out of sight, so how many are handed on is said before they are (ADR-0806).
                 const said = made('span', 'ex-board-entered-count');
                 said.setAttribute('role', 'status');
-                const tell = () => { said.textContent = count(bound.enteredRows(view.view.grid.data).length, 'row') + ' filled in'; };
+                const tell = () => {
+                    const filled = bound.filledRows(view.view.grid.data);
+                    // What an AI wrote and no person has gone over is said as well, as whoever presses answers for it (ADR-0893).
+                    const byAi = filled.filter(at => view.asked.some(column => bound.isFromAi(view.view.grid.data, at, column))).length;
+                    said.textContent = `${count(filled.length, 'row')} filled in${byAi === 0 ? '' : `, ${grouped(byAi)} with a value from the AI`}`;
+                };
                 tell();
                 counts.push(tell);
                 line.append(said);
@@ -555,6 +586,7 @@ export class BoardDrawing {
         }
         // Last, so that what is said moves no button.
         if (entry !== undefined) section.append(entry.status);
+        counts.push(...view.asked.map(column => this.#asked(bound, view, column, section)));
         // Its source tells it of the rows a link lets through; a narrowing lets go of what was said of its selection.
         const redraw = (): void => {
             say();
@@ -570,6 +602,7 @@ export class BoardDrawing {
         readonly options: Partial<GridOptions<ShapedRow>>; readonly status: HTMLElement; readonly selected: (column: number | undefined) => void;
     } {
         const input = view.view.grid.data;
+        const asked = view.asked;
         const status = made('span', 'ex-board-entry-status');
         status.setAttribute('role', 'status');
         let focused: string | undefined;
@@ -591,7 +624,8 @@ export class BoardDrawing {
             }));
         };
         const options: Partial<GridOptions<ShapedRow>> = {
-            cellState: (row, column) => (row.kind === 'detail' && bound.isEntered(input, row.at, column.name) ? 'modified' : 'normal'),
+            cellState: (row, column) => (row.kind !== 'detail' ? 'normal' : bound.isEntered(input, row.at, column.name) ? 'modified' : bound.isFromAi(input, row.at, column.name) ? 'generated' : 'normal'),
+            ...(asked.length === 0 ? {} : { cellMessage: (row, column) => view.writtenOver(bound, row, column.name) }),
             editorText: (row, column) => view.typedText(row, column.name),
             completeEditorText: text => {
                 const choices = focused === undefined ? [] : view.choicesFor(focused, text);
@@ -645,6 +679,77 @@ export class BoardDrawing {
             },
         };
         return { options, status, selected: column => { focused = column === undefined ? undefined : view.columns[column]?.name; } };
+    }
+
+    // What stands under a grid of an AI Column it shows (ADR-0893): how far the AI is, and the button that has it answer. Two grids
+    // that show the column say the same, and either stops what the other started. Answers what tells it again.
+    #asked(bound: BoundBoard, view: BoundGridView, column: string, section: HTMLElement): () => void {
+        const input = view.view.grid.data;
+        const key = JSON.stringify([input, column]);
+        // Called what the grid's header calls it.
+        const shown = view.view.grid.columns.find(one => one.column === column);
+        const named = shown?.header === undefined ? column : shown.header;
+        const line = made('div', 'ex-board-ask-row');
+        Object.assign(line.style, { marginTop: `${boardGap / 2}px`, display: 'flex', flexWrap: 'wrap', gap: `${boardGap / 2}px`, alignItems: 'center' });
+        const button = made('button', 'ex-board-ask');
+        button.type = 'button';
+        button.dataset['exAsk'] = column;
+        const said = made('span', 'ex-board-ask-status');
+        said.setAttribute('role', 'status');
+        button.addEventListener('click', () => {
+            if (this.#bound !== bound) return;
+            const asking = this.#asks.get(key)?.stop;
+            if (asking === undefined) this.#ask(bound, input, column);
+            else {
+                asking.abort();
+                this.#asks.set(key, { stop: undefined, ended: undefined });
+                this.#sayAsks();
+            }
+        });
+        line.append(button, said);
+        section.append(line);
+        const say = (): void => {
+            const left = bound.unanswered(input, column).length;
+            const { rowCount } = defined(bound.data.get(input), `input '${input}'`);
+            const answers = left > 0 ? [] : Array.from({ length: rowCount }, (_, row) => bound.isEntered(input, row, column) ? undefined : bound.answered(input, row, column));
+            const untold = answers.filter(answer => answer === null).length;
+            const { stop, ended } = this.#asks.get(key) ?? { stop: undefined, ended: undefined };
+            button.hidden = stop === undefined && (left === 0 || this.#options.ai === undefined);
+            button.textContent = stop === undefined ? `Have the AI fill in ${named}` : 'Stop';
+            const state = stop !== undefined ? `The AI is filling in ${named}: ${count(left, 'row')} left.`
+                : left === 0 ? `Every row has its ${named}${answers.some(answer => answer !== undefined && answer !== null) ? ', the AI\'s marked \u2726' : ''}${untold === 0 ? '' : `, but for ${count(untold, 'row')} that ${untold === 1 ? 'does' : 'do'} not tell`}.`
+                    : `${grouped(left)} of ${count(rowCount, 'row')} ${left === 1 ? 'has' : 'have'} no ${named} yet${this.#options.ai === undefined ? ', and this application has no AI that fills it in' : ''}.`;
+            said.textContent = ended === undefined ? state : `${state} ${ended}`;
+        };
+        say();
+        this.#askLines.push(say);
+        return say;
+    }
+
+    #sayAsks(): void {
+        for (const say of this.#askLines) say();
+    }
+
+    // Has the host's AI fill in what has no answer. Asked again while it is under way, or for a Board no longer shown, it is not.
+    #ask(bound: BoundBoard, input: string, column: string): void {
+        const { ai } = this.#options;
+        if (ai === undefined) return;
+        const key = JSON.stringify([input, column]);
+        const stop = new AbortController();
+        this.#asks.set(key, { stop, ended: undefined });
+        this.#sayAsks();
+        const over = (ended: string | undefined): void => {
+            if (this.#bound !== bound || this.#asks.get(key)?.stop !== stop) return;
+            this.#asks.set(key, { stop: undefined, ended });
+            this.#sayAsks();
+        };
+        // The Board tells its views of each batch as it is written; the host is told of the Diff.
+        const told = { signal: stop.signal, onAnswered: () => { if (this.#bound === bound) this.#changed(); } };
+        askColumn(bound, input, column, ai, told).then(({ refused, reason }) => {
+            over(refused === 0 || reason === undefined ? undefined : `${count(refused, 'answer')} ${refused === 1 ? 'was' : 'were'} not taken: ${reason}.`);
+        }).catch((error: unknown) => { // oxlint-disable-line ex-grid/no-catch -- ADR-0893: the AI's failure is said under the grid
+            over(`The AI did not answer: ${messageOf(error)}`);
+        });
     }
 
     #pivot(bound: BoundBoard, view: BoundPivotView, row: BoardRow, host: HTMLElement, section: HTMLElement): Mounted {

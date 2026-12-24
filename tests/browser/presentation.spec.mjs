@@ -663,7 +663,7 @@ const STABLE_CLASSES = [
     'ex-align-left', 'ex-align-center', 'ex-align-right',
     'ex-row', 'ex-placeholder', 'ex-row-group', 'ex-row-total', 'ex-row-stripe',
     'ex-cell', 'ex-cell-numeric', 'ex-pinned',
-    'ex-state-stale', 'ex-state-missing', 'ex-state-error', 'ex-state-modified',
+    'ex-state-stale', 'ex-state-missing', 'ex-state-error', 'ex-state-modified', 'ex-state-generated',
     'ex-tone-positive', 'ex-tone-negative',
     'ex-formula-bar-borrowed', 'ex-changed',
     'ex-range', 'ex-focus',

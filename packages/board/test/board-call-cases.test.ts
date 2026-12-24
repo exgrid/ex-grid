@@ -19,6 +19,8 @@ interface CallCase {
     readonly diff?: string;
     /** The width the host draws the Board at (ADR-0892). */
     readonly width?: number;
+    /** Whether the host has an AI that answers AI Columns (ADR-0893). */
+    readonly asks?: boolean;
     readonly accepted: boolean;
     readonly text: string;
     /** The cells the call changes, as the host is told (ADR-0890). */
@@ -68,10 +70,10 @@ for (const file of files) {
         for (const entry of document.cases) {
             it(entry.name, () => {
                 // These cases' host knows no Data Handle: every input is bound by value, or refused.
-                const drawn = entry.drawn === undefined ? undefined : answerBoardSpec(entry.drawn, () => undefined).board;
+                const drawn = entry.drawn === undefined ? undefined : answerBoardSpec(entry.drawn, () => undefined, { asks: entry.asks === true }).board;
                 const options = {
                     ...(drawn === undefined || entry.diff === undefined ? {} : { drawn, diff: BoardDiff.read(entry.diff) }),
-                    ...(entry.width === undefined ? {} : { width: entry.width }),
+                    ...(entry.width === undefined ? {} : { width: entry.width }), asks: entry.asks === true,
                 };
                 const answer = answerBoardSpec(entry.call, () => undefined, options);
                 expect({ accepted: answer.accepted, text: answer.text }).toEqual({ accepted: entry.accepted, text: entry.text });
