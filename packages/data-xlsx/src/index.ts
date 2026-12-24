@@ -11,7 +11,7 @@ export { columnName, formatCell, maxColumns, maxRows, parseCell, type XlsxPlaceO
 export {
     autoFilterReference, elementMaxChildren, elementMaxDepth, elementMaxText, isValidTableName, referenceOf, tableReference,
     type XlsxAutoFilter, type XlsxAutoFilterRead, type XlsxCell, type XlsxCustomFilter, type XlsxFilterColumn, type XlsxFilterOperator, type XlsxCellInput, type XlsxCellType, type XlsxColumn, type XlsxColumnInput, type XlsxDefinedName, type XlsxElement,
-    type XlsxFormula, type XlsxFormulaInput, type XlsxFormulaKind, type XlsxFrozenPanes, type XlsxRow, type XlsxRowRun, type XlsxSheetInfo, type XlsxSheetKind,
+    type XlsxFormula, type XlsxFormulaInput, type XlsxFormulaKind, type XlsxFrozenPanes, type XlsxOutline, type XlsxOutlineRun, type XlsxRow, type XlsxRowRun, type XlsxSheetInfo, type XlsxSheetKind,
     type XlsxSheetVisibility, type XlsxTable,
 } from './model';
 export {

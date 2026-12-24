@@ -4,6 +4,9 @@
 /** The rows a worksheet has: 1,048,576. */
 export const maxRows = 1_048_576;
 
+/** The deepest a worksheet's rows or columns are grouped (ECMA-376 Part 1, §18.3.1.73 and §18.3.1.13). */
+export const maxOutlineLevel = 7;
+
 /** The columns a worksheet has: 16,384 (A to XFD). */
 export const maxColumns = 16_384;
 

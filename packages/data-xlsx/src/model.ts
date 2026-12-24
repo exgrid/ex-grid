@@ -129,6 +129,10 @@ export interface XlsxColumn {
     /** Whether the width is one set for the columns (`customWidth`), rather than the default width written only so that a
      * range that records a style has a width. */
     readonly customWidth: boolean;
+    /** How many of the sheet's groups hold the columns (`outlineLevel`), 0 to 7. */
+    readonly outlineLevel: number;
+    /** Whether the group beside the columns is collapsed (`collapsed`): the mark is on the column that summarises the group. */
+    readonly collapsed: boolean;
 }
 
 /** A column range to write; a key left out is the record's default. */
@@ -147,6 +151,10 @@ export interface XlsxColumnInput {
     readonly bestFit?: boolean;
     /** Whether the width is one set for the columns; true when left out. */
     readonly customWidth?: boolean;
+    /** How many of the sheet's groups hold the columns, 0 to 7; 0 when left out. */
+    readonly outlineLevel?: number;
+    /** Whether the group beside the columns is collapsed; false when left out. */
+    readonly collapsed?: boolean;
 }
 
 /** A row that records a cell format of its own (`<row s="…" customFormat="1">`): the format its cells take where the row
@@ -177,6 +185,29 @@ export interface XlsxFrozenPanes {
     readonly rows: number;
     /** The columns frozen at the left, from the first: 0 for none. */
     readonly columns: number;
+}
+
+/** A run of rows grouped alike (`<row outlineLevel="…" collapsed="…">`), from `first` to `last`, both from zero and both inside it. */
+export interface XlsxOutlineRun {
+    /** The run's first row, from zero (row 1 is 0). */
+    readonly first: number;
+    /** The run's last row, from zero. */
+    readonly last: number;
+    /** How many of the sheet's groups hold the rows, 0 to 7; 0 for rows in no group that mark one collapsed. */
+    readonly level: number;
+    /** Whether the group beside the rows is collapsed: the mark is on the row that summarises the group. */
+    readonly collapsed: boolean;
+}
+
+/** The outline of a sheet to write: the groups of its rows, and on which side of a group its summary stands. The groups of
+ * its columns are its column ranges' (`XlsxColumnInput.outlineLevel`). */
+export interface XlsxOutline {
+    /** The rows grouped, or that mark a group collapsed, as runs in order that do not overlap; none when left out. */
+    readonly rows?: readonly XlsxOutlineRun[];
+    /** Whether the row that summarises a group stands above it (`summaryBelow="0"`); below it, as Excel's default, when left out. */
+    readonly summaryAbove?: boolean;
+    /** Whether the column that summarises a group stands left of it (`summaryRight="0"`); right of it when left out. */
+    readonly summaryLeft?: boolean;
 }
 
 /** A run of rows, from `first` to `last`, both from zero and both inside it: the rows a sheet hides. */

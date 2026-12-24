@@ -247,10 +247,12 @@ public static class XlsxWorkbookReader
             SheetElements(name, sheet, hidden, autoFilter, richCells, firstRich, printNames, formats);
             var frozen = global::ExSheet.Xlsx.SheetElements.FrozenPanesOf(sheet.OtherElements);
             var rows = AutoFilterFile.SplitHidden(hidden.Rows, autoFilter.Filter);
+            var summaries = global::ExSheet.Xlsx.SheetElements.SummariesOf(sheet.OtherElements);
             return new SheetDocument(culture, name, cells)
             {
                 Columns = columns.Runs, Rows = rowRuns, ColumnWidths = Widths(sheet.Columns), IsProtected = global::ExSheet.Xlsx.SheetElements.ProtectsSheet(sheet.OtherElements),
                 FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns, HiddenRows = rows.Hidden, HiddenColumns = hidden.Columns,
+                RowOutline = OutlineFile.OfRows(sheet.RowOutlineRuns, summaries.Above), ColumnOutline = OutlineFile.OfColumns(sheet.Columns, summaries.Left),
                 AutoFilter = autoFilter.Filter, FilteredRows = rows.Filtered, TabColour = TabColour(name, sheet.OtherElements), IsHidden = isHidden,
             };
         }
@@ -609,7 +611,7 @@ public static class XlsxWorkbookReader
             },
             NotCarriedKind.HiddenFormulas => $"Cells of '{sheet}', the first at {detail}, hide their Formulas while the Sheet is protected, which is not carried; they open showing them.",
             NotCarriedKind.PrintSettings => $"'{sheet}' has print settings beyond Excel's defaults (margins, a header or footer, page breaks, a print area, a scale or the like), which are not carried.",
-            NotCarriedKind.View => $"'{sheet}' has view settings (hidden gridlines, headings or zeros, Formulas shown, right to left, a zoom or a page layout), which are not carried.",
+            NotCarriedKind.View => $"'{sheet}' has view settings (hidden gridlines, headings, zeros or outline symbols, Formulas shown, right to left, a zoom or a page layout), which are not carried.",
             // The AutoFilter is carried (ADR-0733 §1); what is said is what of it, or of a sort, is not.
             NotCarriedKind.AutoFilter => detail switch
             {

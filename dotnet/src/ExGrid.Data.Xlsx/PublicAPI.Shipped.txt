@@ -700,3 +700,45 @@ static ExGrid.Data.Xlsx.XlsxValueFilter.operator ==(ExGrid.Data.Xlsx.XlsxValueFi
 virtual ExGrid.Data.Xlsx.XlsxFilterColumn.EqualityContract.get -> System.Type!
 virtual ExGrid.Data.Xlsx.XlsxFilterColumn.Equals(ExGrid.Data.Xlsx.XlsxFilterColumn? other) -> bool
 virtual ExGrid.Data.Xlsx.XlsxFilterColumn.PrintMembers(System.Text.StringBuilder! builder) -> bool
+ExGrid.Data.Xlsx.XlsxColumn.Collapsed.get -> bool
+ExGrid.Data.Xlsx.XlsxColumn.Collapsed.init -> void
+ExGrid.Data.Xlsx.XlsxColumn.OutlineLevel.get -> int
+ExGrid.Data.Xlsx.XlsxColumn.OutlineLevel.init -> void
+ExGrid.Data.Xlsx.XlsxOutline
+ExGrid.Data.Xlsx.XlsxOutline.<Clone>$() -> ExGrid.Data.Xlsx.XlsxOutline!
+ExGrid.Data.Xlsx.XlsxOutline.Deconstruct(out System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxOutlineRun!>! Rows, out bool SummaryAbove, out bool SummaryLeft) -> void
+ExGrid.Data.Xlsx.XlsxOutline.Equals(ExGrid.Data.Xlsx.XlsxOutline? other) -> bool
+ExGrid.Data.Xlsx.XlsxOutline.Rows.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxOutlineRun!>!
+ExGrid.Data.Xlsx.XlsxOutline.Rows.init -> void
+ExGrid.Data.Xlsx.XlsxOutline.SummaryAbove.get -> bool
+ExGrid.Data.Xlsx.XlsxOutline.SummaryAbove.init -> void
+ExGrid.Data.Xlsx.XlsxOutline.SummaryLeft.get -> bool
+ExGrid.Data.Xlsx.XlsxOutline.SummaryLeft.init -> void
+ExGrid.Data.Xlsx.XlsxOutline.XlsxOutline(System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxOutlineRun!>! Rows, bool SummaryAbove = false, bool SummaryLeft = false) -> void
+ExGrid.Data.Xlsx.XlsxOutlineRun
+ExGrid.Data.Xlsx.XlsxOutlineRun.<Clone>$() -> ExGrid.Data.Xlsx.XlsxOutlineRun!
+ExGrid.Data.Xlsx.XlsxOutlineRun.Collapsed.get -> bool
+ExGrid.Data.Xlsx.XlsxOutlineRun.Collapsed.init -> void
+ExGrid.Data.Xlsx.XlsxOutlineRun.Deconstruct(out int First, out int Last, out int Level, out bool Collapsed) -> void
+ExGrid.Data.Xlsx.XlsxOutlineRun.Equals(ExGrid.Data.Xlsx.XlsxOutlineRun? other) -> bool
+ExGrid.Data.Xlsx.XlsxOutlineRun.First.get -> int
+ExGrid.Data.Xlsx.XlsxOutlineRun.First.init -> void
+ExGrid.Data.Xlsx.XlsxOutlineRun.Last.get -> int
+ExGrid.Data.Xlsx.XlsxOutlineRun.Last.init -> void
+ExGrid.Data.Xlsx.XlsxOutlineRun.Level.get -> int
+ExGrid.Data.Xlsx.XlsxOutlineRun.Level.init -> void
+ExGrid.Data.Xlsx.XlsxOutlineRun.XlsxOutlineRun(int First, int Last, int Level, bool Collapsed = false) -> void
+ExGrid.Data.Xlsx.XlsxSheetReader.RowOutlineRuns.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxOutlineRun!>!
+ExGrid.Data.Xlsx.XlsxWorksheet.RowOutlineRuns.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxOutlineRun!>!
+ExGrid.Data.Xlsx.XlsxWorksheet.RowOutlineRuns.init -> void
+ExGrid.Data.Xlsx.XlsxWriter.AddSheet(string! name, ExGrid.Data.Xlsx.XlsxOutline! outline, ExGrid.Data.Xlsx.XlsxColor? tabColor = null, System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxRowRun!>? hiddenRows = null, ExGrid.Data.Xlsx.XlsxFrozenPanes? frozen = null, System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxColumn!>? columns = null, ExGrid.Data.Xlsx.XlsxSheetVisibility visibility = ExGrid.Data.Xlsx.XlsxSheetVisibility.Visible) -> ExGrid.Data.Xlsx.XlsxSheetWriter!
+override ExGrid.Data.Xlsx.XlsxOutline.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxOutline.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxOutline.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxOutlineRun.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxOutlineRun.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxOutlineRun.ToString() -> string!
+static ExGrid.Data.Xlsx.XlsxOutline.operator !=(ExGrid.Data.Xlsx.XlsxOutline? left, ExGrid.Data.Xlsx.XlsxOutline? right) -> bool
+static ExGrid.Data.Xlsx.XlsxOutline.operator ==(ExGrid.Data.Xlsx.XlsxOutline? left, ExGrid.Data.Xlsx.XlsxOutline? right) -> bool
+static ExGrid.Data.Xlsx.XlsxOutlineRun.operator !=(ExGrid.Data.Xlsx.XlsxOutlineRun? left, ExGrid.Data.Xlsx.XlsxOutlineRun? right) -> bool
+static ExGrid.Data.Xlsx.XlsxOutlineRun.operator ==(ExGrid.Data.Xlsx.XlsxOutlineRun? left, ExGrid.Data.Xlsx.XlsxOutlineRun? right) -> bool

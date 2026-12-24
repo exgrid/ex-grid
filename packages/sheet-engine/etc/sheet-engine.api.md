@@ -538,6 +538,32 @@ export type NumberFormatReading = {
 };
 
 // @public
+export class OutlineLevels {
+    at(position: number): OutlineRun | undefined;
+    // @internal
+    deleted(start: number, count: number): OutlineLevels;
+    equals(other: OutlineLevels): boolean;
+    // @internal
+    inserted(start: number, count: number): OutlineLevels;
+    get isEmpty(): boolean;
+    levelAt(position: number): number;
+    static readonly none: OutlineLevels;
+    static of(runs: readonly OutlineRun[], summaryBefore?: boolean): OutlineLevels;
+    readonly runs: readonly OutlineRun[];
+    readonly summaryBefore: boolean;
+    // @internal
+    within(last: number): OutlineLevels;
+}
+
+// @public
+export interface OutlineRun {
+    readonly collapsed: boolean;
+    readonly first: number;
+    readonly last: number;
+    readonly level: number;
+}
+
+// @public
 export interface PointSite {
     readonly length: number;
     readonly start: number;
@@ -656,6 +682,7 @@ export class Sheet {
     static readonly columnCount = 16384;
     // @internal
     columnHoldsRefusal(name: string, column: string): boolean;
+    get columnOutline(): OutlineLevels;
     // @internal
     columnWidthsNow(): Map<number, SheetColumnWidth>;
     complete(text: string, caret: number): FormulaCompletion | undefined;
@@ -818,6 +845,7 @@ export class Sheet {
     // @internal
     restructure(edit: StructuralEdit, formatInserted?: boolean): StructuralOutcome;
     static readonly rowCount = 1048576;
+    get rowOutline(): OutlineLevels;
     // @internal
     setAlignment(range: CellRange, alignment: HorizontalAlignment): SheetChange;
     // @internal
@@ -987,10 +1015,11 @@ export class SheetDocument {
     // @internal
     static cellJson(cell: SheetDocumentCell): string;
     readonly cells: readonly SheetDocumentCell[];
+    readonly columnOutline: OutlineLevels;
     readonly columns: readonly SheetDocumentAxisFormat[];
     readonly columnWidths: readonly SheetDocumentColumnWidth[];
     readonly culture: string;
-    static readonly currentVersion = 14;
+    static readonly currentVersion = 15;
     readonly filteredRows: HiddenPositions;
     static fromJson(text: string): SheetDocument;
     readonly frozenColumns: number;
@@ -1011,6 +1040,7 @@ export class SheetDocument {
     static readTables(array: JsonElement, version: number): SheetDocumentTable[];
     // @internal
     static resolveCulture(name: string): Culture;
+    readonly rowOutline: OutlineLevels;
     readonly rows: readonly SheetDocumentAxisFormat[];
     readonly tabColour: string | undefined;
     toJson(): string;
@@ -1073,6 +1103,7 @@ export class SheetDocumentError extends Error {
 // @public
 export interface SheetDocumentLayout {
     readonly autoFilter?: SheetAutoFilter | undefined;
+    readonly columnOutline?: OutlineLevels;
     readonly columns?: readonly SheetDocumentAxisFormat[];
     readonly columnWidths?: readonly SheetDocumentColumnWidth[];
     readonly filteredRows?: HiddenPositions;
@@ -1082,6 +1113,7 @@ export interface SheetDocumentLayout {
     readonly hiddenRows?: HiddenPositions;
     readonly isHidden?: boolean;
     readonly isProtected?: boolean;
+    readonly rowOutline?: OutlineLevels;
     readonly rows?: readonly SheetDocumentAxisFormat[];
     readonly tabColour?: string | undefined;
 }

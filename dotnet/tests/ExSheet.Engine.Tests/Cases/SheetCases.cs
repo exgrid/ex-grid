@@ -1246,6 +1246,15 @@ internal sealed class Run(CultureInfo culture)
                     ["columns"] = new JsonArray([.. sheet.HiddenColumns.Runs.Select(run => (JsonNode)$"{CellAddress.ColumnName(run.First)}:{CellAddress.ColumnName(run.Last)}")]),
                 };
                 break;
+            case "outline":
+                // The groups (ADR-0820): {"rows": ["2:4 level 1", "5:5 collapsed"], "columns": [], "summary": ["below", "right"]}.
+                actual = new JsonObject
+                {
+                    ["rows"] = OutlineSaid(sheet.RowOutline, row => (row + 1).ToString(CultureInfo.InvariantCulture)),
+                    ["columns"] = OutlineSaid(sheet.ColumnOutline, CellAddress.ColumnName),
+                    ["summary"] = new JsonArray(sheet.RowOutline.SummaryBefore ? "above" : "below", sheet.ColumnOutline.SummaryBefore ? "left" : "right"),
+                };
+                break;
             case "autoFilter":
                 // The AutoFilter (ADR-0733): null, or its range, its criteria by column letter and the rows it leaves out.
                 actual = sheet.AutoFilter is not { } filter ? null : new JsonObject
@@ -1388,6 +1397,10 @@ internal sealed class Run(CultureInfo culture)
         }
         SheetCases.Compare($"{where}.{key}", expected, actual, Differences);
     }
+
+    /// <summary>The groups of rows or columns as a case reads them: each run as <c>2:4 level 1</c>, <c>5:5 collapsed</c>, or both.</summary>
+    private static JsonArray OutlineSaid(OutlineLevels levels, Func<int, string> at) =>
+        new([.. levels.Runs.Select(run => (JsonNode)$"{at(run.First)}:{at(run.Last)}{(run.Level > 0 ? $" level {run.Level}" : "")}{(run.Collapsed ? " collapsed" : "")}")]);
 
     private static JsonObject PerRange(JsonNode? expected, Func<CellRange, JsonNode?> read)
     {

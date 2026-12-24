@@ -40,6 +40,7 @@ export { SheetEdit } from './sheet-edit';
 export { SheetSize } from './sheet-size';
 export type { SortLevel, SortOptions } from './sort-order';
 export { HiddenPositions, type HiddenRun } from './hidden-positions';
+export { OutlineLevels, type OutlineRun } from './outline-levels';
 export {
     autoFilterOperators, criterionKeeps, SheetAutoFilter, type AutoFilterCell, type AutoFilterCondition, type AutoFilterCriterion, type AutoFilterNumberReader,
     type AutoFilterOperator,

@@ -870,7 +870,7 @@ ExSheet.Engine.SheetRefusalReason.SheetProtected = 12 -> ExSheet.Engine.SheetRef
 ExSheet.Engine.Workbook.Protect(string! sheet) -> bool
 ExSheet.Engine.Workbook.Unprotect(string! sheet) -> bool
 static ExSheet.Engine.SheetEdit.Clear(System.Collections.Generic.IEnumerable<ExSheet.Engine.CellRange>! ranges) -> ExSheet.Engine.SheetEdit!
-const ExSheet.Engine.SheetDocument.CurrentVersion = 14 -> int
+const ExSheet.Engine.SheetDocument.CurrentVersion = 15 -> int
 ExSheet.Engine.AutoFilterChoices
 ExSheet.Engine.AutoFilterChoices.<Clone>$() -> ExSheet.Engine.AutoFilterChoices!
 ExSheet.Engine.AutoFilterChoices.AutoFilterChoices(System.Collections.Generic.IReadOnlyList<string!>! Values, bool Blanks) -> void
@@ -1032,3 +1032,38 @@ static ExSheet.Engine.SortOptions.operator !=(ExSheet.Engine.SortOptions? left, 
 static ExSheet.Engine.SortOptions.operator ==(ExSheet.Engine.SortOptions? left, ExSheet.Engine.SortOptions? right) -> bool
 ~override ExSheet.Engine.HiddenRun.Equals(object obj) -> bool
 ~override ExSheet.Engine.HiddenRun.ToString() -> string
+ExSheet.Engine.OutlineLevels
+ExSheet.Engine.OutlineLevels.At(int position) -> ExSheet.Engine.OutlineRun?
+ExSheet.Engine.OutlineLevels.Equals(ExSheet.Engine.OutlineLevels? other) -> bool
+ExSheet.Engine.OutlineLevels.IsEmpty.get -> bool
+ExSheet.Engine.OutlineLevels.LevelAt(int position) -> int
+ExSheet.Engine.OutlineLevels.Runs.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.OutlineRun>!
+ExSheet.Engine.OutlineLevels.SummaryBefore.get -> bool
+ExSheet.Engine.OutlineRun
+ExSheet.Engine.OutlineRun.Collapsed.get -> bool
+ExSheet.Engine.OutlineRun.Collapsed.init -> void
+ExSheet.Engine.OutlineRun.Deconstruct(out int First, out int Last, out int Level, out bool Collapsed) -> void
+ExSheet.Engine.OutlineRun.Equals(ExSheet.Engine.OutlineRun other) -> bool
+ExSheet.Engine.OutlineRun.First.get -> int
+ExSheet.Engine.OutlineRun.First.init -> void
+ExSheet.Engine.OutlineRun.Last.get -> int
+ExSheet.Engine.OutlineRun.Last.init -> void
+ExSheet.Engine.OutlineRun.Level.get -> int
+ExSheet.Engine.OutlineRun.Level.init -> void
+ExSheet.Engine.OutlineRun.OutlineRun() -> void
+ExSheet.Engine.OutlineRun.OutlineRun(int First, int Last, int Level, bool Collapsed = false) -> void
+ExSheet.Engine.Sheet.ColumnOutline.get -> ExSheet.Engine.OutlineLevels!
+ExSheet.Engine.Sheet.RowOutline.get -> ExSheet.Engine.OutlineLevels!
+ExSheet.Engine.SheetDocument.ColumnOutline.get -> ExSheet.Engine.OutlineLevels!
+ExSheet.Engine.SheetDocument.ColumnOutline.init -> void
+ExSheet.Engine.SheetDocument.RowOutline.get -> ExSheet.Engine.OutlineLevels!
+ExSheet.Engine.SheetDocument.RowOutline.init -> void
+override ExSheet.Engine.OutlineLevels.Equals(object? obj) -> bool
+override ExSheet.Engine.OutlineLevels.GetHashCode() -> int
+override ExSheet.Engine.OutlineRun.GetHashCode() -> int
+static ExSheet.Engine.OutlineLevels.None.get -> ExSheet.Engine.OutlineLevels!
+static ExSheet.Engine.OutlineLevels.Of(System.Collections.Generic.IEnumerable<ExSheet.Engine.OutlineRun>! runs, bool summaryBefore = false) -> ExSheet.Engine.OutlineLevels!
+static ExSheet.Engine.OutlineRun.operator !=(ExSheet.Engine.OutlineRun left, ExSheet.Engine.OutlineRun right) -> bool
+static ExSheet.Engine.OutlineRun.operator ==(ExSheet.Engine.OutlineRun left, ExSheet.Engine.OutlineRun right) -> bool
+~override ExSheet.Engine.OutlineRun.Equals(object obj) -> bool
+~override ExSheet.Engine.OutlineRun.ToString() -> string
