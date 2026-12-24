@@ -159,7 +159,7 @@ export type SheetWordId =
     | `rulesMenu.${SheetRulesChoice}` | `rulePreset.${SheetRulePreset}` | `colourScale.${SheetColourScaleName}`
     | `dataBarFill.${SheetDataBarFill}` | `dataBar.${SheetDataBarName}` | `iconSetGroup.${SheetIconSetGroup}` | `iconSet.${IconSetName}` | `icon.${SheetIconName}`
     | `rule.${SheetRuleWord}` | `rule.says.${SheetRuleSaying}`
-    | `rule.refused.${SheetRuleRefusal}` | 'rule.formulaFrom' | 'rulesWhileEditing'
+    | `rule.refused.${SheetRuleRefusal}` | 'rule.formulaFrom' | 'rulesNeedSelection' | 'rulesWhileEditing'
     | 'filterPasteRefused' | 'filterFillRefused' | `filterChoice.${SheetFilterChoice}` | 'filterChoiceUnavailable' | 'filterChoiceNothingToClear'
     | 'structureKeyNeedsWholeRowsOrColumns.insert' | 'structureKeyNeedsWholeRowsOrColumns.delete'
     | 'toolbarName' | 'toolbarWhileEditing' | 'toolbar.row.home' | 'toolbar.withShortcut' | `toolbar.item.${SheetToolbarCommand}` | 'toolbar.more' | 'toolbar.automatic' | 'toolbar.noFill'
@@ -626,6 +626,11 @@ export class SheetWords {
     /** Which cell a rule's Formula is written for, beside its field: `Write it for B2, …`. */
     ruleFormulaFrom(cell: CellAddress): string {
         return this.#say('rule.formulaFrom', cell.toString());
+    }
+
+    /** A rule for the Selection asked for while no cell is selected (ADR-0770 section 5). */
+    get rulesNeedSelection(): string {
+        return this.word('rulesNeedSelection');
     }
 
     /** A rule neither added nor taken away because a cell is being edited (ADR-0770 section 5). */

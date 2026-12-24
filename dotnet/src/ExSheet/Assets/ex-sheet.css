@@ -477,7 +477,7 @@
 .ex-sheet-rule-steps { display: flex; flex-direction: column; gap: 6px; }
 .ex-sheet-rule-step {
     display: grid;
-    grid-template-columns: 1.8em minmax(0, 5fr) 3.6em minmax(0, 3fr) minmax(0, 3.4fr);
+    grid-template-columns: 1.8em minmax(0, 6.4fr) 3.4em minmax(0, 2.4fr) minmax(0, 3.1fr);
     align-items: center;
     gap: 6px;
 }

@@ -2939,14 +2939,14 @@ class SheetView {
             }))), 'iconSet'),
             this.#choice(words.rulesChoice('newRule'), () => { this.#openRuleDialog('moreRules'); }, opens),
             this.#choice(words.rulesChoice('clearSelected'), () => {
-                this.#onRules(({ sheet, ranges }) => {
+                this.#onRules('selection', ({ sheet, ranges }) => {
                     // A Selection no rule reaches is left as it is, and no step is recorded.
                     const reached = sheet.conditionalFormats.some(rule => rule.ranges.some(range => ranges.some(cut => rangesMeet(range, cut))));
                     if (reached) this.#setRules(sheet, SheetEdit.clearConditionalFormats(ranges));
                 });
             }),
             this.#choice(words.rulesChoice('clearSheet'), () => {
-                this.#onRules(({ sheet }) => { if (sheet.conditionalFormats.length > 0) this.#setRules(sheet, SheetEdit.clearConditionalFormats()); });
+                this.#onRules('sheet', ({ sheet }) => { if (sheet.conditionalFormats.length > 0) this.#setRules(sheet, SheetEdit.clearConditionalFormats()); });
             }),
             this.#choice(words.rulesChoice('manage'), () => { this.#openRulesManager(); }, opens),
         ];
@@ -2961,7 +2961,7 @@ class SheetView {
         return this.#choice(words.rulesChoice(title), () => {
             this.#openChoices(words.rulesChoice(title), [
                 ...ready.map(({ label, condition, shown }) => this.#choice(label, () => {
-                    this.#onRules(({ sheet, ranges }) => { this.#setRules(sheet, SheetEdit.addConditionalFormat(ConditionalFormat.of(ranges, condition))); });
+                    this.#onRules('selection', ({ sheet, ranges }) => { this.#setRules(sheet, SheetEdit.addConditionalFormat(ConditionalFormat.of(ranges, condition))); });
                 }, shown)),
                 this.#choice(words.rulePreset('moreRules'), () => { this.#openRuleDialog('moreRules', type); }, opens),
             ], undefined);
@@ -2969,11 +2969,16 @@ class SheetView {
     }
 
     // What a rule command acts on: the Sheet shown and the Selection as the grid holds it now. Refused while an edit is
-    // open and on a Protected Sheet, the notice saying why, as every change to formats is.
-    #onRules(act: (over: { readonly grid: GridHandle<SheetRow>; readonly sheet: Sheet; readonly selection: GridSelection; readonly ranges: readonly CellRange[] }) => void): void {
+    // open and on a Protected Sheet, the notice saying why, as every change to formats is, and so is one of the Selection
+    // where no cell is selected.
+    #onRules(of: 'selection' | 'sheet', act: (over: { readonly grid: GridHandle<SheetRow>; readonly sheet: Sheet; readonly selection: GridSelection; readonly ranges: readonly CellRange[] }) => void): void {
         const grid = this.#grid;
         const selection = grid?.readView().selection;
-        if (grid === undefined || selection === undefined || selection.isEmpty) return;
+        if (grid === undefined || selection === undefined) return;
+        if (selection.isEmpty && of === 'selection') {
+            this.#tell(this.#words.rulesNeedSelection);
+            return;
+        }
         if (this.#editing) {
             this.#tell(this.#words.rulesWhileEditing);
             return;
@@ -2994,7 +2999,7 @@ class SheetView {
     // The rule dialog, New Formatting Rule, over the Selection, on the fields the choice names. OK puts the rule first on
     // the Sheet, or shows why not and stays; a Selection moved or another Sheet shown ends it, as each ends Format Cells.
     #openRuleDialog(preset: SheetRulePreset, type?: SheetRuleType): void {
-        this.#onRules(({ grid, sheet, selection, ranges }) => {
+        this.#onRules('selection', ({ grid, sheet, selection, ranges }) => {
             const draft = SheetRuleDraft.of(preset, ranges, sheet.culture);
             if (type !== undefined) draft.type = type;
             const panel: SheetRuleForm = new SheetRuleForm(this.#element.ownerDocument, this.#words, draft, {
@@ -3012,7 +3017,7 @@ class SheetView {
 
     // The Rules Manager over the Sheet shown: OK sets the list as one step where anything in it changed.
     #openRulesManager(): void {
-        this.#onRules(({ grid, sheet, selection, ranges }) => {
+        this.#onRules('sheet', ({ grid, sheet, selection, ranges }) => {
             const { culture, conditionalFormats: rules } = sheet;
             // The frame's own ear for a rule written in the manager's place, given as it mounts.
             let writing: ((open: boolean) => void) | undefined;

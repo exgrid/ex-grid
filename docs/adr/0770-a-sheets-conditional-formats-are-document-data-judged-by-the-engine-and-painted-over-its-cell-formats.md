@@ -133,6 +133,9 @@ Rules, Color Scales, New Rule, Clear Rules from Selected Cells, Clear Rules from
 first three open lists of their own: a rule of the first two is then written in the dialog, and a colour scale chosen
 is set at once over the Selection.
 
+Before a cell is selected, which Excel never shows, Manage Rules and Clear Rules from Entire Sheet do their work, since they
+are of the Sheet; a rule for the Selection is not made, and the notice asks for one.
+
 A rule is written in one dialog: the ranges ("Applies to"), the kind of condition, its operator and operands, the look,
 from Excel's six presets (Light Red Fill with Dark Red Text and the rest) or chosen part by part, with a preview, and
 Stop If True. Operands are typed as into a cell, under the Sheet's culture; `=` begins a Formula, and one typed without it
