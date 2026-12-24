@@ -30,7 +30,7 @@ const kinds = new Set(['level', 'rateOverInterval', 'amountPerPeriod', 'observat
 
 /** The horizontal axis with its defaults applied. */
 export function chartAxis(options: ChartAxisOptions): ChartAxis {
-    const { values, title = '', labels = [], groups = [], named = [], daysPerYear = 365.25, packed = false, down = false, opens = [], periods = [], navigator = false } = options;
+    const { values, title = '', labels = [], groups = [], named = [], daysPerYear = 365.25, packed = false, down = false, opens = [], periods = [], navigator = false, crosshair = false } = options;
     const effectiveScale = options.scale === undefined ? (values === 'labels' ? 'categories' : 'proportional') : options.scale;
     return Object.freeze({
         values, title,
@@ -42,6 +42,7 @@ export function chartAxis(options: ChartAxisOptions): ChartAxis {
         opens: Object.freeze([...opens]),
         periods: Object.freeze([...periods]),
         navigator,
+        crosshair,
         ...(options.binWidth === undefined ? {} : { binWidth: options.binWidth }),
         ...(options.format === undefined ? {} : { format: options.format }),
         ...(options.formatCode === undefined ? {} : { formatCode: options.formatCode }),
@@ -376,9 +377,9 @@ export class ChartDefinition {
         }
         this.#heatMap = heat === undefined ? undefined : Object.freeze({ ...heat });
         this.#firstKeys = Object.freeze(firstKeys.map(k => Object.freeze({ ...k })));
-        const navigatorProblem = navigatorRefusal(this.#axis, options.round) ?? wholeRefusal(this.#axis, options.whole);
-        if (navigatorProblem !== undefined) {
-            throw new ChartRefusedError(navigatorProblem);
+        const axisProblem = navigatorRefusal(this.#axis, options.round) ?? wholeRefusal(this.#axis, options.whole) ?? crosshairRefusal(this.#axis.crosshair, options.round, heat);
+        if (axisProblem !== undefined) {
+            throw new ChartRefusedError(axisProblem);
         }
         this.#whole = options.whole;
     }
@@ -566,6 +567,12 @@ function checkOpens(axis: ChartAxis): void {
 export function navigatorRefusal({ navigator, down }: Pick<ChartAxis, 'navigator' | 'down'>, round: RoundShape | undefined): string | undefined {
     return !navigator ? undefined : down ? 'A Navigator lies under the plots, and these positions run down their side.'
         : round !== undefined ? 'A Navigator narrows an axis, and circles have none.' : undefined;
+}
+
+/** Why the axis takes no Crosshair (ADR-0818), or `undefined` where it does or asks for none. */
+export function crosshairRefusal(crosshair: boolean, round: RoundShape | undefined, heat: HeatMap | undefined): string | undefined {
+    return !crosshair ? undefined : round !== undefined ? 'A Crosshair is read against axes, and circles have none.'
+        : heat !== undefined ? 'A Crosshair is read against an axis of values, and the values of a heat map are colours.' : undefined;
 }
 
 // Why `whole` is not everything there is of a chart on this axis (ADR-0934), or `undefined` where it is.

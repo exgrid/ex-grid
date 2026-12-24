@@ -4,6 +4,7 @@
 // when its markup changed, and a move of the pointer rewrites the tooltip and the guide and nothing else.
 // The same writers draw a saved file (ADR-0282), so a file cannot drift from the screen.
 import { standsBeside, type BarRole } from '../bars';
+import type { AxisReading } from '../crosshair';
 import type { Box } from '../metrics';
 import { eventRadius, eventTextWidth, ringRadius, type EventStrip } from '../event-marks';
 import type { PlacedLabel } from '../point-labels';
@@ -849,6 +850,22 @@ export function guideMarkup(x: number | null, start: number, end: number, dots: 
     const circles = dots.map(d => element('circle', [['class', `ex-chart-dot ${lookClasses(d.look)}`],
         ['cx', n(down ? d.y : x)], ['cy', n(down ? x : d.y)], ['r', n(lineHeight / (d.current ? 3 : 5))]]));
     return element('g', [['class', 'ex-chart-guide']], line + circles.join(''));
+}
+
+const filledBox = (cls: string, { x, y, width, height }: Box): string =>
+    element('rect', [['class', cls], ['x', n(x)], ['y', n(y)], ['width', n(width)], ['height', n(height)], ['rx', '2']]);
+
+/** The Crosshair (ADR-0818): the level through the pointer's panel, the line up through it where no guide stands there, and what the axes say. */
+export function crosshairMarkup(plot: Box, { x, y }: { readonly x: number | null; readonly y: number | null }, readings: readonly AxisReading[], down: boolean): string {
+    const right = plot.x + plot.width;
+    const foot = plot.y + plot.height;
+    const upright = (at: number): string => straight('ex-chart-crosshair-line', at, plot.y, at, foot);
+    const level = (at: number): string => straight('ex-chart-crosshair-line', plot.x, at, right, at);
+    const lines = (x === null ? '' : down ? level(x) : upright(x)) + (y === null ? '' : down ? upright(y) : level(y));
+    const boxes = readings.map(({ box, covered, text }) =>
+        [...covered, box].map(under => filledBox('ex-chart-crosshair-ground', under)).join('') + filledBox('ex-chart-crosshair-box', box)
+        + element('text', [['class', 'ex-chart-crosshair-text'], ['x', n(box.x + box.width / 2)], ['y', n(box.y + box.height / 2)], ['dy', '0.35em'], ['text-anchor', 'middle']], escapeText(text)));
+    return element('g', [['class', 'ex-chart-crosshair']], lines + boxes.join(''));
 }
 
 /** The band a drag across the plot draws (ADR-0273). */

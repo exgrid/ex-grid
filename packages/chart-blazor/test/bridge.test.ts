@@ -31,7 +31,7 @@ function series(overrides: Partial<WireSeries> = {}): WireSeries {
 
 function definition(s: WireSeries = series()): WireDefinition {
     return {
-        axis: { values: 'numbers', title: '', scale: null, labels: [], groups: [], named: [], daysPerYear: 365, packed: false, down: false, opens: [], periods: [], navigator: false, binWidth: null, formatCode: null, formatScript: null },
+        axis: { values: 'numbers', title: '', scale: null, labels: [], groups: [], named: [], daysPerYear: 365, packed: false, down: false, opens: [], periods: [], navigator: false, crosshair: false, binWidth: null, formatCode: null, formatScript: null },
         series: [s],
         referenceLines: [],
         eventMarks: [],
@@ -649,6 +649,17 @@ describe('a Razor Chrome in the chart\'s slots', () => {
         chart.dispose();
         const price = { module: './m.js', export: 'price' };
         expect(scriptsOf({ ...navigated([0, 1]), whole: navigated([0, 1], price) })).toEqual([price]);
+    });
+
+    it('ADR-0818: the Crosshair a definition asks for crosses', async () => {
+        const element = root();
+        const wire = definition(series({ kind: 'level', x: [0, 1, 2], names: null, rows: null }));
+        const chart = await attachChart(element, new FakeDotNet(), JSON.stringify({ circuit: false, options, definition: { ...wire, axis: { ...wire.axis, crosshair: true } }, generation: 1 }));
+        const said = (): (string | null)[] => [...element.querySelectorAll('.ex-chart-crosshair-text')].map(text => text.textContent);
+        expect(said()).toEqual([]);
+        element.querySelector<HTMLElement>('.ex-chart-reader')?.focus();
+        expect(said()).toHaveLength(2);
+        chart.dispose();
     });
 
     it('ADR-0933: a range .NET wrote before it had heard the last undoes nothing done since, and what zooms the chart crosses', async () => {

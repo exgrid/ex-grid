@@ -37,6 +37,27 @@
         <DocsExample Builtin="typeof(FollowingASeries)" Mud="typeof(FollowingASeriesMud)" Files="@(["Examples/Chart/DeskYear.cs"])" CodeOpen="true" />
     </DocsSection>
 
+    <DocsSection Title="Reading a level off the axes">
+        <p>
+            The tooltip says what the series are on a day. How high a place on the chart is, and so what the price
+            would have to be to get there, the <strong>Crosshair</strong> says: <code>ChartAxis.Dates() with { Crosshair = true }</code>
+            (<code>crosshair: true</code> on the axis). A line goes across at the pointer's height, the value there stands on each
+            axis beside it, and the date under it. With an axis on either side it takes one to the other: below, move to a price and read its yield.
+        </p>
+        <p>
+            The height is written as finely as a pixel tells it and no finer, in the axis' own format: 101.4 and then 101.6 where a pixel is worth
+            that much, never 101.4371, which nobody pointed at. Narrow the range and the same axis is read more finely. What is <em>read</em> rather than
+            pointed at is written as it is: the mark of a scatter under the pointer, and the value the arrow keys or a tap are on.
+        </p>
+        <p>
+            Names stand under their bars already, so an axis of names writes the value alone, along the foot where the
+            <a href="exchart/series#horizontal-bars">positions run down</a>. While a drag narrows the range there is no level, and a chart
+            <a href="exchart/tooltip#charts-read-together">read with another</a> shows the date and no level, since the pointer is at no height of it. A heat map and
+            circles have no axis of values, and refuse it. It is off by default, since most charts are read for their values, which the tooltip has.
+        </p>
+        <DocsExample Builtin="typeof(ReadingALevel)" Mud="typeof(ReadingALevelMud)" Files="@(["Examples/Chart/BondLevels.cs"])" CodeOpen="true" />
+    </DocsSection>
+
     <DocsSection Title="Reading by key and by touch">
         <p>
             What a mouse reads, the keyboard and a finger read too: the same tooltip, the same guide and the same

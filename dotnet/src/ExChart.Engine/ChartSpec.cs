@@ -101,6 +101,8 @@ public sealed record ChartSpecReading
         }
         if (axis.Navigator)
             said.Add("A navigator under it draws the whole and frames what is shown.");
+        if (axis.Crosshair)
+            said.Add("Its axes say the value and the position under the pointer.");
         return said;
 
         static string Quoted(IEnumerable<ChartPeriod> periods) => string.Join(", ", periods.Select(p => $"\"{p}\""));
@@ -189,7 +191,7 @@ public static class ChartSpec
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "method", "interpolated", "key", "triangles",
          "xFormat", "yFormat", "zFormat"];
     internal static readonly string[] TriangleKeys = ["data", "a", "b", "c"];
-    internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format", "groups", "bins", "order", "drill", "periods", "shows", "navigator"];
+    internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format", "groups", "bins", "order", "drill", "periods", "shows", "navigator", "crosshair"];
     internal static readonly string[] BinKeys = ["width", "count"];
     internal static readonly string[] OrderKeys = ["by", "first", "most"];
     internal static readonly string[] SeriesKeys =
@@ -509,7 +511,8 @@ public static class ChartSpec
                 "drill": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Columns a click on a bar goes into, in turn, such as [\"desk\", \"trader\"] with x \"region\": the chart opens on x, a click on a region's bar shows its desks, and names above the plot lead back. Each bar is the sum of the rows under it, so hand in the rows and add nothing up yourself. For amounts alone: a rate or a VaR does not add up. Not beside groups, a target, referenceLines or eventMarks." },
                 "periods": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Buttons over a chart of dates that show its last stretch, counted back from the end of the data: a number and minute, hour, day, week, month, quarter or year, or \"year to date\", or \"all\", such as [\"1 month\", \"3 months\", \"year to date\", \"all\"]. Hand in all the rows, and cut none yourself." },
                 "shows": { "type": "string", "description": "The period the chart opens at, written as in periods, such as \"3 months\"; the whole without it." },
-                "navigator": { "type": "boolean", "description": "Draws the whole small under the chart, with a frame round the part shown that the reader drags: for a long series. Hand in all the rows." }
+                "navigator": { "type": "boolean", "description": "Draws the whole small under the chart, with a frame round the part shown that the reader drags: for a long series. Hand in all the rows." },
+                "crosshair": { "type": "boolean", "description": "Writes on the axes the value and the position under the pointer, with a line across at its height: where levels are compared, as of prices, rates and spreads." }
               }
             },
             "series": {
@@ -885,6 +888,7 @@ public static class ChartSpec
             _groupColumns = GroupColumns(axisElement, values);
             var (periods, shows) = PeriodsOfAxis(axisElement, values);
             var navigator = Bool(axisElement, "navigator", "axis") ?? false;
+            var crosshair = Bool(axisElement, "crosshair", "axis") ?? false;
             var rule = BinsOfAxis(axisElement, values, scale, seriesArray);
             var order = OrderOfAxis(axisElement, values, seriesArray);
             _drill = DrillOf(root, axisElement, values, seriesArray);
@@ -901,6 +905,8 @@ public static class ChartSpec
             var down = Bool(axisElement, "down", "axis") ?? false;
             if (ChartAxis.NavigatorRefusal(navigator, down, round) is { } noNavigator)
                 throw Refuse("axis.navigator", $"axis.navigator: {noNavigator}");
+            if (ChartAxis.CrosshairRefusal(crosshair, round, heatMap) is { } noCrosshair)
+                throw Refuse("axis.crosshair", $"axis.crosshair: {noCrosshair}");
             var axis = new ChartAxis
             {
                 Values = values,
@@ -916,6 +922,7 @@ public static class ChartSpec
                 FormatCode = String(axisElement, "format", "axis"),
                 Periods = periods,
                 Navigator = navigator,
+                Crosshair = crosshair,
             };
             // A format code is refused at its own path (ADR-0810).
             Defined("axis.format", () => ChartCodes.CheckAxis(axis, Moments.ClockOf(placed.Select(p => p.Series))));

@@ -44,6 +44,8 @@ ExChart.Engine.ChangeKeyEntry.Role.init -> void
 ExChart.Engine.ChartAxis.BinWidth.get -> double?
 ExChart.Engine.ChartAxis.BinWidth.init -> void
 ExChart.Engine.ChartAxis.Clock.get -> ExChart.Engine.AxisClock
+ExChart.Engine.ChartAxis.Crosshair.get -> bool
+ExChart.Engine.ChartAxis.Crosshair.init -> void
 ExChart.Engine.ChartAxis.Down.get -> bool
 ExChart.Engine.ChartAxis.Down.init -> void
 ExChart.Engine.ChartAxis.Groups.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<string!>!>!

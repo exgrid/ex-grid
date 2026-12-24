@@ -304,6 +304,12 @@ keys: the others are pale while it is followed
 ([ADR-0931](./docs/adr/0931-the-series-the-user-points-at-stands-out-from-the-others.md)).
 _Avoid_: highlighted series, active series, Selected Point (what is chosen, and stays)
 
+**Crosshair**:
+The lines through the place the pointer or the keys read in a chart, with what that place is worth written in a box on
+each axis: a height to the pixel, a value or a position read as it is
+([ADR-0818](./docs/adr/0818-a-crosshair-writes-the-pointers-place-on-the-axes-as-finely-as-a-pixel-tells-it.md)).
+_Avoid_: guide (the line at the position alone, which every chart has), Reference Line (which the data or the page sets), cursor
+
 **Navigator**:
 The strip under a chart's plots that shows the whole of it drawn small, with a frame round the range the plots
 show. The frame is moved and stretched to change that range

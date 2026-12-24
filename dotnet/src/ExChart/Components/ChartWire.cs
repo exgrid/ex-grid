@@ -246,6 +246,7 @@ internal static class ChartWire
         foreach (var period in axis.Periods) w.WriteStringValue(period.ToString());
         w.WriteEndArray();
         w.WriteBoolean("navigator", axis.Navigator);
+        w.WriteBoolean("crosshair", axis.Crosshair);
         if (axis.BinWidth is { } bin)
             w.WriteNumber("binWidth", bin);
         else

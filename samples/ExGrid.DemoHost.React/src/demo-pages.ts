@@ -175,6 +175,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'Twelve desks whose lines cross, one of them picked out while the pointer is on its line, on its name in the legend or on its row in a table, and the same among stacked bars and the slices of a ring (ADR-0931).',
     },
     {
+        route: 'chart-crosshair', title: 'Reading a level off the axes', group: 'ExChart',
+        description: 'A price and a yield whose values at the pointer\'s height are written on both axes, with the date under them, and the same over a scatter, over bars that lie across, on a logarithmic axis and at a phone\'s width (ADR-0818).',
+    },
+    {
         route: 'chart-bridge', title: 'Charting a selection', group: 'ExChart',
         description: 'A curve history charted from the grid\'s context menu: series in columns along the dates or in rows across the tenors, Add to chart, a refusal by name, a chart that keeps its rows through a recalculation and a deleted row, and a click that moves the grid\'s Focus (ADR-0258).',
     },

@@ -30,6 +30,9 @@ is read by arrow key and by a tap. With the keyboard there is a series the keys 
 always among those listed. The N nearest are nearest to the pointer as it moves, within a position too: until this day they were chosen as it came onto
 the position and stood while it went up or down there, so the same place read differently by where the pointer had come from.
 
+*(2026-12-24, [ADR-0818](./0818-a-crosshair-writes-the-pointers-place-on-the-axes-as-finely-as-a-pixel-tells-it.md))* The tooltip says what the series are, and never what the
+pointer's height is. A chart on which levels are compared asks for a Crosshair, which writes that height on the axes.
+
 ## Considered
 
 - **The nearest series only** (a default of several libraries): rejected, for the reason above.
