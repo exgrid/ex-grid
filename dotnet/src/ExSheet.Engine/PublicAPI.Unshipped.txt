@@ -1,12 +1,20 @@
 #nullable enable
 *REMOVED*const ExSheet.Engine.SheetDocument.CurrentVersion = 10 -> int
+abstract ExSheet.Engine.CellAnnotation.<Clone>$() -> ExSheet.Engine.CellAnnotation!
 abstract ExSheet.Engine.FormatCondition.<Clone>$() -> ExSheet.Engine.FormatCondition!
 abstract ExSheet.Engine.ValidationRule.<Clone>$() -> ExSheet.Engine.ValidationRule!
+const ExSheet.Engine.CellAnnotation.TextLimit = 32767 -> int
 const ExSheet.Engine.DataValidation.LongestAlertText = 224 -> int
 const ExSheet.Engine.DataValidation.LongestInputText = 255 -> int
 const ExSheet.Engine.DataValidation.LongestList = 255 -> int
 const ExSheet.Engine.DataValidation.LongestTitle = 32 -> int
-const ExSheet.Engine.SheetDocument.CurrentVersion = 17 -> int
+const ExSheet.Engine.SheetDocument.CurrentVersion = 18 -> int
+ExSheet.Engine.AnnotatedCell
+ExSheet.Engine.AnnotatedCell.<Clone>$() -> ExSheet.Engine.AnnotatedCell!
+ExSheet.Engine.AnnotatedCell.Address.get -> ExSheet.Engine.CellAddress
+ExSheet.Engine.AnnotatedCell.AnnotatedCell(ExSheet.Engine.CellAddress address, ExSheet.Engine.CellAnnotation! annotation) -> void
+ExSheet.Engine.AnnotatedCell.Annotation.get -> ExSheet.Engine.CellAnnotation!
+ExSheet.Engine.AnnotatedCell.Equals(ExSheet.Engine.AnnotatedCell? other) -> bool
 ExSheet.Engine.AnyValueRule
 ExSheet.Engine.AnyValueRule.AnyValueRule() -> void
 ExSheet.Engine.AnyValueRule.Equals(ExSheet.Engine.AnyValueRule? other) -> bool
@@ -121,6 +129,16 @@ ExSheet.Engine.BlankCondition.Deconstruct(out bool Not) -> void
 ExSheet.Engine.BlankCondition.Equals(ExSheet.Engine.BlankCondition? other) -> bool
 ExSheet.Engine.BlankCondition.Not.get -> bool
 ExSheet.Engine.BlankCondition.Not.init -> void
+ExSheet.Engine.CellAnnotation
+ExSheet.Engine.CellAnnotation.CellAnnotation(ExSheet.Engine.CellAnnotation! original) -> void
+ExSheet.Engine.CellComment
+ExSheet.Engine.CellComment.<Clone>$() -> ExSheet.Engine.CellComment!
+ExSheet.Engine.CellComment.Author.get -> ExSheet.Engine.CommentAuthor!
+ExSheet.Engine.CellComment.CellComment(ExSheet.Engine.CommentAuthor! author, System.DateTimeOffset posted, string! text, string? id = null) -> void
+ExSheet.Engine.CellComment.Equals(ExSheet.Engine.CellComment? other) -> bool
+ExSheet.Engine.CellComment.Id.get -> string?
+ExSheet.Engine.CellComment.Posted.get -> System.DateTimeOffset
+ExSheet.Engine.CellComment.Text.get -> string!
 ExSheet.Engine.CellCondition
 ExSheet.Engine.CellCondition.CellCondition(ExSheet.Engine.ConditionOperator Operator, string! First, string? Second = null) -> void
 ExSheet.Engine.CellCondition.Deconstruct(out ExSheet.Engine.ConditionOperator Operator, out string! First, out string? Second) -> void
@@ -131,6 +149,11 @@ ExSheet.Engine.CellCondition.Operator.get -> ExSheet.Engine.ConditionOperator
 ExSheet.Engine.CellCondition.Operator.init -> void
 ExSheet.Engine.CellCondition.Second.get -> string?
 ExSheet.Engine.CellCondition.Second.init -> void
+ExSheet.Engine.CellNote
+ExSheet.Engine.CellNote.Author.get -> string!
+ExSheet.Engine.CellNote.CellNote(string! text, string! author = "") -> void
+ExSheet.Engine.CellNote.Equals(ExSheet.Engine.CellNote? other) -> bool
+ExSheet.Engine.CellNote.Text.get -> string!
 ExSheet.Engine.ColourScaleCondition
 ExSheet.Engine.ColourScaleCondition.ColourScaleCondition(System.Collections.Generic.IReadOnlyList<ExSheet.Engine.ColourScalePoint!>! Points) -> void
 ExSheet.Engine.ColourScaleCondition.Deconstruct(out System.Collections.Generic.IReadOnlyList<ExSheet.Engine.ColourScalePoint!>! Points) -> void
@@ -144,6 +167,18 @@ ExSheet.Engine.ColourScalePoint.Colour.get -> ExSheet.Engine.CellColour
 ExSheet.Engine.ColourScalePoint.Equals(ExSheet.Engine.ColourScalePoint? other) -> bool
 ExSheet.Engine.ColourScalePoint.Formula.get -> string?
 ExSheet.Engine.ColourScalePoint.Value.get -> double
+ExSheet.Engine.CommentAuthor
+ExSheet.Engine.CommentAuthor.<Clone>$() -> ExSheet.Engine.CommentAuthor!
+ExSheet.Engine.CommentAuthor.CommentAuthor(string! name, string? userId = null, string? providerId = null) -> void
+ExSheet.Engine.CommentAuthor.Equals(ExSheet.Engine.CommentAuthor? other) -> bool
+ExSheet.Engine.CommentAuthor.Name.get -> string!
+ExSheet.Engine.CommentAuthor.ProviderId.get -> string?
+ExSheet.Engine.CommentAuthor.UserId.get -> string?
+ExSheet.Engine.CommentThread
+ExSheet.Engine.CommentThread.Comments.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.CellComment!>!
+ExSheet.Engine.CommentThread.CommentThread(System.Collections.Generic.IEnumerable<ExSheet.Engine.CellComment!>! comments, bool isResolved = false) -> void
+ExSheet.Engine.CommentThread.Equals(ExSheet.Engine.CommentThread? other) -> bool
+ExSheet.Engine.CommentThread.IsResolved.get -> bool
 ExSheet.Engine.ConditionalFormat
 ExSheet.Engine.ConditionalFormat.Condition.get -> ExSheet.Engine.FormatCondition!
 ExSheet.Engine.ConditionalFormat.ConditionalFormat(System.Collections.Generic.IEnumerable<ExSheet.Engine.CellRange>! ranges, ExSheet.Engine.FormatCondition! condition, ExSheet.Engine.ConditionalLook? look = null, bool stopIfTrue = false) -> void
@@ -413,6 +448,8 @@ ExSheet.Engine.SetIcon.Set.get -> ExSheet.Engine.IconSetName
 ExSheet.Engine.SetIcon.Set.init -> void
 ExSheet.Engine.SetIcon.SetIcon() -> void
 ExSheet.Engine.SetIcon.SetIcon(ExSheet.Engine.IconSetName Set, int Index) -> void
+ExSheet.Engine.Sheet.AnnotationAt(ExSheet.Engine.CellAddress address) -> ExSheet.Engine.CellAnnotation?
+ExSheet.Engine.Sheet.Annotations.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.AnnotatedCell!>!
 ExSheet.Engine.Sheet.AutoFilter.get -> ExSheet.Engine.SheetAutoFilter?
 ExSheet.Engine.Sheet.BreaksValidation(ExSheet.Engine.CellAddress address) -> bool
 ExSheet.Engine.Sheet.ConditionalFormats.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.ConditionalFormat!>!
@@ -437,8 +474,11 @@ ExSheet.Engine.SheetAutoFilter.Filters.get -> bool
 ExSheet.Engine.SheetAutoFilter.HeaderRow.get -> int
 ExSheet.Engine.SheetAutoFilter.Range.get -> ExSheet.Engine.CellRange
 ExSheet.Engine.SheetAutoFilter.With(int column, ExSheet.Engine.AutoFilterCriterion? criterion) -> ExSheet.Engine.SheetAutoFilter!
+ExSheet.Engine.SheetBlock.Annotations.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.AnnotatedCell!>!
 ExSheet.Engine.SheetBlock.ConditionalFormats.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.ConditionalFormat!>!
 ExSheet.Engine.SheetBlock.DataValidations.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DataValidation!>!
+ExSheet.Engine.SheetDocument.Annotations.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.AnnotatedCell!>!
+ExSheet.Engine.SheetDocument.Annotations.init -> void
 ExSheet.Engine.SheetDocument.AutoFilter.get -> ExSheet.Engine.SheetAutoFilter?
 ExSheet.Engine.SheetDocument.AutoFilter.init -> void
 ExSheet.Engine.SheetDocument.ConditionalFormats.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.ConditionalFormat!>!
@@ -587,6 +627,9 @@ ExSheet.Engine.Workbook.TakeCustomFunctionResults(System.Collections.Generic.IRe
 ExSheet.Engine.Workbook.TakeFunctionFailures() -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.CustomFunctionFailure!>!
 ExSheet.Engine.Workbook.UnhideColumns(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.UnhideRows(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
+override ExSheet.Engine.AnnotatedCell.Equals(object? obj) -> bool
+override ExSheet.Engine.AnnotatedCell.GetHashCode() -> int
+override ExSheet.Engine.AnnotatedCell.ToString() -> string!
 override ExSheet.Engine.AnyValueRule.<Clone>$() -> ExSheet.Engine.AnyValueRule!
 override ExSheet.Engine.AnyValueRule.Equals(object? obj) -> bool
 override ExSheet.Engine.AnyValueRule.GetHashCode() -> int
@@ -613,10 +656,20 @@ override ExSheet.Engine.BlankCondition.<Clone>$() -> ExSheet.Engine.BlankConditi
 override ExSheet.Engine.BlankCondition.Equals(object? obj) -> bool
 override ExSheet.Engine.BlankCondition.GetHashCode() -> int
 override ExSheet.Engine.BlankCondition.ToString() -> string!
+override ExSheet.Engine.CellAnnotation.Equals(object? obj) -> bool
+override ExSheet.Engine.CellAnnotation.GetHashCode() -> int
+override ExSheet.Engine.CellAnnotation.ToString() -> string!
+override ExSheet.Engine.CellComment.Equals(object? obj) -> bool
+override ExSheet.Engine.CellComment.GetHashCode() -> int
+override ExSheet.Engine.CellComment.ToString() -> string!
 override ExSheet.Engine.CellCondition.<Clone>$() -> ExSheet.Engine.CellCondition!
 override ExSheet.Engine.CellCondition.Equals(object? obj) -> bool
 override ExSheet.Engine.CellCondition.GetHashCode() -> int
 override ExSheet.Engine.CellCondition.ToString() -> string!
+override ExSheet.Engine.CellNote.<Clone>$() -> ExSheet.Engine.CellNote!
+override ExSheet.Engine.CellNote.Equals(object? obj) -> bool
+override ExSheet.Engine.CellNote.GetHashCode() -> int
+override ExSheet.Engine.CellNote.ToString() -> string!
 override ExSheet.Engine.ColourScaleCondition.<Clone>$() -> ExSheet.Engine.ColourScaleCondition!
 override ExSheet.Engine.ColourScaleCondition.Equals(object? obj) -> bool
 override ExSheet.Engine.ColourScaleCondition.GetHashCode() -> int
@@ -624,6 +677,13 @@ override ExSheet.Engine.ColourScaleCondition.ToString() -> string!
 override ExSheet.Engine.ColourScalePoint.Equals(object? obj) -> bool
 override ExSheet.Engine.ColourScalePoint.GetHashCode() -> int
 override ExSheet.Engine.ColourScalePoint.ToString() -> string!
+override ExSheet.Engine.CommentAuthor.Equals(object? obj) -> bool
+override ExSheet.Engine.CommentAuthor.GetHashCode() -> int
+override ExSheet.Engine.CommentAuthor.ToString() -> string!
+override ExSheet.Engine.CommentThread.<Clone>$() -> ExSheet.Engine.CommentThread!
+override ExSheet.Engine.CommentThread.Equals(object? obj) -> bool
+override ExSheet.Engine.CommentThread.GetHashCode() -> int
+override ExSheet.Engine.CommentThread.ToString() -> string!
 override ExSheet.Engine.ConditionalFormat.Equals(object? obj) -> bool
 override ExSheet.Engine.ConditionalFormat.GetHashCode() -> int
 override ExSheet.Engine.ConditionalLook.Equals(object? obj) -> bool
@@ -722,7 +782,9 @@ override sealed ExSheet.Engine.AnyValueRule.Equals(ExSheet.Engine.ValidationRule
 override sealed ExSheet.Engine.AverageCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.BlankCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.CellCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
+override sealed ExSheet.Engine.CellNote.Equals(ExSheet.Engine.CellAnnotation? other) -> bool
 override sealed ExSheet.Engine.ColourScaleCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
+override sealed ExSheet.Engine.CommentThread.Equals(ExSheet.Engine.CellAnnotation? other) -> bool
 override sealed ExSheet.Engine.CustomRule.Equals(ExSheet.Engine.ValidationRule? other) -> bool
 override sealed ExSheet.Engine.DataBarCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.DateCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
@@ -735,6 +797,8 @@ override sealed ExSheet.Engine.ListRule.Equals(ExSheet.Engine.ValidationRule? ot
 override sealed ExSheet.Engine.NumberRule.Equals(ExSheet.Engine.ValidationRule? other) -> bool
 override sealed ExSheet.Engine.TextCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.TopCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
+static ExSheet.Engine.AnnotatedCell.operator !=(ExSheet.Engine.AnnotatedCell? left, ExSheet.Engine.AnnotatedCell? right) -> bool
+static ExSheet.Engine.AnnotatedCell.operator ==(ExSheet.Engine.AnnotatedCell? left, ExSheet.Engine.AnnotatedCell? right) -> bool
 static ExSheet.Engine.AnyValueRule.operator !=(ExSheet.Engine.AnyValueRule? left, ExSheet.Engine.AnyValueRule? right) -> bool
 static ExSheet.Engine.AnyValueRule.operator ==(ExSheet.Engine.AnyValueRule? left, ExSheet.Engine.AnyValueRule? right) -> bool
 static ExSheet.Engine.AutoFilterChoices.operator !=(ExSheet.Engine.AutoFilterChoices? left, ExSheet.Engine.AutoFilterChoices? right) -> bool
@@ -758,8 +822,14 @@ static ExSheet.Engine.AverageCondition.operator !=(ExSheet.Engine.AverageConditi
 static ExSheet.Engine.AverageCondition.operator ==(ExSheet.Engine.AverageCondition? left, ExSheet.Engine.AverageCondition? right) -> bool
 static ExSheet.Engine.BlankCondition.operator !=(ExSheet.Engine.BlankCondition? left, ExSheet.Engine.BlankCondition? right) -> bool
 static ExSheet.Engine.BlankCondition.operator ==(ExSheet.Engine.BlankCondition? left, ExSheet.Engine.BlankCondition? right) -> bool
+static ExSheet.Engine.CellAnnotation.operator !=(ExSheet.Engine.CellAnnotation? left, ExSheet.Engine.CellAnnotation? right) -> bool
+static ExSheet.Engine.CellAnnotation.operator ==(ExSheet.Engine.CellAnnotation? left, ExSheet.Engine.CellAnnotation? right) -> bool
+static ExSheet.Engine.CellComment.operator !=(ExSheet.Engine.CellComment? left, ExSheet.Engine.CellComment? right) -> bool
+static ExSheet.Engine.CellComment.operator ==(ExSheet.Engine.CellComment? left, ExSheet.Engine.CellComment? right) -> bool
 static ExSheet.Engine.CellCondition.operator !=(ExSheet.Engine.CellCondition? left, ExSheet.Engine.CellCondition? right) -> bool
 static ExSheet.Engine.CellCondition.operator ==(ExSheet.Engine.CellCondition? left, ExSheet.Engine.CellCondition? right) -> bool
+static ExSheet.Engine.CellNote.operator !=(ExSheet.Engine.CellNote? left, ExSheet.Engine.CellNote? right) -> bool
+static ExSheet.Engine.CellNote.operator ==(ExSheet.Engine.CellNote? left, ExSheet.Engine.CellNote? right) -> bool
 static ExSheet.Engine.ColourScaleCondition.operator !=(ExSheet.Engine.ColourScaleCondition? left, ExSheet.Engine.ColourScaleCondition? right) -> bool
 static ExSheet.Engine.ColourScaleCondition.operator ==(ExSheet.Engine.ColourScaleCondition? left, ExSheet.Engine.ColourScaleCondition? right) -> bool
 static ExSheet.Engine.ColourScalePoint.AtFormula(string! formula, ExSheet.Engine.CellColour colour) -> ExSheet.Engine.ColourScalePoint!
@@ -770,6 +840,10 @@ static ExSheet.Engine.ColourScalePoint.operator !=(ExSheet.Engine.ColourScalePoi
 static ExSheet.Engine.ColourScalePoint.operator ==(ExSheet.Engine.ColourScalePoint? left, ExSheet.Engine.ColourScalePoint? right) -> bool
 static ExSheet.Engine.ColourScalePoint.Percent(double value, ExSheet.Engine.CellColour colour) -> ExSheet.Engine.ColourScalePoint!
 static ExSheet.Engine.ColourScalePoint.Percentile(double value, ExSheet.Engine.CellColour colour) -> ExSheet.Engine.ColourScalePoint!
+static ExSheet.Engine.CommentAuthor.operator !=(ExSheet.Engine.CommentAuthor? left, ExSheet.Engine.CommentAuthor? right) -> bool
+static ExSheet.Engine.CommentAuthor.operator ==(ExSheet.Engine.CommentAuthor? left, ExSheet.Engine.CommentAuthor? right) -> bool
+static ExSheet.Engine.CommentThread.operator !=(ExSheet.Engine.CommentThread? left, ExSheet.Engine.CommentThread? right) -> bool
+static ExSheet.Engine.CommentThread.operator ==(ExSheet.Engine.CommentThread? left, ExSheet.Engine.CommentThread? right) -> bool
 static ExSheet.Engine.ConditionalLook.None.get -> ExSheet.Engine.ConditionalLook!
 static ExSheet.Engine.ConditionalLook.operator !=(ExSheet.Engine.ConditionalLook? left, ExSheet.Engine.ConditionalLook? right) -> bool
 static ExSheet.Engine.ConditionalLook.operator ==(ExSheet.Engine.ConditionalLook? left, ExSheet.Engine.ConditionalLook? right) -> bool
@@ -817,8 +891,11 @@ static ExSheet.Engine.SheetAutoFilter.Of(ExSheet.Engine.CellRange range, System.
 static ExSheet.Engine.SheetAutoFilter.OperandNumber(string! operand, System.Globalization.CultureInfo! culture) -> double?
 static ExSheet.Engine.SheetAutoFilter.OperandText(double number, System.Globalization.CultureInfo! culture) -> string!
 static ExSheet.Engine.SheetEdit.AddConditionalFormat(ExSheet.Engine.ConditionalFormat! rule) -> ExSheet.Engine.SheetEdit!
+static ExSheet.Engine.SheetEdit.Annotate(ExSheet.Engine.CellAddress address, ExSheet.Engine.CellAnnotation! annotation) -> ExSheet.Engine.SheetEdit!
+static ExSheet.Engine.SheetEdit.ClearAnnotations(System.Collections.Generic.IEnumerable<ExSheet.Engine.CellRange>? ranges = null) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetEdit.ClearConditionalFormats(System.Collections.Generic.IEnumerable<ExSheet.Engine.CellRange>? ranges = null) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetEdit.ClearDataValidations(System.Collections.Generic.IEnumerable<ExSheet.Engine.CellRange>? ranges = null) -> ExSheet.Engine.SheetEdit!
+static ExSheet.Engine.SheetEdit.SetAnnotations(System.Collections.Generic.IEnumerable<ExSheet.Engine.AnnotatedCell!>! cells) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetEdit.SetConditionalFormats(System.Collections.Generic.IEnumerable<ExSheet.Engine.ConditionalFormat!>! rules) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetEdit.SetDataValidation(ExSheet.Engine.DataValidation! validation) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetEdit.SetDataValidations(System.Collections.Generic.IEnumerable<ExSheet.Engine.DataValidation!>! validations) -> ExSheet.Engine.SheetEdit!
@@ -846,6 +923,9 @@ static ExSheet.Engine.ValidationMessage.operator !=(ExSheet.Engine.ValidationMes
 static ExSheet.Engine.ValidationMessage.operator ==(ExSheet.Engine.ValidationMessage? left, ExSheet.Engine.ValidationMessage? right) -> bool
 static ExSheet.Engine.ValidationRule.operator !=(ExSheet.Engine.ValidationRule? left, ExSheet.Engine.ValidationRule? right) -> bool
 static ExSheet.Engine.ValidationRule.operator ==(ExSheet.Engine.ValidationRule? left, ExSheet.Engine.ValidationRule? right) -> bool
+virtual ExSheet.Engine.CellAnnotation.EqualityContract.get -> System.Type!
+virtual ExSheet.Engine.CellAnnotation.Equals(ExSheet.Engine.CellAnnotation? other) -> bool
+virtual ExSheet.Engine.CellAnnotation.PrintMembers(System.Text.StringBuilder! builder) -> bool
 virtual ExSheet.Engine.FormatCondition.EqualityContract.get -> System.Type!
 virtual ExSheet.Engine.FormatCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 virtual ExSheet.Engine.FormatCondition.PrintMembers(System.Text.StringBuilder! builder) -> bool

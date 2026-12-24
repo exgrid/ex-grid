@@ -229,6 +229,48 @@ public abstract class SheetEdit
     }
 
     /// <summary>
+    /// <paramref name="annotation"/> put on the cell at <paramref name="address"/>, in place of any it has (ADR-0776): a Note
+    /// written or changed, a Comment Thread begun, answered or resolved, each a whole Annotation given again. Refused on a
+    /// Protected Sheet (<see cref="SheetRefusalReason.SheetProtected"/>).
+    /// </summary>
+    public static SheetEdit Annotate(CellAddress address, CellAnnotation annotation)
+    {
+        IReadOnlyList<AnnotatedCell> placed = [new AnnotatedCell(address, annotation)];
+        return Wired(new AnnotationsEdit(now => now.With(placed)), json =>
+        {
+            json.WritePropertyName("annotate");
+            AnnotationJson.Write(json, placed[0]);
+        });
+    }
+
+    /// <summary>
+    /// The Sheet's Annotations become <paramref name="cells"/> (ADR-0776), as one step; of two on one cell, the last stands.
+    /// Refused as <see cref="Annotate"/>.
+    /// </summary>
+    public static SheetEdit SetAnnotations(IEnumerable<AnnotatedCell> cells)
+    {
+        ArgumentNullException.ThrowIfNull(cells);
+        List<AnnotatedCell> given = [.. cells];
+        foreach (var cell in given) ArgumentNullException.ThrowIfNull(cell, nameof(cells));
+        var list = Annotations.Of(given);
+        return Wired(new AnnotationsEdit(_ => list), json => AnnotationJson.Write(json, "setAnnotations", list.List));
+    }
+
+    /// <summary>
+    /// The Annotations taken off the cells of <paramref name="ranges"/>, or off the whole Sheet when it is
+    /// <see langword="null"/> (ADR-0776): Excel's Clear Comments and Notes. Refused on a Protected Sheet
+    /// (<see cref="SheetRefusalReason.SheetProtected"/>).
+    /// </summary>
+    /// <exception cref="ArgumentException">There is no range in <paramref name="ranges"/>.</exception>
+    public static SheetEdit ClearAnnotations(IEnumerable<CellRange>? ranges = null)
+    {
+        if (ranges is null) return Wired(new AnnotationsEdit(_ => Annotations.None), json => json.WriteNull("clearAnnotations"));
+        IReadOnlyList<CellRange> list = [.. ranges];
+        if (list.Count == 0) throw new ArgumentException("There is no range to clear.", nameof(ranges));
+        return Wired(new AnnotationsEdit(now => now.Without(list)), json => SheetWire.WriteRanges(json, "clearAnnotations", list));
+    }
+
+    /// <summary>
     /// A width the user set on every column <paramref name="columns"/> spans, in characters
     /// (<see cref="Sheet.SetColumnWidth"/>): <see cref="SheetColumnWidthKind.SetByUser"/>, so an
     /// entry never widens them; <see langword="null"/> puts them back at the default width. Undoing
@@ -709,7 +751,8 @@ public abstract class SheetEdit
             var placed = sheet.Settle(states());
             var rules = new SheetRules(
                 RangedRules.AfterPaste(sheet.ConditionalFormats, block.ConditionalFormats, block.Source, origins, ranges),
-                RangedRules.AfterPaste(sheet.DataValidations, block.DataValidations, block.Source, origins, ranges));
+                RangedRules.AfterPaste(sheet.DataValidations, block.DataValidations, block.Source, origins, ranges),
+                sheet.Rules.Annotations.AfterPaste(block.Annotations, block.Source, origins));
             return WithRules(new CellsEdit(placed.Select(p => p.Address), s => s.Restore(placed)).Apply(sheet), rules);
         }
     }
@@ -729,7 +772,11 @@ public abstract class SheetEdit
             var plan = sheet.PlanSort(range, levels, options);
             if (plan.Refusal is not null) throw new SheetRefusedException(plan.Refusal);
             var settled = sheet.Settle(plan.States);
-            return new CellsEdit(settled.Select(s => s.Address), s => s.Restore(settled)).Apply(sheet);
+            // An Annotation goes with its row (ADR-0776 section 2).
+            var rules = sheet.Rules;
+            var annotations = rules.Annotations.Moved(address =>
+                range.Contains(address) && plan.Rows.TryGetValue(address.Row, out var row) ? new CellAddress(row, address.Column) : address);
+            return WithRules(new CellsEdit(settled.Select(s => s.Address), s => s.Restore(settled)).Apply(sheet), rules with { Annotations = annotations });
         }
     }
 
@@ -752,7 +799,7 @@ public abstract class SheetEdit
             var plan = sheet.PlanFill(source, target, direction, copyOnly);
             if (plan.Refusal is not null) throw new SheetRefusedException(plan.Refusal);
             var over = Sheet.FillTargetOf(source, target, direction);
-            var rules = new SheetRules(RangedRules.AfterFill(sheet.ConditionalFormats, source, over), RangedRules.AfterFill(sheet.DataValidations, source, over));
+            var rules = new SheetRules(RangedRules.AfterFill(sheet.ConditionalFormats, source, over), RangedRules.AfterFill(sheet.DataValidations, source, over), sheet.Rules.Annotations);
             // From whole columns or whole rows: the target's own formats, then its cells.
             if (plan.Levels is not null) return WithRules(sheet.DoFillWithLevels(plan), rules);
             var settled = sheet.Settle(plan.States);
@@ -818,6 +865,19 @@ public abstract class SheetEdit
             var before = list.Of(sheet);
             var after = next(before);
             return new SheetStep(sheet, list.Put(sheet, after), s => list.Put(s, before), s => list.Put(s, after));
+        }
+    }
+
+    /// <summary>The Sheet's Annotations changed: undone by the ones it had, redone by the ones it got (ADR-0776).</summary>
+    internal sealed class AnnotationsEdit(Func<Annotations, Annotations> next) : SheetEdit
+    {
+        internal override SheetRefusal? CheckProtected(Sheet sheet) => sheet.ProtectedRefusal();
+
+        internal override SheetStep Apply(Sheet sheet)
+        {
+            var before = sheet.Rules.Annotations;
+            var after = next(before);
+            return new SheetStep(sheet, sheet.PutAnnotations(after), s => s.PutAnnotations(before), s => s.PutAnnotations(after));
         }
     }
 

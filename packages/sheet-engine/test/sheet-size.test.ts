@@ -134,6 +134,19 @@ describe('a Sheet Size (ADR-0460)', () => {
         expect(workbook.size.rows).toBe(20);
     });
 
+    it('ADR-0776: refuses a Note put past it, one an insertion would push past it, and a document or a size that would leave one outside', () => {
+        const note = { kind: 'note', author: '', text: 'x' } as const;
+        const workbook = small();
+        expect(refusalOf(() => workbook.do('Sheet1', SheetEdit.annotate(at('K1'), note)))).toBe("K1 runs past the Sheet's edge (J10).");
+        workbook.do('Sheet1', SheetEdit.annotate(at('A10'), note));
+        expect(refusalOf(() => workbook.do('Sheet1', SheetEdit.insertRows(0)))).toBe('Inserting 1 row at 1 would push A10, which has a note or a comment, off the Sheet.');
+        const holding = small(new SheetSize(20, 20));
+        holding.do('Sheet1', SheetEdit.annotate(at('L12'), note));
+        const said = 'Sheet1!L12 has a note or a comment, and a Sheet of 10 rows by 10 columns ends at J10.';
+        expect(() => holding.resize(tenByTen)).toThrow(said);
+        expect(() => Workbook.open(holding.toSheetDocument('Sheet1'), tenByTen)).toThrow(said);
+    });
+
     it('holds every Sheet added to the Workbook to the same size', () => {
         const workbook = small();
         workbook.do('Sheet1', SheetEdit.insertSheet());

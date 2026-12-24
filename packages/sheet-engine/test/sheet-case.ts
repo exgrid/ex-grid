@@ -1031,6 +1031,12 @@ export class Run {
                 actual = dataValidations === undefined ? [] : dataValidations;
                 break;
             }
+            case 'annotations': {
+                // The Sheet's Annotations, as its document records them: none is written as no list (ADR-0776).
+                const { annotations } = JSON.parse(this.workbook.toSheetDocument(sheet.name).toJson()) as JsonObject;
+                actual = annotations === undefined ? [] : annotations;
+                break;
+            }
             case 'validatedBy':
                 // The Formula each Data Validation is judged by at the corner of its ranges; null for a list, and for any value (ADR-0773).
                 actual = sheet.dataValidations.map(each => orNull(each.judgedBy));

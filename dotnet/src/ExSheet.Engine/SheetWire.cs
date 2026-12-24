@@ -262,6 +262,7 @@ public static class SheetWire
         json.WriteEndArray();
         if (block.ConditionalFormats.Count > 0) ConditionalFormatJson.Write(json, "conditionalFormats", block.ConditionalFormats);
         if (block.DataValidations.Count > 0) DataValidationJson.Write(json, "dataValidations", block.DataValidations);
+        if (block.Annotations.Count > 0) AnnotationJson.Write(json, "annotations", block.Annotations);
         json.WriteEndObject();
     }
 

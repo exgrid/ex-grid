@@ -29,6 +29,8 @@ internal sealed class JsonParts
 
     public string Text(string name) => Required(name) is { ValueKind: JsonValueKind.String } text ? text.GetString()! : throw Not(name);
 
+    public string? TextIfGiven(string name) => Optional(name) is null ? null : Text(name);
+
     public IEnumerable<JsonElement> Items(string name) => Required(name) is { ValueKind: JsonValueKind.Array } array ? array.EnumerateArray() : throw Not(name);
 
     public int Whole(string name) => Required(name) is { ValueKind: JsonValueKind.Number } number && number.TryGetInt32(out var whole) ? whole : throw Not(name);

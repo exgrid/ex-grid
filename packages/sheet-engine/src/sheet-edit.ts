@@ -4,6 +4,7 @@ import type { HorizontalAlignment } from './cell-format';
 import { CellFormatChange } from './cell-format-change';
 import { CellRange } from './cell-range';
 import type { ConditionalFormat } from './conditional-format';
+import { Annotations, annotationsAfterPaste, checkedAnnotation, type AnnotatedCell, type CellAnnotation } from './annotation';
 import { withoutOverlaps, type DataValidation } from './data-validation';
 import { StructuralEdit } from './formulas/structural-edit';
 import { elementAt, defined } from './must';
@@ -386,6 +387,33 @@ export abstract class SheetEdit {
         return new RulesEdit(dataValidations, rules => withoutRanges(rules, list), []);
     }
 
+    /**
+     * `annotation` put on the cell at `address`, in place of any it has (ADR-0776): a Note written or changed, a Comment Thread
+     * begun, answered or resolved, each a whole Annotation given again. Refused on a Protected Sheet (`sheetProtected`), and past the Workbook's size
+     * (`blockWouldLeaveSheet`).
+     */
+    static annotate(address: CellAddress, annotation: CellAnnotation): SheetEdit {
+        const placed = [{ address, annotation: checkedAnnotation(annotation) }];
+        return new AnnotationsEdit(now => now.with(placed), placed.map(cell => cell.address));
+    }
+
+    /** The Sheet's Annotations become `cells` (ADR-0776), as one step; of two on one cell, the last stands. Refused as `annotate`. */
+    static setAnnotations(cells: Iterable<AnnotatedCell>): SheetEdit {
+        const list = Annotations.of([...cells].map(({ address, annotation }) => ({ address, annotation: checkedAnnotation(annotation) })));
+        return new AnnotationsEdit(() => list, list.list.map(cell => cell.address));
+    }
+
+    /**
+     * The Annotations taken off the cells of `ranges`, or off the whole Sheet when none are given (ADR-0776): Excel's Clear Comments and
+     * Notes. Refused on a Protected Sheet (`sheetProtected`).
+     */
+    static clearAnnotations(ranges?: Iterable<CellRange>): SheetEdit {
+        if (ranges === undefined) return new AnnotationsEdit(() => Annotations.none, []);
+        const list = [...ranges];
+        if (list.length === 0) throw new RangeError('There is no range to clear.');
+        return new AnnotationsEdit(now => now.without(list), []);
+    }
+
     /** Whether the Sheet would refuse this operation as it stands, and why. Changes nothing. @internal */
     check(_sheet: Sheet): SheetRefusal | undefined {
         return undefined;
@@ -517,7 +545,8 @@ class PlacedEdit extends SheetEdit {
     apply(sheet: Sheet): SheetStep {
         const placed = sheet.settle(this.#states());
         const after = <T extends RangedRule<T>>(rules: readonly T[], copied: readonly T[]): readonly T[] => rulesAfterPaste(rules, copied, this.#block.source, this.#origins, this.#ranges);
-        const rules = { formats: after(sheet.conditionalFormats, this.#block.conditionalFormats), validations: after(sheet.dataValidations, this.#block.dataValidations) };
+        const rules = { formats: after(sheet.conditionalFormats, this.#block.conditionalFormats), validations: after(sheet.dataValidations, this.#block.dataValidations),
+            annotations: annotationsAfterPaste(sheet.rules.annotations, this.#block.annotations, this.#block.source, this.#origins) };
         return withRules(new CellsEdit(placed.map(p => p.address), s => s.restore(placed)).apply(sheet), rules);
     }
 }
@@ -577,6 +606,33 @@ class RulesEdit<T extends RangedRule<T>> extends SheetEdit {
     }
 }
 
+/** The Sheet's Annotations changed: undone by the ones it had, redone by the ones it got (ADR-0776). */
+class AnnotationsEdit extends SheetEdit {
+    readonly #next: (now: Annotations) => Annotations;
+    readonly #given: readonly CellAddress[];
+
+    /** `given`: the cells the caller puts one on, judged against the Workbook's size. */
+    constructor(next: (now: Annotations) => Annotations, given: readonly CellAddress[]) {
+        super();
+        this.#next = next;
+        this.#given = given;
+    }
+
+    override check(sheet: Sheet): SheetRefusal | undefined {
+        return sheet.pastSize(this.#given.map(address => new CellRange(address, address)));
+    }
+
+    override checkProtected(sheet: Sheet): SheetRefusal | undefined {
+        return sheet.protectedRefusal();
+    }
+
+    apply(sheet: Sheet): SheetStep {
+        const before = sheet.rules.annotations;
+        const after = this.#next(before);
+        return new SheetStep(sheet, sheet.putAnnotations(after), s => s.putAnnotations(before), s => s.putAnnotations(after));
+    }
+}
+
 /** A sort, planned against the Sheet as it stands when it is checked or done (ADR-0732). */
 class SortEdit extends SheetEdit {
     readonly range: CellRange;
@@ -609,7 +665,13 @@ class SortEdit extends SheetEdit {
         const plan = sheet.planSort(this.range, this.levels, this.options);
         if (plan.refusal !== undefined) throw new SheetRefusedError(plan.refusal);
         const settled = sheet.settle(plan.states);
-        return new CellsEdit(settled.map(p => p.address), s => s.restore(settled)).apply(sheet);
+        // An Annotation goes with its row (ADR-0776 section 2).
+        const { rules } = sheet;
+        const annotations = rules.annotations.moved(address => {
+            const row = this.range.contains(address) ? plan.rows.get(address.row) : undefined;
+            return row === undefined ? address : new CellAddress(row, address.column);
+        });
+        return withRules(new CellsEdit(settled.map(p => p.address), s => s.restore(settled)).apply(sheet), { ...rules, annotations });
     }
 }
 
@@ -652,7 +714,7 @@ class FillEdit extends SheetEdit {
         const plan = sheet.planFill(this.source, this.target, this.direction, this.copyOnly);
         if (plan.refusal !== undefined) throw new SheetRefusedError(plan.refusal);
         const over = Sheet.fillTargetOf(this.source, this.target, this.direction);
-        const rules = { formats: rulesAfterFill(sheet.conditionalFormats, this.source, over), validations: rulesAfterFill(sheet.dataValidations, this.source, over) };
+        const rules = { formats: rulesAfterFill(sheet.conditionalFormats, this.source, over), validations: rulesAfterFill(sheet.dataValidations, this.source, over), annotations: sheet.rules.annotations };
         // From whole columns or whole rows: the target's own formats, then its cells.
         if (plan.levels !== undefined) return withRules(sheet.doFillWithLevels(plan), rules);
         const settled = sheet.settle(plan.states);

@@ -1,6 +1,7 @@
 // The Sheets ExSheet holds, in order, under one culture, with one dependency graph across them (C#'s Workbook.cs and
 // its partials, WorkbookChange and WorkbookStep; CONTEXT.md, ADR-0331).
 import type { CellAddress } from './cell-address';
+import type { AnnotatedCell } from './annotation';
 import type { CellRange } from './cell-range';
 import type { Culture } from './culture';
 import { checkCustomFunctions, declareCustomFunctions, type CustomFunction, type CustomFunctionCall, type CustomFunctionFailure, type DeclaredCustomFunction } from './custom-function';
@@ -132,7 +133,7 @@ export class Workbook {
      * shown, its Linked Tables declared and waiting for their first snapshot, and each Sheet's Entries, Cell Formats and
      * column widths, with every Value computed again (ADR-0048, ADR-0049, ADR-0331). A Sheet Document opens as a
      * Workbook of that one Sheet. The culture of the caller plays no part. Every Sheet holds `size`, Excel's unless given,
-     * and a document with an Entry past it is refused with a `RangeError` naming the first such cell, never opened
+     * and a document with an Entry or an Annotation past it is refused with a `RangeError` naming the first such cell, never opened
      * without it (ADR-0460).
      */
     static open(document: WorkbookDocument | SheetDocument, size: SheetSize = SheetSize.excel): Workbook {
@@ -142,6 +143,7 @@ export class Workbook {
             const past = sheet.cells.filter(cell => cell.entry !== undefined && !size.contains(cell.address))
                 .map(cell => cell.address).toSorted((a, b) => a.compareTo(b))[0];
             if (past !== undefined) throw new RangeError(Workbook.#pastSize(sheet.name, past, size));
+            Workbook.#checkAnnotations(sheet, size);
         }
         if (document instanceof SheetDocument) {
             const workbook = new Workbook(SheetDocument.resolveCulture(document.culture), [document.name], size);
@@ -184,14 +186,21 @@ export class Workbook {
             // In address order, so the cell named is the first.
             const past = sheet.entryAddresses.find(address => !size.contains(address));
             if (past !== undefined) throw new RangeError(Workbook.#pastSize(sheet.name, past, size));
+            Workbook.#checkAnnotations(sheet, size);
         }
         this.#size = size;
         const anchors = new SheetCellSet(this.#sheets.flatMap(sheet => sheet.anchors));
         return this.collectOn(shown, () => (anchors.size === 0 ? SheetChange.none : shown.recalculateCells(anchors)));
     }
 
-    static #pastSize(sheet: string, address: CellAddress, size: SheetSize): string {
-        return `${quoteSheetName(sheet)}!${address.toString()} holds an Entry, and a Sheet of ${String(size.rows)} rows by ${String(size.columns)} columns ends at ${size.lastCell.toString()}.`;
+    // Nothing is held past the size, what somebody wrote about a cell included (ADR-0460, ADR-0776).
+    static #checkAnnotations({ name, annotations }: { readonly name: string; readonly annotations: readonly AnnotatedCell[] }, size: SheetSize): void {
+        const past = annotations.find(({ address }) => !size.contains(address));
+        if (past !== undefined) throw new RangeError(Workbook.#pastSize(name, past.address, size, 'has a note or a comment'));
+    }
+
+    static #pastSize(sheet: string, address: CellAddress, size: SheetSize, holds = 'holds an Entry'): string {
+        return `${quoteSheetName(sheet)}!${address.toString()} ${holds}, and a Sheet of ${String(size.rows)} rows by ${String(size.columns)} columns ends at ${size.lastCell.toString()}.`;
     }
 
     get #first(): Sheet {
@@ -1192,6 +1201,7 @@ export class Workbook {
             const after: SheetRules = {
                 formats: rules.formats.map(rule => rule.rewritten(map, requalify)),
                 validations: rules.validations.map(rule => rule.rewritten(map, requalify)),
+                annotations: rules.annotations,
             };
             if (!sameInstances(rules.formats, after.formats) || !sameInstances(rules.validations, after.validations)) {
                 rewritten.rules.push({ sheet, rules });

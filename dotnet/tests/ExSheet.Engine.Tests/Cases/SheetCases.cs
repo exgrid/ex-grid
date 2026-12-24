@@ -1023,6 +1023,13 @@ internal sealed class Run(CultureInfo culture)
                 return SheetEdit.SetDataValidation(Validations(new JsonArray(argument.DeepClone()))[0]);
             case "clearDataValidations":
                 return SheetEdit.ClearDataValidations(argument is JsonArray taken ? taken.Select(r => CellRange.Parse((string)r!)) : null);
+            case "annotate":
+                var annotated = AnnotatedCells(new JsonArray(argument.DeepClone()))[0];
+                return SheetEdit.Annotate(annotated.Address, annotated.Annotation);
+            case "setAnnotations":
+                return SheetEdit.SetAnnotations(AnnotatedCells(argument));
+            case "clearAnnotations":
+                return SheetEdit.ClearAnnotations(argument is JsonArray unmarked ? unmarked.Select(r => CellRange.Parse((string)r!)) : null);
             case "paste":
             {
                 var block = argument["block"] is { } written ? Block(written)
@@ -1080,6 +1087,20 @@ internal sealed class Run(CultureInfo culture)
         }
     }
 
+    /// <summary>Annotations as a document writes them; what is none is refused as an edit's text is (ADR-0776).</summary>
+    private static IReadOnlyList<AnnotatedCell> AnnotatedCells(JsonNode node)
+    {
+        using var document = JsonDocument.Parse(node.ToJsonString());
+        try
+        {
+            return AnnotationJson.Read(document.RootElement);
+        }
+        catch (SheetDocumentException e)
+        {
+            throw new RuleRefusedException(e);
+        }
+    }
+
     /// <summary>Data Validations as a document writes them; what is not a rule is refused as an edit's text is (ADR-0773).</summary>
     private static IReadOnlyList<DataValidation> Validations(JsonNode node)
     {
@@ -1114,7 +1135,8 @@ internal sealed class Run(CultureInfo culture)
                 ? new CellBorders(SheetCases.LineOf(sides["top"]!), SheetCases.LineOf(sides["bottom"]!), SheetCases.LineOf(sides["left"]!), SheetCases.LineOf(sides["right"]!))
                 : null,
             (bool?)cell["locked"]))], new SheetRules(
-            node["conditionalFormats"] is { } rules ? Rules(rules) : [], node["dataValidations"] is { } validations ? Validations(validations) : []));
+            node["conditionalFormats"] is { } rules ? Rules(rules) : [], node["dataValidations"] is { } validations ? Validations(validations) : [],
+            Annotations.Of(node["annotations"] is { } annotations ? AnnotatedCells(annotations) : [])));
     }
 
     /// <summary>A row or column and a count, as <c>[2]</c> or <c>[2, 3]</c>; the count left out is one.</summary>
@@ -1367,6 +1389,10 @@ internal sealed class Run(CultureInfo culture)
             case "dataValidations":
                 // The Sheet's Data Validations, as its document records them: none is written as no list (ADR-0773).
                 actual = JsonNode.Parse(Workbook.ToDocument(sheet.Name).ToJson())!["dataValidations"]?.DeepClone() ?? new JsonArray();
+                break;
+            case "annotations":
+                // The Sheet's Annotations, as its document records them: none is written as no list (ADR-0776).
+                actual = JsonNode.Parse(Workbook.ToDocument(sheet.Name).ToJson())!["annotations"]?.DeepClone() ?? new JsonArray();
                 break;
             case "validatedBy":
                 // The Formula each Data Validation is judged by at the corner of its ranges; null for a list, and for any value (ADR-0773).
