@@ -386,10 +386,28 @@ function toneOf(result: AggregateResult, tone: DifferenceTone | undefined): 'pos
     return fell ? 'negative' : tone === 'sign' ? 'positive' : undefined;
 }
 
+// The widest each kind of character is drawn, in ems at the figure's weight, over the faces recorded in tests/GlyphWidths
+// (macOS's and Windows' system faces, Roboto, Liberation Sans, DejaVu Sans), Inter, and the monospace faces, whose comma is
+// as wide as a digit. Charged short, a figure breaks its last digit onto a second line with room left to shrink in.
+const drawnEms: readonly (readonly [RegExp, number])[] = [
+    [/^[0-9$£¥]$/u, 0.7],
+    [/^[ \u00a0\u202f,.\-()/:;'!|\u2019]$/u, 0.62],
+    [/^[a-ln-vx-z]$/u, 0.74],
+    [/^[A-LN-VX-Z&+=<>~#\u20ac]$/u, 0.95],
+    // A character of Chinese, Japanese or Korean is a square of its size.
+    [/^[\u2e80-\u{3ffff}]$/u, 1.05],
+    [/^[%MWmw@\u2212\u2026]$/u, 1.12],
+];
+// The widest letter of any alphabet recorded, which a character no kind names is charged: it shrinks the figure and never breaks it.
+const widestEms = 1.33;
+
 /** How wide `text` is at most, in ems of its font: what a figure's size is divided by so that it fits its view with
- * nothing measured (ADR-0760, section 8). A digit of the faces a page is set in is at most 0.62 of an em. */
+ * nothing measured (ADR-0760, section 8). */
 export function emsOf(text: string): number {
     let ems = 0;
-    for (const letter of text) ems += letter > '\u2e7f' ? 1.05 : 0.62;
+    for (const letter of text) {
+        const kind = drawnEms.find(([characters]) => characters.test(letter));
+        ems += kind === undefined ? widestEms : kind[1];
+    }
     return ems;
 }

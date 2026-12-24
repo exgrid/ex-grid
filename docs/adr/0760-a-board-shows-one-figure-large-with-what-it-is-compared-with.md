@@ -119,8 +119,10 @@ the ratio, the history and the reversed tone for later; it was replaced before a
   name, `Sum of pnl`, since a number nobody named says nothing. What `where` keeps is written small under it, so that a
   title which claims more than the rows do can be seen to.
 - **Its size is a Visual Token**, `--ex-board-figure-size`, and it shrinks with the view's width in CSS alone, by
-  container units and the length of its text: nothing is measured, on the way to a paint or otherwise (rule 2 of the
-  repository). Below the size it can still be read at, it wraps. It is never cut off: `1,234,5` is a plausible number.
+  container units and how wide its text can be: nothing is measured, on the way to a paint or otherwise (rule 2 of the
+  repository). Each character is charged the widest it is drawn in any face the repository has recorded
+  (`tests/GlyphWidths`), as ADR-0016 charges a cell's. Charged one width for all, `85.7%` broke before its percent sign in
+  Inter and in DejaVu Sans, with room left to shrink in. Below the size it can still be read at, it wraps. It is never cut off: `1,234,5` is a plausible number.
   In an element that is as wide as what it holds, as a Wrapper's surface is, it asks for its share of the Board's `width`,
   as a chart takes it: a Board of figures over a narrow pivot was otherwise squeezed to the pivot's columns.
 - A Figure View is as tall as its text. A row's `height` is for the grids, pivots and charts in it.

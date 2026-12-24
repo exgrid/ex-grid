@@ -24,16 +24,21 @@ test('ADR-0760: a figure takes its size, shrinks as its view narrows and wraps a
     const wide = await figures(page);
     expect(wide.map(figure => figure.size)).toEqual([expect.any(Number), 34, 34]);
 
-    await page.goto('/board-figures?width=480');
+    // Shrunk by its view and above the least size, where it may not wrap in any face the machine draws it in.
+    await page.goto('/board-figures?width=700');
     await expect(page.locator('.ex-board-figure-value').first()).toHaveText(long);
     const narrow = await figures(page);
     expect(narrow[0].size).toBeLessThan(wide[0].size);
+    expect(narrow[0].size).toBeGreaterThan(16);
 
     await page.goto('/board-figures?width=240');
     await expect(page.locator('.ex-board-figure-value').first()).toHaveText(long);
     const least = await figures(page);
     expect(least[0]).toMatchObject({ text: long, size: 16 });
     expect(least[0].lines).toBeGreaterThan(1);
+    // A share still above the least size keeps to its line, its percent sign the widest of its characters.
+    expect(least[1].size).toBeGreaterThan(16);
+    expect(least[1].lines).toBe(1);
 
     for (const figure of [...wide, ...narrow]) expect(figure).toMatchObject({ lines: 1, outside: 0 });
     for (const figure of least) expect(figure.outside).toBe(0);
