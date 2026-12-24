@@ -65,9 +65,10 @@ container of four cores, the same tests in each lane:
 - **A spec file stays with one worker**, which boots its app once (ADR-0056). Two files are dealt out test by
   test, `differential.spec.mjs` and `sheet-toolbar.spec.mjs`: each outlasts the files around it, and kept whole
   it holds one lane while the others stand idle.
-- **A runner takes a host and a browser whole, or half of the Server host's**, whose round trips make its run
-  twice the others'. `chrome-150`'s few tests run beside Chrome's. Layer 3 is eight jobs, where it was sixteen
-  with three verdicts after them.
+- **A runner takes the React host in a browser whole, or half of a Blazor host**, whose round trips or whose start
+  make its run the longer. `chrome-150`'s few tests run beside Chrome's. Layer 3 is ten jobs, where it was sixteen
+  with three verdicts after them. *(The first runs gave WebAssembly one runner a browser too. It took 11 minutes, two
+  more than any other job, and the whole run waited for it.)*
 
 ### 2. A tree judged green is not judged again
 
@@ -95,6 +96,11 @@ the ruleset is. The queue now waits for all three hosts, layers 1 and 2 and the 
 ADR-0690's "a red job that is not required is read and answered": section 2 believes a verdict about a tree, so
 the verdict has to be about all of it.
 
+**A job that never got a machine was not judged, and the run is red.** GitHub's macOS machines have been short of what
+is asked of them since November 2026 ([community discussion 211885](https://github.com/orgs/community/discussions/211885)):
+a job that finds none in some twenty minutes ends cancelled with no step run, as the macOS desktop rows did on this
+decision's own pull request. The verdict names it, and re-running the failed jobs runs that job and the verdict alone.
+
 ### 4. What no run has to do
 
 - **Coverage is measured on `main`**, on the weekly run and on a dispatch: it gates nothing, and only the badges
@@ -120,6 +126,19 @@ for every pull request in it. The tables stay as the record and take no new row.
 **`PublicAPI.Unshipped.txt` merges by union** (`.gitattributes`), where a branch takes `main` with git: it is a list of
 lines, and ten pairs conflicted in the grid's. Both branches' lines are kept, and one kept by mistake or twice fails the
 build (RS0017, RS0025). GitHub's own merges do not read the attribute.
+
+## What it came to
+
+Measured on this decision's own pull request ([run 51648252069](https://github.com/exgrid/ex-grid/actions/runs/51648252069)),
+over the jobs every pull request has:
+
+| | Before | After |
+|---|---|---|
+| Runner minutes, one run | 217 | 94: 35 for layer 3 in Chrome, 38 in Edge, 21 for the rest |
+| A run with every runner it asks for | 29.5 min | about 13 min: 3.4 for the hosts, then no layer 3 job over 8.9 |
+| The same tree judged again, in the queue and on `main` | 217 runner minutes each | under a minute |
+
+That run still gave WebAssembly one runner a browser, whose 11.1 and 12.6 minutes are what the second runner halves.
 
 ## Rejected
 

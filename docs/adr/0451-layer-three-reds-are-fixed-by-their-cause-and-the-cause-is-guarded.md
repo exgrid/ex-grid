@@ -426,6 +426,22 @@ too:
 a round trip sooner, and it would ask a Consumer's C# source two questions at once, which no pivot has done: a source over
 one Entity Framework `DbContext`, say, throws at the second.
 
+## The first runs in lanes, 2026-12-24
+
+A runner drives four tests at once since that day (ADR-0920), and a test meets a busier machine. The first run that
+finished had one red in layer 3, a race of the test's own:
+
+1. **`circuitQuiet` was asked before the traffic it was to refuse had begun** (`harness-reading.spec.mjs`, "circuitQuiet
+   says what kept the wire busy", Server host on Edge). The test set off a loop of requests for a stylesheet, asked in the
+   same turn, and expected the wire to be called busy. The question overtook the first request, on a wire that had been
+   still for longer than the 400 ms it asks for, so the proxy answered that it was quiet, which was true. With the wire
+   left still for 700 ms before the question, the test failed 15 times of 15; as it stood, 40 runs on a machine less busy
+   were green.
+
+   The test now has the proxy hold an answer of the host's (`holdAnswers`), sees the proxy say that it holds one, and only
+   then asks: 15 of 15 on the same still wire, and 30 of 30 without. A test that expects a refusal first sees what the
+   refusal is about.
+
 ## Still open
 
 - **Cause 4**, the edit opened on a row its predecessor's write replaced, did not reproduce in 25 local runs
