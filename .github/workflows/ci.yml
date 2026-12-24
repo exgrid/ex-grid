@@ -197,14 +197,29 @@ jobs:
           case "${BASE}" in main | release/*) ;; *) from=$(git merge-base origin/main HEAD) ;; esac
           echo "from=$(git rev-parse "${from}")" >> "$GITHUB_OUTPUT"
           changed=$(git diff --name-only --no-renames "${from}" HEAD)
+          # Whether any of these jobs of this workflow reads differently than it did, its comments aside. A change to
+          # another job is none of theirs: the desktop rows alone take half an hour. Without yq both would read as
+          # nothing, and so as equal: it is asked for by name first.
+          yq --version
+          ci=.github/workflows/ci.yml
+          job_changed() {
+            if ! grep -qxF "${ci}" <<<"${changed}"; then return 1; fi
+            for job in "$@"; do
+              read_job() { yq ".jobs.\"${job}\" | ... comments=\"\"" -; }
+              if [ "$(git show "${from}:${ci}" | read_job)" != "$(read_job < "${ci}")" ]; then return 0; fi
+            done
+            return 1
+          }
           # The desktop rows' own machinery (ADR-0450): a pull request that changes it runs them, so a
           # change to them is proved before a release candidate first needs them.
-          if grep -qE '^(tests/browser/(os-input\.mjs|windows/.*|windows-(desktop|ime)\.spec\.mjs)|\.github/workflows/ci\.yml)$' <<<"${changed}"; then
+          if grep -qE '^tests/browser/(os-input\.mjs|windows/.*|windows-(desktop|ime)\.spec\.mjs)$' <<<"${changed}" \
+            || job_changed windows-desktop windows-ime macos-desktop; then
             echo "desktops=true" >> "$GITHUB_OUTPUT"
           fi
           # WR-10's runs (ADR-0450's note of 2026-11-02): a pull request that changes a Wrapper, or how the
           # runs read the range it declares, runs them.
-          if grep -qE '^(dotnet/src/[^/]+\.MudBlazor/.*|tools/scripts/mudblazor-range\.mjs|\.github/workflows/ci\.yml)$' <<<"${changed}"; then
+          if grep -qE '^(dotnet/src/[^/]+\.MudBlazor/.*|tools/scripts/mudblazor-range\.mjs)$' <<<"${changed}" \
+            || job_changed mudblazor-floor-hosts mudblazor-floor mudblazor-range; then
             echo "floor=true" >> "$GITHUB_OUTPUT"
           fi
           others=$(grep -vE '^(docs/.*|[^/]+\.md)$' <<<"${changed}" || true)
