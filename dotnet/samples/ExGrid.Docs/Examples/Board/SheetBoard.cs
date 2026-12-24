@@ -1,5 +1,6 @@
 namespace ExGrid.Docs.Examples.Board;
 
+using System.Text.Json;
 using ExBoard;
 using ExGrid.Data;
 
@@ -66,4 +67,12 @@ public static class SheetBoard
     /// <param name="drawn">The Board drawn, or null.</param>
     public static BoardSpecAnswer Answer(string call, BoardDiff? diff = null, BoardReading? drawn = null) =>
         BoardSpec.Answer(call, handle => handle == "h-2b90" ? Results : null, null, diff, drawn);
+
+    /// <summary>What the <c>read_sheet</c> tool answers the model about <paramref name="cells"/>, such as <c>plan!E3</c>, on
+    /// the Board drawn as the user has it.</summary>
+    /// <param name="cells">The view and the cells of it.</param>
+    /// <param name="drawn">The Board drawn.</param>
+    /// <param name="diff">What the user has changed on it.</param>
+    public static string Read(string cells, BoardReading drawn, BoardDiff diff) => BoardSpec.ReadSheet(
+        JsonSerializer.Serialize(new { cells }), BoundBoard.Bind(drawn, new Dictionary<string, Snapshot> { ["results"] = Results }, null, diff, null)).Text;
 }

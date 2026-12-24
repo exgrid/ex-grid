@@ -161,6 +161,15 @@ ExBoard.FigureTrendShown.Points.get -> System.Collections.Generic.IReadOnlyList<
 ExBoard.FigureTrendShown.Points.init -> void
 ExBoard.FigureTrendShown.Scale.get -> string!
 ExBoard.FigureTrendShown.Scale.init -> void
+ExBoard.SheetReadingAnswer
+ExBoard.SheetReadingAnswer.<Clone>$() -> ExBoard.SheetReadingAnswer!
+ExBoard.SheetReadingAnswer.Accepted.get -> bool
+ExBoard.SheetReadingAnswer.Accepted.init -> void
+ExBoard.SheetReadingAnswer.Deconstruct(out bool Accepted, out string! Text) -> void
+ExBoard.SheetReadingAnswer.Equals(ExBoard.SheetReadingAnswer? other) -> bool
+ExBoard.SheetReadingAnswer.SheetReadingAnswer(bool Accepted, string! Text) -> void
+ExBoard.SheetReadingAnswer.Text.get -> string!
+ExBoard.SheetReadingAnswer.Text.init -> void
 ExBoard.SheetSpec
 ExBoard.SheetSpec.Cells.get -> System.Collections.Generic.IReadOnlyList<ExBoard.SheetSpecCell!>!
 ExBoard.SheetSpec.Formats.get -> System.Collections.Generic.IReadOnlyList<ExBoard.SheetSpecFormat!>!
@@ -217,6 +226,9 @@ override ExBoard.FigureTrendPoint.ToString() -> string!
 override ExBoard.FigureTrendShown.Equals(object? obj) -> bool
 override ExBoard.FigureTrendShown.GetHashCode() -> int
 override ExBoard.FigureTrendShown.ToString() -> string!
+override ExBoard.SheetReadingAnswer.Equals(object? obj) -> bool
+override ExBoard.SheetReadingAnswer.GetHashCode() -> int
+override ExBoard.SheetReadingAnswer.ToString() -> string!
 override sealed ExBoard.BoardFigureView.Equals(ExBoard.BoardView? other) -> bool
 override sealed ExBoard.BoardSheetView.Equals(ExBoard.BoardView? other) -> bool
 static ExBoard.BoardFigureView.operator !=(ExBoard.BoardFigureView? left, ExBoard.BoardFigureView? right) -> bool
@@ -228,6 +240,8 @@ static ExBoard.BoardSpec.Answer(string! json, System.Func<string!, ExGrid.Data.S
 static ExBoard.BoardSpec.Describe(ExGrid.Data.Snapshot! snapshot) -> string!
 static ExBoard.BoardSpec.Describe(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables) -> ExBoard.DataDescriptionAnswer!
 static ExBoard.BoardSpec.DescribeTool.get -> ExBoard.DescribeDataTool!
+static ExBoard.BoardSpec.ReadSheet(string! json, ExBoard.BoundBoard! bound) -> ExBoard.SheetReadingAnswer!
+static ExBoard.BoardSpec.ReadSheetTool.get -> ExBoard.DescribeDataTool!
 static ExBoard.BoardSpec.SayFigures(ExBoard.BoundBoard! board) -> string!
 static ExBoard.BoundBoard.Bind(ExBoard.BoardReading! board, System.Collections.Generic.IReadOnlyDictionary<string!, ExGrid.Data.Snapshot!>! data, System.Globalization.CultureInfo? culture, ExBoard.BoardDiff? diff, ExBoard.BoardReading? drawn) -> ExBoard.BoundBoard!
 static ExBoard.DataDescriptionAnswer.operator !=(ExBoard.DataDescriptionAnswer? left, ExBoard.DataDescriptionAnswer? right) -> bool
@@ -244,3 +258,5 @@ static ExBoard.FigureTrendPoint.operator !=(ExBoard.FigureTrendPoint? left, ExBo
 static ExBoard.FigureTrendPoint.operator ==(ExBoard.FigureTrendPoint? left, ExBoard.FigureTrendPoint? right) -> bool
 static ExBoard.FigureTrendShown.operator !=(ExBoard.FigureTrendShown? left, ExBoard.FigureTrendShown? right) -> bool
 static ExBoard.FigureTrendShown.operator ==(ExBoard.FigureTrendShown? left, ExBoard.FigureTrendShown? right) -> bool
+static ExBoard.SheetReadingAnswer.operator !=(ExBoard.SheetReadingAnswer? left, ExBoard.SheetReadingAnswer? right) -> bool
+static ExBoard.SheetReadingAnswer.operator ==(ExBoard.SheetReadingAnswer? left, ExBoard.SheetReadingAnswer? right) -> bool

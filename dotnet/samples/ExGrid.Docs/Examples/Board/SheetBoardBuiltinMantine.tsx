@@ -5,8 +5,8 @@ import { ExBoard, type ExBoardChrome } from '@ex-grid/board-react';
 import { mantineChrome } from '@ex-grid/mantine';
 import { mantinePivotChrome } from '@ex-grid/pivot-mantine';
 import { mantineSheetChrome } from '@ex-grid/sheet-mantine';
-import { Alert, Button, Paper, Textarea } from '@mantine/core';
-import { answer, sheetCall } from './SheetBoard';
+import { Alert, Button, Group, Paper, Textarea, TextInput } from '@mantine/core';
+import { answer, readCells, sheetCall } from './SheetBoard';
 
 // ExBoard has no Wrapper: each kind of view takes its product's Mantine Chrome, made once, outside the component.
 const chrome: ExBoardChrome = { grid: mantineChrome, pivot: mantinePivotChrome, sheet: mantineSheetChrome };
@@ -21,6 +21,9 @@ export default function SheetBoardMantine(): ReactElement {
     const [drawn, setDrawn] = useState(firstBound);
     const [said, setSaid] = useState({ text: first.text, accepted: true });
     const [call, setCall] = useState(sheetCall);
+    // The cells asked about, and what read_sheet answers of them.
+    const [cells, setCells] = useState('plan!E3');
+    const [read, setRead] = useState('');
     // What the user has changed on the Board drawn, as the Board last raised it.
     const [changed, setChanged] = useState<BoardDiff>(() => firstBound.diff);
     // The Diff the answer bound and the tables, made once per answer: a new object each render would bind the Board afresh.
@@ -44,6 +47,11 @@ export default function SheetBoardMantine(): ReactElement {
             <Paper className="mantine-ex-grid mantine-ex-pivot mantine-ex-sheet">
                 <ExBoard board={drawn.board} data={data} diff={diff} onDiff={setChanged} width={900} temporal={Temporal} chrome={chrome} />
             </Paper>
+            <Group my="xs">
+                <TextInput aria-label="Cells" value={cells} onChange={event => { setCells(event.currentTarget.value); }} />
+                <Button variant="light" onClick={() => { setRead(readCells(cells, drawn.board, changed)); }}>Read the cells</Button>
+            </Group>
+            {read === '' ? null : <Alert color="gray" styles={{ message: { whiteSpace: 'pre-wrap' } }}>{read}</Alert>}
         </>
     );
 }

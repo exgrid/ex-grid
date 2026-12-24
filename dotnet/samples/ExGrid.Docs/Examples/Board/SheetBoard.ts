@@ -1,4 +1,4 @@
-import { answerBoardSpec, type BoardDiff, type BoardReading, type BoardSpecAnswer } from '@ex-grid/board';
+import { answerBoardSpec, answerReadSheet, bindBoard, type BoardDiff, type BoardReading, type BoardSpecAnswer } from '@ex-grid/board';
 import { createSnapshot, decimalFromText, type Snapshot } from '@ex-grid/data';
 
 /** A draw_board call whose Board holds a sheet: this year read from the data by Excel's formulas, and next year from
@@ -48,4 +48,9 @@ const results: Snapshot = createSnapshot({
  * comes to; or one sentence naming the path and the reason. `changed` is what the user has changed on the Board drawn. */
 export function answer(call: string, changed?: { readonly diff: BoardDiff; readonly drawn: BoardReading }): BoardSpecAnswer {
     return answerBoardSpec(call, handle => handle === 'h-2b90' ? results : undefined, changed);
+}
+
+/** What the read_sheet tool answers the model about `cells`, such as `plan!E3`, on the Board drawn as the user has it. */
+export function readCells(cells: string, drawn: BoardReading, diff: BoardDiff): string {
+    return answerReadSheet(JSON.stringify({ cells }), bindBoard(drawn, { results }, { diff })).text;
 }

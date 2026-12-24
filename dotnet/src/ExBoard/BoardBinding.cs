@@ -1365,6 +1365,9 @@ public sealed class BoundSheetView : BoundView
     /// itself is no change of the user's.</summary>
     public BoardSheetChange? Change => SheetViewWorkbook.Same(Document, Written) ? null : new BoardSheetChange(Written, Document, _moved);
 
+    /// <summary>Whether a link narrows the rows the sheet reads.</summary>
+    internal bool IsNarrowed => _conditions.Count > 0;
+
     internal void NarrowTo(IReadOnlyList<LinkCondition> conditions)
     {
         _conditions = conditions;

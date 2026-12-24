@@ -5,6 +5,11 @@
 <button type="button" @onclick="Send">Send the call</button>
 <p role="status" style="font-size: 13px; white-space: pre-wrap">@_said</p>
 <ExBoard Board="_bound.Board" Data="_bound.Data" Diff="_diff" OnDiff="_onDiff" Width="900" />
+<p>
+    <input aria-label="Cells" @bind="_cells" />
+    <button type="button" @onclick="Read">Read the cells</button>
+</p>
+<pre style="font-size: 13px; white-space: pre-wrap">@_read</pre>
 
 @code {
     private static readonly BoardSpecAnswer First = SheetBoard.Answer(SheetBoard.Call);
@@ -13,12 +18,17 @@
     private BoundBoard _bound = First.Bound ?? throw new InvalidOperationException(First.Text);
     private string _said = First.Text;
     private string _call = SheetBoard.Call;
+    // The cells asked about, and what read_sheet answers of them.
+    private string _cells = "plan!E3";
+    private string _read = "";
     // The Diff the answer bound, read once per answer, and what the user has changed since, as the Board last raised it.
     private BoardDiff _diff = BoardDiff.Empty;
     private BoardDiff _changed = BoardDiff.Empty;
     private EventCallback<BoardDiff> _onDiff;
 
     protected override void OnInitialized() => _onDiff = EventCallback.Factory.Create<BoardDiff>(this, diff => _changed = diff);
+
+    private void Read() => _read = SheetBoard.Read(_cells, _bound.Board, _changed);
 
     // The Board is sent again whole, with what the user changed on the Board drawn: what the user
     // typed into a sheet is laid over the new one, and a cell both changed is refused by its address (ADR-0804).

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { answerChartSpec } from '@ex-grid/chart';
 import { BoardInput, BoardRefusedError, createSnapshot, decimalFromText, readJsonText, isJsonObject, jsonMember, jsonMemberNames, ticksFromText, type DataShape, type JsonValue, type Snapshot } from '@ex-grid/data';
 import { SnapshotPivotSource } from '@ex-grid/pivot-engine';
-import { answerBoardSpec, bindBoard, bindBoardThrough, boardChartViewId, boardDeclarationOf, boardInput, boardOfChart, boardSpecTool, describeDataTool, readBoard, sayBoard } from '../src/index';
+import { answerBoardSpec, bindBoard, bindBoardThrough, boardChartViewId, boardDeclarationOf, boardInput, boardOfChart, boardSpecTool, describeDataTool, readSheetTool, readBoard, sayBoard } from '../src/index';
 import { declaredChartData } from '../src/snapshot-values';
 
 const board = `{"version": 1, "title": "Desk P&L",
@@ -59,11 +59,11 @@ describe('the draw_board tool (ADR-0340, in ADR-0320\'s form)', () => {
         expect(jsonMember(object(type, 'type'), 'enum')).toEqual(['text', 'decimal', 'double', 'integer', 'date', 'boolean']);
     });
 
-    it('ADR-0723: draw_board and describe_data are the definitions tests/cases/board/tools.json writes, which ExBoard is held to as well', () => {
+    it('ADR-0723: draw_board, describe_data and read_sheet are the definitions tests/cases/board/tools.json writes, which ExBoard is held to as well', () => {
         const file = resolve(dirname(fileURLToPath(import.meta.url)), '../../../tests/cases/board/tools.json');
         const expected = JSON.parse(fs.readFileSync(file, 'utf8')) as { readonly kind: string; readonly tools: readonly unknown[] };
         expect(expected.kind).toBe('boardTools');
-        expect([boardSpecTool, describeDataTool].map(definition)).toEqual(expected.tools);
+        expect([boardSpecTool, describeDataTool, readSheetTool].map(definition)).toEqual(expected.tools);
     });
 
     it('tells the AI a source\'s shape as the declaration a Board writes, without its rows', () => {

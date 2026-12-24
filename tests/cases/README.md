@@ -40,7 +40,7 @@ One directory per area, one file per group of cases. Each file is an object:
 | Key | Meaning |
 |---|---|
 | `about` | What the file covers, and where its cases came from |
-| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `fetch`, `displayText`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `changeBatch`, `csvRead`, `csvSuggest`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardTools`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
+| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `fetch`, `displayText`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `changeBatch`, `csvRead`, `csvSuggest`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardTools`, `boardSheetReading`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
 | `extent` | `[rows, columns]`, the grid every case of the file runs against unless it names its own |
 | `cases` | The cases. Each has a `name`, which starts with the ADR it holds to (CLAUDE.md, "Put the ADR number in the test name") |
 
@@ -892,12 +892,21 @@ for byte. A case with `call` answers the tool's input for a host that knows no D
 
 ## `boardTools`
 
-`board/tools.json` holds the definitions of `draw_board` and `describe_data` as a host hands them to its model, each
+`board/tools.json` holds the definitions of `draw_board`, `describe_data` and `read_sheet` as a host hands them to its model, each
 with its `name`, `description` and `inputSchema` (the JSON Schema of its input, as JSON)
 ([ADR-0723](../../docs/adr/0723-draw-boards-definition-teaches-a-chart-and-a-pivot-in-full.md)). Vitest holds
-`@ex-grid/board`'s `boardSpecTool` and `describeDataTool` to it (`packages/board/test/board-tool.test.ts`), and xUnit
-ExBoard's `BoardSpec.Tool` and `BoardSpec.DescribeTool` (`dotnet/tests/ExBoard.Tests/BoardToolTests.cs`), whatever the
+`@ex-grid/board`'s `boardSpecTool`, `describeDataTool` and `readSheetTool` to it (`packages/board/test/board-tool.test.ts`), and xUnit
+ExBoard's `BoardSpec.Tool`, `BoardSpec.DescribeTool` and `BoardSpec.ReadSheetTool` (`dotnet/tests/ExBoard.Tests/BoardToolTests.cs`), whatever the
 order of an object's keys. A change to a definition is made in both packages and here.
+
+## `boardSheetReading`
+
+What `read_sheet` tells the AI of the cells of a sheet
+([ADR-0805](../../docs/adr/0805-an-ai-reads-a-sheets-cells-and-is-told-what-looks-wrong.md)), under `board/`: xUnit runs them against ExBoard's
+`BoardSpec.ReadSheet` (`dotnet/tests/ExBoard.Tests/Cases/SheetReadingCaseTests.cs`) and Vitest against `@ex-grid/board`'s
+`answerReadSheet` (`packages/board/test/sheet-reading-cases.test.ts`). `board` is a `draw_board` call that binds its data by
+value, `diff` the Board Diff the user has made on it, where there is one, and `said` what `draw_board` answers of the two, with what is
+worth checking. `call` is `read_sheet`'s input over that Board, answered by `accepted` and `text`.
 
 ## ExPivot's engine, under `pivot/`
 

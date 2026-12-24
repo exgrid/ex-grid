@@ -38,6 +38,8 @@ export { answerBoardSpec, boardChartViewId, boardDeclarationOf, boardOfChart, bo
 export { sayFigures } from './board-figures';
 export type { DataDescriptionAnswer, DescribeDataTool } from './describe-data';
 export { answerDescribeData, describeDataTool, describeSnapshot } from './describe-data';
+export type { SheetReadingAnswer } from './sheet-reading';
+export { answerReadSheet, readSheetTool } from './sheet-reading';
 export type { BoardColumnKinds, BoardDiffParts, BoardDiffReading } from './board-diff';
 export { BoardChartChange, BoardDiff, BoardGridChange, BoardGridGroups, BoardPivotChange, BoardSheetChange } from './board-diff';
 export type { BoardChrome, BoardHandle, BoardMounts, BoardOptions } from './create-board';

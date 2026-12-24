@@ -38,7 +38,7 @@ public static partial class BoardSpec
         + "without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the "
         + "Board said in words, to check against what was meant, and with the figures its views show: a figure, a pivot's report, a grid's sums and its groups', what a sheet's formulas come to and a "
         + "chart's first, last, least and greatest values. Answer the user from those figures, and never state one you worked out yourself; a large pivot or grouped grid is told by its first ten items, "
-        + "so sort it by its value to be told the greatest. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, "
+        + "so sort it by its value to be told the greatest. Where it finds cells of a sheet worth checking, correct what is a mistake of yours before you answer. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, "
         + "and the answer says what was kept and dropped; name views or a sheet's cells in 'reset' to drop the user's changes on them.",
         Schema);
 

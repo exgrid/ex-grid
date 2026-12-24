@@ -60,14 +60,15 @@ public sealed class BoardToolTests
                 .GetProperty("items").GetProperty("properties").GetProperty("type").GetProperty("enum").EnumerateArray().Select(e => e.GetString()));
     }
 
-    [Fact] // ADR-0723: draw_board and describe_data are the definitions tests/cases/board/tools.json writes, which @ex-grid/board is held to as well
+    [Fact] // ADR-0723: draw_board, describe_data and read_sheet are the definitions tests/cases/board/tools.json writes, which @ex-grid/board is held to as well
     public void The_tools_are_the_definitions_the_shared_file_writes()
     {
         var expected = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "cases", "board", "tools.json")))!;
         Assert.Equal("boardTools", (string?)expected["kind"]);
         var tools = new JsonArray(
             Definition(BoardSpec.Tool.Name, BoardSpec.Tool.Description, BoardSpec.Tool.InputSchema),
-            Definition(BoardSpec.DescribeTool.Name, BoardSpec.DescribeTool.Description, BoardSpec.DescribeTool.InputSchema));
+            Definition(BoardSpec.DescribeTool.Name, BoardSpec.DescribeTool.Description, BoardSpec.DescribeTool.InputSchema),
+            Definition(BoardSpec.ReadSheetTool.Name, BoardSpec.ReadSheetTool.Description, BoardSpec.ReadSheetTool.InputSchema));
         Assert.True(JsonNode.DeepEquals(expected["tools"], tools), tools.ToJsonString());
     }
 

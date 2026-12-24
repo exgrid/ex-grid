@@ -63,6 +63,11 @@ export class BoundSheetView {
         return sameWorkbook(this.#document, this.written) ? undefined : new BoardSheetChange(this.written, this.#document, this.#moved);
     }
 
+    /** @internal Whether a link narrows the rows the sheet reads. */
+    get isNarrowed(): boolean {
+        return this.#conditions.length > 0;
+    }
+
     /** @internal Shows the rows every one of `conditions` lets through. */
     narrowTo(conditions: readonly LinkCondition[]): void {
         this.#conditions = conditions;

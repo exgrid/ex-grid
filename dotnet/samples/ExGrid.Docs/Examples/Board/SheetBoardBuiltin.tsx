@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactElement } from 'react';
 import { Temporal } from 'temporal-polyfill';
 import type { BoardDiff, BoundBoard } from '@ex-grid/board';
 import { ExBoard } from '@ex-grid/board-react';
-import { answer, sheetCall } from './SheetBoard';
+import { answer, readCells, sheetCall } from './SheetBoard';
 
 const first = answer(sheetCall);
 if (!first.accepted) throw new Error(first.text);
@@ -13,6 +13,9 @@ export default function SheetBoardBuiltin(): ReactElement {
     const [drawn, setDrawn] = useState(firstBound);
     const [said, setSaid] = useState({ text: first.text, accepted: true });
     const [call, setCall] = useState(sheetCall);
+    // The cells asked about, and what read_sheet answers of them.
+    const [cells, setCells] = useState('plan!E3');
+    const [read, setRead] = useState('');
     // What the user has changed on the Board drawn, as the Board last raised it.
     const [changed, setChanged] = useState<BoardDiff>(() => firstBound.diff);
     // The Diff the answer bound and the tables, made once per answer: a new object each render would bind the Board afresh.
@@ -34,6 +37,11 @@ export default function SheetBoardBuiltin(): ReactElement {
             <button type="button" onClick={send}>Send the call</button>
             <p role="status" style={{ fontSize: 13, whiteSpace: 'pre-wrap' }}>{said.text}</p>
             <ExBoard board={drawn.board} data={data} diff={diff} onDiff={setChanged} width={900} temporal={Temporal} />
+            <p>
+                <input aria-label="Cells" value={cells} onChange={event => { setCells(event.target.value); }} />{' '}
+                <button type="button" onClick={() => { setRead(readCells(cells, drawn.board, changed)); }}>Read the cells</button>
+            </p>
+            <pre style={{ fontSize: 13, whiteSpace: 'pre-wrap' }}>{read}</pre>
         </>
     );
 }
