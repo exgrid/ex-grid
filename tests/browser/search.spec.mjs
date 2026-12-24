@@ -17,21 +17,21 @@ async function searchByKeyboard(page) {
     // Every word, in any column: Novak trades every third row and Credit every fourth, 100 of 1,200.
     await page.keyboard.type('novak credit');
     await settled(grid(page));
-    await expect(page.locator('.ex-table')).toHaveAttribute('aria-rowcount', '101');
+    await expect(page.locator('.ex-table')).toHaveAttribute('aria-rowcount', '102');
     await expect(box(page), 'what was typed stands whole').toHaveValue('novak credit');
 
     // A number is found as it is displayed, and ↓ asks at once and takes the keyboard to the rows.
     await box(page).fill('1,111,000');
     await page.keyboard.press('ArrowDown');
     await settled(grid(page));
-    await expect(page.locator('.ex-table')).toHaveAttribute('aria-rowcount', '2');
+    await expect(page.locator('.ex-table')).toHaveAttribute('aria-rowcount', '3');
     await expect(rows(page)).toHaveText(['1111FXNovak1,111,000']);
     expect(await box(page).evaluate((input) => input === document.activeElement), 'the keyboard is the grid\'s').toBe(false);
 
     await box(page).click();
     await page.keyboard.press('Escape');
     await settled(grid(page));
-    await expect(page.locator('.ex-table')).toHaveAttribute('aria-rowcount', '1201');
+    await expect(page.locator('.ex-table')).toHaveAttribute('aria-rowcount', '1202');
 }
 
 test('@behaviour FL-18 / ADR-0852: words typed at machine speed narrow the rows across the columns, as displayed', async ({ page }) => {
@@ -40,6 +40,49 @@ test('@behaviour FL-18 / ADR-0852: words typed at machine speed narrow the rows 
 
 test('@blazor FL-22 / ADR-0852: the Search Box asks .NET\'s source the same', async ({ page }) => {
     await searchByKeyboard(page);
+});
+
+const filter = (page, column) => page.locator(`.ex-grid [aria-label="Filter ${column}"]`);
+
+async function filterByKeyboard(page) {
+    await page.goto('/search');
+    await expect(rows(page).first()).toBeVisible();
+    // Three columns at machine speed, Tab between them: each is asked as it is left. The FX rows of Novak are every twelfth.
+    await filter(page, 'Book').click();
+    await page.keyboard.type('=FX');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('nov*');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('>1,000,000');
+    await page.keyboard.press('Enter');
+    await settled(grid(page));
+    await expect(page.locator('.ex-table')).toHaveAttribute('aria-rowcount', '19');
+    await expect(rows(page).first()).toHaveText('1003FXNovak1,003,000');
+    await expect(filter(page, 'Trader'), 'what was typed stands').toHaveValue('nov*');
+
+    await filter(page, 'Notional').fill('>1x');
+    await page.keyboard.press('Enter');
+    await expect(filter(page, 'Notional')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('.ex-table'), 'and the rows stay as they were').toHaveAttribute('aria-rowcount', '19');
+}
+
+test('@behaviour FL-27 / ADR-0853: conditions typed under the headers at machine speed narrow the rows', async ({ page }) => {
+    await filterByKeyboard(page);
+});
+
+test('@blazor FL-27 / ADR-0853: the Filter Row asks .NET\'s source the same', async ({ page }) => {
+    await filterByKeyboard(page);
+});
+
+test('@behaviour FL-26 / ADR-0853: the row stands between the header and the rows, and stays there as they scroll', async ({ page }) => {
+    await page.goto('/search');
+    await expect(rows(page).first()).toBeVisible();
+    await page.locator('.ex-grid .ex-scroller').first().evaluate((scroller) => { scroller.scrollTop = 5000; });
+    await settled(grid(page));
+    const [header, row] = [await page.locator('.ex-header').boundingBox(), await page.locator('.ex-filter-row').boundingBox()];
+    expect(Math.abs(row.y - (header.y + header.height)), 'the row starts where the header ends').toBeLessThan(1);
+    const at = { x: row.x + 100, y: row.y + (row.height / 2) };
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y).closest('.ex-filter-row') !== null, at), 'and no row is painted over it').toBe(true);
 });
 
 test('@behaviour FL-17 / ADR-0852: Tab comes to the box before the grid, and the band keeps its own room', async ({ page }) => {

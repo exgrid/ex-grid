@@ -67,6 +67,7 @@ export const japaneseGridWordTable: ReadonlyMap<string, string> = new Map([
     ['name-box', '名前ボックス'],
     ['search-box', '行を検索'],
     ['search-box-clear', '検索をクリア'],
+    ['filter-row-field', '{label} の絞り込み'],
     ['formula-bar', '数式バー'],
     ['group-panel', 'グループ化している列'],
     ['group-panel-empty', '列の見出しをここへドラッグすると、その列でグループ化します'],

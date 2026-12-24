@@ -1,0 +1,25 @@
+@using ExGrid.Chrome
+@using ExGrid.Docs.Examples.Data
+
+@* ShowFilterRow: a field under each header holds its column's condition. *@
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExGrid TRow="Trade" Source="_source" Columns="_columns" ShowFilterRow="true" Chrome="_chrome"
+            ViewportHeight="360" ViewportWidth="ViewportSize.Stretch" />
+</MudExGridPaper>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+    private readonly InMemoryGridSource<Trade> _source = GridSource.From(Trade.Sample(2_000));
+
+    private readonly GridColumn<Trade>[] _columns =
+    [
+        new("Id", ColumnType.Number, t => t.Id),
+        new("Book", ColumnType.Text, t => t.Book, filterUi: FilterUiMode.ValueList),
+        new("Trader", ColumnType.Text, t => t.Trader, filterUi: FilterUiMode.ValueList),
+        new("Instrument", ColumnType.Text, t => t.Instrument, filterUi: FilterUiMode.Both),
+        new("Currency", ColumnType.Text, t => t.Currency, filterUi: FilterUiMode.ValueList),
+        new("Notional", ColumnType.Number, t => t.Notional, format: v => ((decimal)v).ToString("N0")),
+        new("Confirmed", ColumnType.Boolean, t => t.Confirmed, format: v => (bool)v ? "Yes" : "No"),
+        new("TradeDate", ColumnType.Date, t => t.TradeDate, header: "Trade date", dateType: DateType.DateOnly),
+    ];
+}

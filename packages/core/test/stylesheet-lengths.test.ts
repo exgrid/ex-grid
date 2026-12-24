@@ -32,6 +32,7 @@ const touchFrame = 'the editing dialog a touch opens, a frame placed in the visu
 const groupPanel = 'a chip in the Group Panel, whose band has the header row\'s height and whose chips no arithmetic reads (ADR-0862)';
 const calendar = 'painted inside a day of the calendar under a date\'s editor, whose box is the row height\'s token and which no arithmetic reads (ADR-0851)';
 const searchBox = 'a button inside the Search Box\'s band, whose height is the header row\'s token and which no arithmetic reads (ADR-0852)';
+const filterField = 'painted inside a cell of the Filter Row, whose box is the header row\'s height and the column\'s width and which no arithmetic reads (ADR-0853)';
 const referenceInset = 'a Reference outline\'s painted inset inside a box the grid places (ADR-0058)';
 
 /** The Visual Tokens whose default is a length, as `token literal`, with the reason it is appearance and not geometry. */
@@ -46,6 +47,7 @@ const visualTokenDefaults = new Map<string, string>([
     ['--ex-scrollbar-width 12px', scrollbar],
     ['--ex-pasting-bar-height 3px', 'the bar a paste under way paints over the root\'s top edge, absolutely placed: a painted mark, never a box the arithmetic reads (ADR-0240 section 12)'],
     ['--ex-group-chip-radius 4px', 'a Group Panel chip\'s painted corner (ADR-0862)'],
+    ['--ex-filter-field-radius 3px', filterField],
     ['--ex-dp 1px', 'the Device Pixel\'s own default before the browser\'s resolution is read: a painted line\'s width and inset, never a box the arithmetic reads (ADR-0090)'],
 ]);
 
@@ -165,6 +167,13 @@ const bareLengths = new Map<string, string>([
     ['.ex-search-clear | width | 24px', searchBox],
     ['.ex-search-clear::before, .ex-search-clear::after | width | 0.8em', em],
     ['.ex-search-clear::before, .ex-search-clear::after | border-top | 0.12em', em],
+    ['.ex-filter-cell | padding | 3px', filterField],
+    ['.ex-filter-cell | padding | 4px', filterField],
+    ['.ex-filter-field | padding | 4px', filterField],
+    ['.ex-filter-field | border | 1px', filterField],
+    ['.ex-filter-field:focus | outline-offset | -1px', outline],
+    ['.ex-filter-field[aria-invalid] | outline | 1px', outline],
+    ['.ex-filter-field[aria-invalid] | outline-offset | -1px', outline],
     ['.ex-search-box:focus-within | outline-offset | -2px', outline],
 
     ['.ex-pager, .ex-status | padding | 4px', strip],

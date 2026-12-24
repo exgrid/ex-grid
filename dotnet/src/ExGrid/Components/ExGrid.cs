@@ -227,6 +227,14 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     [Parameter] public bool ShowSearchBox { get; set; }
 
     /// <summary>
+    /// Shows the Filter Row (ADR-0853): a field under each header, whose text is the column's condition. A bare text is
+    /// looked for inside a text column and is the value of any other; <c>=</c>, <c>&lt;&gt;</c>, <c>&gt;</c>, <c>&gt;=</c>,
+    /// <c>&lt;</c> and <c>&lt;=</c> compare. Its height is the header row's and comes off <see cref="ViewportHeight"/>.
+    /// Off unless given, and with <see cref="HideHeader"/> there is none.
+    /// </summary>
+    [Parameter] public bool ShowFilterRow { get; set; }
+
+    /// <summary>
     /// Hears Enter in the Name Box (ADR-0051): the text the user typed there. The Consumer resolves it to a position,
     /// the grid reads no address, and places the Selection and the Focus with <see cref="PlaceSelectionAsync(SelectionRange, CellPosition, int)"/>
     /// (ADR-0050, item 4). The keyboard is the grid's again as Enter is typed.
@@ -1298,6 +1306,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             json.WriteEndArray();
         }
         json.WriteBoolean("showSearchBox", ShowSearchBox);
+        json.WriteBoolean("showFilterRow", ShowFilterRow);
         json.WriteBoolean("findsHeaders", FindsHeaders);
         WriteSurfaceOptions(json);
         if (CopyCellCap is { } copyCap)

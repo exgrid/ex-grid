@@ -22,6 +22,9 @@ public static class GridLabelIds
     /// <summary>The Search Box's button that empties it (ADR-0852).</summary>
     public const string SearchBoxClear = "search-box-clear";
 
+    /// <summary>A field of the Filter Row: <c>{label}</c> is its column's header (ADR-0853).</summary>
+    public const string FilterRowField = "filter-row-field";
+
     /// <summary>The Formula Bar's text field, as its accessible name (ADR-0051).</summary>
     public const string FormulaBar = "formula-bar";
 

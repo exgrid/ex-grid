@@ -108,6 +108,7 @@ public static class BuiltInCommandLabels
         GridLabelIds.NameBox => "Name Box",
         GridLabelIds.SearchBox => "Search the rows",
         GridLabelIds.SearchBoxClear => "Clear the search",
+        GridLabelIds.FilterRowField => "Filter {label}",
         GridLabelIds.FormulaBar => "Formula Bar",
         GridLabelIds.PasteUnderWay => "Pasting. Press Escape to cancel.",
         GridLabelIds.PasteAlreadyLanded => "The paste had already been made, so it was not cancelled.",

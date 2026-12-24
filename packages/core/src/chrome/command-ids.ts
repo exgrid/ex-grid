@@ -94,6 +94,8 @@ export const gridLabelIds = Object.freeze({
     searchBox: 'search-box',
     /** The Search Box's button that empties it (ADR-0852). */
     searchBoxClear: 'search-box-clear',
+    /** A field of the Filter Row: `{label}` is its column's header (ADR-0853). */
+    filterRowField: 'filter-row-field',
     /** A header's ▾, which opens the column menu (ADR-0044). */
     columnMenu: 'column-menu',
     /** A header's ▾ on a column the Filter holds a spec for, which shows the filter's mark under either Header

@@ -1480,6 +1480,7 @@ export const gridLabelIds: Readonly<{
     readonly groupPanelRemove: 'group-panel-remove';
     readonly searchBox: 'search-box';
     readonly searchBoxClear: 'search-box-clear';
+    readonly filterRowField: 'filter-row-field';
     readonly columnMenu: 'column-menu';
     readonly columnMenuFiltered: 'column-menu-filtered';
     readonly columnFiltered: 'column-filtered';
@@ -1584,9 +1585,10 @@ export interface GridNameBoxSlotContext {
 export function gridNumberOf(value: SnapshotDecimal): number;
 
 // Warning: (ae-forgotten-export) The symbol "SearchBoxOptions" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "FilterRowOptions" needs to be exported by the entry point index.d.ts
 //
 // @public
-export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row>, GroupPanelOptions, SearchBoxOptions {
+export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row>, GroupPanelOptions, SearchBoxOptions, FilterRowOptions {
     readonly ariaLabel?: string;
     readonly cellMessage?: (row: Row, column: GridColumn<Row>) => string | undefined | PromiseLike<string | undefined>;
     readonly cellMetrics?: CellTextMetrics;

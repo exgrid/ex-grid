@@ -920,6 +920,39 @@
     transform: translate(-50%, -50%) rotate(45deg);
 }
 .ex-search-clear::after { transform: translate(-50%, -50%) rotate(-45deg); }
+/* The Filter Row (ADR-0853): under the header and held there with it, one field over each column. Its place and its height
+   arrive inline; its cells are the header's cells' widths, and a Pinned Column's is held as its header is. */
+.ex-filter-row {
+    position: sticky;
+    z-index: 4;
+    display: flex;
+    background: var(--ex-header-background, Canvas);
+    color: var(--ex-header-color, inherit);
+    background-image: linear-gradient(to top, var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)) 0 var(--ex-rule-width, 1px), transparent var(--ex-rule-width, 1px));
+}
+.ex-filter-row .ex-pinned { z-index: 5; background-color: var(--ex-header-background, Canvas); background-image: inherit; }
+.ex-filter-cell { flex: 0 0 auto; display: flex; box-sizing: border-box; padding: 3px 4px; }
+.ex-filter-field {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0 4px;
+    font: inherit;
+    color: inherit;
+    background: var(--ex-filter-field-background, transparent);
+    border: 1px solid var(--ex-filter-field-border-color, var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)));
+    border-radius: var(--ex-filter-field-radius, 3px);
+    outline: none;
+    text-overflow: ellipsis;
+}
+select.ex-filter-field { padding: 0; }
+.ex-filter-field[hidden] { display: none; }
+.ex-filter-field:read-only:not(select) { cursor: pointer; opacity: 0.8; }
+.ex-filter-field:focus { outline: var(--ex-editor-outline, 2px solid Highlight); outline-offset: -1px; }
+.ex-filter-field[aria-invalid] { border-color: var(--ex-state-error-color, #b3261e); outline: 1px solid var(--ex-state-error-color, #b3261e); outline-offset: -1px; }
+.ex-filter-field option { color: CanvasText; background: Canvas; }
 /* The text field's padding is the coloured text's beside it too (ADR-0057): one rule, so the
    two cannot drift. */
 .ex-name-box, .ex-formula-bar-text, .ex-reference-text.ex-reference-text-bar { padding: 0 var(--ex-cell-padding-x, 8px); }
