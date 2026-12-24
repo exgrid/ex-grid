@@ -38,7 +38,9 @@ those sections allowed while the products were built are no longer enough:
 ### What `0.1.0` holds
 
 - **The five functions are built before the tag**, as their tickets say. SH-66 to SH-68 stand.
-- **`IRR`, `XIRR` and `RATE` are not in `0.1.0`.** They stay `#NAME?`, as decided on 2026-10-10:
+- *(2026-12-24, decided with the user: a later version declares these three and `NPV`, answering the exact value,
+  [ADR-0844](./0844-the-financial-functions-answer-the-exact-value-and-refuse-cash-flows-with-more-than-one-rate.md).)*
+  **`IRR`, `XIRR` and `RATE` are not in `0.1.0`.** They stay `#NAME?`, as decided on 2026-10-10:
   a financial function that answers close to Excel is a plausible wrong number, which is worse than no
   answer. Ticket 13 stays `needs-info`.
 - **Dragging a Reference Outline is not in `0.1.0`.** The outline is drawn and no corner squares are, so

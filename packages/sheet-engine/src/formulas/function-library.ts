@@ -15,8 +15,10 @@ import * as criteria from './functions/criteria';
 import * as database from './functions/database';
 import * as dates from './functions/dates';
 import * as distributions from './functions/distributions';
+import * as depreciation from './functions/depreciation';
 import * as financial from './functions/financial';
 import * as information from './functions/information';
+import * as loans from './functions/loans';
 import * as logic from './functions/logic';
 import * as lookup from './functions/lookup';
 import * as math from './functions/math';
@@ -633,6 +635,32 @@ function declare(): FunctionDefinition[] {
         new FunctionDefinition('REGEXTEST', 2, 3, 'text, pattern, [case_sensitivity]', 'Tests whether any part of a text matches a regular expression.', splitting.regexTest, { threeD: unasked }),
         new FunctionDefinition('REGEXEXTRACT', 2, 4, 'text, pattern, [return_mode], [case_sensitivity]', 'Returns what matches a regular expression in a text.', splitting.regexExtract, { threeD: unasked }),
         new FunctionDefinition('REGEXREPLACE', 3, 5, 'text, pattern, replacement, [occurrence], [case_sensitivity]', 'Replaces what matches a regular expression in a text.', splitting.regexReplace, { threeD: unasked }),
+        // ADR-0844: interest, loans, cash flows and depreciation.
+        new FunctionDefinition('NPV', 2, open, 'rate, value1, [value2], ...', 'Returns the net present value of cash flows one period apart.', loans.npv, { threeD: unasked }),
+        new FunctionDefinition('IRR', 1, 2, 'values, [guess]', 'Returns the rate at which cash flows one period apart are worth nothing.', loans.irr, { threeD: unasked }),
+        new FunctionDefinition('XIRR', 2, 3, 'values, dates, [guess]', 'Returns the yearly rate at which cash flows on given dates are worth nothing.', loans.xIrr, { threeD: unasked }),
+        new FunctionDefinition('RATE', 3, 6, 'nper, pmt, pv, [fv], [type], [guess]', 'Returns the interest rate per period of an annuity.', loans.rate, { threeD: unasked }),
+        new FunctionDefinition('MIRR', 3, 3, 'values, finance_rate, reinvest_rate', 'Returns the rate of return of cash flows whose receipts are reinvested.', loans.mirr, { threeD: unasked }),
+        new FunctionDefinition('NPER', 3, 5, 'rate, pmt, pv, [fv], [type]', 'Returns the number of periods of an annuity.', loans.nPer, { threeD: unasked }),
+        new FunctionDefinition('IPMT', 4, 6, 'rate, per, nper, pv, [fv], [type]', 'Returns the interest in one payment of a loan.', loans.ipmt, { threeD: unasked }),
+        new FunctionDefinition('PPMT', 4, 6, 'rate, per, nper, pv, [fv], [type]', 'Returns what one payment of a loan pays back.', loans.ppmt, { threeD: unasked }),
+        new FunctionDefinition('CUMIPMT', 6, 6, 'rate, nper, pv, start_period, end_period, type', 'Returns the interest paid on a loan between two periods.', loans.cumIpmt, { threeD: unasked }),
+        new FunctionDefinition('CUMPRINC', 6, 6, 'rate, nper, pv, start_period, end_period, type', 'Returns what is paid back on a loan between two periods.', loans.cumPrinc, { threeD: unasked }),
+        new FunctionDefinition('ISPMT', 4, 4, 'rate, per, nper, pv', 'Returns the interest in one period of a loan paid back in even parts.', loans.isPmt, { threeD: unasked }),
+        new FunctionDefinition('FVSCHEDULE', 2, 2, 'principal, schedule', 'Returns the future value of a principal after a series of interest rates.', loans.fvSchedule, { threeD: unasked }),
+        new FunctionDefinition('PDURATION', 3, 3, 'rate, pv, fv', 'Returns the periods an investment takes to reach a value.', loans.pDuration, { threeD: unasked }),
+        new FunctionDefinition('RRI', 3, 3, 'nper, pv, fv', 'Returns the interest rate at which an investment grows to a value.', loans.rri, { threeD: unasked }),
+        new FunctionDefinition('EFFECT', 2, 2, 'nominal_rate, npery', 'Returns the effective yearly interest rate.', loans.effect, { threeD: unasked }),
+        new FunctionDefinition('NOMINAL', 2, 2, 'effect_rate, npery', 'Returns the nominal yearly interest rate.', loans.nominal, { threeD: unasked }),
+        new FunctionDefinition('DOLLARDE', 2, 2, 'fractional_dollar, fraction', 'Turns a price written with a fraction into a decimal number.', loans.dollarDe, { threeD: unasked }),
+        new FunctionDefinition('DOLLARFR', 2, 2, 'decimal_dollar, fraction', 'Turns a decimal price into one written with a fraction.', loans.dollarFr, { threeD: unasked }),
+        new FunctionDefinition('SLN', 3, 3, 'cost, salvage, life', 'Returns the straight-line depreciation of an asset for one period.', depreciation.sln, { threeD: unasked }),
+        new FunctionDefinition('SYD', 4, 4, 'cost, salvage, life, per', 'Returns the depreciation of an asset by the sum of the years\' digits.', depreciation.syd, { threeD: unasked }),
+        new FunctionDefinition('DB', 4, 5, 'cost, salvage, life, period, [month]', 'Returns the depreciation of an asset by a fixed declining balance.', depreciation.db, { threeD: unasked }),
+        new FunctionDefinition('DDB', 4, 5, 'cost, salvage, life, period, [factor]', 'Returns the depreciation of an asset by a double declining balance.', depreciation.ddb, { threeD: unasked }),
+        new FunctionDefinition('VDB', 5, 7, 'cost, salvage, life, start_period, end_period, [factor], [no_switch]', 'Returns the depreciation of an asset between two times by a declining balance.', depreciation.vdb, { threeD: unasked }),
+        new FunctionDefinition('AMORLINC', 6, 7, 'cost, date_purchased, first_period, salvage, period, rate, [basis]', 'Returns the depreciation of an asset in a French accounting period.', depreciation.amorLinc, { threeD: unasked }),
+        new FunctionDefinition('AMORDEGRC', 6, 7, 'cost, date_purchased, first_period, salvage, period, rate, [basis]', 'Returns the depreciation of an asset in a French accounting period, with a coefficient for its life.', depreciation.amorDegrc, { threeD: unasked }),
     ];
 }
 

@@ -616,7 +616,9 @@ The rows of the function catalogue that still waited on a decision were put to t
   [ADR-0180](./0180-rand-and-randbetween-draw-from-the-sheet-seed-and-draw-again-at-each-change.md).
 - **`LET`** binds names inside one Formula, as Excel's keyboard accepts them:
   [ADR-0181](./0181-let-binds-names-inside-one-formula-as-excel-accepts-them-from-the-keyboard.md).
-- **`IRR`, `XIRR` and `RATE` stay undeclared, and no work goes into them for now.**
+- **`IRR`, `XIRR` and `RATE` stay undeclared, and no work goes into them for now.** *(Superseded on 2026-12-24, decided
+  with the user: they and `NPV` are declared and answer the exact value, said to differ from Excel's last digits:
+  [ADR-0844](./0844-the-financial-functions-answer-the-exact-value-and-refuse-cash-flows-with-more-than-one-rate.md).)*
   - Microsoft documents only their iteration's limits and tolerances. Those are eight to ten
     orders of magnitude coarser than the fifteen digits this ADR compares, and the iteration
     itself is not documented.

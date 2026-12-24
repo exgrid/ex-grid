@@ -18,7 +18,7 @@
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=I|'",
       "call": "FormulaEntry.complete",
       "args": ["=I", 2, []],
-      "is": {"candidates": [{"name": "IF"}, {"name": "IFERROR"}, {"name": "IFNA"}, {"name": "IFS"}, {"name": "INDEX"}, {"name": "INDIRECT"}, {"name": "INT"}, {"name": "INTERCEPT"}, {"name": "ISBLANK"}, {"name": "ISERR"}, {"name": "ISERROR"}, {"name": "ISEVEN"}, {"name": "ISFORMULA"}, {"name": "ISLOGICAL"}, {"name": "ISNA"}, {"name": "ISNONTEXT"}, {"name": "ISNUMBER"}, {"name": "ISO.CEILING"}, {"name": "ISODD"}, {"name": "ISOWEEKNUM"}, {"name": "ISREF"}, {"name": "ISTEXT"}]}
+      "is": {"candidates": [{"name": "IF"}, {"name": "IFERROR"}, {"name": "IFNA"}, {"name": "IFS"}, {"name": "INDEX"}, {"name": "INDIRECT"}, {"name": "INT"}, {"name": "INTERCEPT"}, {"name": "IPMT"}, {"name": "IRR"}, {"name": "ISBLANK"}, {"name": "ISERR"}, {"name": "ISERROR"}, {"name": "ISEVEN"}, {"name": "ISFORMULA"}, {"name": "ISLOGICAL"}, {"name": "ISNA"}, {"name": "ISNONTEXT"}, {"name": "ISNUMBER"}, {"name": "ISO.CEILING"}, {"name": "ISODD"}, {"name": "ISOWEEKNUM"}, {"name": "ISPMT"}, {"name": "ISREF"}, {"name": "ISTEXT"}]}
     },
     {
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=IFE|'",
@@ -36,13 +36,13 @@
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=SUM(A1,m|'",
       "call": "FormulaEntry.complete",
       "args": ["=SUM(A1,m", 9, []],
-      "is": {"candidates": [{"name": "MATCH"}, {"name": "MAX"}, {"name": "MAXA"}, {"name": "MAXIFS"}, {"name": "MDETERM"}, {"name": "MEDIAN"}, {"name": "MID"}, {"name": "MIN"}, {"name": "MINA"}, {"name": "MINIFS"}, {"name": "MINUTE"}, {"name": "MINVERSE"}, {"name": "MMULT"}, {"name": "MOD"}, {"name": "MODE"}, {"name": "MODE.MULT"}, {"name": "MODE.SNGL"}, {"name": "MONTH"}, {"name": "MROUND"}, {"name": "MULTINOMIAL"}, {"name": "MUNIT"}]}
+      "is": {"candidates": [{"name": "MATCH"}, {"name": "MAX"}, {"name": "MAXA"}, {"name": "MAXIFS"}, {"name": "MDETERM"}, {"name": "MEDIAN"}, {"name": "MID"}, {"name": "MIN"}, {"name": "MINA"}, {"name": "MINIFS"}, {"name": "MINUTE"}, {"name": "MINVERSE"}, {"name": "MIRR"}, {"name": "MMULT"}, {"name": "MOD"}, {"name": "MODE"}, {"name": "MODE.MULT"}, {"name": "MODE.SNGL"}, {"name": "MONTH"}, {"name": "MROUND"}, {"name": "MULTINOMIAL"}, {"name": "MUNIT"}]}
     },
     {
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=IF(A1>0,x|'",
       "call": "FormulaEntry.complete",
       "args": ["=IF(A1>0,x", 10, []],
-      "is": {"candidates": [{"name": "XLOOKUP"}, {"name": "XMATCH"}, {"name": "XNPV"}, {"name": "XOR"}]}
+      "is": {"candidates": [{"name": "XIRR"}, {"name": "XLOOKUP"}, {"name": "XMATCH"}, {"name": "XNPV"}, {"name": "XOR"}]}
     },
     {
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=LOG1|'",
@@ -120,7 +120,7 @@
       "name": "ADR-0049/0051: Linked Tables' names are offered beside the functions, in one alphabetical list: '=a|'",
       "call": "FormulaEntry.complete",
       "args": ["=a", 2, ["Positions", "Accounts"]],
-      "is": {"candidates": [{"name": "ABS"}, {"name": "Accounts"}, {"name": "ACOS"}, {"name": "ACOSH"}, {"name": "ACOT"}, {"name": "ACOTH"}, {"name": "ADDRESS"}, {"name": "AGGREGATE"}, {"name": "AND"}, {"name": "ARABIC"}, {"name": "ARRAYTOTEXT"}, {"name": "ASC"}, {"name": "ASIN"}, {"name": "ASINH"}, {"name": "ATAN"}, {"name": "ATAN2"}, {"name": "ATANH"}, {"name": "AVEDEV"}, {"name": "AVERAGE"}, {"name": "AVERAGEA"}, {"name": "AVERAGEIF"}, {"name": "AVERAGEIFS"}]}
+      "is": {"candidates": [{"name": "ABS"}, {"name": "Accounts"}, {"name": "ACOS"}, {"name": "ACOSH"}, {"name": "ACOT"}, {"name": "ACOTH"}, {"name": "ADDRESS"}, {"name": "AGGREGATE"}, {"name": "AMORDEGRC"}, {"name": "AMORLINC"}, {"name": "AND"}, {"name": "ARABIC"}, {"name": "ARRAYTOTEXT"}, {"name": "ASC"}, {"name": "ASIN"}, {"name": "ASINH"}, {"name": "ATAN"}, {"name": "ATAN2"}, {"name": "ATANH"}, {"name": "AVEDEV"}, {"name": "AVERAGE"}, {"name": "AVERAGEA"}, {"name": "AVERAGEIF"}, {"name": "AVERAGEIFS"}]}
     },
     {
       "name": "ADR-0049/0051: Linked Tables' names are offered beside the functions, in one alphabetical list: '=SUM(pos|'",

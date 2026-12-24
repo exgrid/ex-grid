@@ -306,6 +306,31 @@ them:
 | `REGEXTEST` | `text, pattern, [case_sensitivity]` |
 | `REGEXEXTRACT` | `text, pattern, [return_mode], [case_sensitivity]` |
 | `REGEXREPLACE` | `text, pattern, replacement, [occurrence], [case_sensitivity]` |
+| `NPV` | `rate, value1, [value2], ...` |
+| `IRR` | `values, [guess]` |
+| `XIRR` | `values, dates, [guess]` |
+| `RATE` | `nper, pmt, pv, [fv], [type], [guess]` |
+| `MIRR` | `values, finance_rate, reinvest_rate` |
+| `NPER` | `rate, pmt, pv, [fv], [type]` |
+| `IPMT` | `rate, per, nper, pv, [fv], [type]` |
+| `PPMT` | `rate, per, nper, pv, [fv], [type]` |
+| `CUMIPMT` | `rate, nper, pv, start_period, end_period, type` |
+| `CUMPRINC` | `rate, nper, pv, start_period, end_period, type` |
+| `ISPMT` | `rate, per, nper, pv` |
+| `FVSCHEDULE` | `principal, schedule` |
+| `PDURATION` | `rate, pv, fv` |
+| `RRI` | `nper, pv, fv` |
+| `EFFECT` | `nominal_rate, npery` |
+| `NOMINAL` | `effect_rate, npery` |
+| `DOLLARDE` | `fractional_dollar, fraction` |
+| `DOLLARFR` | `decimal_dollar, fraction` |
+| `SLN` | `cost, salvage, life` |
+| `SYD` | `cost, salvage, life, per` |
+| `DB` | `cost, salvage, life, period, [month]` |
+| `DDB` | `cost, salvage, life, period, [factor]` |
+| `VDB` | `cost, salvage, life, start_period, end_period, [factor], [no_switch]` |
+| `AMORLINC` | `cost, date_purchased, first_period, salvage, period, rate, [basis]` |
+| `AMORDEGRC` | `cost, date_purchased, first_period, salvage, period, rate, [basis]` |
 
 A Formula whose result is an array of more than one Value **spills** (ADR-0125): its cell, the
 Anchor, shows the first Value, and the cells below and to the right show the rest, holding no
@@ -604,11 +629,10 @@ An argument outside these domains gives `#VALUE!` unless another Error Value is 
   Other characters, supplementary-plane text and other sigma contexts are refused. These
   explicit mappings do not depend on the operating system's Unicode casing tables.
 
-`IRR`, `XIRR` and `RATE` remain undeclared (`#NAME?`). The solver experiment in
-`spikes/exsheet-financial-solvers/` does not yet reproduce Excel's chosen roots, stopping results
-and failures. `NPV` is undeclared too (ADR-0202, note of 2026-10-12): no evaluation in
-`spikes/exsheet-financial-evaluation/` gives every double Excel gave for it. The October 3
-observation run did not resolve existing Supported functions' other `uncertain` corpus cases.
+`NPV`, `IRR`, `XIRR`, `RATE` and the functions on loans and depreciation give the mathematically exact value, rounded
+once (ADR-0844). Excel's search for a rate stops earlier: its `IRR` differs from about the 13th significant digit, its
+`RATE` from the 12th and its `XIRR` from the 8th. A guess chooses nothing. Cash flows whose signs leave room for more
+than one rate are refused, unless the rate found is proved the only one. The October 3 observation run did not resolve existing Supported functions' other `uncertain` corpus cases.
 
 ## Operations, and undoing them
 

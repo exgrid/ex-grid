@@ -296,8 +296,30 @@
                 start of each period. A rate of -1 or below, and no periods at the start of each period, are
                 <code>#NUM!</code>, as Excel answers, and <code>=PMT(1,1020,1000)</code> is -1000, as Excel's is,
                 though a number it works with passes a double's range.
-                <b><code>NPV</code></b> is <code>#NAME?</code>, which no Formula catches, as <code>IRR</code>'s is: its last digits differ from
-                Excel's, and no evaluation found gives every result Excel was seen to give.
+            </li>
+            <li>
+                <b><code>IRR</code>, <code>XIRR</code>, <code>RATE</code> and <code>NPV</code></b> give the exact value,
+                rounded once. Excel searches for a rate and stops when it is near enough, so its figure is the one that
+                is off: its <code>IRR</code> differs from about the 13th significant digit, its <code>RATE</code> from
+                the 12th, and its <code>XIRR</code> from the 8th, which a cell shown to two decimals of a percent does
+                not reveal and a comparison with <code>=</code> does. <code>NPV</code> differs from the 14th at the earliest.
+                The guess changes nothing: ExSheet finds the rate whichever guess is typed, where Excel can give
+                <code>#NUM!</code>. Cash flows with no change of sign have no rate and are <code>#NUM!</code>.
+            </li>
+            <li>
+                <b>Cash flows that may have more than one rate are refused</b> with <code>#VALUE!</code>, which no Formula
+                catches. Money paid, received, and paid again, as a project with a clean-up cost at its end, can be worth
+                nothing at two rates, and Excel shows one of them without saying that there is another. Where the signs
+                change three times or more and ExSheet can prove that only one rate fits, it gives it.
+                <code>MIRR</code>, which asks what the money costs and earns, answers such flows, and so does
+                <code>NPV</code> at a rate you choose.
+            </li>
+            <li>
+                <b>Loans and depreciation</b> (<code>NPER</code>, <code>IPMT</code>, <code>CUMPRINC</code>,
+                <code>DB</code>, <code>VDB</code> and the rest) give the exact value of the formula on Microsoft's page.
+                What a page leaves open is <code>#VALUE!</code> until Excel has been asked: a <code>VDB</code> whose
+                start or life is not a whole number, or whose salvage is above the cost, and the last periods of
+                <code>AMORDEGRC</code>.
             </li>
             <li>
                 <b><code>TEXT</code></b> reads its code in the invariant spelling and shows what a cell in that format

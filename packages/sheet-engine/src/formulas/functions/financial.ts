@@ -280,7 +280,7 @@ function beforeFirst(dates: readonly (Value | undefined)[], index: number): bool
 }
 
 /** How many cells a range argument holds, whatever they hold. */
-function cellCount(operand: Operand): number {
+export function cellCount(operand: Operand): number {
     switch (operand.kind) {
         case 'column': return operand.columnOf().length;
         case 'array': {
@@ -297,7 +297,7 @@ function cellCount(operand: Operand): number {
 }
 
 /** Every cell of a range, blank as `undefined`, read in order. A range of more than 1,000,000 cells is one blank, which XNPV refuses. */
-function cellsOf(call: FunctionCall, index: number): (Value | undefined)[] {
+export function cellsOf(call: FunctionCall, index: number): (Value | undefined)[] {
     const operand = call.operand(index);
     switch (operand.kind) {
         case 'scalar': return [operand.scalar];
