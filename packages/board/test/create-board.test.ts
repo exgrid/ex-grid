@@ -543,6 +543,69 @@ describe('createBoard over sources held on a server (ADR-0343)', () => {
     });
 });
 
+function figures(figure: string, links = ''): BoardReading {
+    return readBoard(`{"version": 1,
+      "inputs": {"trades": {"columns": [{"name": "desk", "type": "text"}, {"name": "pnl", "type": "decimal"}, {"name": "day", "type": "date"}]}},
+      "views": [${views.slice(0, 1).join()}, {"id": "total", "figure": {"data": "trades", "column": "pnl", "format": "#,##0"${figure}}}],
+      "layout": [{"views": ["total"]}, {"views": ["blotter"], "height": 200}]${links}}`);
+}
+
+function drawnTotal(element: HTMLElement) {
+    const section = element.querySelector<HTMLElement>('[data-ex-view="total"]');
+    if (section === null) throw new Error('The total is not drawn.');
+    return { section, text: (part: string) => section.querySelector(`.ex-board-figure-${part}`)?.textContent, part: (part: string) => section.querySelector<HTMLElement>(`.ex-board-figure-${part}`) };
+}
+
+describe('a Figure View drawn (ADR-0760, section 8)', () => {
+    it('is its text under its name, with what it is compared with, the difference and what it keeps, each toned by the theme', () => {
+        const { element } = draw({ board: figures(', "tone": "sign", "where": {"desk": ["FX"]}, "compare": {"label": "Rates", "where": {"desk": ["Rates"]}, "tone": "negative"}') });
+        const { section, text, part } = drawnTotal(element);
+
+        expect(section.getAttribute('aria-label')).toBe('Sum of pnl');
+        expect(section.querySelector('.ex-board-view-title')?.textContent).toBe('Sum of pnl');
+        expect(text('value')).toBe('-50');
+        expect(text('compared')).toBe('Rates 175 -225 (-128.6%)');
+        expect(text('difference')).toBe('-225 (-128.6%)');
+        expect(text('where')).toBe('desk: FX');
+        expect(part('value')?.dataset['exTone']).toBe('negative');
+        expect(part('value')?.style.color).toBe('var(--ex-tone-negative-color, inherit)');
+        expect(part('difference')?.dataset['exTone']).toBe('negative');
+    });
+
+    it('takes no height of its row, and wraps rather than be cut', () => {
+        const { element } = draw({ board: figures('') });
+        const { section, part } = drawnTotal(element);
+
+        expect(section.querySelector<HTMLElement>('.ex-board-figure')?.style.height).toBe('');
+        expect(part('value')?.style.overflow).toBe('');
+        expect(part('value')?.style.overflowWrap).toBe('anywhere');
+    });
+
+    it('draws its history as a line with its scale written under it, broken where a position has no value, and hidden from a screen reader, which reads the scale', () => {
+        const { element } = draw({ board: figures(', "trend": {"by": "day"}'), data: {
+            trades: only(figures('').inputs).fromJson(`[{"desk": "Rates", "pnl": 100, "day": "2026-10-19"}, {"desk": "FX", "pnl": -50, "day": "2026-10-20"},
+                {"desk": "FX", "pnl": null, "day": "2026-10-21"}, {"desk": "Rates", "pnl": 75, "day": "2026-10-23"}]`),
+        } });
+        const { section, text } = drawnTotal(element);
+        const line = section.querySelector('svg.ex-board-figure-trend');
+
+        expect([...section.querySelectorAll('svg.ex-board-figure-trend path')].map(path => path.getAttribute('d'))).toEqual(['M0 66.67H100', 'M0.00 0.00h0L25.00 100.00M100.00 16.67h0']);
+        expect(line?.getAttribute('aria-hidden')).toBe('true');
+        expect(text('scale')).toBe('2026-10-19 to 2026-10-23, least -50, greatest 100');
+    });
+
+    it('is drawn again as a link narrows it, and not for a narrowing that does not reach it', () => {
+        const { element, mounts } = draw({ board: figures('', ', "links": [{"from": "blotter", "to": ["total"], "on": ["desk"]}]') });
+        const { text } = drawnTotal(element);
+
+        expect(text('value')).toBe('125');
+        call(only(mounts.grids).options.onSelectionChanged, rows(1));
+        expect(text('value')).toBe('-50');
+        call(only(mounts.grids).options.onSelectionChanged, rows());
+        expect(text('value')).toBe('125');
+    });
+});
+
 function gridView(view: BoardDrawing, id: string) {
     const found = view.bound?.view(id);
     if (found?.kind !== 'grid') throw new Error(`'${id}' is not a grid.`);

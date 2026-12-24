@@ -1,10 +1,10 @@
 {
-  "about": "The definitions of the tools an AI draws a Board with, as a host hands them to its model: draw_board (ADR-0340, ADR-0720 to ADR-0723) and describe_data (ADR-0720). @ex-grid/board and ExBoard are both held to this file, whatever the order of an object's keys.",
+  "about": "The definitions of the tools an AI draws a Board with, as a host hands them to its model: draw_board (ADR-0340, ADR-0720 to ADR-0723, ADR-0760, ADR-0761) and describe_data (ADR-0720). @ex-grid/board and ExBoard are both held to this file, whatever the order of an object's keys.",
   "kind": "boardTools",
   "tools": [
     {
       "name": "draw_board",
-      "description": "Draws a Board: grids, pivots and charts laid out in rows over data capabilities already made, with links that narrow one view by what is selected in another, and outputs the user hands on with a confirm. Declare each input's columns and types as the capability or describe_data said its shape. In 'data', bind each input to the Data Handle the capability returned, which costs no tokens whatever the data's size; only a small table you made yourself is written as its rows, each an array of its values in the declared order. The Board, not the data, is what is saved and run again without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the Board said in words, to check against what was meant. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, and the answer says what was kept and dropped; name views in 'reset' to drop the user's changes on them.",
+      "description": "Draws a Board: grids, pivots, charts and single figures laid out in rows over data capabilities already made, with links that narrow one view by what is selected in another, and outputs the user hands on with a confirm. Declare each input's columns and types as the capability or describe_data said its shape. In 'data', bind each input to the Data Handle the capability returned, which costs no tokens whatever the data's size; only a small table you made yourself is written as its rows, each an array of its values in the declared order. The Board, not the data, is what is saved and run again without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the Board said in words, to check against what was meant, and with the figures its views show: a figure, a pivot's report, a grid's sums and a chart's first, last, least and greatest values. Answer the user from those figures, and never state one you worked out yourself; a large pivot is told by its first ten items, so sort it by its value to be told the greatest. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, and the answer says what was kept and dropped; name views in 'reset' to drop the user's changes on them.",
       "inputSchema": {
         "type": "object",
         "required": ["board", "data"],
@@ -49,7 +49,7 @@
                   "type": "object",
                   "required": ["id"],
                   "additionalProperties": false,
-                  "description": "One of grid, pivot and chart.",
+                  "description": "One of grid, pivot, chart and figure.",
                   "properties": {
                     "id": { "type": "string" },
                     "title": { "type": "string" },
@@ -117,6 +117,42 @@
                           "description": "Lines said under the chart, such as the data's source."
                         }
                       }
+                    },
+                    "figure": {
+                      "type": "object",
+                      "required": ["data", "column"],
+                      "additionalProperties": false,
+                      "description": "One number shown large: an aggregation of a column over the rows it keeps, with, as wanted, what it is divided by, what it is compared with and a small line of its history. For a question one number answers, and for a row of headline numbers above their detail, each a view of its own.",
+                      "properties": {
+                        "data": { "type": "string", "description": "The input it reads." },
+                        "column": { "type": "string", "description": "The column it summarises; one that is not a number takes count alone." },
+                        "aggregation": { "$ref": "#/$defs/figureAggregation" },
+                        "format": {
+                          "type": "string",
+                          "description": "An Excel format code for the figure and what it is compared with; left out only for a count and for the sum, max, min or product of an integer column, none of them divided."
+                        },
+                        "where": { "$ref": "#/$defs/figureWhere" },
+                        "tone": { "enum": ["sign", "negative"], "description": "The figure toned by its sign: a gain and a loss each, or a loss alone." },
+                        "per": { "$ref": "#/$defs/figurePer" },
+                        "compare": {
+                          "anyOf": [
+                            { "$ref": "#/$defs/figureComparison" },
+                            { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/figureComparison" } }
+                          ],
+                          "description": "Other figures shown under it, each with the difference and its share: a budget, a period before."
+                        },
+                        "trend": {
+                          "type": "object",
+                          "required": ["by"],
+                          "additionalProperties": false,
+                          "description": "The figure computed for each value of a column, drawn as a small line under it. It has no axis: a question about its points is a chart's.",
+                          "properties": {
+                            "by": { "type": "string", "description": "The column it runs along: a date, a number or text." },
+                            "every": { "enum": ["day", "month", "quarter", "year"], "description": "Groups a date column; day when left out." },
+                            "where": { "$ref": "#/$defs/figurePartWhere" }
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -178,6 +214,58 @@
           }
         },
         "$defs": {
+          "figureAggregation": {
+            "enum": ["sum", "count", "average", "max", "min", "product", "countNumbers", "stdDev", "stdDevp", "var", "varp"],
+            "description": "sum when left out."
+          },
+          "figurePer": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "What the figure is divided by, each side aggregated first: a margin is the sum of profit per the sum of revenue, never an average of margins. Say what differs from the figure, one member at least; what is left out is the figure's own.",
+            "properties": {
+              "data": { "type": "string", "description": "Another input; the figure's where is then not its own." },
+              "column": { "type": "string" },
+              "aggregation": { "$ref": "#/$defs/figureAggregation" },
+              "where": { "$ref": "#/$defs/figurePartWhere" }
+            }
+          },
+          "figureComparison": {
+            "type": "object",
+            "required": ["label"],
+            "additionalProperties": false,
+            "description": "Say what differs from the figure, one of column, aggregation, per, where and data at least; what is left out is the figure's own. One that names a column or data is divided only by a per of its own. A target the user names is an input of its own, bound by its rows.",
+            "properties": {
+              "label": { "type": "string", "description": "What it is, shown beside it, such as Budget." },
+              "data": { "type": "string", "description": "Another input; the figure's where is then not its own." },
+              "column": { "type": "string" },
+              "aggregation": { "$ref": "#/$defs/figureAggregation" },
+              "per": { "$ref": "#/$defs/figurePer" },
+              "where": { "$ref": "#/$defs/figurePartWhere" },
+              "tone": { "enum": ["sign", "negative", "reversed"], "description": "The difference toned by its sign, or reversed where a rise is bad, as for a cost; left out, neither a rise nor a fall is said to be good." }
+            }
+          },
+          "figurePartWhere": {
+            "description": "As the figure's where, whose conditions it replaces column by column; null lifts the figure's condition on a column.",
+            "type": "object",
+            "additionalProperties": { "anyOf": [{ "$ref": "#/$defs/figureCondition" }, { "type": "null" }] }
+          },
+          "figureWhere": {
+            "type": "object",
+            "description": "The rows kept, by column, all of which must hold.",
+            "additionalProperties": { "$ref": "#/$defs/figureCondition" }
+          },
+          "figureCondition": {
+            "description": "A list of values, null for a Blank; or, for a number or a date, a range whose ends are both kept. A date takes a range alone, and one written without a time is its whole day.",
+            "anyOf": [
+              { "type": "array", "minItems": 1, "items": { "type": ["string", "number", "boolean", "null"] } },
+              {
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": false,
+                "properties": { "from": { "type": ["string", "number"] }, "to": { "type": ["string", "number"] } }
+              }
+            ]
+          },
           "axis": {
             "type": "object",
             "additionalProperties": false,
@@ -236,10 +324,7 @@
                 "$ref": "#/$defs/interval",
                 "description": "A level's or an observation's vertical interval: a lower and an upper bound a row, read from columns, never computed."
               },
-              "xInterval": {
-                "$ref": "#/$defs/interval",
-                "description": "An observation's horizontal interval, its bounds in the units across."
-              }
+              "xInterval": { "$ref": "#/$defs/interval", "description": "An observation's horizontal interval, its bounds in the units across." }
             }
           },
           "interval": {
@@ -281,10 +366,7 @@
                 "enum": ["sequential", "diverging"],
                 "description": "sequential from the lowest to the highest; diverging from a centre."
               },
-              "centre": {
-                "type": "number",
-                "description": "A diverging scale's value that means nothing, such as 0 for a P&L or 1 for a ratio."
-              },
+              "centre": { "type": "number", "description": "A diverging scale's value that means nothing, such as 0 for a P&L or 1 for a ratio." },
               "title": { "type": "string", "description": "What the values are; by default the column's name." }
             }
           },
@@ -316,11 +398,7 @@
                 "items": { "$ref": "#/$defs/pivotField" },
                 "description": "Fields that narrow the whole report, by the items they hide."
               },
-              "rows": {
-                "type": "array",
-                "items": { "$ref": "#/$defs/pivotField" },
-                "description": "Fields down the rows, outermost first."
-              },
+              "rows": { "type": "array", "items": { "$ref": "#/$defs/pivotField" }, "description": "Fields down the rows, outermost first." },
               "columns": {
                 "type": "array",
                 "items": { "$ref": "#/$defs/pivotField" },

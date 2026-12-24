@@ -199,11 +199,17 @@ The name a host's capability gives a Snapshot it made, which a Chart Spec names 
 _Avoid_: dataset id, reference
 
 **Board**:
-JSON an AI writes once and a workflow runs without AI: views of the family (grids, pivots, charts)
-laid out in rows and columns, the links that narrow one by another's selection, and the outputs it
+JSON an AI writes once and a workflow runs without AI: views of the family (grids, pivots, charts,
+Figure Views) laid out in rows and columns, the links that narrow one by another's selection, and the outputs it
 hands on when the user confirms. Drawn by ExBoard, which never rewrites it
 ([ADR-0340](./docs/adr/0340-an-ai-composes-a-board-once-and-a-workflow-reuses-it-without-ai.md)).
 _Avoid_: dashboard, layout, page
+
+**Figure View**:
+A Board's view of one figure, large: an Aggregation of one column over the rows it keeps, or one
+divided by another, with the figures it is compared with, their differences and a small line of its history
+([ADR-0760](./docs/adr/0760-a-board-shows-one-figure-large-with-what-it-is-compared-with.md)).
+_Avoid_: KPI, card, tile, metric, scorecard
 
 **Board Input**:
 A name a Board gives its data, with each column's name and type, bound by the workflow at run time to

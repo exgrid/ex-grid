@@ -468,6 +468,7 @@ answer is the definition or the surface itself:
 | `"slice": {axis, value}`, `"slicePath": {axis, value}` | A slice as a 2D chart (`null` where the surface holds no such slice), and its line on the surface |
 | `"reading": {metrics, view, style, independentScales, legend, at}` | The tooltip of the scene laid out with the same keys as `scene` (ADR-0270): `at` is `{position, panel, pointerY}` (`ChartReadings.At`, `readingAt`), `{mark}`, an index into the scene's marks (`OfMark`, `readingOfMark`), or `{edge}`, an index into its edge marks (`OfEdge`, `readingOfEdge`). Its `metrics` and `view` are always written, `{}` for the whole chart |
 | `"summary": {metrics, view, style, independentScales, legend, title, description}` | What a screen reader says of that scene (`ChartSummary.Of`, `chartSummary`, ADR-0275) |
+| `"figures": {metrics, view, style, independentScales, legend}` | The key figures an AI is told of each visible series, a list of lines (`ChartSummary.Figures`, `chartFigures`, ADR-0761) |
 | `"curve": {method, x, y, degree, space, at}` | A fit a Consumer calls (ADR-0291): `method` `leastSquares`, `theilSen` or `polynomial`, which alone reads a `degree` (`Fit.LeastSquares`/`TheilSen`/`Polynomial`, `fitLeastSquares`/`fitTheilSen`/`fitPolynomial`), over the points `x` and `y`, each a list of numbers or a run `{"run": {count, from, step}}`, in the `space` `linear`, `logY` or `logLog`, the method's default where it names none. Answers the fitted curve, or, with `at`, a list of positions, its value at each (`null` outside the range it was fitted on) |
 | `"interpolate": {method, x, y, z, points, triangles, at}` | An interpolation a Consumer calls (ADR-0257): `method` `linear` or `naturalCubicSpline`, through the points `x` and `y`; `bilinear`, on the grid `x`, `y` and its rows `z` (`null` a missing value); or `triangles`, on the `points` `[x, y, z]` and the `triangles` `[a, b, c]` (`Interpolate.Linear`/`NaturalCubicSpline`/`Bilinear`/`Triangles`, `interpolateLinear`/`interpolateNaturalCubicSpline`/`interpolateBilinear`/`interpolateTriangles`). Each method reads only its own keys. Answers the interpolant, or, with `at`, its value at each position (a curve) or each point `[x, y]` (a surface), `null` where it has none |
 | `"sourceThin": {table, query, version}` | The reference Chart Source over one of the file's `tables` (ADR-0344; `ChartSource.Thin`, `thinChartData`): `query` is `{data, x, y, values, from, to, pixels}`, every key written, `from` and `to` `null` for the data's own ends. Answers `{version, rows, thinned}`, each kept row `{x, y}` as numbers, a date by its day number and `y` `null` for a gap, and what each thinned pixel held. A refusal of a row's value is `chartSpecRefused` |
@@ -809,7 +810,10 @@ Board with ExBoard.Spec as a browser reads it.
 
 `read` is a Board's text. A case read whole says what the reading holds in `expect`: its `title`, its `inputs` as a
 `boardInput` case writes a declaration, each view's `id`, `kind`, `title` and the inputs it reads (`data`), a grid's
-`columns` (`column`, `kind`, `header`, `format` or `null`) and a pivot's `rows`, `columns` and `values` fields, the
+`columns` (`column`, `kind`, `header`, `format` or `null`), a pivot's `rows`, `columns` and `values` fields, and a `figure`
+whole ([ADR-0760](../../docs/adr/0760-a-board-shows-one-figure-large-with-what-it-is-compared-with.md)), its `per`, each of its
+`compare` and its `trend` with what they took from the figure, each `where` as the list of what it keeps of a `column`:
+`values`, or `from` and `to`, a date's `{"day": …}` where it was written without a time; the
 `layout` as each row's `cells`, `[view, width]`, and `height`, and the `links` and `outputs`. A case about links or outputs
 alone says only those, in `links` or `outputs`. A refusal is `refused`, its `path` and its `message` whole, or `saying`,
 the words before a platform's own JSON parser speaks.
@@ -833,7 +837,8 @@ A call of the `draw_board` tool whose inputs are bound by value
 against ExBoard's `BoardSpec.Answer` (`dotnet/tests/ExBoard.Tests/Cases/BoardCallCaseTests.cs`) and Vitest against
 `@ex-grid/board`'s `answerBoardSpec` (`packages/board/test/board-call-cases.test.ts`). The host of these cases knows no
 Data Handle. `call` is the tool's input as text; `accepted` and `text` are its answer whole: the Board said in words, with
-each input read by value said by its rows, its number columns' sums and its Blanks, or the refusal with its path.
+each input read by value said by its rows, its number columns' sums and its Blanks, and the figures its views show
+([ADR-0761](../../docs/adr/0761-draw-boards-answer-tells-the-ai-the-key-figures-of-what-it-drew.md)), or the refusal with its path.
 A case with `drawn` and `diff` answers a Board sent again
 ([ADR-0722](../../docs/adr/0722-an-ai-redraws-a-board-whole-and-keeps-what-the-user-changed-unless-it-changed-it-too.md)):
 `drawn` is the call drawn before, read as `call` is, and `diff` the Board Diff the user made on it, as the host hands both

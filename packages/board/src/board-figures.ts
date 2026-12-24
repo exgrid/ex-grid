@@ -1,0 +1,197 @@
+// The key figures of a bound Board, as its views show them (ADR-0761): what draw_board's answer ends with, so that the
+// AI says the numbers the user is looking at. C#'s BoardFigures, held to the same words by the shared cases.
+
+import { buildScene, chartFigures, ChartRefusedError } from '@ex-grid/chart';
+import { aggregatePartsOf, AggregateAccumulator, decimalOfWhole, type Aggregation, type SnapshotColumn, type SnapshotKind } from '@ex-grid/data';
+import { computeSnapshotPivot, createPivotLayout, type PivotLayout, type PivotReport } from '@ex-grid/pivot-engine';
+import type { BoundBoard, BoundChartView, BoundFigureView, BoundGridView, BoundPivotView, BoundView } from './bound-board';
+import { extremesOf, isPercent, textOf, type FigureTrendPoint, type FigureTrendShown } from './figure';
+import { trendAxis } from './figure-spec';
+import { defined, elementAt, unreachable } from './must';
+import { integerFormat } from './shaped-grid';
+import { and, count, grouped, label, oneLine } from './words';
+
+/** How many figures a pivot's report is told whole up to. */
+const wholeReport = 60;
+/** How many of its outermost Items a larger one is told by. */
+const outermost = 10;
+/** How many value columns a larger one is told across; past them, by its grand total's. */
+const across = 6;
+/** How many number columns of a grid are told. */
+const numberColumns = 12;
+/** How many series of a chart are told. */
+const seriesTold = 8;
+
+const elsewhere = 'computed where its data is held, on a server, so its figures are not told here.';
+
+/**
+ * The key figures of a Board, as its views show them now (ADR-0761): a line for each view in the layout's order, a
+ * pivot's followed by its report as a table. What the user changed is in them, and what a link narrows. A view over a
+ * source held on a server is said to be, except a Figure View, whose answer the Board holds. Written in the invariant
+ * culture, whatever locale the Board is drawn in; no row of the data is in it, and its length is bounded by what the
+ * Board shows. The counterpart of C#'s `BoardSpec.SayFigures`.
+ */
+export function sayFigures(bound: BoundBoard): string {
+    const lines = bound.board.layout.flatMap(row => row.cells).map(cell => {
+        const view = bound.view(cell.view);
+        const { id, title } = view.view;
+        return `- ${title === '' ? id : `${id} ("${oneLine(title)}")`}${told(view)}`;
+    });
+    return ['Figures, as the views show them:', ...lines].join('\n');
+}
+
+function told(view: BoundView): string {
+    switch (view.kind) {
+        case 'grid': return grid(view);
+        case 'pivot': return pivot(view);
+        case 'chart': return chart(view);
+        case 'figure': return figure(view);
+        default: return unreachable(view);
+    }
+}
+
+function figure(view: BoundFigureView): string {
+    const { said, failure } = view;
+    if (failure !== undefined) return `: no figure. ${oneLine(failure)}`;
+    if (said === undefined) return ': its source has not answered yet.';
+    const parts = [`${said.text}${over(said.rowCount)}`];
+    for (const { label: name, text, rowCount, difference } of said.compared) {
+        parts.push(`${oneLine(name)} ${text}${over(rowCount)}${difference === undefined ? '' : `, difference ${difference}`}`);
+    }
+    if (said.trend !== undefined) parts.push(`trend along ${trendAxis(defined(view.view.figure.trend, 'the trend'))}: ${trendSaid(said.trend)}`);
+    return `: ${parts.join('; ')}.`;
+}
+
+function over(rows: number | undefined): string {
+    return rows === undefined || rows === 0 ? '' : `, over ${count(rows, 'row')}`;
+}
+
+// A trend as a chart's series is told: how many values, the first, the last, the least and the greatest.
+function trendSaid({ points, scale }: FigureTrendShown): string {
+    const valued = points.filter(point => point.value !== undefined);
+    const [first] = valued;
+    const last = valued.at(-1);
+    const ends = extremesOf(valued);
+    if (first === undefined || last === undefined || ends === undefined) return oneLine(scale).replace(/\.$/u, '');
+    return valued.length === 1 ? `1 value, ${pointSaid(first)}`
+        : `${count(valued.length, 'value')}, first ${pointSaid(first)}, last ${pointSaid(last)}, least ${pointSaid(ends.least)}, greatest ${pointSaid(ends.greatest)}`;
+}
+
+function pointSaid({ text, at }: FigureTrendPoint): string {
+    return `${text} at ${label(at)}`;
+}
+
+function grid(view: BoundGridView): string {
+    const { snapshot } = view;
+    if (snapshot === undefined) return `: ${elsewhere}`;
+    const rows = view.source.snapshot().window.map(row => row.at);
+    const parts = [rows.length === snapshot.rowCount ? count(rows.length, 'row') : `${grouped(rows.length)} of ${count(snapshot.rowCount, 'row')}`];
+    if (rows.length === 0) return `: ${parts.join('')}.`;
+    const numbers = view.columns.flatMap(shown => {
+        const { kind, format, header: named } = defined(view.view.grid.columns.find(column => column.column === shown.name), `column '${shown.name}'`);
+        return isNumber(kind) ? [{ column: snapshot.column(shown.name), named: label(named), format: format === undefined ? integerFormat : format }] : [];
+    });
+    for (const { column, named, format } of numbers.slice(0, numberColumns)) {
+        const figures = summed(column, rows);
+        const text = (aggregation: Aggregation) => textOf({ result: figures.read(aggregation), rows: rows.length }, format, 'invariant');
+        const least = text('min');
+        if (figures.read('min').kind === 'empty') parts.push(`${named} has no value`);
+        // Percents do not add up.
+        else if (isPercent(format)) parts.push(`${named} from ${least} to ${text('max')}`);
+        else parts.push(`${named} sums to ${text('sum')}, from ${least} to ${text('max')}`);
+    }
+    if (numbers.length > numberColumns) parts.push(`and ${count(numbers.length - numberColumns, 'more number column')}`);
+    return `: ${parts.join('; ')}.`;
+}
+
+function isNumber(kind: SnapshotKind): boolean {
+    return kind === 'decimal' || kind === 'double' || kind === 'integer';
+}
+
+function summed(column: SnapshotColumn, rows: readonly number[]): AggregateAccumulator {
+    const sum = new AggregateAccumulator(aggregatePartsOf('sum') | aggregatePartsOf('min'));
+    for (const row of rows) {
+        switch (column.kind) {
+            case 'decimal': { const value = column.valueAt(row); if (value !== null) sum.addExact(value); break; }
+            case 'integer': { const value = column.valueAt(row); if (value !== null) sum.addExact(decimalOfWhole(value)); break; }
+            case 'double': { const value = column.valueAt(row); if (value !== null) sum.addDouble(value); break; }
+            case 'text': case 'date': case 'boolean': throw new Error(`Internal: column '${column.name}' is not a number.`);
+            default: unreachable(column);
+        }
+    }
+    return sum;
+}
+
+function pivot(view: BoundPivotView): string {
+    if (view.served) return `: ${elsewhere}`;
+    if (view.layout.values.length === 0) return ': no values.';
+    const data = view.shownData();
+    if (data.rowCount === 0) return ': no rows.';
+    // Each row its Items' names in full and each Value Field a column, whatever form the view is shown in: a form
+    // arranges the figures and changes none.
+    const flat = createPivotLayout({ ...view.layout, form: 'tabular', repeatItemLabels: true, valuesAxis: 'columns' });
+    const whole = computeSnapshotPivot(data, flat, { locale: 'invariant' });
+    const values = `, ${and(whole.valueCaptions.map(label))}`;
+    const rows = whole.rows.filter(row => row.carriesValues);
+    if (rows.length === 0 || whole.valueColumns.length === 0) return `${values}: no figures.`;
+    if (rows.length * whole.valueColumns.length <= wholeReport) return `${values}:${table(whole, whole.rows, whole.valueColumns.map((_, c) => c))}`;
+    return shortened(data, flat, values);
+}
+
+// A larger report: its outermost Items' totals, the first of them in its order, and its grand total.
+function shortened(data: Parameters<typeof computeSnapshotPivot>[0], flat: PivotLayout, values: string): string {
+    const [outer, ...inner] = flat.rows;
+    const rows = outer === undefined ? [] : [{ ...outer, collapsed: inner.length > 0, toggledItems: [] }, ...inner];
+    const report = computeSnapshotPivot(data, createPivotLayout({ ...flat, rows, grandTotalRow: true, grandTotalColumn: true }), { locale: 'invariant' });
+    const items = report.rows.filter(row => row.role !== 'grandTotal');
+    const notes: string[] = [];
+    if (outer !== undefined) {
+        const field = label(outer.field);
+        notes.push(items.length > outermost ? `the first ${String(outermost)} of ${count(items.length, 'item')} of ${field}` : `each item of ${field}`);
+    }
+    let columns = report.valueColumns.map((_, c) => c);
+    if (flat.columns.length > 0 && columns.length > across) {
+        const total = columns.filter(c => elementAt(report.valueColumns, c).role === 'grandTotal');
+        notes.push(`its ${count(columns.length - total.length, 'column')} told by their total`);
+        columns = total;
+    }
+    return `${values}, ${notes.join(', ')}:${table(report, [...items.slice(0, outermost), ...report.rows.filter(row => row.role === 'grandTotal')], columns)}`;
+}
+
+function table(report: PivotReport, rows: PivotReport['rows'], columns: readonly number[]): string {
+    const heads = [...report.labelColumns.map(column => label(column.header)), ...columns.map(c => header(report, c))];
+    const lines = rows.filter(row => row.carriesValues).map(row => [
+        ...row.labels.map(one => (one.text === undefined ? '' : label(one.text))),
+        ...columns.map(c => { const value = report.valueAt(row, c); return value === undefined ? '' : value.text; }),
+    ]);
+    return [heads, ...lines].map(cells => `\n  ${cells.join(' | ')}`.trimEnd()).join('');
+}
+
+// A value column's header with those over it, outermost first: `Q3 / Sum of pnl`.
+function header(report: PivotReport, at: number): string {
+    const spans = report.headerSpans.filter(span => span.firstColumn <= at && at < span.firstColumn + span.columnCount)
+        .toSorted((a, b) => b.tier - a.tier).map(span => span.label);
+    return [...spans, elementAt(report.valueColumns, at).header].map(label).join(' / ');
+}
+
+function chart(view: BoundChartView): string {
+    if (view.thinned) return `: ${elsewhere}`;
+    if (view.refusal !== undefined) return `: not drawn. ${oneLine(view.refusal)}`;
+    const { definition } = view.reading;
+    const { range, scale } = view;
+    let lines: readonly string[];
+    try {
+        lines = chartFigures(definition, buildScene(definition, { width: 800, height: 400 }, { view: {
+            hidden: view.hiddenSeries,
+            ...(range?.from === undefined ? {} : { from: range.from }),
+            ...(range?.to === undefined ? {} : { to: range.to }),
+            ...(scale === undefined ? {} : { scale }),
+        } }));
+    } catch (error) { // oxlint-disable-line ex-grid/no-catch -- ADR-0761: a chart its definition refuses is said in the answer, as sayBoard says it; anything else is rethrown
+        if (!(error instanceof ChartRefusedError)) throw error;
+        return `: not drawn. ${oneLine(error.message)}`;
+    }
+    if (lines.length === 0) return ': no series shown.';
+    const more = lines.length - seriesTold;
+    return `: ${lines.slice(0, seriesTold).map(oneLine).join(' ')}${more > 0 ? ` And ${String(more)} more series.` : ''}`;
+}

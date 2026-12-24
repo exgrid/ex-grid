@@ -80,8 +80,8 @@ describe('the draw_board tool (ADR-0340, in ADR-0320\'s form)', () => {
         if (!answer.accepted) throw new Error(answer.text);
         expect(answer.text.startsWith('Board "Desk P&L": 3 views in 2 rows. blotter ("Trades") is a grid of 3 rows over trades, showing Day, desk and P&L. '
             + 'byDesk is a pivot of 3 rows of trades: rows desk; values Sum of pnl. daily is a chart. ')).toBe(true);
-        expect(answer.text.endsWith(' A selection in blotter narrows byDesk and daily on desk. "Send to review" hands on day of the rows selected in blotter, as output review.'))
-            .toBe(true);
+        expect(answer.text).toContain(' A selection in blotter narrows byDesk and daily on desk. "Send to review" hands on day of the rows selected in blotter, as output review.\n'
+            + 'Figures, as the views show them:\n');
         expect(answer.board.inputs.map(input => input.name)).toEqual(['trades']);
         expect(answer.bound.data.get('trades')?.rowCount).toBe(3);
     });

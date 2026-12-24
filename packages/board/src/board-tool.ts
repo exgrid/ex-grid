@@ -12,11 +12,16 @@ import {
 } from '@ex-grid/data';
 import { aggregationTitle } from '@ex-grid/pivot-engine';
 import { sameSorts } from './board-diff';
+import { sayFigures } from './board-figures';
 import { bindBoard, type BindBoardOptions, type BoundBoard, type BoundView } from './bound-board';
 import { boardInput, boardVersion, readBoard, type BoardReading } from './board-spec';
 import { declarationOf, surfaceRefusal } from './chart-view';
 import { members } from './json-members';
+import {
+    figureName, keptText, measureName, trendAxis, whereText, type DifferenceTone, type FigureMeasure, type FigurePart,
+} from './figure-spec';
 import { defined, unreachable } from './must';
+import { and, count, grouped } from './words';
 
 /** The tool an AI calls with a Board, as a host hands it to a model: the counterpart of C#'s `BoardSpecTool`. */
 export interface BoardSpecTool {
@@ -50,6 +55,13 @@ export type BoardSpecAnswer =
         /** Nothing bound. */
         readonly bound: undefined;
     };
+
+/** How an accepted call is answered. */
+export interface AnswerBoardOptions extends Pick<BindBoardOptions, 'locale' | 'diff' | 'drawn'> {
+    /** Whether the answer ends with the key figures of what was drawn ({@link sayFigures}), so that the AI can say them
+     * (ADR-0761); true by default. A host that has promised that no figure of its data reaches the model says false. */
+    readonly figures?: boolean;
+}
 
 /** The id of the one view of a Board {@link boardOfChart} makes. */
 export const boardChartViewId = 'chart';
@@ -109,15 +121,16 @@ export function boardOfChart(chartSpec: string, tables: (handle: string) => Data
 /**
  * Reads the tool's input, `{"board": {…}, "data": {"trades": "h-7f3a"}}`, and answers as the tool answers the AI: the
  * refusal, or the Board said in words, bound to the tables `tables` holds for its Data Handles (`undefined` for a
- * handle the host does not know), its grids' text written in `locale`. Anything thrown but a refusal is thrown on.
+ * handle the host does not know), its grids' text written in `locale`, and ended with the key figures of what was drawn
+ * unless `figures` is false (ADR-0761). Anything thrown but a refusal is thrown on.
  * The counterpart of C#'s `BoardSpec.Answer`.
  */
 export function answerBoardSpec(
-    json: string, tables: (handle: string) => Snapshot | undefined, options: Pick<BindBoardOptions, 'locale' | 'diff' | 'drawn'> = {},
+    json: string, tables: (handle: string) => Snapshot | undefined, options: AnswerBoardOptions = {},
 ): BoardSpecAnswer {
     try {
         const { board, data, byValue, reset } = readCall(json, tables);
-        const { locale, diff, drawn } = options;
+        const { locale, diff, drawn, figures = true } = options;
         // The views the call resets lose the user's changes before anything is laid (ADR-0722); a view with none to
         // lose is not said.
         const resetting = diff === undefined ? [] : reset.filter(id => diff.grids.has(id) || diff.pivots.has(id) || diff.charts.has(id));
@@ -136,7 +149,7 @@ export function answerBoardSpec(
             throw new BoardRefusedError(error.path === '' ? 'board' : `board.${error.path}`, error.message, { cause: error });
         }
         const reverted = resetting.length === 0 ? '' : ` The user's changes to ${and(resetting)} are dropped, as the call asks.`;
-        return { accepted: true, text: sayCall(sayBoard(bound), data, byValue) + reverted, board, bound };
+        return { accepted: true, text: `${sayCall(sayBoard(bound), data, byValue)}${reverted}${figures ? `\n${sayFigures(bound)}` : ''}`, board, bound };
     } catch (error) { // oxlint-disable-line ex-grid/no-catch -- ADR-0340: a refused Board is the tool's answer, said to the AI; anything else is rethrown
         if (!(error instanceof BoardRefusedError)) throw error;
         return { accepted: false, text: error.path === '' ? error.message : `${error.path}: ${error.message}`, board: undefined, bound: undefined };
@@ -300,10 +313,6 @@ function sayRead(name: string, snapshot: Snapshot): string {
     return `${parts.join('; ')}.`;
 }
 
-function grouped(value: number): string {
-    return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-}
-
 /**
  * The Board said in words, as the tool answers an accepted one: its views in the layout's order, each with what it
  * shows, then its links and its outputs. The counterpart of C#'s `BoardSpec.Say`.
@@ -357,6 +366,9 @@ function sayKept(bound: BoundBoard, view: BoundView): string | undefined {
             if (change.scale !== undefined) parts.push(`on a ${change.scale} axis`);
             return parts.length === 0 ? undefined : `${id} ${and(parts)}`;
         }
+        // The user changes nothing in a figure (ADR-0760, section 9).
+        case 'figure':
+            return undefined;
         default:
             return unreachable(view);
     }
@@ -371,7 +383,7 @@ function sayView(view: BoundView): string {
             const headers = view.columns.map(column => defined(column.header, `the header of column '${column.name}'`));
             // A tone is said, since a host whose theme sets no tone colour shows none (ADR-0721).
             const tones = view.view.grid.columns.flatMap(column => column.tone === undefined ? []
-                : [`${column.header} toned ${column.tone === 'sign' ? 'by its sign' : 'below zero'}`]);
+                : [`${column.header} ${toned(column.tone)}`]);
             return `${named} is a grid of ${rows} over ${view.view.grid.data}, showing ${and(headers)}${tones.length === 0 ? '' : `; ${and(tones)}`}.`;
         }
         case 'pivot': {
@@ -395,34 +407,52 @@ function sayView(view: BoundView): string {
             }
             return `${named} is a chart. ${chartSummary(reading.definition, scene, reading.title)}`;
         }
+        case 'figure': {
+            const { figure } = view.view;
+            // What a part took from the figure is said with the rest of it, so that what the AI left out is seen.
+            const parts = [`${sayPart(figure)}${figure.tone === undefined ? '' : `, ${toned(figure.tone)}`}`,
+                ...figure.compare.map(one => `compared with ${one.label}, ${sayPart(one)}${one.tone === undefined ? '' : `, the difference ${toned(one.tone)}`}`),
+                ...(figure.trend === undefined ? [] : [`its trend along ${trendAxis(figure.trend)}, ${sayPart(figure.trend)}`])];
+            return `${named} is a figure: ${parts.join('; ')}.`;
+        }
         default:
             return unreachable(view);
     }
 }
 
-// A count as C#'s N0 writes it under the invariant culture, a comma between each three digits, and its noun.
-function count(value: number, noun: string): string {
-    if (!Number.isSafeInteger(value) || value < 0) throw new RangeError(`${String(value)} ${noun}s is not a count.`);
-    return `${String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',')} ${noun}${value === 1 ? '' : 's'}`;
+function sayPart(part: FigurePart): string {
+    const { per } = part;
+    if (per === undefined) return sayMeasure(part);
+    // Two over the same rows are said once: `Sum of profit / Sum of revenue over trades (quarter: Q4)`.
+    if (per.data !== part.data || keptText(part) !== whereText(part.where)) return `${sayMeasure(part)} / ${sayMeasure(per)}`;
+    return `${figureName(part)}${overRows(part)}`;
 }
 
-function and(items: readonly string[]): string {
-    if (items.length === 0) return 'nothing';
-    if (items.length === 1) return defined(items[0], 'the one item');
-    return `${items.slice(0, -1).join(', ')} and ${defined(items.at(-1), 'the last item')}`;
+function sayMeasure(measure: FigureMeasure): string {
+    return `${measureName(measure)}${overRows(measure)}`;
+}
+
+function overRows({ data, where }: FigureMeasure): string {
+    return ` over ${data}${where.length === 0 ? '' : ` (${whereText(where)})`}`;
+}
+
+function toned(tone: DifferenceTone): string {
+    return `toned ${tone === 'sign' ? 'by its sign' : tone === 'negative' ? 'below zero' : 'as a loss where it rises'}`;
 }
 
 /** The tool an AI calls to draw a Board: its name, what it does, and the JSON Schema of its input, which is the Board
  * (`board`) and the Data Handle each of its inputs is bound to now (`data`). The counterpart of C#'s `BoardSpec.Tool`. */
 export const boardSpecTool: BoardSpecTool = Object.freeze({
     name: 'draw_board',
-    description: 'Draws a Board: grids, pivots and charts laid out in rows over data capabilities already made, with links that '
+    description: 'Draws a Board: grids, pivots, charts and single figures laid out in rows over data capabilities already made, with links that '
         + 'narrow one view by what is selected in another, and outputs the user hands on with a confirm. Declare each input\'s '
         + 'columns and types as the capability or describe_data said its shape. In \'data\', bind each input to the Data Handle the capability '
         + 'returned, which costs no tokens whatever the data\'s size; only a small table you made yourself is written as its '
         + 'rows, each an array of its values in the declared order. The Board, not the data, is what is saved and run again '
         + 'without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the '
-        + 'Board said in words, to check against what was meant. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, '
+        + 'Board said in words, to check against what was meant, and with the figures its views show: a figure, a pivot\'s report, a grid\'s sums and a '
+        + 'chart\'s first, last, least and greatest values. Answer the user from those figures, and never state one you worked out yourself; a large pivot is told by its first ten items, '
+        + 'so sort it by its value to be told the greatest. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, '
         + 'and the answer says what was kept and dropped; name views in \'reset\' to drop the user\'s changes on them.',
     inputSchema: String.raw`{
   "type": "object",
@@ -468,7 +498,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
             "type": "object",
             "required": ["id"],
             "additionalProperties": false,
-            "description": "One of grid, pivot and chart.",
+            "description": "One of grid, pivot, chart and figure.",
             "properties": {
               "id": { "type": "string" },
               "title": { "type": "string" },
@@ -536,6 +566,42 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
                     "description": "Lines said under the chart, such as the data's source."
                   }
                 }
+              },
+              "figure": {
+                "type": "object",
+                "required": ["data", "column"],
+                "additionalProperties": false,
+                "description": "One number shown large: an aggregation of a column over the rows it keeps, with, as wanted, what it is divided by, what it is compared with and a small line of its history. For a question one number answers, and for a row of headline numbers above their detail, each a view of its own.",
+                "properties": {
+                  "data": { "type": "string", "description": "The input it reads." },
+                  "column": { "type": "string", "description": "The column it summarises; one that is not a number takes count alone." },
+                  "aggregation": { "$ref": "#/$defs/figureAggregation" },
+                  "format": {
+                    "type": "string",
+                    "description": "An Excel format code for the figure and what it is compared with; left out only for a count and for the sum, max, min or product of an integer column, none of them divided."
+                  },
+                  "where": { "$ref": "#/$defs/figureWhere" },
+                  "tone": { "enum": ["sign", "negative"], "description": "The figure toned by its sign: a gain and a loss each, or a loss alone." },
+                  "per": { "$ref": "#/$defs/figurePer" },
+                  "compare": {
+                    "anyOf": [
+                      { "$ref": "#/$defs/figureComparison" },
+                      { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/figureComparison" } }
+                    ],
+                    "description": "Other figures shown under it, each with the difference and its share: a budget, a period before."
+                  },
+                  "trend": {
+                    "type": "object",
+                    "required": ["by"],
+                    "additionalProperties": false,
+                    "description": "The figure computed for each value of a column, drawn as a small line under it. It has no axis: a question about its points is a chart's.",
+                    "properties": {
+                      "by": { "type": "string", "description": "The column it runs along: a date, a number or text." },
+                      "every": { "enum": ["day", "month", "quarter", "year"], "description": "Groups a date column; day when left out." },
+                      "where": { "$ref": "#/$defs/figurePartWhere" }
+                    }
+                  }
+                }
               }
             }
           }
@@ -597,6 +663,58 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
     }
   },
   "$defs": {
+    "figureAggregation": {
+      "enum": ["sum", "count", "average", "max", "min", "product", "countNumbers", "stdDev", "stdDevp", "var", "varp"],
+      "description": "sum when left out."
+    },
+    "figurePer": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What the figure is divided by, each side aggregated first: a margin is the sum of profit per the sum of revenue, never an average of margins. Say what differs from the figure, one member at least; what is left out is the figure's own.",
+      "properties": {
+        "data": { "type": "string", "description": "Another input; the figure's where is then not its own." },
+        "column": { "type": "string" },
+        "aggregation": { "$ref": "#/$defs/figureAggregation" },
+        "where": { "$ref": "#/$defs/figurePartWhere" }
+      }
+    },
+    "figureComparison": {
+      "type": "object",
+      "required": ["label"],
+      "additionalProperties": false,
+      "description": "Say what differs from the figure, one of column, aggregation, per, where and data at least; what is left out is the figure's own. One that names a column or data is divided only by a per of its own. A target the user names is an input of its own, bound by its rows.",
+      "properties": {
+        "label": { "type": "string", "description": "What it is, shown beside it, such as Budget." },
+        "data": { "type": "string", "description": "Another input; the figure's where is then not its own." },
+        "column": { "type": "string" },
+        "aggregation": { "$ref": "#/$defs/figureAggregation" },
+        "per": { "$ref": "#/$defs/figurePer" },
+        "where": { "$ref": "#/$defs/figurePartWhere" },
+        "tone": { "enum": ["sign", "negative", "reversed"], "description": "The difference toned by its sign, or reversed where a rise is bad, as for a cost; left out, neither a rise nor a fall is said to be good." }
+      }
+    },
+    "figurePartWhere": {
+      "description": "As the figure's where, whose conditions it replaces column by column; null lifts the figure's condition on a column.",
+      "type": "object",
+      "additionalProperties": { "anyOf": [{ "$ref": "#/$defs/figureCondition" }, { "type": "null" }] }
+    },
+    "figureWhere": {
+      "type": "object",
+      "description": "The rows kept, by column, all of which must hold.",
+      "additionalProperties": { "$ref": "#/$defs/figureCondition" }
+    },
+    "figureCondition": {
+      "description": "A list of values, null for a Blank; or, for a number or a date, a range whose ends are both kept. A date takes a range alone, and one written without a time is its whole day.",
+      "anyOf": [
+        { "type": "array", "minItems": 1, "items": { "type": ["string", "number", "boolean", "null"] } },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": { "from": { "type": ["string", "number"] }, "to": { "type": ["string", "number"] } }
+        }
+      ]
+    },
     "axis": {
       "type": "object",
       "additionalProperties": false,

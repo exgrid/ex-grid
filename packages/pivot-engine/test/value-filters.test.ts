@@ -5,8 +5,8 @@
 import { createChangeBatch, createSnapshot, decimalFromText, type Snapshot } from '@ex-grid/data';
 import { describe, expect, it } from 'vitest';
 import {
-    createPivotLayout, LocalPivotReportSource, PivotAnswer, pivotAggregations, PivotJson, pivotReportDetailsQuery, PivotSourceFeatures,
-    SnapshotPivotSource, type PivotLayoutInput, type PivotReportAnswer, type PivotReportRequest, type PivotReportState,
+    computePivot, computeSnapshotPivot, createPivotLayout, LocalPivotReportSource, pivotRecordField, PivotAnswer, pivotAggregations, PivotJson, pivotReportDetailsQuery, PivotSourceFeatures,
+    SnapshotPivotSource, type PivotLayoutInput, type PivotReport, type PivotReportAnswer, type PivotReportRequest, type PivotReportState,
     type PivotReportUpdate, type PivotSource,
 } from '../src/index';
 import { queryRefusal } from '../src/source/pivot-source';
@@ -106,5 +106,29 @@ describe('ExPivot\'s Value Filters through a report source (ADR-0641)', () => {
             values: [{ field: 'Amount', aggregation: 'sum', numberFormat: '0' }],
         })));
         expect(texts(outer)).toEqual(['East 180', 'Grand Total 180']);
+    });
+});
+
+type Sale = (typeof rows)[number];
+
+function read(report: PivotReport): (string | undefined)[][] {
+    return report.rows.map(row => [...row.labels.map(label => label.text), report.valueAt(row, 0)?.text]);
+}
+
+describe('a whole report of a Snapshot', () => {
+    it('is the one computed over the records it was made from, its filters judged (ADR-0641, ADR-0761)', () => {
+        const fields = [
+            pivotRecordField({ name: 'Region', type: 'text', value: (row: Sale) => row[1] }),
+            pivotRecordField({ name: 'Product', type: 'text', value: (row: Sale) => row[2] }),
+            pivotRecordField({ name: 'Amount', type: 'number', value: (row: Sale) => decimalFromText(row[3]) }),
+        ];
+        const layout = createPivotLayout({ ...bestProduct, form: 'tabular' });
+        const report = read(computeSnapshotPivot(sales(rows), layout));
+
+        expect(report).toEqual([
+            ['East', 'Apples', '130'], ['East Total', undefined, '130'], ['West', 'Apples', '70'], ['West Total', undefined, '70'],
+            ['Grand Total', undefined, '200'],
+        ]);
+        expect(report).toEqual(read(computePivot(rows, fields, layout)));
     });
 });
