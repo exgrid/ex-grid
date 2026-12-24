@@ -148,6 +148,8 @@ export function kindName(kind: SeriesKind): string {
             return 'Observation';
         case 'priceRange':
             return 'PriceRange';
+        case 'amount':
+            return 'Amount';
         default:
             return unreachable(kind);
     }

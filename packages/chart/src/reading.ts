@@ -2,9 +2,10 @@
 // the pointer, each by its own Series Kind, an Observation's mark (ADR-0290) and an edge (ADR-0321). A value
 // is only ever one the Consumer handed in or its sampler answered; nothing is read between two points. The
 // port of the C# engine's `ChartReadings`, held to it by the shared cases under tests/cases/chart/.
+import { stackAt, stacksOf } from './bars';
 import type { ChartDefinition } from './definition';
 import { resolveMetrics, type ChartMetrics } from './metrics';
-import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, SeriesInterval, SeriesLook, StepSide } from './model';
+import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, SeriesInterval, SeriesKind, SeriesLook, StepSide } from './model';
 import { defined, elementAt } from './must';
 import { firstBy } from './numbers';
 import { candlesOf, hasOpen, percentChange, periodStart, wholeBar } from './price-ranges';
@@ -20,12 +21,24 @@ export interface ReadingLine {
     readonly name: string;
     /** Its look, for the swatch. */
     readonly look: SeriesLook;
+    /** Its Series Kind, which says whether the swatch is a line or a bar's box (ADR-0750). */
+    readonly kind: SeriesKind;
     /** Its value at the position, written through the series' format; `null` when it has none there. */
     readonly value: string | null;
     /** What the value is: a step's interval, a thinned pixel's count, interpolated or extrapolated, or why there is no value. */
     readonly note: string | null;
     /** The value's height in pixels, which the nearest lines are chosen by; `null` when it has none there. */
     readonly y: number | null;
+}
+
+/** What a Stack adds up to at the position, under the tooltip's lines (ADR-0750). */
+export interface ReadingTotal {
+    /** What it is: the Stack's name, and that it is the total. */
+    readonly name: string;
+    /** The total, written as the Stack's first series writes its values; `null` where a series has no value. */
+    readonly value: string | null;
+    /** How many of the Stack's series it adds up where some are hidden, or which of them has no value. */
+    readonly note: string | null;
 }
 
 /** What the tooltip says at one position in one panel, over a mark or over an edge (ADR-0270). */
@@ -36,6 +49,8 @@ export interface ChartReading {
     readonly lines: readonly ReadingLine[];
     /** How many series are not listed, which the tooltip says as "and M more series"; never a silent cut. */
     readonly more: number;
+    /** The totals of the panel's Stacks at the position (ADR-0750). */
+    readonly totals: readonly ReadingTotal[];
 }
 
 /**
@@ -56,8 +71,10 @@ export function readingAt(definition: ChartDefinition, scene: ChartScene, metric
         return s.kind === 'priceRange' ? candle(s, piece, p, scene, axis, position) : line(s, piece, p, axis, position);
     });
 
-    // A header line, the lines, and the "more" line, all inside the plot's height.
-    const room = Math.max(1, Math.floor(p.plot.height / resolveMetrics(metrics).lineHeight) - 2);
+    const totals = p.volumeOf === null ? totalsAt(definition, p, p.series.map(piece => defined(byId.get(piece.id), `the series '${piece.id}'`)), position) : [];
+
+    // A header line, the lines, the "more" line and the totals, all inside the plot's height.
+    const room = Math.max(1, Math.floor(p.plot.height / resolveMetrics(metrics).lineHeight) - 2 - totals.length);
     const shown = lines.length <= room ? lines
         : lines.map((l, i) => ({ l, i, d: l.y === null ? Infinity : Math.abs(l.y - pointerY) }))
             .toSorted((a, b) => (a.d === b.d ? a.i - b.i : a.d < b.d ? -1 : 1)).slice(0, room).map(t => t.l);
@@ -66,7 +83,7 @@ export function readingAt(definition: ChartDefinition, scene: ChartScene, metric
             const byHeight = heightOrder(a.l.y, b.l.y);
             return byHeight === 0 ? a.i - b.i : byHeight;
         }).map(t => t.l);
-    return reading(writePosition(axis, position), ordered, lines.length - shown.length);
+    return reading(writePosition(axis, position), ordered, lines.length - shown.length, totals);
 }
 
 /**
@@ -101,7 +118,7 @@ export function readingOfMark(definition: ChartDefinition, scene: ChartScene, ma
     }
     // A node with no label is named by its key (ADR-0321).
     const named = p.name !== undefined ? p.name : s.edges.length > 0 ? writeObject(p.row) : writePosition(axis, p.x);
-    return reading(named, [readingLine(s.id, s.name, look, value, note, m.y)], 0);
+    return reading(named, [readingLine(s, s.name, look, value, note, m.y)], 0);
 }
 
 /**
@@ -118,15 +135,35 @@ export function readingOfEdge(definition: ChartDefinition, scene: ChartScene, ed
     const e = elementAt(s.edges, m.edge.index);
     const from = writeObject(e.from);
     const to = writeObject(e.to);
-    return reading(`${from} → ${to}`, [readingLine(s.id, s.name, look, `edge from ${from} to ${to}`, null, (m.edge.y1 + m.edge.y2) / 2)], 0);
+    return reading(`${from} → ${to}`, [readingLine(s, s.name, look, `edge from ${from} to ${to}`, null, (m.edge.y1 + m.edge.y2) / 2)], 0);
 }
 
-function reading(position: string, lines: readonly ReadingLine[], more: number): ChartReading {
-    return Object.freeze({ position, lines: Object.freeze([...lines]), more });
+function reading(position: string, lines: readonly ReadingLine[], more: number, totals: readonly ReadingTotal[] = []): ChartReading {
+    return Object.freeze({ position, lines: Object.freeze([...lines]), more, totals: Object.freeze([...totals]) });
 }
 
-function readingLine(id: string, name: string, look: SeriesLook, value: string | null, note: string | null, y: number | null): ReadingLine {
-    return Object.freeze({ id, name, look, value, note, y });
+function readingLine(s: ChartSeries, name: string, look: SeriesLook, value: string | null, note: string | null, y: number | null): ReadingLine {
+    return Object.freeze({ id: s.id, name, look, kind: s.kind, value, note, y });
+}
+
+// What each Stack of two visible series or more adds up to at `x`. A total of what is shown says how many of the
+// Stack's series that is, and a Stack that lacks a value has none (ADR-0750).
+function totalsAt(definition: ChartDefinition, panel: PanelScene, visible: readonly ChartSeries[], x: number): ReadingTotal[] {
+    const whole = stacksOf(definition.series.filter(s => s.panel === panel.name));
+    return stacksOf(visible).filter(stack => stack.members.length > 1).flatMap(stack => {
+        const at = stackAt(stack, x);
+        if (at === undefined) {
+            return [];
+        }
+        const all = defined(whole.find(w => w.name === stack.name), `the stack '${stack.name}'`).members.length;
+        const shown = stack.members.length < all ? `${String(stack.members.length)} of ${String(all)} series` : null;
+        const lacks = at.missing.length === 0 ? null : `no value for ${at.missing.join(', ')}`;
+        return [Object.freeze({
+            name: `${stack.name} total`,
+            value: at.total === null ? null : writeValue(elementAt(stack.members, 0), at.total),
+            note: join(lacks, shown),
+        })];
+    });
 }
 
 function seriesOf(definition: ChartDefinition, id: string): ChartSeries {
@@ -161,7 +198,7 @@ function said(v: ChartValue | null): string {
 function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: ChartAxis, x: number): ReadingLine {
     const vertical = s.axis === 'right' ? panel.right : panel.left;
     const y = (height: number): number | null => (vertical === null ? null : yOf(vertical, height, panel.plot));
-    const make = (value: string | null, note: string | null, at: number | null): ReadingLine => readingLine(s.id, s.name, piece.look, value, note, at);
+    const make = (value: string | null, note: string | null, at: number | null): ReadingLine => readingLine(s, s.name, piece.look, value, note, at);
 
     // A thinned pixel names its range, never one point as if it were the only one (ADR-0254).
     const thinned = piece.thinned.find(t => t.from <= x && x <= t.to);
@@ -186,6 +223,14 @@ function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: Chart
     }
 
     const points = s.points;
+    if (s.kind === 'amount') {
+        const own = points.find(q => q.x === x);
+        if (own === undefined) {
+            return make(null, 'no amount here', null);
+        }
+        const bar = piece.bars.find(b => b.from <= x && x <= b.to);
+        return own.y === null ? make(null, 'missing', null) : make(writeValue(s, own.y), null, bar === undefined ? null : bar.endY);
+    }
     if (s.kind === 'level') {
         const point = points.find(q => q.x === x);
         if (point === undefined) {
@@ -219,7 +264,7 @@ function candle(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, scene: Ch
     const plot = panel.plot;
     // Through the axis' own scale, as the candle is drawn, so a logarithmic axis reads where it paints.
     const y = (height: number): number | null => (vertical === null ? null : yOf(vertical, height, plot));
-    const make = (value: string | null, note: string | null, at: number | null): ReadingLine => readingLine(s.id, piece.name, piece.look, value, note, at);
+    const make = (value: string | null, note: string | null, at: number | null): ReadingLine => readingLine(s, piece.name, piece.look, value, note, at);
     const period = piece.period;
     // The candles as drawn, over the range shown, so the tooltip reads what the plot draws.
     const candles = candlesOf(s, scene.xFrom, scene.xTo, period);

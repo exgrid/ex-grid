@@ -22,7 +22,7 @@ class FakeDotNet implements DotNetHandle {
 
 function series(overrides: Partial<WireSeries> = {}): WireSeries {
     return {
-        id: 'bonds', name: 'Bonds', kind: 'observation', step: 'following', axis: 'left', panel: '', formatCode: null, formatScript: null, keys: null, fromZero: null, interpolated: false,
+        id: 'bonds', name: 'Bonds', kind: 'observation', step: 'following', axis: 'left', panel: '', stack: null, formatCode: null, formatScript: null, keys: null, fromZero: null, interpolated: false,
         segments: [], sampler: null, x: [0, 10, 5], y: [0, 10, 2], names: ['A', 'B', 'C'], rows: ['a', 7, true], colourBy: null, sizeBy: null, details: [],
         edges: [], bars: null, mergeTo: null, interval: null, xInterval: null, thinned: [], texts: null,
         ...overrides,
@@ -72,6 +72,12 @@ describe('a definition .NET wrote', () => {
         expect(bonds?.format?.(10)).toBe('10');
         expect(bonds?.format?.(0.1 + 0.2)).toBe('0.30000000000000004');
         expect(readDefinition(definition()).series[0]?.format).toBeUndefined();
+    });
+
+    it('ADR-0750: an Amount crosses with the stack it stands in, and any other series with none', () => {
+        const pnl = series({ kind: 'amount', stack: 'Desks', names: null, rows: null });
+        expect(readDefinition(definition(pnl)).series[0]?.stack).toBe('Desks');
+        expect(readDefinition(definition()).series[0]).not.toHaveProperty('stack');
     });
 
     it('ADR-0420: an axis\' and a series\' format codes cross as themselves, for the Script Core\'s reader to write by', () => {

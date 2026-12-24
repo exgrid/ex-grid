@@ -67,7 +67,6 @@ export interface FileDrawing {
     readonly height: number;
     readonly fontSize: number;
     readonly lineHeight: number;
-    readonly angle: number;
     readonly summary: string;
     readonly theme: string;
 }
@@ -81,7 +80,7 @@ export function svgFile(d: FileDrawing): string {
         + element('title', [], escapeText(d.summary))
         // A file has no page behind it: the background is drawn, so a PNG is not transparent.
         + element('rect', [['class', 'ex-chart-file-background'], ['width', n(d.width)], ['height', n(d.height)]])
-        + drawingParts(d.scene, d.lineHeight, d.angle).map(p => p.markup).join('');
+        + drawingParts(d.scene, d.lineHeight).map(p => p.markup).join('');
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + element('svg', [
         ['xmlns', 'http://www.w3.org/2000/svg'], ['class', 'ex-chart ex-chart-svg ex-chart-file'], ['width', n(d.width)], ['height', n(d.height)],
         ['viewBox', `0 0 ${n(d.width)} ${n(d.height)}`], ['style', `font-size:${n(d.fontSize)}px;--ex-chart-line-height:${n(d.lineHeight)}px;${d.theme}`],

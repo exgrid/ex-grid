@@ -65,6 +65,9 @@ public sealed record AxisTicks(IReadOnlyList<AxisTick> Ticks, double Depth)
 {
     /// <summary>How many ticks kept their label.</summary>
     public int Labelled => Ticks.Count(t => t.Label is not null);
+
+    /// <summary>The angle the labels are written at: the one asked for, or the one at which the names under bars fit (ADR-0750).</summary>
+    public int Angle { get; init; }
 }
 
 /// <summary>Ticks and labels for both axes (ticket 04). Text is never measured: widths come from the estimate the caller hands in (ADR-0021).</summary>
@@ -221,7 +224,56 @@ public static class TickLayout
                 result.Add(new AxisTick(x, null));
             }
         }
-        return new AxisTicks(result, depth);
+        return new AxisTicks(result, depth) { Angle = angle };
+    }
+
+    /// <summary>
+    /// The names under bars (ADR-0750): each category's, written at the first of the asked angle, 45 and 90 degrees at
+    /// which every one of them stands clear of its neighbours and inside the chart, <paramref name="width"/> across. A
+    /// name at an angle reaches at most <paramref name="deepest"/> down, cut where it would reach further. Where even
+    /// upright names do not fit, those that would touch are left out, which <see cref="AxisTicks.Labelled"/> counts.
+    /// </summary>
+    internal static AxisTicks Names(IReadOnlyList<(double Position, string Name)> names, int asked, Func<double, double> map, Func<string, double> textWidth,
+        double lineHeight, double width, double deepest, double gap = 4)
+    {
+        int[] angles = asked < 45 ? [asked, 45] : asked < 90 ? [asked] : [];
+        foreach (var angle in angles)
+        {
+            var (sin, cos) = (Math.Sin(angle * Math.PI / 180), Math.Cos(angle * Math.PI / 180));
+            var end = double.NegativeInfinity;
+            var depth = 0d;
+            var ticks = new List<AxisTick>(names.Count);
+            foreach (var (position, name) in names)
+            {
+                var x = map(position);
+                // A slanted name is cut where it would reach too far down or past the chart's left edge, unless it
+                // would keep more of itself upright.
+                var length = angle == 0 ? double.PositiveInfinity : Math.Min(deepest / sin, (x - lineHeight * sin / 2) / cos);
+                if (length < deepest && textWidth(name) > length) break;
+                var label = Cut(name, length, textWidth);
+                var w = textWidth(label);
+                // Slanted names lie side by side, so what keeps them apart is their height across the slant.
+                var start = angle == 0 ? x - w / 2 : x - lineHeight / sin;
+                if (start < end || (angle == 0 && (start < 0 || x + w / 2 > width))) break;
+                end = angle == 0 ? x + w / 2 + gap : x;
+                depth = Math.Max(depth, w * sin + lineHeight * cos);
+                ticks.Add(new AxisTick(position, label));
+            }
+            if (ticks.Count == names.Count)
+                return new AxisTicks(ticks, depth) { Angle = angle };
+        }
+        return Fit(names.Select(n => (n.Position, Cut(n.Name, deepest, textWidth))).ToList(), 90, map, textWidth, lineHeight, 0);
+    }
+
+    // A name cut to `length` pixels, `…` saying so. A letter written with a surrogate pair is never halved.
+    private static string Cut(string name, double length, Func<string, double> textWidth)
+    {
+        if (textWidth(name) <= length) return name;
+        var letters = name.EnumerateRunes().ToList();
+        string Kept(int n) => string.Concat(letters.Take(n)).TrimEnd() + "…";
+        var kept = letters.Count;
+        while (kept > 1 && textWidth(Kept(kept)) > length) kept--;
+        return Kept(kept);
     }
 
     internal enum Unit { Day, Month, Quarter, Year }

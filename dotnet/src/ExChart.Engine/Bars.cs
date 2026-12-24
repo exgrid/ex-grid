@@ -1,0 +1,246 @@
+using System.Globalization;
+using ExGrid.Data;
+
+namespace ExChart.Engine;
+
+/// <summary>An Amount's bar in the axes' units (ADR-0750): one value, from zero or from the values under it in its Stack.</summary>
+/// <param name="X">The position across.</param>
+/// <param name="Base">The height it starts at: zero, or where its Stack has reached.</param>
+/// <param name="End">The height it ends at.</param>
+/// <param name="Point">The index of the series' point it stands for.</param>
+public readonly record struct DrawnBar(double X, double Base, double End, int Point);
+
+/// <summary>An Amount's bar in pixels (ADR-0750): a rectangle from its base to its end.</summary>
+/// <param name="X">Its centre across.</param>
+/// <param name="HalfWidth">Half its width.</param>
+/// <param name="BaseY">The height it starts at: zero's, or the end of the bar under it in its Stack.</param>
+/// <param name="EndY">The height it ends at.</param>
+/// <param name="Point">The index of the series' point it stands for, or -1 where it stands for a pixel's several.</param>
+/// <param name="Rows">How many of the series' points it stands for.</param>
+/// <param name="From">The first position it stands for.</param>
+/// <param name="To">The last.</param>
+public readonly record struct PlacedBar(double X, double HalfWidth, double BaseY, double EndY, int Point, int Rows, double From, double To);
+
+/// <summary>The line across a Stack that holds values of both signs, at the height of their total (ADR-0750).</summary>
+/// <param name="Stack">The Stack's name.</param>
+/// <param name="Position">The position it stands at.</param>
+/// <param name="X">Its centre across, in pixels.</param>
+/// <param name="HalfWidth">Half its width.</param>
+/// <param name="Y">Its height in pixels.</param>
+public readonly record struct PlacedTotal(string Stack, double Position, double X, double HalfWidth, double Y);
+
+/// <summary>The Amounts of one panel that name one Stack, in the definition's order (ADR-0750).</summary>
+internal sealed record Stack(string Name, IReadOnlyList<ChartSeries> Members);
+
+/// <summary>
+/// What a Stack holds at one position (ADR-0750): what its series add up to, or null where one of them has no
+/// value, for a missing value is not a zero; the names of those; and whether values of both signs stand there,
+/// so that no bar ends at the total.
+/// </summary>
+internal sealed record StackAt(double X, ChartValue? Total, IReadOnlyList<string> Missing, bool Mixed);
+
+/// <summary>
+/// An Amount's bars (ADR-0750): where each stands in the vertical axis' units, the place each has beside the others
+/// at a position, and what a Stack adds up to. No pixel is read here; the scene places what this says. Held to the
+/// Script Core's <c>bars.ts</c> by the shared cases under tests/cases/chart/.
+/// </summary>
+internal static class Bars
+{
+    /// <summary>The Stacks among <paramref name="members"/>, the series of one panel, in the order each is first named.</summary>
+    public static List<Stack> StacksOf(IEnumerable<ChartSeries> members)
+    {
+        var order = new List<string>();
+        var held = new Dictionary<string, List<ChartSeries>>(StringComparer.Ordinal);
+        foreach (var s in members)
+        {
+            if (s.Kind != SeriesKind.Amount || s.Stack is not { } name) continue;
+            if (!held.TryGetValue(name, out var stack))
+            {
+                held[name] = stack = [];
+                order.Add(name);
+            }
+            stack.Add(s);
+        }
+        return order.Select(name => new Stack(name, held[name])).ToList();
+    }
+
+    /// <summary>
+    /// Each Amount's bars by its identity, in its points' order: positive values up from zero and negative ones down
+    /// from it, each on what the earlier series of its Stack reached there. A missing value is no bar.
+    /// </summary>
+    public static Dictionary<string, IReadOnlyList<DrawnBar>> Of(IEnumerable<ChartSeries> members)
+    {
+        var stacks = new Dictionary<string, Dictionary<double, (double Up, double Down)>>(StringComparer.Ordinal);
+        var bars = new Dictionary<string, IReadOnlyList<DrawnBar>>(StringComparer.Ordinal);
+        foreach (var s in members.Where(s => s.Kind == SeriesKind.Amount))
+        {
+            Dictionary<double, (double Up, double Down)> reached;
+            if (s.Stack is not { } name)
+                reached = [];
+            else if (!stacks.TryGetValue(name, out reached!))
+                stacks[name] = reached = [];
+            var own = new List<DrawnBar>(s.Points.Count);
+            for (var i = 0; i < s.Points.Count; i++)
+            {
+                var p = s.Points[i];
+                if (p.Y is not { } y) continue;
+                // A position no series of the Stack has reached yet is at zero, which is what the pair holds.
+                var at = reached.TryGetValue(p.X, out var so) ? so : (Up: 0d, Down: 0d);
+                var v = y.ToDouble();
+                var from = v < 0 ? at.Down : at.Up;
+                var end = from + v;
+                reached[p.X] = v < 0 ? (at.Up, end) : (end, at.Down);
+                own.Add(new DrawnBar(p.X, from, end, i));
+            }
+            bars[s.Id] = own;
+        }
+        return bars;
+    }
+
+    /// <summary>
+    /// The place each Amount among <paramref name="members"/> has at a position, by its identity, from 0, and how many
+    /// places there are: one for each that stands alone, and one a Stack's series share, where the first of them stands.
+    /// </summary>
+    public static (Dictionary<string, int> Places, int Count) PlacesOf(IEnumerable<ChartSeries> members)
+    {
+        var places = new Dictionary<string, int>(StringComparer.Ordinal);
+        var stacks = new Dictionary<string, int>(StringComparer.Ordinal);
+        var count = 0;
+        foreach (var s in members.Where(s => s.Kind == SeriesKind.Amount))
+        {
+            if (s.Stack is { } name && !stacks.TryAdd(name, count))
+            {
+                places[s.Id] = stacks[name];
+                continue;
+            }
+            places[s.Id] = count++;
+        }
+        return (places, count);
+    }
+
+    /// <summary>What <paramref name="stack"/> holds at <paramref name="x"/>, or null where none of its series has a value.</summary>
+    public static StackAt? At(Stack stack, double x)
+    {
+        var held = new Dictionary<string, ChartValue>(StringComparer.Ordinal);
+        foreach (var s in stack.Members)
+            foreach (var p in s.Points)
+                if (p.X == x)
+                {
+                    if (p.Y is { } y) held[s.Id] = y;
+                    break;
+                }
+        return held.Count == 0 ? null : Holding(stack, x, held);
+    }
+
+    /// <summary>What <paramref name="stack"/> holds at each position where any of its series has a value, left to right.</summary>
+    public static List<StackAt> Along(Stack stack)
+    {
+        var at = new SortedDictionary<double, Dictionary<string, ChartValue>>();
+        foreach (var s in stack.Members)
+            foreach (var p in s.Points)
+            {
+                if (p.Y is not { } y) continue;
+                if (!at.TryGetValue(p.X, out var held)) at[p.X] = held = new(StringComparer.Ordinal);
+                held[s.Id] = y;
+            }
+        return at.Select(a => Holding(stack, a.Key, a.Value)).ToList();
+    }
+
+    private static StackAt Holding(Stack stack, double x, Dictionary<string, ChartValue> held)
+    {
+        var missing = stack.Members.Where(s => !held.ContainsKey(s.Id)).Select(s => s.Name).ToList();
+        var values = stack.Members.Where(s => held.ContainsKey(s.Id)).Select(s => held[s.Id]).ToList();
+        return new StackAt(x, missing.Count > 0 ? null : ExactSum(values), missing,
+            values.Any(v => v.ToDouble() > 0) && values.Any(v => v.ToDouble() < 0));
+    }
+
+    /// <summary>
+    /// The sum of <paramref name="values"/> as a Selection Summary adds up the cells that hold them (ADR-0130):
+    /// exactly, 0.1 and 0.2 being 0.3, and in Excel's <c>double</c> only where no decimal holds them.
+    /// </summary>
+    public static ChartValue ExactSum(IReadOnlyList<ChartValue> values)
+    {
+        var sum = new AggregateAccumulator();
+        foreach (var v in values)
+        {
+            if (Exact(v) is { } exact) sum.AddExact(exact);
+            else sum.AddDouble(v.ToDouble());
+        }
+        var answer = sum.Read(Aggregation.Sum);
+        if (!answer.IsNumber)
+            throw new InvalidOperationException("Internal: the values of a stack have no sum, which the definition refuses.");
+        return answer.Exact is { } total ? ChartValue.Of(total) : ChartValue.Of(answer.Number);
+    }
+
+    // A double as the decimal of its fifteen digits, or null where no decimal holds it: past a decimal's range, or
+    // so small that it would read as zero.
+    private static decimal? Exact(ChartValue value)
+    {
+        if (value.Value is decimal exact) return exact;
+        var v = value.ToDouble();
+        if (Math.Abs(v) >= (double)decimal.MaxValue) return null;
+        var read = DecimalReading.Of(v);
+        return read == 0m && v != 0 ? null : read;
+    }
+
+    /// <summary>The narrowest gap between two neighbours of <paramref name="xs"/>, or null for fewer than two different ones.</summary>
+    public static double? NarrowestGap(IEnumerable<double> xs)
+    {
+        var sorted = xs.Distinct().Order().ToList();
+        double? gap = null;
+        for (var i = 1; i < sorted.Count; i++)
+        {
+            var next = sorted[i] - sorted[i - 1];
+            gap = gap is { } so ? Math.Min(so, next) : next;
+        }
+        return gap;
+    }
+
+    /// <summary>Why an Amount cannot be drawn as bars, or null when it can (ADR-0750).</summary>
+    public static string? Refusal(ChartSeries s, ChartAxis axis)
+    {
+        if (s.Stack is { } named && string.IsNullOrWhiteSpace(named))
+            return $"'{s.Name}' is in a stack with no name; the stack's name is what its total is called.";
+        if (s.Kind != SeriesKind.Amount)
+            return s.Stack is null ? null
+                : $"'{s.Name}' is in the stack '{s.Stack}', but is not an Amount: a level, a rate or a price added to another is no quantity.";
+        if (s.FromZero == false)
+            return $"'{s.Name}' is an Amount, which is always drawn from zero.";
+        if (s.Segments.Count > 0 || s.Interpolated)
+            return $"'{s.Name}' is an Amount, which is drawn as bars: it is not interpolated and has no segments.";
+        if (s.Keys?.Marker is not null)
+            return $"'{s.Name}' is an Amount, which is drawn as bars: a marker key has no marker to choose.";
+        var seen = new HashSet<double>();
+        foreach (var p in s.Points)
+        {
+            if (!double.IsFinite(p.X))
+                return $"'{s.Name}' has an amount at {p.X.ToString(CultureInfo.InvariantCulture)}, which is no position.";
+            if (!seen.Add(p.X))
+                return $"'{s.Name}' has two amounts at {axis.Write(p.X)}: add them up, or give them positions of their own.";
+        }
+        return null;
+    }
+
+    /// <summary>Refuses a Stack whose series cannot be added up (ADR-0750).</summary>
+    public static void CheckStacks(IReadOnlyList<ChartSeries> series)
+    {
+        foreach (var panel in series.GroupBy(s => s.Panel, StringComparer.Ordinal))
+            foreach (var stack in StacksOf(panel))
+            {
+                var first = stack.Members[0];
+                foreach (var s in stack.Members)
+                {
+                    if (s.Axis != first.Axis)
+                        throw new ChartRefusedException($"The stack '{stack.Name}' has '{first.Name}' on the {Side(first)} axis and '{s.Name}' on the {Side(s)}: one stack is read on one axis.");
+                    if (s.FormatCode != first.FormatCode)
+                        throw new ChartRefusedException($"The stack '{stack.Name}' writes '{first.Name}' with {CodeName(first)} and '{s.Name}' with {CodeName(s)}: series in different units do not add up.");
+                }
+                if (Of(stack.Members).Values.Any(bars => bars.Any(b => !double.IsFinite(b.End))))
+                    throw new ChartRefusedException($"The stack '{stack.Name}' adds up to more than a number holds.");
+            }
+    }
+
+    private static string Side(ChartSeries s) => s.Axis == AxisSide.Right ? "right" : "left";
+
+    private static string CodeName(ChartSeries s) => s.FormatCode is { } code ? $"the format code \"{code}\"" : "no format code";
+}

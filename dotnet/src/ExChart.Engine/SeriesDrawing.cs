@@ -51,6 +51,9 @@ public sealed record SeriesDrawing(IReadOnlyList<IReadOnlyList<DrawnPoint>> Line
     /// <summary>A Level's Interval drawn as a band: each run of neighbours that all have one (ADR-0303).</summary>
     public IReadOnlyList<IReadOnlyList<DrawnWhisker>> Bands { get; init; } = [];
 
+    /// <summary>An Amount's bars, from zero or from what its Stack reached under them (ADR-0750).</summary>
+    public IReadOnlyList<DrawnBar> Bars { get; init; } = [];
+
     /// <summary>
     /// What a series draws. A sampled series is asked at about <paramref name="pixels"/> positions over
     /// the part of its range inside <paramref name="from"/>–<paramref name="to"/>, and always at each
@@ -66,6 +69,8 @@ public sealed record SeriesDrawing(IReadOnlyList<IReadOnlyList<DrawnPoint>> Line
             SeriesKind.RateOverInterval => Steps(series, axis, perYear: false),
             SeriesKind.AmountPerPeriod => Steps(series, axis, perYear: true),
             SeriesKind.Observation => Observations(series),
+            // Of a series asked about alone, as `drawSeries` is of one.
+            SeriesKind.Amount => new SeriesDrawing([], []) { Bars = Engine.Bars.Of([series])[series.Id] },
             _ => throw new ChartRefusedException($"'{series.Name}' declares no Series Kind."),
         };
 

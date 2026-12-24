@@ -581,10 +581,10 @@ export class ChartCase {
         }
         const e = allow(given, 'a series', [
             'id', 'name', 'kind', 'step', 'axis', 'panel', 'keys', 'fromZero', 'interpolated', 'segments', 'points', 'colourBy', 'sizeBy',
-            'details', 'edges', 'bars', 'mergeTo', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode',
+            'details', 'edges', 'bars', 'mergeTo', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack',
         ]);
         const id = string(e['id'], 'a series\' id');
-        const kind = optional(e, 'kind', v => oneOf(v, ['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange'], 'SeriesKind'));
+        const kind = optional(e, 'kind', v => oneOf(v, ['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount'], 'SeriesKind'));
         return {
             id,
             name: string(e['name'], 'a series\' name'),
@@ -593,6 +593,7 @@ export class ChartCase {
             ...optionalPart('step', optional(e, 'step', v => oneOf(v, ['preceding', 'following'], 'StepSide'))),
             ...optionalPart('axis', optional(e, 'axis', v => oneOf(v, ['left', 'right'], 'AxisSide'))),
             ...optionalPart('panel', optional(e, 'panel', v => string(v, 'panel'))),
+            ...optionalPart('stack', optional(e, 'stack', v => string(v, 'stack'))),
             ...optionalPart('keys', optional(e, 'keys', appearanceKeys)),
             ...optionalPart('fromZero', optional(e, 'fromZero', v => boolean(v, 'fromZero'))),
             ...optionalPart('interpolated', optional(e, 'interpolated', v => boolean(v, 'interpolated'))),

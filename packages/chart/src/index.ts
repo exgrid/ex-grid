@@ -30,10 +30,10 @@ export type { ColourKey, KeyTick, SizeEntry, SizeKey } from './point-scales';
 export { buildScene, legendMembers, positionAt, valueAt, yOf } from './scene';
 export type {
     ChartEdgeMark, ChartMark, ChartScene, HorizontalTick, LegendAlign, LegendEntry, LegendPlacement, LegendPosition, PanelScene,
-    PlacedCandle, PlacedVolume, PointerPosition, SceneOptions, SeriesPiece, VerticalAxis, VerticalTick,
+    PlacedBar, PlacedCandle, PlacedTotal, PlacedVolume, PointerPosition, SceneOptions, SeriesPiece, VerticalAxis, VerticalTick,
 } from './scene';
 export { readingAt, readingOfEdge, readingOfMark } from './reading';
-export type { ChartReading, ReadingLine } from './reading';
+export type { ChartReading, ReadingLine, ReadingTotal } from './reading';
 export { chartSummary } from './summary';
 export { chartCsvLong, chartCsvWide, chartTable } from './csv';
 export type { ChartCsvOptions, ChartTable } from './csv';

@@ -18,7 +18,9 @@ export type SeriesKind =
     /** One thing measured on two quantities: a marker, never joined, its points neither ordered nor unique in x (ADR-0290). */
     | 'observation'
     /** One period's open, high, low and close, and optionally its volume: a candle (ADR-0300). */
-    | 'priceRange';
+    | 'priceRange'
+    /** A quantity that belongs whole to one position, a desk's P&L or a cash flow on its date: a bar from zero (ADR-0750). */
+    | 'amount';
 
 /** Which interval a step's point stands for: `preceding` is (tᵢ₋₁, tᵢ], `following` is [tᵢ, tᵢ₊₁). */
 export type StepSide = 'preceding' | 'following';
@@ -236,6 +238,12 @@ export interface ChartSeriesOptions {
     readonly axis?: AxisSide;
     /** The panel it is drawn in; series naming the same panel share it. Empty by default. */
     readonly panel?: string;
+    /**
+     * The Stack an Amount stands in (ADR-0750): the Amounts of a panel that name the same one stand on top of
+     * one another in the definition's order, and the name is what their total is called. Absent for a bar beside
+     * the others.
+     */
+    readonly stack?: string;
     /** The keys its look is chosen by (ADR-0256); by default its colour key is its id. */
     readonly keys?: AppearanceKeys;
     /** Whether its axis reaches zero; absent takes the default for its kind (ADR-0253, ADR-0290). */
@@ -244,7 +252,7 @@ export interface ChartSeriesOptions {
     readonly interpolated?: boolean;
     /** The ranges of an Interpolated series and each one's method (ADR-0257). */
     readonly segments?: readonly Segment[];
-    /** Its points, in increasing position (an Observation's in any order). */
+    /** Its points, in increasing position (an Observation's and an Amount's in any order). */
     readonly points?: readonly ChartPoint[];
     /** An Observation's colour read from a column (ADR-0320). */
     readonly colourBy?: PointColour;
@@ -289,6 +297,8 @@ export interface ChartSeries {
     readonly axis: AxisSide;
     /** Its panel. */
     readonly panel: string;
+    /** The Stack it stands in, if any (ADR-0750). */
+    readonly stack?: string;
     /** The keys declared, if any. */
     readonly keys?: AppearanceKeys;
     /** Whether it said it reaches zero, if it said. */

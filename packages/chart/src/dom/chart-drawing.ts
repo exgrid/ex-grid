@@ -6,9 +6,9 @@
 import type { Box } from '../metrics';
 import type { ChartReading } from '../reading';
 import type { ColourKey, SizeKey } from '../point-scales';
-import type { ChartScene, HorizontalTick, LegendEntry, PanelScene, SeriesPiece, VerticalAxis } from '../scene';
+import type { ChartScene, HorizontalTick, LegendEntry, PanelScene, PlacedTotal, SeriesPiece, VerticalAxis } from '../scene';
 import type { DrawnWhisker } from '../series-drawing';
-import type { SeriesLook } from '../model';
+import type { SeriesKind, SeriesLook } from '../model';
 import { element, escapeText, lookClasses, markerPath, n } from './svg-markup';
 
 /** One part of the drawing: the key it is kept by between drawings, and its markup. */
@@ -37,7 +37,8 @@ export function axesMarkup(panel: PanelScene, xTicks: readonly HorizontalTick[],
         out += element('line', [['class', 'ex-chart-zero'], ['x1', n(p.x)], ['x2', n(right)], ['y1', n(panel.zeroY)], ['y2', n(panel.zeroY)]]);
     }
     if (last) {
-        const y = bottom + lineHeight;
+        // A slanted name ends under its bar, half a line below the plot, and is centred on the line it is turned about.
+        const y = bottom + (angle === 0 ? lineHeight : lineHeight / 2);
         for (const [, x, label] of xTicks) {
             if (label === null) {
                 continue;
@@ -46,7 +47,7 @@ export function axesMarkup(panel: PanelScene, xTicks: readonly HorizontalTick[],
                 ['class', 'ex-chart-tick ex-chart-tick-x'], ['x', n(x)], ['y', n(y)], ['text-anchor', angle === 0 ? 'middle' : 'end'],
             ];
             if (angle !== 0) {
-                attributes.push(['transform', `rotate(${String(-angle)} ${n(x)} ${n(y)})`]);
+                attributes.push(['dy', '0.35em'], ['transform', `rotate(${String(-angle)} ${n(x)} ${n(y)})`]);
             }
             out += element('text', attributes, escapeText(label));
         }
@@ -89,6 +90,10 @@ export function seriesMarkup(piece: SeriesPiece, plot: Box, lineHeight: number):
     if (piece.edges.length > 0) {
         // A node's edges, under its markers (ADR-0321).
         out += element('path', [['class', 'ex-chart-edges'], ['d', piece.edges.map(e => `M${n(e.x1)},${n(e.y1)}L${n(e.x2)},${n(e.y2)}`).join('')]]);
+    }
+    if (piece.bars.length > 0) {
+        // An Amount's bars, one path for all of them (ADR-0750, CH-3).
+        out += path('ex-chart-bars', piece.bars.map(b => rect(b.x - b.halfWidth, b.baseY, b.x + b.halfWidth, b.endY)).join(''));
     }
     let d = '';
     for (const line of piece.lines) {
@@ -213,6 +218,24 @@ function markIntervals(piece: SeriesPiece, r: number): string {
     return path('ex-chart-whiskers', d);
 }
 
+// A series' swatch, a line and a half of text wide from `x`: its line with its marker, or a bar's box (ADR-0750).
+function swatchMarkup(kind: SeriesKind, look: SeriesLook, x: number, mid: number, lineHeight: number): string {
+    const width = lineHeight * 1.5;
+    if (kind === 'amount') {
+        const half = lineHeight * 0.3;
+        return path('ex-chart-bars', rect(x + width / 2 - lineHeight / 2, mid - half, x + width / 2 + lineHeight / 2, mid + half));
+    }
+    return element('line', [['class', 'ex-chart-path'], ['x1', n(x)], ['x2', n(x + width)], ['y1', n(mid)], ['y2', n(mid)]])
+        + element('path', [['class', 'ex-chart-markers'], ['d', markerPath(look.shape, x + width / 2, mid, lineHeight / 5)]]);
+}
+
+/** The lines across a panel's Stacks at their totals, over the bars (ADR-0750). */
+function totalsMarkup(totals: readonly PlacedTotal[]): string {
+    const d = totals.map(t => `M${n(t.x - t.halfWidth)},${n(t.y)}H${n(t.x + t.halfWidth)}`).join('');
+    // The halo keeps the line apart from a bar of its own colour.
+    return path('ex-chart-total ex-chart-total-halo', d) + path('ex-chart-total', d);
+}
+
 /** A panel's legend (ADR-0271): every series of the panel, a hidden one faded; a click or Enter hides or shows it. */
 export function legendMarkup(entries: readonly LegendEntry[], lineHeight: number): string {
     if (entries.length === 0) {
@@ -224,8 +247,7 @@ export function legendMarkup(entries: readonly LegendEntry[], lineHeight: number
         const box = e.box;
         const mid = box.y + box.height / 2;
         const content = element('rect', [['class', 'ex-chart-legend-hit'], ['x', n(box.x)], ['y', n(box.y)], ['width', n(box.width)], ['height', n(box.height)]])
-            + element('line', [['class', 'ex-chart-path'], ['x1', n(box.x)], ['x2', n(box.x + swatch)], ['y1', n(mid)], ['y2', n(mid)]])
-            + element('path', [['class', 'ex-chart-markers'], ['d', markerPath(e.look.shape, box.x + swatch / 2, mid, lh / 5)]])
+            + swatchMarkup(e.kind, e.look, box.x, mid, lh)
             + element('text', [['class', 'ex-chart-legend-name'], ['x', n(box.x + swatch + lh / 4)], ['y', n(mid)], ['dy', '0.35em']], escapeText(e.name));
         return element('g', [
             ['class', `ex-chart-legend-entry ${lookClasses(e.look)}${e.hidden ? ' ex-chart-hidden' : ''}`], ['role', 'button'], ['tabindex', '0'],
@@ -273,13 +295,19 @@ export function sizeKeyMarkup(key: SizeKey, lineHeight: number): string {
 }
 
 /** Every part of the panels, in drawing order and keyed as the screen keeps them: each panel's axes, series and legend, then the keys. */
-export function drawingParts(scene: ChartScene, lineHeight: number, angle: number): DrawingPart[] {
+export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart[] {
     const parts: DrawingPart[] = [];
     scene.panels.forEach((panel, i) => {
-        parts.push({ key: `axes:${panel.name}`, markup: axesMarkup(panel, scene.xTicks, i === scene.panels.length - 1, lineHeight, angle) });
-        for (const piece of panel.series) {
-            parts.push({ key: `${panel.volumeOf === null ? 'series:' : 'volume:'}${piece.id}`, markup: seriesMarkup(piece, panel.plot, lineHeight) });
+        parts.push({ key: `axes:${panel.name}`, markup: axesMarkup(panel, scene.xTicks, i === scene.panels.length - 1, lineHeight, scene.xAngle) });
+        // Bars first, so that no bar covers a line or a mark of its panel (ADR-0750).
+        const bars = panel.series.filter(p => p.kind === 'amount');
+        const drawn = (piece: SeriesPiece): DrawingPart =>
+            ({ key: `${panel.volumeOf === null ? 'series:' : 'volume:'}${piece.id}`, markup: seriesMarkup(piece, panel.plot, lineHeight) });
+        parts.push(...bars.map(drawn));
+        if (panel.totals.length > 0) {
+            parts.push({ key: `totals:${panel.name}`, markup: totalsMarkup(panel.totals) });
         }
+        parts.push(...panel.series.filter(p => p.kind !== 'amount').map(drawn));
         parts.push({ key: `legend:${panel.name}`, markup: legendMarkup(panel.legend, lineHeight) });
     });
     for (const key of scene.colourKeys) {
@@ -332,8 +360,7 @@ export function tooltipMarkup(reading: ChartReading | null, place: TooltipPlace,
     let out = element('div', [['class', 'ex-chart-tooltip-position']], escapeText(reading.position));
     for (const line of reading.lines) {
         const swatch = element('svg', [['class', 'ex-chart-swatch'], ['width', n(lh * 1.5)], ['height', n(lh)], ['aria-hidden', 'true']],
-            element('line', [['class', 'ex-chart-path'], ['x1', '0'], ['x2', n(lh * 1.5)], ['y1', n(lh / 2)], ['y2', n(lh / 2)]])
-            + element('path', [['class', 'ex-chart-markers'], ['d', markerPath(line.look.shape, lh * 0.75, lh / 2, lh / 5)]]));
+            swatchMarkup(line.kind, line.look, 0, lh / 2, lh));
         const note = line.note === null ? '' : element('span', [['class', 'ex-chart-tooltip-note']], escapeText(line.note));
         out += element('div', [['class', `ex-chart-tooltip-line ${lookClasses(line.look)}`], ['data-series', line.id]],
             swatch
@@ -344,6 +371,14 @@ export function tooltipMarkup(reading: ChartReading | null, place: TooltipPlace,
     }
     if (reading.more > 0) {
         out += element('div', [['class', 'ex-chart-tooltip-more']], escapeText(more(reading.more)));
+    }
+    for (const total of reading.totals) {
+        out += element('div', [['class', 'ex-chart-tooltip-line ex-chart-tooltip-total']],
+            element('span', [['class', 'ex-chart-swatch'], ['style', `width:${n(lh * 1.5)}px`]])
+            + element('span', [['class', 'ex-chart-tooltip-name']], escapeText(total.name))
+            // oxlint-disable-next-line ex-grid/no-stand-in-default -- ADR-0750: a stack that lacks a value has no total and shows a dash, its note naming the series
+            + element('span', [['class', 'ex-chart-tooltip-value']], escapeText(total.value ?? '–'))
+            + (total.note === null ? '' : element('span', [['class', 'ex-chart-tooltip-note']], escapeText(total.note))));
     }
     return element('div', [
         ['class', `ex-chart-tooltip${place.flip ? ' ex-chart-tooltip-flip' : ''}`],

@@ -305,6 +305,27 @@ public class ScriptChartTests : BunitContext
         Assert.Equal(JsonValueKind.Null, Parsed(json).GetProperty("series")[0].GetProperty("texts").ValueKind);
     }
 
+    [Fact] // ADR-0750 / ADR-0420, spine rule 1: a stack crosses by its name; a Format on one of its series would be asked to write the total, a value the browser computes, and is refused by name
+    public void A_stack_crosses_by_name_and_a_Format_on_its_series_is_refused()
+    {
+        var carry = ChartSeries.Of("carry", "Carry", SeriesKind.Amount, [P(0, 1)]) with { Stack = "P&L" };
+        var trading = ChartSeries.Of("trading", "Trading", SeriesKind.Amount, [P(0, 2)]) with { Stack = "P&L" };
+        var axis = ChartAxis.Categories(["Rates"]);
+        var limit = ChartSeries.Of("limit", "Limit", SeriesKind.Level, [P(0, 9)]);
+        var series = Parsed(ChartWire.Definition(new ChartDefinition(axis, [carry, trading, limit])).Json).GetProperty("series");
+        Assert.Equal("amount", series[0].GetProperty("kind").GetString());
+        Assert.Equal("P&L", series[1].GetProperty("stack").GetString());
+        Assert.Equal(JsonValueKind.Null, series[2].GetProperty("stack").ValueKind);
+
+        var formatted = trading with { Format = v => $"{v} USD" };
+        var refused = Assert.Throws<NotSupportedException>(() => ChartWire.Definition(new ChartDefinition(axis, [carry, formatted]))).Message;
+        Assert.Contains("'Trading' has a Format", refused, StringComparison.Ordinal);
+        Assert.Contains("the total of the stack 'P&L'", refused, StringComparison.Ordinal);
+        // Alone, it has no total, and its own values cross as the texts the Format writes.
+        var alone = ChartWire.Definition(new ChartDefinition(axis, [formatted])).Json;
+        Assert.Equal("[[2,\"2 USD\"]]", Parsed(alone).GetProperty("series")[0].GetProperty("texts").GetRawText());
+    }
+
     [Fact] // ADR-0420: a format code crosses as itself, for the Script Core's reader to write every value by, so a candle's change is written by it too
     public void A_format_code_crosses_as_itself_in_place_of_texts()
     {

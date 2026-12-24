@@ -5,8 +5,9 @@ the data's own terms, each with its **Series Kind** and **Appearance Keys** — 
 chart shows that is not a pixel of paint:
 
 - **Series Kind**: a Level is points joined only to their neighbours in the data; a Rate over an
-  interval and an Amount per period are steps with filled and open ends, an amount drawn per year. A
-  missing value is a gap, never a zero.
+  interval and an Amount per period are steps with filled and open ends, an amount drawn per year. An
+  Amount is a bar from zero, beside the others or in a **Stack** on top of them. A missing value is a gap,
+  never a zero, and a Stack that lacks one has no total.
 - **Axes**: proportional (dates, numbers, declared positions) or categories; ticks and labels that are
   left out rather than overprinted; zeros of a left and a right axis at the same height.
 - **Thinning**: past the plot's device pixels, each pixel keeps a series' first, last, minimum and

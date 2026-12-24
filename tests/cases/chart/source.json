@@ -739,6 +739,36 @@
       }
     },
     {
+      "name": "ADR-0344, ADR-0750: a series with an amount is refused by path, before any source is asked",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "amount",
+            "data": "steps",
+            "x": "x",
+            "y": "y"
+          }
+        ]
+      },
+      "sources": {
+        "pixels": 3,
+        "versions": {
+          "steps": []
+        }
+      },
+      "refused": {
+        "path": "series[0].kind",
+        "message": "series[0].kind \"amount\" does not draw a line a Chart Source can thin; a series read from one is a level, a rateOverInterval or an amountPerPeriod.",
+        "asked": 0
+      }
+    },
+    {
       "name": "ADR-0344: a series with a colour is refused by path, before any source is asked",
       "spec": {
         "version": 1,

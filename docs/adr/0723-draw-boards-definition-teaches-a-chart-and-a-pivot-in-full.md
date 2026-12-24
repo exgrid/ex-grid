@@ -23,6 +23,10 @@ copy of it. A pivot layout's JSON had no schema anywhere: its readers, C#'s `Piv
 
 The two copies of `draw_board`'s definition, `BoardSpec.Tool` and `boardSpecTool`, were kept equal by hand.
 
+*(2026-12-24, [ADR-0750](0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md): a chart
+draws bars. The definition now names the `amount` kind and its `stack` where it said that a chart draws no bars, and
+is about 600 characters longer for it. The trial below is of the definition as it was.)*
+
 ## Decisions
 
 - **`draw_board`'s schema describes a chart view and a pivot's layout in full.** A chart view is the Chart Spec of an

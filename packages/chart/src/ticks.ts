@@ -49,6 +49,8 @@ export interface AxisTicks {
     readonly depth: number;
     /** How many ticks kept their label. */
     readonly labelled: number;
+    /** The angle the labels are written at: the one asked for, or the one at which the names under bars fit (ADR-0750). */
+    readonly angle: number;
 }
 
 /** Round-number ticks: the range they cover and their step. */
@@ -213,7 +215,67 @@ export function fitLabels(ticks: readonly (readonly [position: number, label: st
             result.push(Object.freeze({ position: x, label: null }));
         }
     }
-    return Object.freeze({ ticks: Object.freeze(result), depth, labelled });
+    return Object.freeze({ ticks: Object.freeze(result), depth, labelled, angle });
+}
+
+/** The chart around the names under its bars, in pixels: how far across they may reach, and how far down. */
+export interface NameRoom {
+    /** The chart's width, which no name crosses. */
+    readonly width: number;
+    /** How far down a name at an angle may reach; one that would reach further is cut. */
+    readonly depth: number;
+}
+
+/**
+ * The names under bars (ADR-0750): each category's, written at the first of the asked angle, 45 and 90 degrees at
+ * which every one of them stands clear of its neighbours and inside the chart. Where even upright names do not
+ * fit, those that would touch are left out, which `labelled` counts.
+ */
+export function nameTicks(names: readonly (readonly [position: number, name: string])[], asked: number, map: (position: number) => number,
+    textWidth: (text: string) => number, lineHeight: number, room: NameRoom, gap = 4): AxisTicks {
+    const placed = names.map(([position, name]) => ({ position, name, x: map(position) }));
+    for (const angle of asked < 45 ? [asked, 45] : asked < 90 ? [asked] : []) {
+        const sin = Math.sin(angle * Math.PI / 180);
+        const cos = Math.cos(angle * Math.PI / 180);
+        let end = -Infinity;
+        let depth = 0;
+        const ticks: AxisTick[] = [];
+        for (const { position, name, x } of placed) {
+            // A slanted name is cut where it would reach too far down or past the chart's left edge, unless it would
+            // keep more of itself upright.
+            const length = angle === 0 ? Infinity : Math.min(room.depth / sin, (x - lineHeight * sin / 2) / cos);
+            if (length < room.depth && textWidth(name) > length) {
+                break;
+            }
+            const label = cut(name, length, textWidth);
+            const w = textWidth(label);
+            // Slanted names lie side by side, so what keeps them apart is their height across the slant.
+            const start = angle === 0 ? x - w / 2 : x - lineHeight / sin;
+            if (start < end || (angle === 0 && (start < 0 || x + w / 2 > room.width))) {
+                break;
+            }
+            end = angle === 0 ? x + w / 2 + gap : x;
+            depth = Math.max(depth, w * sin + lineHeight * cos);
+            ticks.push(Object.freeze({ position, label }));
+        }
+        if (ticks.length === placed.length) {
+            return Object.freeze({ ticks: Object.freeze(ticks), depth, labelled: ticks.length, angle });
+        }
+    }
+    return fitLabels(placed.map(({ position, name }) => [position, cut(name, room.depth, textWidth)] as const), 90, map, textWidth, lineHeight, 0);
+}
+
+// A name cut to `length` pixels, `…` saying so.
+function cut(name: string, length: number, textWidth: (text: string) => number): string {
+    if (textWidth(name) <= length) {
+        return name;
+    }
+    const letters = Array.from(name);
+    let kept = letters.length;
+    while (kept > 1 && textWidth(`${letters.slice(0, kept).join('').trimEnd()}…`) > length) {
+        kept--;
+    }
+    return `${letters.slice(0, kept).join('').trimEnd()}…`;
 }
 
 export type Unit = 'day' | 'month' | 'quarter' | 'year';

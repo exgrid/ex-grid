@@ -9,13 +9,27 @@ namespace ExChart.Engine;
 /// <param name="Value">Its value at the position, written through the series' format; null when it has none there.</param>
 /// <param name="Note">What the value is: a step's interval, a thinned pixel's count, interpolated or extrapolated, or why there is no value.</param>
 /// <param name="Y">The value's height in pixels, which the nearest lines are chosen by; null when it has none there.</param>
-public sealed record ReadingLine(string Id, string Name, SeriesLook Look, string? Value, string? Note, double? Y);
+public sealed record ReadingLine(string Id, string Name, SeriesLook Look, string? Value, string? Note, double? Y)
+{
+    /// <summary>Its Series Kind, which says whether the swatch is a line or a bar's box (ADR-0750).</summary>
+    public SeriesKind Kind { get; init; }
+}
+
+/// <summary>What a Stack adds up to at the position, under the tooltip's lines (ADR-0750).</summary>
+/// <param name="Name">What it is: the Stack's name, and that it is the total.</param>
+/// <param name="Value">The total, written as the Stack's first series writes its values; null where a series has no value.</param>
+/// <param name="Note">How many of the Stack's series it adds up where some are hidden, or which of them has no value.</param>
+public sealed record ReadingTotal(string Name, string? Value, string? Note);
 
 /// <summary>What the tooltip says at one position in one panel (ADR-0270).</summary>
 /// <param name="Position">The position, written as the axis writes it.</param>
 /// <param name="Lines">The lines shown, top to bottom: the nearest to the pointer's height, as many as fit the plot.</param>
 /// <param name="More">How many series are not listed, which the tooltip says as "and M more series"; never a silent cut.</param>
-public sealed record ChartReading(string Position, EquatableList<ReadingLine> Lines, int More);
+public sealed record ChartReading(string Position, EquatableList<ReadingLine> Lines, int More)
+{
+    /// <summary>The totals of the panel's Stacks at the position (ADR-0750).</summary>
+    public EquatableList<ReadingTotal> Totals { get; init; } = EquatableList<ReadingTotal>.Empty;
+}
 
 /// <summary>
 /// Reads the chart at the position under the pointer (ADR-0270): every visible series of the
@@ -43,12 +57,29 @@ public static class ChartReadings
             ? Candle(byId[piece.Id], piece, p, scene, axis, position)
             : Line(byId[piece.Id], piece, p, axis, position)).ToList();
 
-        // A header line, the lines, and the "more" line, all inside the plot's height.
-        var room = Math.Max(1, (int)Math.Floor(p.Plot.Height / metrics.LineHeight) - 2);
+        var totals = p.VolumeOf is null ? TotalsAt(definition, p, p.Series.Select(piece => byId[piece.Id]), position).ToEquatableList() : EquatableList<ReadingTotal>.Empty;
+
+        // A header line, the lines, the "more" line and the totals, all inside the plot's height.
+        var room = Math.Max(1, (int)Math.Floor(p.Plot.Height / metrics.LineHeight) - 2 - totals.Count);
         var shown = lines.Count <= room ? lines
             : lines.OrderBy(l => l.Y is { } y ? Math.Abs(y - pointerY) : double.PositiveInfinity).Take(room).ToList();
         var ordered = shown.OrderBy(l => l.Y ?? double.PositiveInfinity).ThenBy(l => lines.IndexOf(l)).ToEquatableList();
-        return new ChartReading(axis.Write(position), ordered, lines.Count - shown.Count);
+        return new ChartReading(axis.Write(position), ordered, lines.Count - shown.Count) { Totals = totals };
+    }
+
+    // What each Stack of two visible series or more adds up to at `x`. A total of what is shown says how many of the
+    // Stack's series that is, and a Stack that lacks a value has none (ADR-0750).
+    private static IEnumerable<ReadingTotal> TotalsAt(ChartDefinition definition, PanelScene panel, IEnumerable<ChartSeries> visible, double x)
+    {
+        var whole = Bars.StacksOf(definition.Series.Where(s => s.Panel == panel.Name));
+        foreach (var stack in Bars.StacksOf(visible).Where(stack => stack.Members.Count > 1))
+        {
+            if (Bars.At(stack, x) is not { } at) continue;
+            var all = whole.Single(w => w.Name == stack.Name).Members.Count;
+            var shown = stack.Members.Count < all ? $"{stack.Members.Count} of {all} series" : null;
+            var lacks = at.Missing.Count == 0 ? null : $"no value for {string.Join(", ", at.Missing)}";
+            yield return new ReadingTotal($"{stack.Name} total", at.Total is { } total ? stack.Members[0].Write(total) : null, Join(lacks, shown));
+        }
     }
 
     /// <summary>
@@ -78,7 +109,7 @@ public static class ChartReadings
             note = Join(note, $"{d.Title} {d.Values[m.Point] ?? "has no value"}");
         // A node with no label is named by its key (ADR-0321).
         var named = p.Name ?? (s.Edges.Count > 0 ? Convert.ToString(p.Row, CultureInfo.InvariantCulture) : null);
-        return new ChartReading(named ?? axis.Write(p.X), new[] { new ReadingLine(s.Id, s.Name, look, value, note, m.Y) }.ToEquatableList(), 0);
+        return new ChartReading(named ?? axis.Write(p.X), new[] { new ReadingLine(s.Id, s.Name, look, value, note, m.Y) { Kind = s.Kind } }.ToEquatableList(), 0);
     }
 
     /// <summary>
@@ -95,14 +126,14 @@ public static class ChartReadings
         var e = s.Edges[m.Edge.Index];
         string Key(object k) => Convert.ToString(k, CultureInfo.InvariantCulture) ?? "";
         return new ChartReading($"{Key(e.From)} → {Key(e.To)}",
-            new[] { new ReadingLine(s.Id, s.Name, look, $"edge from {Key(e.From)} to {Key(e.To)}", null, (m.Edge.Y1 + m.Edge.Y2) / 2) }.ToEquatableList(), 0);
+            new[] { new ReadingLine(s.Id, s.Name, look, $"edge from {Key(e.From)} to {Key(e.To)}", null, (m.Edge.Y1 + m.Edge.Y2) / 2) { Kind = s.Kind } }.ToEquatableList(), 0);
     }
 
     private static ReadingLine Line(ChartSeries s, SeriesPiece piece, PanelScene panel, ChartAxis axis, double x)
     {
         var vertical = s.Axis == AxisSide.Right ? panel.Right : panel.Left;
         double? Y(double height) => vertical is { } v ? v.YOf(height, panel.Plot) : null;
-        ReadingLine Make(string? value, string? note, double? y) => new(s.Id, s.Name, piece.Look, value, note, y);
+        ReadingLine Make(string? value, string? note, double? y) => new(s.Id, s.Name, piece.Look, value, note, y) { Kind = s.Kind };
 
         // A thinned pixel names its range, never one point as if it were the only one (ADR-0254).
         var thinned = piece.Thinned.FirstOrDefault(t => t.From <= x && x <= t.To);
@@ -127,6 +158,12 @@ public static class ChartReadings
         }
 
         var points = s.Points;
+        if (s.Kind == SeriesKind.Amount)
+        {
+            if (!points.Any(q => q.X == x)) return Make(null, "no amount here", null);
+            if (points.First(q => q.X == x).Y is not { } amount) return Make(null, "missing", null);
+            return Make(s.Write(amount), null, piece.Bars.Where(b => b.From <= x && x <= b.To).Select(b => (double?)b.EndY).FirstOrDefault());
+        }
         if (s.Kind == SeriesKind.Level)
         {
             var i = points.ToList().FindIndex(q => q.X == x);
@@ -152,7 +189,7 @@ public static class ChartReadings
     {
         var vertical = panel.Left;
         double? Y(double height) => vertical is { } v ? v.YOf(height, panel.Plot) : null;
-        ReadingLine Make(string? value, string? note, double? y) => new(s.Id, piece.Name, piece.Look, value, note, y);
+        ReadingLine Make(string? value, string? note, double? y) => new(s.Id, piece.Name, piece.Look, value, note, y) { Kind = s.Kind };
         var period = piece.Period;
         // The candles as drawn, over the range shown, so the tooltip reads what the plot draws.
         var candles = PriceRanges.Candles(s, scene.XFrom, scene.XTo, period);

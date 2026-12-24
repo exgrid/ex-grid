@@ -101,8 +101,8 @@ const surfaceKeys = ['data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScal
 const triangleKeys = ['data', 'a', 'b', 'c'];
 const axisKeys = ['values', 'title', 'scale', 'packed'];
 const seriesKeys = [
-    'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'label', 'panel', 'axis', 'fromZero', 'step', 'colour', 'size',
-    'key', 'edges', 'tooltip', 'interval', 'xInterval',
+    'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'label', 'panel', 'stack', 'axis', 'fromZero', 'step', 'colour',
+    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval',
 ];
 const edgeKeys = ['data', 'from', 'to'];
 const colourKeys = ['column', 'scale', 'centre', 'title'];
@@ -112,8 +112,8 @@ const priceColumns = ['open', 'high', 'low', 'close', 'volume'] as const;
 
 // The choices a key takes, in the order a refusal lists them.
 const kinds: ReadonlyMap<string, SeriesKind> = new Map([
-    ['level', 'level'], ['rateOverInterval', 'rateOverInterval'], ['amountPerPeriod', 'amountPerPeriod'], ['observation', 'observation'],
-    ['priceRange', 'priceRange'],
+    ['level', 'level'], ['rateOverInterval', 'rateOverInterval'], ['amountPerPeriod', 'amountPerPeriod'], ['amount', 'amount'],
+    ['observation', 'observation'], ['priceRange', 'priceRange'],
 ]);
 const axisValueChoices: ReadonlyMap<string, AxisValues> = new Map([['dates', 'dates'], ['numbers', 'numbers'], ['labels', 'labels']]);
 const axisScaleChoices: ReadonlyMap<string, AxisScale> = new Map([['proportional', 'proportional'], ['categories', 'categories'], ['logarithmic', 'logarithmic']]);
@@ -634,6 +634,10 @@ class Reader {
             sizeBy = { title: sizeTitle, values: columnValues(table, column, `${at}.column`, handle) };
         }
         const panel = optionalString(s, 'panel', path);
+        const stack = optionalString(s, 'stack', path);
+        if (stack !== undefined && kind !== 'amount') {
+            throw refuse(`${path}.stack`, `${path}.stack belongs to an amount: a ${kindText} added to another is no quantity.`);
+        }
         const axis = jsonMember(s, 'axis') === undefined ? 'left' : choice(s, 'axis', path, sideChoices, 'the vertical axis it reads on');
         const fromZero = optionalBool(s, 'fromZero', path);
         const step = jsonMember(s, 'step') === undefined ? 'preceding' : choice(s, 'step', path, stepChoices, 'which interval a step\'s point stands for');
@@ -648,6 +652,7 @@ class Reader {
             ...(colourBy === undefined ? {} : { colourBy }),
             ...(sizeBy === undefined ? {} : { sizeBy }),
             panel: panel === undefined ? '' : panel,
+            ...(stack === undefined ? {} : { stack }),
             axis,
             ...(fromZero === undefined ? {} : { fromZero }),
             step,

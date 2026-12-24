@@ -90,7 +90,7 @@ public static class ChartSpec
     internal static readonly string[] TriangleKeys = ["data", "a", "b", "c"];
     internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed"];
     internal static readonly string[] SeriesKeys =
-        ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "label", "panel", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval"];
+        ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "label", "panel", "stack", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval"];
     internal static readonly string[] EdgeKeys = ["data", "from", "to"];
     internal static readonly string[] ColourKeys = ["column", "scale", "centre", "title"];
     internal static readonly string[] SizeKeys = ["column", "title"];
@@ -102,6 +102,7 @@ public static class ChartSpec
         ["level"] = SeriesKind.Level,
         ["rateOverInterval"] = SeriesKind.RateOverInterval,
         ["amountPerPeriod"] = SeriesKind.AmountPerPeriod,
+        ["amount"] = SeriesKind.Amount,
         ["observation"] = SeriesKind.Observation,
         ["priceRange"] = SeriesKind.PriceRange,
     };
@@ -112,8 +113,9 @@ public static class ChartSpec
     public static ChartSpecTool Tool { get; } = new("draw_chart",
         "Draws a chart of data a capability already made. Name each table by the Data Handle the capability returned, and its columns; "
         + "never write the values themselves. Every series says its kind: level (a quantity at an instant), rateOverInterval "
-        + "(a rate constant over an interval), amountPerPeriod (a total over its interval), observation (one thing measured "
-        + "on two quantities, never joined) or priceRange (open, high, low and close); a level or an observation may carry an interval "
+        + "(a rate constant over an interval), amountPerPeriod (a total over its interval), amount (a quantity that "
+        + "belongs whole to one position, such as a desk's P&L: a bar from zero, one row a position), observation (one thing "
+        + "measured on two quantities, never joined) or priceRange (open, high, low and close); a level or an observation may carry an interval "
         + "read from lower and upper columns, with its meaning. A 3D surface is a spec with a surface in place of axis and series: "
         + "its x, y and z columns on a grid, or a mesh of the nodes' keys and a table of triangles. A spec that cannot be drawn is refused "
         + "with the path and the reason; an accepted one is answered with the chart said in words, to check against what was meant.",
@@ -308,7 +310,7 @@ public static class ChartSpec
               "properties": {
                 "id": { "type": "string", "description": "Its identity, unique in the chart." },
                 "name": { "type": "string", "description": "Its name in the legend and the tooltip." },
-                "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "observation", "priceRange"] },
+                "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "observation", "priceRange"] },
                 "data": { "type": "string", "description": "The Data Handle of the table its values are read from." },
                 "x": { "type": "string", "description": "The column of its positions across." },
                 "y": { "type": "string", "description": "The column of its values; every kind but priceRange." },
@@ -319,6 +321,7 @@ public static class ChartSpec
                 "volume": { "type": "string", "description": "A priceRange's volume column, optional." },
                 "label": { "type": "string", "description": "A column naming each point, for its tooltip." },
                 "panel": { "type": "string", "description": "The panel it is drawn in; series naming the same panel share it." },
+                "stack": { "type": "string", "description": "An amount's stack, for quantities that add up: a panel's amounts naming the same one stand on top of one another, and their total is said under this name." },
                 "axis": { "enum": ["left", "right"], "description": "The vertical axis it reads on." },
                 "fromZero": { "type": "boolean", "description": "Whether its axis reaches zero; false for a rate or a volatility." },
                 "step": { "enum": ["preceding", "following"], "description": "Which interval a step's point stands for." },
@@ -724,9 +727,14 @@ public static class ChartSpec
                 var column = Column(sizeElement, "column", at, handle, table, required: true)!;
                 result = result with { SizeBy = new PointSize(String(sizeElement, "title", at) ?? column, Values(table, column, $"{at}.column", handle)) };
             }
+            var panel = String(s, "panel", path) ?? "";
+            var stack = String(s, "stack", path);
+            if (stack is not null && kind != SeriesKind.Amount)
+                throw Refuse($"{path}.stack", $"{path}.stack belongs to an amount: a {kindText} added to another is no quantity.");
             return result with
             {
-                Panel = String(s, "panel", path) ?? "",
+                Panel = panel,
+                Stack = stack,
                 Axis = s.TryGetProperty("axis", out _)
                     ? Choice(s, "axis", path, new Dictionary<string, AxisSide> { ["left"] = AxisSide.Left, ["right"] = AxisSide.Right }, "the vertical axis it reads on")
                     : AxisSide.Left,

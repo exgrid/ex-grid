@@ -231,6 +231,37 @@ describe('createChart', () => {
         elsewhere.remove();
     });
 
+    it('ADR-0750, CH-3: an Amount is one path of bars, drawn before the lines, with a box in the legend and its stack\'s total in the tooltip', () => {
+        const { root } = mount({ definition: new ChartDefinition({
+            axis: { values: 'labels', title: 'Desk', labels: ['Rates', 'Credit', 'FX'] },
+            series: [
+                { id: 'limit', name: 'Limit', kind: 'level', points: points([9, 9, 9]) },
+                { id: 'carry', name: 'Carry', kind: 'amount', stack: 'P&L', points: points([0.1, 5, 2]) },
+                { id: 'trading', name: 'Trading', kind: 'amount', stack: 'P&L', points: points([0.2, -3, 1]) },
+            ],
+        }) });
+        // The limit's line is defined first and still drawn over the bars.
+        expect([...root.querySelectorAll('g.ex-chart-series')].map(g => g.getAttribute('data-series'))).toEqual(['carry', 'trading', 'limit']);
+        const carry = q(root, 'g.ex-chart-series[data-series="carry"]');
+        expect(carry.querySelectorAll('.ex-chart-bars')).toHaveLength(1);
+        expect(q(carry, '.ex-chart-bars').getAttribute('d')?.match(/M/g)).toHaveLength(3);
+        expect([...carry.querySelectorAll('.ex-chart-path, .ex-chart-markers')].every(e => e.getAttribute('d') === '')).toBe(true);
+        // Only the desk with values of both signs has the line that marks its total.
+        expect(q(root, 'path.ex-chart-total:not(.ex-chart-total-halo)').getAttribute('d')?.match(/M/g)).toHaveLength(1);
+        const swatches = [...root.querySelectorAll('.ex-chart-legend-entry')].map(e => [e.getAttribute('data-series'), e.querySelector('.ex-chart-bars') !== null, e.querySelector('.ex-chart-markers') !== null]);
+        expect(swatches).toEqual([['limit', false, true], ['carry', true, false], ['trading', true, false]]);
+
+        pointer('pointermove', at(root, 0.17));
+        expect(q(root, '.ex-chart-tooltip-position').textContent).toBe('Rates');
+        expect(q(root, '.ex-chart-tooltip-total').textContent).toBe('P&L total0.3');
+        // A dot marks where the guide crosses a line; a bar's end is on the bar.
+        expect(root.querySelectorAll('.ex-chart-dot')).toHaveLength(1);
+        click(q(root, '.ex-chart-legend-entry[data-series="trading"]'));
+        pointer('pointermove', at(root, 0.5));
+        expect(root.querySelector('.ex-chart-tooltip-total')).toBeNull();
+        expect(root.querySelector('.ex-chart-total')).toBeNull();
+    });
+
     it('ADR-0270: past what fits the plot\'s height the tooltip lists the nearest and says how many more', () => {
         const many = new ChartDefinition({
             axis: { values: 'numbers' },

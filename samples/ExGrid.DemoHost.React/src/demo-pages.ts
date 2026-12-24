@@ -111,6 +111,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'An exposure profile in two panels and a hazard curve drawn as steps: the tooltip lists every series at the pointer\'s date, the legend hides a series, a drag narrows the range, and Next run replaces the data keeping what the user changed (ADR-0252, ADR-0270 to ADR-0273).',
     },
     {
+        route: 'chart-amounts', title: 'Amounts as bars', group: 'ExChart',
+        description: 'Bars from zero: a desk\'s P&L beside its budget, a stack of both signs with a line at its total and one desk lacking a value, sixteen counterparties whose names stand at a slant, and a swap\'s cash flows on their dates (ADR-0750).',
+    },
+    {
         route: 'chart-bridge', title: 'Charting a selection', group: 'ExChart',
         description: 'A curve history charted from the grid\'s context menu: series in columns along the dates or in rows across the tenors, Add to chart, a refusal by name, a chart that keeps its rows through a recalculation and a deleted row, and a click that moves the grid\'s Focus (ADR-0258).',
     },

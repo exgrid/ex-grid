@@ -30,6 +30,8 @@ public static class ChartSummary
                 parts.Add($"{named}{(v.Side == AxisSide.Left ? "Left" : "Right")} axis, {Number(v.Min)} to {Number(v.Max)}.");
             foreach (var piece in panel.Series)
                 parts.Add(panel.VolumeOf is null ? Series(byId[piece.Id], axis, scene) : Volume(byId[piece.Id], axis, scene));
+            if (panel.VolumeOf is null)
+                parts.AddRange(Totals(definition.Series.Where(s => s.Panel == panel.Name), panel.Series.Select(p => p.Id).ToHashSet(), axis, scene));
         }
         if (!string.IsNullOrWhiteSpace(description)) parts.Add(description.Trim());
         return string.Join(" ", parts);
@@ -58,7 +60,40 @@ public static class ChartSummary
         var valued = points.Where(p => p.Y is not null).ToList();
         if (valued.Count == 0) return $"{s.Name}: no value in range.";
         var max = valued.MaxBy(p => p.Y!.Value.ToDouble());
+        if (s.Kind == SeriesKind.Amount)
+        {
+            // An Amount below zero is as much of the picture as the highest (ADR-0750).
+            var min = valued.MinBy(p => p.Y!.Value.ToDouble());
+            var lowest = min.Y!.Value.ToDouble() < 0 ? $", minimum {s.Write(min.Y!.Value)} at {axis.Write(min.X)}" : "";
+            return $"{s.Name}{(s.Stack is { } stack ? $" (stacked in {stack})" : "")}: maximum {s.Write(max.Y!.Value)} at {axis.Write(max.X)}{lowest}.";
+        }
         return $"{s.Name}: maximum {s.Write(max.Y!.Value)} at {axis.Write(max.X)}.";
+    }
+
+    // What each Stack of two visible series or more adds up to: its highest total, its lowest where that is below zero,
+    // and where a missing value leaves it with none (ADR-0750).
+    private static IEnumerable<string> Totals(IEnumerable<ChartSeries> members, HashSet<string> visible, ChartAxis axis, ChartScene scene)
+    {
+        foreach (var whole in Bars.StacksOf(members))
+        {
+            var shown = whole.Members.Where(s => visible.Contains(s.Id)).ToList();
+            if (shown.Count < 2) continue;
+            var at = Bars.Along(whole with { Members = shown }).Where(a => a.X >= scene.XFrom && a.X <= scene.XTo).ToList();
+            var valued = at.Where(a => a.Total is not null).ToList();
+            var lacking = at.Where(a => a.Total is null).ToList();
+            string Said(string which, StackAt a) => $"{which} {shown[0].Write(a.Total!.Value)} at {axis.Write(a.X)}";
+            var parts = new List<string>();
+            if (valued.Count > 0)
+            {
+                parts.Add(Said("maximum", valued.MaxBy(a => a.Total!.Value.ToDouble())!));
+                var min = valued.MinBy(a => a.Total!.Value.ToDouble())!;
+                if (min.Total!.Value.ToDouble() < 0) parts.Add(Said("minimum", min));
+            }
+            if (lacking.Count > 0) parts.Add($"none at {(lacking.Count == 1 ? axis.Write(lacking[0].X) : $"{lacking.Count} positions")}");
+            if (parts.Count == 0) continue;
+            var of = shown.Count < whole.Members.Count ? $" of {shown.Count} of {whole.Members.Count} series" : "";
+            yield return $"{whole.Name} total{of}: {string.Join(", ", parts)}.";
+        }
     }
 
     // A volume panel says the volume, never its series' prices again (ADR-0300).

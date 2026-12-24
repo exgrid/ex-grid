@@ -268,8 +268,8 @@ export class ChartElement {
     readonly #notice: HTMLDivElement;
     // The root's own properties the chart sets, so destroy() takes back only those.
     static readonly #rootProperties = ['width', 'font-size', '--ex-chart-line-height'] as const;
-    // The SVG parts of the scene last drawn, kept while the scene and the angle are the same.
-    #drawn: { readonly built: Built; readonly angle: number; readonly parts: readonly DrawingPart[] } | null = null;
+    // The SVG parts of the scene last drawn, kept while the scene is the same.
+    #drawn: { readonly built: Built; readonly parts: readonly DrawingPart[] } | null = null;
     #menuParts: readonly HTMLElement[] = [];
     // The Chrome's parts, while a slot is given for them (ADR-0390).
     #toolbarSlot: ChartSlot<ChartToolbarSlotContext> | null = null;
@@ -413,7 +413,7 @@ export class ChartElement {
         }
         const svg = svgFile({
             scene, width: this.#width, height: this.#height, fontSize: this.#fontSize, lineHeight: this.#lineHeight,
-            angle: this.#angle, summary: this.#summary, theme: screenTheme(this.#root),
+            summary: this.#summary, theme: screenTheme(this.#root),
         });
         if (format === 'svg') {
             save(name, mediaType(format), svg);
@@ -477,11 +477,6 @@ export class ChartElement {
     get #height(): number {
         const { height = 400 } = this.#options;
         return height;
-    }
-
-    get #angle(): number {
-        const style = this.#options.axisStyle;
-        return style?.angle === undefined ? 0 : style.angle;
     }
 
     #word(id: string, ...args: readonly string[]): string {
@@ -621,7 +616,8 @@ export class ChartElement {
         this.#readingY = y;
         const reading = readingAt(this.#options.definition, scene, this.#metrics, elementAt(scene.positions, index)[0], panel, y);
         this.#reading = reading;
-        this.#dots = reading.lines.flatMap(l => (l.y === null ? [] : [{ y: l.y, look: l.look }]));
+        // A bar's end is on the bar, not on the guide through the middle of its group (ADR-0750).
+        this.#dots = reading.lines.flatMap(l => (l.y === null || l.kind === 'amount' ? [] : [{ y: l.y, look: l.look }]));
     }
 
     // On a scatter the pointer is over the nearest mark, if any (ADR-0290), or else the nearest edge,
@@ -1477,8 +1473,8 @@ export class ChartElement {
         const lh = this.#lineHeight;
         const held = this.#heldEntry();
         const kept = new Map(this.#parts.map(p => [p.key, p]));
-        const drawn = this.#drawn !== null && this.#drawn.built === this.#built && this.#drawn.angle === this.#angle
-            ? this.#drawn : { built: this.#built, angle: this.#angle, parts: drawingParts(scene, lh, this.#angle) };
+        const drawn = this.#drawn !== null && this.#drawn.built === this.#built
+            ? this.#drawn : { built: this.#built, parts: drawingParts(scene, lh) };
         this.#drawn = drawn;
         const parts = [...drawn.parts, this.#bandPart(), this.#guidePart()].map(part => {
             const old = kept.get(part.key);

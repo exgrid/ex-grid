@@ -2,15 +2,51 @@
 @using ExGrid.Docs.Examples.Chart
 
 <DocsPage Product="ExChart" Title="Series and axes"
-          Lead="Each series declares its Series Kind and is drawn as what it is. A line between two points claims the quantity passed through every value between them, which is true of a level and false of an amount per period.">
+          Lead="Each series declares its Series Kind and is drawn as what it is. A line between two points claims the quantity passed through every value between them, which is true of a level and false of an amount.">
 
     <DocsSection Title="Series Kinds">
         <ul>
             <li><strong>Level</strong>: a quantity at an instant, as an exposure, a zero rate or a spread. Points, joined to their neighbours by a line. Its axis includes zero unless the series sets <code>FromZero = false</code>, and an axis that does not reach zero shows a break mark at its foot.</li>
             <li><strong>Rate over an interval</strong>: a hazard rate, or an instantaneous forward. A step with a filled end where it takes the value and an open end where it does not, and no riser.</li>
             <li><strong>Amount per period</strong>: a total over its interval, as CVA by bucket. A step whose height is the amount per year, so buckets that widen from quarters to years do not read as a jump in risk. The tooltip gives both, the amount and the amount a year.</li>
+            <li><strong>Amount</strong>: a quantity that belongs whole to one position, as a desk's P&amp;L, a counterparty's notional or a cash flow on its date. A bar from zero to its value. See <a href="exchart/series#amounts-as-bars">Amounts as bars</a> below.</li>
         </ul>
         <DocsExample Builtin="typeof(SeriesKinds)" Mud="typeof(SeriesKindsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Amounts as bars">
+        <p>
+            A series declared <code>SeriesKind.Amount</code> (<code>kind: 'amount'</code> in TypeScript and in a Chart
+            Spec) is drawn as upright bars, on labels, dates or numbers. Every bar stands on zero, so its height is its
+            value: <code>FromZero = false</code> is refused, and a vertical axis asked to be logarithmic stays
+            proportional and says why. The Amounts of one panel stand side by side at each position, in the order they
+            were handed in, whichever axis they read on, and a hidden series gives its place to the others. All the bars
+            of a chart have one width, which says nothing about time: an amount over a period, whose length matters, is
+            an Amount per period.
+        </p>
+        <p>
+            Amounts that name the same <code>Stack</code> stand on top of one another, the positive ones up from zero and
+            the negative ones down from it, and the tooltip and the chart's summary give the stack's exact total. Where a stack holds both
+            signs its height is not its total, so a line across it marks the total, as Credit's below. Only Amounts
+            stack: a level or a rate added to another is no quantity, and is refused by name, as are a stack across the
+            two vertical axes and one whose series are written by different format codes. In Blazor, write a stacked
+            series with a <code>FormatCode</code>, not a <code>Format</code>: the total is a value your function was
+            never handed.
+        </p>
+        <p>
+            A missing value draws no bar, where a value of zero draws a line on the axis, and the tooltip says
+            "missing". A stack that lacks a value has no total: the tooltip names what is missing instead of giving
+            the sum of the rest, and a note under the chart counts such stacks. Two amounts of one series at one
+            position are refused, never added up.
+        </p>
+        <p>
+            Every name under the bars is shown. Where they do not fit side by side they are written at a slant and then
+            upright, a very long one is cut with "…" and is whole in the tooltip, and if even upright names do not fit,
+            the chart says how many are left out. Where one Amount has more bars than the plot has pixels, each pixel
+            shows its lowest to its highest value, as for any thinned series; where several stand side by side, none is
+            drawn and a note says to narrow the range.
+        </p>
+        <DocsExample Builtin="typeof(Amounts)" Mud="typeof(AmountsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
     </DocsSection>
 
     <DocsSection Title="Gaps">

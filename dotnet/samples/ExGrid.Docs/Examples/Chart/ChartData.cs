@@ -71,4 +71,27 @@ public static class ChartData
         ChartSeries.Of("cva", "CVA", SeriesKind.AmountPerPeriod,
             [new(0, null), new(0.25, 300m), new(0.5, 290m), new(1, 560m), new(2, 1_050m), new(3, 980m), new(5, 1_800m), new(10, 3_900m)])
         with { Format = Money };
+
+    /// <summary>Six trading desks, the labels under the bars.</summary>
+    public static readonly string[] Desks = ["Rates", "FX", "Credit", "Equities", "Commodities", "XVA"];
+
+    /// <summary>One amount a desk, in USD millions: a null is a desk that has not reported, and draws no bar.</summary>
+    private static ChartSeries ByDesk(string id, string name, decimal?[] values) =>
+        ChartSeries.Of(id, name, SeriesKind.Amount, values.Select((v, i) => new ChartPoint(i, v is { } held ? ChartValue.Of(held) : null)))
+        with { FormatCode = "#,##0.0" };
+
+    /// <summary>The month's P&amp;L beside its budget, two amounts a desk.</summary>
+    public static IReadOnlyList<ChartSeries> ActualAndBudget() =>
+    [
+        ByDesk("actual", "Actual", [18.4m, 9.2m, -6.3m, 12.7m, 4.1m, -2.5m]),
+        ByDesk("budget", "Budget", [15.0m, 10.0m, 5.0m, 11.0m, 6.0m, 0.0m]),
+    ];
+
+    /// <summary>What the same P&amp;L came from, stacked: Commodities' vega is missing, so that stack has no total.</summary>
+    public static IReadOnlyList<ChartSeries> Explained() =>
+    [
+        ByDesk("carry", "Carry", [5.2m, 1.1m, 3.4m, 0.6m, 0.9m, 1.2m]) with { Stack = "P&L" },
+        ByDesk("delta", "Delta", [9.8m, 6.4m, -11.2m, 8.9m, 3.2m, -4.6m]) with { Stack = "P&L" },
+        ByDesk("vega", "Vega", [3.4m, 1.7m, 1.5m, 3.2m, null, 0.9m]) with { Stack = "P&L" },
+    ];
 }

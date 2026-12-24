@@ -55,12 +55,19 @@ public sealed record ChartSeries
     /// <summary>The panel it is drawn in; series naming the same panel share it.</summary>
     public string Panel { get; init; } = "";
 
+    /// <summary>
+    /// The Stack an Amount stands in (ADR-0750): the Amounts of a panel that name one Stack stand on top of
+    /// each other, and its name is what their total is called. Null stands it beside the others. The series of
+    /// one Stack read one axis and write their values one way, or the definition is refused.
+    /// </summary>
+    public string? Stack { get; init; }
+
     /// <summary>The keys its look is chosen by (ADR-0256); by default its colour key is its <see cref="Id"/>.</summary>
     public AppearanceKeys? Keys { get; init; }
 
     /// <summary>
     /// Whether its axis reaches zero. Null takes the default, which is yes (ADR-0253); a series read
-    /// away from zero — a rate, a volatility — says false. An Amount per period always reaches zero; an
+    /// away from zero — a rate, a volatility — says false. An Amount and an Amount per period always reach zero; an
     /// Observation reaches it only when it says true (ADR-0290).
     /// </summary>
     public bool? FromZero { get; init; }
@@ -71,7 +78,7 @@ public sealed record ChartSeries
     /// <summary>The ranges of an Interpolated series and each one's method (ADR-0257).</summary>
     public IReadOnlyList<Segment> Segments { get; init; } = [];
 
-    /// <summary>Its points, in increasing position; empty when it is sampled.</summary>
+    /// <summary>Its points, in increasing position, though an Amount's and an Observation's need no order; empty when it is sampled.</summary>
     public IReadOnlyList<ChartPoint> Points { get; init; } = [];
 
     /// <summary>An Observation's colour read from a column, one value a point, with its key always drawn (ADR-0320).</summary>
@@ -180,7 +187,7 @@ public sealed record ChartSeries
     public AppearanceKeys EffectiveKeys => Keys ?? new AppearanceKeys(Id);
 
     /// <summary>Whether its axis reaches zero, defaults applied.</summary>
-    public bool ReachesZero => Kind == SeriesKind.AmountPerPeriod || (Kind is SeriesKind.Observation or SeriesKind.PriceRange ? FromZero == true : FromZero != false);
+    public bool ReachesZero => Kind is SeriesKind.AmountPerPeriod or SeriesKind.Amount || (Kind is SeriesKind.Observation or SeriesKind.PriceRange ? FromZero == true : FromZero != false);
 
     /// <summary>A series of points.</summary>
     public static ChartSeries Of(string id, string name, SeriesKind kind, IEnumerable<ChartPoint> points) =>
