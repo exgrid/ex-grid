@@ -172,6 +172,9 @@ export interface ChartEdgeMark {
 }
 
 // @public
+export function chartFigures(definition: ChartDefinition, scene: ChartScene): readonly string[];
+
+// @public
 export type ChartFileFormat = 'csv' | 'svg' | 'png';
 
 // @public

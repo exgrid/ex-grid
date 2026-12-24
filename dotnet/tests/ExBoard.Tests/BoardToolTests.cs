@@ -104,7 +104,8 @@ public sealed class BoardToolTests
         Assert.True(answer.Accepted, answer.Text);
         Assert.StartsWith("Board \"Desk P&L\": 3 views in 2 rows. blotter (\"Trades\") is a grid of 3 rows over trades, showing Day, desk and P&L. "
             + "byDesk is a pivot of 3 rows of trades: rows desk; values Sum of pnl. daily is a chart. ", answer.Text, StringComparison.Ordinal);
-        Assert.EndsWith(" A selection in blotter narrows byDesk and daily on desk. \"Send to review\" hands on day of the rows selected in blotter, as output review.",
+        // What follows is the key figures, ADR-0761's.
+        Assert.Contains(" A selection in blotter narrows byDesk and daily on desk. \"Send to review\" hands on day of the rows selected in blotter, as output review.\nFigures, ",
             answer.Text, StringComparison.Ordinal);
         Assert.Equal(["trades"], answer.Board!.Inputs.Select(i => i.Name));
         Assert.Equal(3, answer.Bound!.Data["trades"].RowCount);

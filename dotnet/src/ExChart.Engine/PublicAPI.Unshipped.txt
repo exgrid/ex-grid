@@ -189,3 +189,4 @@ static ExChart.Engine.ReadingTotal.operator ==(ExChart.Engine.ReadingTotal? left
 ~override ExChart.Engine.PlacedJoin.ToString() -> string
 ~override ExChart.Engine.PlacedTotal.Equals(object obj) -> bool
 ~override ExChart.Engine.PlacedTotal.ToString() -> string
+static ExChart.Engine.ChartSummary.Figures(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene) -> System.Collections.Generic.IReadOnlyList<string!>!

@@ -55,10 +55,7 @@ public static class ChartSummary
             return said;
         }
         if (s.Kind == SeriesKind.Change) return Walk(s, axis, scene);
-        IEnumerable<ChartPoint> points = s.Sampler is { } f
-            ? scene.Positions.Where(p => p.Position >= f.From && p.Position <= f.To).Select(p => new ChartPoint(p.Position, f.ValueAt(p.Position)))
-            : s.Points.Where(p => p.X >= scene.XFrom && p.X <= scene.XTo);
-        var valued = points.Where(p => p.Y is not null).ToList();
+        var valued = SeenAlong(s, scene);
         if (valued.Count == 0) return $"{s.Name}: no value in range.";
         var max = valued.MaxBy(p => p.Y!.Value.ToDouble());
         if (s.Kind == SeriesKind.Amount)
@@ -118,6 +115,55 @@ public static class ChartSummary
             var of = shown.Count < whole.Members.Count ? $" of {shown.Count} of {whole.Members.Count} series" : "";
             yield return $"{whole.Name} total{of}: {string.Join(", ", parts)}.";
         }
+    }
+
+    /// <summary>
+    /// The key figures of each visible series in words, for an AI that drew the chart (ADR-0761), in the scene's order: of
+    /// a series read along the axis, how many values the view shows, unless it is sampled, and the first, the last, the
+    /// least and the greatest, each with its position and written as the series writes it; of an Observation, a Change and a
+    /// volume panel, what <see cref="Of"/> says of it, and after a panel's series what its Stacks add up to, in its words.
+    /// </summary>
+    /// <param name="definition">The chart.</param>
+    /// <param name="scene">The chart laid out as it is shown, its hidden series left out and its range kept to.</param>
+    public static IReadOnlyList<string> Figures(ChartDefinition definition, ChartScene scene)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(scene);
+        var axis = definition.Axis;
+        var byId = definition.Series.ToDictionary(s => s.Id);
+        return [.. scene.Panels.SelectMany(panel =>
+        {
+            var said = panel.Series.Select(piece =>
+            {
+                var s = byId[piece.Id];
+                if (panel.VolumeOf is not null) return Volume(s, axis, scene);
+                return s.Kind is SeriesKind.Observation or SeriesKind.Change ? Series(s, axis, scene) : Along(s, axis, scene);
+            });
+            return panel.VolumeOf is not null ? said
+                : said.Concat(Totals(definition.Series.Where(s => s.Panel == panel.Name), panel.Series.Select(p => p.Id).ToHashSet(), axis, scene));
+        })];
+    }
+
+    private static string Along(ChartSeries s, ChartAxis axis, ChartScene scene)
+    {
+        var seen = SeenAlong(s, scene);
+        if (seen.Count == 0) return $"{s.Name}: no value in range.";
+        string Said(ChartPoint p) => $"{s.Write(p.Y!.Value)} at {axis.Write(p.X)}";
+        if (seen.Count == 1) return $"{s.Name}: 1 value, {Said(seen[0])}.";
+        var min = seen.MinBy(p => p.Y!.Value.ToDouble());
+        var max = seen.MaxBy(p => p.Y!.Value.ToDouble());
+        // A sampled series is read at the plot's own positions, whose number says nothing of the data.
+        var many = s.Sampler is null ? string.Create(CultureInfo.InvariantCulture, $"{seen.Count} values, ") : "";
+        return $"{s.Name}: {many}first {Said(seen[0])}, last {Said(seen[^1])}, least {Said(min)}, greatest {Said(max)}.";
+    }
+
+    // The values a series read along the axis shows in the scene's range.
+    private static List<ChartPoint> SeenAlong(ChartSeries s, ChartScene scene)
+    {
+        IEnumerable<ChartPoint> points = s.Sampler is { } f
+            ? scene.Positions.Where(p => p.Position >= f.From && p.Position <= f.To).Select(p => new ChartPoint(p.Position, f.ValueAt(p.Position)))
+            : s.Points.Where(p => p.X >= scene.XFrom && p.X <= scene.XTo);
+        return [.. points.Where(p => p.Y is not null)];
     }
 
     // A volume panel says the volume, never its series' prices again (ADR-0300).

@@ -30,6 +30,7 @@ public class BoardSpecWritingTests
         BoardGridView grid => $"{view.Id}|{view.Title}|grid {grid.Grid.Data} {string.Join(",", grid.Grid.Columns)} {GridViewStateJson.Write(grid.Grid.ViewState)}",
         BoardPivotView pivot => $"{view.Id}|{view.Title}|pivot {pivot.Input} {PivotLayoutJson.Write(pivot.Layout)}",
         BoardChartView chart => $"{view.Id}|{view.Title}|chart {chart.Spec}",
+        BoardFigureView figure => $"{view.Id}|{view.Title}|figure {Cases.BoardSpecCaseTests.Figure(figure.Figure).ToJsonString()}",
         _ => throw new InvalidOperationException(view.GetType().Name),
     };
 

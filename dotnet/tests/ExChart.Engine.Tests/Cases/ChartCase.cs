@@ -157,7 +157,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             {
                 Allow(args, "figures", SceneKeys);
                 var d = Definition(op.GetProperty("definition"));
-                return ChartSummary.Figures(d, Scene(d, args), View(args.GetProperty("view")));
+                return ChartSummary.Figures(d, Scene(d, args));
             }
             case "csv":
             {

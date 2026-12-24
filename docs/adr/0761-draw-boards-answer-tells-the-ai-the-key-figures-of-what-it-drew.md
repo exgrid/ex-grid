@@ -22,8 +22,8 @@ layout's order:
   and its least and greatest value. A column whose format is a percent is told by its least and greatest alone, since
   percents do not add up.
 - **A chart**: for each series read along the axis, how many points, the first, the last, the least and the greatest, each
-  with its position. The other kinds are said as the chart's summary says them already
-  ([ADR-0275](0275-a-chart-is-read-aloud-as-a-summary-and-as-a-table.md)).
+  with its position. The other kinds, a Change's walk among them, are said as the chart's summary says them already
+  ([ADR-0275](0275-a-chart-is-read-aloud-as-a-summary-and-as-a-table.md)), and so is what a Stack adds up to, after its series.
 
 Each figure is written through the view's own format, so the AI says the number the user is looking at, not another
 rounding of it, and in the invariant culture, since `1.234` read by a model is not one number everywhere.
@@ -49,7 +49,7 @@ so that the AI does not take silence for nothing. A Figure View there is told, s
 
 ### 4. A host can leave the figures out
 
-`answerBoardSpec(…, { figures: false })` and `BoardAnswerOptions.Figures` answer as before. The figures of a Board go to
+`answerBoardSpec(…, { figures: false })` and `BoardSpec.Answer(…, figures: false)` answer as before. The figures of a Board go to
 whoever runs the model, and a host may have promised that no figure of its data does. They are told unless it says so: an
 AI that cannot say what it drew is what the user asked to have fixed, and a host that hands out `describe_data` already
 tells each column's extremes.

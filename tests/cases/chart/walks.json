@@ -2958,6 +2958,25 @@
           "is": "﻿Series,Desk,Value,Kind,Method\r\nP&L,Rates,0.1,change,\r\nP&L,Credit,0.2,change,\r\nP&L,FX,-0.4,change,\r\nP&L,Firm,-0.1,sum,\r\n"
         }
       ]
+    },
+    {
+      "name": "ADR-0761, ADR-0751: the figures an AI is told of a Change are its walk, never its changes and its totals together",
+      "definition": "explain",
+      "figures": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": [
+            "NPV: from 100 at Opening to 118 at Closing, largest rise 12 at Delta, largest fall -5 at Theta."
+          ]
+        }
+      ]
     }
   ]
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using ExGrid;
 using ExGrid.Data;
@@ -101,9 +102,78 @@ public class BoardSpecCaseTests
                 shown["columns"] = Names(pivot.Layout.Columns.Select(f => f.Field));
                 shown["values"] = Names(pivot.Layout.Values.Select(f => f.Field));
                 break;
+            case BoardFigureView figure:
+                shown["figure"] = Figure(figure.Figure);
+                break;
         }
         return shown;
     }
+
+    internal static JsonObject Figure(FigureSpecReading figure)
+    {
+        var shown = Part(figure);
+        shown["format"] = figure.Format;
+        if (figure.Tone is { } tone)
+            shown["tone"] = tone == ShapedTone.Sign ? "sign" : "negative";
+        shown["compare"] = new JsonArray([.. figure.Compare.Select(one =>
+        {
+            var compared = Part(one);
+            compared["label"] = one.Label;
+            if (one.Tone is { } toned)
+                compared["tone"] = FigureSpec.Written(toned);
+            return (JsonNode)compared;
+        })]);
+        if (figure.Trend is { } trend)
+        {
+            var line = Part(trend);
+            line["by"] = trend.By;
+            if (trend.Every is { } every)
+                line["every"] = FigureSpec.Written(every);
+            shown["trend"] = line;
+        }
+        return shown;
+    }
+
+    private static JsonObject Part(FigurePart part)
+    {
+        var shown = Measure(part);
+        if (part.Per is { } per)
+            shown["per"] = Measure(per);
+        return shown;
+    }
+
+    private static JsonObject Measure(FigureMeasure measure) => new()
+    {
+        ["data"] = measure.Data,
+        ["column"] = measure.Column,
+        ["aggregation"] = FigureSpec.Written(measure.Aggregation),
+        ["where"] = new JsonArray([.. measure.Where.Select(condition =>
+        {
+            var kept = new JsonObject { ["column"] = condition.Column };
+            if (condition is FigureList list)
+                kept["values"] = new JsonArray([.. list.Values.Select(Cell)]);
+            if (condition is FigureRange { From: { } from })
+                kept["from"] = Bound(from);
+            if (condition is FigureRange { To: { } to })
+                kept["to"] = Bound(to);
+            return (JsonNode)kept;
+        })]),
+    };
+
+    private static JsonNode? Bound(FigureBound bound) => bound.Day ? new JsonObject { ["day"] = Cell(bound.Value) } : Cell(bound.Value);
+
+    // A value as a boardInput case writes one of its kind.
+    private static JsonNode? Cell(object? value) => value switch
+    {
+        null => null,
+        string text => text,
+        bool flag => flag,
+        double number => number,
+        long number => number,
+        decimal number => BoardSpec.Canonical(number),
+        DateTime date => date.ToString("yyyy-MM-ddTHH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture),
+        _ => throw new InvalidOperationException(value.GetType().Name),
+    };
 
     private static JsonObject Read(string path) => JsonNode.Parse(File.ReadAllText(path))!.AsObject();
 }

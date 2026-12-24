@@ -5,6 +5,7 @@ using ExChart.Engine;
 using ExGrid;
 using ExGrid.Data;
 using ExPivot.Engine;
+using static ExBoard.Words;
 
 namespace ExBoard;
 
@@ -28,13 +29,15 @@ public static partial class BoardSpec
     /// is the Board (<c>board</c>) and the Data Handle each of its inputs is bound to now (<c>data</c>).
     /// </summary>
     public static BoardSpecTool Tool { get; } = new("draw_board",
-        "Draws a Board: grids, pivots and charts laid out in rows over data capabilities already made, with links that "
+        "Draws a Board: grids, pivots, charts and single figures laid out in rows over data capabilities already made, with links that "
         + "narrow one view by what is selected in another, and outputs the user hands on with a confirm. Declare each input's "
         + "columns and types as the capability or describe_data said its shape. In 'data', bind each input to the Data Handle the capability "
         + "returned, which costs no tokens whatever the data's size; only a small table you made yourself is written as its "
         + "rows, each an array of its values in the declared order. The Board, not the data, is what is saved and run again "
         + "without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the "
-        + "Board said in words, to check against what was meant. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, "
+        + "Board said in words, to check against what was meant, and with the figures its views show: a figure, a pivot's report, a grid's sums and a "
+        + "chart's first, last, least and greatest values. Answer the user from those figures, and never state one you worked out yourself; a large pivot is told by its first ten items, "
+        + "so sort it by its value to be told the greatest. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, "
         + "and the answer says what was kept and dropped; name views in 'reset' to drop the user's changes on them.",
         Schema);
 
@@ -65,7 +68,7 @@ public static partial class BoardSpec
 
     /// <summary>
     /// Reads the tool's input and answers as the tool answers the AI: the refusal, or the Board said in words,
-    /// bound to the tables its Data Handles name.
+    /// bound to the tables its Data Handles name, and ended with the key figures of what was drawn (ADR-0761).
     /// </summary>
     /// <param name="json">The tool's input: <c>{"board": {…}, "data": {"trades": "h-7f3a"}}</c>.</param>
     /// <param name="tables">The host's lookup from a Data Handle to its table, null for a handle it does not know.</param>
@@ -86,6 +89,20 @@ public static partial class BoardSpec
     /// <param name="diff">What the user has changed, as the Board last raised it; null for nothing.</param>
     /// <param name="drawn">The Board <paramref name="diff"/> was made on, the one the host drew last.</param>
     public static BoardSpecAnswer Answer(string json, Func<string, Snapshot?> tables, CultureInfo? culture, BoardDiff? diff, BoardReading? drawn)
+        => Answer(json, tables, culture, diff, drawn, figures: true);
+
+    /// <summary>
+    /// Reads the tool's input and answers as <see cref="Answer(string, Func{string, Snapshot?}, CultureInfo?, BoardDiff?, BoardReading?)"/>
+    /// does, ended with the key figures of what was drawn (<see cref="SayFigures"/>) unless <paramref name="figures"/> is
+    /// false (ADR-0761), as a host says that has promised that no figure of its data reaches the model.
+    /// </summary>
+    /// <param name="json">The tool's input: <c>{"board": {…}, "data": {…}, "reset": ["table"]}</c>.</param>
+    /// <param name="tables">The host's lookup from a Data Handle to its table, null for a handle it does not know.</param>
+    /// <param name="culture">The culture a grid's text is written in.</param>
+    /// <param name="diff">What the user has changed, as the Board last raised it; null for nothing.</param>
+    /// <param name="drawn">The Board <paramref name="diff"/> was made on, the one the host drew last.</param>
+    /// <param name="figures">Whether the answer ends with the key figures of what was drawn, so that the AI can say them.</param>
+    public static BoardSpecAnswer Answer(string json, Func<string, Snapshot?> tables, CultureInfo? culture, BoardDiff? diff, BoardReading? drawn, bool figures)
     {
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(tables);
@@ -111,7 +128,8 @@ public static partial class BoardSpec
                     : new BoardRefusedException(e.Path.Length == 0 ? "board" : $"board.{e.Path}", e.Message);
             }
             var reverted = resetting.Count == 0 ? "" : $" The user's changes to {And(resetting)} are dropped, as the call asks.";
-            return new BoardSpecAnswer(true, SayCall(Say(bound), data, byValue) + reverted, board, bound);
+            var told = figures ? $"\n{SayFigures(bound)}" : "";
+            return new BoardSpecAnswer(true, SayCall(Say(bound), data, byValue) + reverted + told, board, bound);
         }
         catch (BoardRefusedException e)
         {
@@ -279,7 +297,7 @@ public static partial class BoardSpec
             case BoundGridView grid:
                 // A tone is said, since a host whose theme sets no tone colour shows none (ADR-0721).
                 var tones = grid.Spec.Columns.Where(c => c.Tone is not null)
-                    .Select(c => $"{c.Header} toned {(c.Tone == ShapedTone.Sign ? "by its sign" : "below zero")}").ToList();
+                    .Select(c => $"{c.Header} {Toned(c.Tone == ShapedTone.Sign ? DifferenceTone.Sign : DifferenceTone.Negative)}").ToList();
                 return $"{named} is a grid of {(grid.Grid is { } held ? Count(held.Snapshot.RowCount, "row") : "rows fetched")} over {grid.View.Data[0]}, showing {And(grid.Columns.Select(c => c.Header))}{(tones.Count == 0 ? "" : $"; {And(tones)}")}.";
             case BoundPivotView pivot:
                 var layout = pivot.Layout;
@@ -303,10 +321,40 @@ public static partial class BoardSpec
                     return $"{named} is a chart that cannot be drawn: {e.Message}";
                 }
                 return $"{named} is a chart. {ChartSummary.Of(chart.Reading.Definition, scene, ChartView.All, chart.Reading.Title)}";
+            case BoundFigureView { Figure: var figure }:
+                // What a part took from the figure is said with the rest of it, so that what the AI left out is seen.
+                var tone = figure.Tone is { } sign ? $", {Toned(sign == ShapedTone.Sign ? DifferenceTone.Sign : DifferenceTone.Negative)}" : "";
+                var said = new List<string> { SayPart(figure) + tone };
+                said.AddRange(figure.Compare.Select(one => $"compared with {one.Label}, {SayPart(one)}{(one.Tone is { } rise ? $", the difference {Toned(rise)}" : "")}"));
+                if (figure.Trend is { } trend)
+                    said.Add($"its trend along {FigureSpec.TrendAxis(trend)}, {SayPart(trend)}");
+                return $"{named} is a figure: {string.Join("; ", said)}.";
             default:
-                return $"{named}.";
+                throw new InvalidOperationException($"Internal: a view of the type {view.GetType().Name}.");
         }
     }
+
+    private static string SayPart(FigurePart part)
+    {
+        if (part.Per is not { } per)
+            return SayMeasure(part);
+        // Two over the same rows are said once: `Sum of profit / Sum of revenue over trades (quarter: Q4)`.
+        return per.Data != part.Data || FigureSpec.WhereText(per.Where) != FigureSpec.WhereText(part.Where)
+            ? $"{SayMeasure(part)} / {SayMeasure(per)}"
+            : FigureSpec.NameOf(part) + OverRows(part);
+    }
+
+    private static string SayMeasure(FigureMeasure measure) => FigureSpec.MeasureName(measure) + OverRows(measure);
+
+    private static string OverRows(FigureMeasure measure) => $" over {measure.Data}{(measure.Where.Count == 0 ? "" : $" ({FigureSpec.WhereText(measure.Where)})")}";
+
+    private static string Toned(DifferenceTone tone) => tone switch
+    {
+        DifferenceTone.Sign => "toned by its sign",
+        DifferenceTone.Negative => "toned below zero",
+        DifferenceTone.Reversed => "toned as a loss where it rises",
+        _ => throw new InvalidOperationException($"Internal: the tone {tone}."),
+    };
 
     /// <summary>
     /// The rows an AI wrote for <paramref name="input"/> (ADR-0720): each an array of its values in the order the input
@@ -414,23 +462,10 @@ public static partial class BoardSpec
     }
 
     /// <summary>A decimal's digits without trailing zeros, as the Script Core writes a canonical decimal.</summary>
-    private static string Canonical(decimal value)
+    internal static string Canonical(decimal value)
     {
         var text = value.ToString(CultureInfo.InvariantCulture);
         return text.Contains('.', StringComparison.Ordinal) ? text.TrimEnd('0').TrimEnd('.') : text;
-    }
-
-    private static string Count(int count, string noun) => string.Create(CultureInfo.InvariantCulture, $"{count:N0} {noun}{(count == 1 ? "" : "s")}");
-
-    private static string And(IEnumerable<string> items)
-    {
-        var list = items.ToList();
-        return list.Count switch
-        {
-            0 => "nothing",
-            1 => list[0],
-            _ => $"{string.Join(", ", list.Take(list.Count - 1))} and {list[^1]}",
-        };
     }
 
     private const string Schema = """
@@ -478,7 +513,7 @@ public static partial class BoardSpec
                     "type": "object",
                     "required": ["id"],
                     "additionalProperties": false,
-                    "description": "One of grid, pivot and chart.",
+                    "description": "One of grid, pivot, chart and figure.",
                     "properties": {
                       "id": { "type": "string" },
                       "title": { "type": "string" },
@@ -546,6 +581,42 @@ public static partial class BoardSpec
                             "description": "Lines said under the chart, such as the data's source."
                           }
                         }
+                      },
+                      "figure": {
+                        "type": "object",
+                        "required": ["data", "column"],
+                        "additionalProperties": false,
+                        "description": "One number shown large: an aggregation of a column over the rows it keeps, with, as wanted, what it is divided by, what it is compared with and a small line of its history. For a question one number answers, and for a row of headline numbers above their detail, each a view of its own.",
+                        "properties": {
+                          "data": { "type": "string", "description": "The input it reads." },
+                          "column": { "type": "string", "description": "The column it summarises; one that is not a number takes count alone." },
+                          "aggregation": { "$ref": "#/$defs/figureAggregation" },
+                          "format": {
+                            "type": "string",
+                            "description": "An Excel format code for the figure and what it is compared with; left out only for a count and for the sum, max, min or product of an integer column, none of them divided."
+                          },
+                          "where": { "$ref": "#/$defs/figureWhere" },
+                          "tone": { "enum": ["sign", "negative"], "description": "The figure toned by its sign: a gain and a loss each, or a loss alone." },
+                          "per": { "$ref": "#/$defs/figurePer" },
+                          "compare": {
+                            "anyOf": [
+                              { "$ref": "#/$defs/figureComparison" },
+                              { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/figureComparison" } }
+                            ],
+                            "description": "Other figures shown under it, each with the difference and its share: a budget, a period before."
+                          },
+                          "trend": {
+                            "type": "object",
+                            "required": ["by"],
+                            "additionalProperties": false,
+                            "description": "The figure computed for each value of a column, drawn as a small line under it. It has no axis: a question about its points is a chart's.",
+                            "properties": {
+                              "by": { "type": "string", "description": "The column it runs along: a date, a number or text." },
+                              "every": { "enum": ["day", "month", "quarter", "year"], "description": "Groups a date column; day when left out." },
+                              "where": { "$ref": "#/$defs/figurePartWhere" }
+                            }
+                          }
+                        }
                       }
                     }
                   }
@@ -607,6 +678,58 @@ public static partial class BoardSpec
             }
           },
           "$defs": {
+            "figureAggregation": {
+              "enum": ["sum", "count", "average", "max", "min", "product", "countNumbers", "stdDev", "stdDevp", "var", "varp"],
+              "description": "sum when left out."
+            },
+            "figurePer": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "What the figure is divided by, each side aggregated first: a margin is the sum of profit per the sum of revenue, never an average of margins. Say what differs from the figure, one member at least; what is left out is the figure's own.",
+              "properties": {
+                "data": { "type": "string", "description": "Another input; the figure's where is then not its own." },
+                "column": { "type": "string" },
+                "aggregation": { "$ref": "#/$defs/figureAggregation" },
+                "where": { "$ref": "#/$defs/figurePartWhere" }
+              }
+            },
+            "figureComparison": {
+              "type": "object",
+              "required": ["label"],
+              "additionalProperties": false,
+              "description": "Say what differs from the figure, one of column, aggregation, per, where and data at least; what is left out is the figure's own. One that names a column or data is divided only by a per of its own. A target the user names is an input of its own, bound by its rows.",
+              "properties": {
+                "label": { "type": "string", "description": "What it is, shown beside it, such as Budget." },
+                "data": { "type": "string", "description": "Another input; the figure's where is then not its own." },
+                "column": { "type": "string" },
+                "aggregation": { "$ref": "#/$defs/figureAggregation" },
+                "per": { "$ref": "#/$defs/figurePer" },
+                "where": { "$ref": "#/$defs/figurePartWhere" },
+                "tone": { "enum": ["sign", "negative", "reversed"], "description": "The difference toned by its sign, or reversed where a rise is bad, as for a cost; left out, neither a rise nor a fall is said to be good." }
+              }
+            },
+            "figurePartWhere": {
+              "description": "As the figure's where, whose conditions it replaces column by column; null lifts the figure's condition on a column.",
+              "type": "object",
+              "additionalProperties": { "anyOf": [{ "$ref": "#/$defs/figureCondition" }, { "type": "null" }] }
+            },
+            "figureWhere": {
+              "type": "object",
+              "description": "The rows kept, by column, all of which must hold.",
+              "additionalProperties": { "$ref": "#/$defs/figureCondition" }
+            },
+            "figureCondition": {
+              "description": "A list of values, null for a Blank; or, for a number or a date, a range whose ends are both kept. A date takes a range alone, and one written without a time is its whole day.",
+              "anyOf": [
+                { "type": "array", "minItems": 1, "items": { "type": ["string", "number", "boolean", "null"] } },
+                {
+                  "type": "object",
+                  "minProperties": 1,
+                  "additionalProperties": false,
+                  "properties": { "from": { "type": ["string", "number"] }, "to": { "type": ["string", "number"] } }
+                }
+              ]
+            },
             "axis": {
               "type": "object",
               "additionalProperties": false,

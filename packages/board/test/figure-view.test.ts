@@ -70,7 +70,7 @@ describe('a Figure View bound (ADR-0760)', () => {
             "where": {"desk": ["Rates"]}, "per": {"where": {"desk": null}},
             "compare": [{"label": "FX", "where": {"desk": ["FX"]}}, {"label": "Budget", "column": "budget", "aggregation": "max"}]}}], "layout": [{"views": ["total"]}]}`), { trades }));
 
-        expect(share.shown).toMatchObject({ text: '50.0%', rowCount: 2, compared: [{ text: '25.0%', difference: '+25.0 pt' }, { label: 'Budget', text: '10000.0%' }] });
+        expect(share.shown).toMatchObject({ text: '50.0%', rowCount: 2, compared: [{ text: '25.0%', difference: '+25.0 pt' }, { label: 'Budget', text: '10000.0%', difference: '-9950.0 pt' }] });
     });
 
     it('draws its history by the month a date lies in, over the rows a link lets through', () => {

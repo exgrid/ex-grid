@@ -514,6 +514,29 @@ public sealed class ScriptBoardTests : BunitContext
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Bridge().Value.PivotItems(2, 3, Items(2)));
     }
 
+    [Theory] // ADR-0760 section 10: a source is declared with the Pivot Source it makes for the Board that shows a figure of it, wherever in the figure it is named
+    [InlineData("""{"data": "trades", "column": "pnl", "format": "0.0"}""", true)]
+    [InlineData("""{"data": "plan", "column": "pnl", "format": "0.0", "compare": {"label": "Actual", "data": "trades"}}""", true)]
+    [InlineData("""{"data": "plan", "column": "pnl", "format": "0.0"}""", false)]
+    public void ADR0760_a_source_a_figure_reads_is_declared_with_its_Pivot_Source(string figure, bool declared)
+    {
+        const string columns = """{"columns": [{"name": "pnl", "type": "decimal"}]}""";
+        var board = BoardSpec.Read($$"""
+            {"version": 1, "inputs": {"trades": {{columns}}, "plan": {{columns}}}, "views": [{"id": "total", "figure": {{figure}}}], "layout": [{"views": ["total"]}]}
+            """);
+        var rows = board.Input("trades")!.FromJson("""[{"pnl": 1}]""");
+        var source = new BoardSource(_ => ValueTask.FromResult(board.Input("trades")!.Shape), (_, _) => throw new InvalidOperationException("Not asked here.")) { Pivot = _ => PivotSource.From(rows) };
+        Render<ScriptBoard>(ps =>
+        {
+            ps.Add(p => p.Board, board);
+            ps.Add(p => p.Data, new Dictionary<string, Snapshot> { ["plan"] = rows });
+            ps.Add(p => p.Sources, new Dictionary<string, BoardSource> { ["trades"] = source });
+        });
+
+        var sent = Parsed(SourcesSent(Assert.Single(_module.Invocations["attach"]).Arguments[2])).GetProperty("trades").GetProperty("pivot");
+        Assert.Equal(declared ? JsonValueKind.Object : JsonValueKind.Null, sent.ValueKind);
+    }
+
     [Fact] // ADR-0370 section 3, spine rule 1: a Pivot Source made over a narrowing with other fields than the browser was told of is refused by name, and its pivot's questions with it
     public async Task ADR0370_a_Pivot_Source_unlike_the_one_declared_is_refused_by_name()
     {

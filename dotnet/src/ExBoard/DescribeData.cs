@@ -19,7 +19,6 @@ public sealed record DataDescriptionAnswer(bool Accepted, string Text);
 public static partial class BoardSpec
 {
     /// <summary>The longest a text value is told in full; a longer one is cut there and ends in "...".</summary>
-    private const int Told = 40;
 
     /// <summary>How many of a text column's most frequent values are told.</summary>
     private const int Frequent = 3;
@@ -122,9 +121,7 @@ public static partial class BoardSpec
             case SnapshotKind.Integer:
                 return Extremes(values.Cast<long>().ToList(), v => v.ToString(CultureInfo.InvariantCulture));
             case SnapshotKind.Date:
-                return Extremes(values.Cast<DateTime>().ToList(), v => v.TimeOfDay == TimeSpan.Zero
-                    ? v.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-                    : v.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture));
+                return Extremes(values.Cast<DateTime>().ToList(), DayText);
             case SnapshotKind.Double:
                 var all = values.Cast<double>().ToList();
                 var finite = all.Where(double.IsFinite).ToList();
@@ -141,12 +138,17 @@ public static partial class BoardSpec
                     counts[value] = counts.TryGetValue(value, out var seen) ? (seen.Count + 1, seen.Order) : (1, counts.Count);
                 var top = counts.OrderByDescending(p => p.Value.Count).ThenBy(p => p.Value.Order).Take(Frequent)
                     .Select(p => string.Create(CultureInfo.InvariantCulture,
-                        $"[{JsonSerializer.Serialize(p.Key.Length > Told ? $"{p.Key[..Told]}..." : p.Key)},{p.Value.Count}]"));
+                        $"[{JsonSerializer.Serialize(p.Key.Length > Words.LabelLength ? $"{p.Key[..Words.LabelLength]}..." : p.Key)},{p.Value.Count}]"));
                 return [string.Create(CultureInfo.InvariantCulture, $"\"distinct\":{counts.Count}"), $"\"top\":[{string.Join(",", top)}]"];
             default:
                 throw new InvalidOperationException($"{kind} is not a kind of column.");
         }
     }
+
+    /// <summary>A date as an AI is told it: with its time, unless that is midnight.</summary>
+    internal static string DayText(DateTime date) => date.TimeOfDay == TimeSpan.Zero
+        ? date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+        : date.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture);
 
     private static IEnumerable<string> Extremes<T>(List<T> values, Func<T, string> text)
         where T : IComparable<T>

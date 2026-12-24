@@ -28,7 +28,7 @@ export interface WireSource {
     /** Whether the C# source answers the values under a pivot's cells (`BoardSource.Under`). */
     readonly under: boolean;
     /** The fields and what they answer of every Pivot Source the C# source makes (`BoardSource.Pivot`), when a pivot
-     * view of the Board reads it, and `null` otherwise. */
+     * or a Figure View of the Board reads it, and `null` otherwise. */
     readonly pivot: Omit<WirePivotSource, 'generation'> | null;
 }
 
