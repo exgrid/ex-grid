@@ -30,7 +30,7 @@ public sealed class BoardDiff
     private static readonly string[] GroupKeys = ["by", "openLevels", "toggled"];
     private static readonly string[] PivotKeys = ["layout", "kinds"];
     private static readonly string[] ChartKeys = ["hidden", "range", "scale"];
-    private static readonly string[] SheetKeys = ["written", "workbook"];
+    private static readonly string[] SheetKeys = ["written", "workbook", "moved"];
     private static readonly string[] RangeKeys = ["from", "to", "yFrom", "yTo"];
 
     /// <summary>A Diff of nothing: the Board as it is written.</summary>
@@ -113,16 +113,21 @@ public sealed class BoardDiff
                     }
                     : Charts.TryGetValue(id, out var chart)
                         ? new JsonObject { ["chart"] = Chart(chart) }
-                        : new JsonObject
-                        {
-                            ["sheet"] = new JsonObject
-                            {
-                                ["written"] = JsonNode.Parse(Sheets[id].Written.ToJson()),
-                                ["workbook"] = JsonNode.Parse(Sheets[id].Workbook.ToJson()),
-                            },
-                        };
+                        : new JsonObject { ["sheet"] = Sheet(Sheets[id]) };
         }
         return new JsonObject { ["version"] = Version, ["views"] = views }.ToJsonString();
+    }
+
+    private static JsonObject Sheet(BoardSheetChange sheet)
+    {
+        var part = new JsonObject
+        {
+            ["written"] = JsonNode.Parse(sheet.Written.ToJson()),
+            ["workbook"] = JsonNode.Parse(sheet.Workbook.ToJson()),
+        };
+        if (sheet.Moved)
+            part["moved"] = true;
+        return part;
     }
 
     /// <summary>Whether <paramref name="other"/> holds the same parts: what <see cref="ToJson"/> writes is the same.</summary>
@@ -241,12 +246,15 @@ public sealed class BoardDiff
         {
             if (Of<BoardSheetView>(board, id, "sheet", dropped) is not { } view)
                 continue;
-            // The user's edits stand on the sheet they were made on: a row inserted moves what is under it, and laid over
-            // another sheet it would move something else (ADR-0800).
-            if (!SheetViewWorkbook.Writes(board, view, change.Written))
-                dropped.Add($"views.{id}.sheet: the Board writes this sheet anew, so what the user changed in it is dropped.");
-            else if (!SheetViewWorkbook.Same(change.Workbook, change.Written))
-                sheets[id] = change;
+            if (SheetViewWorkbook.Over(board, view, change) is not var (laid, conflicts))
+            {
+                dropped.Add($"views.{id}.sheet: the Board writes this sheet anew, and the user had moved cells of it, so what the user changed in it is dropped.");
+                continue;
+            }
+            if (conflicts.Count > 0)
+                dropped.Add($"views.{id}.sheet: {SheetSaid.SayConflicts(laid, change.Workbook, conflicts)}; what the Board writes is shown.");
+            if (!SheetViewWorkbook.Same(laid.Workbook, laid.Written))
+                sheets[id] = laid;
         }
         return new BoardDiffReading(new BoardDiff(grids, pivots, charts, sheets), dropped.AsReadOnly());
     }
@@ -257,7 +265,7 @@ public sealed class BoardDiff
     /// Board's newer word and drops the user's change to it — a grid's sorts, its filter, its columns' order, a
     /// column's width or pin, the groups opened or closed; a pivot's layout; a chart's range and scale, when its axis changed — and every other part
     /// is kept. A part dropped where the user had changed it is named; one where the user had not is the Board's own
-    /// and goes unsaid. A sheet's part is kept whole or dropped whole, by what it was made on. What no longer fits <paramref name="board"/> at all is <see cref="FitTo"/>'s, laid after this.
+    /// and goes unsaid. A sheet's part is merged cell by cell by <see cref="FitTo"/>, which needs no Board drawn: the part holds what it was made on (ADR-0804). What no longer fits <paramref name="board"/> at all is <see cref="FitTo"/>'s, laid after this.
     /// </summary>
     /// <param name="drawn">The Board this Diff was made on.</param>
     /// <param name="board">The Board sent since.</param>
@@ -707,7 +715,12 @@ public sealed class BoardDiff
                 throw new BoardRefusedException($"{path}.{name}", e.Message);
             }
         }
-        return new BoardSheetChange(Document("written"), Document("workbook"));
+        var moved = sheet.ContainsKey("moved")
+            ? sheet["moved"] is JsonValue said && said.TryGetValue<bool>(out var value)
+                ? value
+                : throw new BoardRefusedException($"{path}.moved", "A sheet's part says whether the user moved cells of it in 'moved', true or false.")
+            : false;
+        return new BoardSheetChange(Document("written"), Document("workbook"), moved);
     }
 
     private static BoardChartChange ReadChart(JsonNode? node, string path)
@@ -955,19 +968,33 @@ public sealed class BoardChartChange
 }
 
 /// <summary>A sheet's part of a Board Diff (ADR-0800): the Workbook as the Board wrote it when the user changed it, and as
-/// the user left it. It is laid only over a Board that writes the same sheet.</summary>
+/// the user left it. Over a Board that writes the sheet otherwise, each cell is merged (ADR-0804).</summary>
 public sealed class BoardSheetChange
 {
     /// <summary>A sheet's part.</summary>
     /// <param name="written">The Workbook Document the Board wrote.</param>
     /// <param name="workbook">The Workbook Document as the user left it.</param>
     public BoardSheetChange(WorkbookDocument written, WorkbookDocument workbook)
+        : this(written, workbook, false)
+    {
+    }
+
+    /// <summary>A sheet's part, whose cells the user may have moved.</summary>
+    /// <param name="written">The Workbook Document the Board wrote.</param>
+    /// <param name="workbook">The Workbook Document as the user left it.</param>
+    /// <param name="moved">Whether the user moved cells of it.</param>
+    public BoardSheetChange(WorkbookDocument written, WorkbookDocument workbook, bool moved)
     {
         ArgumentNullException.ThrowIfNull(written);
         ArgumentNullException.ThrowIfNull(workbook);
         Written = written;
         Workbook = workbook;
+        Moved = moved;
     }
+
+    /// <summary>Whether the user moved cells, inserting, deleting or sorting rows or columns, or renamed a Sheet: an address
+    /// then names other cells in the two documents, so the part is laid only over a Board that writes the same sheet.</summary>
+    public bool Moved { get; }
 
     /// <summary>The Workbook Document the Board wrote.</summary>
     public WorkbookDocument Written { get; }

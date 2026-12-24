@@ -7,12 +7,14 @@ import { createGrid, type GridChrome, type GridHandle, type GridOptions, type Te
 import { BoardRefusedError, type Snapshot } from '@ex-grid/data';
 import { createPivot, type PivotChrome, type PivotHandle, type PivotSelectionChangedEvent, type PivotViewOptions } from '@ex-grid/pivot';
 import { createSheet, type SheetChrome, type SheetHandle, type SheetOptions } from '@ex-grid/sheet';
+import type { WorkbookDocument } from '@ex-grid/sheet-engine';
 import type { BoardDiff } from './board-diff';
 import type { BoardOutput } from './board-output';
 import type { BoardSource } from './board-source';
 import type { BoardCell, BoardReading, BoardRow } from './board-spec';
 import { bindBoard, bindBoardThrough, type BoundBoard, type BoundChartView, type BoundFigureView, type BoundGridView, type BoundPivotView } from './bound-board';
 import type { BoundSheetView } from './bound-sheet';
+import { sameWorkbook } from './sheet-workbook';
 import { emsOf, type FigureTrendPoint } from './figure';
 import { figureName, keptText } from './figure-spec';
 import { elementAt, messageOf } from './must';
@@ -148,6 +150,17 @@ interface Mounted {
     readonly dress: () => void;
 }
 
+// A Sheet a Board drew, which the next Board draws its view of the same id with, so that its undo stack stays (ADR-0804).
+interface KeptSheet {
+    readonly id: string;
+    readonly host: HTMLElement;
+    readonly sheet: SheetHandle;
+    /** The document the Sheet has: the one it was given, or raised, last. */
+    given: WorkbookDocument;
+    /** Whether the user had moved cells before the Sheet was made, which its undo stack does not know. */
+    movedBefore: boolean;
+}
+
 /** @internal Draws a Board with the mounts it is given; {@link createBoard} hands it the family's. */
 export class BoardDrawing {
     readonly #element: HTMLElement;
@@ -163,6 +176,10 @@ export class BoardDrawing {
     // The Board last bound, on which the user's changes kept are made, through a refusal between too (ADR-0722).
     #drawn: BoardReading | undefined;
     #mounted: Mounted[] = [];
+    // The Sheets drawn, and those of the Board before while the next is bound.
+    #sheets: KeptSheet[] = [];
+    #kept: KeptSheet[] = [];
+    #keptLocale: string | undefined;
     #unsubscribe: (() => void)[] = [];
     // Set while a binding is under way, and left set by one that threw, so the next update binds again rather than
     // keep the emptied Board.
@@ -216,6 +233,7 @@ export class BoardDrawing {
         if (this.#destroyed) return;
         this.#destroyed = true;
         this.#clear();
+        this.#dropKept();
         this.#element.classList.remove('ex-board');
         Object.assign(this.#element.style, this.#ownStyle);
     }
@@ -236,6 +254,7 @@ export class BoardDrawing {
     }
 
     #bind(laid: BoardDiff | undefined, drawn?: BoardReading): void {
+        this.#keepSheets();
         this.#clear();
         this.#binding = true;
         const { board, data, sources, locale = 'invariant' } = this.#options;
@@ -285,7 +304,24 @@ export class BoardDrawing {
         this.#adopt(bound);
     }
 
+    // Takes the Sheets the next Board draws too out of what is cleared, their elements with them. Another locale is another
+    // culture's Workbook, so it keeps none.
+    #keepSheets(): void {
+        const { board } = this.#options;
+        const stay = (kept: KeptSheet) => this.#keptLocale === this.#locale() && board.views.some(view => view.kind === 'sheet' && view.id === kept.id);
+        const all = [...this.#kept, ...this.#sheets];
+        this.#sheets = [];
+        this.#kept = all.filter(stay);
+        for (const kept of all) if (!this.#kept.includes(kept)) kept.sheet.destroy();
+    }
+
+    #dropKept(): void {
+        for (const { sheet } of this.#kept) sheet.destroy();
+        this.#kept = [];
+    }
+
     #refuse(error: BoardRefusedError): void {
+        this.#dropKept();
         const refusal = made('div', 'ex-board-refusal', error.path === '' ? error.message : `${error.path}: ${error.message}`);
         refusal.setAttribute('role', 'alert');
         this.#element.append(refusal);
@@ -322,7 +358,9 @@ export class BoardDrawing {
         } finally {
             // A view whose mount threw leaves none of the others running behind it.
             if (this.#mounted.length !== bound.views.length) this.#clear();
+            this.#dropKept();
         }
+        this.#keptLocale = this.#locale();
         this.#unsubscribe.push(bound.subscribe(() => { for (const mounted of this.#mounted) mounted.redraw(); }));
         // A grid's sort and filter are its source's (ADR-0001), which says when they move; a narrowing moves only its
         // rows, and raises no Diff.
@@ -361,7 +399,8 @@ export class BoardDrawing {
     // Raises the Diff when it now differs from the one last raised.
     #changed(): void {
         const bound = this.#bound;
-        if (bound === undefined) return;
+        // What a Sheet that stays says as the Board's changes are done on it is the Board's, raised once all is drawn.
+        if (bound === undefined || this.#binding) return;
         const diff = bound.diff;
         if (this.#raised !== undefined && diff.sameAs(this.#raised)) return;
         this.#raised = diff;
@@ -618,28 +657,51 @@ export class BoardDrawing {
         };
     }
 
-    #sheet(bound: BoundBoard, view: BoundSheetView, row: BoardRow, cell: BoardCell, shares: number, host: HTMLElement): Mounted {
+    // A Sheet of the Board before that shows this view now, and whether it does: as it is, or with what the Board changes done on
+    // it as one step the user undoes (ADR-0804). The rest are drawn anew.
+    #keptSheet(view: BoundSheetView): KeptSheet | undefined {
+        const at = this.#kept.findIndex(kept => kept.id === view.view.id);
+        const kept = this.#kept[at];
+        if (kept === undefined) return undefined;
+        const shown = kept.sheet.workbook.toDocument();
+        if (!sameWorkbook(shown, view.document)) {
+            // Cells the user moved are not those the Board writes at their addresses.
+            if (kept.movedBefore || kept.sheet.cellsMoved || !kept.sheet.revise(view.document)) return undefined;
+        }
+        this.#kept.splice(at, 1);
+        return kept;
+    }
+
+    #sheet(bound: BoundBoard, view: BoundSheetView, row: BoardRow, cell: BoardCell, shares: number, empty: HTMLElement): Mounted {
+        const before = this.#keptSheet(view);
+        const host = before === undefined ? empty : before.host;
+        if (before !== undefined) empty.replaceWith(host);
         // A Sheet stretches, and is as wide as Excel's last column. In an element as wide as what it holds, as the Wrappers'
         // is, it would be given that width and paint every column of it: it holds nothing open, and asks for its share of
         // the Board's width, as a figure does (ADR-0800).
         const place = (): void => { host.style.setProperty('contain-intrinsic-inline-size', `${this.#share(row, cell, shares)}px`); };
         host.style.setProperty('contain', 'inline-size');
         place();
-        const options = (): SheetOptions => ({
-            document: view.document,
+        const options = (document: WorkbookDocument): SheetOptions => ({
+            document,
             locale: this.#locale(),
             // The height is the cells' (ADR-0800): the Sheet Tabs stand only where there is more than one Sheet to choose.
             showSheetTabs: view.document.sheets.length > 1,
             viewportHeight: row.height,
             viewportWidth: 'stretch',
             ...this.#sheetChrome(),
-            onWorkbookChanged: document => {
+            onWorkbookChanged: raised => {
                 if (this.#bound !== bound) return;
-                view.edit(document);
+                drawn.given = raised;
+                view.edit(raised, drawn.movedBefore || drawn.sheet.cellsMoved);
                 this.#changed();
             },
         });
-        const sheet = this.#mounts.sheet(host, options());
+        const drawn = before === undefined
+            ? { id: view.view.id, host, sheet: this.#mounts.sheet(host, options(view.document)), given: view.document, movedBefore: view.change?.moved === true }
+            : before;
+        const { sheet } = drawn;
+        if (before !== undefined) sheet.update(options(drawn.given));
         let read = view.tables;
         const push = (): void => {
             for (const [name, rows] of read) sheet.pushLinkedTable(name, rows);
@@ -647,15 +709,21 @@ export class BoardDrawing {
             sheet.fitColumns();
         };
         push();
+        this.#sheets.push(drawn);
         return {
-            destroy: () => { sheet.destroy(); },
+            destroy: () => {
+                // One the next Board may draw with is no longer among these, and is let go when it does not.
+                if (!this.#sheets.includes(drawn)) return;
+                this.#sheets = this.#sheets.filter(other => other !== drawn);
+                sheet.destroy();
+            },
             redraw: () => {
                 place();
                 if (view.tables === read) return;
                 read = view.tables;
                 push();
             },
-            dress: () => { sheet.update(options()); },
+            dress: () => { sheet.update(options(drawn.given)); },
         };
     }
 

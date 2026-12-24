@@ -3754,6 +3754,39 @@ export class Sheet {
             s => s.#putLevelsAndCells(rowsAfter, columnsAfter, after, false));
     }
 
+    /**
+     * Makes the Sheet record what `document` does of its cells, the formats of its rows and columns and the widths set on
+     * its columns, as one step; a width an entry widened a column to stays where the document gives none. What a document
+     * records besides is not looked at. @internal
+     */
+    revise(document: SheetDocument): SheetStep {
+        const [rowsBefore, columnsBefore] = [new Map(this.#rowFormats), new Map(this.#columnFormats)];
+        const [rowsAfter, columnsAfter] = [new Map<number, AxisFormat>(), new Map<number, AxisFormat>()];
+        for (const run of document.rows) for (let row = run.first; row <= run.last; row++) rowsAfter.set(row, this.#opened(run.level));
+        for (const run of document.columns) for (let column = run.first; column <= run.last; column++) columnsAfter.set(column, this.#opened(run.level));
+        const held = new Map([...this.#cells.values()].filter(cell => cell.entry !== undefined || cell.isFormatted).map(cell => [cell.address.key, cell.address]));
+        const states: AddressedState[] = [];
+        for (const cell of document.cells) {
+            held.delete(cell.address.key);
+            const state = new CellState(cell.entry, undefined, cell.numberFormat?.openedIn(this.culture), cell.alignment, cell.font, cell.fill, cell.borders, cell.locked);
+            if (!state.sameRecord(this.#stateAt(cell.address).recorded)) states.push({ address: cell.address, state });
+        }
+        // What is left the document does not hold.
+        for (const address of held.values()) states.push({ address, state: CellState.blank });
+        const before = this.record(states.map(state => state.address));
+        const widthsBefore = this.columnWidthsNow();
+        const widthsAfter = new Map([...widthsBefore].filter(([, width]) => width.kind === 'widenedByEntry'));
+        for (const run of document.columnWidths) {
+            for (let column = run.first; column <= run.last; column++) widthsAfter.set(column, new SheetColumnWidth(run.width, run.kind));
+        }
+        const put = (rows: ReadonlyMap<number, AxisFormat>, columns: ReadonlyMap<number, AxisFormat>, cells: readonly AddressedState[], widths: ReadonlyMap<number, SheetColumnWidth>): SheetChange => {
+            const change = this.#putLevelsAndCells(rows, columns, cells, false);
+            return new SheetChange(change.valueChanges, change.recalculated, change.rows, this.restoreColumnWidths(widths).columns, change.reformatsUnnamedRows);
+        };
+        return new SheetStep(this, put(rowsAfter, columnsAfter, states, widthsAfter),
+            () => put(rowsBefore, columnsBefore, before, widthsBefore), () => put(rowsAfter, columnsAfter, states, widthsAfter));
+    }
+
     /** Puts the row and column levels as given, then the cells, each settled against those levels when `settle`, as one change. */
     #putLevelsAndCells(rows: ReadonlyMap<number, AxisFormat>, columns: ReadonlyMap<number, AxisFormat>, cells: Iterable<AddressedState>, settleCells: boolean): SheetChange {
         const rowsNow = this.#rowFormats;

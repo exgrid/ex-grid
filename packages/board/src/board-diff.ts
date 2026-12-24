@@ -22,7 +22,8 @@ import type { GridViewSpecReading } from './grid-view-spec';
 import { members } from './json-members';
 import { tupleKey, valueAt, type BoardValue } from './link-condition';
 import { elementAt } from './must';
-import { sameWorkbook, writesSheet } from './sheet-workbook';
+import { sayConflicts } from './sheet-said';
+import { sameWorkbook, sheetOver } from './sheet-workbook';
 
 const rootKeys = ['version', 'views'];
 const partKinds = ['grid', 'pivot', 'chart', 'sheet'] as const;
@@ -30,7 +31,7 @@ const gridKeys = ['viewState', 'hidden', 'kinds', 'groups'];
 const groupKeys = ['by', 'openLevels', 'toggled'];
 const pivotKeys = ['layout', 'kinds'];
 const chartKeys = ['hidden', 'range', 'scale'];
-const sheetKeys = ['written', 'workbook'];
+const sheetKeys = ['written', 'workbook', 'moved'];
 const rangeKeys = ['from', 'to', 'yFrom', 'yTo'] as const;
 const scales: readonly AxisScale[] = Object.freeze(['proportional', 'categories', 'logarithmic']);
 
@@ -136,17 +137,21 @@ export class BoardChartChange {
 }
 
 /** A sheet's part of a Board Diff (ADR-0800): the Workbook as the Board wrote it when the user changed it, and as the user
- * left it. It is laid only over a Board that writes the same sheet. */
+ * left it. Over a Board that writes the sheet otherwise, each cell is merged (ADR-0804). */
 export class BoardSheetChange {
     /** The Workbook Document the Board wrote. */
     readonly written: WorkbookDocument;
     /** The Workbook Document as the user left it. */
     readonly workbook: WorkbookDocument;
+    /** Whether the user moved cells, inserting, deleting or sorting rows or columns, or renamed a Sheet: an address then names
+     * other cells in the two documents, so the part is laid only over a Board that writes the same sheet. */
+    readonly moved: boolean;
 
     /** A sheet's part. */
-    constructor(written: WorkbookDocument, workbook: WorkbookDocument) {
+    constructor(written: WorkbookDocument, workbook: WorkbookDocument, moved = false) {
         this.written = written;
         this.workbook = workbook;
+        this.moved = moved;
         Object.freeze(this);
     }
 }
@@ -248,7 +253,7 @@ export class BoardDiff {
             return `{"pivot":{"layout":${writeJsonText(readJsonText(writePivotLayoutJson(pivot.layout)))},"kinds":${kindsJson(pivot.kinds)}}}`;
         }
         const sheet = this.sheets.get(id);
-        if (sheet !== undefined) return `{"sheet":{"written":${workbookJson(sheet.written)},"workbook":${workbookJson(sheet.workbook)}}}`;
+        if (sheet !== undefined) return `{"sheet":{"written":${workbookJson(sheet.written)},"workbook":${workbookJson(sheet.workbook)}${sheet.moved ? ',"moved":true' : ''}}}`;
         const chart = this.charts.get(id);
         if (chart === undefined) throw new Error(`Internal: view '${id}' has no part.`);
         const written = [`"hidden":${strings(chart.hiddenSeries)}`];
@@ -325,7 +330,8 @@ export class BoardDiff {
      * applied to something else (spine rule 1). A part of a view the Board no longer has, or no longer has of that
      * kind, is dropped; so is a column, a sort level or a column's filter on a column the grid no longer shows, a filter
      * set on a column declared another kind since, and a pivot layout placing a field its input no longer declares, or
-     * declares another kind, and a sheet the Board writes otherwise than when the user changed it, and the groups opened or
+     * declares another kind, and each cell of a sheet the Board now writes otherwise too, or beside other labels
+     * (ADR-0804), and the groups opened or
      * closed in a grid the Board groups by other columns, or by them to other levels; a group the data no longer has is kept,
      * and matches nothing until it comes back. A column the grid shows that the part neither shows nor hides — one the Board has added
      * since — is shown, last. A part that comes to what the Board writes is left out.
@@ -359,10 +365,12 @@ export class BoardDiff {
         for (const [id, change] of this.sheets) {
             const view = viewOf(board, id, 'sheet', dropped);
             if (view?.kind !== 'sheet') continue;
-            // The user's edits stand on the sheet they were made on: a row inserted moves what is under it, and laid over
-            // another sheet it would move something else (ADR-0800).
-            if (!writesSheet(board, view, change.written)) dropped.push(`views.${id}.sheet: the Board writes this sheet anew, so what the user changed in it is dropped.`);
-            else if (!sameWorkbook(change.workbook, change.written)) sheets.set(id, change);
+            const laid = sheetOver(board, view, change);
+            if (laid === undefined) dropped.push(`views.${id}.sheet: the Board writes this sheet anew, and the user had moved cells of it, so what the user changed in it is dropped.`);
+            else {
+                if (laid.conflicts.length > 0) dropped.push(`views.${id}.sheet: ${sayConflicts(laid.change, change.workbook, laid.conflicts)}; what the Board writes is shown.`);
+                if (!sameWorkbook(laid.change.workbook, laid.change.written)) sheets.set(id, laid.change);
+            }
         }
         return Object.freeze({ diff: new BoardDiff({ grids, pivots, charts, sheets }), dropped: Object.freeze(dropped) });
     }
@@ -372,7 +380,7 @@ export class BoardDiff {
      * differently from `drawn` is the Board's newer word and drops the user's change to it — a grid's sorts, its filter,
      * its columns' order, a column's width or pin, the groups opened or closed; a pivot's layout; a chart's range and scale, when its axis changed —
      * and every other part is kept. A part dropped where the user had changed it is named; one where the user had not is
-     * the Board's own and goes unsaid. A sheet's part is kept whole or dropped whole, by what it was made on. What no longer fits `board` at all is {@link BoardDiff.fitTo}'s, laid after this.
+     * the Board's own and goes unsaid. A sheet's part is merged cell by cell by {@link BoardDiff.fitTo}, which needs no Board drawn: the part holds what it was made on (ADR-0804). What no longer fits `board` at all is {@link BoardDiff.fitTo}'s, laid after this.
      */
     since(drawn: BoardReading, board: BoardReading): BoardDiffReading {
         const dropped: string[] = [];
@@ -788,7 +796,9 @@ function readSheet(node: JsonValue | undefined, path: string): BoardSheetChange 
         }
     });
     if (written === undefined || workbook === undefined) throw new Error('Internal: a sheet\'s part holds two documents.');
-    return new BoardSheetChange(written, workbook);
+    const moved = jsonMember(node, 'moved');
+    if (moved !== undefined && typeof moved !== 'boolean') throw new BoardRefusedError(`${path}.moved`, "A sheet's part says whether the user moved cells of it in 'moved', true or false.");
+    return new BoardSheetChange(written, workbook, moved === true);
 }
 
 // ExSheet's own writer, its strings written again as ExBoard writes them.

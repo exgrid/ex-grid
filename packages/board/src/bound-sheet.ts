@@ -17,6 +17,7 @@ export class BoundSheetView {
     #tables: ReadonlyMap<string, SheetTableRows> | undefined;
     #document: WorkbookDocument;
     #workbook: Workbook | undefined;
+    #moved = false;
 
     /** What kind of view it is. */
     readonly kind = 'sheet';
@@ -48,16 +49,18 @@ export class BoundSheetView {
         return this.#tables;
     }
 
-    /** The user changed the Workbook: what it now is. */
-    edit(document: WorkbookDocument): void {
+    /** The user changed the Workbook: what it now is, and whether any of its cells were moved
+     * ({@link BoardSheetChange.moved}). */
+    edit(document: WorkbookDocument, moved = false): void {
         this.#document = document;
+        this.#moved = moved;
         this.#workbook = undefined;
     }
 
     /** The user's changes, or undefined where the Workbook is as the Board writes it. A width ExSheet gave a column by
      * itself is no change of the user's. */
     get change(): BoardSheetChange | undefined {
-        return sameWorkbook(this.#document, this.written) ? undefined : new BoardSheetChange(this.written, this.#document);
+        return sameWorkbook(this.#document, this.written) ? undefined : new BoardSheetChange(this.written, this.#document, this.#moved);
     }
 
     /** @internal Shows the rows every one of `conditions` lets through. */

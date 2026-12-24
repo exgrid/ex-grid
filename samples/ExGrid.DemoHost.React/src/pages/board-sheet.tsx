@@ -1,9 +1,9 @@
 import { useState, type ReactElement } from 'react';
-import { BoardDiff, boardInput, readBoard } from '@ex-grid/board';
+import { BoardDiff, bindBoard, boardInput, readBoard } from '@ex-grid/board';
 import { ExBoard } from '@ex-grid/board-react';
 import { DemoNav } from '../demo-nav';
 
-const board = readBoard(`{"version": 1, "title": "Budget",
+const written = `{"version": 1, "title": "Budget",
  "inputs": {"trades": {"columns": [{"name": "desk", "type": "text"}, {"name": "month", "type": "text"}, {"name": "pnl", "type": "decimal"}]}},
  "views": [
    {"id": "byDesk", "title": "Trades", "grid": {"data": "trades", "columns": [{"column": "desk"}, {"column": "month"}, {"column": "pnl", "format": "#,##0.00", "tone": "sign"}]}},
@@ -21,7 +21,12 @@ const board = readBoard(`{"version": 1, "title": "Budget",
         {"range": "A5:E5", "bold": true, "borders": {"top": "thin"}}],
       "frozen": {"rows": 1}}]}}],
  "layout": [{"views": ["byDesk", "plan"], "widths": [5, 7], "height": 340}],
- "links": [{"from": "byDesk", "to": ["plan"], "on": ["month"]}]}`);
+ "links": [{"from": "byDesk", "to": ["plan"], "on": ["month"]}]}`;
+const board = readBoard(written);
+// The Board the AI sends next: another budget for FX, and a row more, over whatever the user has typed since (ADR-0804).
+const next = readBoard(written.replace('["FX", null, 300000]', '["FX", null, 350000]')
+    .replace('"B8": "=B5*(1+B7)"', '"B8": "=B5*(1+B7)", "A9": "Next year, a month", "B9": "=B8/12"')
+    .replace('"range": "B2:D8"', '"range": "B2:D9"'));
 const trades = boardInput(board, 'trades');
 if (trades === undefined) throw new Error('The Board declares no input \'trades\'.');
 const data = Object.freeze({
@@ -30,21 +35,31 @@ const data = Object.freeze({
 });
 
 /** A Board whose sheet an AI wrote (ADR-0800): Excel's Formulas over the Board's input, which the user works in. What the
- * user changes is written as its Board Diff, and "Draw again" binds the Board afresh with it laid over. */
+ * user changes is written as its Board Diff, and "Draw again" binds the Board afresh with it laid over. "The AI changes the
+ * sheet" lays its next Board over what the user typed, in the sheet where it stands (ADR-0804). */
 export function BoardSheet(): ReactElement {
     // `?fit=1` stands the Board in an element as wide as what it holds, as a Wrapper's surface is.
     const [fit] = useState(() => new URLSearchParams(window.location.search).get('fit') === '1');
     const [raised, setRaised] = useState('');
     const [laid, setLaid] = useState<{ readonly diff: BoardDiff | undefined; readonly times: number }>({ diff: undefined, times: 0 });
+    const [drawn, setDrawn] = useState(board);
     return (
         <>
             <DemoNav route="board-sheet" />
             <h1>A sheet on a Board</h1>
             <div style={fit ? { width: 'fit-content' } : {}}>
-                <ExBoard key={laid.times} board={board} data={data} width={1100} diff={laid.diff} onDiff={diff => { setRaised(diff.toJson()); }} />
+                <ExBoard key={laid.times} board={drawn} data={data} width={1100} diff={laid.diff} onDiff={diff => { setRaised(diff.toJson()); }} />
             </div>
             <button type="button" id="again" onClick={() => { setLaid({ diff: raised === '' ? undefined : BoardDiff.read(raised), times: laid.times + 1 }); }}>
                 Draw again with these changes
+            </button>
+            <button type="button" id="change" onClick={() => {
+                const bound = bindBoard(next, data, { diff: raised === '' ? BoardDiff.empty : BoardDiff.read(raised), drawn });
+                setDrawn(bound.board);
+                setLaid({ diff: bound.diff, times: laid.times });
+                setRaised(bound.diff.toJson());
+            }}>
+                The AI changes the sheet
             </button>
             <pre id="diff" role="log" style={{ whiteSpace: 'pre-wrap' }}>{raised}</pre>
         </>

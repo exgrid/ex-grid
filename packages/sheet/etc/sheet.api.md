@@ -421,6 +421,7 @@ export interface SheetHandle {
     readonly canUndo: boolean;
     cellFormatAt(address: CellAddress): CellFormat;
     cellFormatAt(sheet: string, address: CellAddress): CellFormat;
+    readonly cellsMoved: boolean;
     clearAutoFilter(sheet?: string): boolean;
     declareLinkedTable(name: string, columns: readonly string[], key?: string | readonly string[]): void;
     destroy(): void;
@@ -444,6 +445,7 @@ export interface SheetHandle {
     reapplyAutoFilter(sheet?: string): boolean;
     recalculateFunctions(...names: readonly string[]): void;
     redo(): boolean;
+    revise(document: WorkbookDocument): boolean;
     save(write: (workbook: Workbook) => void | PromiseLike<void>): Promise<void>;
     setAutoFilter(range: CellRange | undefined, sheet?: string): boolean;
     setCellFormat(change: CellFormatChange): boolean;

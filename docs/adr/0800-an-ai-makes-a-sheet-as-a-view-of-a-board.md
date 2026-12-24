@@ -113,6 +113,10 @@ a constant nobody can check, and a table it copies into cells costs tokens by th
   and names the view in `reset`, or asks. A sheet sent as it was drawn keeps the user's changes, and the answer lists
   them.
 
+*(2026-12-24, [ADR-0804](0804-an-ai-changes-a-sheet-in-place-and-what-the-user-typed-stays.md): a changed sheet is now
+merged with what the user typed, cell by cell, wherever the user moved no cell. The refusal above is kept for a sheet
+whose cells the user moved, for the reason given, and for a cell both changed.)*
+
 ### Where it lives
 
 - **`@ex-grid/board` takes `@ex-grid/sheet`, and `ExBoard` references `ExSheet`**, as each takes the other three

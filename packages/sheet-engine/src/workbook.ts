@@ -299,7 +299,7 @@ export class Workbook {
         });
         const done = step;
         if (done === undefined) throw new Error('Internal: an edit done returns its step.');
-        return new WorkbookStep(target, made, () => this.collectOn(target, () => done.undo()), () => this.collectOn(target, () => done.redo()), edit.ranges);
+        return new WorkbookStep(target, made, () => this.collectOn(target, () => done.undo()), () => this.collectOn(target, () => done.redo()), edit.ranges, edit.movesCells);
     }
 
     /**
@@ -357,7 +357,40 @@ export class Workbook {
             })),
             // What an undo or a redo selects is on the Sheet acted on first: the smallest range holding what the edits
             // on it changed (ADR-0331 §3, one range selected).
-            SheetEdit.bounding(edits.filter((_, i) => targets[i] === first).flatMap(([, edit]) => edit.ranges).flatMap(r => [r.first, r.last])));
+            SheetEdit.bounding(edits.filter((_, i) => targets[i] === first).flatMap(([, edit]) => edit.ranges).flatMap(r => [r.first, r.last])),
+            edits.some(([, edit]) => edit.movesCells));
+    }
+
+    /**
+     * Makes the Workbook record what `document` does, and answers the steps that undo it, in the order done; undefined, with
+     * nothing changed, where no edits come to it: a Linked Table it does not declare, or a Sheet that is protected, hidden, filtered or coloured
+     * otherwise (ADR-0804). A Sheet is told from another by its name. The Sheet shown stays shown, a width an entry widened a
+     * column to stays where the document gives none, and Frozen Panes and Linked Tables, which are no steps, stay when the steps are undone.
+     * @internal
+     */
+    revise(document: WorkbookDocument): readonly WorkbookStep[] | undefined {
+        const now = this.toDocument();
+        const wanted = document.sheets.map(sheet => ({ sheet, held: now.sheets.find(other => Sheet.names(other.name, sheet.name)) }));
+        const declared = (name: string) => document.linkedTables.find(table => equalsIgnoreCase(table.name, name));
+        if (now.linkedTables.some(table => declared(table.name) === undefined)) return undefined;
+        const bare = asKept(new SheetDocument('', '', [], []));
+        if (wanted.some(({ sheet, held }) => sheet.isProtected || asKept(sheet) !== (held === undefined ? bare : asKept(held)))) return undefined;
+        if (now.sheets.some(sheet => sheet.isHidden && !wanted.some(({ held }) => held === sheet))) return undefined;
+        for (const table of document.linkedTables) this.declareLinkedTable(table.name, table.columns, table.keyColumns);
+        const steps: WorkbookStep[] = [];
+        for (const { sheet, held } of wanted) {
+            if (held === undefined) steps.push(this.do(elementAt(this.#sheets, this.#sheets.length - 1).name, SheetEdit.insertSheet(sheet.name)));
+        }
+        for (const sheet of now.sheets) {
+            if (!wanted.some(({ held }) => held === sheet)) steps.push(this.do(sheet.name, SheetEdit.deleteSheet()));
+        }
+        wanted.forEach(({ sheet }, i) => {
+            if (!Sheet.names(elementAt(this.#sheets, i).name, sheet.name)) steps.push(this.do(sheet.name, SheetEdit.moveSheet(i)));
+        });
+        const changed = wanted.filter(({ sheet, held }) => held === undefined || recordsOtherwise(sheet, held));
+        if (changed.length > 0) steps.push(this.doAll(changed.map(({ sheet }) => [sheet.name, SheetEdit.revise(sheet)] as const)));
+        for (const { sheet } of wanted) this.freezePanes(sheet.name, sheet.frozenRows, sheet.frozenColumns);
+        return steps;
     }
 
     /**
@@ -1361,6 +1394,9 @@ export class WorkbookStep {
     /** What doing the operation changed. */
     readonly change: WorkbookChange;
 
+    /** Whether the operation moved cells, so that an address names other cells after it than before (ADR-0804). @internal */
+    readonly movesCells: boolean;
+
     /** @internal */
     constructor(
         sheet: Sheet,
@@ -1368,7 +1404,9 @@ export class WorkbookStep {
         undo: () => WorkbookChange,
         redo: () => WorkbookChange,
         ranges: readonly CellRange[],
+        movesCells = false,
     ) {
+        this.movesCells = movesCells;
         this.sheet = sheet;
         this.change = change;
         this.#undo = undo;
@@ -1398,3 +1436,21 @@ export class WorkbookStep {
     }
 }
 
+
+// Whether two Sheet Documents of one Sheet differ in its cells, its rows' and columns' formats, or the widths a user or a Board set.
+function recordsOtherwise(a: SheetDocument, b: SheetDocument): boolean {
+    return asWritten(a) !== asWritten(b);
+}
+
+function asWritten(sheet: SheetDocument): string {
+    return new SheetDocument('', '', [], sheet.cells,
+        { columns: sheet.columns, rows: sheet.rows, columnWidths: sheet.columnWidths.filter(width => width.kind === 'setByUser') }).toJson();
+}
+
+// What of a Sheet Document `revise` does not change.
+function asKept(sheet: SheetDocument): string {
+    return new SheetDocument('', '', [], [], {
+        isProtected: sheet.isProtected, hiddenRows: sheet.hiddenRows, hiddenColumns: sheet.hiddenColumns, autoFilter: sheet.autoFilter,
+        filteredRows: sheet.filteredRows, tabColour: sheet.tabColour, isHidden: sheet.isHidden,
+    }).toJson();
+}

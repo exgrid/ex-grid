@@ -58,6 +58,7 @@ export interface SheetOperationStepped {
 export class SheetHistory {
     readonly #done: SheetOperation[] = [];
     readonly #undone: SheetOperation[] = [];
+    #movedBefore = false;
 
     get canUndo(): boolean { return this.#done.length > 0; }
 
@@ -96,7 +97,14 @@ export class SheetHistory {
         return { operation, changes };
     }
 
-    clear(): void {
+    /** Whether an operation done, and not undone, moved cells (ADR-0804); one no longer on the stack counts still. */
+    get cellsMoved(): boolean {
+        return this.#movedBefore || this.#done.some(operation => operation.steps.some(step => step.movesCells));
+    }
+
+    /** Empties the stack; `another`, for another Workbook. */
+    clear(another = false): void {
+        this.#movedBefore = !another && this.cellsMoved;
         this.#done.length = 0;
         this.#undone.length = 0;
     }

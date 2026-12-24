@@ -654,6 +654,16 @@ export interface SheetHandle {
      */
     fitColumns(): void;
     /**
+     * For ExBoard's sheets, which an AI writes again (ADR-0804): makes the Workbook record what `document` does as one operation
+     * on the user's undo stack, raising `onWorkbookChanged` once, and answers whether it did. Answers false, with nothing changed, while
+     * an edit is open, and where no edits come to the document: a Linked Table it does not declare, or a Sheet protected, hidden, filtered or
+     * coloured otherwise. Sheets are told apart by name. Frozen Panes and a Linked Table declared stay when it is undone.
+     */
+    revise(document: WorkbookDocument): boolean;
+    /** For ExBoard's sheets (ADR-0804): whether an operation done since the Workbook was opened, and not undone, moved cells, so that an
+     * address names other cells than it did: rows or columns inserted or deleted, a sort, a Sheet renamed. */
+    readonly cellsMoved: boolean;
+    /**
      * Replaces the Workbook with the Workbook Document `read` answers, taken at this call's place in the Input Order
      * (ADR-0330 §10), as `ExSheet.OpenAsync` does: the inputs made before it are taken against the Workbook they were
      * made on, and those made after it wait until the document arrives and are then taken against the new one, or
@@ -801,6 +811,8 @@ export function createSheet(element: HTMLElement, options: SheetOptions = {}): S
         pushLinkedTable: (name: string, rows: Iterable<readonly (Value | undefined)[]>) => { view.pushLinkedTable(name, rows); },
         recalculateFunctions: (...names: readonly string[]) => { view.recalculateFunctions(names); },
         fitColumns: () => { view.fitColumns(); },
+        revise: (document: WorkbookDocument) => view.revise(document),
+        get cellsMoved() { return view.cellsMoved; },
         open: (read: (signal: AbortSignal) => PromiseLike<WorkbookDocument>) => view.open(read),
         save: (write: (workbook: Workbook) => void | PromiseLike<void>) => view.save(write),
         focus: () => { view.focus(); },
@@ -1835,6 +1847,27 @@ class SheetView {
         }
     }
 
+    get cellsMoved(): boolean {
+        return this.#history.cellsMoved;
+    }
+
+    revise(document: WorkbookDocument): boolean {
+        this.#alive();
+        if (this.#editing) return false;
+        const from = this.#source.sheet;
+        const steps = this.#workbook.revise(document);
+        if (steps === undefined) return false;
+        this.#resizing = undefined;
+        if (steps.length > 0) this.#history.record(steps, from);
+        this.#changed(steps.map(step => step.change), false);
+        // A Linked Table declared or panes frozen change what the grid is given, and are no step.
+        this.#referencesIn = this.#referencesOnSheetShown();
+        this.#grid?.update(this.#gridOptions());
+        this.#paintFrame();
+        this.#raiseDocument();
+        return true;
+    }
+
     // A step taken under an open editor would change the cells, or the Sheet, it commits to: refused, as the C#
     // Sheet's is (ADR-0048).
     #refuseWhileEditing(): void {
@@ -1941,7 +1974,7 @@ class SheetView {
         this.#alert?.withdraw();
         this.#fileOpened = fromFile;
         this.#workbook = opened;
-        this.#history.clear();
+        this.#history.clear(true);
         this.#raiseHistory();
         this.#showSheet(opened.shown);
         this.#armTheDay();

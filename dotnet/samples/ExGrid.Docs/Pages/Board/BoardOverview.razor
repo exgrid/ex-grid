@@ -112,10 +112,19 @@
         </p>
         <p>
             What the user types is theirs. It is kept in <a href="exboard#what-the-user-changes--kept-as-a-board-diff">the
-            Board Diff</a> as the whole workbook, and laid over a Board that writes the same sheet. A model that sends the sheet
-            again changed, over one the user has typed into, is refused and told each cell it would have lost, with what it holds, so
-            that it writes them into the new sheet and names the view in <code>"reset"</code>. Below, type another growth rate, change a formula in
-            the call and send it.
+            Board Diff</a> as the whole workbook, and laid over the Board when it is drawn again. A model changes a sheet as it
+            changes the rest of a Board, by sending it whole, and the two are merged cell by cell: what the model wrote anew
+            is taken, what the user typed stays, and the answer names each cell kept with what it holds. The sheet changes
+            where it stands, with the scroll and the selection as they were, and the model's change is one step of undo:
+            Ctrl+Z in the sheet takes it back and leaves what the user typed.
+        </p>
+        <p>
+            Where both changed the same cell the call is refused, naming the cell, what the user holds there and what the
+            call writes. The model asks, writes the user's value itself, or names the cells in <code>"reset"</code>,
+            <code>["plan!D3"]</code> or <code>["plan!D2:D4"]</code>, to take its own; <code>"reset": ["plan"]</code> drops
+            all the user changed there. Rows the user inserted or sorted leave no cell to compare by its address, so then a
+            changed sheet is refused with each cell the user changed, and the model writes them into its new one. Below, type
+            another growth rate, change FX's <code>0.12</code> or a formula in the call, and send it.
         </p>
         <DocsExample Builtin="typeof(SheetBoardBuiltin)" Mud="typeof(SheetBoardMud)" Files="@(["Examples/Board/SheetBoard.cs"])" />
         <p>
@@ -215,7 +224,7 @@
             series with what each series kind means (the Chart Spec's own definitions, word for word), a pivot's layout,
             its fields' sorts, Hidden Items, Label and Value Filters and its values' Aggregations, a figure with each of
             its parts, and a sheet's cells, formats and formulas. A model given <code>draw_board</code> alone has what it needs to write any of the five. It costs about
-            27,000 characters, some 6,800 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
+            27,100 characters, some 6,800 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
             <code>@@ex-grid/board</code>'s <code>boardSpecTool</code> is the same definition, word for word.
         </p>
         <p>
@@ -339,7 +348,8 @@
             answer says both, <code>Kept of the user's changes: table sorted by P&amp;L descending.</code> and
             <code>Dropped of the user's changes: views.table.grid.sorts: the Board sorts this grid anew.</code>, so the
             model describes the Board the user is looking at. A call naming views in <code>"reset"</code> drops the
-            user's changes there, the way to show again a column the user hid. The host then draws the Board bound with
+            user's changes there, the way to show again a column the user hid; in a sheet it may name cells,
+            <code>"plan!D2:D4"</code>. The host then draws the Board bound with
             its Diff. Below, sort or hide a column of the Board, then send the call again; add
             <code>"sorts": [{"{"}"column": "day", "direction": "Ascending"{"}"}]</code> to the grid, or
             <code>"reset": ["table"]</code> beside <code>"data"</code>, and send it once more.

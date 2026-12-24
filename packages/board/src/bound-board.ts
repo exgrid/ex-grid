@@ -300,7 +300,7 @@ function make(board: BoardReading, data: BoundData, held: ReadonlyMap<string, Bo
             case 'figure': break;
             case 'sheet': {
                 const change = fitted.diff.sheets.get(view.view.id);
-                if (change !== undefined) view.edit(change.workbook);
+                if (change !== undefined) view.edit(change.workbook, change.moved);
                 break;
             }
             default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);

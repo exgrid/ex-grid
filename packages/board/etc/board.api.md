@@ -340,7 +340,8 @@ export interface BoardRow {
 
 // @public
 export class BoardSheetChange {
-    constructor(written: WorkbookDocument, workbook: WorkbookDocument);
+    constructor(written: WorkbookDocument, workbook: WorkbookDocument, moved?: boolean);
+    readonly moved: boolean;
     readonly workbook: WorkbookDocument;
     readonly written: WorkbookDocument;
 }
@@ -583,7 +584,7 @@ export class BoundSheetView {
     get change(): BoardSheetChange | undefined;
     computed(): Workbook;
     get document(): WorkbookDocument;
-    edit(document: WorkbookDocument): void;
+    edit(document: WorkbookDocument, moved?: boolean): void;
     readonly kind = "sheet";
     // @internal
     narrowTo(conditions: readonly LinkCondition[]): void;

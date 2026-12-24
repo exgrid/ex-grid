@@ -71,10 +71,10 @@ export type ExSheetProps = Omit<SheetOptions, 'chrome' | 'toolbar'> & {
 /**
  * What a ref to an ExSheet reaches: the Sheet's handle, less what the adapter itself does with it (taking the props
  * again, and destroying the Sheet on unmount) and the hold of the Settled Mark, which is for a Framework Adapter whose
- * Chrome arrives later than its slot (ADR-0410 section 5), as ExGrid's ref leaves it out, and the widening a Board asks of
- * a sheet an AI wrote (ADR-0800). Asked of a Sheet not mounted, it throws.
+ * Chrome arrives later than its slot (ADR-0410 section 5), as ExGrid's ref leaves it out, and what a Board asks of
+ * a sheet an AI wrote (ADR-0800, ADR-0804). Asked of a Sheet not mounted, it throws.
  */
-export type ExSheetApi = Omit<SheetHandle, 'update' | 'destroy' | 'holdSettled' | 'fitColumns'>;
+export type ExSheetApi = Omit<SheetHandle, 'update' | 'destroy' | 'holdSettled' | 'fitColumns' | 'revise' | 'cellsMoved'>;
 
 /**
  * An Excel-like sheet with formulas. The element it renders is the Sheet's, which `@ex-grid/sheet` owns; every

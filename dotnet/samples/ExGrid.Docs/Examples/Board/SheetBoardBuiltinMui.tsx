@@ -28,8 +28,8 @@ export default function SheetBoardMui(): ReactElement {
     const diff = useMemo(() => drawn.diff, [drawn]);
     const data = useMemo(() => Object.fromEntries(drawn.data), [drawn]);
     const send = () => {
-        // The Board is sent again whole, with what the user changed on the Board drawn: a sheet the user typed into is
-        // kept as it stands, and a call that writes it anew is refused, naming what it would lose (ADR-0800).
+        // The Board is sent again whole, with what the user changed on the Board drawn: what the user
+        // typed into a sheet is laid over the new one, and a cell both changed is refused by its address (ADR-0804).
         const answered = answer(call, { diff: changed, drawn: drawn.board });
         setSaid(answered);
         if (!answered.accepted) return;

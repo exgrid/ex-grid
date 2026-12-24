@@ -23,6 +23,8 @@ ExBoard.BoardRange.Keeps(object? value) -> bool
 ExBoard.BoardRange.To.get -> object?
 ExBoard.BoardSheetChange
 ExBoard.BoardSheetChange.BoardSheetChange(ExSheet.Engine.WorkbookDocument! written, ExSheet.Engine.WorkbookDocument! workbook) -> void
+ExBoard.BoardSheetChange.BoardSheetChange(ExSheet.Engine.WorkbookDocument! written, ExSheet.Engine.WorkbookDocument! workbook, bool moved) -> void
+ExBoard.BoardSheetChange.Moved.get -> bool
 ExBoard.BoardSheetChange.Workbook.get -> ExSheet.Engine.WorkbookDocument!
 ExBoard.BoardSheetChange.Written.get -> ExSheet.Engine.WorkbookDocument!
 ExBoard.BoardSheetView
@@ -42,6 +44,7 @@ ExBoard.BoundSheetView
 ExBoard.BoundSheetView.Change.get -> ExBoard.BoardSheetChange?
 ExBoard.BoundSheetView.Document.get -> ExSheet.Engine.WorkbookDocument!
 ExBoard.BoundSheetView.Edit(ExSheet.Engine.WorkbookDocument! document) -> void
+ExBoard.BoundSheetView.Edit(ExSheet.Engine.WorkbookDocument! document, bool moved) -> void
 ExBoard.BoundSheetView.Tables.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExSheet.Engine.Value?>!>!>!
 ExBoard.BoundSheetView.Written.get -> ExSheet.Engine.WorkbookDocument!
 ExBoard.DataDescriptionAnswer
