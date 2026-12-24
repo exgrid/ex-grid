@@ -13,6 +13,7 @@ export {
     type XlsxDataBarDirection, type XlsxDifferentialFont, type XlsxDifferentialFormat, type XlsxIcon, type XlsxIconSet, type XlsxIconSetType,
     type XlsxTimePeriod,
 } from './conditional-format';
+export type { XlsxDataValidation, XlsxDataValidationErrorStyle, XlsxDataValidationsRead, XlsxDataValidationType } from './data-validation';
 export { columnName, formatCell, maxColumns, maxRows, parseCell, type XlsxPlaceOfCell } from './cell-reference';
 export {
     autoFilterReference, elementMaxChildren, elementMaxDepth, elementMaxText, isValidTableName, referenceOf, tableReference,

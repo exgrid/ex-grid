@@ -263,3 +263,11 @@ without it and with one `conditionalFormatting` line in the Open Report. Now tha
 carried, its detail naming which: `dataBar`, `iconSet`, `stdDev`, `formula`, `rule` or `look`. Data bars and icon sets are
 carried since [ADR-0772](./0772-a-data-bar-and-an-icon-set-are-conditional-formats-the-engine-places-and-the-grid-draws.md),
 so those two name only a rule of that kind that cannot be read. A rule never refuses the file, whatever its Formula holds: section 4 refuses what would change a Value, and a rule changes none.
+
+## Data validation is carried *(2026-12-24)*
+
+[ADR-0773](./0773-a-sheets-data-validations-are-document-data-the-engine-judges-an-entry-with-it-in-and-the-sheet-asks-as-excel-does.md)
+section 8: a worksheet's `<dataValidations>`, and those of its extension list, open as the Sheet's Data Validations and are
+written as Excel writes them. Before, every worksheet with some opened without them and with one `dataValidation` line in the
+Open Report. Now that line is said only for what is still not carried, its detail naming which: `formula`, `rule`, `message` or
+`imeMode`. A validation never refuses the file, for the reason a conditional format does not.

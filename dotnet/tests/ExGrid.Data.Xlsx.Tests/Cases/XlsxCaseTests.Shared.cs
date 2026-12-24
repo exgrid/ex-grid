@@ -54,6 +54,9 @@ public partial class XlsxCaseTests
             case "conditionalFormat":
                 Last(writer).AddConditionalFormat(ConditionalFormatInput(argument!.AsObject()));
                 return false;
+            case "dataValidation":
+                Last(writer).AddDataValidation(DataValidationInput(argument!.AsObject()));
+                return false;
             case "flush":
                 await Last(writer).FlushAsync(Token);
                 return false;
@@ -373,6 +376,68 @@ public partial class XlsxCaseTests
         return shown;
     }
 
+    /// <summary>A worksheet's data validations as read, as a case expects them: the model's shape, what one leaves at its default left out.</summary>
+    private static JsonObject DataValidationsAnswer(XlsxDataValidationsRead read) => new()
+    {
+        ["validations"] = new JsonArray([.. read.Validations.Select(v => (JsonNode)DataValidationAnswer(v))]),
+        ["notRead"] = new JsonArray([.. read.NotRead.Select(n => (JsonNode)n)]),
+    };
+
+    private static JsonObject DataValidationAnswer(XlsxDataValidation validation)
+    {
+        var shown = new JsonObject { ["reference"] = validation.Reference, ["type"] = Name(validation.Type) };
+        void Flag(string name, bool set)
+        {
+            if (set)
+                shown[name] = true;
+        }
+        void Said(string name, string? text)
+        {
+            if (text is not null)
+                shown[name] = text;
+        }
+        if (validation.Operator != XlsxConditionalOperator.Between)
+            shown["operator"] = Name(validation.Operator);
+        if (validation.Formulas.Count > 0)
+            shown["formulas"] = new JsonArray([.. validation.Formulas.Select(f => (JsonNode)f)]);
+        Flag("allowBlank", validation.AllowBlank);
+        Flag("hidesDropDown", validation.HidesDropDown);
+        Flag("showsInputMessage", validation.ShowsInputMessage);
+        Flag("showsErrorMessage", validation.ShowsErrorMessage);
+        if (validation.ErrorStyle != XlsxDataValidationErrorStyle.Stop)
+            shown["errorStyle"] = Name(validation.ErrorStyle);
+        Said("errorTitle", validation.ErrorTitle);
+        Said("error", validation.Error);
+        Said("promptTitle", validation.PromptTitle);
+        Said("prompt", validation.Prompt);
+        Said("imeMode", validation.ImeMode);
+        Flag("isExtension", validation.IsExtension);
+        return shown;
+    }
+
+    /// <summary>A data validation as a case writes it, the model's shape as <see cref="DataValidationAnswer"/> writes it.</summary>
+    internal static XlsxDataValidation DataValidationInput(JsonObject validation)
+    {
+        Known(validation, "reference", "type", "operator", "formulas", "allowBlank", "hidesDropDown", "showsInputMessage", "showsErrorMessage",
+            "errorStyle", "errorTitle", "error", "promptTitle", "prompt", "imeMode", "isExtension");
+        return new XlsxDataValidation(Text(Must(validation, "reference")), Enum.Parse<XlsxDataValidationType>((string)Must(validation, "type")!, ignoreCase: true))
+        {
+            Operator = validation["operator"] is { } op ? Enum.Parse<XlsxConditionalOperator>((string)op!, ignoreCase: true) : XlsxConditionalOperator.Between,
+            Formulas = validation["formulas"] is JsonArray formulas ? [.. formulas.Select(f => Text(f!))] : [],
+            AllowBlank = (bool?)validation["allowBlank"] ?? false,
+            HidesDropDown = (bool?)validation["hidesDropDown"] ?? false,
+            ShowsInputMessage = (bool?)validation["showsInputMessage"] ?? false,
+            ShowsErrorMessage = (bool?)validation["showsErrorMessage"] ?? false,
+            ErrorStyle = validation["errorStyle"] is { } style ? Enum.Parse<XlsxDataValidationErrorStyle>((string)style!, ignoreCase: true) : XlsxDataValidationErrorStyle.Stop,
+            ErrorTitle = OptionalText(validation["errorTitle"]),
+            Error = OptionalText(validation["error"]),
+            PromptTitle = OptionalText(validation["promptTitle"]),
+            Prompt = OptionalText(validation["prompt"]),
+            ImeMode = (string?)validation["imeMode"],
+            IsExtension = (bool?)validation["isExtension"] ?? false,
+        };
+    }
+
     /// <summary>A conditional format as a case writes it, the model's shape as <see cref="ConditionalFormatAnswer"/> writes it.</summary>
     internal static XlsxConditionalFormat ConditionalFormatInput(JsonObject rule)
     {
@@ -689,6 +754,9 @@ public partial class XlsxCaseTests
                     // The conditional formats, only where the sheet has some.
                     if (sheet.ConditionalFormats is { } conditional && (conditional.Formats.Count > 0 || conditional.NotRead.Count > 0))
                         shown["conditionalFormats"] = ConditionalFormatsAnswer(conditional);
+                    // The data validations, only where the sheet has some.
+                    if (sheet.DataValidations is { } validations && (validations.Validations.Count > 0 || validations.NotRead.Count > 0))
+                        shown["dataValidations"] = DataValidationsAnswer(validations);
                     sheets.Add(shown);
                     everyBatch.Add(batches);
                 }

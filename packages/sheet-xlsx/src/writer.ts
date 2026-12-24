@@ -7,7 +7,9 @@ import {
     type XlsxCellInput, type XlsxSheetWriter, type XlsxWriter,
 } from '@ex-grid/data-xlsx';
 import { autoFilterToFile, hiddenInFile } from './auto-filter-file';
+import { carries } from './carried-text';
 import { conditionalFormatsToFile } from './conditional-format-file';
+import { dataValidationsToFile } from './data-validation-file';
 import { FormatParts } from './format-parts';
 import { grouped, roundTrip } from './invariant';
 import { defined, elementAt, unreachable } from './must';
@@ -250,9 +252,10 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, pac
             if (sheet.document.autoFilter !== undefined) added.autoFilter(autoFilterToFile(sheet.document.autoFilter, snapshot.culture));
             const out = new Paced(added, pacer);
             await writeSheet(out, sheet, plan, recorded, spills, hasSheet, columnsOf);
-            const rules = conditionalFormatsToFile(sheet.document.conditionalFormats, snapshot.culture, (formula, corner) => (
-                storedFormula(sheet.name, corner, defined(Entry.parse(formula, Culture.invariant), 'the Entry of a Formula'), hasSheet, columnsOf)));
-            for (const rule of rules) added.addConditionalFormat(rule);
+            const stored = (formula: string, corner: CellAddress): WrittenFormula => (
+                storedFormula(sheet.name, corner, defined(Entry.parse(formula, Culture.invariant), 'the Entry of a Formula'), hasSheet, columnsOf));
+            for (const rule of conditionalFormatsToFile(sheet.document.conditionalFormats, snapshot.culture, stored)) added.addConditionalFormat(rule);
+            for (const validation of dataValidationsToFile(sheet.document.dataValidations, sheet.name, stored)) added.addDataValidation(validation);
             pacer.sheet++;
         }
         for (const table of tables) {
@@ -502,7 +505,7 @@ function cellOf(
 
 /**
  * A Formula as the file stores it, or its refusal by name, said of the cell at `at`: the cell that holds it, or the corner a
- * Conditional Format's is written for.
+ * Conditional Format's or a Data Validation's is written for.
  */
 function storedFormula(
     sheet: string, at: CellAddress, entry: Entry, hasSheet: (name: string) => boolean, columnsOf: (name: string) => readonly string[] | undefined,
@@ -567,32 +570,6 @@ function valued(sheet: SheetSnapshot, at: CellAddress, value: Value, cell: XlsxC
         throw new XlsxSaveError('linkedTable', 'The cell shows #GETTING_DATA: it waits on a Linked Table that has not answered.', where);
     }
     return { ...cell, type: 'error', value: value.toString() };
-}
-
-function isHighSurrogate(c: number): boolean {
-    return c >= 0xD800 && c <= 0xDBFF;
-}
-
-function isLowSurrogate(c: number): boolean {
-    return c >= 0xDC00 && c <= 0xDFFF;
-}
-
-/**
- * Whether a file carries `text`, as the file layer writes it: no half of a surrogate pair anywhere, and in a worksheet's
- * name, which is written as it is, no control character below U+0020 and no U+FFFE or U+FFFF. Elsewhere the file layer
- * escapes those (`_x0001_`).
- */
-function carries(text: string, inName: boolean): boolean {
-    for (let i = 0; i < text.length; i++) {
-        const c = text.charCodeAt(i);
-        if (isHighSurrogate(c) && i + 1 < text.length && isLowSurrogate(text.charCodeAt(i + 1))) {
-            i++;
-            continue;
-        }
-        if (isHighSurrogate(c) || isLowSurrogate(c)) return false;
-        if (inName && (c < 0x20 || c === 0xFFFE || c === 0xFFFF)) return false;
-    }
-    return true;
 }
 
 function checkText(sheet: SheetSnapshot, at: CellAddress, text: string, formula: string | undefined): void {

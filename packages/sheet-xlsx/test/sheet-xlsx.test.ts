@@ -3,7 +3,7 @@
 // holds, every width to the hundredth, and the writer's list of newer functions against every function the engine declares.
 // What a workbook carries, and what is refused, is held by the shared cases (sheet-xlsx-cases.test.ts).
 import { describe, expect, it } from 'vitest';
-import { CellAddress, Culture, DeclaredFunction, Entry, SheetEdit, Value, Workbook } from '@ex-grid/sheet-engine';
+import { CellAddress, CellRange, Culture, DataValidation, DeclaredFunction, Entry, SheetEdit, Value, Workbook } from '@ex-grid/sheet-engine';
 import { createXlsxWriter, openXlsx, type XlsxProgress } from '@ex-grid/data-xlsx';
 import { textsOf } from '../../data-xlsx/test/xlsx-case-io';
 import { maxLinkedTableRows, openXlsxWorkbook, saveXlsxWorkbook, XlsxSaveError, type XlsxSaveProgress } from '../src/index';
@@ -123,6 +123,20 @@ describe('saving', () => {
 
         await expect(writing).rejects.toThrow('cancelled by the test');
         expect(Math.max(...told.map(p => p.elements))).toBeLessThan(5001);
+    });
+
+    // What JSON text cannot hold, and so no shared case; the rest is tests/cases/sheet-xlsx/data-validation.json's.
+    it.each([
+        ['a message', { kind: 'any' }, { inputMessage: { title: '', text: '\uD83D' } }],
+        ['an alert\'s title', { kind: 'custom', formula: '=TRUE' }, { errorAlert: { style: 'stop', title: '\uDC00', text: '' } }],
+        ['an item of a list', { kind: 'list', items: ['a', '\uDC00b'] }, {}],
+    ] as const)('ADR-0773 §8 (SH-169): %s with half of a surrogate pair refuses the save, at the corner of its cells', async (_, allow, says) => {
+        const workbook = new Workbook(enUs, ['Trades']);
+        workbook.do('Trades', SheetEdit.setDataValidations([DataValidation.of([CellRange.parse('B2:B3'), CellRange.parse('C1')], allow, says)]));
+
+        const refused = saveXlsxWorkbook(workbook);
+        await expect(refused).rejects.toMatchObject({ reason: 'text', sheet: 'Trades', cell: 'B1' });
+        await expect(refused).rejects.toThrow('The cell\'s Data Validation holds half of a surrogate pair');
     });
 });
 

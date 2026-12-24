@@ -92,9 +92,6 @@ public static class XlsxWorkbookReader
     /// <summary>One workbook's mapping, Sheet by Sheet.</summary>
     private sealed class Mapping(XlsxReader reader, CultureInfo culture, HashSet<string> customFunctions, CancellationToken cancellationToken)
     {
-        /// <summary>How many days the 1904 date system's serials lie below 1900's for the same day.</summary>
-        private const int Days1904 = 1462;
-
         private readonly List<NotCarried> notCarried = [];
         private readonly List<UnsupportedFunctionCell> unsupported = [];
         private readonly HashSet<string> definedNames = new(reader.DefinedNames.Select(n => n.Name), StringComparer.OrdinalIgnoreCase);
@@ -264,7 +261,8 @@ public static class XlsxWorkbookReader
             var autoFilter = AutoFilterFile.FromFile(sheet.AutoFilter, culture);
             var conditional = ConditionalFormatFile.FromFile(sheet.ConditionalFormats, styles.Rgb, Reads);
             namesTheme |= conditional.NamesTheme;
-            SheetElements(name, sheet, hidden, autoFilter, conditional, richCells, firstRich, printNames, formats);
+            var validations = DataValidationFile.FromFile(sheet.DataValidations, reader.Date1904, Reads);
+            SheetElements(name, sheet, hidden, autoFilter, conditional, validations, richCells, firstRich, printNames, formats);
             var frozen = global::ExSheet.Xlsx.SheetElements.FrozenPanesOf(sheet.OtherElements);
             var rows = AutoFilterFile.SplitHidden(hidden.Rows, autoFilter.Filter);
             return new SheetDocument(culture, name, cells)
@@ -272,7 +270,7 @@ public static class XlsxWorkbookReader
                 Columns = columns.Runs, Rows = rowRuns, ColumnWidths = Widths(sheet.Columns), IsProtected = global::ExSheet.Xlsx.SheetElements.ProtectsSheet(sheet.OtherElements),
                 FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns, HiddenRows = rows.Hidden, HiddenColumns = hidden.Columns,
                 AutoFilter = autoFilter.Filter, FilteredRows = rows.Filtered, TabColour = TabColour(name, sheet.OtherElements), IsHidden = isHidden,
-                ConditionalFormats = conditional.Formats,
+                ConditionalFormats = conditional.Formats, DataValidations = validations.Validations,
             };
         }
 
@@ -483,7 +481,7 @@ public static class XlsxWorkbookReader
             return (entry, functions);
         }
 
-        /// <summary>Whether a Formula of a Conditional Format names nothing ExSheet does not have: no defined name, no Excel Table, no function neither it nor the application declares (ADR-0843).</summary>
+        /// <summary>Whether a Formula of a Conditional Format or a Data Validation names nothing ExSheet does not have: no defined name, no Excel Table, no function that neither it nor the application declares (ADR-0843).</summary>
         private bool Reads(Entry entry) => entry.UnboundNames.Count == 0 && entry.UndeclaredFunctions.All(customFunctions.Contains);
 
         private void Report(string sheet, string at, IReadOnlyList<string> named)
@@ -508,7 +506,7 @@ public static class XlsxWorkbookReader
                     if (cell.Value is null) return null;
                     if (!double.TryParse(cell.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number))
                         throw new XlsxOpenException(XlsxOpenRefusal.UnreadableConstant, "The cell's number cannot be read.", sheet, at, cell.Value);
-                    if (reader.Date1904 && ShowsDate(cell.StyleIndex)) number += Days1904;
+                    if (reader.Date1904 && ShowsDate(cell.StyleIndex)) number += DateFormats.Days1904;
                     return Entry.FromValue(Value.FromNumber(number));
                 case XlsxCellType.Boolean:
                     return cell.Value switch
@@ -569,7 +567,7 @@ public static class XlsxWorkbookReader
         }
 
         /// <summary>What else a worksheet held, as the file layer reports it, said once per Sheet and kind.</summary>
-        private void SheetElements(string sheet, XlsxSheetReader read, FileHidden hidden, AutoFilterFile.FileAutoFilter autoFilter, ConditionalFormatFile.FileConditionalFormats conditional, int richCells, string? firstRich, bool printNames, List<(NotCarriedKind Kind, string Detail)> formats)
+        private void SheetElements(string sheet, XlsxSheetReader read, FileHidden hidden, AutoFilterFile.FileAutoFilter autoFilter, ConditionalFormatFile.FileConditionalFormats conditional, DataValidationFile.FileDataValidations validations, int richCells, string? firstRich, bool printNames, List<(NotCarriedKind Kind, string Detail)> formats)
         {
             var kinds = new List<(NotCarriedKind Kind, string? Detail)>();
             void Add(NotCarriedKind kind, string? detail = null)
@@ -589,6 +587,7 @@ public static class XlsxWorkbookReader
             // The AutoFilter is carried (ADR-0733 §1); what is said is what of it is not.
             foreach (var (kind, detail) in autoFilter.NotCarried) Add(kind, detail);
             foreach (var detail in conditional.NotCarried) Add(NotCarriedKind.ConditionalFormatting, detail);
+            foreach (var detail in validations.NotCarried) Add(NotCarriedKind.DataValidation, detail);
             if (printNames) Add(NotCarriedKind.PrintSettings);
             if (richCells > 0) Add(NotCarriedKind.RichText, firstRich);
             foreach (var (kind, detail) in formats) Add(kind, detail);
@@ -623,6 +622,16 @@ public static class XlsxWorkbookReader
             _ => throw new InvalidOperationException("Internal: what of the conditional formatting is not carried is always named."),
         };
 
+        /// <summary>What of a worksheet's data validation is not carried (ADR-0773 section 8); its other rules are.</summary>
+        private static string DescribeValidation(string sheet, string? detail) => detail switch
+        {
+            "formula" => $"Data validation of '{sheet}' judges by a Formula ExSheet does not read, or that names what it does not have, which is not carried.",
+            "rule" => $"'{sheet}' has data validation of a kind ExSheet has no place for, which is not carried.",
+            "message" => $"Data validation of '{sheet}' has a message longer than Excel allows, which is not carried; its rules are carried without it.",
+            "imeMode" => $"Data validation of '{sheet}' turns an input method on or off for its cells, which is not carried; its rules are carried without it.",
+            _ => throw new InvalidOperationException("Internal: what of the data validation is not carried is always named."),
+        };
+
         private static string Describe(NotCarriedKind kind, string sheet, string? detail, int richCells) => kind switch
         {
             NotCarriedKind.RowHeights => $"Rows of '{sheet}' have heights of their own, which are not carried.",
@@ -634,7 +643,7 @@ public static class XlsxWorkbookReader
             NotCarriedKind.FrozenPanes => $"The frozen panes of '{sheet}' begin below its first row or right of its first column; the rows and columns before them open frozen too.",
             NotCarriedKind.MergedCells => $"'{sheet}' has merged cells; each cell is carried on its own.",
             NotCarriedKind.ConditionalFormatting => DescribeConditional(sheet, detail),
-            NotCarriedKind.DataValidation => $"'{sheet}' has data validation, which is not carried.",
+            NotCarriedKind.DataValidation => DescribeValidation(sheet, detail),
             NotCarriedKind.NotesAndComments => $"'{sheet}' has notes or comments, which are not carried.",
             NotCarriedKind.Hyperlinks => $"'{sheet}' has hyperlinks; their cells' text is carried, the links are not.",
             NotCarriedKind.PicturesAndCharts => $"'{sheet}' has pictures, charts, shapes or controls, which are not carried.",

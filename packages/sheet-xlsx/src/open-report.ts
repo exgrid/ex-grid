@@ -31,7 +31,10 @@ export type NotCarriedKind =
      * ExSheet cannot read, or that names what it does not have), `rule` (any other rule it has no place for), or `look` (a
      * part of a rule's look, as a pattern fill: the rule is carried without it). */
     | 'conditionalFormatting'
-    /** Data validation. */
+    /** What of the Sheet's data validation is not carried; its rules themselves are (ADR-0773). `detail` says which: `formula` (a rule
+     * whose Formula ExSheet cannot read, or that names what it does not have), `rule` (any other rule it has no place for),
+     * `message` (a title or a text longer than Excel allows: the rule is carried without it), or `imeMode` (the input method
+     * a rule turns on or off, which no browser lets a page set: the rule is carried without it). */
     | 'dataValidation'
     /** Notes and comments. */
     | 'notesAndComments'

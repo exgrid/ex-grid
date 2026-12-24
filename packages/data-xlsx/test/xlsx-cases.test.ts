@@ -12,7 +12,7 @@ import {
 import { decodeXString } from '../src/x-string';
 import { type Json, type JsonObject, flag, hex, isObject, key, known, list, number, object, optional, orNull, parseHex, string, text } from './case-json';
 import { fileOf } from './files';
-import { autoFilterInput, cellInput, colorInput, columnInput, conditionalFormatInput, holdsOf, partsOf, read, tableInput, writeOptions } from './xlsx-case-io';
+import { autoFilterInput, cellInput, colorInput, columnInput, conditionalFormatInput, dataValidationInput, holdsOf, partsOf, read, tableInput, writeOptions } from './xlsx-case-io';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../tests/cases/xlsx');
 
@@ -126,6 +126,9 @@ async function take(writer: XlsxWriter, sheets: XlsxSheetWriter[], step: JsonObj
             return undefined;
         case 'conditionalFormat':
             last().addConditionalFormat(conditionalFormatInput(argument));
+            return undefined;
+        case 'dataValidation':
+            last().addDataValidation(dataValidationInput(argument));
             return undefined;
         case 'flush':
             await last().flush();

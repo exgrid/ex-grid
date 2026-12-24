@@ -7,7 +7,7 @@ import {
     type XlsxColumn, type XlsxColumnInput, type XlsxElement, type XlsxFormulaInput, type XlsxFormulaKind, type XlsxHorizontalAlignment,
     type XlsxAutoFilter, type XlsxAutoFilterRead, type XlsxFilterColumn, type XlsxFilterOperator, type XlsxReadOptions, type XlsxStyles, type XlsxTable, type XlsxTheme, type XlsxUnderline, type XlsxVerticalAlignment,
     type XlsxBorder, type XlsxColorScalePoint, type XlsxColorScalePointType, type XlsxConditionalFormat, type XlsxConditionalFormatsRead, type XlsxConditionalFormatType,
-    type XlsxDataBar, type XlsxDifferentialFont, type XlsxDifferentialFormat, type XlsxFill, type XlsxIconSet,
+    type XlsxDataBar, type XlsxDataValidation, type XlsxDataValidationsRead, type XlsxDataValidationType, type XlsxDifferentialFont, type XlsxDifferentialFormat, type XlsxFill, type XlsxIconSet,
     type XlsxWriteOptions,
 } from '../src/index';
 import { byteSource, dataOffset, readCentralDirectory } from '../src/zip-read';
@@ -80,6 +80,9 @@ export async function read(file: Uint8Array | Blob, holds: readonly string[], op
                     // The conditional formats, only where the sheet has some.
                     ...(sheet.conditionalFormats.formats.length === 0 && sheet.conditionalFormats.notRead.length === 0 ? {}
                         : { conditionalFormats: conditionalFormatsAnswer(sheet.conditionalFormats) }),
+                    // The data validations, only where the sheet has some.
+                    ...(sheet.dataValidations.validations.length === 0 && sheet.dataValidations.notRead.length === 0 ? {}
+                        : { dataValidations: dataValidationsAnswer(sheet.dataValidations) }),
                 });
                 everyBatch.push(batches);
                 await sheet.close();
@@ -301,6 +304,29 @@ function colorAnswer(color: XlsxColor): Json {
         kind: color.kind,
         ...(color.kind === 'automatic' ? {} : { value: color.kind === 'rgb' ? hex(color.value) : color.value }),
         ...(color.tint === 0 ? {} : { tint: color.tint }),
+    };
+}
+
+/** A worksheet's data validations as read, as a case expects them: the model's shape, what one leaves out left out. */
+function dataValidationsAnswer({ validations, notRead }: XlsxDataValidationsRead): Json {
+    return {
+        validations: validations.map(({ formulas, ...rest }) => ({ ...rest, ...(formulas === undefined ? {} : { formulas: [...formulas] }) })),
+        notRead: [...notRead],
+    };
+}
+
+/** A data validation as a case writes it, the model's shape as `dataValidationsAnswer` writes it. */
+export function dataValidationInput(value: Json): XlsxDataValidation {
+    const validation = object(value);
+    known(validation, 'reference', 'type', 'operator', 'formulas', 'allowBlank', 'hidesDropDown', 'showsInputMessage', 'showsErrorMessage',
+        'errorStyle', 'errorTitle', 'error', 'promptTitle', 'prompt', 'imeMode', 'isExtension');
+    const { reference, type, formulas, errorTitle, error, promptTitle, prompt, ...rest } = validation;
+    return {
+        ...rest,
+        reference: text(must(reference)), type: string(must(type)) as XlsxDataValidationType,
+        ...(formulas === undefined ? {} : { formulas: list(formulas).map(text) }),
+        ...(errorTitle === undefined ? {} : { errorTitle: text(errorTitle) }), ...(error === undefined ? {} : { error: text(error) }),
+        ...(promptTitle === undefined ? {} : { promptTitle: text(promptTitle) }), ...(prompt === undefined ? {} : { prompt: text(prompt) }),
     };
 }
 

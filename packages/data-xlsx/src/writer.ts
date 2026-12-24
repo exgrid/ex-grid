@@ -4,8 +4,9 @@
 // at `complete`. Each part is deflated as it is written, so the package waits in memory compressed.
 
 import { columnName, formatCell, maxColumns, maxRows } from './cell-reference';
-import type { XlsxConditionalFormat, XlsxDifferentialFormat } from './conditional-format';
+import { standsInExtension, type XlsxConditionalFormat, type XlsxDifferentialFormat } from './conditional-format';
 import { checkedConditionalFormat, writeConditionalFormats, writeDifferentialFormat, writeExtensionConditionalFormats, type PlacedConditionalFormat } from './conditional-format-write';
+import { checkedDataValidation, writeDataValidations, writeExtensionDataValidations, type XlsxDataValidation } from './data-validation';
 import { equalsIgnoreCase, grouped, roundTrip } from './invariant';
 import {
     autoFilterReference, isValidTableName, tableReference,
@@ -178,6 +179,13 @@ export interface XlsxSheetWriter {
      * its type needs, or text the file cannot carry is refused.
      */
     addConditionalFormat(format: XlsxConditionalFormat): void;
+    /**
+     * Adds a data validation to the sheet, at any time before it ends (ECMA-376 Part 1, §18.3.1.32): they are written after the
+     * cells in the order they are added, and one that is an extension (`isExtension`, as one whose Formula reads another
+     * sheet is) into the worksheet's extension list. Excel gives a cell at most one, which is the caller's to keep. Ranges
+     * outside the sheet, operands its type and operator do not take, or text the file cannot carry is refused.
+     */
+    addDataValidation(validation: XlsxDataValidation): void;
     /** Begins `row` with the cell format of its own that its empty cells take (`customFormat`), after every row written
      * before it; the row's cells, if any, are then written as any others. A row written before, or one that already holds
      * a cell, is refused. */
@@ -796,6 +804,7 @@ class SheetWriter implements XlsxSheetWriter {
     #protected = false;
     #autoFilter: XlsxAutoFilter | undefined;
     readonly #conditional: PlacedConditionalFormat[] = [];
+    readonly #validations: XlsxDataValidation[] = [];
     #rowOpen = false;
     #ended = false;
     #row = -1;
@@ -910,6 +919,17 @@ class SheetWriter implements XlsxSheetWriter {
         // An extension's rule holds its differential format itself.
         const differential = copy.format === undefined || copy.isExtension === true ? null : this.#owner.differential(copy.format);
         this.#conditional.push({ format: copy, differential });
+    }
+
+    /**
+     * Adds a data validation to the sheet, at any time before it ends (ECMA-376 Part 1, §18.3.1.32): they are written after the
+     * cells in the order they are added, and one that is an extension (`isExtension`, as one whose Formula reads another
+     * sheet is) into the worksheet's extension list. Excel gives a cell at most one, which is the caller's to keep. Ranges
+     * outside the sheet, operands its type and operator do not take, or text the file cannot carry is refused.
+     */
+    addDataValidation(validation: XlsxDataValidation): void {
+        this.#checkOpen();
+        this.#validations.push(checkedDataValidation(validation, this.name));
     }
 
     #checkOpen(): void {
@@ -1169,6 +1189,7 @@ class SheetWriter implements XlsxSheetWriter {
         }
         if (filter !== undefined) writeAutoFilter(xml, filter);
         writeConditionalFormats(xml, this.#index, this.#conditional);
+        writeDataValidations(xml, this.#validations);
         if (this.#tables.length > 0) {
             xml.start('tableParts');
             xml.attribute('count', String(this.#tables.length));
@@ -1179,7 +1200,12 @@ class SheetWriter implements XlsxSheetWriter {
             }
             xml.end();
         }
-        writeExtensionConditionalFormats(xml, this.#index, this.#conditional, this.#owner.numberFormatId);
+        if (hasExtensions(this.#conditional, this.#validations)) {
+            xml.start('extLst');
+            writeExtensionConditionalFormats(xml, this.#index, this.#conditional, this.#owner.numberFormatId);
+            writeExtensionDataValidations(xml, this.#validations);
+            xml.end();
+        }
         xml.end();
         this.#owner.put(this.#entry, xml.take(), this.#part, this.name);
         this.#closed(this.#entry.close());
@@ -1191,6 +1217,11 @@ class SheetWriter implements XlsxSheetWriter {
         this.#ended = true;
         this.#closed(this.#entry.close());
     }
+}
+
+/** Whether anything of the sheet's stands in its extension list, which is left out where nothing does. */
+function hasExtensions(conditional: readonly PlacedConditionalFormat[], validations: readonly XlsxDataValidation[]): boolean {
+    return conditional.some(({ format }) => standsInExtension(format) || format.dataBar !== undefined) || validations.some(({ isExtension }) => isExtension === true);
 }
 
 function typeAttribute(cell: XlsxCellInput): string | undefined {

@@ -1,0 +1,865 @@
+{
+  "kind": "sheetXlsx",
+  "note": "A Sheet's Data Validations across a file: saved as Excel writes them and opened again, and what of a file's is not carried (ADR-0773 section 8).",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0773 §8 (SH-169): every part of a Data Validation is saved as Excel writes it, in the worksheet's own list, or in its extension list where its Formula names another Sheet, and opens again as it was",
+      "sheets": [
+        "Trades",
+        "Limits"
+      ],
+      "steps": [
+        {
+          "do": {
+            "enter": {
+              "B2": "5",
+              "F1": "5"
+            }
+          }
+        },
+        {
+          "do": {
+            "setDataValidations": [
+              {
+                "ranges": [
+                  "B2:B9",
+                  "D2"
+                ],
+                "allow": {
+                  "kind": "whole",
+                  "operator": "between",
+                  "first": "=1",
+                  "second": "=$F$1*2"
+                },
+                "ignoreBlank": false,
+                "inputMessage": {
+                  "title": "Quantity",
+                  "text": "1 to 10\nLine two"
+                },
+                "showsInputMessage": false,
+                "errorAlert": {
+                  "style": "warning",
+                  "title": "Too \"many\"",
+                  "text": "Go on? 済"
+                },
+                "raisesErrorAlert": false
+              },
+              {
+                "ranges": [
+                  "A2:A9"
+                ],
+                "allow": {
+                  "kind": "list",
+                  "items": [
+                    "open",
+                    "say \"held\"",
+                    "10%",
+                    "済"
+                  ]
+                },
+                "dropDown": false
+              },
+              {
+                "ranges": [
+                  "C2:C9"
+                ],
+                "allow": {
+                  "kind": "listFrom",
+                  "source": "=$F$1:$F$3"
+                },
+                "errorAlert": {
+                  "style": "information"
+                }
+              },
+              {
+                "ranges": [
+                  "C12:C19"
+                ],
+                "allow": {
+                  "kind": "listFrom",
+                  "source": "=Limits!$A$1:$A$3"
+                }
+              },
+              {
+                "ranges": [
+                  "E2:E9"
+                ],
+                "allow": {
+                  "kind": "custom",
+                  "formula": "=COUNTIF($E$2:$E$9,E2)=1"
+                }
+              },
+              {
+                "ranges": [
+                  "G2"
+                ],
+                "allow": {
+                  "kind": "decimal",
+                  "operator": "notEqual",
+                  "first": "=0.5"
+                }
+              },
+              {
+                "ranges": [
+                  "G3"
+                ],
+                "allow": {
+                  "kind": "date",
+                  "operator": "greaterThanOrEqual",
+                  "first": "=DATE(2026,12,24)"
+                }
+              },
+              {
+                "ranges": [
+                  "G4"
+                ],
+                "allow": {
+                  "kind": "time",
+                  "operator": "lessThan",
+                  "first": "=TIME(17,30,0)"
+                }
+              },
+              {
+                "ranges": [
+                  "G5"
+                ],
+                "allow": {
+                  "kind": "textLength",
+                  "operator": "lessThanOrEqual",
+                  "first": "=Limits!$B$1"
+                }
+              },
+              {
+                "ranges": [
+                  "G6"
+                ],
+                "allow": {
+                  "kind": "any"
+                },
+                "inputMessage": {
+                  "text": "Anything goes here."
+                }
+              }
+            ]
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/worksheets/sheet2.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"F1\"><v>5</v></c></row><row r=\"2\"><c r=\"B2\"><v>5</v></c></row></sheetData><dataValidations count=\"8\"><dataValidation type=\"whole\" errorStyle=\"warning\" errorTitle=\"Too &quot;many&quot;\" error=\"Go on? 済\" promptTitle=\"Quantity\" prompt=\"1 to 10&#xA;Line two\" sqref=\"B2:B9 D2\"><formula1>1</formula1><formula2>$F$1*2</formula2></dataValidation><dataValidation type=\"list\" allowBlank=\"1\" showDropDown=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A2:A9\"><formula1>\"open,say \"\"held\"\",10%,済\"</formula1></dataValidation><dataValidation type=\"list\" errorStyle=\"information\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"C2:C9\"><formula1>$F$1:$F$3</formula1></dataValidation><dataValidation type=\"custom\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"E2:E9\"><formula1>COUNTIF($E$2:$E$9,E2)=1</formula1></dataValidation><dataValidation type=\"decimal\" operator=\"notEqual\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"G2\"><formula1>0.5</formula1></dataValidation><dataValidation type=\"date\" operator=\"greaterThanOrEqual\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"G3\"><formula1>DATE(2026,12,24)</formula1></dataValidation><dataValidation type=\"time\" operator=\"lessThan\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"G4\"><formula1>TIME(17,30,0)</formula1></dataValidation><dataValidation allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" prompt=\"Anything goes here.\" sqref=\"G6\" /></dataValidations><extLst><ext uri=\"{CCE6A557-97BC-4b89-ADB6-D9C93CAAB3DF}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:dataValidations count=\"2\" xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:dataValidation type=\"list\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\"><x14:formula1><xm:f>Limits!$A$1:$A$3</xm:f></x14:formula1><xm:sqref>C12:C19</xm:sqref></x14:dataValidation><x14:dataValidation type=\"textLength\" operator=\"lessThanOrEqual\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\"><x14:formula1><xm:f>Limits!$B$1</xm:f></x14:formula1><xm:sqref>G5</xm:sqref></x14:dataValidation></x14:dataValidations></ext></extLst></worksheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "dataValidations": [
+                    {
+                      "ranges": [
+                        "B2:B9",
+                        "D2"
+                      ],
+                      "allow": {
+                        "kind": "whole",
+                        "operator": "between",
+                        "first": "=1",
+                        "second": "=$F$1*2"
+                      },
+                      "ignoreBlank": false,
+                      "inputMessage": {
+                        "title": "Quantity",
+                        "text": "1 to 10\nLine two"
+                      },
+                      "showsInputMessage": false,
+                      "errorAlert": {
+                        "style": "warning",
+                        "title": "Too \"many\"",
+                        "text": "Go on? 済"
+                      },
+                      "raisesErrorAlert": false
+                    },
+                    {
+                      "ranges": [
+                        "A2:A9"
+                      ],
+                      "allow": {
+                        "kind": "list",
+                        "items": [
+                          "open",
+                          "say \"held\"",
+                          "10%",
+                          "済"
+                        ]
+                      },
+                      "dropDown": false
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "allow": {
+                        "kind": "listFrom",
+                        "source": "=$F$1:$F$3"
+                      },
+                      "errorAlert": {
+                        "style": "information"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "E2:E9"
+                      ],
+                      "allow": {
+                        "kind": "custom",
+                        "formula": "=COUNTIF($E$2:$E$9,E2)=1"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "G2"
+                      ],
+                      "allow": {
+                        "kind": "decimal",
+                        "operator": "notEqual",
+                        "first": "=0.5"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "G3"
+                      ],
+                      "allow": {
+                        "kind": "date",
+                        "operator": "greaterThanOrEqual",
+                        "first": "=DATE(2026,12,24)"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "G4"
+                      ],
+                      "allow": {
+                        "kind": "time",
+                        "operator": "lessThan",
+                        "first": "=TIME(17,30,0)"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "G6"
+                      ],
+                      "allow": {
+                        "kind": "any"
+                      },
+                      "inputMessage": {
+                        "text": "Anything goes here."
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C12:C19"
+                      ],
+                      "allow": {
+                        "kind": "listFrom",
+                        "source": "=Limits!$A$1:$A$3"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "G5"
+                      ],
+                      "allow": {
+                        "kind": "textLength",
+                        "operator": "lessThanOrEqual",
+                        "first": "=Limits!$B$1"
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "F1",
+                      "number": 5
+                    },
+                    {
+                      "at": "B2",
+                      "number": 5
+                    }
+                  ]
+                },
+                {
+                  "name": "Limits",
+                  "cells": []
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0773 §8 (SH-169): a Sheet with a Conditional Format and a Data Validation that each name another Sheet is saved with both in the one extension list, and opens again as it was",
+      "sheets": [
+        "Trades",
+        "Limits"
+      ],
+      "steps": [
+        {
+          "do": {
+            "enter": {
+              "A1": "5"
+            }
+          }
+        },
+        {
+          "do": {
+            "setConditionalFormats": [
+              {
+                "ranges": [
+                  "A1:A9"
+                ],
+                "when": {
+                  "kind": "formula",
+                  "formula": "=A1>Limits!$A$1"
+                },
+                "look": {
+                  "fill": "#FFC7CE"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "do": {
+            "setDataValidations": [
+              {
+                "ranges": [
+                  "A1:A9"
+                ],
+                "allow": {
+                  "kind": "whole",
+                  "operator": "lessThan",
+                  "first": "=Limits!$A$1"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/worksheets/sheet2.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\"><v>5</v></c></row></sheetData><extLst><ext uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"expression\" priority=\"1\" id=\"{00000000-0000-4000-8000-000100000001}\"><xm:f>A1&gt;Limits!$A$1</xm:f><x14:dxf><fill><patternFill><bgColor rgb=\"FFFFC7CE\" /></patternFill></fill></x14:dxf></x14:cfRule><xm:sqref>A1:A9</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext><ext uri=\"{CCE6A557-97BC-4b89-ADB6-D9C93CAAB3DF}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:dataValidations count=\"1\" xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:dataValidation type=\"whole\" operator=\"lessThan\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\"><x14:formula1><xm:f>Limits!$A$1</xm:f></x14:formula1><xm:sqref>A1:A9</xm:sqref></x14:dataValidation></x14:dataValidations></ext></extLst></worksheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "conditionalFormats": [
+                    {
+                      "ranges": [
+                        "A1:A9"
+                      ],
+                      "when": {
+                        "kind": "formula",
+                        "formula": "=A1>Limits!$A$1"
+                      },
+                      "look": {
+                        "fill": "#FFC7CE"
+                      }
+                    }
+                  ],
+                  "dataValidations": [
+                    {
+                      "ranges": [
+                        "A1:A9"
+                      ],
+                      "allow": {
+                        "kind": "whole",
+                        "operator": "lessThan",
+                        "first": "=Limits!$A$1"
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 5
+                    }
+                  ]
+                },
+                {
+                  "name": "Limits",
+                  "cells": []
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0773 §8 (SH-169): a list a file writes out is read with the spaces round its items and its empty items left out, one from cells and one of the extension list from where they are, and what the file leaves out is what it says there and not Excel's default",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "10"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "</sheetData>",
+                    "</sheetData><dataValidations count=\"3\"><dataValidation type=\"list\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A1:A9\"><formula1>\" open, held ,,done\"</formula1></dataValidation><dataValidation type=\"list\" showDropDown=\"1\" sqref=\"B1\"><formula1>$D$1:$D$3</formula1></dataValidation><dataValidation type=\"custom\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"C1:C4\"><formula1>ISTEXT(C1)</formula1></dataValidation></dataValidations><extLst><ext uri=\"{CCE6A557-97BC-4b89-ADB6-D9C93CAAB3DF}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:dataValidations count=\"1\" xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:dataValidation type=\"list\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\"><x14:formula1><xm:f>Trades!$D$1:$D$3</xm:f></x14:formula1><xm:sqref>E1:E9</xm:sqref></x14:dataValidation></x14:dataValidations></ext></extLst>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "dataValidations": [
+                    {
+                      "ranges": [
+                        "A1:A9"
+                      ],
+                      "allow": {
+                        "kind": "list",
+                        "items": [
+                          "open",
+                          "held",
+                          "done"
+                        ]
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "B1"
+                      ],
+                      "allow": {
+                        "kind": "listFrom",
+                        "source": "=$D$1:$D$3"
+                      },
+                      "ignoreBlank": false,
+                      "dropDown": false,
+                      "showsInputMessage": false,
+                      "raisesErrorAlert": false
+                    },
+                    {
+                      "ranges": [
+                        "C1:C4"
+                      ],
+                      "allow": {
+                        "kind": "custom",
+                        "formula": "=ISTEXT(C1)"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "E1:E9"
+                      ],
+                      "allow": {
+                        "kind": "listFrom",
+                        "source": "=Trades!$D$1:$D$3"
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 10
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0773 §8 (SH-169): a date a validation of a 1904 workbook is compared with is moved to the same day on 1900's, and a Formula, a time and a number are not",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "10"
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "date1904": true
+            },
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "</sheetData>",
+                    "</sheetData><dataValidations count=\"4\"><dataValidation type=\"date\" operator=\"between\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A1\"><formula1>43538</formula1><formula2>43540.5</formula2></dataValidation><dataValidation type=\"date\" operator=\"equal\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A2\"><formula1>$C$1</formula1></dataValidation><dataValidation type=\"time\" operator=\"equal\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A3\"><formula1>0.5</formula1></dataValidation><dataValidation type=\"whole\" operator=\"equal\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A4\"><formula1>43538</formula1></dataValidation></dataValidations>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "dataValidations": [
+                    {
+                      "ranges": [
+                        "A1"
+                      ],
+                      "allow": {
+                        "kind": "date",
+                        "operator": "between",
+                        "first": "=45000",
+                        "second": "=45002.5"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A2"
+                      ],
+                      "allow": {
+                        "kind": "date",
+                        "operator": "equal",
+                        "first": "=$C$1"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A3"
+                      ],
+                      "allow": {
+                        "kind": "time",
+                        "operator": "equal",
+                        "first": "=0.5"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A4"
+                      ],
+                      "allow": {
+                        "kind": "whole",
+                        "operator": "equal",
+                        "first": "=43538"
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 10
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0773 §8 (SH-169): a rule whose Formula ExSheet does not read, a list with nothing in it, one with an item on two lines or a quoted comma, a message over Excel's limit and an input method are each said once of the Sheet by what they are, and the rules of the last two are carried",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "10"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "</sheetData>",
+                    "</sheetData><dataValidations count=\"9\"><dataValidation type=\"custom\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A1\"><formula1>[1]Sheet1!$A$1</formula1></dataValidation><dataValidation type=\"whole\" operator=\"equal\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A2\"><formula1>Price</formula1></dataValidation><dataValidation type=\"list\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A3\"><formula1>Items</formula1></dataValidation><dataValidation type=\"list\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A4\"><formula1>\" , \"</formula1></dataValidation><dataValidation type=\"list\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A5\"><formula1>\"a&#10;b,c\"</formula1></dataValidation><dataValidation type=\"list\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A6\"><mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:x12ac=\"http://schemas.microsoft.com/office/spreadsheetml/2011/1/ac\" Requires=\"x12ac\"><x12ac:list>\"a,b\",c</x12ac:list></mc:Choice><mc:Fallback><formula1>\"a,b,c\"</formula1></mc:Fallback></mc:AlternateContent></dataValidation><dataValidation type=\"whole\" operator=\"equal\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" promptTitle=\"ttttttttttttttttttttttttttttttttt\" prompt=\"Kept\" sqref=\"A7\"><formula1>1</formula1></dataValidation><dataValidation type=\"whole\" operator=\"equal\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" error=\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\" errorTitle=\"Kept\" sqref=\"A8\"><formula1>1</formula1></dataValidation><dataValidation type=\"textLength\" operator=\"lessThan\" imeMode=\"hiragana\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A9\"><formula1>5</formula1></dataValidation></dataValidations>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "dataValidations": [
+                    {
+                      "ranges": [
+                        "A7"
+                      ],
+                      "allow": {
+                        "kind": "whole",
+                        "operator": "equal",
+                        "first": "=1"
+                      },
+                      "inputMessage": {
+                        "text": "Kept"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A8"
+                      ],
+                      "allow": {
+                        "kind": "whole",
+                        "operator": "equal",
+                        "first": "=1"
+                      },
+                      "errorAlert": {
+                        "style": "stop",
+                        "title": "Kept"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A9"
+                      ],
+                      "allow": {
+                        "kind": "textLength",
+                        "operator": "lessThan",
+                        "first": "=5"
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 10
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "dataValidation",
+                  "sheet": "Trades",
+                  "detail": "rule",
+                  "description": "'Trades' has data validation of a kind ExSheet has no place for, which is not carried."
+                },
+                {
+                  "kind": "dataValidation",
+                  "sheet": "Trades",
+                  "detail": "formula",
+                  "description": "Data validation of 'Trades' judges by a Formula ExSheet does not read, or that names what it does not have, which is not carried."
+                },
+                {
+                  "kind": "dataValidation",
+                  "sheet": "Trades",
+                  "detail": "message",
+                  "description": "Data validation of 'Trades' has a message longer than Excel allows, which is not carried; its rules are carried without it."
+                },
+                {
+                  "kind": "dataValidation",
+                  "sheet": "Trades",
+                  "detail": "imeMode",
+                  "description": "Data validation of 'Trades' turns an input method on or off for its cells, which is not carried; its rules are carried without it."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0773 §8 (SH-169): validations that allow any value and say nothing, as a cell without one has, open as none and are not said, and of two over one cell the first keeps it",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "10"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "</sheetData>",
+                    "</sheetData><dataValidations count=\"3\"><dataValidation allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A1:A3\"/><dataValidation type=\"list\" sqref=\"B1:B3\"><formula1>\"a,b\"</formula1></dataValidation><dataValidation type=\"list\" sqref=\"B3:B4\"><formula1>\"c\"</formula1></dataValidation></dataValidations>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "dataValidations": [
+                    {
+                      "ranges": [
+                        "B1:B3"
+                      ],
+                      "allow": {
+                        "kind": "list",
+                        "items": [
+                          "a",
+                          "b"
+                        ]
+                      },
+                      "ignoreBlank": false,
+                      "showsInputMessage": false,
+                      "raisesErrorAlert": false
+                    },
+                    {
+                      "ranges": [
+                        "B4"
+                      ],
+                      "allow": {
+                        "kind": "list",
+                        "items": [
+                          "c"
+                        ]
+                      },
+                      "ignoreBlank": false,
+                      "showsInputMessage": false,
+                      "raisesErrorAlert": false
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 10
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -357,6 +357,53 @@ export type XlsxDataBarAxisPosition = 'automatic' | 'middle' | 'none';
 export type XlsxDataBarDirection = 'context' | 'leftToRight' | 'rightToLeft';
 
 // @public
+export interface XlsxDataValidation {
+    readonly allowBlank?: boolean;
+    readonly error?: string;
+    readonly errorStyle?: XlsxDataValidationErrorStyle;
+    readonly errorTitle?: string;
+    readonly formulas?: readonly string[];
+    readonly hidesDropDown?: boolean;
+    readonly imeMode?: string;
+    readonly isExtension?: boolean;
+    readonly operator?: XlsxConditionalOperator;
+    readonly prompt?: string;
+    readonly promptTitle?: string;
+    readonly reference: string;
+    readonly showsErrorMessage?: boolean;
+    readonly showsInputMessage?: boolean;
+    readonly type: XlsxDataValidationType;
+}
+
+// @public
+export type XlsxDataValidationErrorStyle = 'stop' | 'warning' | 'information';
+
+// @public
+export interface XlsxDataValidationsRead {
+    readonly notRead: readonly string[];
+    readonly validations: readonly XlsxDataValidation[];
+}
+
+// @public
+export type XlsxDataValidationType =
+/** Anything: a validation that has a prompt alone. */
+'none'
+/** A whole number, by `operator`. */
+| 'whole'
+/** A number, by `operator`. */
+| 'decimal'
+/** One of the values its Formula names: a range, or a text of values separated by commas, as `"open,closed"`. */
+| 'list'
+/** A date, by `operator`. */
+| 'date'
+/** A time, by `operator`. */
+| 'time'
+/** A text as long as `operator` says. */
+| 'textLength'
+/** What makes its Formula true. */
+| 'custom';
+
+// @public
 export interface XlsxDefinedName {
     readonly hidden: boolean;
     readonly localSheet: number | null;
@@ -626,6 +673,7 @@ export interface XlsxSheetReader {
     readonly columns: readonly XlsxColumn[];
     readonly conditionalFormats: XlsxConditionalFormatsRead;
     readonly customRowHeights: boolean;
+    readonly dataValidations: XlsxDataValidationsRead;
     readonly frozenPanes: boolean;
     readonly hiddenRowRuns: readonly XlsxRowRun[];
     readonly hiddenRows: boolean;
@@ -647,6 +695,7 @@ export type XlsxSheetVisibility =
 // @public
 export interface XlsxSheetWriter {
     addConditionalFormat(format: XlsxConditionalFormat): void;
+    addDataValidation(validation: XlsxDataValidation): void;
     addTable(table: XlsxTable): void;
     autoFilter(filter: XlsxAutoFilter): void;
     flush(): Promise<void>;

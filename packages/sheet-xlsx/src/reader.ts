@@ -9,8 +9,9 @@ import {
 } from '@ex-grid/data-xlsx';
 import { autoFilterFromFile, splitHidden, type FileAutoFilter } from './auto-filter-file';
 import { conditionalFormatsFromFile, type FileConditionalFormats } from './conditional-format-file';
+import { dataValidationsFromFile, type DataValidationNotCarried } from './data-validation-file';
 import { readWidth } from './column-width-unit';
-import { showsDate } from './date-formats';
+import { days1904, showsDate } from './date-formats';
 import { defaultFormat, FormatParts } from './format-parts';
 import { parseDouble } from './invariant';
 import { isoDateSerial } from './iso-date';
@@ -72,9 +73,6 @@ export async function openXlsxWorkbook(file: Uint8Array | ArrayBuffer | Blob, cu
         throw e;
     }
 }
-
-/** How many days the 1904 date system's serials lie below 1900's for the same day. */
-const days1904 = 1462;
 
 const filterDatabase = '_xlnm._FilterDatabase';
 const printArea = '_xlnm.Print_Area';
@@ -280,7 +278,8 @@ class Mapping {
             const autoFilter = autoFilterFromFile(sheet.autoFilter, this.#culture);
             const conditional = conditionalFormatsFromFile(sheet.conditionalFormats, color => this.#styles.rgb(color), entry => this.#reads(entry));
             this.#namesTheme ||= conditional.namesTheme;
-            this.#sheetElements(name, sheet, hiddenLines, autoFilter, conditional, richCells, firstRich, printNames, formats);
+            const validations = dataValidationsFromFile(sheet.dataValidations, this.#reader.date1904, entry => this.#reads(entry));
+            this.#sheetElements(name, sheet, hiddenLines, autoFilter, conditional, validations.notCarried, richCells, firstRich, printNames, formats);
             const frozen = frozenPanesOf(sheet.otherElements);
             const rows = splitHidden(hiddenLines.rows, autoFilter.filter);
             const tab = this.#tabColour(name, sheet.otherElements);
@@ -288,7 +287,7 @@ class Mapping {
                 columns: columns.runs, rows: rowRuns, columnWidths: widths(sheet.columns), isProtected: protectsSheet(sheet.otherElements),
                 frozenRows: frozen.rows, frozenColumns: frozen.columns, hiddenRows: rows.hidden, hiddenColumns: hiddenLines.columns,
                 autoFilter: autoFilter.filter, filteredRows: rows.filtered, tabColour: tab, isHidden: hidden,
-                conditionalFormats: conditional.formats,
+                conditionalFormats: conditional.formats, dataValidations: validations.validations,
             });
         } finally {
             await sheet.close();
@@ -449,7 +448,7 @@ class Mapping {
         return { entry, unsupported: functions };
     }
 
-    /** Whether a Formula of a Conditional Format names nothing ExSheet does not have: no defined name, no Excel Table, no function neither it nor the application declares (ADR-0843). */
+    /** Whether a Formula of a Conditional Format or a Data Validation names nothing ExSheet does not have: no defined name, no Excel Table, no function that neither it nor the application declares (ADR-0843). */
     #reads(entry: Entry): boolean {
         return entry.unboundNames.length === 0 && entry.undeclaredFunctions.every(name => this.#customFunctions.has(foldCase(name)));
     }
@@ -523,7 +522,7 @@ class Mapping {
     }
 
     /** What else a worksheet held, as the file layer reports it, said once per Sheet and kind. */
-    #sheetElements(sheet: string, read: XlsxSheetReader, hidden: FileHidden, autoFilter: FileAutoFilter, conditional: FileConditionalFormats, richCells: number, firstRich: string | undefined, printNames: boolean, formats: readonly FormatNotCarried[]): void {
+    #sheetElements(sheet: string, read: XlsxSheetReader, hidden: FileHidden, autoFilter: FileAutoFilter, conditional: FileConditionalFormats, validations: readonly DataValidationNotCarried[], richCells: number, firstRich: string | undefined, printNames: boolean, formats: readonly FormatNotCarried[]): void {
         const kinds: { readonly kind: NotCarriedKind; readonly detail: string | undefined }[] = [];
         const add = (kind: NotCarriedKind, detail?: string): void => {
             if (!kinds.some(k => k.kind === kind && k.detail === detail)) kinds.push({ kind, detail });
@@ -541,6 +540,7 @@ class Mapping {
         // The AutoFilter is carried (ADR-0733 §1); what is said is what of it is not.
         for (const { kind, detail } of autoFilter.notCarried) add(kind, detail);
         for (const detail of conditional.notCarried) add('conditionalFormatting', detail);
+        for (const detail of validations) add('dataValidation', detail);
         if (printNames) add('printSettings');
         if (richCells > 0) add('richText', firstRich);
         for (const { kind, detail } of formats) add(kind, detail);
@@ -663,6 +663,18 @@ function describeConditional(sheet: string, detail: string | undefined): string 
     }
 }
 
+/** What of a worksheet's data validation is not carried (ADR-0773 section 8); its other rules are. */
+function describeValidation(sheet: string, detail: string | undefined): string {
+    switch (detail) {
+        case 'formula': return `Data validation of '${sheet}' judges by a Formula ExSheet does not read, or that names what it does not have, which is not carried.`;
+        case 'rule': return `'${sheet}' has data validation of a kind ExSheet has no place for, which is not carried.`;
+        case 'message': return `Data validation of '${sheet}' has a message longer than Excel allows, which is not carried; its rules are carried without it.`;
+        case 'imeMode': return `Data validation of '${sheet}' turns an input method on or off for its cells, which is not carried; its rules are carried without it.`;
+        case undefined:
+        default: throw new Error('Internal: what of the data validation is not carried is always named.');
+    }
+}
+
 /** What an AutoFilter's criterion that is not carried filters by, as the Open Report names it (ADR-0733 §1). */
 function criterionName(detail: string | undefined): string {
     switch (detail) {
@@ -690,7 +702,7 @@ function describe(kind: NotCarriedKind, sheet: string, detail: string | undefine
             return `The frozen panes of '${sheet}' begin below its first row or right of its first column; the rows and columns before them open frozen too.`;
         case 'mergedCells': return `'${sheet}' has merged cells; each cell is carried on its own.`;
         case 'conditionalFormatting': return describeConditional(sheet, detail);
-        case 'dataValidation': return `'${sheet}' has data validation, which is not carried.`;
+        case 'dataValidation': return describeValidation(sheet, detail);
         case 'notesAndComments': return `'${sheet}' has notes or comments, which are not carried.`;
         case 'hyperlinks': return `'${sheet}' has hyperlinks; their cells' text is carried, the links are not.`;
         case 'picturesAndCharts': return `'${sheet}' has pictures, charts, shapes or controls, which are not carried.`;

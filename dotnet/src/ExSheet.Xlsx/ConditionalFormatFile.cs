@@ -45,7 +45,7 @@ internal static class ConditionalFormatFile
 
         public ConditionalFormat? Rule(XlsxConditionalFormat rule)
         {
-            CellRange[] ranges = [.. rule.Reference.Split(' ').Select(RangeOf)];
+            CellRange[] ranges = [.. rule.Reference.Split(' ').Select(RuleParts.RangeOf)];
             if (Condition(rule, ranges) is not { } condition) return null;
             return condition is ColourScaleCondition or DataBarCondition or IconSetCondition ? new ConditionalFormat(ranges, condition)
                 : new ConditionalFormat(ranges, condition, Look(rule.Format), rule.StopIfTrue);
@@ -99,7 +99,7 @@ internal static class ConditionalFormatFile
             if (Formula(rule.Formulas[0]) is not { } formula) return Without<FormatCondition>("formula");
             if (condition is null) return new FormulaCondition(formula);
             var own = new ConditionalFormat(ranges, condition);
-            return own.JudgedBy == formula || (Counted(condition, own.Corner) is { } counted && Parsed(counted).Formula == formula) ? condition : new FormulaCondition(formula);
+            return own.JudgedBy == formula || (Counted(condition, own.Corner) is { } counted && RuleParts.FormulaEntry(counted).Formula == formula) ? condition : new FormulaCondition(formula);
         }
 
         /// <summary>A colour scale's point, or null, said, for one no colour scale of ExSheet's has.</summary>
@@ -177,21 +177,7 @@ internal static class ConditionalFormatFile
         }
 
         /// <summary>A Formula as the engine writes it, or null for one ExSheet cannot read, or that names what it does not have.</summary>
-        private string? Formula(string stored)
-        {
-            var text = StoredFormula.Read(stored, out var problem);
-            if (problem != StoredFormulaProblem.None) return null;
-            try
-            {
-                var entry = Parsed(text);
-                return readable(entry) ? entry.Formula : null;
-            }
-            catch (FormulaSyntaxException)
-            {
-                // A Formula the engine cannot read leaves its rule out, said by name.
-                return null;
-            }
-        }
+        private string? Formula(string stored) => RuleParts.Formula(stored, readable);
 
         /// <summary>The RGB colour, or null for an automatic one and for one that names none.</summary>
         private CellColour? Colour(XlsxColor? color)
@@ -241,14 +227,6 @@ internal static class ConditionalFormatFile
             return null;
         }
     }
-
-    private static CellRange RangeOf(string reference)
-    {
-        var corners = reference.Split(':');
-        return new CellRange(CellAddress.Parse(corners[0]), CellAddress.Parse(corners[^1]));
-    }
-
-    private static Entry Parsed(string formula) => Entry.Parse(formula, CultureInfo.InvariantCulture)!;
 
     /// <summary>The Formula Excel 2007 wrote beside a rule about the text's beginning or end, the length counted, not computed; null for any other rule.</summary>
     private static string? Counted(TextCondition condition, CellAddress cell)
