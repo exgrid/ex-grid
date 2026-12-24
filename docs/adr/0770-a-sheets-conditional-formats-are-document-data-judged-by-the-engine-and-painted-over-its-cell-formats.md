@@ -3,10 +3,12 @@
 *Decided with the user on 2026-12-24, who chose all five items of the comparison with competitors (conditional
 formatting, then data validation, then notes and comments are its third) and then, on a decision card, **every kind
 of Excel's conditional formatting**, colour scales, data bars and icon sets included, over the rules that colour a
-cell alone. It is built in two pull requests: this ADR is the first, the rules that change a cell's look and colour
-scales; data bars and icon sets, which need a paint of their own in the grid's cell, follow in the second, with their
-own record here or in an ADR of this branch's block. Everything below that frame is this ADR's own, and each Question
-to Excel is asked as ADR-0208 rules.*
+cell alone. This ADR is the rules that change a cell's look and colour scales. Data bars and icon sets, which need a
+paint of their own in the grid's cell, are
+[ADR-0772](./0772-a-data-bar-and-an-icon-set-are-conditional-formats-the-engine-places-and-the-grid-draws.md)'s, and
+that paint is
+[ADR-0771](./0771-a-consumer-declares-a-bar-and-an-icon-in-a-cells-appearance-and-the-grid-draws-them.md)'s.
+Everything below that frame is this ADR's own, and each Question to Excel is asked as ADR-0208 rules.*
 
 ## Context
 
@@ -158,7 +160,7 @@ cannot read, is left out and said in the Open Report as `conditionalFormatting`,
 
 | `detail` | Left behind |
 |---|---|
-| `dataBar`, `iconSet` | a rule of that kind |
+| `dataBar`, `iconSet` | a rule of that kind that cannot be read (ADR-0772 section 6) |
 | `stdDev` | an average rule by standard deviations |
 | `formula` | a rule whose Formula ExSheet cannot read, or that reads another workbook, an Excel Table, a defined name or a function ExSheet does not have |
 | `rule` | any other rule it has no place for: an unknown type, a rank or a percent out of Excel's limits, a colour scale with a point of no colour |

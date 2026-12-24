@@ -871,16 +871,16 @@
 }
 .ex-popover .ex-sheet-choice[aria-checked="true"] { font-weight: 600; }
 /* A colour scale's colours, from the highest number's, before its name (ADR-0770 section 5). */
-.ex-popover .ex-sheet-choice-pictured { flex-direction: row; align-items: center; gap: 8px; white-space: nowrap; }
+.ex-popover .ex-sheet-choice-pictured { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; white-space: nowrap; }
 .ex-sheet-choices:has(> .ex-sheet-choice-pictured, > .ex-sheet-choice-group),
 .ex-sheet-choice-group { display: flex; flex-direction: column; align-items: stretch; }
-/* The Data Bars and the icon sets, under Excel's headings (ADR-0772 section 5). */
+/* The Data Bars and the icon sets, under Excel's headings (ADR-0772 section 5), each on the Paper it stands on in a
+   cell, so that a gradient thins out into the same ground. */
 .ex-sheet-choice-heading { padding: 5px 8px 2px; font-size: 0.85em; font-weight: 600; }
-.ex-sheet-bar-picture { position: relative; flex: none; width: 5em; height: 1.1em; }
+.ex-sheet-bar-picture { position: relative; flex: none; width: 5em; height: 1.1em; background-color: var(--ex-sheet-paper, #fff); }
 .ex-sheet-bar-sample,
 .ex-sheet-bar-sample-axis { position: absolute; top: 1px; bottom: 1px; box-sizing: border-box; pointer-events: none; }
 .ex-sheet-bar-sample-axis { top: 0; bottom: 0; }
-/* An Icon Set is shown on the Paper its icons stand on in a cell. */
 .ex-sheet-icons {
     display: inline-flex;
     flex: none;

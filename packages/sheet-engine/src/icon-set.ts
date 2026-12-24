@@ -1,4 +1,4 @@
-// An Icon Set (C#'s IconSet.cs; CONTEXT.md; ADR-0772): the condition of a Conditional Format that shows one of three to five
+// An Icon Set (C#'s IconSetCondition.cs; CONTEXT.md; ADR-0772): the condition of a Conditional Format that shows one of three to five
 // icons on each number of its ranges, by the step the number has reached, held as Excel's dialog and file hold it.
 import { checkedPlace, mappedPlace, samePlace } from './data-bar';
 import { elementAt } from './must';

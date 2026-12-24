@@ -260,5 +260,6 @@ wrote (XlsxWriter's documentation and Collabora's), not from a file of our own y
 worksheet's `<conditionalFormatting>`, and the conditional formats of its extension list, open as the Sheet's Conditional
 Formats and are written as Excel writes them, with their differential formats. Before, every worksheet with one opened
 without it and with one `conditionalFormatting` line in the Open Report. Now that line is said only for what is still not
-carried, its detail naming which: `dataBar`, `iconSet`, `stdDev`, `formula`, `rule` or `look`. A rule never refuses the
-file, whatever its Formula holds: section 4 refuses what would change a Value, and a rule changes none.
+carried, its detail naming which: `dataBar`, `iconSet`, `stdDev`, `formula`, `rule` or `look`. Data bars and icon sets are
+carried since [ADR-0772](./0772-a-data-bar-and-an-icon-set-are-conditional-formats-the-engine-places-and-the-grid-draws.md),
+so those two name only a rule of that kind that cannot be read. A rule never refuses the file, whatever its Formula holds: section 4 refuses what would change a Value, and a rule changes none.

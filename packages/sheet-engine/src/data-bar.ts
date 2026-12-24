@@ -1,4 +1,4 @@
-// A Data Bar (C#'s DataBar.cs; CONTEXT.md; ADR-0772): the condition of a Conditional Format that shows each number of its
+// A Data Bar (C#'s DataBarCondition.cs; CONTEXT.md; ADR-0772): the condition of a Conditional Format that shows each number of its
 // ranges as a bar in its cell, held as Excel's dialog and file hold it.
 import { CellColour } from './cell-format';
 

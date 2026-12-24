@@ -43,7 +43,8 @@ run left to right (`XlDataBarAxisPosition`); lengths are shares of the cell's wi
   `|high|`, so equal lengths are equal sizes on either side.
 - **None.** One side: `(n - low) / (high - low)`, negative numbers in the same direction.
 - A share is held to 0 and 1, then lies between the shortest and the longest length. A number past an end has the end's
-  bar. Where the ends are equal every number has the longest.
+  bar. Where the ends are one number every number has the longest, and 0 the shortest, so an automatic range that holds
+  only 0 shows no bar.
 - Right to left mirrors the whole. By context is left to right, since the grid has no right-to-left sheet.
 - A cell of no number has no bar and no axis.
 
@@ -67,10 +68,11 @@ The icons are drawn by ExSheet's Script Core from paths of its own, in the shape
 
 ### 5. The screens
 
-The Conditional Formatting list gains Data Bars and Icon Sets between Top/Bottom Rules and Color Scales, as in Excel: the
+The Conditional Formatting list gains Data Bars before Color Scales and Icon Sets after them, as in Excel: the
 twelve presets, six gradient and six solid, and the twenty sets under Excel's four headings. A preset chosen is set at once
-over the Selection. The rule dialog has a kind for each, with every part of section 1; the exchange of one icon is done step by
-step in it.
+over the Selection. The rule dialog has a kind for each, with every part of section 1 but the shortest and the longest length,
+which Excel's dialog does not show either: a rule edited keeps the lengths its file gave. One icon is exchanged at its step,
+the set then reads Custom, and choosing a set puts its own icons back.
 
 ### 6. `.xlsx`
 

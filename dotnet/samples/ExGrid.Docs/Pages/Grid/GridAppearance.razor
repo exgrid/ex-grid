@@ -260,6 +260,41 @@
                      Files="@(["Examples/Grid/Position.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Bars and icons in a cell">
+        <p>
+            Two more parts of a cell's appearance draw beside its text rather than colouring it: a
+            <strong>Cell Bar</strong> behind the number and a <strong>Cell Icon</strong> at its left. The grid knows
+            what neither means. You work out how long a bar is and which icon a value deserves, and the grid draws it.
+        </p>
+        <p>
+            <strong>A bar</strong> (<code>Bar</code>, <code>bar</code> in React) runs from one share of the cell's width
+            to another, 0 being its left edge and 1 its right one, in one colour. It may thin out towards one end
+            (<code>Fade</code>), have an outline (<code>BorderColour</code>) and grow from a dashed <code>Axis</code>, so
+            a column of gains and losses can run both ways from the middle. It lies over the cell's Fill and beneath its
+            text, and the text stays where it was. Work out the largest number once, over the rows you show: the
+            delegate is asked for every painted cell and stays a lookup.
+        </p>
+        <p>
+            <strong>An icon</strong> (<code>Icon</code>, <code>icon</code> in React) is a drawing of your own: SVG paths in
+            a box of 16 by 16, and a label. A screen reader is told the label after the cell's value, so say what the
+            icon says ("over its limit") and not what it looks like; an empty label is refused by name. The icon is as
+            tall as the text and takes room from it: a number that no longer fits beside its icon becomes
+            <code>####</code>, and an Auto width leaves the room.
+        </p>
+        <p>
+            To show a bar or an icon without the number in ExGrid for React, have <code>paintedText</code> answer an
+            empty string for the cell. The icon then stands where the text would, and the cell keeps its value for a
+            copy, a search and a screen reader. The Blazor component does not take <code>paintedText</code>. A share outside 0 to 1, or a bar that ends before
+            it begins, is refused rather than drawn as something else. ExSheet draws Excel's
+            <a href="exsheet/formatting#data-bars-and-icon-sets">Data Bars and Icon Sets</a> with these two.
+        </p>
+        <DocsExample Title="Limits and gains" Builtin="typeof(BarsAndIcons)" Mud="typeof(BarsAndIconsMud)"
+                     Files="@(["Examples/Grid/Position.cs"])">
+            A limit past 80% is amber and one passed is red with a warning beside it. The gains and losses are measured
+            against the largest of them, from an axis in the middle.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Dark scheme">
         <p>
             Untouched, the built-in grid paints with the system colours <code>Canvas</code> and <code>CanvasText</code>,
