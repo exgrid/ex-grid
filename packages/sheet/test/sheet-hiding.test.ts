@@ -174,6 +174,48 @@ describe('the grid is shown the rows and columns not hidden (ADR-0731 section 3)
     });
 });
 
+/** What the first `count` rows the grid shows hold in A, by their Row Headings. */
+const values = (element: HTMLElement, count: number): string[] => scrolling(element).slice(0, count)
+    .map(row => `${String(row.querySelector('.ex-row-heading')?.textContent)}=${String(row.querySelector('[aria-colindex="1"]')?.textContent)}`);
+
+describe('an insertion or a deletion moves a hidden row (ADR-0731 section 2)', () => {
+    it('SH-91: a row inserted above a hidden one moves it down, and the grid still shows every other row and not that one', async () => {
+        const { element, sheet, selected } = await sheetOf({ document: workbookOf(workbook => { workbook.hideRows('Sheet1', 2, 1); }) });
+        press(element, 3, 0);
+        await vi.waitFor(() => { expect(nameBox(element).value).toBe('A5'); });
+        sheet.do(SheetEdit.insertRows(0));
+        await vi.waitFor(() => { expect(values(element, 5)).toEqual(['1=', '2=1', '3=2', '5=4', '6=5']); });
+        expect(headings(element, 5)).toEqual(['1', '2', '3v', '^5', '6']);
+        // The Selection stays on the Sheet's cell, as it does where nothing is hidden.
+        await vi.waitFor(() => { expect([nameBox(element).value, selected()]).toEqual(['A5', '3,0 1x1']); });
+        sheet.undo();
+        await vi.waitFor(() => { expect(values(element, 4)).toEqual(['1=1', '2=2', '4=4', '5=5']); });
+        sheet.redo();
+        await vi.waitFor(() => { expect(values(element, 4)).toEqual(['1=', '2=1', '3=2', '5=4']); });
+        sheet.do(SheetEdit.deleteRows(0, 2));
+        await vi.waitFor(() => { expect(values(element, 3)).toEqual(['1=2', '3=4', '4=5']); });
+    });
+
+    it('SH-91: a column inserted before a hidden one moves it too', async () => {
+        const { element, sheet } = await sheetOf({ document: workbookOf(workbook => { workbook.hideColumns('Sheet1', 1, 1); }) });
+        expect(letters(element, 2)).toEqual(['A>', '<C']);
+        sheet.do(SheetEdit.insertColumns(0));
+        await vi.waitFor(() => { expect(letters(element, 4)).toEqual(['A', 'B>', '<D', 'E']); });
+        expect(scrolling(element)[0]?.querySelector('[aria-colindex="3"]')?.textContent).toBe('10');
+        sheet.undo();
+        await vi.waitFor(() => { expect(letters(element, 3)).toEqual(['A>', '<C', 'D']); });
+    });
+
+    it('SH-91, SH-103: a row inserted above an AutoFilter\'s range moves the rows it leaves out', async () => {
+        const { element, sheet } = await sheetOf({ document: workbookOf() });
+        sheet.setAutoFilter(CellRange.parse('A3:C12'));
+        sheet.filterColumn(0, { kind: 'values', values: ['4', '8'], blanks: false });
+        await vi.waitFor(() => { expect(values(element, 5)).toEqual(['1=1', '2=2', '3=3', '4=4', '8=8']); });
+        sheet.do(SheetEdit.insertRows(0));
+        await vi.waitFor(() => { expect(values(element, 6)).toEqual(['1=', '2=1', '3=2', '4=3', '5=4', '9=8']); });
+    });
+});
+
 describe('Hide and Unhide (ADR-0731 section 5)', () => {
     it("SH-92: Ctrl+9 hides the Selection's rows and Ctrl+( shows those inside it; no step, the document raised, and the Selection mapped", async () => {
         let raised = 0;
