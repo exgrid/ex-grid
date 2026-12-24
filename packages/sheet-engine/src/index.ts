@@ -18,7 +18,12 @@ export {
     type ColourScalePoint, type ConditionalFormatOptions, type ConditionalLookParts, type ConditionOperator, type ConditionPeriod,
     type ConditionTextOperator, type FormatCondition,
 } from './conditional-format';
+export type { ShownDrawing } from './conditional-judge';
 export { Culture } from './culture';
+export {
+    DataBar, dataBarAxes, dataBarDirections,
+    type DataBarAxis, type DataBarDirection, type DataBarEnd, type DataBarParts, type ScalePlace, type ShownDataBar,
+} from './data-bar';
 export { serialFromDate } from './date-serial';
 export {
     checkCustomFunctions,
@@ -49,6 +54,7 @@ export { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, S
 export { SheetEdit } from './sheet-edit';
 export { SheetSize } from './sheet-size';
 export type { SortLevel, SortOptions } from './sort-order';
+export { iconCount, IconSet, iconSetNames, type IconSetName, type IconSetParts, type IconStep, type SetIcon } from './icon-set';
 export { HiddenPositions, type HiddenRun } from './hidden-positions';
 export {
     autoFilterOperators, criterionKeeps, SheetAutoFilter, type AutoFilterCell, type AutoFilterCondition, type AutoFilterCriterion, type AutoFilterNumberReader,

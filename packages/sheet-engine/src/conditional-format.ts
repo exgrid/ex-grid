@@ -6,11 +6,13 @@ import { CellAddress } from './cell-address';
 import { BorderLine, CellColour, CellFill } from './cell-format';
 import { CellRange } from './cell-range';
 import type { Culture } from './culture';
+import { DataBar, type DataBarEnd } from './data-bar';
 import { Entry } from './entry';
 import type { Node } from './formulas/nodes';
 import type { Reference } from './formulas/reference';
 import { wrapReference } from './formulas/reference-shift';
 import type { LocalReferences, StructuralEdit } from './formulas/structural-edit';
+import { IconSet } from './icon-set';
 import { defined, elementAt, unreachable } from './must';
 import { NumberFormat } from './number-format';
 
@@ -62,6 +64,8 @@ export type ColourScalePoint =
  * - `average`: the cell is above the average of the ranges' numbers, or below it where `below`; equal to it too where `orEqual`.
  * - `formula`: the Formula answers TRUE, or a number other than 0.
  * - `colourScale`: every number, its Fill a colour between those of two or three points.
+ * - `dataBar`: every number, a bar in its cell as long as it is large (ADR-0772).
+ * - `iconSet`: every number, the icon of the step it has reached (ADR-0772).
  */
 export type FormatCondition =
     | { readonly kind: 'cell'; readonly operator: ConditionOperator; readonly first: string; readonly second?: string }
@@ -71,7 +75,9 @@ export type FormatCondition =
     | { readonly kind: 'top'; readonly rank: number; readonly percent: boolean; readonly bottom: boolean }
     | { readonly kind: 'average'; readonly below: boolean; readonly orEqual: boolean }
     | { readonly kind: 'formula'; readonly formula: string }
-    | { readonly kind: 'colourScale'; readonly points: readonly ColourScalePoint[] };
+    | { readonly kind: 'colourScale'; readonly points: readonly ColourScalePoint[] }
+    | { readonly kind: 'dataBar'; readonly bar: DataBar }
+    | { readonly kind: 'iconSet'; readonly icons: IconSet };
 
 /** The parts a Conditional Look may set. */
 export interface ConditionalLookParts {
@@ -186,9 +192,21 @@ function lineOrNone(side: BorderLine | undefined): BorderLine | undefined {
     return side?.isNone === true ? undefined : side;
 }
 
+/** Whether it shows something of its own on every number, and so has no look (ADR-0770, ADR-0772). */
+function showsEveryNumber(condition: FormatCondition): boolean {
+    return condition.kind === 'colourScale' || condition.kind === 'dataBar' || condition.kind === 'iconSet';
+}
+
+/** The places among the numbers of its ranges a condition names, in order: a scale's points, a bar's ends, an Icon Set's steps. @internal */
+export function placesOf(condition: FormatCondition): readonly DataBarEnd[] {
+    if (condition.kind === 'colourScale') return condition.points;
+    if (condition.kind === 'dataBar') return [condition.bar.min, condition.bar.max];
+    return condition.kind === 'iconSet' ? condition.icons.steps : [];
+}
+
 /** What a Conditional Format is besides its ranges and its condition. */
 export interface ConditionalFormatOptions {
-    /** What it shows; nothing unless given. A colour scale has no look of its own. */
+    /** What it shows; nothing unless given. A colour scale, a Data Bar and an Icon Set have no look of their own. */
     readonly look?: ConditionalLook | undefined;
     /** Excel's Stop If True: no rule after it is asked for a cell it holds on; not, unless `true`. */
     readonly stopIfTrue?: boolean | undefined;
@@ -205,7 +223,7 @@ export class ConditionalFormat {
     /** What it asks of each cell; its Formulas as the engine writes them. */
     readonly condition: FormatCondition;
 
-    /** What it shows on a cell the condition holds for; `ConditionalLook.none` for a colour scale. */
+    /** What it shows on a cell the condition holds for; `ConditionalLook.none` for a colour scale, a Data Bar and an Icon Set. */
     readonly look: ConditionalLook;
 
     /** Whether no rule after it is asked for a cell it holds on. */
@@ -216,7 +234,7 @@ export class ConditionalFormat {
 
     #judged: Judging | undefined;
 
-    /** The Formulas of a colour scale's points, parsed. */
+    /** The Formulas a colour scale's points, a Data Bar's ends and an Icon Set's steps stand at, parsed. */
     readonly #points = new Map<string, Node>();
 
     private constructor(ranges: readonly CellRange[], condition: FormatCondition, look: ConditionalLook, stopIfTrue: boolean) {
@@ -230,7 +248,7 @@ export class ConditionalFormat {
     /**
      * A rule over `ranges`, checked. Throws a RangeError for no range, a rank outside Excel's 1 to 1000 (1 to 100 percent), a
      * colour scale of fewer than two or more than three points or a percent outside 0 to 100, a look or Stop If True on a
-     * colour scale, and a Formula that names a Linked Table, which a rule cannot read; a FormulaSyntaxError for a Formula that
+     * colour scale, a Data Bar or an Icon Set, and a Formula that names a Linked Table, which a rule cannot read; a FormulaSyntaxError for a Formula that
      * cannot be read; a TypeError for a condition that is not one.
      */
     static of(ranges: Iterable<CellRange>, condition: FormatCondition, options: ConditionalFormatOptions = {}): ConditionalFormat {
@@ -240,8 +258,8 @@ export class ConditionalFormat {
         const checked = checkedCondition(condition);
         const look = options.look ?? ConditionalLook.none;
         const stopIfTrue = options.stopIfTrue === true;
-        if (checked.kind === 'colourScale' && (!look.isEmpty || stopIfTrue)) {
-            throw new RangeError('A colour scale has no look of its own, and stops no rule after it.');
+        if (showsEveryNumber(checked) && (!look.isEmpty || stopIfTrue)) {
+            throw new RangeError('A colour scale, a Data Bar and an Icon Set have no look of their own, and stop no rule after them.');
         }
         return new ConditionalFormat(Object.freeze(distinct), checked, look, stopIfTrue);
     }
@@ -252,10 +270,10 @@ export class ConditionalFormat {
             { look: 'look' in parts ? parts.look : this.look, stopIfTrue: 'stopIfTrue' in parts ? parts.stopIfTrue : this.stopIfTrue });
     }
 
-    /** Whether its condition reads all the ranges it applies to: duplicates, top and bottom, the average, a colour scale. */
+    /** Whether its condition reads all the ranges it applies to: duplicates, top and bottom, the average, a colour scale, a Data Bar, an Icon Set. */
     get readsItsRanges(): boolean {
         const { kind } = this.condition;
-        return kind === 'duplicate' || kind === 'unique' || kind === 'top' || kind === 'average' || kind === 'colourScale';
+        return kind === 'duplicate' || kind === 'unique' || kind === 'top' || kind === 'average' || showsEveryNumber(this.condition);
     }
 
     /**
@@ -271,7 +289,7 @@ export class ConditionalFormat {
         return this.#judging()?.node;
     }
 
-    /** The Formula of a colour scale's point, parsed. @internal */
+    /** The Formula of one of its places among the numbers, parsed. @internal */
     nodeOf(formula: string): Node {
         const known = this.#points.get(formula);
         if (known !== undefined) return known;
@@ -282,8 +300,8 @@ export class ConditionalFormat {
 
     /** Every Formula it holds or is judged by, parsed: what its look waits on besides the cells it covers. @internal */
     get formulas(): Node[] {
-        const { condition, judged } = this;
-        const points = condition.kind === 'colourScale' ? condition.points.flatMap(point => (point.at === 'formula' ? [this.nodeOf(point.formula)] : [])) : [];
+        const { judged } = this;
+        const points = placesOf(this.condition).flatMap(place => (place.at === 'formula' ? [this.nodeOf(place.formula)] : []));
         return judged === undefined ? points : [judged, ...points];
     }
 
@@ -585,6 +603,8 @@ function judgingFormula(condition: FormatCondition, cell: string): string | unde
         case 'top':
         case 'average':
         case 'colourScale':
+        case 'dataBar':
+        case 'iconSet':
             return undefined;
         default: return unreachable(condition);
     }
@@ -645,6 +665,14 @@ function mapFormulas(condition: FormatCondition, map: (formula: string) => strin
             });
             return points.every((point, i) => point === condition.points[i]) ? condition : { kind: 'colourScale', points };
         }
+        case 'dataBar': {
+            const bar = condition.bar.mapFormulas(map);
+            return bar === condition.bar ? condition : { kind: 'dataBar', bar };
+        }
+        case 'iconSet': {
+            const icons = condition.icons.mapFormulas(map);
+            return icons === condition.icons ? condition : { kind: 'iconSet', icons };
+        }
         case 'text':
         case 'date':
         case 'blank':
@@ -681,6 +709,8 @@ function sameCondition(a: FormatCondition, b: FormatCondition): boolean {
     if (a.kind === 'colourScale' && b.kind === 'colourScale') {
         return a.points.length === b.points.length && a.points.every((point, i) => samePoint(point, elementAt(b.points, i)));
     }
+    if (a.kind === 'dataBar' && b.kind === 'dataBar') return a.bar.equals(b.bar);
+    if (a.kind === 'iconSet' && b.kind === 'iconSet') return a.icons.equals(b.icons);
     return a.kind === b.kind;
 }
 
@@ -740,6 +770,14 @@ function checkedCondition(condition: FormatCondition): FormatCondition {
             if (!Array.isArray(points)) throw new TypeError('A colour scale is its points.');
             if (points.length < 2 || points.length > 3) throw new RangeError('A colour scale has two points or three.');
             return Object.freeze({ kind: 'colourScale', points: Object.freeze(condition.points.map(checkedPoint)) });
+        }
+        case 'dataBar': {
+            if (!(given['bar'] instanceof DataBar)) throw new TypeError('A \'dataBar\' condition is a DataBar.');
+            return Object.freeze({ kind: 'dataBar', bar: condition.bar.mapFormulas(checkedFormula) });
+        }
+        case 'iconSet': {
+            if (!(given['icons'] instanceof IconSet)) throw new TypeError('An \'iconSet\' condition is an IconSet.');
+            return Object.freeze({ kind: 'iconSet', icons: condition.icons.mapFormulas(checkedFormula) });
         }
         default: throw new TypeError(`${JSON.stringify(given['kind'])} is no condition of a Conditional Format.`);
     }

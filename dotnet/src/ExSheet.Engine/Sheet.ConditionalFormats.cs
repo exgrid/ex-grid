@@ -17,14 +17,22 @@ public sealed partial class Sheet
     /// What the Sheet's Conditional Formats show on the cell, by the Values as they stand (ADR-0770 section 2): each part from
     /// the first rule that holds on it and sets the part. <see cref="ConditionalLook.None"/> for a cell none holds on.
     /// </summary>
-    public ConditionalLook GetLook(CellAddress address)
+    public ConditionalLook GetLook(CellAddress address) => _conditionalFormats.Count == 0 ? ConditionalLook.None : JudgeNow().LookAt(address);
+
+    /// <summary>
+    /// What the Sheet's Conditional Formats draw in the cell besides its text, by the Values as they stand (ADR-0772 section 4):
+    /// the first Data Bar's bar and the first Icon Set's icon, and whether the number is shown with them.
+    /// <see langword="null"/> for a cell in which none draws.
+    /// </summary>
+    public ShownDrawing? GetShownDrawing(CellAddress address) => _conditionalFormats.Count == 0 ? null : JudgeNow().DrawingAt(address);
+
+    private ConditionalJudge JudgeNow()
     {
-        if (_conditionalFormats.Count == 0) return ConditionalLook.None;
         if (_judge is not { } judged || judged.Version != Workbook.LooksVersion)
         {
             _judge = judged = (Workbook.LooksVersion, new ConditionalJudge(this, _conditionalFormats));
         }
-        return judged.Judge.LookAt(address);
+        return judged.Judge;
     }
 
     /// <summary>

@@ -16,11 +16,11 @@ public sealed class ConditionalFormat : IEquatable<ConditionalFormat>
     /// <summary>A rule over <paramref name="ranges"/>.</summary>
     /// <param name="ranges">The ranges it applies to, one at least; one given twice counts once.</param>
     /// <param name="condition">What it asks of each cell.</param>
-    /// <param name="look">What it shows; nothing unless given. A colour scale has no look of its own.</param>
+    /// <param name="look">What it shows; nothing unless given. A colour scale, a Data Bar and an Icon Set have no look of their own.</param>
     /// <param name="stopIfTrue">Excel's Stop If True: no rule after it is asked for a cell it holds on.</param>
     /// <exception cref="ArgumentException">
-    /// There is no range; the condition is not one Excel has, such as a rank outside 1 to 1000; a colour scale has a look or
-    /// stops the rules after it; or a Formula names a Linked Table, which a rule cannot read (ADR-0770).
+    /// There is no range; the condition is not one Excel has, such as a rank outside 1 to 1000; a colour scale, a Data Bar or an
+    /// Icon Set has a look or stops the rules after it; or a Formula names a Linked Table, which a rule cannot read (ADR-0770).
     /// </exception>
     /// <exception cref="FormulaSyntaxException">A Formula of the condition cannot be read.</exception>
     public ConditionalFormat(IEnumerable<CellRange> ranges, FormatCondition condition, ConditionalLook? look = null, bool stopIfTrue = false)
@@ -32,9 +32,9 @@ public sealed class ConditionalFormat : IEquatable<ConditionalFormat>
         Condition = condition.Checked();
         Look = look ?? ConditionalLook.None;
         StopIfTrue = stopIfTrue;
-        if (condition is ColourScaleCondition && (!Look.IsEmpty || stopIfTrue))
+        if (condition.Places is not null && (!Look.IsEmpty || stopIfTrue))
         {
-            throw new ArgumentException("A colour scale has no look of its own, and stops no rule after it.", nameof(look));
+            throw new ArgumentException("A colour scale, a Data Bar and an Icon Set have no look of their own, and stop no rule after them.", nameof(look));
         }
         Corner = CornerOf(Ranges);
     }
@@ -45,7 +45,7 @@ public sealed class ConditionalFormat : IEquatable<ConditionalFormat>
     /// <summary>What it asks of each cell; its Formulas as the engine writes them.</summary>
     public FormatCondition Condition { get; }
 
-    /// <summary>What it shows on a cell the condition holds for; <see cref="ConditionalLook.None"/> for a colour scale.</summary>
+    /// <summary>What it shows on a cell the condition holds for; <see cref="ConditionalLook.None"/> for a colour scale, a Data Bar and an Icon Set.</summary>
     public ConditionalLook Look { get; }
 
     /// <summary>Whether no rule after it is asked for a cell it holds on.</summary>
@@ -67,7 +67,7 @@ public sealed class ConditionalFormat : IEquatable<ConditionalFormat>
     private (string Formula, Node Node)? Judging =>
         _judged ??= Condition.JudgedBy(Corner.ToString()) is { } formula ? Parsed(formula) : null;
 
-    /// <summary>The Formula of a colour scale's point, parsed.</summary>
+    /// <summary>The Formula of one of its places among the numbers, parsed.</summary>
     internal Node NodeOf(string formula)
     {
         if (!_points.TryGetValue(formula, out var node)) _points[formula] = node = Parsed(formula).Node;
@@ -80,10 +80,9 @@ public sealed class ConditionalFormat : IEquatable<ConditionalFormat>
         get
         {
             if (Judged is { } judged) yield return judged;
-            if (Condition is not ColourScaleCondition scale) yield break;
-            foreach (var point in scale.Points)
+            foreach (var place in Condition.Places ?? [])
             {
-                if (point.Formula is { } formula) yield return NodeOf(formula);
+                if (place.Formula is { } formula) yield return NodeOf(formula);
             }
         }
     }

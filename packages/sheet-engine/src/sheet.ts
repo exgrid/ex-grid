@@ -11,7 +11,7 @@ import { BorderLine, CellBorders, CellFill, CellFont, CellFormat, type CellDispl
 import { AxisFormat, CellFormatChange, CellState, defaultCellFormat, own, PlaceInRange, samePart } from './cell-format-change';
 import { CellRange } from './cell-range';
 import { ConditionalLook, overlap, readsBeyondItsRow, type ConditionalFormat } from './conditional-format';
-import { ConditionalJudge } from './conditional-judge';
+import { ConditionalJudge, type ShownDrawing } from './conditional-judge';
 import { isPlainNumber, parseConstantWithFormat } from './constant-parser';
 import { Culture } from './culture';
 import { compareOrdinal, equalsIgnoreCase, formatExponential, formatRoundTrip, ignoreCaseKey, isDigit, toUpperInvariant, trimWhiteSpace } from './dotnet';
@@ -1268,12 +1268,24 @@ export class Sheet {
      * from the first rule that holds on it and sets the part. `ConditionalLook.none` for a cell none holds on.
      */
     getLook(address: CellAddress): ConditionalLook {
-        if (this.#conditionalFormats.length === 0) return ConditionalLook.none;
+        return this.#conditionalFormats.length === 0 ? ConditionalLook.none : this.#judgeNow().lookAt(address);
+    }
+
+    /**
+     * What the Sheet's Conditional Formats draw in the cell besides its text, by the Values as they stand (ADR-0772 section
+     * 4): the first Data Bar's bar and the first Icon Set's icon, and whether the number is shown with them. `undefined`
+     * for a cell in which none draws.
+     */
+    getShownDrawing(address: CellAddress): ShownDrawing | undefined {
+        return this.#conditionalFormats.length === 0 ? undefined : this.#judgeNow().drawingAt(address);
+    }
+
+    #judgeNow(): ConditionalJudge {
         const { looksVersion } = this.workbook;
         if (this.#judge?.version !== looksVersion) {
             this.#judge = { version: looksVersion, judge: new ConditionalJudge(this, this.#conditionalFormats) };
         }
-        return this.#judge.judge.lookAt(address);
+        return this.#judge.judge;
     }
 
     /**
