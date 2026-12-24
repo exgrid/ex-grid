@@ -114,5 +114,7 @@ total row needs none, and no figure in the chart is an AI's arithmetic.
 
 ## Later
 
-A value's label on its bar, a walk split by a second column in each step (a stacked waterfall), and totals through the
-selection bridge.
+A walk split by a second column in each step (a stacked waterfall), and totals through the selection bridge.
+
+*A value's label on its bar was in this list and is
+[ADR-0817](0817-a-bar-carries-its-value-past-its-end-or-inside-it-and-a-stack-says-what-it-comes-to.md).*

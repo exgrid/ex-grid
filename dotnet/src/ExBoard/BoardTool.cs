@@ -933,6 +933,10 @@ public static partial class BoardSpec
                                 "items": { "$ref": "#/$defs/eventMark" },
                                 "description": "What happened along the axis, named above the chart: a rate cut, a limit raised, two trades booked twice."
                               },
+                              "stackLabels": {
+                                "$ref": "#/$defs/pointLabels",
+                                "description": "What each stack comes to, written past its end; its series is the stack's name."
+                              },
                               "notes": {
                                 "type": "array",
                                 "items": { "type": "string" },
@@ -1317,7 +1321,7 @@ public static partial class BoardSpec
               "type": "object",
               "additionalProperties": false,
               "required": ["at"],
-              "description": "Values written on the chart beside a series' points, to be read without a pointer: the last and the highest of a line, or all of a dozen points. One that would lie over another is left out, and the chart says so.",
+              "description": "Values written on the chart at a series' points or bars, to be read without a pointer: the last and the highest of a line, or all of a dozen points or bars. One that would lie over another is left out, and the chart says so.",
               "properties": {
                 "at": {
                   "type": "array",

@@ -152,15 +152,22 @@ public sealed record SeriesPiece(string Id, string Name, AppearanceKeys Keys, Se
 /// <param name="Y2">Its end's height.</param>
 public sealed record LabelLeader(double X1, double Y1, double X2, double Y2);
 
-/// <summary>A label written beside a point of a series (ADR-0813), in pixels.</summary>
-/// <param name="SeriesId">The series' identity.</param>
-/// <param name="Point">The index of the series' point, or -1 for a candle's price.</param>
+/// <summary>A label written beside a point of a series (ADR-0813), or past the end of a Stack (ADR-0817), in pixels.</summary>
+/// <param name="SeriesId">The series' identity, or null for a Stack's total.</param>
+/// <param name="Point">The index of the series' point, or -1 for a candle's price and a Stack's total.</param>
 /// <param name="Text">What it says.</param>
 /// <param name="X">Where the text starts, is centred or ends, as <paramref name="Anchor"/> says.</param>
 /// <param name="Y">The middle of the text's height.</param>
 /// <param name="Anchor">Which part of the text stands at <paramref name="X"/>.</param>
 /// <param name="Leader">The line from its point, where it had to stand away from it, or null.</param>
-public sealed record PlacedLabel(string SeriesId, int Point, string Text, double X, double Y, LabelAnchor Anchor, LabelLeader? Leader);
+public sealed record PlacedLabel(string? SeriesId, int Point, string Text, double X, double Y, LabelAnchor Anchor, LabelLeader? Leader)
+{
+    /// <summary>The Stack whose total it says (ADR-0817), or null for a series' value.</summary>
+    public string? Stack { get; init; }
+
+    /// <summary>The box of the chart's background it is written on where it stands inside a bar (ADR-0817), or null.</summary>
+    public Box? Tag { get; init; }
+}
 
 /// <summary>A line from one place to another, in pixels.</summary>
 /// <param name="X1">Its start across.</param>
@@ -575,11 +582,23 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 : s.Kind == SeriesKind.Amount ? new SeriesDrawing([], []) { Bars = bars[s.Id] }
                 : s.Kind == SeriesKind.Change ? new SeriesDrawing([], []) { Bars = Walks.Bars(s) }
                 : SeriesDrawing.Of(s, axis, from, to, devicePixels, Quotes(s, visible)));
+            var stacks = Bars.StacksOf(members);
             List<PointLabelling.LabelledPoint> LabelsOf(ChartSeries s, Func<double, bool> shown) =>
-                PointLabelling.Of(s, definition.Axis, s.Kind == SeriesKind.PriceRange ? merged[s.Id].Candles : [], from, to, shown);
+                PointLabelling.Of(s, definition.Axis, drawings[s.Id], stacks.Any(stack => stack.Members.Count > 1 && stack.Members.Contains(s)), from, to, shown);
+            List<PointLabelling.LabelledPoint> TotalLabelsOf(Stack stack, Func<double, bool> shown) => definition.StackLabels is not { } totalLabels ? []
+                : PointLabelling.Totals(stack, totalLabels, definition.Axis, s => drawings[s.Id].Bars, from, to, shown);
+            // What a label takes past its point along the values' axis: its line, or where the bars lie its width.
+            List<(PointLabelling.Side Side, double Height, double Room)> Headroom(AxisSide side)
+            {
+                IEnumerable<(PointLabelling.Side, double, double)> Rooms(IEnumerable<PointLabelling.LabelledPoint> labels, double reach) =>
+                    labels.Where(l => l.AtBar != PointLabelling.AtBar.Middle).Select(l => (l.Side, l.Height,
+                        reach + (axis.Down ? metrics.EffectiveTextWidth(l.Text) + (l.AtBar is null ? lh / 4 : 0) : PointLabelling.LabelHeight(lh))));
+                return members.Where(s => s.Axis == side).SelectMany(s => Rooms(LabelsOf(s, _ => true), LabelReach(s, lh)))
+                    .Concat(stacks.Where(stack => stack.Members[0].Axis == side).SelectMany(stack => Rooms(TotalLabelsOf(stack, _ => true), lh / 5))).ToList();
+            }
             (VerticalAxis? Left, VerticalAxis? Right, bool Independent) Axes(int count) =>
                 VerticalAxes(members, drawings, from, to, plot, independentScales?.Contains(name) == true, logY, view.YFrom, view.YTo, axis.Down, count,
-                    side => TickWriting.SharedCode(definition.Series, name, side), s => LabelsOf(s, _ => true), s => LabelReach(s, lh) + PointLabelling.LabelHeight(lh),
+                    side => TickWriting.SharedCode(definition.Series, name, side), Headroom,
                 side => definition.ReferenceLines.Where(l => l.Axis != ReferenceAxis.Positions && Engine.ReferenceLines.Side(l) == side && l.OwnPanel == name && l.Reach).SelectMany(Engine.ReferenceLines.Values));
             var (left, right, independent) = lain is null ? Axes(UsualSteps) : LyingAxes(Axes, metrics.EffectiveTextWidth, lh);
             var apart = axis.Down ? "places" : "heights";
@@ -604,19 +623,38 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             var (eventStems, eventRings) = HappenedIn(left, right);
             // A label stands clear of the ring around its own point (ADR-0815).
             double Ringed(double x, double y) => eventRings.Any(r => Math.Abs(r.X - x) < 0.5 && Math.Abs(r.Y - y) < 0.5) ? EventMarks.RingRadius(lh) : 0;
-            var asked = members.Where(s => s.PointLabels is not null).Select(s =>
+            // A label at `x` along the positions and `y` along the values, which change places on a down axis, and its sides with them (ADR-0817).
+            PointLabelling.ToPlace ToPlace(PointLabelling.LabelledPoint l, double x, double y, double reach, double across, PointLabelling.Rect? bar) => axis.Down
+                ? new(l, Turned(l.Side), y, x, across, reach, bar) : new(l, l.Side, x, y, reach, across, bar);
+            PointLabelling.Rect Boxed(double x, double halfWidth, double y0, double y1) => axis.Down
+                ? new(Math.Min(y0, y1), x - halfWidth, Math.Max(y0, y1), x + halfWidth) : new(x - halfWidth, Math.Min(y0, y1), x + halfWidth, Math.Max(y0, y1));
+            // What a Stack comes to stands past its end, over all of its bars (ADR-0817); its totals have their place before its parts.
+            var asked = stacks.Select(stack =>
+            {
+                var own = stack.Members[0].Axis == AxisSide.Right ? right! : left!;
+                return new PointLabelling.Asked(stack.Name, null, laid is not { Fits: true } ? [] : TotalLabelsOf(stack, v => OnAxis(own, v)).Select(l =>
+                {
+                    var (x, y) = (map(l.From) + laid.Offsets[stack.Members[0].Id], YOf(own, l.Height, plot));
+                    return ToPlace(l, x, y, lh / 5, lh / 5, Boxed(x, laid.Width / 2, YOf(own, 0, plot), y));
+                }).ToList());
+            }).Where(a => a.Labels.Count > 0).Concat(members.Where(s => s.PointLabels is not null).Select(s =>
             {
                 var own = s.Axis == AxisSide.Right ? right! : left!;
                 var reach = LabelReach(s, lh);
-                return (s, LabelsOf(s, v => OnAxis(own, v)).Select(l =>
+                var drawnBars = pieces.First(p => p.Id == s.Id).Bars;
+                return new PointLabelling.Asked(s.Name, s, LabelsOf(s, v => OnAxis(own, v)).SelectMany(l =>
                 {
+                    var y = YOf(own, l.Height, plot);
+                    if (l.AtBar is not null)
+                        // A bar with no device pixel of its own is drawn with others in one column (ADR-0750), which is not its height.
+                        return drawnBars.Where(b => b.From <= l.From && l.From <= b.To).Take(1)
+                            .Select(b => ToPlace(l, b.X, y, lh / 5, lh / 5, Boxed(b.X, b.HalfWidth, b.BaseY, b.Rows == 1 ? b.EndY : y)));
                     var (x, across) = s.Kind == SeriesKind.PriceRange ? Extent(l.From, l.To, map, rowWidth)
                         : ((map(l.From) + map(l.To)) / 2, (map(l.To) - map(l.From)) / 2 + reach);
-                    var y = YOf(own, l.Height, plot);
                     var ring = Ringed(x, y);
-                    return new PointLabelling.ToPlace(l, x, y, Math.Max(reach, ring), Math.Max(across, ring));
+                    return [ToPlace(l, x, y, Math.Max(reach, ring), Math.Max(across, ring), null)];
                 }).ToList());
-            }).ToList();
+            })).ToList();
             var zero = left is { } l && l.Min <= 0 && l.Max >= 0 ? YOf(l, 0, plot) : right is { } r && r.Min <= 0 && r.Max >= 0 ? YOf(r, 0, plot) : (double?)null;
             var references = new List<ReferenceLines.Piece>();
             foreach (var line in definition.ReferenceLines.Where(l => l.Axis != ReferenceAxis.Positions && l.OwnPanel == name))
@@ -642,10 +680,17 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             var ringRadius = EventMarks.RingRadius(lh);
             foreach (var ring in eventRings)
                 covered.Box(ring.X - ringRadius, ring.Y - ringRadius, ring.X + ringRadius, ring.Y + ringRadius);
+            // Where a Stack's total stands among its parts, the line across it with its halo.
+            foreach (var t in totals)
+                BoxOn(covered, axis.Down, t.X - t.HalfWidth, t.Y - 2.5, t.X + t.HalfWidth, t.Y + 2.5);
             // A point whose series draws no marker is kept clear as one that has it.
-            foreach (var p in asked.SelectMany(a => a.Item2))
-                covered.Box(p.X - p.Reach, p.Y - p.Reach, p.X + p.Reach, p.Y + p.Reach);
-            var labelRoom = new PointLabelling.Room(plot, columns, covered, right is null ? atRight : 0, right is not null || (categories && !axis.Packed), lh, metrics.EffectiveTextWidth);
+            foreach (var p in asked.SelectMany(a => a.Labels).Where(p => p.Bar is null))
+            {
+                var reach = axis.Down ? p.Across : p.Reach;
+                covered.Box(p.X - reach, p.Y - reach, p.X + reach, p.Y + reach);
+            }
+            var labelRoom = new PointLabelling.Room(plot, columns, covered, BarColumns(drawnPieces, plot, axis.Down), right is null ? atRight : 0,
+                axis.Down || right is not null || (categories && !axis.Packed), lh, metrics.EffectiveTextWidth);
             var referenceLines = EquatableList<PlacedReferenceLine>.Empty;
             var (labels, panelEnd, counts) = PointLabelling.PlaceAll(asked, labelRoom, taken =>
             {
@@ -1101,7 +1146,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
 
     private static (VerticalAxis? Left, VerticalAxis? Right, bool Independent) VerticalAxes(List<ChartSeries> members, Dictionary<string, SeriesDrawing> drawings, double from, double to, Box plot, bool declaredIndependent,
         bool logarithmic, double? yFrom, double? yTo, bool lies, int count, Func<AxisSide, string?> codeOf,
-        Func<ChartSeries, List<PointLabelling.LabelledPoint>> labelsOf, Func<ChartSeries, double> labelRoom, Func<AxisSide, IEnumerable<double>> reaching)
+        Func<AxisSide, List<(PointLabelling.Side Side, double Height, double Room)>> headroom, Func<AxisSide, IEnumerable<double>> reaching)
     {
         (double Lo, double Hi, double Step, bool Zero)? Range(AxisSide side)
         {
@@ -1127,7 +1172,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             }
             if (narrowed && hi > lo) return (lo, hi, TickLayout.Nice(lo, hi, count).Step, lo <= 0 && hi >= 0);
             if (ss.Any(s => s.ReachesZero)) { lo = Math.Min(lo, 0); hi = Math.Max(hi, 0); }
-            var (nlo, nhi, step) = NiceWithLabels(lo, hi, count, ss.SelectMany(s => labelsOf(s).Select(l => (l.Side, l.Height, labelRoom(s)))).ToList(), plot.Height);
+            var (nlo, nhi, step) = NiceWithLabels(lo, hi, count, headroom(side), lies ? plot.Width : plot.Height);
             // Away from zero, a total that ends on the axis' foot, or its head where negative, would have no bar to
             // see: the axis goes one step further (ADR-0751).
             var ends = ss.SelectMany(s => drawings[s.Id].Bars).Where(b => b.Role == BarRole.Total && b.X >= from && b.X <= to).Select(b => b.End).ToList();
@@ -1283,6 +1328,24 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         }
         return columns;
     }
+
+    // The panel's bars, by pixel column, no longer one of which a bar's label stands over (ADR-0817).
+    private static PointLabelling.DrawnColumns BarColumns(IEnumerable<SeriesPiece> pieces, Box plot, bool down)
+    {
+        var columns = new PointLabelling.DrawnColumns(plot);
+        foreach (var b in pieces.SelectMany(p => p.Bars))
+            BoxOn(columns, down, b.X - b.HalfWidth, b.BaseY, b.X + b.HalfWidth, b.EndY);
+        return columns;
+    }
+
+    // The sides of a point where the axis runs down (ADR-0817): what is larger stands to the right, and what is later below.
+    private static PointLabelling.Side Turned(PointLabelling.Side side) => side switch
+    {
+        PointLabelling.Side.Above => PointLabelling.Side.Right,
+        PointLabelling.Side.Below => PointLabelling.Side.Left,
+        PointLabelling.Side.Left => PointLabelling.Side.Above,
+        _ => PointLabelling.Side.Below,
+    };
 
     // A box on the columns by its reach along the positions' axis and along the values', which change places on a down axis (ADR-0753).
     private static void BoxOn(PointLabelling.DrawnColumns columns, bool down, double x0, double y0, double x1, double y1)

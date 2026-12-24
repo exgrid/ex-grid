@@ -102,13 +102,15 @@ export interface ForecastPart {
     readonly meaning: string;
 }
 
-/** Which of a series' points carries a label (ADR-0813): its first or last, the one drawn highest or lowest, or all of them. */
+/** Which of a series' points carries a label (ADR-0813): its first or last, the one drawn highest or lowest, or all of them. A Change's highest and
+ * lowest are among its changes, and never a total (ADR-0817). */
 export type LabelAt = 'first' | 'last' | 'highest' | 'lowest' | 'all';
 
 /** What a label says (ADR-0813): the series' name, the point's own (its name, or its position as the axis writes it), or its value. */
 export type LabelText = 'series' | 'name' | 'value';
 
-/** The labels a series writes on the chart beside its points (ADR-0813). */
+/** The labels a series writes on the chart beside its points (ADR-0813), at a bar past its end or inside it, or a chart past the end of each Stack
+ * (ADR-0817). */
 export interface PointLabels {
     /** Which points carry one; at least one. */
     readonly at: readonly LabelAt[];

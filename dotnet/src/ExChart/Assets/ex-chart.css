@@ -206,6 +206,9 @@
     paint-order: stroke;
     font-variant-numeric: tabular-nums;
 }
+/* Inside a bar (ADR-0817) the background is a tag behind the text. */
+.ex-chart-label-tag { fill: var(--_ex-chart-background); fill-opacity: 0.92; }
+.ex-chart-label-tag + .ex-chart-label { stroke: none; }
 .ex-chart-label-leader { fill: none; stroke: currentColor; stroke-width: 1; }
 
 .ex-chart-legend-entry { cursor: pointer; }

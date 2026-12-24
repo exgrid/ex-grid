@@ -284,16 +284,25 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             args.TryGetProperty("independentScales", out var independent) ? independent.EnumerateArray().Select(s => s.GetString()!).ToHashSet() : null,
             args.TryGetProperty("legend", out var legend) ? Legend(legend) : null);
 
+    private static PointLabels Labels(JsonElement e)
+    {
+        Allow(e, "the labels", "at", "text");
+        var asked = new PointLabels(e.GetProperty("at").EnumerateArray().Select(Enum<LabelAt>).ToList());
+        return e.TryGetProperty("text", out var says) ? asked with { Text = says.EnumerateArray().Select(Enum<LabelText>).ToList() } : asked;
+    }
+
     private ChartDefinition Definition(JsonElement e)
     {
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
-        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "eventMarks");
+        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "eventMarks", "stackLabels");
         var definition = new ChartDefinition(Axis(e.GetProperty("axis")), e.GetProperty("series").EnumerateArray().Select(Series).ToList(),
             e.TryGetProperty("notes", out var notes) ? notes.EnumerateArray().Select(n => n.GetString()!).ToList() : null);
         if (e.TryGetProperty("referenceLines", out var lines))
             definition = definition with { ReferenceLines = lines.EnumerateArray().Select(l => Reference(l, definition.Series)).ToList() };
-        return e.TryGetProperty("eventMarks", out var events) ? definition with { EventMarks = events.EnumerateArray().Select(Event).ToList() } : definition;
+        if (e.TryGetProperty("eventMarks", out var events))
+            definition = definition with { EventMarks = events.EnumerateArray().Select(Event).ToList() };
+        return e.TryGetProperty("stackLabels", out var totals) ? definition with { StackLabels = Labels(totals) } : definition;
     }
 
     // An Event Mark (ADR-0815).
@@ -582,12 +591,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                     return g.TryGetProperty("to", out var to) ? part with { To = Position(to) } : part;
                 }).ToList(),
             };
-        if (e.TryGetProperty("pointLabels", out var labels))
-        {
-            Allow(labels, "the labels", "at", "text");
-            var asked = new PointLabels(labels.GetProperty("at").EnumerateArray().Select(Enum<LabelAt>).ToList());
-            s = s with { PointLabels = labels.TryGetProperty("text", out var says) ? asked with { Text = says.EnumerateArray().Select(Enum<LabelText>).ToList() } : asked };
-        }
+        if (e.TryGetProperty("pointLabels", out var labels)) s = s with { PointLabels = Labels(labels) };
         if (e.TryGetProperty("points", out var points)) s = s with { Points = Points(points) };
         if (e.TryGetProperty("colourBy", out var colour))
         {

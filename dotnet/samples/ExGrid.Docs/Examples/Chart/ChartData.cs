@@ -95,6 +95,17 @@ public static class ChartData
         Amounts("vega", "Vega", [3.4m, 1.7m, 1.5m, 3.2m, null, 0.9m]) with { Stack = "P&L" },
     ];
 
+    /// <summary>What is outstanding in each currency, by product, in USD billions.</summary>
+    public static IReadOnlyList<ChartSeries> NotionalByCurrency() =>
+    [
+        Amounts("swaps", "Swaps", [820m, 640m, 310m, 280m, 120m]) with { Stack = "Notional", FormatCode = "#,##0" },
+        Amounts("options", "Options", [410m, 280m, 150m, 110m, 35m]) with { Stack = "Notional", FormatCode = "#,##0" },
+        Amounts("futures", "Futures", [260m, 190m, 95m, 40m, 20m]) with { Stack = "Notional", FormatCode = "#,##0" },
+    ];
+
+    /// <summary>The currencies, the bars' names.</summary>
+    public static readonly string[] Currencies = ["USD", "EUR", "GBP", "JPY", "CHF"];
+
     /// <summary>Three figures of each desk, a panel each.</summary>
     public static IReadOnlyList<ChartSeries> FiguresByDesk() =>
     [

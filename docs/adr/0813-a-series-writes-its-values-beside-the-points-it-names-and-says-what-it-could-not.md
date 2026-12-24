@@ -75,7 +75,6 @@ already names the column of an observation's names, which `"text": ["name"]` wri
 
 - **Bars.** A bar's value above its end, and a Stack's total, belong to the bars of
   [ADR-0750](0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md) and
-  [ADR-0751](0751-a-change-is-a-step-of-a-walk-from-one-total-to-the-next.md), built at the same time, and are added next. The
-  placing takes any point with its reach and its sides, so a bar's end is one more of them. **Until then an Amount or a Change that
-  asks for Point Labels is refused, and so is any series on an axis that runs down**
-  ([ADR-0753](0753-a-charts-positions-run-down-its-side-and-its-bars-lie-across.md)), where a label's sides are other ones.
+  [ADR-0751](0751-a-change-is-a-step-of-a-walk-from-one-total-to-the-next.md), built at the same time. An Amount, a Change and any
+  series on an axis that runs down were refused Point Labels until
+  [ADR-0817](0817-a-bar-carries-its-value-past-its-end-or-inside-it-and-a-stack-says-what-it-comes-to.md) gave them theirs, the same day.

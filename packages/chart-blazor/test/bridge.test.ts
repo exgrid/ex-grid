@@ -35,6 +35,7 @@ function definition(s: WireSeries = series()): WireDefinition {
         series: [s],
         referenceLines: [],
         eventMarks: [],
+        stackLabels: null,
         notes: [],
     };
 }
@@ -74,6 +75,12 @@ describe('a definition .NET wrote', () => {
         expect(bonds?.format?.(10)).toBe('10');
         expect(bonds?.format?.(0.1 + 0.2)).toBe('0.30000000000000004');
         expect(readDefinition(definition()).series[0]?.format).toBeUndefined();
+    });
+
+    it('ADR-0817: what each Stack writes past its end crosses, and a chart that asks for nothing has none', () => {
+        const pnl = series({ kind: 'amount', stack: 'Desks', names: null, rows: null });
+        expect(readDefinition({ ...definition(pnl), stackLabels: { at: ['all'], text: ['value'] } }).stackLabels).toEqual({ at: ['all'], text: ['value'] });
+        expect(readDefinition(definition(pnl)).stackLabels).toBeUndefined();
     });
 
     it('ADR-0750: an Amount crosses with the stack it stands in, and any other series with none', () => {

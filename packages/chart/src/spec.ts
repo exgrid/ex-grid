@@ -111,7 +111,7 @@ export class ChartSpecReading {
 /** The version of the Chart Spec this reader reads. */
 export const chartSpecVersion = 1;
 
-const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'eventMarks', 'surface', 'notes'];
+const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'eventMarks', 'stackLabels', 'surface', 'notes'];
 const surfaceKeys = [
     'data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'method', 'interpolated', 'key', 'triangles',
     'xFormat', 'yFormat', 'zFormat',
@@ -389,7 +389,7 @@ class Reader {
         const title = optionalString(root, 'title', '');
         const surfaceElement = jsonMember(root, 'surface');
         if (surfaceElement !== undefined) {
-            for (const other of ['axis', 'series', 'referenceLines', 'eventMarks']) {
+            for (const other of ['axis', 'series', 'referenceLines', 'eventMarks', 'stackLabels']) {
                 if (jsonMember(root, other) !== undefined) {
                     throw refuse(other, `${other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.`);
                 }
@@ -444,10 +444,17 @@ class Reader {
         const referenceLines = linesElement === undefined ? [] : this.#referenceLines(linesElement, values, read, series, defined('', () => new ChartDefinition({ axis, series })));
         const eventsElement = jsonMember(root, 'eventMarks');
         const eventMarks = eventsElement === undefined ? [] : this.#eventMarks(eventsElement, values, read, defined('', () => new ChartDefinition({ axis, series })));
+        const totalsElement = jsonMember(root, 'stackLabels');
+        const stackLabels = totalsElement === undefined ? undefined : pointLabelsOf(totalsElement, 'stackLabels', 'amount', 'the total of a stack');
+        const totals = stackLabels === undefined ? {} : { stackLabels };
+        if (stackLabels !== undefined) {
+            const chart = defined('', () => new ChartDefinition({ axis, series }));
+            defined('stackLabels', () => new ChartDefinition({ axis, series: chart.series, ...totals }));
+        }
         const remarks = [...this.#remarks];
         return new ChartSpecReading({
             title: title === undefined ? '' : title,
-            definition: defined('', () => new ChartDefinition({ axis, series, notes: [...notes, ...remarks], referenceLines, eventMarks })),
+            definition: defined('', () => new ChartDefinition({ axis, series, notes: [...notes, ...remarks], referenceLines, eventMarks, ...totals })),
             remarks,
         });
     }

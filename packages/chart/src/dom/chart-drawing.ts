@@ -6,6 +6,7 @@
 import { isBars, type BarRole } from '../bars';
 import type { Box } from '../metrics';
 import { eventRadius, eventTextWidth, ringRadius, type EventStrip } from '../event-marks';
+import type { PlacedLabel } from '../point-labels';
 import type { ChartReading } from '../reading';
 import type { ColourKey, SizeKey } from '../point-scales';
 import type { PlacedGroup } from '../axis-groups';
@@ -404,12 +405,15 @@ interface WrittenLabel {
     readonly x: number;
     readonly y: number;
     readonly anchor: 'start' | 'middle' | 'end';
+    readonly tag?: PlacedLabel['tag'];
 }
 
 // Labels as they are written over lines (ADR-0813): the stylesheet gives the letters a halo of the background, wide enough to close a space
-// between two of them, since a line that shows through the space of `FX: $600K` reads as a minus sign.
+// between two of them, since a line that shows through the space of `FX: $600K` reads as a minus sign. Inside a bar it is written on a tag
+// (ADR-0817).
 function writtenLabels(labels: readonly WrittenLabel[]): string {
-    return labels.map(l => element('text', [['class', 'ex-chart-label'], ['x', n(l.x)], ['y', n(l.y)], ['dy', '0.35em'], ['text-anchor', l.anchor]], escapeText(l.text))).join('');
+    return labels.map(l => (l.tag === undefined || l.tag === null ? '' : element('rect', [['class', 'ex-chart-label-tag'],
+        ['x', n(l.tag.x)], ['y', n(l.tag.y)], ['width', n(l.tag.width)], ['height', n(l.tag.height)], ['rx', '3']])) + element('text', [['class', 'ex-chart-label'], ['x', n(l.x)], ['y', n(l.y)], ['dy', '0.35em'], ['text-anchor', l.anchor]], escapeText(l.text))).join('');
 }
 
 /** The labels of a panel's Reference Lines, over its series (ADR-0814). */
@@ -419,10 +423,12 @@ export function referenceLabelsMarkup(panel: PanelScene): string {
 
 /**
  * A panel's labels, over its lines and marks (ADR-0813): each series' in a group of its own, a line of the series' colour to
- * one that stands away from its point.
+ * one that stands away from its point, and each Stack's totals in one of theirs (ADR-0817).
  */
 export function labelsMarkup(panel: PanelScene): string {
-    return panel.series.map(piece => {
+    const totals = [...new Set(panel.labels.flatMap(l => (l.stack === null ? [] : [l.stack])))].map(stack =>
+        element('g', [['class', 'ex-chart-labels'], ['data-stack', stack]], writtenLabels(panel.labels.filter(l => l.stack === stack))));
+    return totals.join('') + panel.series.map(piece => {
         const own = panel.labels.filter(l => l.seriesId === piece.id);
         const leaders = own.flatMap(({ leader }) => (leader === null ? [] : [`M${n(leader.x1)},${n(leader.y1)}L${n(leader.x2)},${n(leader.y2)}`])).join('');
         return own.length === 0 ? ''

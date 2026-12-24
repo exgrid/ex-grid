@@ -1,17 +1,19 @@
-// The labels a series writes beside its points (ADR-0813): which points it names, what each label says, where each
+// The labels a series writes beside its points (ADR-0813), and a Stack past its end (ADR-0817): which points it names, what each label says, where each
 // stands so that none lies over another, and what the Notes say of those left out. The port of the C# engine's
 // `PointLabelling`, held to it by the shared cases under tests/cases/chart/.
+import { isBars, stackedAt, type DrawnBar, type Stack } from './bars';
 import type { Box } from './metrics';
-import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, LabelAt } from './model';
+import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, LabelAt, PointLabels } from './model';
 import { defined, elementAt, unreachable } from './must';
 import { grouped } from './invariant-text';
 import { firstBy, greatest } from './numbers';
 import type { DrawnCandle } from './price-ranges';
 import { stepHeight, stepInterval, type DrawnPoint } from './series-drawing';
 import { toNumber, writeObject, writePosition, writeValue } from './values';
+import { walkOf } from './walks';
 
 /** Why a series cannot carry the labels it asks for, or `undefined`. */
-export function pointLabelsRefusal(s: ChartSeries, axis: ChartAxis): string | undefined {
+export function pointLabelsRefusal(s: ChartSeries): string | undefined {
     const labels = s.pointLabels;
     if (labels === undefined) {
         return undefined;
@@ -21,12 +23,6 @@ export function pointLabelsRefusal(s: ChartSeries, axis: ChartAxis): string | un
     }
     if (labels.text.length === 0) {
         return `'${s.name}' asks for Point Labels that say nothing: name what they say ("value", "series", "name").`;
-    }
-    if (s.kind === 'amount' || s.kind === 'change') {
-        return `'${s.name}' asks for Point Labels, and is drawn as bars, which carry none yet: the tooltip and the table say each value.`;
-    }
-    if (axis.down) {
-        return `'${s.name}' asks for Point Labels, and the axis runs down, where none are placed yet: the tooltip and the table say each value.`;
     }
     if (s.sampler !== undefined) {
         return `'${s.name}' asks for Point Labels, but it is a function, which has no points of its own to label.`;
@@ -38,6 +34,18 @@ export function pointLabelsRefusal(s: ChartSeries, axis: ChartAxis): string | un
         return `'${s.name}' asks for a label at all its points, but each candle holds four prices: label the first, the last, the highest or the lowest.`;
     }
     return undefined;
+}
+
+/** Why the Stacks of `series` cannot write their totals as asked (ADR-0817), or `undefined`. */
+export function stackLabelsRefusal(labels: PointLabels, series: readonly ChartSeries[]): string | undefined {
+    if (labels.at.length === 0) {
+        return 'The chart asks its Stacks for their totals and says at which positions: name them ("all", "last", "highest").';
+    }
+    if (labels.text?.length === 0) {
+        return 'The chart asks its Stacks for labels that say nothing: name what they say ("value", "series", "name").';
+    }
+    return series.some(s => s.stack !== undefined) ? undefined
+        : 'The chart asks its Stacks for their totals, and none of its series is in a Stack: name one on the Amounts that add up.';
 }
 
 /** What the tooltip's heading and a label call a point: its name, a node's key, or its position as the axis writes it (ADR-0290, ADR-0321). */
@@ -58,12 +66,17 @@ export interface LabelledPoint {
     readonly from: number;
     /** Where it ends. */
     readonly to: number;
-    /** The index of the series' point, or -1 for a candle's price. */
+    /** The index of the series' point, or -1 for a candle's price and a Stack's total. */
     readonly point: number;
     /** What the label says. */
     readonly text: string;
-    /** The side it is tried at first. */
+    /** The side it is tried at first, on an axis that runs across. */
     readonly side: LabelSide;
+    /**
+     * Where it stands at a bar (ADR-0817): past its `end` or inside at its end, `past` its end alone as a Stack's total does, or in the
+     * `middle` of a Stack's part; `null` beside a point.
+     */
+    readonly atBar: 'end' | 'past' | 'middle' | null;
 }
 
 // The order labels are placed in, so the last value has its place before any series' `all`.
@@ -77,113 +90,199 @@ interface DrawnValue {
     readonly point: number;
     readonly value: ChartValue;
     readonly name: string;
+    // What it is the highest or the lowest by, or `null` for a total among changes, which is neither (ADR-0817).
+    readonly rank: number | null;
+    readonly side: (at: LabelAt) => LabelSide;
+    readonly atBar: LabelledPoint['atBar'];
+}
+
+// Who writes the labels: a series, or a Stack.
+interface Writer {
+    readonly name: string;
+    readonly labels: Required<PointLabels>;
+    readonly write: (value: ChartValue) => string;
+}
+
+/** What a series' labels are found among. */
+export interface LabelledDrawing {
+    /** A Price Range's candles. */
+    readonly candles: readonly DrawnCandle[];
+    /** An Amount's or a Change's bars. */
+    readonly bars: readonly DrawnBar[];
+    /** Whether other series of its Stack stand on it or under it. */
+    readonly stacked: boolean;
 }
 
 /**
  * The points of `s` that carry a label, in the order they are placed: among those drawn from `from` to `to` whose
  * height is `shown`, so narrowing the chart moves its labels with it. A point named twice carries one label.
  */
-export function labelledPoints(s: ChartSeries, axis: ChartAxis, candles: readonly DrawnCandle[], from: number, to: number,
+export function labelledPoints(s: ChartSeries, axis: ChartAxis, { candles, bars, stacked }: LabelledDrawing, from: number, to: number,
     shown: (height: number) => boolean): LabelledPoint[] {
     const labels = s.pointLabels;
     if (labels === undefined) {
         return [];
     }
-    const asked = placing.filter(at => labels.at.includes(at));
-    const found: (readonly [at: LabelAt, value: DrawnValue, side: LabelSide])[] = [];
+    const writer: Writer = { name: s.name, labels, write: v => writeValue(s, v) };
     if (s.kind === 'priceRange') {
         const inside = candles.filter(c => c.from >= from && c.to <= to);
-        const price = (c: DrawnCandle, value: number): DrawnValue => ({
+        const price = (c: DrawnCandle, value: number, side: LabelSide): DrawnValue => ({
             height: value, from: c.from, to: c.to, point: -1, value,
             name: c.from === c.to ? writePosition(axis, c.from) : `${writePosition(axis, c.from)} – ${writePosition(axis, c.to)}`,
+            rank: null, side: () => side, atBar: null,
         });
-        for (const at of inside.length === 0 ? [] : asked) {
+        const found: (readonly [at: LabelAt, value: DrawnValue])[] = [];
+        for (const at of inside.length === 0 ? [] : placing.filter(a => labels.at.includes(a))) {
             if (at === 'highest') {
                 const c = firstBy(inside, k => k.high, (a, b) => a > b);
-                found.push([at, price(c, c.high), 'above']);
+                found.push([at, price(c, c.high, 'above')]);
             } else if (at === 'lowest') {
                 const c = firstBy(inside, k => k.low, (a, b) => a < b);
-                found.push([at, price(c, c.low), 'below']);
+                found.push([at, price(c, c.low, 'below')]);
             } else {
                 const c = elementAt(inside, at === 'first' ? 0 : inside.length - 1);
-                found.push([at, price(c, c.close), at === 'first' ? 'left' : 'right']);
+                found.push([at, price(c, c.close, at === 'first' ? 'left' : 'right')]);
             }
         }
-        return found.filter(([, d]) => shown(d.height)).flatMap(([at, d, side]) => saying(s, at, d, side));
+        return found.filter(([, d]) => shown(d.height)).flatMap(([at, d]) => saying(writer, at, d));
     }
+    return named(writer, isBars(s) ? barValues(s, axis, bars, stacked, from, to).filter(d => shown(d.height)) : drawnValues(s, axis, from, to, shown));
+}
 
-    const drawn = drawnValues(s, axis, from, to).filter(d => shown(d.height));
-    if (drawn.length === 0) {
-        return [];
+/**
+ * The positions at which `stack` writes its total (ADR-0817), as {@link labelledPoints} finds a series': where its bars have reached
+ * on the side of zero its total stands on, and none where one of its series has no value.
+ */
+export function labelledTotals(stack: Stack, labels: Required<PointLabels>, axis: ChartAxis, barsOf: (s: ChartSeries) => readonly DrawnBar[],
+    from: number, to: number, shown: (height: number) => boolean): LabelledPoint[] {
+    const first = elementAt(stack.members, 0);
+    const reached = new Map<number, { up: number; down: number }>();
+    for (const b of stack.members.flatMap(barsOf)) {
+        const { up, down } = reached.get(b.x) ?? { up: 0, down: 0 };
+        reached.set(b.x, { up: Math.max(up, b.end), down: Math.min(down, b.end) });
     }
-    for (const at of asked) {
+    return named({ name: stack.name, labels, write: v => writeValue(first, v) }, stackedAt(stack).flatMap((a): DrawnValue[] => {
+        if (a.total === null || a.x < from || a.x > to) {
+            return [];
+        }
+        const total = toNumber(a.total);
+        const { up, down } = defined(reached.get(a.x), `the bars of '${stack.name}'`);
+        const side = total < 0 ? 'below' : 'above';
+        return [{ height: total < 0 ? down : up, from: a.x, to: a.x, point: -1, value: a.total, name: writePosition(axis, a.x), rank: total, side: () => side, atBar: 'past' }];
+    }).filter(d => shown(d.height)));
+}
+
+// The labels asked for among the values drawn, in the order of their positions.
+function named(writer: Writer, drawn: readonly DrawnValue[]): LabelledPoint[] {
+    const found: (readonly [at: LabelAt, value: DrawnValue])[] = [];
+    const ranked = drawn.flatMap(d => (d.rank === null ? [] : [{ d, rank: d.rank }]));
+    for (const at of drawn.length === 0 ? [] : placing.filter(a => writer.labels.at.includes(a))) {
         switch (at) {
             case 'first':
-                found.push([at, elementAt(drawn, 0), sideOf(s, drawn, 0)]);
+                found.push([at, elementAt(drawn, 0)]);
                 break;
             case 'last':
-                found.push([at, elementAt(drawn, drawn.length - 1), s.kind === 'level' ? 'right' : sideOf(s, drawn, drawn.length - 1)]);
+                found.push([at, elementAt(drawn, drawn.length - 1)]);
                 break;
             case 'highest':
-                found.push([at, firstBy(drawn, d => d.height, (a, b) => a > b), 'above']);
-                break;
             case 'lowest':
-                found.push([at, firstBy(drawn, d => d.height, (a, b) => a < b), 'below']);
+                if (ranked.length > 0) {
+                    found.push([at, firstBy(ranked, r => r.rank, at === 'highest' ? (a, b) => a > b : (a, b) => a < b).d]);
+                }
                 break;
             case 'all':
-                found.push(...drawn.map((d, i) => [at, d, sideOf(s, drawn, i)] as const));
+                found.push(...drawn.map(d => [at, d] as const));
                 break;
             default:
                 return unreachable(at);
         }
     }
-    const taken = new Set<number>();
-    return found.flatMap(([at, d, side]) => {
-        if (taken.has(d.point)) {
+    const taken = new Set<DrawnValue>();
+    return found.flatMap(([at, d]) => {
+        if (taken.has(d)) {
             return [];
         }
-        taken.add(d.point);
-        return saying(s, at, d, side);
+        taken.add(d);
+        return saying(writer, at, d);
     });
 }
 
-// The label at `d`: the series' name and the point's own, then its value; none where that comes to nothing, as a name that is empty does.
-function saying(s: ChartSeries, at: LabelAt, d: DrawnValue, side: LabelSide): LabelledPoint[] {
-    const says = defined(s.pointLabels, `the labels of '${s.id}'`).text;
-    const names = [...(says.includes('series') ? [s.name] : []), ...(says.includes('name') ? [d.name] : [])].filter(n => n !== '').join(', ');
-    const value = says.includes('value') ? writeValue(s, d.value) : '';
+// The label at `d`: the writer's name and the point's own, then its value; none where that comes to nothing, as a name that is empty does.
+function saying({ name, labels: { text: says }, write }: Writer, at: LabelAt, d: DrawnValue): LabelledPoint[] {
+    const names = [...(says.includes('series') ? [name] : []), ...(says.includes('name') ? [d.name] : [])].filter(n => n !== '').join(', ');
+    const value = says.includes('value') ? write(d.value) : '';
     const text = names === '' ? value : value === '' ? names : `${names}: ${value}`;
-    return text === '' ? [] : [Object.freeze({ at, height: d.height, from: d.from, to: d.to, point: d.point, text, side })];
+    return text === '' ? [] : [Object.freeze({ at, height: d.height, from: d.from, to: d.to, point: d.point, text, side: d.side(at), atBar: d.atBar })];
+}
+
+// An Amount's or a Change's bars drawn from `from` to `to`, by position: each at its end, or at its middle in a Stack (ADR-0817).
+function barValues(s: ChartSeries, axis: ChartAxis, bars: readonly DrawnBar[], stacked: boolean, from: number, to: number): DrawnValue[] {
+    // A sum has no value of its own: it is what the walk came to.
+    const steps = s.kind === 'change' ? new Map(walkOf(s).map(step => [step.point, step.value] as const)) : undefined;
+    return bars.filter(b => b.x >= from && b.x <= to).toSorted((a, b) => a.x - b.x).map(b => {
+        const p = elementAt(s.points, b.point);
+        const value = steps === undefined ? p.y : steps.get(b.point);
+        if (value === null || value === undefined) {
+            throw new Error(`A bar of '${s.id}' has no value.`);
+        }
+        const side = b.end < b.base ? 'below' : 'above';
+        return {
+            height: stacked ? (b.base + b.end) / 2 : b.end, from: b.x, to: b.x, point: b.point, value, name: pointName(s, axis, p),
+            rank: b.role === 'total' ? null : toNumber(value), side: () => side, atBar: stacked ? 'middle' : 'end',
+        };
+    });
 }
 
 // Outside the bend of a line, where it runs through neither side; an amount or a rate on its zero's far side.
-function sideOf(s: ChartSeries, drawn: readonly DrawnValue[], i: number): LabelSide {
-    const { height } = elementAt(drawn, i);
+function sideOf(s: ChartSeries, heights: readonly number[], i: number): LabelSide {
+    const height = elementAt(heights, i);
     if (s.kind !== 'level') {
         return s.kind !== 'observation' && height < 0 ? 'below' : 'above';
     }
-    const beside = [drawn[i - 1], drawn[i + 1]].flatMap(o => (o === undefined ? [] : [o.height]));
+    const beside = [heights[i - 1], heights[i + 1]].filter(h => h !== undefined);
     return beside.some(h => h > height) && beside.every(h => h >= height) ? 'below' : 'above';
 }
 
-// The values drawn from `from` to `to`: a point where it stands, a step over its interval where the whole of it is drawn.
-function drawnValues(s: ChartSeries, axis: ChartAxis, from: number, to: number): DrawnValue[] {
+// The values drawn from `from` to `to` that are `shown`: a point where it stands, a step over its interval where the whole of it is drawn.
+function drawnValues(s: ChartSeries, axis: ChartAxis, from: number, to: number, shown: (height: number) => boolean): DrawnValue[] {
     const stepped = s.kind === 'rateOverInterval' || s.kind === 'amountPerPeriod';
-    return s.points.flatMap((p, i): DrawnValue[] => {
+    const drawn = s.points.flatMap((p, i) => {
         if (p.y === null) {
             return [];
         }
         // A step at the data's edge has no interval and is a mark of its own.
         const [a, b] = stepped && (s.step === 'preceding' ? i > 0 : i < s.points.length - 1) ? stepInterval(s, i) : [p.x, p.x];
-        return a >= from && b <= to
-            ? [{ height: a === b ? toNumber(p.y) : stepHeight(s, axis, i), from: a, to: b, point: i, value: p.y, name: pointName(s, axis, p) }] : [];
+        const height = a === b ? toNumber(p.y) : stepHeight(s, axis, i);
+        return a >= from && b <= to && shown(height) ? [{ height, from: a, to: b, point: i, value: p.y, name: pointName(s, axis, p) }] : [];
     });
+    const heights = drawn.map(d => d.height);
+    return drawn.map((d, i) => ({
+        ...d, rank: d.height, atBar: null,
+        side: at => {
+            switch (at) {
+                case 'highest':
+                    return 'above';
+                case 'lowest':
+                    return 'below';
+                case 'last':
+                    // The end of a line that runs down is at the plot's foot, where the axis' figures are (ADR-0817).
+                    return s.kind === 'level' && !axis.down ? 'right' : sideOf(s, heights, i);
+                case 'first':
+                case 'all':
+                    return sideOf(s, heights, i);
+                default:
+                    return unreachable(at);
+            }
+        },
+    }));
 }
 
 /** A label to place, in pixels. */
 export interface LabelToPlace {
     /** The point it stands beside. */
     readonly label: LabelledPoint;
+    /** The side it is tried at first: the point's own, turned where the axis runs down. */
+    readonly side: LabelSide;
     /** The point's place across. */
     readonly x: number;
     /** Its height. */
@@ -192,6 +291,8 @@ export interface LabelToPlace {
     readonly reach: number;
     /** How far it reaches to each side. */
     readonly across: number;
+    /** The bar it stands at the end or in the middle of (ADR-0817), or `null`. */
+    readonly bar: Rect | null;
 }
 
 /** A line from a point to its label, where the label had to stand away from it. */
@@ -206,11 +307,13 @@ export interface LabelLeader {
     readonly y2: number;
 }
 
-/** A label written beside a point of a series (ADR-0813), in pixels. */
+/** A label written beside a point of a series (ADR-0813), or past the end of a Stack (ADR-0817), in pixels. */
 export interface PlacedLabel {
-    /** The series' identity. */
-    readonly seriesId: string;
-    /** The index of the series' point, or -1 for a candle's price. */
+    /** The series' identity, or `null` for a Stack's total. */
+    readonly seriesId: string | null;
+    /** The Stack whose total it says, or `null` for a series' value. */
+    readonly stack: string | null;
+    /** The index of the series' point, or -1 for a candle's price and a Stack's total. */
     readonly point: number;
     /** What it says. */
     readonly text: string;
@@ -222,12 +325,16 @@ export interface PlacedLabel {
     readonly anchor: 'start' | 'middle' | 'end';
     /** The line from its point, where it had to stand away from it, or `null`. */
     readonly leader: LabelLeader | null;
+    /** The box of the chart's background it is written on where it stands inside a bar (ADR-0817), or `null`. */
+    readonly tag: Box | null;
 }
 
-/** The labels a series asks for in one panel, ready to place. */
-export interface SeriesLabels {
-    /** The series. */
-    readonly series: ChartSeries;
+/** The labels a series, or a Stack, asks for in one panel, ready to place. */
+export interface AskedLabels {
+    /** The series' or the Stack's name. */
+    readonly name: string;
+    /** The series, or `null` for a Stack. */
+    readonly series: ChartSeries | null;
     /** Its labels, in the order they are placed. */
     readonly labels: readonly LabelToPlace[];
 }
@@ -240,6 +347,8 @@ export interface LabelRoom {
     readonly drawn: DrawnColumns;
     /** Its series' marks and the points labelled, which no label covers. */
     readonly marks: DrawnColumns;
+    /** Its bars, no longer one of which a bar's label stands over (ADR-0817). */
+    readonly bars: DrawnColumns;
     /** Places other labels among those at the points a series names, before any series' `all`, and answers their boxes. */
     readonly between: (taken: readonly Rect[]) => readonly Rect[];
     /** The width at the plot's right that a last value may take; 0 where an axis or nothing stands there. */
@@ -262,10 +371,12 @@ export interface PlacedLabels {
     readonly counts: readonly LabelCount[];
 }
 
-/** How a series' labels fared. */
+/** How a series' or a Stack's labels fared. */
 export interface LabelCount {
-    /** The series. */
-    readonly series: ChartSeries;
+    /** The series' or the Stack's name. */
+    readonly name: string;
+    /** The series, or `null` for a Stack. */
+    readonly series: ChartSeries | null;
     /** How many it asked for, without its `all` where none of that is drawn. */
     readonly asked: number;
     /** How many of those found no place. */
@@ -279,16 +390,16 @@ export function labelNotes(counts: readonly LabelCount[]): string[] {
     const notes: string[] = [];
     const left = counts.filter(c => c.left > 0);
     if (left.length > 0) {
-        notes.push(`Labels left out, which would lie over another label or a mark: ${left.map(c => `${c.series.name} ${grouped(c.left)} of ${grouped(c.asked)}`).join(', ')}.`);
+        notes.push(`Labels left out, which would lie over another label or a mark: ${left.map(c => `${c.name} ${grouped(c.left)} of ${grouped(c.asked)}`).join(', ')}.`);
     }
     const none = counts.filter(c => c.none);
     if (none.length > 0) {
-        notes.push(`Labels at all points do not fit and are not drawn: ${none.map(c => c.series.name).join(', ')}. Narrow the range or widen the chart.`);
+        notes.push(`Labels at all points do not fit and are not drawn: ${none.map(c => c.name).join(', ')}. Narrow the range or widen the chart.`);
     }
     // Its height is divided by its interval (ADR-0253), and its label is not.
-    const amounts = counts.filter(c => c.series.kind === 'amountPerPeriod' && c.asked > c.left && defined(c.series.pointLabels, 'the labels').text.includes('value'));
+    const amounts = counts.filter(c => c.series?.kind === 'amountPerPeriod' && c.asked > c.left && defined(c.series.pointLabels, 'the labels').text.includes('value'));
     if (amounts.length > 0) {
-        notes.push(`${amounts.map(c => c.series.name).join(', ')}: a label is the amount, and its height the amount a year.`);
+        notes.push(`${amounts.map(c => c.name).join(', ')}: a label is the amount, and its height the amount a year.`);
     }
     return notes;
 }
@@ -308,6 +419,8 @@ interface Place {
     readonly x: number;
     readonly y: number;
     readonly anchor: PlacedLabel['anchor'];
+    // Whether it is inside a bar, on a tag of its own.
+    readonly tagged: boolean;
 }
 
 /** What is drawn in a panel, by the pixel column it is drawn in: its lines, which a label crosses as little as it can, or its marks, which it never covers. */
@@ -380,7 +493,47 @@ function besidePoint(l: LabelToPlace, side: LabelSide, width: number, plot: Box,
     // Not for a hundredth of a pixel the axis' room was rounded by.
     const slack = 0.01;
     return rect.left < plot.x - slack || rect.right > right + slack || rect.top < plot.y - slack || rect.bottom > plot.y + plot.height + slack ? undefined
-        : { rect, clear: upright ? 0 : gap, x: upright ? left + width / 2 : side === 'right' ? left : rect.right, y, anchor: upright ? 'middle' : side === 'right' ? 'start' : 'end' };
+        : { rect, clear: upright ? 0 : gap, x: upright ? left + width / 2 : side === 'right' ? left : rect.right, y, anchor: upright ? 'middle' : side === 'right' ? 'start' : 'end', tagged: false };
+}
+
+// Which way each side lies from a point, in pixels.
+const towards: Readonly<Record<LabelSide, readonly [x: number, y: number]>> = { above: [0, -1], below: [0, 1], left: [-1, 0], right: [1, 0] };
+
+// Where a bar's label stands (ADR-0817): past its end where no longer bar stands under it, else inside at its end; a Stack's total past its
+// end alone, and a Stack's part's in its middle. `undefined` where none of them is free, or holds the whole of it.
+function atBar(l: LabelToPlace, bar: Rect, width: number, { plot, bars, lineHeight }: LabelRoom, free: (place: Place) => boolean): Place | undefined {
+    const height = labelHeight(lineHeight);
+    // Inside a bar its tag reaches a little to each side of the text.
+    const reaches = (tagged: boolean): number => (width + (tagged ? lineHeight / 3 : 0)) / 2;
+    const centred = (x: number, y: number, tagged: boolean): Place => {
+        const across = reaches(tagged);
+        return { rect: { left: x - across, top: y - height / 2, right: x + across, bottom: y + height / 2 }, clear: 0, x, y, anchor: 'middle', tagged };
+    };
+    const [x, y] = [(bar.left + bar.right) / 2, (bar.top + bar.bottom) / 2];
+    const [dx, dy] = towards[l.side];
+    // The whole of it inside the bar, and a pixel from the bar's two ends, which are marks.
+    const inBar = ({ rect: r }: Place): boolean => r.left >= bar.left + Math.abs(dx) && r.right <= bar.right - Math.abs(dx)
+        && r.top >= bar.top + Math.abs(dy) && r.bottom <= bar.bottom - Math.abs(dy);
+    if (l.label.atBar === 'middle') {
+        const middle = centred(x, y, true);
+        return inBar(middle) && free(middle) ? middle : undefined;
+    }
+    // The bar's own edges, so that the bar does not stand past its own end by a rounding.
+    const [endX, endY] = [dx > 0 ? bar.right : dx < 0 ? bar.left : x, dy > 0 ? bar.bottom : dy < 0 ? bar.top : y];
+    const away = (tagged: boolean): number => l.reach + (dx === 0 ? height / 2 : reaches(tagged));
+    // At the plot's edge it is moved in, still over its bar.
+    const past = dx === 0 ? centred(Math.min(Math.max(endX, plot.x + width / 2), plot.x + plot.width - width / 2), endY + dy * away(false), false)
+        : centred(endX + dx * away(false), Math.min(Math.max(endY, plot.y + height / 2), plot.y + plot.height - height / 2), false);
+    // From its far edge to the bar's end, a pixel beyond the bar's own last column.
+    const { left, top, right, bottom } = past.rect;
+    const over = { left: dx > 0 ? endX + 1 : left, top: dy > 0 ? endY : top, right: dx < 0 ? endX - 1 : right, bottom: dy < 0 ? endY : bottom };
+    const slack = 0.01;
+    const inPlot = left >= plot.x - slack && right <= plot.x + plot.width + slack && top >= plot.y - slack && bottom <= plot.y + plot.height + slack;
+    if (inPlot && bars.crossed(over, 0) === 0 && free(past)) {
+        return past;
+    }
+    const inside = centred(endX - dx * away(true), endY - dy * away(true), true);
+    return l.label.atBar === 'end' && inBar(inside) && free(inside) ? inside : undefined;
 }
 
 /**
@@ -428,17 +581,19 @@ export const labelHeight = (lineHeight: number): number => lineHeight * 0.8;
 /**
  * Places a panel's labels: the last values at the plot's right where there is room for them, and every other one
  * on the side of its point where it covers no mark and no label already placed, and crosses the fewest lines. A label
- * that finds no place is left out and counted; less than half of an `all` is none of it.
+ * that finds no place is left out and counted; less than half of an `all` is none of it, but in a Stack.
  */
-export function placeLabels(asked: readonly SeriesLabels[], room: LabelRoom): PlacedLabels {
+export function placeLabels(asked: readonly AskedLabels[], room: LabelRoom): PlacedLabels {
     const { plot, drawn, lineHeight: lh, textWidth } = room;
     const gap = lh / 4;
     const right = plot.x + plot.width;
     const rects: Rect[] = [];
     const labels = new Map<LabelToPlace, PlacedLabel>();
-    const all = asked.flatMap(a => a.labels.map(l => ({ series: a.series, l, width: textWidth(l.label.text) })));
+    const all = asked.flatMap(from => from.labels.map(l => ({ from, l, width: textWidth(l.label.text) })));
+    const written = ({ name, series }: AskedLabels, { label }: LabelToPlace, at: Pick<PlacedLabel, 'x' | 'y' | 'anchor' | 'leader' | 'tag'>): PlacedLabel =>
+        Object.freeze({ seriesId: series === null ? null : series.id, stack: series === null ? name : null, point: label.point, text: label.text, ...at });
     // The last values that have no room beside their points inside the plot: all of them at its right, or none.
-    const outside = all.filter(({ l, width }) => l.label.at === 'last' && l.label.side === 'right' && !room.beside && l.x + l.across + gap + width > right);
+    const outside = all.filter(({ l, width }) => l.label.at === 'last' && l.bar === null && l.side === 'right' && !room.beside && l.x + l.across + gap + width > right);
     const widest = lh + greatest([0, ...outside.map(e => e.width)]);
     const atEnd = widest <= (plot.width + room.end) * widestEnd ? outside : [];
     const end = atEnd.length === 0 ? 0 : widest;
@@ -448,48 +603,59 @@ export function placeLabels(asked: readonly SeriesLabels[], room: LabelRoom): Pl
     // Room for a leader's slope, where one is drawn.
     const x = right + (ends.some((e, i) => away(e.l, elementAt(heights, i))) ? lh : lh / 2);
     heights.forEach((y, i) => {
-        const { series, l } = elementAt(ends, i);
+        const { from, l } = elementAt(ends, i);
         const start = l.x + l.across;
         const leader = away(l, y) || x - start > lh ? Object.freeze({ x1: start, y1: l.y, x2: x - lh / 8, y2: y }) : null;
-        labels.set(l, Object.freeze({ seriesId: series.id, point: l.label.point, text: l.label.text, x, y, anchor: 'start', leader }));
+        labels.set(l, written(from, l, { x, y, anchor: 'start', leader, tag: null }));
     });
 
-    const place = (series: ChartSeries, l: LabelToPlace, width: number): boolean => {
-        const best = sides[l.label.side].map(side => besidePoint(l, side, width, plot, labelHeight(lh), gap))
+    const free = (at: Place): boolean => room.marks.crossed(cleared(at), 0) === 0 && !rects.some(r => overlaps(r, at.rect, gap));
+    // On the side of its point where it crosses the fewest lines.
+    const beside = (l: LabelToPlace, width: number): Place | undefined => {
+        const best = sides[l.side].map(side => besidePoint(l, side, width, plot, labelHeight(lh), gap))
             .filter(c => c !== undefined)
-            .filter(c => room.marks.crossed(cleared(c), 0) === 0 && !rects.some(r => overlaps(r, c.rect, gap)))
-            .map(c => ({ ...c, crossed: drawn.crossed(c.rect, lh / 8) }));
+            .filter(free)
+            .map(place => ({ place, crossed: drawn.crossed(place.rect, lh / 8) }));
         const [first] = best;
-        if (first === undefined) {
+        return first === undefined ? undefined : best.reduce((a, b) => (b.crossed < a.crossed ? b : a), first).place;
+    };
+    const place = (from: AskedLabels, l: LabelToPlace, width: number): boolean => {
+        const chosen = l.bar === null ? beside(l, width) : atBar(l, l.bar, width, room, free);
+        if (chosen === undefined) {
             return false;
         }
-        const chosen = best.reduce((a, b) => (b.crossed < a.crossed ? b : a), first);
-        rects.push(chosen.rect);
-        labels.set(l, Object.freeze({ seriesId: series.id, point: l.label.point, text: l.label.text, x: chosen.x, y: chosen.y, anchor: chosen.anchor, leader: null }));
+        const { rect, x: at, y, anchor, tagged } = chosen;
+        rects.push(rect);
+        labels.set(l, written(from, l, {
+            x: at, y, anchor, leader: null,
+            tag: tagged ? Object.freeze({ x: rect.left, y: rect.top, width: rect.right - rect.left, height: rect.bottom - rect.top }) : null,
+        }));
         return true;
     };
     const counts: LabelCount[] = [];
     // Where the plot's height holds no more ends, the rest are left out and not written over the lines.
-    const named = all.filter(e => e.l.label.at !== 'all' && !labels.has(e.l) && !(ends.length > 0 && atEnd.includes(e)));
+    const asPoints = all.filter(e => e.l.label.at !== 'all' && !labels.has(e.l) && !(ends.length > 0 && atEnd.includes(e)));
     for (const at of placing) {
-        for (const { series, l, width } of named.filter(e => e.l.label.at === at)) {
-            place(series, l, width);
+        for (const { from, l, width } of asPoints.filter(e => e.l.label.at === at)) {
+            place(from, l, width);
         }
     }
     rects.push(...room.between(rects));
-    for (const { series, labels: own } of asked) {
-        const every = all.filter(e => e.series === series && e.l.label.at === 'all');
+    for (const from of asked) {
+        const { name, series, labels: own } = from;
+        const every = all.filter(e => e.from === from && e.l.label.at === 'all');
         // More labels than the plot could hold of one digit each are not tried one by one.
-        const fits = series.thinned.length === 0 && every.length <= 4 * plot.width * plot.height / (lh * lh);
+        const fits = (series === null || series.thinned.length === 0) && every.length <= 4 * plot.width * plot.height / (lh * lh);
         const before = rects.length;
-        const placed = every.filter(e => fits && place(series, e.l, e.width));
-        const none = every.length > 0 && placed.length * 2 < every.length;
+        const placed = every.filter(e => fits && place(from, e.l, e.width));
+        // A Stack's parts without one are the thin ones, which the chart shows (ADR-0817).
+        const none = placed.length < (every.some(e => e.l.label.atBar === 'middle') ? 1 : every.length / 2);
         if (none) {
             rects.length = before;
             placed.forEach(e => labels.delete(e.l));
         }
         const counted = own.filter(l => !none || l.label.at !== 'all');
-        counts.push(Object.freeze({ series, asked: counted.length, left: counted.filter(l => !labels.has(l)).length, none }));
+        counts.push(Object.freeze({ name, series, asked: counted.length, left: counted.filter(l => !labels.has(l)).length, none }));
     }
     return Object.freeze({ labels: Object.freeze(all.flatMap(({ l }) => { const p = labels.get(l); return p === undefined ? [] : [p]; })), end, counts: Object.freeze(counts) });
 }

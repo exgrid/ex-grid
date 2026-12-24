@@ -4,7 +4,7 @@
 import { appearanceOf } from './appearance';
 import { groupsOf, levelsOf, placeDays, placeGroups, shareRoom, type PlacedGroup } from './axis-groups';
 import { momentText } from './day-numbers';
-import { barsOf, isBars, narrowestGap, placesOf, stackedAt, stacksOf, type BarRole, type DrawnBar } from './bars';
+import { barsOf, isBars, narrowestGap, placesOf, stackedAt, stacksOf, type BarRole, type DrawnBar, type Stack } from './bars';
 import type { ChartDefinition } from './definition';
 import { packedSessions } from './definition';
 import { edgePixels, type DrawnEdge } from './edges';
@@ -20,7 +20,8 @@ import type {
 import { defined, elementAt, unreachable } from './must';
 import { greatest, least, lowerBound, roundToDigits } from './numbers';
 import {
-    DrawnColumns, labelHeight, labelNotes, labelledPoints, placeLabels, type LabelCount, type LabelledPoint, type LabelRoom, type LabelToPlace, type PlacedLabel, type SeriesLabels,
+    DrawnColumns, labelHeight, labelNotes, labelledPoints, labelledTotals, placeLabels, type AskedLabels, type LabelCount, type LabelledPoint, type LabelRoom, type LabelSide,
+    type LabelToPlace, type PlacedLabel, type Rect,
 } from './point-labels';
 import { keyColumnWidth, keyGap, maxRadius, pointKeys, pointScaleNotes, type ColourKey, type SizeKey } from './point-scales';
 import { candlePeriods, candlesOf, periodName, type DrawnCandle } from './price-ranges';
@@ -752,10 +753,23 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             : s.kind === 'change' ? seriesDrawing([], [], { bars: walkBars(s) })
             : drawSeries(s, axis, { from, to, pixels: devicePixels, quotes: quotesOf(s, visible) })] as const));
         const drawingOf = (s: ChartSeries): SeriesDrawing => defined(drawings.get(s.id), `the drawing of '${s.id}'`);
-        const labelsOf = (s: ChartSeries, shown: (height: number) => boolean): LabelledPoint[] =>
-            labelledPoints(s, definition.axis, s.kind === 'priceRange' ? mergedOf(s).candles : [], from, to, shown);
+        const stacks = stacksOf(members);
+        const partOfStack = (s: ChartSeries): boolean => stacks.some(stack => stack.members.length > 1 && stack.members.includes(s));
+        const labelsOf = (s: ChartSeries, shown: (height: number) => boolean): LabelledPoint[] => labelledPoints(s, definition.axis,
+            { candles: s.kind === 'priceRange' ? mergedOf(s).candles : [], bars: drawingOf(s).bars, stacked: partOfStack(s) }, from, to, shown);
+        const totalLabelsOf = (stack: Stack, shown: (height: number) => boolean): LabelledPoint[] => (definition.stackLabels === undefined ? []
+            : labelledTotals(stack, definition.stackLabels, definition.axis, s => drawingOf(s).bars, from, to, shown));
+        // What a label takes past its point along the values' axis: its line, or where the bars lie its width.
+        const headroom = (side: AxisSide): LabelHeadroom[] => {
+            const roomFor = (reach: number) => ({ side: towards, height, text, atBar }: LabelledPoint): LabelHeadroom[] => (atBar === 'middle' ? []
+                : [{ side: towards, height, room: reach + (axis.down ? m.textWidth(text) + (atBar === null ? lh / 4 : 0) : labelHeight(lh)) }]);
+            return [
+                ...members.filter(s => s.axis === side).flatMap(s => labelsOf(s, () => true).flatMap(roomFor(labelReach(s, lh)))),
+                ...stacks.filter(stack => elementAt(stack.members, 0).axis === side).flatMap(stack => totalLabelsOf(stack, () => true).flatMap(roomFor(lh / 5))),
+            ];
+        };
         const axes = (count: number): VerticalAxes => verticalAxes(members, drawingOf, from, to, plot, independentPanels.has(name), logY, view.yFrom, view.yTo,
-            axis.down, count, side => sharedCode(definition.series, name, side), s => labelsOf(s, () => true), s => labelReach(s, lh) + labelHeight(lh),
+            axis.down, count, side => sharedCode(definition.series, name, side), headroom,
             side => definition.referenceLines.filter(l => l.axis === side && l.panel === name && l.reach !== false).flatMap(valuesOf));
         const { left, right, independent } = lain === undefined ? axes(usualSteps) : lyingAxes(axes, m.textWidth, lh);
         if (independent) {
@@ -778,17 +792,44 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         const { eventStems, eventRings } = happenedIn(left, right);
         // A label stands clear of the ring around its own point (ADR-0815).
         const ringed = (px: number, py: number): number => (eventRings.some(r => Math.abs(r.x - px) < 0.5 && Math.abs(r.y - py) < 0.5) ? ringRadius(lh) : 0);
-        const toLabel = members.filter(s => s.pointLabels !== undefined).map((s): SeriesLabels => {
+        // A label at a pixel along the positions and one along the values, which change places on a down axis, and its sides with them (ADR-0817).
+        const toPlace = (label: LabelledPoint, along: number, height: number, reach: number, across: number, bar: Rect | null): LabelToPlace => (axis.down
+            ? { label, side: turned[label.side], x: height, y: along, reach: across, across: reach, bar }
+            : { label, side: label.side, x: along, y: height, reach, across, bar });
+        const boxed = (x: number, halfWidth: number, y0: number, y1: number): Rect => (axis.down
+            ? { left: Math.min(y0, y1), top: x - halfWidth, right: Math.max(y0, y1), bottom: x + halfWidth }
+            : { left: x - halfWidth, top: Math.min(y0, y1), right: x + halfWidth, bottom: Math.max(y0, y1) });
+        const labelsOfSeries = (s: ChartSeries): AskedLabels => {
             const own = axisFor(s, left, right);
-            const inPixels = (label: LabelledPoint): LabelToPlace => {
+            const placedBars = defined(pieces.find(p => p.id === s.id), `the drawing of '${s.id}'`).bars;
+            const inPixels = (label: LabelledPoint): LabelToPlace[] => {
+                const height = yOf(own, label.height, plot);
+                if (label.atBar !== null) {
+                    // A bar with no device pixel of its own is drawn with others in one column (ADR-0750), which is not its height.
+                    const b = placedBars.find(bar => bar.from <= label.from && label.from <= bar.to);
+                    return b === undefined ? [] : [toPlace(label, b.x, height, lh / 5, lh / 5, boxed(b.x, b.halfWidth, b.baseY, b.rows === 1 ? b.endY : height))];
+                }
                 const [x, across] = s.kind === 'priceRange' ? extent(label, map, rowWidth)
                     : [(map(label.from) + map(label.to)) / 2, (map(label.to) - map(label.from)) / 2 + labelReach(s, lh)];
-                const height = yOf(own, label.height, plot);
                 const ring = ringed(x, height);
-                return { label, x, y: height, reach: Math.max(labelReach(s, lh), ring), across: Math.max(across, ring) };
+                return [toPlace(label, x, height, Math.max(labelReach(s, lh), ring), Math.max(across, ring), null)];
             };
-            return { series: s, labels: labelsOf(s, v => onAxis(own, v)).map(inPixels) };
-        });
+            return { name: s.name, series: s, labels: labelsOf(s, v => onAxis(own, v)).flatMap(inPixels) };
+        };
+        // What a Stack comes to stands past its end, over all of its bars (ADR-0817); its totals have their place before its parts.
+        const labelsOfTotals = (stack: Stack): AskedLabels => {
+            const first = elementAt(stack.members, 0);
+            const own = axisFor(first, left, right);
+            const inPixels = (label: LabelledPoint): LabelToPlace[] => {
+                if (laid?.fits !== true) {
+                    return [];
+                }
+                const [x, height] = [map(label.from) + laid.offset(first.id), yOf(own, label.height, plot)];
+                return [toPlace(label, x, height, lh / 5, lh / 5, boxed(x, laid.width / 2, yOf(own, 0, plot), height))];
+            };
+            return { name: stack.name, series: null, labels: totalLabelsOf(stack, v => onAxis(own, v)).flatMap(inPixels) };
+        };
+        const toLabel = [...stacks.map(labelsOfTotals).filter(a => a.labels.length > 0), ...members.filter(s => s.pointLabels !== undefined).map(labelsOfSeries)];
         const zero = left !== null && left.min <= 0 && left.max >= 0 ? yOf(left, 0, plot)
             : right !== null && right.min <= 0 && right.max >= 0 ? yOf(right, 0, plot) : null;
         const references = definition.referenceLines.filter(l => l.panel === name).flatMap((line): ReferencePiece[] => {
@@ -821,13 +862,20 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             const r = ringRadius(lh);
             covered.box(x - r, centre - r, x + r, centre + r);
         }
+        // Where a Stack's total stands among its parts, the line across it with its halo.
+        const across = boxOn(covered, axis.down);
+        for (const t of totals) {
+            across(t.x - t.halfWidth, t.y - 2.5, t.x + t.halfWidth, t.y + 2.5);
+        }
         // A point whose series draws no marker is kept clear as one that has it.
-        for (const l of toLabel.flatMap(a => a.labels)) {
-            covered.box(l.x - l.reach, l.y - l.reach, l.x + l.reach, l.y + l.reach);
+        for (const l of toLabel.flatMap(a => a.labels).filter(own => own.bar === null)) {
+            const reach = axis.down ? l.across : l.reach;
+            covered.box(l.x - reach, l.y - reach, l.x + reach, l.y + reach);
         }
         let referenceLines: readonly PlacedReferenceLine[] = [];
         const placed = placeLabels(toLabel, {
-            plot, drawn: columns, marks: covered, end: right === null ? atRight : 0, beside: right !== null || (categories && !axis.packed), lineHeight: lh, textWidth: m.textWidth,
+            plot, drawn: columns, marks: covered, bars: barColumns(drawn, plot, axis.down), end: right === null ? atRight : 0,
+            beside: axis.down || right !== null || (categories && !axis.packed), lineHeight: lh, textWidth: m.textWidth,
             between: taken => {
                 const found = placeReferences(references, { plot, drawn: columns, marks: covered, taken, lineHeight: lh, textWidth: m.textWidth });
                 referenceLines = found.placed;
@@ -1427,7 +1475,7 @@ function lyingAxes(axes: (count: number) => VerticalAxes, textWidth: (text: stri
 function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSeries) => SeriesDrawing, from: number, to: number, plot: Box,
     declaredIndependent: boolean, logarithmic: boolean, yFrom: number | undefined, yTo: number | undefined, lies: boolean, count: number,
     codeOf: (side: AxisSide) => string | undefined,
-    labelsOf: (s: ChartSeries) => readonly LabelledPoint[], labelRoom: (s: ChartSeries) => number, reaching: (side: AxisSide) => readonly number[]): VerticalAxes {
+    headroom: (side: AxisSide) => readonly LabelHeadroom[], reaching: (side: AxisSide) => readonly number[]): VerticalAxes {
     const inRange = (x: number): boolean => x >= from && x <= to;
     const range = (side: AxisSide): AxisRange | undefined => {
         const ss = members.filter(s => s.axis === side);
@@ -1466,7 +1514,7 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
             lo = Math.min(lo, 0);
             hi = Math.max(hi, 0);
         }
-        const n = niceWithLabels(lo, hi, count, ss.flatMap(s => labelsOf(s).map(l => ({ side: l.side, height: l.height, room: labelRoom(s) }))), plot.height);
+        const n = niceWithLabels(lo, hi, count, headroom(side), lies ? plot.width : plot.height);
         // Away from zero, a total that ends on the axis' foot, or its head where negative, would have no bar to
         // see: the axis goes one step further (ADR-0751).
         const ends = ss.flatMap(s => drawingOf(s).bars.filter(b => b.role === 'total' && inRange(b.x)).map(b => b.end));
@@ -1695,6 +1743,19 @@ function markColumns(pieces: readonly SeriesPiece[], plot: Box, lineHeight: numb
     }
     return columns;
 }
+
+// The panel's bars, by pixel column, no longer one of which a bar's label stands over (ADR-0817).
+function barColumns(pieces: readonly SeriesPiece[], plot: Box, down: boolean): DrawnColumns {
+    const columns = new DrawnColumns(plot);
+    const box = boxOn(columns, down);
+    for (const b of pieces.flatMap(p => p.bars)) {
+        box(b.x - b.halfWidth, b.baseY, b.x + b.halfWidth, b.endY);
+    }
+    return columns;
+}
+
+// The sides of a point where the axis runs down (ADR-0817): what is larger stands to the right, and what is later below.
+const turned: Readonly<Record<LabelSide, LabelSide>> = { above: 'right', below: 'left', left: 'above', right: 'below' };
 
 // A box on the columns by its reach along the positions' axis and along the values', which change places on a down axis (ADR-0753).
 const boxOn = (columns: DrawnColumns, down: boolean) => (x0: number, y0: number, x1: number, y1: number): void => {

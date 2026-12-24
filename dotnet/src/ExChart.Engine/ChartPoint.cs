@@ -40,7 +40,10 @@ public sealed record ForecastPart(double From, string Meaning)
     public double To { get; init; } = double.PositiveInfinity;
 }
 
-/// <summary>The labels a series writes on the chart beside its points (ADR-0813).</summary>
+/// <summary>
+/// The labels a series writes on the chart beside its points (ADR-0813), at a bar past its end or inside it, or a chart past the end of each
+/// Stack (ADR-0817).
+/// </summary>
 /// <param name="At">Which points carry one; at least one.</param>
 public sealed record PointLabels(IReadOnlyList<LabelAt> At)
 {
