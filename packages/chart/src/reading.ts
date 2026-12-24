@@ -2,7 +2,7 @@
 // the pointer, each by its own Series Kind, an Observation's mark (ADR-0290) and an edge (ADR-0321). A value
 // is only ever one the Consumer handed in or its sampler answered; nothing is read between two points. The
 // port of the C# engine's `ChartReadings`, held to it by the shared cases under tests/cases/chart/.
-import { stackAt, stacksOf } from './bars';
+import { stackAt, stackOf, stacksOf } from './bars';
 import type { ChartDefinition } from './definition';
 import { eventPosition, eventTextWidth } from './event-marks';
 import { forecastAt, standForecastAt, sumMeaning } from './forecast';
@@ -14,6 +14,7 @@ import { pointName } from './point-labels';
 import { candlesOf, hasOpen, percentChange, periodStart, wholeBar } from './price-ranges';
 import { yOf, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
 import { segmentAt } from './series-drawing';
+import { isStackedLevel, standingAt } from './stacked-areas';
 import { writeComputed } from './tick-writing';
 import { invariantText, toNumber, writeObject, writePosition, writeValue, yearsBetween } from './values';
 import { lacking, walkOf, type WalkStep } from './walks';
@@ -28,6 +29,8 @@ export interface ReadingLine {
     readonly look: SeriesLook;
     /** Its Series Kind, which says whether the swatch is a line or a bar's box (ADR-0750). */
     readonly kind: SeriesKind;
+    /** Whether it is a Level that stands in a Stack, whose swatch is an area's (ADR-0900). */
+    readonly stacked: boolean;
     /** Its value at the position, written through the series' format; `null` when it has none there. */
     readonly value: string | null;
     /** What the value is: a step's interval, a thinned pixel's count, interpolated or extrapolated, or why there is no value. */
@@ -90,12 +93,11 @@ export function readingAt(definition: ChartDefinition, scene: ChartScene, metric
     }
     const axis = definition.axis;
     const byId = new Map(definition.series.map(s => [s.id, s] as const));
+    const visible = p.series.map(piece => defined(byId.get(piece.id), `the series '${piece.id}'`));
     const lines = p.series.map(piece => {
         const s = defined(byId.get(piece.id), `the series '${piece.id}'`);
-        return s.kind === 'priceRange' ? candle(s, piece, p, scene, axis, position) : line(s, piece, p, axis, position);
+        return s.kind === 'priceRange' ? candle(s, piece, p, scene, axis, position) : line(s, piece, p, axis, position, visible);
     });
-
-    const visible = p.series.map(piece => defined(byId.get(piece.id), `the series '${piece.id}'`));
     const totals = p.volumeOf === null ? [...totalsAt(definition, p, visible, position), ...visible.flatMap(s => standsAt(s, axis, position))] : [];
 
     // A header line, the lines, the "more" line and the totals, all inside the plot's height; what happened there takes what the lines leave, or half.
@@ -235,7 +237,7 @@ function reading(position: string, lines: readonly ReadingLine[], more: number, 
 }
 
 function readingLine(s: ChartSeries, name: string, look: SeriesLook, value: string | null, note: string | null, y: number | null): ReadingLine {
-    return Object.freeze({ id: s.id, name, look, kind: s.kind, value, note, y });
+    return Object.freeze({ id: s.id, name, look, kind: s.kind, stacked: isStackedLevel(s), value, note, y });
 }
 
 // What each Stack of two visible series or more adds up to at `x`. A total of what is shown says how many of the
@@ -320,10 +322,17 @@ function said(v: ChartValue | null): string {
     return v === null ? 'has no value' : invariantText(v);
 }
 
-function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: ChartAxis, x: number): ReadingLine {
+function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: ChartAxis, x: number, visible: readonly ChartSeries[]): ReadingLine {
     const vertical = s.axis === 'right' ? panel.right : panel.left;
     const y = (height: number): number | null => (vertical === null ? null : yOf(vertical, height, panel.plot));
     const make = (value: string | null, note: string | null, at: number | null): ReadingLine => readingLine(s, s.name, piece.look, value, note, at);
+
+    // A Level of a Stack is read at its own value, and stands at its area's outer edge (ADR-0900).
+    const stack = isStackedLevel(s) ? stackOf(visible, s) : undefined;
+    const stands = (own: number): number | null => {
+        const end = stack === undefined ? own : standingAt(stack, s.id, x)?.end;
+        return end === undefined ? null : y(end);
+    };
 
     // A thinned pixel names its range, never one point as if it were the only one (ADR-0254).
     const thinned = piece.thinned.find(t => t.from <= x && x <= t.to);
@@ -332,7 +341,7 @@ function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: Chart
         if (held.length > 1) {
             const lo = firstBy(held, toNumber, (a, b) => a < b);
             const hi = firstBy(held, toNumber, (a, b) => a > b);
-            const at = s.kind === 'amountPerPeriod' ? null : y((toNumber(lo) + toNumber(hi)) / 2);
+            const at = s.kind === 'amountPerPeriod' ? null : stands((toNumber(lo) + toNumber(hi)) / 2);
             return make(`${writeValue(s, lo)} – ${writeValue(s, hi)}`,
                 `${String(held.length)} points, ${writePosition(axis, thinned.from)} – ${writePosition(axis, thinned.to)}`, at);
         }
@@ -369,7 +378,7 @@ function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: Chart
         if (point === undefined) {
             return make(null, 'no point here', null);
         }
-        return point.y === null ? make(null, 'missing', null) : make(writeValue(s, point.y), join(join(method(s, x), forecast(s, x)), bounds(s, x)), y(toNumber(point.y)));
+        return point.y === null ? make(null, 'missing', null) : make(writeValue(s, point.y), join(join(method(s, x), forecast(s, x)), bounds(s, x)), stands(toNumber(point.y)));
     }
 
     // A step names its interval (ADR-0253): the point whose value holds at x, and the interval it holds over.

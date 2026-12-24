@@ -128,6 +128,9 @@ export function thinnedThrough(source: readonly PixelSummary[], drawn: readonly 
     return Object.freeze(result);
 }
 
+/** A line thinned as {@link thin} thins one, whatever its length: the edges two areas share stay one edge (ADR-0900). */
+export const thinnedLine = (points: readonly DrawnPoint[], toPixel: (position: number) => number): readonly DrawnPoint[] => line(points, toPixel, []);
+
 function line(points: readonly DrawnPoint[], toPixel: (position: number) => number, summaries: PixelSummary[]): readonly DrawnPoint[] {
     const kept: DrawnPoint[] = [];
     let i = 0;

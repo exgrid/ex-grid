@@ -724,6 +724,51 @@ describe('createChart', () => {
         expect(clicks).toEqual(['budget 0', 'carry 0', 'trading 0', 'limit 0', 'budget 1', 'trading 1']);
     });
 
+    it('ADR-0900, CH-48: a stacked Level is a path of areas under every line, with a box in the legend and the Stack\'s total in the tooltip', () => {
+        const { root } = mount({ definition: new ChartDefinition({
+            axis: { values: 'numbers', title: 'Month' },
+            series: [
+                { id: 'limit', name: 'Limit', kind: 'level', points: points([9, 9, 9]) },
+                { id: 'rates', name: 'Rates', kind: 'level', stack: 'Book', points: points([0.1, 5, 2]) },
+                { id: 'credit', name: 'Credit', kind: 'level', stack: 'Book', points: points([0.2, -3, 1]) },
+            ],
+        }) });
+        const order = [...root.querySelectorAll('g[data-series] > .ex-chart-area, g[data-series] > .ex-chart-path')].filter(e => e.closest('.ex-chart-legend-entry') === null && e.getAttribute('d') !== '')
+            .map(e => `${String(e.closest('[data-series]')?.getAttribute('data-series'))} ${e.classList.contains('ex-chart-area') ? 'area' : 'line'}`);
+        expect(order).toEqual(['rates area', 'credit area', 'rates line', 'credit line', 'limit line']);
+        // Credit is above zero, then below it, then above: three areas, and each is closed.
+        expect(q(root, 'g.ex-chart-areas[data-series="credit"] .ex-chart-area').getAttribute('d')?.match(/Z/g)).toHaveLength(3);
+        const swatches = [...root.querySelectorAll('.ex-chart-legend-entry')].map(e => [e.getAttribute('data-series'), e.querySelector('.ex-chart-area') !== null]);
+        expect(swatches).toEqual([['limit', false], ['rates', true], ['credit', true]]);
+        pointer('pointermove', at(root, 0));
+        expect(q(root, '.ex-chart-tooltip-total').textContent).toBe('Book total0.3');
+        expect([...root.querySelectorAll('.ex-chart-tooltip .ex-chart-area')]).toHaveLength(2);
+        click(q(root, '.ex-chart-legend-entry[data-series="credit"]'));
+        pointer('pointermove', at(root, 0));
+        expect(root.querySelector('.ex-chart-tooltip-total')).toBeNull();
+        expect(root.querySelector('.ex-chart-total')).toBeNull();
+    });
+
+    it('ADR-0900: a click in an area names its series at the position nearest it; a line over the areas is named at its height', () => {
+        const clicks: string[] = [];
+        const { root } = mount({ definition: new ChartDefinition({
+            axis: { values: 'numbers' },
+            series: [
+                { id: 'rates', name: 'Rates', kind: 'level', stack: 'Book', points: points([4, 2]) },
+                { id: 'credit', name: 'Credit', kind: 'level', stack: 'Book', points: points([2, 4]) },
+                { id: 'limit', name: 'Limit', kind: 'level', points: points([8, 8]) },
+            ],
+        }), onPointClick: c => { clicks.push(`${c.seriesId} ${String(c.position)}`); } });
+        // The axis is 0 to 8. Rates falls from 4 to 2 under Credit, whose edge stays at 6.
+        for (const [across, value] of [[0.1, 1], [0.1, 5], [0.9, 1], [0.9, 3], [0.1, 8]] as const) {
+            const told = at(root, across, 1 - value / 8);
+            pointer('pointermove', told);
+            pointer('pointerdown', told);
+            pointer('pointerup', told);
+        }
+        expect(clicks).toEqual(['rates 0', 'credit 0', 'rates 1', 'credit 1', 'limit 0']);
+    });
+
     it('ADR-0753: on a down axis the bars lie across, first at the top, with each name beside its bars and the values along the foot', () => {
         const root = lying();
         const bars = barsOf(root, 'actual');

@@ -35,8 +35,12 @@ public readonly record struct PlacedBar(double X, double HalfWidth, double BaseY
 /// <param name="Y">Its height in pixels.</param>
 public readonly record struct PlacedTotal(string Stack, double Position, double X, double HalfWidth, double Y);
 
-/// <summary>The Amounts of one panel that name one Stack, in the definition's order (ADR-0750).</summary>
-internal sealed record Stack(string Name, IReadOnlyList<ChartSeries> Members);
+/// <summary>The Amounts, or the Levels (ADR-0900), of one panel that name one Stack, in the definition's order (ADR-0750).</summary>
+internal sealed record Stack(string Name, IReadOnlyList<ChartSeries> Members)
+{
+    /// <summary>Whether its series are Levels, as its first is: a Stack of both is refused.</summary>
+    public bool OfLevels => Members[0].Kind == SeriesKind.Level;
+}
 
 /// <summary>
 /// What a Stack holds at one position (ADR-0750): what its series add up to, or null where one of them has no
@@ -62,7 +66,7 @@ internal static class Bars
         var held = new Dictionary<string, List<ChartSeries>>(StringComparer.Ordinal);
         foreach (var s in members)
         {
-            if (s.Kind != SeriesKind.Amount || s.Stack is not { } name) continue;
+            if (s.Kind is not (SeriesKind.Amount or SeriesKind.Level) || s.Stack is not { } name) continue;
             if (!held.TryGetValue(name, out var stack))
             {
                 held[name] = stack = [];
@@ -72,6 +76,10 @@ internal static class Bars
         }
         return order.Select(name => new Stack(name, held[name])).ToList();
     }
+
+    /// <summary>The Stack <paramref name="s"/> stands in among <paramref name="visible"/>, or null where it stands in none.</summary>
+    public static Stack? StackOf(IEnumerable<ChartSeries> visible, ChartSeries s) =>
+        s.Stack is null ? null : StacksOf(visible.Where(o => o.Panel == s.Panel)).FirstOrDefault(stack => stack.Name == s.Stack);
 
     /// <summary>
     /// Each Amount's bars by its identity, in its points' order: positive values up from zero and negative ones down
@@ -190,8 +198,8 @@ internal static class Bars
         if (s.Stack is { } named && string.IsNullOrWhiteSpace(named))
             return $"'{s.Name}' is in a stack with no name; the stack's name is what its total is called.";
         if (s.Kind != SeriesKind.Amount)
-            return s.Stack is null ? null
-                : $"'{s.Name}' is in the stack '{s.Stack}', but is not an Amount: a level, a rate or a price added to another is no quantity.";
+            return s.Stack is null || s.Kind == SeriesKind.Level ? null
+                : $"'{s.Name}' is in the stack '{s.Stack}', but is not an Amount or a Level: a rate or a price added to another is no quantity.";
         if (s.FromZero == false)
             return $"'{s.Name}' is an Amount, which is always drawn from zero.";
         if (s.Segments.Count > 0 || s.Interpolated)
@@ -218,12 +226,19 @@ internal static class Bars
                 var first = stack.Members[0];
                 foreach (var s in stack.Members)
                 {
+                    if (s.Kind != first.Kind)
+                    {
+                        var (amount, level) = s.Kind == SeriesKind.Amount ? (s, first) : (first, s);
+                        throw new ChartRefusedException($"The stack '{stack.Name}' has '{amount.Name}', an Amount, and '{level.Name}', a Level: bars and areas do not stand on one another.");
+                    }
                     if (s.Axis != first.Axis)
                         throw new ChartRefusedException($"The stack '{stack.Name}' has '{first.Name}' on the {Side(first)} axis and '{s.Name}' on the {Side(s)}: one stack is read on one axis.");
                     if (s.FormatCode != first.FormatCode)
                         throw new ChartRefusedException($"The stack '{stack.Name}' writes '{first.Name}' with {CodeName(first)} and '{s.Name}' with {CodeName(s)}: series in different units do not add up.");
                 }
-                if (Of(stack.Members).Values.Any(bars => bars.Any(b => !double.IsFinite(b.End))))
+                var ends = stack.OfLevels ? StackedAreas.Of(stack).Series.Values.SelectMany(s => s.Points.Select(p => p.End))
+                    : Of(stack.Members).Values.SelectMany(bars => bars.Select(b => b.End));
+                if (ends.Any(end => !double.IsFinite(end)))
                     throw new ChartRefusedException($"The stack '{stack.Name}' adds up to more than a number holds.");
             }
     }

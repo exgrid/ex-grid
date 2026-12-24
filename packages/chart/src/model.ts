@@ -346,9 +346,9 @@ export interface ChartSeriesOptions {
     /** The panel it is drawn in; series naming the same panel share it. Empty by default. */
     readonly panel?: string;
     /**
-     * The Stack an Amount stands in (ADR-0750): the Amounts of a panel that name the same one stand on top of
-     * one another in the definition's order, and the name is what their total is called. Absent for a bar beside
-     * the others.
+     * The Stack an Amount (ADR-0750) or a Level (ADR-0900) stands in: the Amounts of a panel that name the same one stand on
+     * top of one another as bars, its Levels as areas, in the definition's order, and the name is what their total is called.
+     * Absent for a bar beside the others, or a Level's line. To name one says that the values add up to a quantity.
      */
     readonly stack?: string;
     /** The keys its look is chosen by (ADR-0256); by default its colour key is its id. */

@@ -740,6 +740,37 @@
       }
     },
     {
+      "name": "ADR-0900: a series with a stack is refused by path, before any source is asked",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "level",
+            "data": "steps",
+            "x": "x",
+            "y": "y",
+            "stack": "Book"
+          }
+        ]
+      },
+      "sources": {
+        "pixels": 3,
+        "versions": {
+          "steps": []
+        }
+      },
+      "refused": {
+        "path": "series[0].stack",
+        "message": "series[0].stack adds up the values its series hold at one position, and a Chart Source keeps other rows of each in a pixel.",
+        "asked": 0
+      }
+    },
+    {
       "name": "ADR-0344: a series with a priceRange is refused by path, before any source is asked",
       "spec": {
         "version": 1,

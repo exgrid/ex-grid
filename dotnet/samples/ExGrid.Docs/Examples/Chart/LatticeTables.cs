@@ -35,6 +35,7 @@ public static class LatticeTables
         "fills" => Fills,
         "notional" => Notional,
         "countries" => Countries,
+        "deposits" => StackedBalances.Table,
         _ => null,
     };
 
@@ -180,6 +181,21 @@ public static class LatticeTables
             { "id": "plan", "name": "Plan", "kind": "level", "data": "desks", "x": "month", "y": "plan",
               "split": "desk", "format": "$#,##0,\"K\"" }
           ]
+        }
+        """;
+
+    /// <summary>What a balance is made of over time: an area a segment, each named at its end, and the total over them.</summary>
+    public const string AreasSpec = """
+        {
+          "version": 1,
+          "title": "Deposits by segment, USD bn",
+          "axis": { "values": "dates", "title": "Month end", "format": "mmm yyyy" },
+          "series": [
+            { "id": "deposits", "name": "Deposits", "kind": "level", "data": "deposits", "x": "month", "y": "balance",
+              "split": "segment", "stack": "Deposits", "format": "0.0",
+              "pointLabels": { "at": ["last"], "text": ["series"] } }
+          ],
+          "stackLabels": { "at": ["last"] }
         }
         """;
 

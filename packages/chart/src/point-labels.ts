@@ -9,6 +9,7 @@ import { grouped } from './invariant-text';
 import { firstBy, greatest } from './numbers';
 import type { DrawnCandle } from './price-ranges';
 import { stepHeight, stepInterval, type DrawnPoint } from './series-drawing';
+import type { StandingLevel } from './stacked-areas';
 import { toNumber, writeObject, writePosition, writeValue } from './values';
 import { walkOf } from './walks';
 
@@ -74,7 +75,7 @@ export interface LabelledPoint {
     readonly side: LabelSide;
     /**
      * Where it stands at a bar (ADR-0817): past its `end` or inside at its end, `past` its end alone as a Stack's total does, or in the
-     * `middle` of a Stack's part; `null` beside a point.
+     * `middle` of a Stack's part, a bar or an area (ADR-0900); `null` beside a point.
      */
     readonly atBar: 'end' | 'past' | 'middle' | null;
 }
@@ -93,7 +94,7 @@ interface DrawnValue {
     // What it is the highest or the lowest by, or `null` for a total among changes, which is neither (ADR-0817).
     readonly rank: number | null;
     readonly side: (at: LabelAt) => LabelSide;
-    readonly atBar: LabelledPoint['atBar'];
+    readonly atBar: (at: LabelAt) => LabelledPoint['atBar'];
 }
 
 // Who writes the labels: a series, or a Stack.
@@ -111,13 +112,17 @@ export interface LabelledDrawing {
     readonly bars: readonly DrawnBar[];
     /** Whether other series of its Stack stand on it or under it. */
     readonly stacked: boolean;
+    /** Where a Level of a Stack stands (ADR-0900); absent for any other series. */
+    readonly standing: StandingLevel | undefined;
+    /** Whether the last value stands inside the plot, and not at its right. */
+    readonly inside: boolean;
 }
 
 /**
  * The points of `s` that carry a label, in the order they are placed: among those drawn from `from` to `to` whose
  * height is `shown`, so narrowing the chart moves its labels with it. A point named twice carries one label.
  */
-export function labelledPoints(s: ChartSeries, axis: ChartAxis, { candles, bars, stacked }: LabelledDrawing, from: number, to: number,
+export function labelledPoints(s: ChartSeries, axis: ChartAxis, { candles, bars, stacked, standing, inside: endInside }: LabelledDrawing, from: number, to: number,
     shown: (height: number) => boolean): LabelledPoint[] {
     const labels = s.pointLabels;
     if (labels === undefined) {
@@ -129,7 +134,7 @@ export function labelledPoints(s: ChartSeries, axis: ChartAxis, { candles, bars,
         const price = (c: DrawnCandle, value: number, side: LabelSide): DrawnValue => ({
             height: value, from: c.from, to: c.to, point: -1, value,
             name: c.from === c.to ? writePosition(axis, c.from) : `${writePosition(axis, c.from)} – ${writePosition(axis, c.to)}`,
-            rank: null, side: () => side, atBar: null,
+            rank: null, side: () => side, atBar: () => null,
         });
         const found: (readonly [at: LabelAt, value: DrawnValue])[] = [];
         for (const at of inside.length === 0 ? [] : placing.filter(a => labels.at.includes(a))) {
@@ -146,18 +151,21 @@ export function labelledPoints(s: ChartSeries, axis: ChartAxis, { candles, bars,
         }
         return found.filter(([, d]) => shown(d.height)).flatMap(([at, d]) => saying(writer, at, d));
     }
+    if (standing !== undefined) {
+        return named(writer, areaValues(s, axis, standing, endInside, from, to).filter(d => shown(d.height)));
+    }
     return named(writer, isBars(s) ? barValues(s, axis, bars, stacked, from, to).filter(d => shown(d.height)) : drawnValues(s, axis, from, to, shown));
 }
 
 /**
- * The positions at which `stack` writes its total (ADR-0817), as {@link labelledPoints} finds a series': where its bars have reached
+ * The positions at which `stack` writes its total (ADR-0817), as {@link labelledPoints} finds a series': where its bars or its areas have reached
  * on the side of zero its total stands on, and none where one of its series has no value.
  */
-export function labelledTotals(stack: Stack, labels: Required<PointLabels>, axis: ChartAxis, barsOf: (s: ChartSeries) => readonly DrawnBar[],
-    from: number, to: number, shown: (height: number) => boolean): LabelledPoint[] {
+export function labelledTotals(stack: Stack, labels: Required<PointLabels>, axis: ChartAxis, endsOf: (s: ChartSeries) => readonly Pick<DrawnBar, 'x' | 'end'>[],
+    inside: boolean, from: number, to: number, shown: (height: number) => boolean): LabelledPoint[] {
     const first = elementAt(stack.members, 0);
     const reached = new Map<number, { up: number; down: number }>();
-    for (const b of stack.members.flatMap(barsOf)) {
+    for (const b of stack.members.flatMap(endsOf)) {
         const { up, down } = reached.get(b.x) ?? { up: 0, down: 0 };
         reached.set(b.x, { up: Math.max(up, b.end), down: Math.min(down, b.end) });
     }
@@ -166,9 +174,10 @@ export function labelledTotals(stack: Stack, labels: Required<PointLabels>, axis
             return [];
         }
         const total = toNumber(a.total);
-        const { up, down } = defined(reached.get(a.x), `the bars of '${stack.name}'`);
+        const { up, down } = defined(reached.get(a.x), `where '${stack.name}' stands`);
         const side = total < 0 ? 'below' : 'above';
-        return [{ height: total < 0 ? down : up, from: a.x, to: a.x, point: -1, value: a.total, name: writePosition(axis, a.x), rank: total, side: () => side, atBar: 'past' }];
+        return [{ height: total < 0 ? down : up, from: a.x, to: a.x, point: -1, value: a.total, name: writePosition(axis, a.x), rank: total,
+            side: at => (at === 'last' && stack.kind === 'level' && !inside ? 'right' : side), atBar: () => (stack.kind === 'level' ? null : 'past') }];
     }).filter(d => shown(d.height)));
 }
 
@@ -212,7 +221,7 @@ function saying({ name, labels: { text: says }, write }: Writer, at: LabelAt, d:
     const names = [...(says.includes('series') ? [name] : []), ...(says.includes('name') ? [d.name] : [])].filter(n => n !== '').join(', ');
     const value = says.includes('value') ? write(d.value) : '';
     const text = names === '' ? value : value === '' ? names : `${names}: ${value}`;
-    return text === '' ? [] : [Object.freeze({ at, height: d.height, from: d.from, to: d.to, point: d.point, text, side: d.side(at), atBar: d.atBar })];
+    return text === '' ? [] : [Object.freeze({ at, height: d.height, from: d.from, to: d.to, point: d.point, text, side: d.side(at), atBar: d.atBar(at) })];
 }
 
 // An Amount's or a Change's bars drawn from `from` to `to`, by position: each at its end, or at its middle in a Stack (ADR-0817).
@@ -228,9 +237,18 @@ function barValues(s: ChartSeries, axis: ChartAxis, bars: readonly DrawnBar[], s
         const side = b.end < b.base ? 'below' : 'above';
         return {
             height: stacked ? (b.base + b.end) / 2 : b.end, from: b.x, to: b.x, point: b.point, value, name: pointName(s, axis, p),
-            rank: b.role === 'total' ? null : toNumber(value), side: () => side, atBar: stacked ? 'middle' : 'end',
+            rank: b.role === 'total' ? null : toNumber(value), side: () => side, atBar: () => (stacked ? 'middle' : 'end'),
         };
     });
+}
+
+// A stacked Level's values where its Stack stands from `from` to `to`: each in the middle of its area, the last one at the plot's right where there is
+// room for it (ADR-0900).
+function areaValues(s: ChartSeries, axis: ChartAxis, { points }: StandingLevel, inside: boolean, from: number, to: number): DrawnValue[] {
+    return points.filter(p => p.x >= from && p.x <= to).map(({ x, base, end, point, value }) => ({
+        height: (base + end) / 2, from: x, to: x, point, value, name: pointName(s, axis, elementAt(s.points, point)), rank: toNumber(value),
+        side: at => (at === 'last' && !inside ? 'right' : end < base ? 'below' : 'above'), atBar: at => (at === 'last' && !inside ? null : 'middle'),
+    }));
 }
 
 // Outside the bend of a line, where it runs through neither side; an amount or a rate on its zero's far side.
@@ -257,7 +275,7 @@ function drawnValues(s: ChartSeries, axis: ChartAxis, from: number, to: number, 
     });
     const heights = drawn.map(d => d.height);
     return drawn.map((d, i) => ({
-        ...d, rank: d.height, atBar: null,
+        ...d, rank: d.height, atBar: () => null,
         side: at => {
             switch (at) {
                 case 'highest':

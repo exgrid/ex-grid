@@ -321,10 +321,24 @@ function markIntervals(piece: SeriesPiece, r: number): string {
     return path('ex-chart-whiskers', d);
 }
 
-// A series' swatch, a line and a half of text wide from `x`: its line with its marker, a bar's box (ADR-0750), or a
+// A Level's areas in its Stack, as one path and its forecast's as another (ADR-0900, CH-3): under everything else of the panel.
+function areasMarkup(piece: SeriesPiece, down: boolean): string {
+    const at = down ? lying : across;
+    const d = (forecast: boolean): string => piece.areas.filter(a => a.forecast === forecast)
+        .map(({ outer, inner }) => `M${[...outer, ...inner.toReversed()].map(p => at(p.x, p.y)).join('L')}Z`).join('');
+    return element('g', [['class', `ex-chart-areas ${lookClasses(piece.look)}`], ['data-series', piece.id]],
+        path('ex-chart-area', d(false)) + path('ex-chart-area ex-chart-area-forecast', d(true)));
+}
+
+// A series' swatch, a line and a half of text wide from `x`: its line with its marker, a bar's box (ADR-0750), an area under its line (ADR-0900), or a
 // total, a rise and a fall beside one another (ADR-0751).
-function swatchMarkup(kind: SeriesKind, look: SeriesLook, x: number, mid: number, lineHeight: number): string {
+function swatchMarkup({ kind, look, stacked }: { readonly kind: SeriesKind; readonly look: SeriesLook; readonly stacked: boolean }, x: number, mid: number, lineHeight: number): string {
     const width = lineHeight * 1.5;
+    if (stacked) {
+        const half = lineHeight * 0.3;
+        return path('ex-chart-area', rect(x, mid - half, x + width, mid + half))
+            + element('line', [['class', 'ex-chart-path'], ['x1', n(x)], ['x2', n(x + width)], ['y1', n(mid - half)], ['y2', n(mid - half)]]);
+    }
     if (kind === 'amount') {
         const half = lineHeight * 0.3;
         return path('ex-chart-bars', rect(x + width / 2 - lineHeight / 2, mid - half, x + width / 2 + lineHeight / 2, mid + half));
@@ -339,10 +353,10 @@ function swatchMarkup(kind: SeriesKind, look: SeriesLook, x: number, mid: number
         + element('path', [['class', 'ex-chart-markers'], ['d', markerPath(look.shape, x + width / 2, mid, lineHeight / 5)]]);
 }
 
-/** The lines across a panel's Stacks at their totals, over the bars (ADR-0750). */
-function totalsMarkup(totals: readonly PlacedTotal[], down: boolean): string {
+/** The lines across a panel's Stacks at their totals, over the bars (ADR-0750) and the areas (ADR-0900). */
+function totalsMarkup(totals: readonly PlacedTotal[], lines: PanelScene['totalLines'], down: boolean): string {
     const at = down ? lying : across;
-    const d = totals.map(t => `M${at(t.x - t.halfWidth, t.y)}L${at(t.x + t.halfWidth, t.y)}`).join('');
+    const d = totals.map(t => `M${at(t.x - t.halfWidth, t.y)}L${at(t.x + t.halfWidth, t.y)}`).join('') + polylines(lines, at);
     // The halo keeps the line apart from a bar of its own colour.
     return path('ex-chart-total ex-chart-total-halo', d) + path('ex-chart-total', d);
 }
@@ -454,7 +468,7 @@ export function legendMarkup(entries: readonly LegendEntry[], changeKey: readonl
         const box = e.box;
         const mid = box.y + box.height / 2;
         const content = element('rect', [['class', 'ex-chart-legend-hit'], ['x', n(box.x)], ['y', n(box.y)], ['width', n(box.width)], ['height', n(box.height)]])
-            + swatchMarkup(e.kind, e.look, box.x, mid, lh)
+            + swatchMarkup(e, box.x, mid, lh)
             + element('text', [['class', 'ex-chart-legend-name'], ['x', n(box.x + swatch + lh / 4)], ['y', n(mid)], ['dy', '0.35em']], escapeText(e.name));
         return element('g', [
             ['class', `ex-chart-legend-entry ${lookClasses(e.look)}${e.hidden ? ' ex-chart-hidden' : ''}`], ['role', 'button'], ['tabindex', '0'],
@@ -515,19 +529,27 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
         if (panel.eventStems.length > 0) {
             parts.push({ key: `event-stems:${panel.name}`, markup: eventStemsMarkup(panel) });
         }
-        // Bars first, so that no bar covers a line or a mark of its panel (ADR-0750).
+        // Areas first and then bars, so that neither covers a line or a mark of its panel (ADR-0750, ADR-0900).
+        parts.push(...panel.series.filter(p => p.areas.length > 0).map(p => ({ key: `areas:${p.id}`, markup: areasMarkup(p, scene.down) })));
         const bars = panel.series.filter(isBars);
         parts.push(...bars.filter(p => p.joins.length > 0).map(p => ({ key: `joins:${p.id}`, markup: joinsMarkup(p, scene.down) })));
         const drawn = (piece: SeriesPiece): DrawingPart =>
             ({ key: `${panel.volumeOf === null ? 'series:' : 'volume:'}${piece.id}`, markup: seriesMarkup(piece, panel.plot, lineHeight, scene.down) });
         parts.push(...bars.map(drawn));
-        if (panel.totals.length > 0) {
-            parts.push({ key: `totals:${panel.name}`, markup: totalsMarkup(panel.totals, scene.down) });
+        const totals = panel.totals.length + panel.totalLines.length === 0 ? []
+            : [{ key: `totals:${panel.name}`, markup: totalsMarkup(panel.totals, panel.totalLines, scene.down) }];
+        if (panel.totalLines.length === 0) {
+            parts.push(...totals);
         }
         if (panel.referenceLines.length > 0) {
             parts.push({ key: `references:${panel.name}`, markup: referencesMarkup(panel) });
         }
-        parts.push(...panel.series.filter(p => !isBars(p)).map(drawn));
+        // A Stack's total runs over the edges of its areas, which are its series' lines, and under every other line.
+        parts.push(...panel.series.filter(p => p.stacked).map(drawn));
+        if (panel.totalLines.length > 0) {
+            parts.push(...totals);
+        }
+        parts.push(...panel.series.filter(p => !isBars(p) && !p.stacked).map(drawn));
         if (panel.eventRings.length > 0 || panel.eventFrames.length > 0) {
             parts.push({ key: `event-rings:${panel.name}`, markup: eventRingsMarkup(panel, lineHeight) });
         }
@@ -611,7 +633,7 @@ export function tooltipMarkup(reading: ChartReading | null, place: TooltipPlace,
     let out = element('div', [['class', 'ex-chart-tooltip-position']], escapeText(reading.position));
     for (const line of reading.lines) {
         const swatch = element('svg', [['class', 'ex-chart-swatch'], ['width', n(lh * 1.5)], ['height', n(lh)], ['aria-hidden', 'true']],
-            swatchMarkup(line.kind, line.look, 0, lh / 2, lh));
+            swatchMarkup(line, 0, lh / 2, lh));
         const note = line.note === null ? '' : element('span', [['class', 'ex-chart-tooltip-note']], escapeText(line.note));
         out += element('div', [['class', `ex-chart-tooltip-line ${lookClasses(line.look)}`], ['data-series', line.id]],
             swatch

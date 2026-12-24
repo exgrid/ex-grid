@@ -64,7 +64,7 @@ public static class ChartSummary
         if (valued.Count == 0) return $"{s.Name}: no value in range.";
         var max = valued.MaxBy(p => p.Y!.Value.ToDouble());
         string At(ChartPoint p) => $"{s.Write(p.Y!.Value)} at {axis.Write(p.X)}{Expected(Forecasts.At(s, p.X)?.Meaning)}";
-        if (s.Kind == SeriesKind.Amount)
+        if (s.Kind == SeriesKind.Amount || StackedAreas.Is(s))
         {
             // An Amount below zero is as much of the picture as the highest (ADR-0750).
             var min = valued.MinBy(p => p.Y!.Value.ToDouble());

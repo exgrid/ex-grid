@@ -59,6 +59,7 @@ internal static class Forecasts
     // How a series' forecast is drawn, as the Notes say it: a Change's bars keep their fill, which says a rise from a fall.
     private static string DrawnAs(ChartSeries s, int style) => s.Kind switch
     {
+        SeriesKind.Level when s.Stack is not null => $"paler with a {PatternWords[style]} edge",
         SeriesKind.Amount => style == 0 ? "paler" : $"paler with a {PatternWords[style]} outline",
         SeriesKind.Change => $"with a {PatternWords[style]} outline",
         _ => PatternWords[style],
@@ -114,17 +115,21 @@ internal static class Forecasts
     /// way or the other.
     /// </summary>
     public static (List<IReadOnlyList<DrawnPoint>> Measured, List<IReadOnlyList<DrawnPoint>> Forecast) Part(
-        IReadOnlyList<IReadOnlyList<DrawnPoint>> lines, IReadOnlyList<(double From, double To)> reaches)
+        IReadOnlyList<IReadOnlyList<DrawnPoint>> lines, IReadOnlyList<(double From, double To)> reaches) => Part(lines, reaches, p => p.X);
+
+    /// <summary>Lines of any points parted as <see cref="Part(IReadOnlyList{IReadOnlyList{DrawnPoint}}, IReadOnlyList{ValueTuple{double, double}})"/> parts them, by where <paramref name="x"/> says each point is.</summary>
+    public static (List<IReadOnlyList<T>> Measured, List<IReadOnlyList<T>> Forecast) Part<T>(
+        IReadOnlyList<IReadOnlyList<T>> lines, IReadOnlyList<(double From, double To)> reaches, Func<T, double> x)
     {
         if (reaches.Count == 0)
             return ([.. lines], []);
-        var measured = new List<IReadOnlyList<DrawnPoint>>();
-        var forecast = new List<IReadOnlyList<DrawnPoint>>();
+        var measured = new List<IReadOnlyList<T>>();
+        var forecast = new List<IReadOnlyList<T>>();
         foreach (var line in lines)
         {
             if (line.Count == 1)
                 measured.Add(line);
-            List<DrawnPoint> run = [];
+            List<T> run = [];
             bool? expected = null;
             void End()
             {
@@ -133,7 +138,7 @@ internal static class Forecasts
             }
             for (var i = 1; i < line.Count; i++)
             {
-                var middle = (line[i - 1].X + line[i].X) / 2;
+                var middle = (x(line[i - 1]) + x(line[i])) / 2;
                 var here = reaches.Any(r => r.From <= middle && middle <= r.To);
                 if (here != expected)
                 {

@@ -321,6 +321,10 @@ public class ScriptChartTests : BunitContext
         var refused = Assert.Throws<NotSupportedException>(() => ChartWire.Definition(new ChartDefinition(axis, [carry, formatted]))).Message;
         Assert.Contains("'Trading' has a Format", refused, StringComparison.Ordinal);
         Assert.Contains("the total of the stack 'P&L'", refused, StringComparison.Ordinal);
+
+        // ADR-0900: a Stack of Levels has a total as well.
+        var levels = new[] { carry with { Kind = SeriesKind.Level }, formatted with { Kind = SeriesKind.Level } };
+        Assert.Contains("the total of the stack 'P&L'", Assert.Throws<NotSupportedException>(() => ChartWire.Definition(new ChartDefinition(axis, levels))).Message, StringComparison.Ordinal);
         // Alone, it has no total, and its own values cross as the texts the Format writes.
         var alone = ChartWire.Definition(new ChartDefinition(axis, [formatted])).Json;
         Assert.Equal("[[2,\"2 USD\"]]", Parsed(alone).GetProperty("series")[0].GetProperty("texts").GetRawText());

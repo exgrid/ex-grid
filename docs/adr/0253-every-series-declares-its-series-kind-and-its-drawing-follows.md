@@ -21,7 +21,9 @@ default:
 was added by [ADR-0750](./0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md). It is
 what "an amount at an instant … waits for bars" below waited for; an amount per period is still drawn per year.
 A seventh, the **Change** — what a position adds to the ones before it, drawn as a bar from where the last one ended —
-was added by [ADR-0751](./0751-a-change-is-a-step-of-a-walk-from-one-total-to-the-next.md) on the same day.
+was added by [ADR-0751](./0751-a-change-is-a-step-of-a-walk-from-one-total-to-the-next.md) on the same day. And a Level that
+names a Stack, which says that it adds up with the others there, is drawn as an area on them and always from zero
+([ADR-0900](./0900-levels-that-add-up-stand-on-one-another-as-areas-and-no-area-is-drawn-where-one-has-no-value.md)).
 
 *2026-10-19:* a fourth kind, **Observation** — one thing measured on two quantities, drawn as an
 unjoined marker on two value axes — was added for scatter (ADR-0290).

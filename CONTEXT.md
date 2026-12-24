@@ -73,11 +73,13 @@ flow on its date. It claims no interval, which is what sets it apart from an Amo
 _Avoid_: bar series, column (a grid's), histogram (it counts, over intervals)
 
 **Stack**:
-Amounts of one panel that name the same stack and are drawn on top of one another at each position,
-positive values up from zero and negative ones down from it. Its **total** is exact, and a Stack that
-lacks a value has none
-([ADR-0750](./docs/adr/0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md)).
-_Avoid_: stacked chart (a panel holds several stacks), group (the bars side by side at a position)
+Amounts, or Levels, of one panel that name the same stack and are drawn on top of one another at each position, the
+Amounts as bars and the Levels as areas, positive values up from zero and negative ones down from it. To name one is
+to say that the values add up. Its **total** is exact, and a Stack that lacks a value has none; one of Levels is not drawn there
+([ADR-0750](./docs/adr/0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md),
+[ADR-0900](./docs/adr/0900-levels-that-add-up-stand-on-one-another-as-areas-and-no-area-is-drawn-where-one-has-no-value.md)).
+_Avoid_: stacked chart (a panel holds several stacks), group (the bars side by side at a position), area series (an area says
+how a Level is drawn, not what it is)
 
 **Change**:
 A Series Kind whose value is what its position adds to the ones before it: a step of a P&L explain, or a desk on

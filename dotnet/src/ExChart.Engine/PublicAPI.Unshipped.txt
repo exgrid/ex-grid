@@ -81,12 +81,27 @@ ExChart.Engine.EventFrame.Tone.get -> ExChart.Engine.ReferenceTone?
 ExChart.Engine.EventFrame.Tone.init -> void
 ExChart.Engine.LegendEntry.Kind.get -> ExChart.Engine.SeriesKind
 ExChart.Engine.LegendEntry.Kind.init -> void
+ExChart.Engine.LegendEntry.Stacked.get -> bool
+ExChart.Engine.LegendEntry.Stacked.init -> void
 ExChart.Engine.PanelScene.ChangeKey.get -> ExChart.Engine.EquatableList<ExChart.Engine.ChangeKeyEntry!>!
 ExChart.Engine.PanelScene.ChangeKey.init -> void
 ExChart.Engine.PanelScene.EventFrames.get -> ExChart.Engine.EquatableList<ExChart.Engine.EventFrame!>!
 ExChart.Engine.PanelScene.EventFrames.init -> void
+ExChart.Engine.PanelScene.TotalLines.get -> ExChart.Engine.EquatableList<ExChart.Engine.EquatableList<ExChart.Engine.DrawnPoint>!>!
+ExChart.Engine.PanelScene.TotalLines.init -> void
 ExChart.Engine.PanelScene.Totals.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedTotal>!
 ExChart.Engine.PanelScene.Totals.init -> void
+ExChart.Engine.PlacedArea
+ExChart.Engine.PlacedArea.<Clone>$() -> ExChart.Engine.PlacedArea!
+ExChart.Engine.PlacedArea.Deconstruct(out ExChart.Engine.EquatableList<ExChart.Engine.DrawnPoint>! Outer, out ExChart.Engine.EquatableList<ExChart.Engine.DrawnPoint>! Inner, out bool Forecast) -> void
+ExChart.Engine.PlacedArea.Equals(ExChart.Engine.PlacedArea? other) -> bool
+ExChart.Engine.PlacedArea.Forecast.get -> bool
+ExChart.Engine.PlacedArea.Forecast.init -> void
+ExChart.Engine.PlacedArea.Inner.get -> ExChart.Engine.EquatableList<ExChart.Engine.DrawnPoint>!
+ExChart.Engine.PlacedArea.Inner.init -> void
+ExChart.Engine.PlacedArea.Outer.get -> ExChart.Engine.EquatableList<ExChart.Engine.DrawnPoint>!
+ExChart.Engine.PlacedArea.Outer.init -> void
+ExChart.Engine.PlacedArea.PlacedArea(ExChart.Engine.EquatableList<ExChart.Engine.DrawnPoint>! Outer, ExChart.Engine.EquatableList<ExChart.Engine.DrawnPoint>! Inner, bool Forecast) -> void
 ExChart.Engine.PlacedBar
 ExChart.Engine.PlacedBar.BaseY.get -> double
 ExChart.Engine.PlacedBar.BaseY.init -> void
@@ -164,6 +179,8 @@ ExChart.Engine.PlacedTotal.Y.get -> double
 ExChart.Engine.PlacedTotal.Y.init -> void
 ExChart.Engine.ReadingLine.Kind.get -> ExChart.Engine.SeriesKind
 ExChart.Engine.ReadingLine.Kind.init -> void
+ExChart.Engine.ReadingLine.Stacked.get -> bool
+ExChart.Engine.ReadingLine.Stacked.init -> void
 ExChart.Engine.ReadingTotal
 ExChart.Engine.ReadingTotal.<Clone>$() -> ExChart.Engine.ReadingTotal!
 ExChart.Engine.ReadingTotal.Deconstruct(out string! Name, out string? Value, out string? Note) -> void
@@ -179,10 +196,14 @@ ExChart.Engine.SeriesDrawing.Bars.get -> System.Collections.Generic.IReadOnlyLis
 ExChart.Engine.SeriesDrawing.Bars.init -> void
 ExChart.Engine.SeriesKind.Amount = 6 -> ExChart.Engine.SeriesKind
 ExChart.Engine.SeriesKind.Change = 7 -> ExChart.Engine.SeriesKind
+ExChart.Engine.SeriesPiece.Areas.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedArea!>!
+ExChart.Engine.SeriesPiece.Areas.init -> void
 ExChart.Engine.SeriesPiece.Bars.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedBar>!
 ExChart.Engine.SeriesPiece.Bars.init -> void
 ExChart.Engine.SeriesPiece.Joins.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedJoin>!
 ExChart.Engine.SeriesPiece.Joins.init -> void
+ExChart.Engine.SeriesPiece.Stacked.get -> bool
+ExChart.Engine.SeriesPiece.Stacked.init -> void
 ExChart.Engine.VerticalAxis.Lies.get -> bool
 ExChart.Engine.VerticalAxis.Lies.init -> void
 ExChart.Engine.WalkPart
@@ -196,6 +217,9 @@ override ExChart.Engine.DrawnBar.GetHashCode() -> int
 override ExChart.Engine.EventFrame.Equals(object? obj) -> bool
 override ExChart.Engine.EventFrame.GetHashCode() -> int
 override ExChart.Engine.EventFrame.ToString() -> string!
+override ExChart.Engine.PlacedArea.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedArea.GetHashCode() -> int
+override ExChart.Engine.PlacedArea.ToString() -> string!
 override ExChart.Engine.PlacedBar.GetHashCode() -> int
 override ExChart.Engine.PlacedGroup.Equals(object? obj) -> bool
 override ExChart.Engine.PlacedGroup.GetHashCode() -> int
@@ -213,6 +237,8 @@ static ExChart.Engine.DrawnBar.operator !=(ExChart.Engine.DrawnBar left, ExChart
 static ExChart.Engine.DrawnBar.operator ==(ExChart.Engine.DrawnBar left, ExChart.Engine.DrawnBar right) -> bool
 static ExChart.Engine.EventFrame.operator !=(ExChart.Engine.EventFrame? left, ExChart.Engine.EventFrame? right) -> bool
 static ExChart.Engine.EventFrame.operator ==(ExChart.Engine.EventFrame? left, ExChart.Engine.EventFrame? right) -> bool
+static ExChart.Engine.PlacedArea.operator !=(ExChart.Engine.PlacedArea? left, ExChart.Engine.PlacedArea? right) -> bool
+static ExChart.Engine.PlacedArea.operator ==(ExChart.Engine.PlacedArea? left, ExChart.Engine.PlacedArea? right) -> bool
 static ExChart.Engine.PlacedBar.operator !=(ExChart.Engine.PlacedBar left, ExChart.Engine.PlacedBar right) -> bool
 static ExChart.Engine.PlacedBar.operator ==(ExChart.Engine.PlacedBar left, ExChart.Engine.PlacedBar right) -> bool
 static ExChart.Engine.PlacedGroup.operator !=(ExChart.Engine.PlacedGroup? left, ExChart.Engine.PlacedGroup? right) -> bool

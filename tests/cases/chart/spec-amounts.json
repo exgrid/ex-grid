@@ -49,6 +49,26 @@
         -20
       ]
     },
+    "pairs": {
+      "month": [
+        "Jan",
+        "Jan",
+        "Feb",
+        "Feb"
+      ],
+      "desk": [
+        "Rates",
+        "FX",
+        "Rates",
+        "FX"
+      ],
+      "pnl": [
+        3,
+        1,
+        4,
+        2
+      ]
+    },
     "explain": {
       "step": [
         "Opening",
@@ -188,7 +208,7 @@
       ]
     },
     {
-      "name": "ADR-0750: a stack of anything but amounts is refused at its path",
+      "name": "ADR-0750: a stack of anything but amounts and levels is refused at its path",
       "spec": {
         "version": 1,
         "title": "P&L",
@@ -200,7 +220,7 @@
           {
             "id": "a",
             "name": "Actual",
-            "kind": "level",
+            "kind": "rateOverInterval",
             "data": "pnl",
             "x": "desk",
             "y": "actual",
@@ -210,7 +230,7 @@
       },
       "refused": {
         "path": "series[0].stack",
-        "message": "series[0].stack belongs to an amount: a level added to another is no quantity."
+        "message": "series[0].stack belongs to an amount or a level: a rateOverInterval added to another is no quantity."
       }
     },
     {
@@ -236,6 +256,80 @@
       "refused": {
         "path": "series[0].x",
         "message": "series[0].x: rows 1 and 2 of \"long\" both stand at Rates, and an amount holds one value a position: name the column that tells such rows apart in split, or in axis.groups where they are two positions, or aggregate them first."
+      }
+    },
+    {
+      "name": "ADR-0900: levels naming one stack stand in it, one a value of the column that splits them",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "desk",
+            "name": "Desk",
+            "kind": "level",
+            "data": "pairs",
+            "x": "month",
+            "y": "pnl",
+            "split": "desk",
+            "stack": "Desks"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "stack",
+          "is": [
+            "Desks",
+            "Desks"
+          ]
+        },
+        {
+          "at": "definition.series",
+          "map": "kind",
+          "is": [
+            "level",
+            "level"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0900: an amount and a level in one stack are refused of the chart, its series each being whole",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "data": "months",
+            "x": "month",
+            "y": "rates",
+            "stack": "Desks"
+          },
+          {
+            "id": "f",
+            "name": "FX",
+            "kind": "level",
+            "data": "months",
+            "x": "month",
+            "y": "fx",
+            "stack": "Desks"
+          }
+        ]
+      },
+      "refused": {
+        "path": "",
+        "message": "The stack 'Desks' has 'Rates', an Amount, and 'FX', a Level: bars and areas do not stand on one another."
       }
     },
     {
@@ -688,7 +782,7 @@
       },
       "refused": {
         "path": "series[0].stack",
-        "message": "series[0].stack belongs to an amount: a change stands on the ones before it, not on another series."
+        "message": "series[0].stack belongs to an amount or a level: a change stands on the ones before it, not on another series."
       }
     }
   ]

@@ -55,7 +55,7 @@ internal static class ReferenceLines
         if (series.Kind == SeriesKind.Change)
             throw new ChartRefusedException($"{where} is no height its walk comes to: its values are the steps between them, and its totals.");
         if (series.Stack is { } stack)
-            throw new ChartRefusedException($"{where} is no height of the Stack '{stack}', where its bars stand on the others'.");
+            throw new ChartRefusedException($"{where} is no height of the Stack '{stack}', where its {(series.Kind == SeriesKind.Level ? "area stands" : "bars stand")} on the others'.");
         if (series.Kind is not (SeriesKind.Level or SeriesKind.Observation or SeriesKind.Amount))
             throw new ChartRefusedException($"{where} would count each value once, and its values stand for intervals, which may differ in length.");
         if (series.Sampler is not null)

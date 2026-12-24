@@ -13,7 +13,7 @@ internal static class PointLabelling
 
     /// <summary>
     /// Where a label stands at a bar (ADR-0817): past its end or inside at its end, past its end alone as a Stack's total does, or in the
-    /// middle of a Stack's part.
+    /// middle of a Stack's part, a bar or an area (ADR-0900).
     /// </summary>
     public enum AtBar { End, Past, Middle }
 
@@ -107,7 +107,7 @@ internal static class PointLabelling
 
     // A point as drawn, before anything is said of it. `Rank` is what it is the highest or the lowest by, or null for a total among
     // changes, which is neither (ADR-0817).
-    private sealed record DrawnValue(double Height, double From, double To, int Point, ChartValue Value, string Name, double? Rank, Func<LabelAt, Side> Side, AtBar? AtBar);
+    private sealed record DrawnValue(double Height, double From, double To, int Point, ChartValue Value, string Name, double? Rank, Func<LabelAt, Side> Side, Func<LabelAt, AtBar?> AtBar);
 
     // Who writes the labels: a series, or a Stack.
     private readonly record struct Writer(string Name, PointLabels Labels, Func<ChartValue, string> Write);
@@ -121,21 +121,25 @@ internal static class PointLabelling
     /// <param name="axis">The axis across.</param>
     /// <param name="drawing">What it draws: a Price Range's candles, an Amount's or a Change's bars.</param>
     /// <param name="stacked">Whether other series of its Stack stand on it or under it.</param>
+    /// <param name="standing">Where a Level of a Stack stands (ADR-0900); null for any other series.</param>
+    /// <param name="endInside">Whether the last value stands inside the plot, and not at its right.</param>
     /// <param name="from">The first position drawn.</param>
     /// <param name="to">The last.</param>
     /// <param name="shown">Whether the vertical axis shows a height.</param>
-    public static List<LabelledPoint> Of(ChartSeries s, ChartAxis axis, SeriesDrawing drawing, bool stacked, double from, double to, Func<double, bool> shown)
+    public static List<LabelledPoint> Of(ChartSeries s, ChartAxis axis, SeriesDrawing drawing, bool stacked, StandingLevel? standing, bool endInside, double from, double to, Func<double, bool> shown)
     {
         if (s.PointLabels is not { } labels)
             return [];
         var writer = new Writer(s.Name, labels, s.Write);
         if (Bars.Drawn(s))
             return Named(writer, BarValues(s, axis, drawing.Bars, stacked, from, to).Where(d => shown(d.Height)).ToList());
+        if (standing is not null)
+            return Named(writer, AreaValues(s, axis, standing, endInside, from, to).Where(d => shown(d.Height)).ToList());
         if (s.Kind != SeriesKind.PriceRange)
             return Named(writer, DrawnValues(s, axis, from, to, shown));
         var inside = drawing.Candles.Where(c => c.From >= from && c.To <= to).ToList();
         DrawnValue Price(DrawnCandle c, double value, Side side) => new(value, c.From, c.To, -1, value,
-            c.From == c.To ? axis.Write(c.From) : $"{axis.Write(c.From)} – {axis.Write(c.To)}", null, _ => side, null);
+            c.From == c.To ? axis.Write(c.From) : $"{axis.Write(c.From)} – {axis.Write(c.To)}", null, _ => side, _ => null);
         return (inside.Count == 0 ? [] : Placing.Where(labels.At.Contains)).Select(at => (At: at, Value: at switch
         {
             LabelAt.Highest => Price(inside.MaxBy(c => c.High), inside.Max(c => c.High), Side.Above),
@@ -146,19 +150,20 @@ internal static class PointLabelling
     }
 
     /// <summary>
-    /// The positions at which <paramref name="stack"/> writes its total (ADR-0817), as a series' are found: where its bars have reached
+    /// The positions at which <paramref name="stack"/> writes its total (ADR-0817), as a series' are found: where its bars or its areas have reached
     /// on the side of zero its total stands on, and none where one of its series has no value.
     /// </summary>
-    public static List<LabelledPoint> Totals(Stack stack, PointLabels labels, ChartAxis axis, Func<ChartSeries, IReadOnlyList<DrawnBar>> bars,
-        double from, double to, Func<double, bool> shown)
+    public static List<LabelledPoint> Totals(Stack stack, PointLabels labels, ChartAxis axis, Func<ChartSeries, IEnumerable<(double X, double End)>> ends,
+        bool endInside, double from, double to, Func<double, bool> shown)
     {
-        var reached = stack.Members.SelectMany(bars).ToLookup(b => b.X, b => b.End);
+        var reached = stack.Members.SelectMany(ends).ToLookup(b => b.X, b => b.End);
         return Named(new Writer(stack.Name, labels, stack.Members[0].Write), Bars.Along(stack).Where(a => a.Total is not null && a.X >= from && a.X <= to).Select(a =>
         {
             var total = a.Total!.Value.ToDouble();
             var side = total < 0 ? Side.Below : Side.Above;
-            var ends = reached[a.X].Append(0);
-            return new DrawnValue(total < 0 ? ends.Min() : ends.Max(), a.X, a.X, -1, a.Total.Value, axis.Write(a.X), total, _ => side, AtBar.Past);
+            var stands = reached[a.X].Append(0);
+            return new DrawnValue(total < 0 ? stands.Min() : stands.Max(), a.X, a.X, -1, a.Total.Value, axis.Write(a.X), total,
+                at => at == LabelAt.Last && stack.OfLevels && !endInside ? Side.Right : side, _ => stack.OfLevels ? null : AtBar.Past);
         }).Where(d => shown(d.Height)).ToList());
     }
 
@@ -198,7 +203,7 @@ internal static class PointLabelling
         var value = says.Contains(LabelText.Value) ? writer.Write(d.Value) : "";
         var text = names.Length == 0 ? value : value.Length == 0 ? names : $"{names}: {value}";
         if (text.Length > 0)
-            yield return new LabelledPoint(at, d.Height, d.From, d.To, d.Point, text, d.Side(at), d.AtBar);
+            yield return new LabelledPoint(at, d.Height, d.From, d.To, d.Point, text, d.Side(at), d.AtBar(at));
     }
 
     // An Amount's or a Change's bars drawn from `from` to `to`, by position: each at its end, or at its middle in a Stack (ADR-0817).
@@ -212,9 +217,16 @@ internal static class PointLabelling
             var value = (steps is null ? p.Y : steps[b.Point]) ?? throw new InvalidOperationException($"A bar of '{s.Id}' has no value.");
             var side = b.End < b.Base ? Side.Below : Side.Above;
             yield return new DrawnValue(stacked ? (b.Base + b.End) / 2 : b.End, b.X, b.X, b.Point, value, PointName(s, axis, p),
-                b.Role == BarRole.Total ? null : value.ToDouble(), _ => side, stacked ? AtBar.Middle : AtBar.End);
+                b.Role == BarRole.Total ? null : value.ToDouble(), _ => side, _ => stacked ? AtBar.Middle : AtBar.End);
         }
     }
+
+    // A stacked Level's values where its Stack stands from `from` to `to`: each in the middle of its area, the last one at the plot's right where
+    // there is room for it (ADR-0900).
+    private static IEnumerable<DrawnValue> AreaValues(ChartSeries s, ChartAxis axis, StandingLevel standing, bool endInside, double from, double to) =>
+        standing.Points.Where(p => p.X >= from && p.X <= to).Select(p => new DrawnValue((p.Base + p.End) / 2, p.X, p.X, p.Point, p.Value, PointName(s, axis, s.Points[p.Point]), p.Value.ToDouble(),
+            at => at == LabelAt.Last && !endInside ? Side.Right : p.End < p.Base ? Side.Below : Side.Above,
+            at => at == LabelAt.Last && !endInside ? null : AtBar.Middle));
 
     // Outside the bend of a line, where it runs through neither side; an amount or a rate on its zero's far side.
     private static Side SideOf(ChartSeries s, IReadOnlyList<double> heights, int i)
@@ -251,7 +263,7 @@ internal static class PointLabelling
                 // The end of a line that runs down is at the plot's foot, where the axis' figures are (ADR-0817).
                 LabelAt.Last when s.Kind == SeriesKind.Level && !axis.Down => Side.Right,
                 _ => SideOf(s, heights, at),
-            }, null));
+            }, _ => null));
         }
         return drawn;
     }

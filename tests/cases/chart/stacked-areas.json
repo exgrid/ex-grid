@@ -1,0 +1,1034 @@
+{
+  "about": "The Levels of a Stack (ADR-0900): the areas they stand on one another as, the gap where one of them has no value, values that pass zero, the line at the total, what is read, labelled and said, and what is refused.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0900: a Level that names a Stack is an area on the ones before it, its line along the outer edge",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, 20], [2, 30]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 5], [1, 5], [2, 10]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.series.0.stacked", "is": true},
+        {"at": "panels.0.series.1.areas", "count": true, "is": 1},
+        {"at": "panels.0.series.1.areas.0.inner", "sameAs": "panels.0.series.0.areas.0.outer"},
+        {"at": "panels.0.series.1.areas.0.outer", "sameAs": "panels.0.series.1.lines.0"},
+        {"yOf": [0, "left", 15], "near": 1e-06, "sameAs": "panels.0.series.1.lines.0.0.y"},
+        {"yOf": [0, "left", 40], "near": 1e-06, "sameAs": "panels.0.series.1.lines.0.2.y"},
+        {"yOf": [0, "left", 0], "near": 1e-06, "sameAs": "panels.0.series.0.areas.0.inner.1.y"},
+        {"at": "panels.0.left.min", "is": 0},
+        {"at": "panels.0.left.max", "atLeast": 40},
+        {"at": "panels.0.legend", "map": "stacked", "is": [true, true]},
+        {"at": "notes", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0900: a Level alone in its Stack is an area from zero",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, 20], [2, 30]]}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.series.0.areas", "count": true, "is": 1},
+        {"at": "panels.0.series.0.areas.0.inner.0.y", "sameAs": "panels.0.zeroY"},
+        {"at": "panels.0.left.min", "is": 0},
+        {"at": "panels.0.series.0.areas.0.forecast", "is": false}
+      ]
+    },
+    {
+      "name": "ADR-0900: a Level that names no Stack has no area",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "a", "name": "Rates", "kind": "level", "points": [[0, 10], [1, 20]]}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "panels.0.series.0.stacked", "is": false}, {"at": "panels.0.series.0.areas", "empty": true}]
+    },
+    {
+      "name": "ADR-0900: two Stacks of a panel each stand from zero",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Other", "points": [[0, 5], [1, 5]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.series.1.areas.0.inner.0.y", "sameAs": "panels.0.zeroY"},
+        {"yOf": [0, "left", 5], "near": 1e-06, "sameAs": "panels.0.series.1.lines.0.0.y"}
+      ]
+    },
+    {
+      "name": "ADR-0900: where one series has no value the whole Stack has a gap, and a note counts the positions",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, 20], [2, 30], [3, 20], [4, 10]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 5], [1, 5], [2, null], [3, 10], [4, 5]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.series.0.areas", "map": "outer.length", "is": [2, 2]},
+        {"at": "panels.0.series.0.lines", "map": "length", "is": [2, 2]},
+        {"at": "panels.0.series.1.lines", "map": "length", "is": [2, 2]},
+        {"at": "notes", "is": ["Book: not drawn at 1 position, where a series has no value."]}
+      ]
+    },
+    {
+      "name": "ADR-0900: a series with no point where another has one is a gap too",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, 20], [2, 30], [3, 20], [4, 10]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 5], [1, 5], [4, 5]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.series.0.areas", "map": "outer.length", "is": [2]},
+        {"at": "notes", "is": ["Book: not drawn at 2 positions, where a series has no value."]}
+      ]
+    },
+    {
+      "name": "ADR-0900: a position alone between two gaps shows each series' marker at its edge",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, null], [2, 30], [3, null], [4, 10]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 5], [1, 5], [2, 10], [3, 5], [4, 5]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.series.0.areas", "empty": true},
+        {"at": "panels.0.series.1.markers", "count": true, "is": 3},
+        {"yOf": [0, "left", 40], "near": 1e-06, "sameAs": "panels.0.series.1.markers.1.y"}
+      ]
+    },
+    {
+      "name": "ADR-0900: a gap in the data of every series is no lack of one's",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, 20], [2, null], [3, 20], [4, 10]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 5], [1, 5], [2, null], [3, 10], [4, 5]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "panels.0.series.0.areas", "count": true, "is": 2}, {"at": "notes", "empty": true}]
+    },
+    {
+      "name": "ADR-0900: bars and areas of one panel each keep their own Stacks, their totals and their notes",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "f", "name": "Fees", "kind": "amount", "stack": "Flow", "points": [[0, 10], [1, 20], [2, 30]]},
+          {"id": "c", "name": "Costs", "kind": "amount", "stack": "Flow", "points": [[0, -5], [1, -5], [2, null]]},
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, -10], [2, 30]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 20], [1, 20], [2, null]]}
+        ],
+        "stackLabels": {"at": ["all"]}
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.totals", "map": "stack", "is": ["Flow", "Flow"]},
+        {"at": "panels.0.totalLines", "count": true, "is": 1},
+        {"at": "panels.0.labels", "map": "stack", "is": ["Flow", "Flow", "Book", "Book"]},
+        {
+          "at": "notes",
+          "is": [
+            "Flow: 1 stack lacks a value, so it has no total.",
+            "Flow: the line across a stack marks its total, where values of both signs stand in it.",
+            "Book: not drawn at 1 position, where a series has no value.",
+            "Book: the line across the stack is its total, where values of both signs stand in it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0900: a value that passes zero parts its area there, and what stands on it bends there",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, -10], [2, -10]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 20], [1, 20], [2, 5]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.series.0.areas", "count": true, "is": 2},
+        {"at": "panels.0.series.0.areas.0.outer.1.y", "sameAs": "panels.0.zeroY"},
+        {"at": "panels.0.series.0.areas.1.outer.0.y", "sameAs": "panels.0.zeroY"},
+        {"at": "panels.0.series.0.areas.0.outer.1.x", "near": 1e-06, "sameAs": "panels.0.series.0.areas.1.outer.0.x"},
+        {"yOf": [0, "left", -10], "near": 1e-06, "sameAs": "panels.0.series.0.areas.1.outer.1.y"},
+        {"at": "panels.0.series.1.areas", "count": true, "is": 1},
+        {"at": "panels.0.series.1.areas.0.inner", "count": true, "is": 4},
+        {"yOf": [0, "left", 10], "near": 1e-06, "sameAs": "panels.0.series.1.areas.0.inner.0.y"},
+        {"yOf": [0, "left", 0], "near": 1e-06, "sameAs": "panels.0.series.1.areas.0.inner.1.y"},
+        {"yOf": [0, "left", 20], "near": 1e-06, "sameAs": "panels.0.series.1.areas.0.outer.1.y"},
+        {"yOf": [0, "left", 0], "near": 1e-06, "sameAs": "panels.0.series.1.areas.0.inner.2.y"},
+        {"yOf": [0, "left", 5], "near": 1e-06, "sameAs": "panels.0.series.1.areas.0.outer.3.y"},
+        {"at": "panels.0.series.0.lines", "map": "length", "is": [2, 3]}
+      ]
+    },
+    {
+      "name": "ADR-0900: a line marks the total where values of both signs stand in a Stack, and a note says what it is",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, -10], [2, -10]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 20], [1, 20], [2, 5]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.totalLines", "map": "length", "is": [3]},
+        {"yOf": [0, "left", 30], "near": 1e-06, "sameAs": "panels.0.totalLines.0.0.y"},
+        {"yOf": [0, "left", 10], "near": 1e-06, "sameAs": "panels.0.totalLines.0.1.y"},
+        {"yOf": [0, "left", -5], "near": 1e-06, "sameAs": "panels.0.totalLines.0.2.y"},
+        {"at": "notes", "is": ["Book: the line across the stack is its total, where values of both signs stand in it."]}
+      ]
+    },
+    {
+      "name": "ADR-0900: values of one sign need no line, each end being the total",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, -10], [1, -20]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, -5], [1, 0]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.totalLines", "empty": true},
+        {"yOf": [0, "left", -15], "near": 1e-06, "sameAs": "panels.0.series.1.lines.0.0.y"},
+        {"at": "panels.0.left.max", "is": 0}
+      ]
+    },
+    {
+      "name": "ADR-0900: a value of zero between two signs parts the area at its own position",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, 0], [2, -10]]}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.series.0.areas", "map": "outer.length", "is": [2, 2]},
+        {"at": "panels.0.series.0.areas.1.outer.0", "sameAs": "panels.0.series.0.areas.0.outer.1"}
+      ]
+    },
+    {
+      "name": "ADR-0900: a value passes zero where its line does, on a logarithmic axis across too",
+      "definition": {
+        "axis": {"values": "numbers", "scale": "logarithmic"},
+        "series": [{"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[1, 10], [100, -10]]}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.series.0.areas",
+          "near": 1e-06,
+          "is": [
+            {
+              "outer": [{"x": 91.6, "y": 26}, {"x": 439.5, "y": 198.5}],
+              "inner": [{"x": 91.6, "y": 198.5}, {"x": 439.5, "y": 198.5}],
+              "forecast": false
+            },
+            {
+              "outer": [{"x": 439.5, "y": 198.5}, {"x": 787.4, "y": 371}],
+              "inner": [{"x": 439.5, "y": 198.5}, {"x": 787.4, "y": 198.5}],
+              "forecast": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0900: a value passes zero between two names",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Jan", "Feb"]},
+        "series": [{"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, -30]]}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.series.0.areas",
+          "near": 1e-06,
+          "is": [
+            {
+              "outer": [{"x": 266.7, "y": 26}, {"x": 354.25, "y": 112.25}],
+              "inner": [{"x": 266.7, "y": 112.25}, {"x": 354.25, "y": 112.25}],
+              "forecast": false
+            },
+            {
+              "outer": [{"x": 354.25, "y": 112.25}, {"x": 616.9, "y": 371}],
+              "inner": [{"x": 354.25, "y": 112.25}, {"x": 616.9, "y": 112.25}],
+              "forecast": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0900: hiding a series lets the ones on it down",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 5], [1, 5]]},
+          {"id": "c", "name": "FX", "kind": "level", "stack": "Book", "points": [[0, 1], [1, 2]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"hidden": ["a"]}},
+      "expect": [
+        {"at": "panels.0.series", "map": "id", "is": ["b", "c"]},
+        {"at": "panels.0.series.0.areas.0.inner.0.y", "sameAs": "panels.0.zeroY"},
+        {"yOf": [0, "left", 6], "near": 1e-06, "sameAs": "panels.0.series.1.lines.0.0.y"}
+      ]
+    },
+    {
+      "name": "ADR-0900: a hidden series that lacks a value leaves no gap",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, 20], [2, 30], [3, 20], [4, 10]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 5], [1, 5], [2, null], [3, 10], [4, 5]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"hidden": ["b"]}},
+      "expect": [{"at": "panels.0.series.0.areas", "map": "outer.length", "is": [5]}, {"at": "notes", "empty": true}]
+    },
+    {
+      "name": "ADR-0900: a range that was narrowed cuts the areas at its positions",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, 20], [2, 30], [3, 20], [4, 10]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 5], [1, 5], [2, null], [3, 10], [4, 5]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"from": 3, "to": 4}},
+      "expect": [{"at": "panels.0.series.0.areas", "map": "outer.length", "is": [2]}, {"at": "notes", "empty": true}]
+    },
+    {
+      "name": "ADR-0900: an axis of values that was narrowed cuts the areas at its edges",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, 20], [2, 30]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 5], [1, 5], [2, 10]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"yFrom": 12, "yTo": 25}},
+      "expect": [
+        {"yOf": [0, "left", 12], "near": 1e-06, "sameAs": "panels.0.series.0.areas.0.outer.0.y"},
+        {"yOf": [0, "left", 25], "near": 1e-06, "sameAs": "panels.0.series.0.areas.0.outer.-1.y"},
+        {"at": "panels.0.series.0.areas.0.outer", "count": true, "is": 5},
+        {"at": "panels.0.series.0.lines", "map": "length", "is": [3]}
+      ]
+    },
+    {
+      "name": "ADR-0900: positions that run down have their areas lie",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Jan", "Feb"], "down": true},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 5], [1, 5]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "down", "is": true},
+        {"at": "panels.0.series.1.areas.0.inner", "sameAs": "panels.0.series.0.areas.0.outer"},
+        {"yOf": [0, "left", 25], "near": 1e-06, "sameAs": "panels.0.series.1.lines.0.1.y"}
+      ]
+    },
+    {
+      "name": "ADR-0900: a marker key puts the markers on the outer edge",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, 20]]},
+          {
+            "id": "b",
+            "name": "Credit",
+            "kind": "level",
+            "stack": "Book",
+            "points": [[0, 5], [1, 5]],
+            "keys": {"colour": "b", "marker": "m"}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.series.0.markers", "empty": true},
+        {"at": "panels.0.series.1.markers", "count": true, "is": 2},
+        {"yOf": [0, "left", 25], "near": 1e-06, "sameAs": "panels.0.series.1.markers.1.y"}
+      ]
+    },
+    {
+      "name": "ADR-0900: a forecast is a paler area with its edge in a pattern",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "level",
+            "stack": "Book",
+            "points": [[0, 10], [1, 20], [2, 30], [3, 40]],
+            "forecasts": [{"from": 2, "meaning": "Forecast"}]
+          },
+          {
+            "id": "b",
+            "name": "Credit",
+            "kind": "level",
+            "stack": "Book",
+            "points": [[0, 5], [1, 5], [2, 5], [3, 5]],
+            "forecasts": [{"from": 2, "meaning": "Forecast"}]
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.series.0.areas", "map": "forecast", "is": [false, true]},
+        {"at": "panels.0.series.0.areas.1.outer.0", "sameAs": "panels.0.series.0.areas.0.outer.-1"},
+        {"at": "panels.0.series.1.forecastLines", "map": "length", "is": [3]},
+        {"at": "notes", "near": 1e-06, "is": ["Forecast from 2Y, drawn paler with a dashed edge."]}
+      ]
+    },
+    {
+      "name": "ADR-0900: past the pixels two areas share one edge still, and a pixel says its series' own values",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "level",
+            "stack": "Book",
+            "points": [{"generate": {"count": 5000, "x": {"from": 0, "step": 1}, "y": {"mod": 7}}}]
+          },
+          {
+            "id": "b",
+            "name": "Credit",
+            "kind": "level",
+            "stack": "Book",
+            "points": [{"generate": {"count": 5000, "x": {"from": 0, "step": 1}, "y": {"mod": 5}}}]
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.series.1.areas.0.inner", "sameAs": "panels.0.series.0.areas.0.outer"},
+        {"at": "panels.0.series.1.areas.0.outer", "count": true, "atLeast": 700, "atMost": 2900},
+        {"at": "panels.0.series.1.thinned.100.max", "is": 4},
+        {"at": "panels.0.series.0.thinned.100.max", "is": 6},
+        {"at": "panels.0.series.1.markers", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0900: the last label stands at the middle of its area, at the plot's right",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "level",
+            "stack": "Book",
+            "points": [[0, 10], [1, 20], [2, 30]],
+            "pointLabels": {"at": ["last"], "text": ["series"]}
+          },
+          {
+            "id": "b",
+            "name": "Credit",
+            "kind": "level",
+            "stack": "Book",
+            "points": [[0, 5], [1, 5], [2, 10]],
+            "pointLabels": {"at": ["last"], "text": ["series"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["Rates", "Credit"]},
+        {"at": "panels.0.labels", "map": "anchor", "is": ["start", "start"]},
+        {"yOf": [0, "left", 15], "near": 1e-06, "sameAs": "panels.0.labels.0.y"},
+        {"yOf": [0, "left", 35], "near": 1e-06, "sameAs": "panels.0.labels.1.y"}
+      ]
+    },
+    {
+      "name": "ADR-0900: every label stands in its area where the whole of it fits, moved in from the plot's edge",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "level",
+            "stack": "Book",
+            "points": [[0, 100], [1, 200], [2, 300]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "b",
+            "name": "Credit",
+            "kind": "level",
+            "stack": "Book",
+            "points": [[0, 5], [1, 50], [2, 1]],
+            "pointLabels": {"at": ["all"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.labels",
+          "near": 1e-06,
+          "is": [
+            {
+              "seriesId": "a",
+              "stack": null,
+              "point": 0,
+              "text": "100",
+              "x": 106.533333333,
+              "y": 327.875,
+              "anchor": "middle",
+              "leader": null,
+              "tag": {"x": 91.6, "y": 322.275, "width": 29.866666667, "height": 11.2}
+            },
+            {
+              "seriesId": "a",
+              "stack": null,
+              "point": 1,
+              "text": "200",
+              "x": 441.8,
+              "y": 286.588949172,
+              "anchor": "middle",
+              "leader": null,
+              "tag": {"x": 426.866666667, "y": 280.988949172, "width": 29.866666667, "height": 11.2}
+            },
+            {
+              "seriesId": "a",
+              "stack": null,
+              "point": 2,
+              "text": "300",
+              "x": 777.066666667,
+              "y": 245.302898344,
+              "anchor": "middle",
+              "leader": null,
+              "tag": {"x": 762.133333333, "y": 239.702898344, "width": 29.866666667, "height": 11.2}
+            },
+            {
+              "seriesId": "b",
+              "stack": null,
+              "point": 1,
+              "text": "50",
+              "x": 441.8,
+              "y": 177.532285123,
+              "anchor": "middle",
+              "leader": null,
+              "tag": {"x": 431.066666667, "y": 171.932285123, "width": 21.466666667, "height": 11.2}
+            }
+          ]
+        },
+        {"at": "notes", "near": 1e-06, "is": ["Labels left out, which would lie over another label or a mark: Credit 2 of 3."]},
+        {"at": "panels.0.plot", "near": 1e-06, "is": {"x": 91.6, "y": 26, "width": 700.4, "height": 345}}
+      ]
+    },
+    {
+      "name": "ADR-0900: a label at the first name of an axis of names is moved in to where the areas start",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Jan", "Feb", "Mar"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "level",
+            "stack": "Book",
+            "points": [[0, 10], [1, 20], [2, 30]],
+            "pointLabels": {"at": ["all"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["10", "20", "30"]},
+        {
+          "at": "panels.0.labels.1",
+          "near": 1e-06,
+          "is": {
+            "seriesId": "a",
+            "stack": null,
+            "point": 1,
+            "text": "20",
+            "x": 441.8,
+            "y": 258.643489435,
+            "anchor": "middle",
+            "leader": null,
+            "tag": {"x": 431.066666667, "y": 253.043489435, "width": 21.466666667, "height": 11.2}
+          }
+        },
+        {
+          "at": "panels.0.labels.0",
+          "near": 1e-06,
+          "is": {
+            "seriesId": "a",
+            "stack": null,
+            "point": 0,
+            "text": "10",
+            "x": 219.066666667,
+            "y": 313.5,
+            "anchor": "middle",
+            "leader": null,
+            "tag": {"x": 208.333333333, "y": 307.9, "width": 21.466666667, "height": 11.2}
+          }
+        },
+        {
+          "at": "panels.0.series.0.areas.0.outer",
+          "near": 1e-06,
+          "is": [{"x": 208.333333333, "y": 256}, {"x": 441.8, "y": 141}, {"x": 675.266666667, "y": 26}]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0900: a label beside a gap is moved in from it, and one at a lone position has no area to stand in",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "level",
+            "stack": "Book",
+            "points": [[0, 100], [1, 200], [2, null], [3, 300], [4, null], [5, 100], [6, 200]],
+            "pointLabels": {"at": ["all"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.labels",
+          "near": 1e-06,
+          "is": [
+            {
+              "seriesId": "a",
+              "stack": null,
+              "point": 0,
+              "text": "100",
+              "x": 106.533333333,
+              "y": 313.5,
+              "anchor": "middle",
+              "leader": null,
+              "tag": {"x": 91.6, "y": 307.9, "width": 29.866666667, "height": 11.2}
+            },
+            {
+              "seriesId": "a",
+              "stack": null,
+              "point": 1,
+              "text": "200",
+              "x": 193.4,
+              "y": 270.711593375,
+              "anchor": "middle",
+              "leader": null,
+              "tag": {"x": 178.466666667, "y": 265.111593375, "width": 29.866666667, "height": 11.2}
+            },
+            {
+              "seriesId": "a",
+              "stack": null,
+              "point": 5,
+              "text": "100",
+              "x": 690.2,
+              "y": 313.5,
+              "anchor": "middle",
+              "leader": null,
+              "tag": {"x": 675.266666667, "y": 307.9, "width": 29.866666667, "height": 11.2}
+            },
+            {
+              "seriesId": "a",
+              "stack": null,
+              "point": 6,
+              "text": "200",
+              "x": 777.066666667,
+              "y": 270.711593375,
+              "anchor": "middle",
+              "leader": null,
+              "tag": {"x": 762.133333333, "y": 265.111593375, "width": 29.866666667, "height": 11.2}
+            }
+          ]
+        },
+        {"at": "notes", "near": 1e-06, "is": ["Labels left out, which would lie over another label or a mark: Rates 1 of 5."]},
+        {
+          "at": "panels.0.series.0.areas",
+          "near": 1e-06,
+          "is": [
+            {
+              "outer": [{"x": 91.6, "y": 256}, {"x": 208.333333333, "y": 141}],
+              "inner": [{"x": 91.6, "y": 371}, {"x": 208.333333333, "y": 371}],
+              "forecast": false
+            },
+            {
+              "outer": [{"x": 675.266666667, "y": 256}, {"x": 792, "y": 141}],
+              "inner": [{"x": 675.266666667, "y": 371}, {"x": 792, "y": 371}],
+              "forecast": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0900: no value is written on the line of the total, where it would be read as the total",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Jan", "Feb", "Mar"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "level",
+            "stack": "Book",
+            "points": [[0, 10], [1, 12], [2, 11]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 5], [1, -6], [2, 8]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["10", "11"]},
+        {
+          "at": "notes",
+          "near": 1e-06,
+          "is": [
+            "Book: the line across the stack is its total, where values of both signs stand in it.",
+            "Labels left out, which would lie over another label or a mark: Rates 1 of 3."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0900: a Stack of Levels writes its total over its top edge",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, 40], [2, 30]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 5], [1, 5], [2, 10]]}
+        ],
+        "stackLabels": {"at": ["highest", "last"], "text": ["series", "value"]}
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.labels",
+          "near": 1e-06,
+          "is": [
+            {
+              "seriesId": null,
+              "stack": "Book",
+              "point": -1,
+              "text": "Book: 40",
+              "x": 717.8,
+              "y": 95,
+              "anchor": "start",
+              "leader": null,
+              "tag": null
+            },
+            {
+              "seriesId": null,
+              "stack": "Book",
+              "point": -1,
+              "text": "Book: 45",
+              "x": 401.2,
+              "y": 52.1,
+              "anchor": "middle",
+              "leader": null,
+              "tag": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0900: an Event Mark about a Level of a Stack is ringed at its area's outer edge",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, 40], [2, 30]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 5], [1, 5], [2, 10]]}
+        ],
+        "eventMarks": [{"at": 1, "name": "Limit raised", "series": "b"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"yOf": [0, "left", 45], "near": 1e-06, "sameAs": "panels.0.eventRings.0.y"}]
+    },
+    {
+      "name": "ADR-0900: a logarithmic axis of values stays proportional over a Stack",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, 20], [2, 30]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 5], [1, 5], [2, 10]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"yScale": "logarithmic"}},
+      "expect": [{"at": "notes", "is": ["The vertical axis stays proportional: 'Rates' stands in the stack 'Book', which is drawn from zero."]}]
+    },
+    {
+      "name": "ADR-0900: the tooltip says each series' own value, as the areas stand, and the total",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, 20], [2, 30]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 5], [1, 5], [2, 10]]}
+        ]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": 2, "panel": 0, "pointerY": 100}},
+      "expect": [
+        {"at": "lines", "map": "name", "is": ["Credit", "Rates"]},
+        {"at": "lines", "map": "value", "is": ["10", "30"]},
+        {"at": "lines", "map": "stacked", "is": [true, true]},
+        {"at": "totals", "is": [{"name": "Book total", "value": "40", "note": null}]}
+      ]
+    },
+    {
+      "name": "ADR-0900: the tooltip where the Stack is not drawn says each value there is, and which series has none",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, 20], [2, 30], [3, 20], [4, 10]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 5], [1, 5], [2, null], [3, 10], [4, 5]]}
+        ]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": 2, "panel": 0, "pointerY": 100}},
+      "expect": [
+        {"at": "lines", "map": "value", "is": ["30", null]},
+        {"at": "lines", "map": "y", "is": [null, null]},
+        {"at": "totals", "is": [{"name": "Book total", "value": null, "note": "no value for Credit"}]}
+      ]
+    },
+    {
+      "name": "ADR-0900: a thinned pixel's reading is of the series' own values",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "level",
+            "stack": "Book",
+            "points": [{"generate": {"count": 5000, "x": {"from": 0, "step": 1}, "y": {"mod": 7}}}]
+          },
+          {
+            "id": "b",
+            "name": "Credit",
+            "kind": "level",
+            "stack": "Book",
+            "points": [{"generate": {"count": 5000, "x": {"from": 0, "step": 1}, "y": {"mod": 5}}}]
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": 2500, "panel": 0, "pointerY": 100}},
+      "expect": [
+        {
+          "at": "lines",
+          "near": 1e-06,
+          "is": [
+            {
+              "id": "a",
+              "name": "Rates",
+              "look": {"colour": 0, "lineStyle": 0, "marker": 0, "shape": "circle"},
+              "kind": "level",
+              "stacked": true,
+              "value": "0 – 6",
+              "note": "7 points, 2499 – 2505",
+              "y": 336.5
+            },
+            {
+              "id": "b",
+              "name": "Credit",
+              "look": {"colour": 1, "lineStyle": 0, "marker": 0, "shape": "circle"},
+              "kind": "level",
+              "stacked": true,
+              "value": "0 – 4",
+              "note": "7 points, 2499 – 2505",
+              "y": 336.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0900: the summary says each series, the Stack it stands in and its highest total",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, 20], [2, 30], [3, 20], [4, 10]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 5], [1, 5], [2, null], [3, 10], [4, 5]]}
+        ]
+      },
+      "summary": {"metrics": {"width": 800, "height": 400}, "view": {}},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Months, 0 to 4. Left axis, 0 to 30. Rates (stacked in Book): maximum 30 at 2. Credit (stacked in Book): maximum 10 at 3. Book total: maximum 30 at 3, none at 2."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0900: the summary says a Level below zero",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 10], [1, -10], [2, -10]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 20], [1, 20], [2, 5]]}
+        ]
+      },
+      "summary": {"metrics": {"width": 800, "height": 400}, "view": {}},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Months, 0 to 2. Left axis, -10 to 30. Rates (stacked in Book): maximum 10 at 0, minimum -10 at 1. Credit (stacked in Book): maximum 20 at 0. Book total: maximum 30 at 0, minimum -5 at 2."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0900: a Stack of an Amount and a Level is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 1], [1, 2]]},
+          {"id": "b", "name": "Fees", "kind": "amount", "stack": "Book", "points": [[0, 1], [1, 2]]}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["The stack 'Book' has 'Fees', an Amount, and 'Rates', a Level: bars and areas do not stand on one another."]
+    },
+    {
+      "name": "ADR-0900: a rate in a Stack is refused: it adds up to nothing",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "r", "name": "Hazard", "kind": "rateOverInterval", "stack": "Book", "points": [[0, 1], [1, 2]]}]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Hazard' is in the stack 'Book', but is not an Amount or a Level: a rate or a price added to another is no quantity."]
+    },
+    {
+      "name": "ADR-0900: a Level of a Stack not read from zero is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 1], [1, 2]], "fromZero": false}]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Rates' is in the stack 'Book', which is always drawn from zero."]
+    },
+    {
+      "name": "ADR-0900: an interpolated Level in a Stack is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 1], [1, 2]], "interpolated": true}]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Rates' is in the stack 'Book', but is interpolated or has segments: a curve between quotes is no part of a sum."]
+    },
+    {
+      "name": "ADR-0900: a sampled Level in a Stack is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "sampler": {"from": 0, "to": 1, "value": {"line": [1, 2]}}}]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Rates' is in the stack 'Book', but is a function: a stack adds up values, which are handed in as points."]
+    },
+    {
+      "name": "ADR-0900: a Level with segments in a Stack is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "level",
+            "stack": "Book",
+            "points": [[0, 1], [1, 2]],
+            "segments": [{"from": 0, "to": 1, "method": "linear"}]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Rates' is in the stack 'Book', but is interpolated or has segments: a curve between quotes is no part of a sum."]
+    },
+    {
+      "name": "ADR-0900: a Level with an interval in a Stack is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "level",
+            "stack": "Book",
+            "points": [[0, 1], [1, 2]],
+            "interval": {"meaning": "95%", "style": "band", "bounds": [[0, 0, 2], [1, 1, 3]]}
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Rates' is in the stack 'Book', and has an interval, which would lie over the areas beside it: draw it in a panel of its own."]
+    },
+    {
+      "name": "ADR-0900: a Stack of Levels on two axes is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 1], [1, 2]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 1], [1, 2]], "axis": "right"}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["The stack 'Book' has 'Rates' on the left axis and 'Credit' on the right: one stack is read on one axis."]
+    },
+    {
+      "name": "ADR-0900: a Stack of Levels in two units is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 1], [1, 2]], "formatCode": "0.0"},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 1], [1, 2]], "formatCode": "0%"}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "The stack 'Book' writes 'Rates' with the format code \"0.0\" and 'Credit' with the format code \"0%\": series in different units do not add up."
+      ]
+    },
+    {
+      "name": "ADR-0900: a Stack of Levels past what a number holds is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "level", "stack": "Book", "points": [[0, 1e+308], [1, 2]]},
+          {"id": "b", "name": "Credit", "kind": "level", "stack": "Book", "points": [[0, 1e+308], [1, 2]]}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["The stack 'Book' adds up to more than a number holds."]
+    },
+    {
+      "name": "ADR-0900: a Stack of Levels with no name is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "a", "name": "Rates", "kind": "level", "stack": " ", "points": [[0, 1], [1, 2]]}]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Rates' is in a stack with no name; the stack's name is what its total is called."]
+    }
+  ]
+}
