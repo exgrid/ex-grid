@@ -36,7 +36,7 @@ internal static class KeyboardByHand
         new("Moving and selecting", "[Ctrl] + [.]", "Move the Focus to the next corner of its range.", Selection, ["ADR-0052"], Canonical: ["Control+."]),
         new("Moving and selecting", "[Ctrl] + [Backspace]", "Scroll the Focus into view, and change nothing else.", Selection, ["ADR-0052"], Canonical: ["Control+Backspace"]),
         new("Moving and selecting", "[Shift] + [Backspace]", "Collapse the selection to the Focus.", Selection, ["ADR-0052"], Canonical: ["Shift+Backspace"]),
-        new("Menus, and leaving the grid", "[Alt] + [↓]", "Open the Focus column's menu: sorting, the filter, and moving or sizing the column without a drag. On a cell that carries a Cell Button, press that button instead.", Selection, ["ADR-0039", "ADR-0044", "ADR-0581", "ADR-0734"], Canonical: ["Alt+ArrowDown"]),
+        new("Menus, and leaving the grid", "[Alt] + [↓]", "Open the Focus column's menu: sorting, the filter, and moving or sizing the column without a drag. On a cell that carries a Cell Button, press that button instead. Where the column menu is hidden, do nothing.", Selection, ["ADR-0039", "ADR-0044", "ADR-0581", "ADR-0734"], Canonical: ["Alt+ArrowDown"]),
         new("Menus, and leaving the grid", "[Shift] + [F10] or the menu key", "Open the Context Menu over the selection.", Selection, ["ADR-0036"], Canonical: ["Shift+F10", "ContextMenu"]),
         new("Menus, and leaving the grid", "In a menu: [↑] / [↓], [Home] / [End]",
             "Move among the items that can run, wrapping at the ends; [Home] and [End] go to the first and the last.", Selection, ["ADR-0039"]),
