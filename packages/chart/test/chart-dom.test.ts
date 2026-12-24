@@ -674,7 +674,8 @@ describe('createChart', () => {
         const { root, chart } = mount({ definition: definition(), onPointClick: c => { clicks.push(c); } });
         tap(root, at(root, 0.5, 0.05));
         expect(q(root, '.ex-chart-tooltip-position').textContent).toBe('2');
-        expect(root.querySelector('.ex-chart-tooltip-current')).toBeNull();
+        // Tapped on its line, it is the series followed (ADR-0931).
+        expect(q(root, '.ex-chart-tooltip-current').getAttribute('data-series')).toBe('pfe');
         expect(clicks).toEqual([{ seriesId: 'pfe', position: 2 }]);
         // Through new data, at its position; another tap on the chart reads there, with no band between the two.
         chart.update({ definition: definition({ series: [{ id: 'epe', name: 'EPE', kind: 'level', points: points([1, 5, 8, 4]), panel: 'EPE' }] }) });

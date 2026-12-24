@@ -21,6 +21,8 @@ as it diffs HTML:
   a file is saved: ADR-0282, 2026-10-19.)*
 - **No hover layer of dates × series.** The guide and dots are drawn for the one date the pointer is
   at (ADR-0255 reports it), not prewritten for every date (1,618 of 1,875 nodes at 67 dates).
+- *(2026-12-24, [ADR-0931](./0931-the-series-the-user-points-at-stands-out-from-the-others.md))* **A series picked out is a class on the others**, put on and taken off their
+  groups as the pointer comes onto a line and leaves it. No path is written again, and the elements stay the ones they were.
 - **`MarkupString` is not used for drawing.**
 
 Bounded by decimation (ADR-0254), a series' path holds about two points per pixel of the plot's

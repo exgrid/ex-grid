@@ -26,6 +26,10 @@ nothing else.
 *(2026-12-24, [ADR-0930](./0930-a-charts-values-are-read-by-arrow-key-and-by-a-tap-as-the-pointer-reads-them.md))* The same tooltip
 is read by arrow key and by a tap. With the keyboard there is a series the keys are on, and it is bold among the others.
 
+*(2026-12-24, [ADR-0931](./0931-the-series-the-user-points-at-stands-out-from-the-others.md))* So is the series the pointer is on, which is
+always among those listed. The N nearest are nearest to the pointer as it moves, within a position too: until this day they were chosen as it came onto
+the position and stood while it went up or down there, so the same place read differently by where the pointer had come from.
+
 ## Considered
 
 - **The nearest series only** (a default of several libraries): rejected, for the reason above.

@@ -30,3 +30,6 @@ series hands it to the entry drawn in its place, or, its legend gone with its pa
 as a closed Chart Dock tab hands it to the tab shown in its place and never to the page's body (ADR-0410's
 note of 2026-10-28). Only a keyboard the drawing dropped is handed back: one a listener moved elsewhere as
 the entry left stays where it was put, and a chart that did not hold the keyboard takes none.
+
+*Note of 2026-12-24, [ADR-0931](./0931-the-series-the-user-points-at-stands-out-from-the-others.md):* **an entry under the pointer, or reached by the keyboard, picks its series out.** The others
+of its panel are pale until it is left. A press on it hides the series as before, and a hidden one picks nothing out.

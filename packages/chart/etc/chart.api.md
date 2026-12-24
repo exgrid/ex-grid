@@ -295,11 +295,14 @@ export interface ChartOptions {
     readonly density?: GridDensity;
     readonly description?: string;
     readonly fileName?: string;
+    readonly followedSeries?: string | null;
+    readonly followsSeries?: boolean;
     readonly height?: number;
     readonly hiddenSeries?: ReadonlySet<string> | readonly string[];
     readonly independentScales?: ReadonlySet<string> | readonly string[];
     readonly label?: ChartLabel;
     readonly legend?: LegendPlacement;
+    readonly onFollowedSeriesChanged?: (series: string | null) => void;
     readonly onOpenedChanged?: (opened: readonly string[]) => void;
     readonly onPointClick?: (click: ChartPointClick) => void;
     readonly onRangeChanged?: (range: ChartRange | null) => void;
@@ -1452,7 +1455,7 @@ export function readChartSpecThrough(text: string, sources: (handle: string) => 
 }): Promise<ChartSourceReading>;
 
 // @public
-export function readingAt(definition: ChartDefinition, scene: ChartScene, metrics: ChartMetrics, position: number, panel: number, pointerY: number): ChartReading;
+export function readingAt(definition: ChartDefinition, scene: ChartScene, metrics: ChartMetrics, position: number, panel: number, pointerY: number, followed?: string | null): ChartReading;
 
 // @public
 export interface ReadingCell {

@@ -18,6 +18,12 @@ ExChart.Chrome.ChartCommandView.Pressed.get -> bool?
 ExChart.Chrome.ChartCommandView.Pressed.init -> void
 ExChart.Chrome.ChartToolbarWords.Periods.get -> string!
 ExChart.Chrome.ChartToolbarWords.Periods.init -> void
+ExChart.Components.ExChart.FollowedSeries.get -> string?
+ExChart.Components.ExChart.FollowedSeries.set -> void
+ExChart.Components.ExChart.FollowsSeries.get -> bool
+ExChart.Components.ExChart.FollowsSeries.set -> void
+ExChart.Components.ExChart.OnFollowedSeriesChanged.get -> Microsoft.AspNetCore.Components.EventCallback<string?>
+ExChart.Components.ExChart.OnFollowedSeriesChanged.set -> void
 ExChart.Components.ExChart.OnOpenedChanged.get -> Microsoft.AspNetCore.Components.EventCallback<System.Collections.Generic.IReadOnlyList<string!>!>
 ExChart.Components.ExChart.OnOpenedChanged.set -> void
 ExChart.Components.ExChart.OnSelectionChanged.get -> Microsoft.AspNetCore.Components.EventCallback<ExChart.ChartSelection!>

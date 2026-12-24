@@ -52,7 +52,7 @@ function navigated(x: readonly number[], formatScript: WireScript | null = null)
 
 const options: WireChartOptions = {
     width: 800, height: 400, density: 'standard', title: null, description: null, legend: null, axisStyle: null, independentScales: null,
-    colourSlots: 10, hiddenSeries: null, range: null, rangeHeard: 0, zoom: 'withCtrl', scale: null, yScale: null, selected: null, selectionHeard: 0, opened: [], sync: null, fileName: null, sanitizeFormulas: false, hears: ['pointClick'], razorSlots: null,
+    colourSlots: 10, hiddenSeries: null, range: null, rangeHeard: 0, zoom: 'withCtrl', scale: null, yScale: null, selected: null, selectionHeard: 0, opened: [], sync: null, followsSeries: true, followedSeries: null, fileName: null, sanitizeFormulas: false, hears: ['pointClick'], razorSlots: null,
 };
 
 // A chart whose page hears its selection (ADR-0935).
@@ -687,6 +687,21 @@ describe('a Razor Chrome in the chart\'s slots', () => {
         hit?.dispatchEvent(left);
         expect(left.defaultPrevented).toBe(false);
         chart.dispose();
+    });
+
+    it('ADR-0931: the series the user follows is told by its key, and as null when it is let go, and the page\'s is paled round', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        const wire = navigated([0, 1, 2]);
+        const lines: WireDefinition = { ...wire, series: ['a', 'b'].flatMap(id => wire.series.map(own => ({ ...own, id, name: id.toUpperCase() }))) };
+        const heard: WireChart = { circuit: false, options: { ...options, hears: ['followedSeriesChanged'], followedSeries: 'a' } };
+        await attachChart(element, dotnet, JSON.stringify({ ...heard, definition: lines, generation: 1 }));
+        const paled = (): (string | null)[] => [...element.querySelectorAll('.ex-chart-paler')].map(s => s.getAttribute('data-series'));
+        expect(paled()).toEqual(['b']);
+        element.querySelector('.ex-chart-legend-entry[data-series="b"]')?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+        expect(paled()).toEqual(['a']);
+        element.dispatchEvent(new PointerEvent('pointerleave'));
+        expect([paled(), dotnet.heard]).toEqual([['b'], [{ kind: 'followedSeriesChanged', payload: 'b' }, { kind: 'followedSeriesChanged', payload: null }]]);
     });
 
     it('ADR-0937: the positions that open, the names gone into and the whole list a click asks for cross as they are, whatever definition it was taken on', async () => {

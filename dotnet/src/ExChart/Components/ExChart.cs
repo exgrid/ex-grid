@@ -133,6 +133,17 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     /// </summary>
     [Parameter] public EventCallback<IReadOnlyList<string>> OnOpenedChanged { get; set; }
 
+    /// <summary>Whether a series stands out from the others of its panel while the user points at it, at its legend entry, or reads its values with the keys
+    /// (ADR-0931). True by default.</summary>
+    [Parameter] public bool FollowsSeries { get; set; } = true;
+
+    /// <summary>The series the page has stand out while the user follows none (ADR-0931), by its identity; null for none. A row of a grid the pointer is on, say.</summary>
+    [Parameter] public string? FollowedSeries { get; set; }
+
+    /// <summary>Raised when the user follows another series, with the key of its legend entry as <see cref="OnSeriesVisibilityChanged"/> says it, and with null
+    /// when it is let go (ADR-0931).</summary>
+    [Parameter] public EventCallback<string?> OnFollowedSeriesChanged { get; set; }
+
     /// <summary>The name a saved file takes, without its extension; the title's when null, else "chart" (ADR-0282).</summary>
     [Parameter] public string? FileName { get; set; }
 
@@ -535,6 +546,8 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
             json.WriteStringValue(name);
         json.WriteEndArray();
         WriteText(json, "sync", Sync?.Id);
+        json.WriteBoolean("followsSeries", FollowsSeries);
+        WriteText(json, "followedSeries", FollowedSeries);
         WriteText(json, "fileName", FileName);
         json.WriteBoolean("sanitizeFormulas", SanitizeFormulas);
         if (Chrome?.ScriptSlots is { } slots and not ChartScriptSlots.None)
@@ -562,6 +575,8 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
             json.WriteStringValue("selectionChanged");
         if (OnOpenedChanged.HasDelegate)
             json.WriteStringValue("openedChanged");
+        if (OnFollowedSeriesChanged.HasDelegate)
+            json.WriteStringValue("followedSeriesChanged");
         json.WriteEndArray();
         json.WriteEndObject();
     });
@@ -666,6 +681,11 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
             {
                 IReadOnlyList<string> opened = payload.EnumerateArray().Select(Text).ToEquatableList();
                 return () => OnOpenedChanged.InvokeAsync(opened);
+            }
+            case "followedSeriesChanged":
+            {
+                var followed = payload.ValueKind == JsonValueKind.Null ? null : Text(payload);
+                return () => OnFollowedSeriesChanged.InvokeAsync(followed);
             }
             default:
                 throw new InvalidOperationException($"Internal: the Script Core raised an event of the kind '{kind}'.");

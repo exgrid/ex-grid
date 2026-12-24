@@ -32,7 +32,8 @@ import {
     carriedPoints, chosenIn, hasPoints, noPoints, pointsAt, pointsInBox, pointsOfCell, pointsOfMark, samePoints, selectedOf, withPoints, withoutPoints,
     type ChosenPoints, type SelectedPoint,
 } from '../selected-points';
-import { buildScene, isInArea, legendMembers, positionAt, standingIn, valueAt, type ChangeWords, type ChartScene, type LegendPlacement } from '../scene';
+import { buildScene, isInArea, legendKeyOf, legendMembers, positionAt, standingIn, valueAt, type ChangeWords, type ChartScene, type LegendPlacement } from '../scene';
+import { seriesUnder } from '../series-under';
 import { chartSummary } from '../summary';
 import type { AxisStyle } from '../ticks';
 import { labelName } from '../values';
@@ -154,6 +155,15 @@ export interface ChartOptions {
      * list itself, together. The range and the selection, which name positions of the axis that is left, are returned and let go of first.
      */
     readonly onOpenedChanged?: (opened: readonly string[]) => void;
+    /**
+     * Whether a series stands out from the others of its panel while the user points at it, at its legend entry, or reads its values with the keys
+     * (ADR-0931): so unless `false`.
+     */
+    readonly followsSeries?: boolean;
+    /** The series the page has stand out while the user follows none (ADR-0931), by its identity; none unless given. */
+    readonly followedSeries?: string | null;
+    /** Hears which series the user follows, by the key of its legend entry as `onSeriesVisibilityChanged` says it, and `null` when it is let go (ADR-0931). */
+    readonly onFollowedSeriesChanged?: (series: string | null) => void;
     /** The name a saved file takes, without its extension; the title's when absent, else `chart` (ADR-0282). */
     readonly fileName?: string;
     /** Whether a saved CSV puts a single quote before a field a spreadsheet would read as a formula, as
@@ -168,6 +178,12 @@ export interface ChartOptions {
 
 // The parts written over a panel's marks, before the first of which its chosen points are drawn (ADR-0935).
 const aboveMarks: ReadonlySet<string> = new Set(['event-rings', 'reference-labels', 'labels', 'legend']);
+
+// The parts that say what colours and sizes mean, which are of a series and not drawn of it.
+const keyParts: ReadonlySet<string> = new Set(['colour', 'size']);
+
+// How near a line is to be on it, in lines of text (ADR-0750, ADR-0931).
+const onLine = 0.6;
 
 // What stands between two names of the Trail where it is written as one text (ADR-0937).
 const trailBetween = ' › ';
@@ -355,7 +371,16 @@ export class ChartElement {
     #pointerPanel = 0;
     #readingY = 0;
     #reading: ChartReading | null = null;
-    #dots: readonly GuideDot[] = [];
+    #dots: readonly (Omit<GuideDot, 'current'> & { readonly id: string })[] = [];
+    // The series the keys or the pointer are on, as last painted: it stands out in the tooltip and on the guide.
+    #current: string | null = null;
+    // The Followed Series' other ways in (ADR-0931): the legend entry under the pointer, the one the keyboard reached, and the series the last tap was on.
+    #entryOver: string | null = null;
+    #entryReached: string | null = null;
+    #tapped: string | null = null;
+    // Whether any series is paled, and what was last raised.
+    #pales = false;
+    #followedTold: string | null = null;
     #press: Press | null = null;
     #pressAt: ScatterPress | null = null;
     #dragAt: { readonly x: number; readonly y: number } | null = null;
@@ -490,8 +515,13 @@ export class ChartElement {
 
         const unlisten: (() => void)[] = [];
         const listen = <K extends keyof HTMLElementEventMap>(type: K, handle: (event: HTMLElementEventMap[K]) => void): void => {
-            root.addEventListener(type, handle);
-            unlisten.push(() => { root.removeEventListener(type, handle); });
+            // Which series is followed is told once the event is through, whatever it came to (ADR-0931).
+            const heard = (event: HTMLElementEventMap[K]): void => {
+                handle(event);
+                this.#tellFollowed();
+            };
+            root.addEventListener(type, heard);
+            unlisten.push(() => { root.removeEventListener(type, heard); });
         };
         listen('pointermove', e => { this.#onMove(e); });
         listen('pointerdown', e => { this.#onDown(e); });
@@ -506,11 +536,13 @@ export class ChartElement {
             if (e.target === this.#reader) {
                 this.#onReaderFocus();
             }
+            this.#onEntryFocus(e.target);
         });
         listen('focusout', e => {
             if (e.target === this.#reader && this.#heldBy === 'keys') {
                 this.#letGo();
             }
+            this.#onEntryFocus(null);
         });
         listen('contextmenu', e => { this.#onContextMenu(e); });
         listen('input', e => { this.#onInput(e); });
@@ -570,6 +602,7 @@ export class ChartElement {
         if (moved) {
             this.raiseSelection();
         }
+        this.#tellFollowed();
     }
 
     /**
@@ -657,11 +690,12 @@ export class ChartElement {
 
     static #checked(options: ChartOptions): ChartOptions {
         // An untyped caller's options are checked here, at the boundary (CONVENTIONS.md).
-        const { definition, width, height, onSeriesVisibilityChanged, onRangeChanged, onScaleChanged, onPointClick, onSelectionChanged, onOpenedChanged, selected, opened, label, chrome, sync, zoom, range }: {
+        const { definition, width, height, onSeriesVisibilityChanged, onRangeChanged, onScaleChanged, onPointClick, onSelectionChanged, onOpenedChanged, selected, opened, label, chrome, sync, zoom, range,
+            followsSeries, followedSeries, onFollowedSeriesChanged }: {
             readonly definition?: unknown; readonly width?: unknown; readonly height?: unknown; readonly onSeriesVisibilityChanged?: unknown;
             readonly onRangeChanged?: unknown; readonly onScaleChanged?: unknown; readonly onPointClick?: unknown; readonly onSelectionChanged?: unknown;
             readonly onOpenedChanged?: unknown; readonly selected?: unknown; readonly opened?: unknown; readonly label?: unknown; readonly chrome?: unknown; readonly sync?: unknown;
-            readonly zoom?: unknown; readonly range?: unknown;
+            readonly zoom?: unknown; readonly range?: unknown; readonly followsSeries?: unknown; readonly followedSeries?: unknown; readonly onFollowedSeriesChanged?: unknown;
         } = options;
         checkedChartChrome(chrome);
         if (!(definition instanceof ChartDefinition)) {
@@ -673,7 +707,8 @@ export class ChartElement {
             }
         }
         for (const [name, value] of [['onSeriesVisibilityChanged', onSeriesVisibilityChanged], ['onRangeChanged', onRangeChanged],
-            ['onScaleChanged', onScaleChanged], ['onPointClick', onPointClick], ['onSelectionChanged', onSelectionChanged], ['onOpenedChanged', onOpenedChanged], ['label', label]] as const) {
+            ['onScaleChanged', onScaleChanged], ['onPointClick', onPointClick], ['onSelectionChanged', onSelectionChanged], ['onOpenedChanged', onOpenedChanged],
+            ['onFollowedSeriesChanged', onFollowedSeriesChanged], ['label', label]] as const) {
             if (value !== undefined && typeof value !== 'function') {
                 throw new TypeError(`An ExChart's ${name} is a function.`);
             }
@@ -683,6 +718,12 @@ export class ChartElement {
         }
         if (zoom !== undefined && zoom !== 'withCtrl' && zoom !== 'wheel' && zoom !== 'none') {
             throw new RangeError('An ExChart\'s zoom is \'withCtrl\', \'wheel\' or \'none\' (ADR-0933).');
+        }
+        if (followsSeries !== undefined && typeof followsSeries !== 'boolean') {
+            throw new TypeError('An ExChart\'s followsSeries is true or false (ADR-0931).');
+        }
+        if (followedSeries !== undefined && followedSeries !== null && typeof followedSeries !== 'string') {
+            throw new TypeError('An ExChart\'s followedSeries is a series\' identity, or null for none (ADR-0931).');
         }
         const { period }: { readonly period?: unknown } = typeof range === 'object' && range !== null ? range : {};
         if (period !== undefined && !(typeof period === 'string' && isPeriod(period))) {
@@ -904,11 +945,10 @@ export class ChartElement {
         this.#readingY = mark === null ? y : mark.y;
         const reading = this.#readingOf(index, panel, y);
         this.#reading = reading;
-        const current = this.#current;
         // A bar's end is on the bar, not on the guide through the middle of its group (ADR-0750).
-        this.#dots = mark !== null ? reading.lines.map(l => ({ y: mark.y, look: l.look, current: l.id === current }))
+        this.#dots = mark !== null ? reading.lines.map(l => ({ y: mark.y, look: l.look, id: l.id }))
             : inStrip || scene.round !== null || scene.heatMap !== null ? []
-                : reading.lines.flatMap(l => (l.y === null || standsBeside(l) ? [] : [{ y: l.y, look: l.look, current: l.id === current }]));
+                : reading.lines.flatMap(l => (l.y === null || standsBeside(l) ? [] : [{ y: l.y, look: l.look, id: l.id }]));
     }
 
     #readingOf(index: number, panel: number, y: number): ChartReading {
@@ -926,12 +966,112 @@ export class ChartElement {
         if (scene.scatter) {
             return index < scene.marks.length ? readingOfMark(definition, scene, index) : readingOfEdge(definition, scene, index - scene.marks.length);
         }
-        return readingAt(definition, scene, this.#metrics, elementAt(scene.positions, index)[0], panel, y);
+        return readingAt(definition, scene, this.#metrics, elementAt(scene.positions, index)[0], panel, y, this.#currentNow());
     }
 
     // Whether a press is held that has not been let go.
     get #pressed(): boolean {
         return this.#press !== null || this.#pressAt !== null || this.#box !== null;
+    }
+
+    // ---- The Followed Series (ADR-0931) ----
+
+    // The series the keys are on, the one the last tap was on, or the one under the pointer, unless it draws a range or a box.
+    #currentNow(): string | null {
+        if (this.#heldBy === 'keys') {
+            return this.#held === null ? null : this.#held.place.series;
+        }
+        if (this.#options.followsSeries === false) {
+            return null;
+        }
+        return this.#heldBy === 'tap' ? this.#tapped : this.#heldBy === 'pointer' && this.#over !== null && !this.#pressed ? this.#seriesAt(this.#over) : null;
+    }
+
+    // The series drawn where `point` is, or `null` beside all of them.
+    #seriesAt(point: Pointer): string | null {
+        const scene = this.#scene;
+        const panel = scene.panels[point.panel];
+        if (panel === undefined || scene.heatMap !== null) {
+            return null;
+        }
+        // A slice, a mark or an edge is what is read there. Beside every mark of a scatter there may be a line of it, such as the curve through quotes.
+        if ((scene.round !== null || scene.scatter) && this.#pointerIndex !== null) {
+            return placeAt(this.#options.definition, scene, point.panel, this.#pointerIndex, this.#readingY).series;
+        }
+        const { x, y } = this.#laid(point);
+        return seriesUnder(panel, x, y, this.#lineHeight * onLine);
+    }
+
+    // The legend entry a pointer rests on, which a finger does not.
+    #onEntry(event: PointerEvent | null): void {
+        const { target = null } = event === null || event.pointerType === 'touch' ? {} : event;
+        const entry = target instanceof Element ? target.closest('.ex-chart-legend-entry') : null;
+        const key = entry === null ? null : legendKey(entry);
+        if (key !== this.#entryOver) {
+            this.#entryOver = key;
+            this.#paintFollowed();
+        }
+    }
+
+    // The one the keyboard reached: a press leaves the focus on an entry too, and it is not followed on after the pointer went.
+    #onEntryFocus(target: EventTarget | null): void {
+        const entry = target instanceof Element && target.matches(':focus-visible') ? target.closest('.ex-chart-legend-entry') : null;
+        const key = entry === null ? null : legendKey(entry);
+        if (key !== this.#entryReached) {
+            this.#entryReached = key;
+            this.#paintFollowed();
+        }
+    }
+
+    // The legend entry `id` stands under, where any of its series is drawn.
+    #drawnKeyOf(id: string | null): string | null {
+        const { definition } = this.#options;
+        const key = id === null ? undefined : legendKeyOf(definition, id);
+        return key !== undefined && legendMembers(definition, key).some(m => this.#scene.panels.some(p => p.series.some(s => s.id === m))) ? key : null;
+    }
+
+    // What the user follows.
+    get #followed(): string | null {
+        return this.#options.followsSeries === false ? null : this.#drawnKeyOf(this.#entryOver) ?? this.#drawnKeyOf(this.#current) ?? this.#drawnKeyOf(this.#entryReached);
+    }
+
+    // Pales what is drawn of the other series of its panel, by a class on what stands there: nothing is drawn again.
+    #paintFollowed(): void {
+        const { definition, followedSeries = null } = this.#options;
+        const key = this.#followed ?? this.#drawnKeyOf(followedSeries);
+        const members = key === null ? [] : legendMembers(definition, key);
+        const beside = this.#scene.panels.filter(p => p.series.some(s => members.includes(s.id)) && p.series.some(s => !members.includes(s.id)));
+        if (beside.length === 0 && !this.#pales) {
+            return;
+        }
+        this.#pales = beside.length > 0;
+        const others = new Set(beside.flatMap(p => p.series.map(s => s.id)).filter(id => !members.includes(id)));
+        const panels = new Set(beside.map(p => p.name));
+        for (const { key: part, nodes } of this.#parts) {
+            const [kind = '', ...names] = part.split(':');
+            if (keyParts.has(kind)) {
+                continue;
+            }
+            for (const node of nodes) {
+                if (node instanceof Element) {
+                    const id = node.getAttribute('data-series');
+                    // A Stack's total is of every series in it, and so of the others too.
+                    const isTotal = kind === 'totals' || node.hasAttribute('data-stack');
+                    node.classList.toggle('ex-chart-paler', id !== null ? others.has(id) : isTotal && panels.has(names.join(':')));
+                }
+            }
+        }
+    }
+
+    #tellFollowed(): void {
+        if (this.#destroyed) {
+            return;
+        }
+        const followed = this.#followed;
+        if (followed !== this.#followedTold) {
+            this.#followedTold = followed;
+            this.#options.onFollowedSeriesChanged?.(followed);
+        }
     }
 
     // ---- The points chosen (ADR-0935) ----
@@ -1173,11 +1313,6 @@ export class ChartElement {
 
     // ---- The keyboard and the finger (ADR-0930) ----
 
-    // The series the keyboard is on, which stands out in the tooltip and on the guide.
-    get #current(): string | null {
-        return this.#heldBy === 'keys' && this.#held !== null ? this.#held.place.series : null;
-    }
-
     // Who holds the reading. A tap's is let go by a press anywhere outside the plots, heard on the document only while it stands.
     #setHeldBy(by: 'pointer' | 'tap' | 'keys' | 'sync'): void {
         this.#heldBy = by;
@@ -1193,6 +1328,7 @@ export class ChartElement {
             const [target = null] = event.composedPath();
             if (!(target instanceof Element && target.closest('.ex-chart-hit') !== null && this.#root.contains(target))) {
                 this.#letGo();
+                this.#tellFollowed();
             }
         };
         const doc = this.#root.ownerDocument;
@@ -1590,7 +1726,8 @@ export class ChartElement {
 
     readonly #snap = (value: number): number => (Math.floor(value / dragCell) + 0.5) * dragCell;
 
-    // A move onto another position or mark reads it; a move within one reads nothing again.
+    // A move onto another position or mark reads it; a move within one reads nothing again, unless there are more series there than the tooltip lists: the
+    // pointer's height says which it does (ADR-0270).
     #report(point: Pointer): void {
         const box = this.#box;
         if (box !== null) {
@@ -1611,7 +1748,7 @@ export class ChartElement {
             }
         }
         const index = this.#indexAt(point);
-        if (index === this.#pointerIndex && point.panel === this.#pointerPanel) {
+        if (index === this.#pointerIndex && point.panel === this.#pointerPanel && (this.#reading === null || this.#reading.more === 0)) {
             return;
         }
         if (index < 0) {
@@ -1622,6 +1759,7 @@ export class ChartElement {
     }
 
     #onMove(event: PointerEvent): void {
+        this.#onEntry(event);
         if (this.#onAlongMove(event) || this.#onFrameMove(event) || this.#onFingerMove(event)) {
             return;
         }
@@ -1661,6 +1799,7 @@ export class ChartElement {
     }
 
     #onLeave(): void {
+        this.#onEntry(null);
         if (!this.#pressed) {
             this.#leave();
         }
@@ -1756,6 +1895,11 @@ export class ChartElement {
         if (lifted && point !== null && this.#isTap(point, index)) {
             const { x, y, panel } = point;
             this.#hold(placeAt(this.#options.definition, this.#scene, panel, index, this.#laid({ x, y, panel }).y), 'tap');
+            this.#tapped = this.#seriesAt(point);
+            if (this.#pointerIndex !== null) {
+                // Listed where the tooltip has no room for all.
+                this.#read(this.#pointerIndex, this.#pointerPanel, this.#readingY);
+            }
         }
         if (this.#press === null && this.#pressAt === null) {
             if (lifted) {
@@ -1936,7 +2080,7 @@ export class ChartElement {
         ]);
         const [line] = away(false).toSorted((a, b) => a.away - b.away);
         const [box] = [...boxes, ...away(true)].toSorted((a, b) => a.away - b.away);
-        return box === undefined || (line !== undefined && (line.away <= this.#lineHeight * 0.6 || line.away < box.away)) ? line?.id : box.id;
+        return box === undefined || (line !== undefined && (line.away <= this.#lineHeight * onLine || line.away < box.away)) ? line?.id : box.id;
     }
 
     // A scatter's release (ADR-0290): on the mark it was pressed on, a click on that point; elsewhere, the
@@ -3211,6 +3355,7 @@ export class ChartElement {
         const drawn = this.#drawn !== null && this.#drawn.built === this.#built
             ? this.#drawn : { built: this.#built, parts: drawingParts(scene, lh) };
         this.#drawn = drawn;
+        this.#current = this.#currentNow();
         // Over each panel's marks and under what is written on them, its chosen points (ADR-0935). The others are paler while any is chosen.
         const chosen = new Map(this.#chosenParts());
         svg.classList.toggle('ex-chart-has-selection', this.#chosen.size > 0);
@@ -3249,6 +3394,7 @@ export class ChartElement {
         if (held !== null) {
             this.#handBack(held);
         }
+        this.#paintFollowed();
 
         // A hit layer over each plot, and one over the strip, carrying its offsets, which the pointer's offsets are added to.
         const layers = [...scene.panels.map((p, i) => [i, p.plot] as const), ...(scene.eventStrip === null ? [] : [[stripPanel, scene.eventStrip.box] as const])];
@@ -3319,6 +3465,7 @@ export class ChartElement {
 
     // What the pointer changes: the band, the guide and the tooltip, and nothing else (ADR-0252).
     #paintPointer(): void {
+        this.#current = this.#currentNow();
         const parts = [...this.#parts];
         for (const [i, fresh] of [[parts.length - 2, this.#bandPart()], [parts.length - 1, this.#guidePart()]] as const) {
             const old = elementAt(parts, i);
@@ -3336,6 +3483,7 @@ export class ChartElement {
             parts[i] = { ...fresh, nodes };
         }
         this.#parts = parts;
+        this.#paintFollowed();
         this.#paintTooltip();
         this.#shareReading();
     }
@@ -3441,7 +3589,7 @@ export class ChartElement {
         const scatter = this.#scene.scatter && i !== null && this.#pointedStrip === null;
         const start = scatter ? this.#markAt(i).y : this.#plotsStart;
         const end = scatter ? this.#markAt(i).y : this.#plotsEnd;
-        return { key: 'guide', markup: guideMarkup(this.#guideAt, start, end, this.#dots, this.#lineHeight, this.#scene.down) };
+        return { key: 'guide', markup: guideMarkup(this.#guideAt, start, end, this.#dots.map(d => ({ ...d, current: d.id === this.#current })), this.#lineHeight, this.#scene.down) };
     }
 
     #bandPart(): DrawingPart {

@@ -1360,6 +1360,9 @@ export function legendMembers(definition: ChartDefinition, key: string): readonl
     return Object.freeze(definition.series.filter(s => keys.get(s.id) === key).map(s => s.id));
 }
 
+/** The key of the legend entry `id` stands under, or `undefined` for a series the definition does not have. */
+export const legendKeyOf = (definition: ChartDefinition, id: string): string | undefined => legendKeysOf(definition.series).get(id);
+
 const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 // Doubles in .NET's order, which puts NaN first.

@@ -42,6 +42,8 @@ indices or pixels. So:
   may be a period**, `3 months`, which the chart counts back from the end of the data it is handed: tomorrow's run moves it on, where two dates would stay.
 - *(2026-12-24, [ADR-0934](./0934-a-navigator-under-the-plots-shows-the-whole-and-the-window-on-it.md))* **A Navigator's frame is the
   range and nothing more**: moved, it raises the range once, when it is let go, and a range handed in moves the frame.
+- *(2026-12-24, [ADR-0931](./0931-the-series-the-user-points-at-stands-out-from-the-others.md))* **The series the user follows is raised too, and is no state**: it is over when the pointer
+  leaves. The one a page hands in is shown while the user follows none, so a page may hand back what it hears or not.
 
 ## Considered
 

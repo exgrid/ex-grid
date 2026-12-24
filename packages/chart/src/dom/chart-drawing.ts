@@ -832,7 +832,7 @@ export function navigatorMarkup(scene: ChartScene, lineHeight: number): string {
 export interface GuideDot {
     readonly y: number;
     readonly look: SeriesLook;
-    /** Whether its series is the one the keyboard is on (ADR-0930). */
+    /** Whether its series is the one the keyboard or the pointer is on (ADR-0930, ADR-0931). */
     readonly current: boolean;
 }
 
