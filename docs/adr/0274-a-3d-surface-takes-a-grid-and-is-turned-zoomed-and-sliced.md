@@ -72,3 +72,15 @@ Plotly's default **turntable** does; three.js's OrbitControls and MATLAB's `rota
 
 The survey and the measurements are kept with the project's research notes (3D interaction research,
 2026-10-22).
+
+## No label lies on another, 2026-12-24
+
+Two volatility surfaces were turned to 144 views each, and in more than nine of ten some axis label lay on another: at the first view the
+lowest height under the floor's first value, and seen level the floor's values on their own title. The labels are now placed one after
+another as the surface turns:
+
+- **A value's label that would lie on one already written is left out.** Its line stays, and its neighbours say what lies either side of
+  it. The floor's values are written before the vertical's, whose scale the others still give.
+- **A title is always written, and whole.** It moves out, down or up until it is clear of the values, and stays inside the drawing beside
+  the colour bar. Only where there is no room for it are the values under it left out.
+- **A drag selects none of them as text.** It did, so a turned surface kept some of its labels highlighted.

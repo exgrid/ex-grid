@@ -80,6 +80,11 @@ export function writeWithin(value: number, span: number, code?: string): string 
     return writeTick(value, { places: span > 0 ? Math.min(own, 2 - powerOf(span)) : own, power: powerOf(value) }, code);
 }
 
+/** A value the chart worked out itself, beside one it was given, on a scale `span` long: as a plain number, to a thousandth of the span's own size at the finest. */
+export function writeComputed(value: number, span: number): string {
+    return upToPlaces(value, Math.max(0, 3 - powerOf(span)));
+}
+
 /**
  * The code that writes one side's axis of one panel: the one its series share, hidden ones included. A series that
  * declares none has no say; two that declare different codes leave the axis to plain numbers.

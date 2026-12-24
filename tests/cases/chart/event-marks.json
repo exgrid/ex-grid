@@ -582,7 +582,7 @@
       "scene": {"metrics": {"width": 800, "height": 400}},
       "expect": [
         {"at": "panels.0.eventRings", "near": 1e-06, "is": [{"x": 325.066666667, "y": 125.375, "tone": null}]},
-        {"at": "notes", "empty": true}
+        {"at": "notes", "is": ["CVA: the height is the amount a year."]}
       ]
     },
     {

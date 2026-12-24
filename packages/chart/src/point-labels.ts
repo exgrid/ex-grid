@@ -385,8 +385,11 @@ export interface LabelCount {
     readonly none: boolean;
 }
 
-/** What the Notes say of a chart's labels: those left out, those not drawn at all, and what an amount's label is beside its height. */
-export function labelNotes(counts: readonly LabelCount[]): string[] {
+/**
+ * What the Notes say of a chart's labels: those left out, and those not drawn at all. An Amount per period, of which `perPeriod` are the chart's, is drawn
+ * by its amount a year, and the Notes say that of each, with what its label is beside it.
+ */
+export function labelNotes(counts: readonly LabelCount[], perPeriod: readonly ChartSeries[]): string[] {
     const notes: string[] = [];
     const left = counts.filter(c => c.left > 0);
     if (left.length > 0) {
@@ -397,9 +400,14 @@ export function labelNotes(counts: readonly LabelCount[]): string[] {
         notes.push(`Labels at all points do not fit and are not drawn: ${none.map(c => c.name).join(', ')}. Narrow the range or widen the chart.`);
     }
     // Its height is divided by its interval (ADR-0253), and its label is not.
-    const amounts = counts.filter(c => c.series?.kind === 'amountPerPeriod' && c.asked > c.left && defined(c.series.pointLabels, 'the labels').text.includes('value'));
-    if (amounts.length > 0) {
-        notes.push(`${amounts.map(c => c.name).join(', ')}: a label is the amount, and its height the amount a year.`);
+    const labelled = new Set(counts.filter(c => c.asked > c.left && c.series?.pointLabels?.text.includes('value') === true).map(c => c.series));
+    for (const [series, says] of [
+        [perPeriod.filter(s => !labelled.has(s)), 'the height is the amount a year'],
+        [perPeriod.filter(s => labelled.has(s)), 'a label is the amount, and its height the amount a year'],
+    ] as const) {
+        if (series.length > 0) {
+            notes.push(`${series.map(s => s.name).join(', ')}: ${says}.`);
+        }
     }
     return notes;
 }

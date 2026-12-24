@@ -55,6 +55,13 @@ internal static class TickWriting
         return Write(value, new(span > 0 ? Math.Min(own, 2 - PowerOf(span)) : own, PowerOf(value)), code);
     }
 
+    /// <summary>
+    /// A value the chart worked out itself, beside one it was given, on a scale <paramref name="span"/> long: as a plain
+    /// number, to a thousandth of the span's own size at the finest.
+    /// </summary>
+    public static string Computed(double value, double span) =>
+        value.ToString("0." + new string('#', Math.Max(0, 3 - PowerOf(span))), CultureInfo.InvariantCulture);
+
     /// <summary>A scale's two ends, as its ticks are written.</summary>
     public static string Range(double from, double to, string? code = null) => $"{Within(from, to - from, code)} to {Within(to, to - from, code)}";
 

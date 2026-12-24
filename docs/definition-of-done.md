@@ -2266,6 +2266,9 @@ grilling. ExChart has no timed target: render counts gate, timings are recorded.
 | **CH-41** | MUST | A saved SVG or PNG of a chart or a 3D surface carries every Note the page shows under it, whole and inside the picture (ADR-0257, ADR-0282) | Layer 2 the lines and the file's height; Layer 3 the PNG's size *Host: React.* | as stated |
 | **CH-42** | MUST | A merged candle is one of the market's periods and holds every row of it that is shown and no other day's: within the day it is counted from the open the rows have, narrowing the range moves none of its edges, and a period the rows do not make is passed over, or drawn as nothing with a note where the Consumer fixed it (ADR-0302) | Layer 1, `tests/cases/chart/intraday-candles.json` on both engines | as stated |
 | **CH-43** | MUST | No candle leaves the plot, over the vertical axis' figures or past the right edge, on calendar time or packed (ADR-0301) | Layer 1, the same cases | as stated |
+| **CH-44** | MUST | Every value of a Level in the range shown is on the chart: one no line reaches has a marker whatever its keys, and past the pixels a column of them keeps the lowest and the highest (ADR-0253, ADR-0254) | Layer 1, `tests/cases/chart/lone-points.json` on both engines | as stated |
+| **CH-45** | MUST | A chart that draws an Amount per period says in a note that the height is the amount a year, and its tooltip gives the amount and the amount a year (ADR-0253) | Layer 1, `tests/cases/chart/amounts-a-year.json` on both engines | as stated |
+| **CH-46** | MUST | However a 3D surface is turned, no axis label lies on another, and each axis' title is written whole inside the drawing (ADR-0274) | Layer 2, `packages/chart/test/surface-dom.test.ts` | as stated |
 
 *Not verified, by decision (ADR-0283, 2026-10-19): what NVDA or another screen reader actually speaks,
 and the chart on a real Windows display. CH-9 to CH-11 stand in for them in a browser.*

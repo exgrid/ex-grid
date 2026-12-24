@@ -3,6 +3,7 @@
 // writes, which ex-chart.css and layer 3 read; that a hole is drawn as a hole (ADR-0274); and what each
 // gesture raises, in the data's terms, and when it is refused (ADR-0272, spine rule 6). What the browser
 // tells — a pointer's offsets on the box — is told here by hand.
+import { densityText } from '@ex-grid/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { japaneseChartWords } from '../src/dom/chart-words';
 import { createSurface, type SurfaceHandle } from '../src/dom/create-surface';
@@ -278,6 +279,33 @@ describe('createSurface', () => {
         // It ends where it is written, so that much of it stands to the left.
         expect(title?.getAttribute('text-anchor')).toBe('end');
         expect(Number(title?.getAttribute('x'))).toBeGreaterThan(60);
+    });
+
+    it('ADR-0274: turned any way, no label lies on another, every title is written whole, and at rest every value of the floor but a crowded one is', () => {
+        const width = 560;
+        const definition = vol();
+        const { root, surface } = mount({ definition, width, height: 400 });
+        const labels = (): { readonly text: string; readonly title: boolean; readonly left: number; readonly right: number; readonly y: number }[] =>
+            [...root.querySelectorAll('.ex-chart-surface-labels text')].map(t => {
+                const wide = densityText('standard').textWidthPx(t.textContent);
+                const x = Number(t.getAttribute('x'));
+                const anchor = t.getAttribute('text-anchor');
+                const left = anchor === 'start' ? x : anchor === 'end' ? x - wide : x - wide / 2;
+                return { text: t.textContent, title: t.classList.contains('ex-chart-surface-title'), left, right: left + wide, y: Number(t.getAttribute('y')) };
+            });
+        for (let yaw = -180; yaw < 180; yaw += 30) {
+            for (const pitch of [-40, 0, 10, 28, 60]) {
+                surface.update({ definition, width, height: 400, view: { yaw, pitch, zoom: 1, panX: 0, panY: 0 } });
+                const all = labels();
+                const lain = all.flatMap((a, i) => all.slice(i + 1).filter(b => Math.abs(a.y - b.y) < 9 && a.left < b.right && b.left < a.right).map(b => `${a.text} on ${b.text}`));
+                expect(lain, `at ${String(yaw)}, ${String(pitch)}`).toEqual([]);
+                const titles = all.filter(l => l.title);
+                expect(titles.map(l => l.text).toSorted()).toEqual(['Delta', 'Tenor', 'Volatility']);
+                expect(titles.filter(l => l.left < -0.1 || l.right > width - 79.9), `at ${String(yaw)}, ${String(pitch)}`).toEqual([]);
+            }
+        }
+        surface.update({ definition, width, height: 400, view: { yaw: -35, pitch: 28, zoom: 1, panX: 0, panY: 0 } });
+        expect(labels().map(l => l.text)).toEqual(expect.arrayContaining([...deltas, ...tenors.filter(t => t !== '1W')]));
     });
 
     it('destroy empties the element, leaves the Consumer\'s style, and refuses another update', () => {

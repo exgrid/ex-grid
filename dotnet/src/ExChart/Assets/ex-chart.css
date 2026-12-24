@@ -306,7 +306,7 @@
 /* The 3D surface (ADR-0274): the box is the component's, its drawing the 3D entry's. The drawing
    takes no pointer events, so the box is the target of every one and its offsets are the drawing's. */
 .ex-chart-surface-row { display: flex; flex-wrap: wrap; gap: 1em; align-items: flex-start; }
-.ex-chart-surface-box { position: relative; cursor: grab; touch-action: none; }
+.ex-chart-surface-box { position: relative; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
 .ex-chart-surface-box:active { cursor: grabbing; }
 .ex-chart-surface-box:focus { outline: none; }
 .ex-chart-surface-box:focus-visible { outline: 2px solid var(--ex-focus-outline, Highlight); outline-offset: 1px; }

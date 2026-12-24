@@ -296,8 +296,13 @@ public static class ChartReadings
         if (held1 is not { } v1) return Make(null, "missing", null);
         var interval = from == to ? $"at {axis.Write(from)}" : $"{axis.Write(from)} – {axis.Write(to)}";
         var note = Join(Join(interval, Method(s, x)), Forecasts.At(s, points[index].X)?.Meaning);
-        var drawn = s.Kind == SeriesKind.AmountPerPeriod && from != to ? v1.ToDouble() / axis.Years(from, to) : v1.ToDouble();
-        return Make(s.Write(v1), note, Y(drawn));
+        if (s.Kind != SeriesKind.AmountPerPeriod || from == to) return Make(s.Write(v1), note, Y(v1.ToDouble()));
+        // The height is the amount a year, so it is said beside the amount (ADR-0253).
+        var yearly = v1.ToDouble() / axis.Years(from, to);
+        // A Consumer's format is handed the type its own amounts have.
+        var written = s.Format is null && s.FormatCode is null && vertical is { } scale ? TickWriting.Computed(yearly, scale.Max - scale.Min)
+            : s.Write(v1.IsDecimal && Math.Abs(yearly) < 1e28 ? ChartValue.Of(DecimalReading.Of(yearly)) : ChartValue.Of(yearly));
+        return Make(s.Write(v1), Join($"{written} a year", note), Y(yearly));
     }
 
     // A candle's four values, its change from the previous candle's close and its volume; a merged

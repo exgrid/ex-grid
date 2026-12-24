@@ -17,7 +17,8 @@ them. Trading screens (TradingView, Bloomberg) pack them.
   so do the Notes, so a reader never takes the even spacing for
   calendar time. On a packed axis every series in the chart takes only the candles' positions; a
   point at another position is refused by name, because there is nowhere true to put it.
-- **Switching is the Consumer's.** The chart holds no View State
+- **Switching is the Consumer's**, and the user's under Chart Filters, whose switch shows packed sessions as Categories, as they stand
+  (corrected 2026-12-24: it showed Proportional, which could then not be chosen). The chart holds no View State
   ([ADR-0272](0272-a-chart-holds-no-view-state-it-raises-what-the-user-changed.md)); the Showcase
   carries a toggle.
 

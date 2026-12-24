@@ -49,3 +49,14 @@ one, so a Level axis includes zero by default. A series read away from zero — 
 and 3.6%, a volatility between 9% and 12% — declares so, and an axis that does not reach zero shows a
 break mark at its foot. Excel's automatic rule (no zero when the minimum is at least 5/6 of the
 maximum) was rejected: it guesses.
+
+## What was decided here and never said on the chart, 2026-12-24
+
+- **An amount a year was said nowhere.** The section above has the axis say it ("CVA / year") and the tooltip give both figures. ExChart
+  draws no title on a vertical axis, and the tooltip gave the amount alone, so a bucket of 300 stood at 1,200 with nothing to say why. The
+  tooltip now says both (`300`, and beside it `1,200 a year, 0 – 0.25`), written through the series' format or, where it has
+  none, to a thousandth of the axis. The Notes say it for the axis: `CVA: the height is the amount a year.`
+- **A value between two gaps was not on the chart.** A line joins neighbours, so a value with none had only its marker, and a Level's marker is
+  drawn where its marker key asks for one. A series with a figure every other month was an empty plot, and so was a line narrowed to
+  one of its points. A value no line reaches now has its marker whatever the keys say. Past the plot's pixels a column keeps
+  the lowest and the highest of them, as it does a line's (ADR-0254), and the tooltip says how many it holds.

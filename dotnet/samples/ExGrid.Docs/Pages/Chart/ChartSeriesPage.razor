@@ -8,7 +8,7 @@
         <ul>
             <li><strong>Level</strong>: a quantity at an instant, as an exposure, a zero rate or a spread. Points, joined to their neighbours by a line. Its axis includes zero unless the series sets <code>FromZero = false</code>, and an axis that does not reach zero shows a break mark at its foot.</li>
             <li><strong>Rate over an interval</strong>: a hazard rate, or an instantaneous forward. A step with a filled end where it takes the value and an open end where it does not, and no riser.</li>
-            <li><strong>Amount per period</strong>: a total over its interval, as CVA by bucket. A step whose height is the amount per year, so buckets that widen from quarters to years do not read as a jump in risk. The tooltip gives both, the amount and the amount a year.</li>
+            <li><strong>Amount per period</strong>: a total over its interval, as CVA by bucket. A step whose height is the amount per year, so buckets that widen from quarters to years do not read as a jump in risk. The tooltip gives both, the amount and the amount a year, and the Notes say which one the height is.</li>
             <li><strong>Amount</strong>: a quantity that belongs whole to one position, as a desk's P&amp;L, a counterparty's notional or a cash flow on its date. A bar from zero to its value. See <a href="exchart/series#amounts-as-bars">Amounts as bars</a> below.</li>
             <li><strong>Change</strong>: what a position adds to the ones before it, as each step of a P&amp;L explain. A bar from where the last one ended. See <a href="exchart/series#waterfall">Waterfall</a> below.</li>
         </ul>
@@ -115,7 +115,8 @@
     <DocsSection Title="Gaps">
         <p>
             A missing value is a gap, never a zero: the 3Y quote above has no value, and the line is not drawn
-            across it. The tooltip says "(no value)" there. A line joins only neighbours in the data.
+            across it. The tooltip says "(no value)" there. A line joins only neighbours in the data, so a value with a gap on
+            either side, or the only one in the range shown, has a marker of its own.
         </p>
     </DocsSection>
 

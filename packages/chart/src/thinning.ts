@@ -4,7 +4,7 @@
 import type { PixelSummary } from './model';
 import { elementAt } from './must';
 import { greatest, least } from './numbers';
-import { seriesDrawing, type DrawnPoint, type SeriesDrawing } from './series-drawing';
+import { seriesDrawing, type DrawnMarker, type DrawnPoint, type SeriesDrawing } from './series-drawing';
 
 /** A series' drawing after Thinning, and what each thinned pixel holds. */
 export interface ThinnedDrawing {
@@ -22,18 +22,59 @@ const summary = (from: number, to: number, min: number, max: number, count: numb
  * points than pixels is returned as it is.
  */
 export function thin(drawing: SeriesDrawing, toPixel: (position: number) => number, pixels: number): ThinnedDrawing {
-    const points = drawing.lines.reduce((sum, l) => sum + l.length, 0);
+    const lone = alone(drawing);
+    const points = drawing.lines.reduce((sum, l) => sum + l.length, lone.length);
     if (points <= pixels) {
         return Object.freeze({ drawing, thinned: Object.freeze([]) });
     }
     const summaries: PixelSummary[] = [];
     const isSteps = drawing.lines.length > 0 && drawing.lines.every(l => l.length === 2 && elementAt(l, 0).y === elementAt(l, 1).y);
     const lines = isSteps ? stepLevels(drawing.lines, toPixel, summaries) : drawing.lines.map(l => line(l, toPixel, summaries));
-    // Past one point a pixel, a marker stands for no one point: markers go, the shape stays.
+    // Past one point a pixel, a marker stands for no one point: markers go, the shape stays. A point no line reaches has only its marker.
     return Object.freeze({
-        drawing: seriesDrawing(lines, []),
+        drawing: seriesDrawing(lines, loneMarkers(lone, toPixel, summaries)),
         thinned: Object.freeze(summaries),
     });
+}
+
+/** The markers no line of a drawing reaches: a value between two gaps, or the only one in the range shown. */
+export function alone(drawing: SeriesDrawing): readonly DrawnMarker[] {
+    const { lines, markers } = drawing;
+    let next = 0;
+    // Both run in the order of the positions, so each line is passed once.
+    return markers.filter(mk => {
+        while (next < lines.length && lastOf(elementAt(lines, next)).x < mk.x) {
+            next++;
+        }
+        return next === lines.length || elementAt(elementAt(lines, next), 0).x > mk.x;
+    });
+}
+
+const lastOf = (points: readonly DrawnPoint[]): DrawnPoint => elementAt(points, points.length - 1);
+
+// Of the lone points in one pixel column, the lowest and the highest.
+function loneMarkers(markers: readonly DrawnMarker[], toPixel: (position: number) => number, summaries: PixelSummary[]): readonly DrawnMarker[] {
+    const kept: DrawnMarker[] = [];
+    let i = 0;
+    while (i < markers.length) {
+        const column = Math.floor(toPixel(elementAt(markers, i).x));
+        let j = i;
+        let lo = i;
+        let hi = i;
+        while (j + 1 < markers.length && Math.floor(toPixel(elementAt(markers, j + 1).x)) === column) {
+            j++;
+            lo = elementAt(markers, j).y < elementAt(markers, lo).y ? j : lo;
+            hi = elementAt(markers, j).y > elementAt(markers, hi).y ? j : hi;
+        }
+        for (const k of [...new Set([lo, hi])].toSorted((a, b) => a - b)) {
+            kept.push(elementAt(markers, k));
+        }
+        if (j > i) {
+            summaries.push(summary(elementAt(markers, i).x, elementAt(markers, j).x, elementAt(markers, lo).y, elementAt(markers, hi).y, j - i + 1));
+        }
+        i = j + 1;
+    }
+    return kept;
 }
 
 /**

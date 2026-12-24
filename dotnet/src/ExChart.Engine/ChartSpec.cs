@@ -174,10 +174,11 @@ public static class ChartSpec
         if (reading.Surface is { } surface)
             return new ChartSpecAnswer(true, string.Join(" ",
                 new[] { SurfaceMesh.Summary(surface, reading.Title, null) }.Concat(surface.AllNotes.Except(surface.Notes).Where(n => !n.StartsWith("Interpolated by", StringComparison.Ordinal)))), reading);
+        var size = metrics ?? new ChartMetrics(800, 400);
         ChartScene scene;
         try
         {
-            scene = ChartScene.Build(reading.Definition, metrics ?? new ChartMetrics(800, 400));
+            scene = ChartScene.Build(reading.Definition, size);
         }
         catch (ChartRefusedException e)
         {
@@ -185,8 +186,10 @@ public static class ChartSpec
         }
         var parts = new List<string> { ChartSummary.Of(reading.Definition, scene, ChartView.All, reading.Title) };
         var thinned = scene.Panels.SelectMany(p => p.Series).Sum(s => s.Thinned.Count);
-        parts.Add(thinned == 0 ? "No pixel holds more than one point."
-            : $"{thinned} {(thinned == 1 ? "pixel holds more than one point, and says its range" : "pixels each hold more than one point, and say their range")}.");
+        // What is thinned, merged or left out is that size's, and a page may draw the chart at another.
+        parts.Add($"Laid out at {size.Width.ToString("R", CultureInfo.InvariantCulture)} by {size.Height.ToString("R", CultureInfo.InvariantCulture)} pixels, where "
+            + (thinned == 0 ? "no pixel holds more than one point."
+                : $"{thinned} {(thinned == 1 ? "pixel holds more than one point, and says its range" : "pixels each hold more than one point, and say their range")}."));
         var missing = reading.Definition.Series.Sum(s => s.Points.Count(p => p.Y is null));
         parts.Add(missing == 0 ? "No point is missing." : $"{missing} {(missing == 1 ? "point is" : "points are")} missing, drawn as {(missing == 1 ? "a gap" : "gaps")}.");
         // The spec's own notes are the AI's words; what the reading found to say is not (ADR-0812).

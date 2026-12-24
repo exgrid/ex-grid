@@ -108,6 +108,8 @@ test('ADR-0274: the surface turns below its floor, to a pitch of -90, and seen f
     await page.mouse.move(frame.x + 40, frame.y + 5, { steps: 8 });
     await page.mouse.up();
     await expect(events(page)).toHaveText(/pitch -90,/);
+    // The drag turns the surface and nothing else: the axes' labels it passes are not selected as text.
+    expect(await page.evaluate(() => String(getSelection()))).toBe('');
     await box(page).focus();
     for (let k = 0; k < 6; k++) await page.keyboard.press('ArrowDown');
     await expect(events(page)).toHaveText(/pitch -60,/);
@@ -252,6 +254,6 @@ test('ADR-0311: a node is read in the tooltip, and a click on it slices through 
 test('ADR-0312: an axis and the vertical scale placed by their logarithm are labelled at round values @behaviour', async ({ page }) => {
     const log = boxIn(page, 'log');
     await expect(log.locator('.ex-chart-surface-labels text').filter({ hasText: /^10Y$/ })).toHaveCount(1);
-    await expect(log.locator('.ex-chart-surface-walls text').filter({ hasText: /^10$/ })).toHaveCount(1);
+    await expect(log.locator('.ex-chart-surface-labels text').filter({ hasText: /^10$/ })).toHaveCount(1);
     await expect(page.locator('#log .ex-chart-surface-box')).toHaveAttribute('aria-label', /The vertical scale is logarithmic\./);
 });
