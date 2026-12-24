@@ -703,7 +703,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
      * of the built-in Chrome's, and what it means stays the core's. Read at each opening of the part: a part
      * standing keeps the contents it opened with. */
     readonly chrome?: GridChrome<Row>;
-    /** Leaves the ▾ off every header, and Alt+↓ with it (ADR-0050, item 12): the column menu, the column's
+    /** Leaves the ▾ off every header, and Alt+↓ with nothing to do (ADR-0050, item 12): the column menu, the column's
      * commands, is shown unless given. The ▾ is also where a header marks a filtered column. Without it a compact
      * header keeps its box as a mark (ADR-0500), and a header that has no box takes one for the funnel while its
      * column is filtered, a mark with nothing to press: an Auto column its header decides is that much wider while
@@ -4862,10 +4862,11 @@ export class GridView<Row> {
             if (pressed !== undefined) this.#pressCellButton(pressed.pressed, pressed.resolved);
             return;
         }
-        // Alt+↓ opens the Focus's column menu, on a grid whose headers carry one (ADR-0039).
-        if (action.kind === 'openColumnMenu' && !this.#hideColumnMenu) {
+        // Alt+↓ opens the Focus's column menu, on a grid whose headers carry one (ADR-0039). On one whose headers carry
+        // none it does nothing, and is taken all the same: left to the browser it scrolls a page of rows by (KB-28).
+        if (action.kind === 'openColumnMenu') {
             this.#taken(event);
-            this.#openColumnMenuAtFocus();
+            if (!this.#hideColumnMenu) this.#openColumnMenuAtFocus();
             return;
         }
         // Ctrl+Shift+C copies with headers, on a grid that offers it (ADR-0005), as the Context Menu's item does: the key
