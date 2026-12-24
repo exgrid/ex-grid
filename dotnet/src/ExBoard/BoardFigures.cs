@@ -63,7 +63,7 @@ public static partial class BoardSpec
             return $": no figure. {OneLine(failure)}";
         if (view.Said is not { } said)
             return ": its source has not answered yet.";
-        static string Over(int? rows) => rows is null or 0 ? "" : $", over {Count(rows.Value, "row")}";
+        static string Over(long rows) => rows == 0 ? "" : $", over {Count(rows, "row")}";
         var parts = new List<string> { $"{said.Text}{Over(said.RowCount)}" };
         foreach (var compared in said.Compared)
             parts.Add($"{OneLine(compared.Label)} {compared.Text}{Over(compared.RowCount)}{(compared.Difference is { } difference ? $", difference {difference}" : "")}");

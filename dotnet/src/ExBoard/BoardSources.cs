@@ -31,6 +31,15 @@ public sealed class BoardSource(Func<CancellationToken, ValueTask<DataShape>> sh
     public Func<IReadOnlyList<LinkCondition>, PivotSource>? Pivot { get; init; }
 
     /// <summary>
+    /// Makes a source over the input's rows that the given conditions and every one of the ranges let through, for a host
+    /// whose server executes a range itself, as SQL's <c>WHERE</c> does (ADR-0762); or null where the host cannot. A source
+    /// that has it is handed the ranges a Figure View keeps; one without is asked the column's values, its own Leaf
+    /// Aggregates by it, and those in the range are kept in the Board, which a column of more than 200,000 values, such as a
+    /// time to the second, is refused. Its fields and answers are those of the source <see cref="Pivot"/> makes.
+    /// </summary>
+    public Func<IReadOnlyList<LinkCondition>, IReadOnlyList<BoardRange>, PivotSource>? PivotWithin { get; init; }
+
+    /// <summary>
     /// Answers a chart view's series with the points it draws, thinned where the data lives (ADR-0344), as
     /// <see cref="ChartSource.Thin"/> thins, under the narrowing the Board's links put on the view; or null
     /// where the host cannot. A Board with a chart over this input is refused when null.

@@ -172,16 +172,21 @@ public sealed class FigureRange : FigureCondition
 
     /// <summary>The greatest value kept, or null for no greatest; a date written without a time keeps its whole day.</summary>
     public FigureBound? To { get; }
+
+    /// <summary>The range as rows are compared with it: a date its end writes without a time keeps its whole day, up to the
+    /// next one's midnight.</summary>
+    internal BoardRange Range => To switch
+    {
+        { Day: true, Value: DateTime day } when day < DateTime.MaxValue.Date => new BoardRange(Column, From?.Value, before: day.AddDays(1)),
+        { Day: true, Value: DateTime } => new BoardRange(Column, From?.Value, DateTime.MaxValue),
+        _ => new BoardRange(Column, From?.Value, To?.Value),
+    };
 }
 
 /// <summary>An end of a range, kept itself.</summary>
 /// <param name="Value">The value, as the column's kind holds it.</param>
 /// <param name="Day">Whether it is a date written without a time, which stands for its whole day.</param>
-public sealed record FigureBound(object Value, bool Day)
-{
-    /// <summary>The greatest value a range's end keeps: itself, or the last tick of a day written without a time.</summary>
-    internal object Last => Day && Value is DateTime date ? date.AddTicks(TimeSpan.TicksPerDay - 1) : Value;
-}
+public sealed record FigureBound(object Value, bool Day);
 
 /// <summary>
 /// A Board's Figure View read (ADR-0760): one Aggregation of one column over the rows its <c>where</c> keeps, or that
@@ -541,9 +546,10 @@ internal static class FigureSpec
         var (from, to) = (EndOf(written, "from", name, kind, path), EndOf(written, "to", name, kind, path));
         if (from is null && to is null)
             throw new BoardRefusedException($"{path}.{name}", $"The range of column '{name}' has a 'from', a 'to' or both.");
-        if (from is not null && to is not null && Compare(from.Value, to.Last) > 0)
+        var range = new FigureRange(name, kind, from, to);
+        if (from is not null && to is not null && !range.Range.Keeps(from.Value))
             throw new BoardRefusedException($"{path}.{name}", $"No value lies from {ValueText(from.Value)} to {ValueText(to.Value)}.");
-        return new FigureRange(name, kind, from, to);
+        return range;
     }
 
     private static FigureBound? EndOf(JsonElement range, string end, string column, SnapshotKind kind, string path)
@@ -558,12 +564,6 @@ internal static class FigureSpec
             throw new BoardRefusedException(at, $"The range of column '{column}' ends at a number or a date.");
         return new FigureBound(value, value is DateTime && written.GetString()!.Length == "yyyy-MM-dd".Length);
     }
-
-    /// <summary>The order of two values of one kind, neither a Blank: negative where <paramref name="a"/> is the
-    /// lesser.</summary>
-    public static int Compare(object a, object b) => a.GetType() == b.GetType() && a is IComparable comparable
-        ? comparable.CompareTo(b)
-        : throw new InvalidOperationException("Internal: two values of one column are of two kinds.");
 
     // A value written for a column, read by its declared kind as data written in JSON is (ADR-0341): through the reader of
     // that data, so that a figure and a table never read one spelling two ways.

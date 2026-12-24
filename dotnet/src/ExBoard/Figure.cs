@@ -3,7 +3,6 @@ using System.Text.RegularExpressions;
 using ExGrid;
 using ExGrid.Cells;
 using ExGrid.Data;
-using ExPivot.Engine;
 
 namespace ExBoard;
 
@@ -12,10 +11,11 @@ namespace ExBoard;
 /// error's text.</param>
 /// <param name="IsNumber">Whether the text is a number.</param>
 /// <param name="Tone">Its tone, <see cref="CellTone.None"/> for none.</param>
-/// <param name="RowCount">How many rows it is over; null over a server, which is not asked how many.</param>
+/// <param name="RowCount">How many rows it is over, those the figure below it, where it is divided by one, does not
+/// count.</param>
 /// <param name="Compared">What it is compared with, in the spec's order; empty for nothing.</param>
 /// <param name="Trend">The line of its history, or null where the spec draws none.</param>
-public sealed record FigureShown(string Text, bool IsNumber, CellTone Tone, int? RowCount, IReadOnlyList<FigureCompared> Compared, FigureTrendShown? Trend);
+public sealed record FigureShown(string Text, bool IsNumber, CellTone Tone, long RowCount, IReadOnlyList<FigureCompared> Compared, FigureTrendShown? Trend);
 
 /// <summary>A figure another is compared with, as shown (ADR-0760).</summary>
 /// <param name="Label">What it is, as the spec labels it.</param>
@@ -24,7 +24,7 @@ public sealed record FigureShown(string Text, bool IsNumber, CellTone Tone, int?
 /// <param name="Difference">The difference with its sign, and its share of the compared figure where that is above zero,
 /// <c>-265,500 (-17.7%)</c>; null where either figure is no number.</param>
 /// <param name="Tone">The difference's tone, <see cref="CellTone.None"/> for none.</param>
-public sealed record FigureCompared(string Label, string Text, int? RowCount, string? Difference, CellTone Tone);
+public sealed record FigureCompared(string Label, string Text, long RowCount, string? Difference, CellTone Tone);
 
 /// <summary>The line of a figure's history, as shown (ADR-0760).</summary>
 /// <param name="Points">The figure at each position, in order; empty where no row stands at one, or too many do.</param>
@@ -40,23 +40,80 @@ public sealed record FigureTrendShown(IReadOnlyList<FigureTrendPoint> Points, st
 /// <param name="Text">The figure as written.</param>
 public sealed record FigureTrendPoint(string At, double Position, double? Value, string Text);
 
-/// <summary>A figure as computed: the Aggregation's answer, or two divided, and how many rows it is over, null where a
-/// server counted none.</summary>
-internal readonly record struct FigureAnswer(AggregateResult Result, int? Rows);
+/// <summary>A figure as computed: the Aggregation's answer, or two divided, and how many rows it is over.</summary>
+internal readonly record struct FigureAnswer(AggregateResult Result, long Rows);
 
 /// <summary>What a Figure View was answered: its figure, each it is compared with, and its history.</summary>
 /// <param name="Figure">The figure.</param>
 /// <param name="Compared">Each it is compared with.</param>
-/// <param name="Trend">The figure at each position of its history; null past <see cref="Figure.TrendPositions"/>, or where
-/// the spec draws none.</param>
-internal sealed record FigureAnswers(FigureAnswer Figure, IReadOnlyList<FigureAnswer> Compared, IReadOnlyList<FigureAt>? Trend);
+/// <param name="Trend">The figure at each position of its history; null past <see cref="Figure.TrendPositions"/>, where the
+/// spec draws none, or where its source did not answer it.</param>
+/// <param name="TrendFailure">Why its source did not answer the history, or null.</param>
+internal sealed record FigureAnswers(FigureAnswer Figure, IReadOnlyList<FigureAnswer> Compared, IReadOnlyList<FigureAt>? Trend, string? TrendFailure = null);
 
 /// <summary>The figure at one position of its history, as computed.</summary>
 internal sealed record FigureAt(string At, double Position, FigureAnswer Answer);
 
+/// <summary>Where a value stands along a trend: what tells it from another, how it is written, and where across.</summary>
+internal readonly record struct TrendPlace(object Key, string At, double Position);
+
+/// <summary>A measure at a place of a trend.</summary>
+internal sealed record TrendMeasured(TrendPlace Place, FigureAnswer Answer);
+
+/// <summary>Where values stand along a trend, a date by the period it lies in.</summary>
+internal sealed class TrendPlaces(TrendPeriod? every)
+{
+    private readonly Dictionary<DateTime, TrendPlace> _periods = [];
+
+    /// <summary>Where <paramref name="value"/> stands, or null where it stands nowhere.</summary>
+    public TrendPlace? Of(object? value)
+    {
+        switch (value)
+        {
+            case null:
+                return null;
+            case string text:
+                return new TrendPlace(text, text, 0);
+            // A decimal and an integer stand by the double nearest them, as a pivot tells its numbers apart (ADR-0060), so
+            // that a figure and the one it is divided by meet at one place wherever each is held.
+            case double number:
+                return double.IsFinite(number) ? new TrendPlace(number, number.ToString("R", CultureInfo.InvariantCulture), number) : null;
+            case long number:
+                return new TrendPlace((double)number, number.ToString(CultureInfo.InvariantCulture), number);
+            case decimal number:
+                return new TrendPlace((double)number, BoardSpec.Canonical(number), (double)number);
+            case DateTime date:
+                // A day met before is not read again.
+                if (!_periods.TryGetValue(date.Date, out var place))
+                {
+                    place = PeriodOf(date.Date, every ?? throw new InvalidOperationException("Internal: a trend along a date has no period."));
+                    _periods.Add(date.Date, place);
+                }
+                return place;
+            default:
+                throw new InvalidOperationException($"Internal: a trend is drawn along a {value.GetType().Name}.");
+        }
+    }
+
+    // The period a day lies in: its first day, and how it is written.
+    private static TrendPlace PeriodOf(DateTime day, TrendPeriod every)
+    {
+        var quarter = (day.Month + 2) / 3;
+        var (first, at) = every switch
+        {
+            TrendPeriod.Day => (day, day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+            TrendPeriod.Month => (new DateTime(day.Year, day.Month, 1), day.ToString("yyyy-MM", CultureInfo.InvariantCulture)),
+            TrendPeriod.Quarter => (new DateTime(day.Year, (quarter * 3) - 2, 1), string.Create(CultureInfo.InvariantCulture, $"{day.Year:0000} Q{quarter}")),
+            TrendPeriod.Year => (new DateTime(day.Year, 1, 1), day.ToString("yyyy", CultureInfo.InvariantCulture)),
+            _ => throw new InvalidOperationException($"Internal: '{every}' is no period."),
+        };
+        return new TrendPlace(first, at, first.Ticks / TimeSpan.TicksPerDay);
+    }
+}
+
 /// <summary>
-/// A Figure View's figure, computed and written (ADR-0760): over a Snapshot by the family's one accumulator, over a
-/// source held on a server by its Pivot Source, and in words the Board draws and the tool answers. The Script Core's
+/// A Figure View's figure, computed over a Snapshot by the family's one accumulator, over a source held on a server by
+/// <see cref="FigureServed"/>, and written (ADR-0760): in words the Board draws and the tool answers. The Script Core's
 /// <c>figure.ts</c>.
 /// </summary>
 internal static partial class Figure
@@ -84,7 +141,7 @@ internal static partial class Figure
     private sealed class Folded(FigureMeasure measure)
     {
         private readonly AggregateAccumulator _sum = new();
-        private int _rows;
+        private long _rows;
 
         public void Add(object? value)
         {
@@ -92,7 +149,7 @@ internal static partial class Figure
             _sum.Add(value);
         }
 
-        public FigureAnswer Answer => new(Counted(measure, _sum.Read(measure.Aggregation)), _rows);
+        public FigureAnswer Answer => Answered(measure, _sum.Read(measure.Aggregation), _rows);
     }
 
     private static FigureAnswer MeasureOver(Snapshot snapshot, FigureMeasure measure, IReadOnlyList<LinkCondition> narrowing)
@@ -134,126 +191,51 @@ internal static partial class Figure
     /// <summary>The figure <paramref name="trend"/> says for each value of the column it is drawn along, over the rows
     /// kept: a date's by its period, a number's in order, a text's in the order the data first shows it, and a Blank's
     /// nowhere; null past <see cref="TrendPositions"/>.</summary>
-    public static IReadOnlyList<FigureAt>? TrendOver(Func<string, Snapshot> data, FigureTrend trend, IReadOnlyList<LinkCondition> narrowing)
+    public static IReadOnlyList<FigureAt>? TrendOver(Func<string, Snapshot> data, FigureTrend trend, IReadOnlyList<LinkCondition> narrowing) =>
+        TrendOf(trend, MeasuredAlong(data(trend.Data), trend, trend, narrowing), trend.Per is { } per ? MeasuredAlong(data(per.Data), per, trend, narrowing) : null);
+
+    /// <summary>The figure at each place <paramref name="above"/> has, divided there by <paramref name="below"/>'s where
+    /// the trend's figure is.</summary>
+    public static IReadOnlyList<FigureAt>? TrendOf(FigureTrend trend, IReadOnlyList<TrendMeasured>? above, IReadOnlyList<TrendMeasured>? below)
     {
-        var above = Folds(data(trend.Data), trend, trend, narrowing);
-        var below = trend.Per is { } per ? Folds(data(per.Data), per, trend, narrowing) : null;
         if (above is null || (trend.Per is not null && below is null))
             return null;
-        IEnumerable<Fold> met = trend.Kind == SnapshotKind.Text ? above.Met : above.Met.OrderBy(fold => fold.Place.Position);
-        return [.. met.Select((fold, i) =>
-        {
-            var answer = fold.Folded.Answer;
-            if (trend.Per is { } divisor)
-                answer = Divided(answer, below!.ByKey.TryGetValue(fold.Place.Key, out var under) ? under.Folded.Answer : new Folded(divisor).Answer);
-            return new FigureAt(fold.Place.At, trend.Kind == SnapshotKind.Text ? i : fold.Place.Position, answer);
-        })];
+        IEnumerable<TrendMeasured> met = trend.Kind == SnapshotKind.Text ? above : above.OrderBy(one => one.Place.Position);
+        var under = below?.ToDictionary(one => one.Place.Key, one => one.Answer);
+        return [.. met.Select((one, i) => new FigureAt(one.Place.At, trend.Kind == SnapshotKind.Text ? i : one.Place.Position, trend.Per is { } per
+            ? Divided(one.Answer, under!.TryGetValue(one.Place.Key, out var answer) ? answer : new Folded(per).Answer)
+            : one.Answer))];
     }
 
-    private readonly record struct Place(object Key, string At, double Position);
-
-    private sealed record Fold(Place Place, Folded Folded);
-
-    private sealed record FoldsMet(List<Fold> Met, Dictionary<object, Fold> ByKey);
-
-    private static FoldsMet? Folds(Snapshot snapshot, FigureMeasure measure, FigureTrend trend, IReadOnlyList<LinkCondition> narrowing)
+    /// <summary><paramref name="measure"/> at each place of <paramref name="trend"/> that a row of
+    /// <paramref name="snapshot"/> kept stands at, in the order met; null past <see cref="TrendPositions"/>.</summary>
+    public static IReadOnlyList<TrendMeasured>? MeasuredAlong(Snapshot snapshot, FigureMeasure measure, FigureTrend trend, IReadOnlyList<LinkCondition> narrowing)
     {
         var (column, by) = (snapshot[measure.Column], snapshot[trend.By]);
-        var folds = new FoldsMet([], []);
-        var periods = new Dictionary<DateTime, Place>();
+        var places = new TrendPlaces(trend.Every);
+        var met = new List<(TrendPlace Place, Folded Folded)>();
+        var held = new Dictionary<object, Folded>();
         var whole = EachKept(snapshot, measure, narrowing, row =>
         {
-            if (PlaceOf(snapshot.ValueAt(row, by), trend.Every, periods) is not { } place)
+            if (places.Of(snapshot.ValueAt(row, by)) is not { } place)
                 return true;
-            if (!folds.ByKey.TryGetValue(place.Key, out var fold))
+            if (!held.TryGetValue(place.Key, out var folded))
             {
-                if (folds.Met.Count == TrendPositions)
+                if (met.Count == TrendPositions)
                     return false;
-                fold = new Fold(place, new Folded(measure));
-                folds.Met.Add(fold);
-                folds.ByKey.Add(place.Key, fold);
+                folded = new Folded(measure);
+                held.Add(place.Key, folded);
+                met.Add((place, folded));
             }
-            fold.Folded.Add(snapshot.ValueAt(row, column));
+            folded.Add(snapshot.ValueAt(row, column));
             return true;
         });
-        return whole ? folds : null;
+        return whole ? [.. met.Select(one => new TrendMeasured(one.Place, one.Folded.Answer))] : null;
     }
 
-    private static Place? PlaceOf(object? value, TrendPeriod? every, Dictionary<DateTime, Place> periods)
-    {
-        switch (value)
-        {
-            case null:
-                return null;
-            case string text:
-                return new Place(text, text, 0);
-            case double number:
-                return double.IsFinite(number) ? new Place(number, number.ToString("R", CultureInfo.InvariantCulture), number) : null;
-            case long number:
-                return new Place(number, number.ToString(CultureInfo.InvariantCulture), number);
-            case decimal number:
-                return new Place(number, BoardSpec.Canonical(number), (double)number);
-            case DateTime date:
-                // A day met before is not read again.
-                if (!periods.TryGetValue(date.Date, out var place))
-                {
-                    place = PeriodOf(date.Date, every ?? throw new InvalidOperationException("Internal: a trend along a date has no period."));
-                    periods.Add(date.Date, place);
-                }
-                return place;
-            default:
-                throw new InvalidOperationException($"Internal: a trend is drawn along a {value.GetType().Name}.");
-        }
-    }
-
-    // The period a day lies in: its first day, and how it is written.
-    private static Place PeriodOf(DateTime day, TrendPeriod every)
-    {
-        var quarter = (day.Month + 2) / 3;
-        var (first, at) = every switch
-        {
-            TrendPeriod.Day => (day, day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
-            TrendPeriod.Month => (new DateTime(day.Year, day.Month, 1), day.ToString("yyyy-MM", CultureInfo.InvariantCulture)),
-            TrendPeriod.Quarter => (new DateTime(day.Year, (quarter * 3) - 2, 1), string.Create(CultureInfo.InvariantCulture, $"{day.Year:0000} Q{quarter}")),
-            TrendPeriod.Year => (new DateTime(day.Year, 1, 1), day.ToString("yyyy", CultureInfo.InvariantCulture)),
-            _ => throw new InvalidOperationException($"Internal: '{every}' is no period."),
-        };
-        return new Place(first, at, first.Ticks / TimeSpan.TicksPerDay);
-    }
-
-    /// <summary>What a server's Pivot Source over <paramref name="measure"/>'s input is narrowed by beside the links'
-    /// conditions: a list of values is what a link's selection is, and a range is refused when the Board binds, which no
-    /// source is handed (ADR-0760, section 10).</summary>
-    public static IEnumerable<LinkCondition> ListsOf(FigureMeasure measure) => measure.Where.Select(condition => condition is FigureList list
-        ? new LinkCondition([list.Column], list.Values.Select(value => new[] { value }))
-        : throw new InvalidOperationException($"Internal: a range of column '{condition.Column}' was bound to a source held on a server."));
-
-    // A report's one row, its grand total, and the clock never looked at: what is asked has one figure.
-    private static readonly PivotReportWindow OneRow = new(0, 1);
-
-    /// <summary>What <paramref name="measure"/> says over what <paramref name="source"/> holds, asked as a report of one
-    /// value and no fields; a source that refuses the question throws what it said.</summary>
-    public static async Task<FigureAnswer> ThroughAsync(PivotSource source, FigureMeasure measure, CancellationToken cancellationToken)
-    {
-        var layout = PivotLayout.Empty with { Values = [new PivotValueField(measure.Column, Enum.Parse<PivotAggregation>(measure.Aggregation.ToString()))] };
-        var report = PivotReportSource.From(source);
-        await using (report.ConfigureAwait(false))
-        {
-            var update = await report.WindowAsync(new PivotReportRequest("figure", layout, PivotReportSettings.Invariant, OneRow, null), cancellationToken).ConfigureAwait(false);
-            if (update.Refusal is { } refusal)
-                throw new InvalidOperationException(refusal.Message);
-            var value = update.Rows is [var row, ..] && row.Values is [var shown, ..] ? shown : null;
-            var result = value switch
-            {
-                null => AggregateResult.Empty,
-                { Error: "#DIV/0!" } => AggregateResult.Of(AggregateError.DivideByZero),
-                { IsError: true } => AggregateResult.Of(AggregateError.NotANumber),
-                { Exact: { } exact } => AggregateResult.Of(exact),
-                _ => AggregateResult.Of(value.Number),
-            };
-            return new FigureAnswer(Counted(measure, result), null);
-        }
-    }
+    /// <summary>What <paramref name="measure"/> is over <paramref name="rows"/> rows whose Aggregation answered
+    /// <paramref name="result"/>.</summary>
+    public static FigureAnswer Answered(FigureMeasure measure, AggregateResult result, long rows) => new(Counted(measure, result), rows);
 
     // A count of nothing is 0, a true count, where a pivot leaves its cell empty (ADR-0760, section 7).
     private static AggregateResult Counted(FigureMeasure measure, AggregateResult result) =>
@@ -266,11 +248,7 @@ internal static partial class Figure
             var values = new LinkCondition([list.Column], list.Values.Select(value => new[] { value }));
             return value => values.Matches([value]);
         }
-        var range = (FigureRange)condition;
-        var (from, last) = (range.From?.Value, range.To?.Last);
-        // A Blank lies in no range, nor does a NaN.
-        return value => value is not (null or string or bool or double.NaN)
-            && (from is null || FigureSpec.Compare(value, from) >= 0) && (last is null || FigureSpec.Compare(value, last) <= 0);
+        return ((FigureRange)condition).Range.Keeps;
     }
 
     /// <summary>The figure as shown, written through the spec's format in <paramref name="culture"/>.</summary>
@@ -284,7 +262,7 @@ internal static partial class Figure
             ShapedTone.Negative => ToneOf(figure.Result, DifferenceTone.Negative),
             var tone => throw new InvalidOperationException($"Internal: '{tone}' is no tone."),
         }, figure.Rows, [.. spec.Compare.Select((compare, i) => Against(spec.Format, compare, figure.Result, answers.Compared[i], culture))],
-            spec.Trend is { } trend ? TrendShown(spec, trend, answers.Trend, culture) : null);
+            spec.Trend is not { } trend ? null : answers.TrendFailure is { } failure ? new FigureTrendShown([], failure) : TrendShown(spec, trend, answers.Trend, culture));
     }
 
     private static FigureCompared Against(string format, FigureComparison compare, AggregateResult value, FigureAnswer compared, CultureInfo culture)

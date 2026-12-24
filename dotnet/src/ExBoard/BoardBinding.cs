@@ -426,6 +426,26 @@ public sealed class BoundBoard
             figure.Trend is { } trend ? Figure.TrendOver(name => Data[name], trend, narrowing) : null));
     }
 
+    // Asks a figure's sources its questions, one that is asked twice once: a figure, the one it is compared with and its
+    // line often read the same leaves, and then tell one version of the data (ADR-0762, section 5).
+    private Func<ServedQuestion, Task<ServedAnswer>> Asker(IReadOnlyList<LinkCondition> narrowing, CancellationToken cancellationToken)
+    {
+        var asked = new List<(ServedQuestion Question, Task<ServedAnswer> Answer)>();
+        return question =>
+        {
+            foreach (var (met, answered) in asked)
+            {
+                if (met.IsSame(question))
+                    return answered;
+            }
+            var source = Sources[question.Data];
+            IReadOnlyList<LinkCondition> over = [.. narrowing, .. question.Lists];
+            var answer = FigureServed.AskAsync(question.Ranges.Count == 0 ? source.Pivot!(over) : source.PivotWithin!(over, question.Ranges), question, cancellationToken);
+            asked.Add((question, answer));
+            return answer;
+        };
+    }
+
     // Asks a figure over a server input again, under the narrowing it has now, and shows the newest answer alone (spine
     // rule 6). Until it comes the figure is shown as asked, never as the number of other rows; a source that fails says so
     // in its place.
@@ -434,9 +454,13 @@ public sealed class BoundBoard
         var asked = view.Ask();
         var narrowing = NarrowingOf(view.View.Id);
         var figure = view.Figure;
+        var ask = Asker(narrowing, cancellationToken);
         async Task<FigureAnswer> Measured(FigureMeasure measure) => Sources.TryGetValue(measure.Data, out var source)
-            ? await Figure.ThroughAsync(source.Pivot!([.. narrowing, .. Figure.ListsOf(measure)]), measure, cancellationToken)
+            ? await FigureServed.MeasureAsync(ask, measure, source.PivotWithin is not null)
             : Figure.Over(Data[measure.Data], measure, narrowing);
+        async Task<IReadOnlyList<TrendMeasured>?> Along(FigureMeasure measure, FigureTrend trend) => Sources.TryGetValue(measure.Data, out var source)
+            ? await FigureServed.TrendAsync(ask, measure, trend, source.PivotWithin is not null)
+            : Figure.MeasuredAlong(Data[measure.Data], measure, trend, narrowing);
         async Task<FigureAnswer> Over(FigurePart part)
         {
             if (part.Per is not { } per)
@@ -445,13 +469,29 @@ public sealed class BoundBoard
             var answered = await Task.WhenAll(Measured(part), Measured(per));
             return Figure.Divided(answered[0], answered[1]);
         }
+        // A line its source does not answer says why in its place, under a figure that was answered (spine rule 1).
+        async Task<(IReadOnlyList<FigureAt>? Points, string? Failure)> History(FigureTrend trend)
+        {
+            try
+            {
+                // Asked together, the one above and the one below.
+                var measured = await Task.WhenAll(Along(trend, trend), trend.Per is { } per ? Along(per, trend) : Task.FromResult<IReadOnlyList<TrendMeasured>?>(null));
+                return (Figure.TrendOf(trend, measured[0], measured[1]), null);
+            }
+            catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                return (null, $"The source did not answer the line: {e.Message}");
+            }
+        }
         FigureAnswers? answers = null;
         string? failure = null;
         try
         {
             // Resumed where the ask was made (no ConfigureAwait(false)): the figure shown is the renderer's.
+            var line = figure.Trend is { } trend ? History(trend) : Task.FromResult<(IReadOnlyList<FigureAt>?, string?)>(default);
             var all = await Task.WhenAll(figure.Compare.Prepend<FigurePart>(figure).Select(Over));
-            answers = new FigureAnswers(all[0], all[1..], null);
+            var (points, unanswered) = await line;
+            answers = new FigureAnswers(all[0], all[1..], points, unanswered);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -745,6 +785,8 @@ public sealed class BoundBoard
         Add(figure, path);
         for (var c = 0; c < figure.Compare.Count; c++)
             Add(figure.Compare[c], figure.Compare.Count == 1 ? $"{path}.compare" : $"{path}.compare[{c}]");
+        if (figure.Trend is { } line)
+            Add(line, $"{path}.trend");
         var served = false;
         foreach (var (part, at) in parts)
         {
@@ -753,14 +795,15 @@ public sealed class BoundBoard
             served = true;
             if (source.Pivot is null)
                 throw new BoardRefusedException(at, $"Input '{part.Data}' is held on a server, and its source makes no Pivot Source (BoardSource.Pivot), which a figure is asked of.");
-            if (part.Where.OfType<FigureRange>().FirstOrDefault() is { } range)
-            {
-                throw new BoardRefusedException($"{at}.where.{range.Column}", $"Input '{part.Data}' is held on a server, whose source is handed the values a figure keeps, "
-                    + $"and no range: keep '{range.Column}' by a list of values, or a column that names the range.");
-            }
         }
-        if (figure.Trend is { } trend && new[] { trend.Data, trend.Per?.Data }.FirstOrDefault(name => name is not null && held.ContainsKey(name)) is { } remote)
-            throw new BoardRefusedException($"{path}.trend", $"Input '{remote}' is held on a server, which holds the rows a trend is computed over: draw its history as a chart.");
+        // A source answers a text's values in no order a line could follow: the data's own is the rows', which it holds, and
+        // a line in another would show a rise or a fall that never was (ADR-0762, section 4).
+        if (figure.Trend is { Kind: SnapshotKind.Text } trend
+            && new[] { trend.Data, trend.Per?.Data }.FirstOrDefault(name => name is not null && held.ContainsKey(name)) is { } remote)
+        {
+            throw new BoardRefusedException($"{path}.trend.by", $"Input '{remote}' is held on a server, which answers the values of text column '{trend.By}' in no order of its own: "
+                + "draw the line along a date or a number, or the values as a chart.");
+        }
         return new BoundFigureView(view, served, culture ?? CultureInfo.InvariantCulture);
     }
 

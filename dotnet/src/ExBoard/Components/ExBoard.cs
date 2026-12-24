@@ -816,9 +816,9 @@ public sealed class ExBoard : ComponentBase, IAsyncDisposable
     });
 
     // A Pivot Source the browser's pivot made over a source, under the number the browser made it under: over the rows
-    // the narrowing lets through, read as the Board that numbered the source declares the input. What it says it
+    // the narrowing and the ranges let through, read as the Board that numbered the source declares the input. What it says it
     // changed is told the browser's pivot, in the order it said it.
-    internal Task MakePivotAsync(int source, int pivot, string narrowing) => InvokeAsync(async () =>
+    internal Task MakePivotAsync(int source, int pivot, string narrowing, string ranges) => InvokeAsync(async () =>
     {
         try
         {
@@ -826,7 +826,8 @@ public sealed class ExBoard : ComponentBase, IAsyncDisposable
                 return;
             var held = _sourceCrossing[source];
             using var document = JsonDocument.Parse(narrowing);
-            var made = _sourceCrossing.PivotOver(source, NarrowingOf(held, document.RootElement));
+            using var within = JsonDocument.Parse(ranges);
+            var made = _sourceCrossing.PivotOver(source, NarrowingOf(held, document.RootElement), RangesOf(held, within.RootElement));
             Action<PivotSourceChanged> hear = Hear;
             if (!_pivots.TryAdd(pivot, new HeldPivot(source, made, hear)))
                 throw new InvalidOperationException($"Internal: the browser made pivot {pivot} twice.");
@@ -955,10 +956,33 @@ public sealed class ExBoard : ComponentBase, IAsyncDisposable
         {
             var columns = condition.GetProperty("on").EnumerateArray().Select(Text).Select(name => declared.TryGetColumn(name, out var column)
                 ? column
-                : throw new InvalidOperationException($"Internal: a link narrows input '{input}' on column '{name}', which it does not declare.")).ToArray();
+                : throw new InvalidOperationException($"Internal: input '{input}' is narrowed on column '{name}', which it does not declare.")).ToArray();
             conditions.Add(BoardOutput.ConditionOf(input, columns, condition.GetProperty("values"), $"a link's condition on input '{input}'"));
         }
         return conditions;
+    }
+
+    // The ranges a figure keeps as the browser writes them, each end read as its column is declared.
+    private static List<BoardRange> RangesOf(SourceCrossing.Held held, JsonElement ranges)
+    {
+        var (input, _, declared) = held;
+        var read = new List<BoardRange>();
+        foreach (var range in ranges.EnumerateArray())
+        {
+            var name = Text(range.GetProperty("column"));
+            if (!declared.TryGetColumn(name, out var column))
+                throw new InvalidOperationException($"Internal: input '{input}' is narrowed on column '{name}', which it does not declare.");
+            read.Add(new BoardRange(name, End("from"), End("to"), End("before")));
+
+            object? End(string end)
+            {
+                if (!range.TryGetProperty(end, out var written))
+                    return null;
+                using var tuple = JsonDocument.Parse($"[[{written.GetRawText()}]]");
+                return BoardOutput.ConditionOf(input, [column], tuple.RootElement, $"a range of input '{input}'").Values[0][0];
+            }
+        }
+        return read;
     }
 
     // A point's value as a Board Input reads one: a number as JSON's, a date as its day and time, a Blank as null. The
