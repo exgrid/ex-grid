@@ -30,7 +30,7 @@
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=1+co|'",
       "call": "FormulaEntry.complete",
       "args": ["=1+co", 5, []],
-      "is": {"candidates": [{"name": "CODE"}, {"name": "COLUMN"}, {"name": "COLUMNS"}, {"name": "COMBIN"}, {"name": "COMBINA"}, {"name": "CONCAT"}, {"name": "CONCATENATE"}, {"name": "CORREL"}, {"name": "COS"}, {"name": "COSH"}, {"name": "COT"}, {"name": "COTH"}, {"name": "COUNT"}, {"name": "COUNTA"}, {"name": "COUNTBLANK"}, {"name": "COUNTIF"}, {"name": "COUNTIFS"}, {"name": "COVAR"}, {"name": "COVARIANCE.P"}, {"name": "COVARIANCE.S"}]}
+      "is": {"candidates": [{"name": "CODE"}, {"name": "COLUMN"}, {"name": "COLUMNS"}, {"name": "COMBIN"}, {"name": "COMBINA"}, {"name": "CONCAT"}, {"name": "CONCATENATE"}, {"name": "CONFIDENCE"}, {"name": "CONFIDENCE.NORM"}, {"name": "CONFIDENCE.T"}, {"name": "CORREL"}, {"name": "COS"}, {"name": "COSH"}, {"name": "COT"}, {"name": "COTH"}, {"name": "COUNT"}, {"name": "COUNTA"}, {"name": "COUNTBLANK"}, {"name": "COUNTIF"}, {"name": "COUNTIFS"}, {"name": "COVAR"}, {"name": "COVARIANCE.P"}, {"name": "COVARIANCE.S"}]}
     },
     {
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=SUM(A1,m|'",

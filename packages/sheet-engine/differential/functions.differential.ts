@@ -56,6 +56,12 @@ const kinds = {
     /** Observations and what they are fitted to. */
     known: (r: Draw) => r.pick(['A1:A12', 'D1:D12', 'E1:E12', 'D1:D3', 'A1:C1']),
     variables: (r: Draw) => r.pick(['A1:A12', 'C1:C12', 'A1:C12', 'B1:E12', 'D1:D3', 'A2:C2', '']),
+    /** What a distribution is asked of: a probability, a point, a shape or scale, degrees of freedom, a count of trials. */
+    chance: (r: Draw) => r.pick([String(r.next()), String(r.next()), String(r.next() / 1e6), String(10 ** -r.int(300)), '0', '1', '0.5', '1.5']),
+    point: (r: Draw) => r.pick([String(r.next() * 4 - 2), String(r.next() * 60), String(r.int(40)), String(r.int(900)), '0', '-3']),
+    shape: (r: Draw) => r.pick([String(r.next() * 5), String(1 + r.int(60)), String(r.next()), String(r.int(2000)), '1', '0']),
+    freedom: (r: Draw) => r.pick([String(1 + r.int(9)), String(1 + r.int(400)), String(1 + r.int(50000)), '2.9', '0.5']),
+    trials: (r: Draw) => r.pick([String(1 + r.int(12)), String(1 + r.int(900)), '100000']),
     table: (r: Draw) => r.pick(['A1:C12', 'A1:E3', 'C1:D12', 'E1:E12']),
 } as const;
 type Kind = keyof typeof kinds;
@@ -91,6 +97,28 @@ const calls: readonly (readonly [string, ...Kind[]])[] = [
     ...['DSUM', 'DAVERAGE', 'DCOUNT', 'DCOUNTA', 'DGET', 'DMAX', 'DMIN', 'DPRODUCT', 'DSTDEV', 'DVARP'].map(name => [name, 'list', 'field', 'criteria'] as const),
     ...['LINEST', 'LOGEST'].flatMap(name => [[name, 'known', 'variables'], [name, 'known', 'variables', 'flag', 'flag']] as const),
     ...['TREND', 'GROWTH'].flatMap(name => [[name, 'known', 'variables'], [name, 'known', 'variables', 'variables', 'flag']] as const),
+    ...['NORM.DIST', 'GAMMA.DIST', 'WEIBULL.DIST', 'LOGNORM.DIST'].map(name => [name, 'point', 'shape', 'shape', 'flag'] as const),
+    ...['NORM.INV', 'LOGNORM.INV', 'GAMMA.INV', 'BETA.INV'].map(name => [name, 'chance', 'shape', 'shape'] as const),
+    ...['PHI', 'GAUSS', 'ERF', 'ERFC', 'GAMMA', 'GAMMALN', 'NORMSDIST'].map(name => [name, 'point'] as const),
+    ...['NORM.S.INV'].map(name => [name, 'chance'] as const),
+    ...['FISHER', 'FISHERINV'].map(name => [name, 'chance'] as const),
+    ...['EXPON.DIST', 'POISSON.DIST'].map(name => [name, 'point', 'shape', 'flag'] as const),
+    ...['CHISQ.DIST', 'T.DIST'].map(name => [name, 'point', 'freedom', 'flag'] as const),
+    ...['CHISQ.DIST.RT', 'T.DIST.RT', 'T.DIST.2T'].map(name => [name, 'point', 'freedom'] as const),
+    ...['CHISQ.INV', 'CHISQ.INV.RT', 'T.INV', 'T.INV.2T'].map(name => [name, 'chance', 'freedom'] as const),
+    ...['BETA.DIST'].map(name => [name, 'chance', 'shape', 'shape', 'flag'] as const),
+    ...['F.DIST'].map(name => [name, 'point', 'freedom', 'freedom', 'flag'] as const),
+    ...['F.DIST.RT'].map(name => [name, 'point', 'freedom', 'freedom'] as const),
+    ...['F.INV', 'F.INV.RT'].map(name => [name, 'chance', 'freedom', 'freedom'] as const),
+    ...['BINOM.DIST', 'NEGBINOM.DIST'].map(name => [name, 'trials', 'trials', 'chance', 'flag'] as const),
+    ...['BINOM.DIST.RANGE'].map(name => [name, 'trials', 'chance', 'trials', 'trials'] as const),
+    ...['BINOM.INV'].map(name => [name, 'trials', 'chance', 'chance'] as const),
+    ...['HYPGEOM.DIST'].map(name => [name, 'freedom', 'trials', 'trials', 'trials', 'flag'] as const),
+    ...['CONFIDENCE.NORM', 'CONFIDENCE.T'].map(name => [name, 'chance', 'shape', 'freedom'] as const),
+    ...['Z.TEST'].map(name => [name, 'xs', 'number'] as const),
+    ...['F.TEST'].map(name => [name, 'xs', 'ties'] as const),
+    ...['CHISQ.TEST'].map(name => [name, 'positive', 'ties'] as const),
+    ...['T.TEST'].map(name => [name, 'xs', 'ties', 'small', 'small'] as const),
     ['FORECAST', 'number', 'x', 'y'], ['FREQUENCY', 'positive', 'bins'], ['STANDARDIZE', 'number', 'number', 'number'], ['PROB', 'ties', 'ties', 'small', 'small'],
 ];
 
