@@ -340,11 +340,68 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Rows as a tree">
+        <p>
+            Where your rows already name the row they are part of, an account in an account or a person under a manager, give
+            <code>GridSource.From</code> a <code>GridRowTree</code> with the parent's Row Key, and a <code>rowKey</code>.
+            Each row stands under its parent, siblings in the order you gave them or by the Sort. The grid's
+            <code>RowToggleColumn</code>, <code>RowOpen</code>, <code>RowDepth</code> and <code>OnRowToggled</code> are
+            those of row groups above, answered by the source's <code>Tree</code>.
+        </p>
+        <p>
+            Set <code>ParentRow</code> and a parent shows figures from the rows under it. You are handed the parent and
+            answer the row to show in its place: a copy of it with the sums put in. <code>Aggregate</code> adds up the rows
+            that have none under them, so nothing is counted twice; pass <code>GridTreeRows.All</code> where a parent has an amount
+            of its own as well. The row you hold is not changed, so build an edit on
+            <code>Tree.NodeOf(row).Row</code>: one built on the row shown would write a sum into your data, and is refused.
+        </p>
+        <p>
+            A Filter leaves the rows that match and every parent over them, and the sums are of the rows that match. It
+            opens nothing: a match under a closed row shows when you open that row. Set <code>FilterKeeps</code> to <code>GridTreeFilter.Branches</code> to keep everything under
+            a match as well.
+        </p>
+        <p>Four things to know:</p>
+        <ul>
+            <li>
+                As with groups, the rows under a closed row are not in the result: they are not selected, copied, found or
+                marked. <code>Tree.OpenTo</code> opens the parents over a row you want to show.
+            </li>
+            <li>
+                A row under a key that no row has, or under itself, is refused by name, and so is a Change Batch that would
+                leave one. Remove a parent with the rows under it, or move them first.
+            </li>
+            <li>
+                To load children when they are asked for, answer <code>HasChildren</code>. The row then shows a closed
+                toggle; when it is pressed, open it with <code>Tree.SetOpen</code> and add the rows with <code>Apply</code>.
+            </li>
+            <li>
+                A parent is one of your rows, so it is edited, selected and marked like any other. Marking it does not
+                mark the rows under it.
+            </li>
+        </ul>
+        <p>
+            In ExGrid for React it is
+            <code>GridSource.from(rows, { rowKey, tree: { parentKey, parentRow, openLevels } })</code>, with
+            <code>source.tree.isOpen</code>, <code>depthOf</code>, <code>setOpen</code> and <code>nodeOf</code>;
+            <code>filterKeeps</code> is <code>'parents'</code> or <code>'branches'</code>, and an aggregate over a parent as
+            well takes <code>'rows'</code>.
+        </p>
+        <DocsExample Title="A budget by account" Builtin="typeof(AccountTree)" Mud="typeof(AccountTreeMud)"
+                     Files="@(["Examples/Grid/BudgetLine.cs"])">
+            Open Rent and type another budget for London: Rent, Places and Running costs follow. Their own budgets are sums and
+            take no edit. Open all and filter Account for Compute: it stays under its parents, and their sums are of it
+            alone. Sort by Left: accounts change places within the one they are part of.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="API">
         <ApiTable Type="typeof(GridSource)" />
         <ApiTable Type="typeof(GridRowGrouping<>)" />
         <ApiTable Type="typeof(GridRowGroup<>)" />
         <ApiTable Type="typeof(RowGroups<>)" />
+        <ApiTable Type="typeof(GridRowTree<>)" />
+        <ApiTable Type="typeof(GridTreeNode<>)" />
+        <ApiTable Type="typeof(RowTree<>)" />
         <ApiTable Type="typeof(FetchingGridSource<>)" />
         <ApiTable Type="typeof(GridQuery)" />
         <ApiTable Type="typeof(GridPage<>)" />

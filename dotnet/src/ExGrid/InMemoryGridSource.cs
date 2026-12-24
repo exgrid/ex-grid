@@ -40,13 +40,16 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     // change and an edit are compared with. The Window is this and the trailing rows.
     private readonly Func<IReadOnlyList<TRow>, IReadOnlyList<TRow>>? _trailingRows;
     private IReadOnlyList<TRow> _result = [];
-    // The grouping (ADR-0710), and beside each row of the Window before the trailing rows, what a row the grouping made
+    // The grouping (ADR-0710) or the tree (ADR-0861), the tree again as itself, and beside each row of the Window before the trailing rows, what a row the grouping made
     // stands for, null for a row of the data.
-    private readonly Rows.RowGroupArranger<TRow>? _arranger;
+    private readonly Rows.IRowArranger<TRow>? _arranger;
+    private readonly Rows.RowTreeArranger<TRow>? _tree;
     // The trailing rows of the Windows made under a grouping, which stand under no group (ADR-0860). Weak, as what a group
     // row stands for is.
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, object> _trailed = new();
     private IReadOnlyList<Rows.MadeRow?> _madeFor = [];
+    // What the grid paints of each row of the Window that its instance does not say, where a tree is shown.
+    private IReadOnlyList<int>? _signs;
 
     // ---- Live data, under a Row Key (ADR-0141). All null or empty without one. ----------------
 
@@ -88,11 +91,16 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
 
     internal InMemoryGridSource(
         IReadOnlyList<TRow> rows, Func<TRow, object> rowKey, TimeProvider clock, Func<IReadOnlyList<TRow>, IReadOnlyList<TRow>>? trailingRows = null,
-        Rows.GridRowGrouping<TRow>? grouping = null)
+        Rows.GridRowGrouping<TRow>? grouping = null, Rows.GridRowTree<TRow>? tree = null)
     {
         _key = rowKey;
         _trailingRows = trailingRows;
         (_arranger, Groups) = Grouped(grouping);
+        if (tree is not null)
+        {
+            _arranger = _tree = new Rows.RowTreeArranger<TRow>(tree, rowKey);
+            Tree = new Rows.RowTree<TRow>(_tree, Rearrange);
+        }
         // Keys are checked before anything is kept: a repeated or null key is refused by name.
         _keyed = new KeyedRows<TRow>(rows, rowKey);
         _rows = [];
@@ -107,6 +115,9 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     /// <summary>The groups of this source's rows, and which are open (ADR-0710); null for a source made without a
     /// grouping.</summary>
     public Rows.RowGroups<TRow>? Groups { get; }
+
+    /// <summary>The tree of this source's rows, and which are open (ADR-0861); null for a source made without one.</summary>
+    public Rows.RowTree<TRow>? Tree { get; }
 
     /// <summary>The Row Marks of this source (ADR-0043): kept per row of the base, by
     /// identity, and carried across <see cref="ReplaceRow"/>. What a Mark Column bound to
@@ -199,8 +210,8 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     /// <summary>None: the Window holds every Pinned Row (ADR-0600).</summary>
     public IReadOnlyList<GridPinnedRow<TRow>> PinnedRows => [];
 
-    /// <summary>How far each open group of a grouped source reaches, so the grid holds its row while its rows scroll by;
-    /// null without a grouping, or where the grouping holds none (ADR-0711).</summary>
+    /// <summary>How far each open group of a grouped source, or each open row of a tree, reaches, so the grid holds its row while
+    /// its rows scroll by; null without either, or where it holds none (ADR-0711).</summary>
     public GridGroupSpans<TRow>? GroupSpans { get; private set; }
 
     /// <summary>Always 0: everything is in hand, so the Window is the whole result and
@@ -606,6 +617,9 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         IReadOnlyList<TRow> rows;
         int version;
         var made = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        // A parent of a tree is planned on as the row held, under what ParentRow shows of it: a cell that shows another value than
+        // the row's own is a figure of the rows under it, which no write reaches (ADR-0861).
+        var shownFor = new Dictionary<object, TRow>(ReferenceEqualityComparer.Instance);
         lock (_gate)
         {
             // Over the result only: the trailing rows are not this source's, and no write reaches them (ADR-0600).
@@ -617,6 +631,15 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
                 if (_madeFor[i] is not null)
                     made.Add(rows[i]!);
             }
+            if (_tree is { } tree)
+            {
+                rows = rows.Select(shown =>
+                {
+                    if (tree.IsMade(shown, out var own))
+                        shownFor[own!] = shown;
+                    return own;
+                }).ToArray();
+            }
             version = RowSequenceVersion;
         }
         var answer = Finding.GridReplace.Plan(rows, version, request, name =>
@@ -627,9 +650,9 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
                     continue;
                 if (!column.IsQueryable)
                     return null;
-                if (entryOf is null && made.Count == 0)
+                if (entryOf is null && made.Count == 0 && shownFor.Count == 0)
                     return column.EntryOf;
-                return row => made.Contains(row!) ? "" : entryOf?.Invoke(row, name) ?? column.EntryOf(row);
+                return row => made.Contains(row!) || (shownFor.TryGetValue(row!, out var shown) && column.EntryOf(shown) != column.EntryOf(row)) ? "" : entryOf?.Invoke(row, name) ?? column.EntryOf(row);
             }
             return null;
         }, write, editable);
@@ -992,10 +1015,38 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             GridQueryEngine.ApplyPositions(rows, _columns, Filter, Sorts);
     }
 
+    // Refuses a plan whose rows would be no tree, before anything is taken in (ADR-0861): a removed parent leaves with its
+    // children or not at all. Rows whose places do not move are not read again, so a tick of figures costs what it did.
+    private void CheckTree(KeyedRows<TRow> keyed, ChangePlan plan)
+    {
+        if (_tree is not { } tree)
+            return;
+        var now = new Dictionary<object, TRow>();
+        var moved = plan.Added.Count > 0 || plan.Removed.Count > 0;
+        foreach (var (key, row) in plan.Changed)
+        {
+            now[key] = row;
+            moved = moved || (keyed.TryGet(key, out var held, out _) && !Equals(tree.ParentOf(held), tree.ParentOf(row)));
+        }
+        if (!moved)
+            return;
+        var gone = new HashSet<object>(plan.Removed);
+        var rows = new List<TRow>();
+        foreach (var row in keyed.Snapshot().Rows)
+        {
+            var key = keyed.KeyOf(row, "A row held");
+            if (!gone.Contains(key))
+                rows.Add(now.TryGetValue(key, out var newer) ? newer : row);
+        }
+        rows.AddRange(plan.Added.Select(added => added.Row));
+        tree.Check(rows);
+    }
+
     /// <summary>Takes a checked plan in: the base moves to the newest version, and each key it
     /// touches remembers the version the Window was computed from.</summary>
     private void Fold(KeyedRows<TRow> keyed, ChangePlan plan, bool byUser)
     {
+        CheckTree(keyed, plan);
         foreach (var key in plan.Removed)
         {
             Remember(keyed, key);
@@ -1217,6 +1268,12 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         lock (_gate)
         {
             var key = keyed.KeyOf(row, "The row");
+            if (_tree is { } tree && tree.IsMade(row, out _))
+            {
+                throw new ArgumentException(
+                    $"The row under the Row Key '{key}' is what the tree's ParentRow made, with figures from the rows under it. An edit built " +
+                    "on it would write them into the data as the row's own: build it on the row held, Tree.NodeOf(row).Row (ADR-0861).", nameof(row));
+            }
             if (!keyed.TryGet(key, out var held, out _))
             {
                 throw new ArgumentException(
@@ -1266,7 +1323,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             // the way, since the grid sees this whole commit as one change.
             var before = _window;
             var version = RowSequenceVersion;
-            var (shownBefore, madeBefore, spansBefore) = (Window, _madeFor, GroupSpans);
+            var (shownBefore, madeBefore, spansBefore, signsBefore) = (Window, _madeFor, GroupSpans, _signs);
             // Compute first — a refusal from the engine must leave the source usable.
             var (rows, ordinals) = keyed.Snapshot();
             var positions = GridQueryEngine.ApplyPositions(rows, columns, filter, sorts);
@@ -1280,6 +1337,9 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             }
             var arranged = Arranged(next, columns, sorts);
             PublishPending();
+            // A tree answers for the arrangement made last, which a publication just before this one is.
+            if (_tree is not null)
+                arranged = Arranged(next, columns, sorts);
             _columns = columns.ToArray();
             Filter = GridFilters.Snapshot(filter);
             Sorts = sorts.ToArray();
@@ -1291,7 +1351,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             _window = windowChanged ? next : before;
             _windowOrdinals = nextOrdinals;
             if (_arranger is not null)
-                (Window, _madeFor, GroupSpans) = (shownBefore, madeBefore, spansBefore);
+                (Window, _madeFor, GroupSpans, _signs) = (shownBefore, madeBefore, spansBefore, signsBefore);
             var shown = Show(_window, arranged);
             if (_arranger is not null)
                 windowChanged = shown;
@@ -1315,7 +1375,9 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             _result = result;
             var (before, madeBefore) = (Window, _madeFor);
             _madeFor = arranged.MadeFor;
-            if (before.SequenceEqual(arranged.Window, RowIdentity.Instance))
+            var signs = _signs;
+            _signs = arranged.Signs;
+            if (before.SequenceEqual(arranged.Window, RowIdentity.Instance) && (signs is null ? arranged.Signs is null : arranged.Signs is not null && signs.SequenceEqual(arranged.Signs)))
                 return false;
             Window = arranged.Window;
             GroupSpans = arranged.Spans;
@@ -1369,7 +1431,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
 
     // ---- Row Groups (ADR-0710) -------------------------------------------------------------------
 
-    private sealed record ArrangedRows(TRow[] Window, IReadOnlyList<Rows.MadeRow?> MadeFor, GridGroupSpans<TRow>? Spans);
+    private sealed record ArrangedRows(TRow[] Window, IReadOnlyList<Rows.MadeRow?> MadeFor, GridGroupSpans<TRow>? Spans, IReadOnlyList<int>? Signs);
 
     private sealed class RowIdentity : IEqualityComparer<TRow>
     {
@@ -1380,17 +1442,17 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         public int GetHashCode(TRow obj) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj);
     }
 
-    private (Rows.RowGroupArranger<TRow>?, Rows.RowGroups<TRow>?) Grouped(Rows.GridRowGrouping<TRow>? grouping)
+    private (Rows.IRowArranger<TRow>?, Rows.RowGroups<TRow>?) Grouped(Rows.GridRowGrouping<TRow>? grouping)
     {
         if (grouping is null)
             return (null, null);
         var arranger = new Rows.RowGroupArranger<TRow>(grouping);
-        return (arranger, new Rows.RowGroups<TRow>(arranger, ChangeGroups, row => _trailed.TryGetValue(row!, out _)));
+        return (arranger, new Rows.RowGroups<TRow>(arranger, Rearrange, row => _trailed.TryGetValue(row!, out _)));
     }
 
-    // Opens, closes or groups otherwise, over the result as it was last shown: nothing gathered is put out by it. A
+    // Opens or closes a row, or groups otherwise, over the result as it was last shown: nothing gathered is put out by it. A
     // Consumer's function that throws leaves what was open as it was.
-    private void ChangeGroups(Action making)
+    private void Rearrange(Action making)
     {
         bool shown;
         lock (_gate)
@@ -1399,7 +1461,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             try
             {
                 making();
-                shown = Show(_result, Arranged(_result, _columns ?? [], Sorts));
+                shown = Show(_result, Arranged(_result, _columns ?? [], Sorts, again: true));
             }
             catch
             {
@@ -1411,16 +1473,16 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             StateChanged?.Invoke();
     }
 
-    // Under a grouping, the Window over a result about to be shown, made before anything of the change is taken in: the
+    // Under a grouping or a tree, the Window over a result about to be shown, made before anything of the change is taken in: the
     // Consumer's functions run here, and one that throws, or a Sort their rows refuse, leaves the source as it was.
-    private ArrangedRows? Arranged(IReadOnlyList<TRow> result, IReadOnlyList<ColumnInfo<TRow>> columns, IReadOnlyList<SortSpec> sorts)
+    private ArrangedRows? Arranged(IReadOnlyList<TRow> result, IReadOnlyList<ColumnInfo<TRow>> columns, IReadOnlyList<SortSpec> sorts, bool again = false)
     {
         if (_arranger is null)
             return null;
-        var (rows, madeFor, spans) = _arranger.Arrange(result, columns, sorts);
+        var (rows, madeFor, spans, left, signs) = _arranger.Arrange(result, _tree is null || again ? null : _keyed!.Snapshot().Rows, columns, sorts);
         if (_trailingRows is { } trailing)
         {
-            var after = TrailingOf(trailing, result);
+            var after = TrailingOf(trailing, left);
             rows.AddRange(after);
             foreach (var row in after)
                 _trailed.TryAdd(row!, row!);
@@ -1429,7 +1491,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             RefuseRepeatedKeys(rows, key);
         else
             DistinctRows.Refuse(rows, "grouping");
-        return new ArrangedRows([.. rows], madeFor, spans);
+        return new ArrangedRows([.. rows], madeFor, spans, signs);
     }
 
     // Whether two Windows of a grouped source differ in more than their rows' versions. A row the grouping made is the same

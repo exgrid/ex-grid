@@ -120,6 +120,7 @@ source, a fetching one or the Consumer's own.
   ADR-0024 always allowed.
 - **The Selection Summary sums what is selected**, group and subtotal rows among it (ADR-0130), so a whole column selected over open
   groups counts an amount more than once, as Excel's status bar does over a list with subtotals. The Docs Site says so.
+- **Rows that have parents in the data are not grouped but shown as a tree**, by [ADR-0861](./0861-the-bundled-source-shows-rows-as-a-tree-by-their-parents-keys.md) *(added on 2026-12-24)*.
 - No grouping by dragging a header, and no figures chosen by the user: that is ExPivot's.
 
 ## Consequences

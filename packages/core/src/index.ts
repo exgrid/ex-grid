@@ -143,5 +143,6 @@ export {
 } from './view-state/view-state-json';
 export type { ViewStateColumnDeclaration } from './view-state/view-state-json';
 export type { GridRowGroup, GridRowGrouping, RowGroups } from './source/row-groups';
-export type { GroupedGridSource } from './source/in-memory-source';
+export type { GridRowTree, GridTreeNode, RowTree } from './source/row-tree';
+export type { GroupedGridSource, TreeGridSource } from './source/in-memory-source';
 export type { Aggregation } from '@ex-grid/data';

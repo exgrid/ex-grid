@@ -78,6 +78,28 @@ public static class GridSource
     }
 
     /// <summary>
+    /// <see cref="From{TRow}(IReadOnlyList{TRow}, Func{TRow, object}, TimeProvider?)"/> shown as a tree (ADR-0861): each row
+    /// names the row it stands under by Row Key, and the source's <see cref="InMemoryGridSource{TRow}.Tree"/> says which are
+    /// open. The rows under a closed row are not in the Window or in <see cref="IGridSource{TRow}.TotalCount"/>, so a copy, a
+    /// Find and a Replace All do not reach them; the figures of <see cref="Rows.GridRowTree{TRow}.ParentRow"/>, and
+    /// <paramref name="trailingRows"/>, still count them.
+    /// </summary>
+    /// <param name="rows">The rows, in base order: siblings stand in it.</param>
+    /// <param name="tree">How a row names its parent, and what a parent shows.</param>
+    /// <param name="rowKey">A row's Row Key, which parents are named by.</param>
+    /// <param name="trailingRows">The rows to put after a result, from every row the Filter leaves; null for none.</param>
+    /// <param name="clock">The clock live changes are gathered on; null is <see cref="TimeProvider.System"/>.</param>
+    public static InMemoryGridSource<TRow> From<TRow>(
+        IReadOnlyList<TRow> rows, Rows.GridRowTree<TRow> tree, Func<TRow, object> rowKey,
+        Func<IReadOnlyList<TRow>, IReadOnlyList<TRow>>? trailingRows = null, TimeProvider? clock = null)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(tree);
+        ArgumentNullException.ThrowIfNull(rowKey);
+        return new InMemoryGridSource<TRow>(rows, rowKey, clock ?? TimeProvider.System, trailingRows, tree: tree);
+    }
+
+    /// <summary>
     /// <see cref="From{TRow}(IReadOnlyList{TRow})"/> for live data (ADR-0141): the rows are named
     /// by <paramref name="rowKey"/>, and the source takes Change Batches and whole new lists,
     /// gathered on <paramref name="clock"/> and paired by key. It names its rows to the grid by the

@@ -6,8 +6,9 @@
 import type { QueryColumn } from '../query/columns';
 import type { GridFilter } from '../query/filter';
 import type { SortSpec } from '../query/sort';
-import { InMemoryGridSource, type GroupedGridSource, type InMemorySourceOptions } from './in-memory-source';
+import { InMemoryGridSource, type GroupedGridSource, type InMemorySourceOptions, type TreeGridSource } from './in-memory-source';
 import type { GridRowGrouping } from './row-groups';
+import type { GridRowTree } from './row-tree';
 import { FetchingGridSource, type FetchingSourceOptions, type GridPage, type GridQuery } from './fetching-source';
 import type { GridFindRequest, GridFindResult } from '../finding/find';
 import type { GridFindAllPage, GridFindAllRequest } from '../finding/find-all';
@@ -135,6 +136,7 @@ export interface GridSource<Row> {
 
 // A source made with a grouping has its groups for certain, so a page reads them without asking (ADR-0710).
 function from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly grouping: GridRowGrouping<Row> }): GroupedGridSource<Row>;
+function from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly rowKey: RowKeyOf<Row>; readonly tree: GridRowTree<Row> }): TreeGridSource<Row>;
 function from<Row>(rows: readonly Row[], options?: InMemorySourceOptions<Row>): InMemoryGridSource<Row>;
 function from<Row>(rows: readonly Row[], options?: InMemorySourceOptions<Row>): InMemoryGridSource<Row> {
     return InMemoryGridSource.from(rows, options);
@@ -145,6 +147,9 @@ export const GridSource: Readonly<{
     /** A source over rows held in memory that groups them (ADR-0710): its `groups` say which are open. Name the row
      * type, `from<Trade>(…)`, where a group row holds a literal: TypeScript widens it to a `string` otherwise. */
     from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly grouping: GridRowGrouping<Row> }): GroupedGridSource<Row>;
+    /** A source over rows held in memory that shows them as a tree, each under the row its `parentKey` names (ADR-0861): its
+     * `tree` says which are open. */
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly rowKey: RowKeyOf<Row>; readonly tree: GridRowTree<Row> }): TreeGridSource<Row>;
     /** A source over rows held in memory, the reference implementation of a Sort and a Filter (ADR-0001);
      * given a Row Key, one that takes live data (ADR-0141). */
     from<Row>(rows: readonly Row[], options?: InMemorySourceOptions<Row>): InMemoryGridSource<Row>;
