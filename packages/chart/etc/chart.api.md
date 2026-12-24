@@ -63,7 +63,7 @@ export interface Box {
 export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, options?: SceneOptions): ChartScene;
 
 // @public
-export type CandlePeriod = 'row' | 'week' | 'month' | 'quarter' | 'year';
+export type CandlePeriod = 'row' | 'minute' | 'fiveMinutes' | 'fifteenMinutes' | 'halfHour' | 'hour' | 'fourHours' | 'day' | 'week' | 'month' | 'quarter' | 'year';
 
 // @public
 export interface ChangeKeyEntry {

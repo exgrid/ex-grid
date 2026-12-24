@@ -2264,6 +2264,8 @@ grilling. ExChart has no timed target: render counts gate, timings are recorded.
 | **CH-39** | MUST | A tick of packed sessions names the session that stands at it, and a step in which nothing traded has none (ADR-0816, ADR-0301) | Layer 1, the same cases | as stated |
 | **CH-40** | MUST | A bar's label stands past its own end over no longer bar, or inside it with room to spare; a Stack's total is the sum of the parts shown, past its end, and a Stack that lacks a value has none (ADR-0817) | Layer 1, `tests/cases/chart/bar-labels.json` on both engines; layer 2 the tag and the Stack's group | as stated |
 | **CH-41** | MUST | A saved SVG or PNG of a chart or a 3D surface carries every Note the page shows under it, whole and inside the picture (ADR-0257, ADR-0282) | Layer 2 the lines and the file's height; Layer 3 the PNG's size *Host: React.* | as stated |
+| **CH-42** | MUST | A merged candle is one of the market's periods and holds every row of it that is shown and no other day's: within the day it is counted from the open the rows have, narrowing the range moves none of its edges, and a period the rows do not make is passed over, or drawn as nothing with a note where the Consumer fixed it (ADR-0302) | Layer 1, `tests/cases/chart/intraday-candles.json` on both engines | as stated |
+| **CH-43** | MUST | No candle leaves the plot, over the vertical axis' figures or past the right edge, on calendar time or packed (ADR-0301) | Layer 1, the same cases | as stated |
 
 *Not verified, by decision (ADR-0283, 2026-10-19): what NVDA or another screen reader actually speaks,
 and the chart on a real Windows display. CH-9 to CH-11 stand in for them in a browser.*

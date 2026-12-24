@@ -1,0 +1,34 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+@using ExChart.MudBlazor
+
+<div class="d-flex align-center flex-wrap gap-4 mb-2">
+    <MudToggleGroup T="int" Value="_days" ValueChanged="ShowDays" Size="Size.Small" Style="width: fit-content">
+        <MudToggleItem Value="1" Text="1D" />
+        <MudToggleItem Value="5" Text="5D" />
+        <MudToggleItem Value="20" Text="20D" />
+    </MudToggleGroup>
+    <MudSelect T="CandlePeriod?" Value="_period" ValueChanged="MergeTo" Label="Candles" Dense="true" Style="max-width: 200px">
+        <MudSelectItem T="CandlePeriod?" Value="null">The finest that fit</MudSelectItem>
+        <MudSelectItem T="CandlePeriod?" Value="CandlePeriod.FifteenMinutes">15 minutes</MudSelectItem>
+        <MudSelectItem T="CandlePeriod?" Value="CandlePeriod.Hour">1 hour</MudSelectItem>
+        <MudSelectItem T="CandlePeriod?" Value="CandlePeriod.Day">1 day</MudSelectItem>
+    </MudSelect>
+</div>
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExChart Definition="_chart" Title="Index" Width="720" Height="420" Range="_range" OnRangeChanged="r => _range = r"
+             Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+
+@code {
+    private int _days = 20;
+    private CandlePeriod? _period;
+    private ChartRange? _range;
+    private ChartDefinition _chart = IntradaySessions.Chart(null);
+
+    // The range and the period are the page's: the chart is handed both.
+    private void ShowDays(int days) => _range = IntradaySessions.Last(_days = days);
+
+    private void MergeTo(CandlePeriod? period) => _chart = IntradaySessions.Chart(_period = period);
+}

@@ -420,7 +420,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         var rises = axis.Down && axis.Values == AxisValues.Numbers;
 
         var room = BarRoomOf(visible, categories ? slots.Count : null, logX, from, to, plotWidth, lh, metrics.DevicePixelRatio);
-        var inset = room?.Inset ?? 0;
+        var inset = Math.Max(room?.Inset ?? 0, categories ? 0 : CandleInset(visible, from, to, plotWidth));
         var forward = PositionMap(axis, slots, from, to, plotLeft, plotWidth, inset);
         Func<double, double> map = rises ? x => 2 * plotLeft + plotWidth - forward(x) : forward;
 
@@ -1546,6 +1546,15 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         return Of(slot, slot / 2);
     }
 
+    // How far the first and the last position stand inside the plot of an axis on calendar time for its candles to (ADR-0301): half of one row's width.
+    private static double CandleInset(List<ChartSeries> visible, double from, double to, double plotWidth)
+    {
+        var xs = visible.Where(s => s.Kind == SeriesKind.PriceRange).SelectMany(s => s.Bars).Where(b => b.X >= from && b.X <= to).Select(b => b.X).ToList();
+        if (xs.Count == 0 || to == from) return 0;
+        var between = Bars.NarrowestGap(xs) is { } gap ? gap / (to - from) : LoneShare;
+        return plotWidth * between / (1 + between) / 2;
+    }
+
     // Where the bars of one panel stand: each series' place in the group centred on its position. `Alone` says
     // whether one Amount stands alone at each position, so that a pixel can stand for several of its bars.
     private sealed record BarLayout(bool Down, double Width, bool Fits, double PlotLeft, double Dpr, bool Alone, IReadOnlyDictionary<string, double> Offsets);
@@ -1717,21 +1726,22 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     // fixed one, which says so when it does not fit (ADR-0302).
     private static (List<DrawnCandle> Candles, CandlePeriod Period, string? Unfit) Merge(ChartSeries s, double from, double to, int devicePixels)
     {
-        static bool Fits(int count, int pixels) => count <= 1 || count * 3 <= pixels;
+        var most = Math.Max(1, devicePixels / 3);
+        int Count(CandlePeriod period, int limit) => PriceRanges.Count(s, from, to, period, limit);
+        static string N(int count) => count.ToString("N0", CultureInfo.InvariantCulture);
         if (s.MergeTo is { } fixedPeriod)
         {
-            var candles = PriceRanges.Candles(s, from, to, fixedPeriod);
-            return Fits(candles.Count, devicePixels) ? (candles, fixedPeriod, null)
-                : ([], fixedPeriod, $"{s.Name}: {candles.Count.ToString("N0", CultureInfo.InvariantCulture)} {(fixedPeriod == CandlePeriod.Row ? "rows" : PriceRanges.Name(fixedPeriod).ToLowerInvariant() + " candles")} do not fit; narrow the range.");
+            var what = fixedPeriod == CandlePeriod.Row ? "rows" : PriceRanges.Name(fixedPeriod).ToLowerInvariant() + " candles";
+            if (!PriceRanges.Makes(s, fixedPeriod)) return ([], fixedPeriod, $"{s.Name}: rows {PriceRanges.Apart(s)} apart make no {what}.");
+            var count = Count(fixedPeriod, int.MaxValue);
+            return count <= most ? (PriceRanges.Candles(s, from, to, fixedPeriod), fixedPeriod, null)
+                : ([], fixedPeriod, $"{s.Name}: {N(count)} {what} do not fit; narrow the range.");
         }
-        List<DrawnCandle> c = [];
-        foreach (var period in Enum.GetValues<CandlePeriod>())
-        {
-            c = PriceRanges.Candles(s, from, to, period);
-            if (Fits(c.Count, devicePixels)) return (c, period, null);
-        }
+        // A period is counted only until it is known not to fit, so a long run of minutes costs no candles that are not drawn.
+        foreach (var period in PriceRanges.Periods)
+            if (PriceRanges.Makes(s, period) && Count(period, most + 1) <= most) return (PriceRanges.Candles(s, from, to, period), period, null);
         // Not even years fit: nothing is drawn in slivers, and the chart says so (ADR-0302).
-        return ([], CandlePeriod.Year, $"{s.Name}: {c.Count.ToString("N0", CultureInfo.InvariantCulture)} yearly candles do not fit; narrow the range or widen the chart.");
+        return ([], CandlePeriod.Year, $"{s.Name}: {N(Count(CandlePeriod.Year, int.MaxValue))} yearly candles do not fit; narrow the range or widen the chart.");
     }
 
     private static PanelScene VolumePanel(string name, ChartSeries s, SeriesLook look, List<DrawnCandle> candles, Func<double, double> map, double rowWidth, Box plot,
@@ -1753,7 +1763,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
 
     private static string TitleOf(ChartAxis axis, IEnumerable<(CandlePeriod Period, bool Fixed)> periods)
     {
-        var title = axis.Title.Length > 0 ? axis.Title : axis.Packed ? (axis.Clock == AxisClock.Day ? "Trading days" : "Trading hours") : periods.Any(p => p.Period != CandlePeriod.Row) ? "Date" : "";
+        var title = axis.Title.Length > 0 ? axis.Title : axis.Packed ? (axis.Clock == AxisClock.Day ? "Trading days" : "Trading hours") : periods.Any(p => p.Period != CandlePeriod.Row) ? (axis.Clock == AxisClock.Day ? "Date" : "Time") : "";
         if (axis.Packed) title += axis.Clock == AxisClock.Day ? " (closed days packed)" : " (closed hours packed)";
         if (periods.Where(p => p.Period != CandlePeriod.Row).Distinct().ToList() is [var (period, isFixed)])
             title += $" · {PriceRanges.Name(period)} (merged from rows{(isFixed ? "" : " to fit")})";

@@ -109,6 +109,4 @@ A `split` still refuses a column of times, and a surface too: neither has an axi
 
 ## What this leaves
 
-- **Candles of minutes merge into weeks** where the plot is too narrow, since a week is the first of the market's periods
-  ([ADR-0302](0302-past-the-plots-pixels-candles-merge-into-the-markets-own-periods.md)). Minutes, hours and days are a decision of their own, next.
 - **Packed sessions of a line.** Only a Price Range packs; an intraday line keeps its nights.

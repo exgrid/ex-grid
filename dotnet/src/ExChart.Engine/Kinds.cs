@@ -120,8 +120,9 @@ public enum AxisValues
 }
 
 /// <summary>
-/// The calendar period candles merge into past the plot's pixels (ADR-0302): each is the market's own,
-/// so a merged candle is the week's or the month's bar, never an arbitrary run of rows.
+/// The period candles merge into past the plot's pixels (ADR-0302): each is the market's own,
+/// so a merged candle is the hour's, the week's or the month's bar, never an arbitrary run of rows.
+/// One within the day is counted from the day's open, the earliest time of day of the series' rows, to the quarter of an hour.
 /// </summary>
 public enum CandlePeriod
 {
@@ -139,6 +140,27 @@ public enum CandlePeriod
 
     /// <summary>A calendar year.</summary>
     Year,
+
+    /// <summary>One minute.</summary>
+    Minute,
+
+    /// <summary>Five minutes.</summary>
+    FiveMinutes,
+
+    /// <summary>A quarter of an hour.</summary>
+    FifteenMinutes,
+
+    /// <summary>Half an hour.</summary>
+    HalfHour,
+
+    /// <summary>An hour from the day's open: 09:30 to 10:30 where the day opens at half past nine.</summary>
+    Hour,
+
+    /// <summary>Four hours from the day's open, the day's last candle being what is left of it.</summary>
+    FourHours,
+
+    /// <summary>A day, midnight to midnight by the clock of the series' positions.</summary>
+    Day,
 }
 
 /// <summary>Which of a series' points carries a label (ADR-0813).</summary>

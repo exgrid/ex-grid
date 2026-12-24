@@ -49,8 +49,11 @@ export type AxisValues = 'dates' | 'numbers' | 'labels';
  */
 export type AxisClock = 'day' | 'minute' | 'second' | 'millisecond';
 
-/** The calendar period candles merge into past the plot's pixels (ADR-0302): each the market's own. */
-export type CandlePeriod = 'row' | 'week' | 'month' | 'quarter' | 'year';
+/**
+ * The period candles merge into past the plot's pixels (ADR-0302): each the market's own. One within the day is counted from the day's open, the
+ * earliest time of day of the series' rows, to the quarter of an hour.
+ */
+export type CandlePeriod = 'row' | 'minute' | 'fiveMinutes' | 'fifteenMinutes' | 'halfHour' | 'hour' | 'fourHours' | 'day' | 'week' | 'month' | 'quarter' | 'year';
 
 /** How a series' Interval is drawn (ADR-0303): whiskers at each point, or a band joining neighbours. */
 export type IntervalStyle = 'whiskers' | 'band';

@@ -17,7 +17,7 @@ import { fitLeastSquares, fitPolynomial, fitTheilSen, type FitSpace, type Fitted
 import {
     Interpolant1D, Interpolant2D, interpolateBilinear, interpolateLinear, interpolateNaturalCubicSpline, interpolateTriangles,
 } from '../src/interpolation';
-import { candlesOf } from '../src/price-ranges';
+import { candlePeriods, candlesOf } from '../src/price-ranges';
 import { readingAt, readingOfEdge, readingOfEvents, readingOfMark } from '../src/reading';
 import { chartFigures, chartSummary } from '../src/summary';
 import { buildScene, legendMembers, positionAt, yOf, type ChartScene, type LegendPlacement } from '../src/scene';
@@ -432,10 +432,7 @@ export class ChartCase {
             }
             case 'candles': {
                 const a = allow(args, 'candles', ['series', 'from', 'to', 'period']);
-                const period = string(a['period'], 'period');
-                if (period !== 'row' && period !== 'week' && period !== 'month' && period !== 'quarter' && period !== 'year') {
-                    throw new Error(`"${period}" is not a CandlePeriod.`);
-                }
+                const period = oneOf(a['period'], candlePeriods, 'CandlePeriod');
                 // A range the case leaves open is the whole axis, as the C# runner reads it.
                 const from = a['from'] === undefined ? -Infinity : position(a['from']);
                 const to = a['to'] === undefined ? Infinity : position(a['to']);
@@ -631,7 +628,7 @@ export class ChartCase {
             ...optionalPart('details', optional(e, 'details', v => list(v, 'details').map(detail))),
             ...optionalPart('edges', optional(e, 'edges', v => list(v, 'edges').map(edge))),
             ...optionalPart('bars', optional(e, 'bars', bars)),
-            ...optionalPart('mergeTo', optional(e, 'mergeTo', v => oneOf(v, ['row', 'week', 'month', 'quarter', 'year'], 'CandlePeriod'))),
+            ...optionalPart('mergeTo', optional(e, 'mergeTo', v => oneOf(v, candlePeriods, 'CandlePeriod'))),
             ...optionalPart('interval', optional(e, 'interval', interval)),
             ...optionalPart('xInterval', optional(e, 'xInterval', interval)),
             ...optionalPart('thinned', optional(e, 'thinned', summaries)),

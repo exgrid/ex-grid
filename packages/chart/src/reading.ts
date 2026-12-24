@@ -400,7 +400,7 @@ function candle(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, scene: Ch
     const period = piece.period;
     // The candles as drawn, over the range shown, so the tooltip reads what the plot draws.
     const candles = candlesOf(s, scene.xFrom, scene.xTo, period);
-    const c = candles.find(k => (period === 'row' ? k.from === x : periodStart(k.from, period) === periodStart(x, period)));
+    const c = candles.find(k => (period === 'row' ? k.from === x : periodStart(s, k.from, period) === periodStart(s, x, period)));
     if (c === undefined) {
         return s.bars.some(b => b.x === x) ? make(null, '(no value)', null) : make(null, 'no candle here', null);
     }

@@ -24,7 +24,7 @@ import {
     type LabelToPlace, type PlacedLabel, type Rect,
 } from './point-labels';
 import { keyColumnWidth, keyGap, maxRadius, pointKeys, pointScaleNotes, type ColourKey, type SizeKey } from './point-scales';
-import { candlePeriods, candlesOf, periodName, type DrawnCandle } from './price-ranges';
+import { candlePeriods, candlesOf, countCandles, makes, periodName, rowsApart, type DrawnCandle } from './price-ranges';
 import {
     endsOf, placeReferences, referenceNotes, sayPosition, sayReference, unlabelled, writeReference, type PlacedReferenceLine, type ReferencePiece, type ReferenceStroke,
 } from './reference-lines';
@@ -582,7 +582,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
 
     // The map of the positions' axis: proportional, or categories evenly spaced, centred in their slots.
     const room = barRoom(visible, categories ? slots.size : undefined, logX, from, to, plotWidth, lh, m.devicePixelRatio);
-    const inset = room === undefined ? 0 : room.inset;
+    const inset = Math.max(room === undefined ? 0 : room.inset, categories ? 0 : candleInset(visible, from, to, plotWidth));
     const forward = positionMap(axis, slots, from, to, plotLeft, plotWidth, inset);
     const map: Map1 = rises ? x => 2 * plotLeft + plotWidth - forward(x) : forward;
 
@@ -2018,6 +2018,17 @@ function barRoom(visible: readonly ChartSeries[], categories: number | undefined
     return of(slot, slot / 2);
 }
 
+// How far the first and the last position stand inside the plot of an axis on calendar time for its candles to (ADR-0301): half of one row's width.
+function candleInset(visible: readonly ChartSeries[], from: number, to: number, plotWidth: number): number {
+    const xs = visible.filter(s => s.kind === 'priceRange').flatMap(s => s.bars.flatMap(b => (b.x >= from && b.x <= to ? [b.x] : [])));
+    if (xs.length === 0 || to === from) {
+        return 0;
+    }
+    const gap = narrowestGap(xs);
+    const between = gap === undefined ? loneShare : gap / (to - from);
+    return plotWidth * between / (1 + between) / 2;
+}
+
 // Where the bars of one panel stand: each Amount's place in the group centred on its position.
 interface BarLayout {
     // Whether the bars lie (ADR-0753).
@@ -2237,26 +2248,23 @@ function rowWidthOf(visible: readonly ChartSeries[], map: Map1, from: number, to
 // The first of the market's periods whose candles fit three device pixels each, or the Consumer's fixed
 // one, which says so when it does not fit (ADR-0302).
 function mergeCandles(s: ChartSeries, from: number, to: number, devicePixels: number): { candles: readonly DrawnCandle[]; period: CandlePeriod; unfit: string | undefined } {
-    const fits = (count: number): boolean => count <= 1 || count * 3 <= devicePixels;
+    const most = Math.max(1, Math.floor(devicePixels / 3));
+    const drawn = (period: CandlePeriod): ReturnType<typeof mergeCandles> => ({ candles: candlesOf(s, from, to, period), period, unfit: undefined });
+    const none = (period: CandlePeriod, why: string): ReturnType<typeof mergeCandles> => ({ candles: [], period, unfit: `${s.name}: ${why}` });
     if (s.mergeTo !== undefined) {
         const fixed = s.mergeTo;
-        const candles = candlesOf(s, from, to, fixed);
-        return fits(candles.length) ? { candles, period: fixed, unfit: undefined }
-            : {
-                candles: [], period: fixed,
-                unfit: `${s.name}: ${grouped(candles.length)} ${fixed === 'row' ? 'rows' : `${periodName(fixed).toLowerCase()} candles`} do not fit; narrow the range.`,
-            };
-    }
-    let count = 0;
-    for (const period of candlePeriods) {
-        const candles = candlesOf(s, from, to, period);
-        if (fits(candles.length)) {
-            return { candles, period, unfit: undefined };
+        const what = fixed === 'row' ? 'rows' : `${periodName(fixed).toLowerCase()} candles`;
+        if (!makes(s, fixed)) {
+            return none(fixed, `rows ${rowsApart(s)} apart make no ${what}.`);
         }
-        count = candles.length;
+        const count = countCandles(s, from, to, fixed, Infinity);
+        return count <= most ? drawn(fixed) : none(fixed, `${grouped(count)} ${what} do not fit; narrow the range.`);
     }
-    // Not even years fit: nothing is drawn in slivers, and the chart says so (ADR-0302).
-    return { candles: [], period: 'year', unfit: `${s.name}: ${grouped(count)} yearly candles do not fit; narrow the range or widen the chart.` };
+    // A period is counted only until it is known not to fit, so a long run of minutes costs no candles that are not drawn.
+    const fitting = candlePeriods.find(period => makes(s, period) && countCandles(s, from, to, period, most + 1) <= most);
+    // Where not even years fit, nothing is drawn in slivers, and the chart says so (ADR-0302).
+    return fitting !== undefined ? drawn(fitting)
+        : none('year', `${grouped(countCandles(s, from, to, 'year', Infinity))} yearly candles do not fit; narrow the range or widen the chart.`);
 }
 
 function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: readonly DrawnCandle[], map: Map1, rowWidth: number, plot: Box,
@@ -2283,11 +2291,11 @@ function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: re
 }
 
 function titleOf(axis: ChartAxis, periods: readonly (readonly [period: CandlePeriod, fixed: boolean])[]): string {
-    let title = axis.title.length > 0 ? axis.title : axis.packed ? (axis.clock === 'day' ? 'Trading days' : 'Trading hours') : periods.some(p => p[0] !== 'row') ? 'Date' : '';
+    let title = axis.title.length > 0 ? axis.title : axis.packed ? (axis.clock === 'day' ? 'Trading days' : 'Trading hours') : periods.some(p => p[0] !== 'row') ? (axis.clock === 'day' ? 'Date' : 'Time') : '';
     if (axis.packed) {
         title += axis.clock === 'day' ? ' (closed days packed)' : ' (closed hours packed)';
     }
-    const distinct = [...new Map(periods.filter(p => p[0] !== 'row').map(p => [`${p[0]}|${String(p[1])}`, p] as const)).values()];
+    const distinct = [...new Map(periods.flatMap(([period, fixed]) => (period === 'row' ? [] : [[`${period}|${String(fixed)}`, [period, fixed]] as const]))).values()];
     const only = distinct[0];
     if (distinct.length === 1 && only !== undefined) {
         title += ` · ${periodName(only[0])} (merged from rows${only[1] ? '' : ' to fit'})`;

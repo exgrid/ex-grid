@@ -133,7 +133,7 @@ coarsest that tells every position of the chart's series whole. The chart finds 
 _Avoid_: resolution, granularity, precision, frequency; time axis (there is one Dates axis, with times or without)
 
 **Merged candle**:
-Consecutive candles drawn as one of the market's own periods (a week, a month, a quarter, a year) —
+Consecutive candles drawn as one of the market's own periods (from a minute, an hour and a day to a year) —
 first open, highest high, lowest low, last close, summed volume — when the plot has too few pixels for
 each; the axis title and the tooltip say so
 ([ADR-0302](./docs/adr/0302-past-the-plots-pixels-candles-merge-into-the-markets-own-periods.md)).

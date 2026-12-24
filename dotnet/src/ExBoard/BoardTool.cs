@@ -1247,6 +1247,7 @@ public static partial class BoardSpec
                 "low": { "type": "string", "description": "A priceRange's low column." },
                 "close": { "type": "string", "description": "A priceRange's close column." },
                 "volume": { "type": "string", "description": "A priceRange's volume column, optional." },
+                "mergeTo": { "enum": ["minute", "fiveMinutes", "fifteenMinutes", "halfHour", "hour", "fourHours", "day", "week", "month", "quarter", "year"], "description": "A priceRange's candle period; else the finest that fits the width." },
                 "label": { "type": "string", "description": "A column naming each point, for its tooltip." },
                 "panel": { "type": "string", "description": "The panel it is drawn in; series naming the same panel share it." },
                 "stack": { "type": "string", "description": "An amount's stack, for quantities that add up: a panel's amounts naming the same one stand on top of one another, and their total is said under this name." },
