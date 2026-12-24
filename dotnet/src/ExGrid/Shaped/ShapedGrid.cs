@@ -189,18 +189,17 @@ public sealed class ShapedGrid
             return GridSource.From<ShapedRow>(rows, row => row.Position);
         var figured = spec.Columns.Where(shown => shown.Aggregation is not null)
             // A count is a count whatever it counts, and is written as one.
-            .Select(shown => (shown.Column, Aggregation: shown.Aggregation!.Value, Held: snapshot[shown.Column],
-                Code: Parsed(shown, shown.Aggregation == Aggregation.Count ? IntegerFormat : CodeOf(shown, hasTime: false)!)))
+            .Select(shown => (shown.Column, shown.Computed, Aggregation: shown.Aggregation!.Value, Held: snapshot[shown.Column],
+                Code: Parsed(shown, shown.Aggregation == ShapedAggregation.Count ? IntegerFormat : CodeOf(shown, hasTime: false)!)))
             .ToArray();
         IReadOnlyDictionary<string, ShapedFigure> FiguresOf(IReadOnlyList<ShapedRow> under)
         {
             var figures = new Dictionary<string, ShapedFigure>(StringComparer.Ordinal);
-            foreach (var (column, aggregation, held, code) in figured)
+            foreach (var (column, computed, aggregation, held, code) in figured)
             {
-                var sum = new AggregateAccumulator();
-                foreach (var row in under)
-                    sum.Add(snapshot.ValueAt(row.At, held));
-                var result = sum.Read(aggregation);
+                var result = aggregation == ShapedAggregation.RatioOfSums
+                    ? RatioOf(computed ?? throw new InvalidOperationException($"Internal: column '{column}' has no formula."), snapshot, under)
+                    : Folded(snapshot, held, aggregation, under);
                 if (!result.IsEmpty)
                     figures.Add(column, new ShapedFigure(aggregation, result, code));
             }
@@ -238,6 +237,32 @@ public sealed class ShapedGrid
             },
             KeyOf, trailing);
     }
+
+    private static AggregateResult Folded(Snapshot snapshot, SnapshotColumn held, ShapedAggregation aggregation, IReadOnlyList<ShapedRow> under)
+    {
+        var sum = new AggregateAccumulator();
+        foreach (var row in under)
+            sum.Add(snapshot.ValueAt(row.At, held));
+        return sum.Read(aggregation switch
+        {
+            ShapedAggregation.Sum => Aggregation.Sum,
+            ShapedAggregation.Count => Aggregation.Count,
+            ShapedAggregation.Average => Aggregation.Average,
+            ShapedAggregation.Max => Aggregation.Max,
+            ShapedAggregation.Min => Aggregation.Min,
+            _ => throw new InvalidOperationException($"Internal: {aggregation} is folded from no values."),
+        });
+    }
+
+    // A ratio's own total (ADR-0802), which is Blank, and so no figure, where its divisor sums to 0.
+    private static AggregateResult RatioOf(ComputedColumn computed, Snapshot snapshot, IReadOnlyList<ShapedRow> under) =>
+        computed.RatioOfSums(snapshot, under.Select(row => row.At)) switch
+        {
+            null => AggregateResult.Empty,
+            decimal exact => AggregateResult.Of(exact),
+            double number => AggregateResult.Of(number),
+            var other => throw new InvalidOperationException($"Internal: a ratio of sums came to a {other.GetType().Name}."),
+        };
 
     // One past the numbers a grid's engine compares stands at their end, and one it would read as 0 at 0, rather than be
     // refused as a value of the data is.
@@ -372,11 +397,11 @@ public sealed class ShapedGrid
     // The header a column is drawn under: what its figures are is said beside it, unless they are sums (ADR-0801).
     private static string HeaderOf(ShapedColumn shown) => shown.Aggregation switch
     {
-        null or Aggregation.Sum => shown.Header,
-        Aggregation.Count => $"{shown.Header} (count)",
-        Aggregation.Average => $"{shown.Header} (average)",
-        Aggregation.Max => $"{shown.Header} (max)",
-        Aggregation.Min => $"{shown.Header} (min)",
+        null or ShapedAggregation.Sum or ShapedAggregation.RatioOfSums => shown.Header,
+        ShapedAggregation.Count => $"{shown.Header} (count)",
+        ShapedAggregation.Average => $"{shown.Header} (average)",
+        ShapedAggregation.Max => $"{shown.Header} (max)",
+        ShapedAggregation.Min => $"{shown.Header} (min)",
         var other => throw new InvalidOperationException($"Internal: a grid shows no {other}."),
     };
 
@@ -393,7 +418,7 @@ public sealed class ShapedGrid
                 decimal number => Math.Sign(number),
                 long number => Math.Sign(number),
                 double number => double.IsNaN(number) ? 0 : Math.Sign(number),
-                ShapedFigure { Aggregation: Aggregation.Count } or MadeText => 0,
+                ShapedFigure { Aggregation: ShapedAggregation.Count } or MadeText => 0,
                 ShapedFigure figure => figure.Result.IsNumber ? Math.Sign(figure.Result.Number) : 0,
                 _ => throw new InvalidOperationException($"A number column tones the numbers it reads, and was handed a {value.GetType().Name}."),
             };
@@ -426,7 +451,7 @@ public sealed class ShapedFigure
 {
     private readonly FormatCode _code;
 
-    internal ShapedFigure(Aggregation aggregation, AggregateResult result, FormatCode code)
+    internal ShapedFigure(ShapedAggregation aggregation, AggregateResult result, FormatCode code)
     {
         Aggregation = aggregation;
         Result = result;
@@ -434,7 +459,7 @@ public sealed class ShapedFigure
     }
 
     /// <summary>What the figure is.</summary>
-    public Aggregation Aggregation { get; }
+    public ShapedAggregation Aggregation { get; }
 
     /// <summary>The Aggregation's answer, a number or an error, and never empty: a group every value of which is a Blank has no
     /// figure.</summary>

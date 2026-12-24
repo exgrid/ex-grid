@@ -260,6 +260,11 @@ class HeldDecimal extends HeldColumn implements DecimalColumn {
         return this.isBlank(row) ? null : Object.freeze({ mantissa: elementAt(this.#mantissas, row), scale: elementAt(this.#scales, row) });
     }
 
+    /** The column's numbers as they are held. */
+    get heldNumbers(): HeldNumbers {
+        return { kind: 'decimal', mantissas: this.#mantissas, scales: this.#scales, blanks: this.heldBlanks };
+    }
+
     /** The runs' rows as one column. */
     static assembled(name: string, caption: string, runs: readonly ColumnRun[]): HeldDecimal {
         const total = runLength(runs);
@@ -292,6 +297,11 @@ class HeldDouble extends HeldColumn implements DoubleColumn {
         return this.isBlank(row) ? 0n : BigInt.asUintN(64, elementAt(this.#bits, row));
     }
 
+    /** The column's numbers as they are held. */
+    get heldNumbers(): HeldNumbers {
+        return { kind: 'double', values: this.#values, blanks: this.heldBlanks };
+    }
+
     /** The runs' rows as one column, each double's bits as they are held. */
     static assembled(name: string, caption: string, runs: readonly ColumnRun[]): HeldDouble {
         const total = runLength(runs);
@@ -312,6 +322,12 @@ class HeldWhole<K extends 'integer' | 'date'> extends HeldColumn implements Snap
 
     valueAt(row: number): bigint | null {
         return this.isBlank(row) ? null : elementAt(this.#values, row);
+    }
+
+    /** The column's numbers as they are held; a Date's ticks are no number of its own. */
+    get heldNumbers(): HeldNumbers {
+        if (this.kind !== 'integer') throw new TypeError(`The column '${this.name}' is a ${this.kind}, which holds no numbers.`);
+        return { kind: 'integer', values: this.#values, blanks: this.heldBlanks };
     }
 
     /** The runs' rows as one column of `kind`. */
@@ -341,6 +357,29 @@ class HeldBoolean extends HeldColumn implements BooleanColumn {
         const values = assembledArray(runs, total, length => new Uint8Array(length), run => heldOf(run.column, HeldBoolean).#values);
         return new HeldBoolean(name, caption, total, assembledBlanks(runs, total), values);
     }
+}
+
+/** A number column's values as they are held, for a reader of every row, which `valueAt` would make an object of
+ * for each. A Blank's slot holds a zero, and its byte in `blanks` is 1. */
+export type HeldNumbers = { readonly blanks: Uint8Array | undefined } & (
+    | { readonly kind: 'decimal'; readonly mantissas: readonly bigint[]; readonly scales: Uint8Array }
+    | { readonly kind: 'double'; readonly values: Float64Array }
+    | { readonly kind: 'integer'; readonly values: BigInt64Array });
+
+/** The numbers `column` holds; a column of any other kind, or one this package did not make, is refused. */
+export function heldNumbersOf(column: SnapshotColumn): HeldNumbers {
+    if (column instanceof HeldDecimal || column instanceof HeldDouble || column instanceof HeldWhole) return column.heldNumbers;
+    throw new TypeError(`The column '${column.name}' is no number column @ex-grid/data made.`);
+}
+
+/** A Decimal column of values already canonical, a byte of 1 in `blanks` for each Blank, taken as they are and not copied. */
+export function decimalColumnOf(name: string, mantissas: readonly bigint[], scales: Uint8Array, blanks: Uint8Array | undefined): DecimalColumn {
+    return new HeldDecimal(name, name, mantissas.length, blanks, mantissas, scales);
+}
+
+/** A Double column of `values`, a byte of 1 in `blanks` for each Blank, taken as they are and not copied. */
+export function doubleColumnOf(name: string, values: Float64Array, blanks: Uint8Array | undefined): DoubleColumn {
+    return new HeldDouble(name, name, values.length, blanks, values);
 }
 
 /**
@@ -416,6 +455,13 @@ export function lineageOf(snapshot: Snapshot, what: string): Lineage {
 export function nextSnapshot(columns: readonly SnapshotColumn[], rowCount: number, recordKey: string | undefined, version: bigint,
     lineage: Lineage): Snapshot {
     return new HeldSnapshot(columns, rowCount, recordKey, version, lineage);
+}
+
+/** The rows of `snapshot`, at its version and under its Record Key, with `added` after its own columns, which both
+ * Snapshots share. The caller has checked that no name is taken twice and that each column added holds those rows. */
+export function snapshotWith(snapshot: Snapshot, added: readonly SnapshotColumn[]): Snapshot {
+    return new HeldSnapshot([...snapshot.columns, ...added], snapshot.rowCount, snapshot.recordKey, snapshot.version,
+        lineageOf(snapshot, 'What gains columns'));
 }
 
 // ---- building ------------------------------------------------------------------------------------

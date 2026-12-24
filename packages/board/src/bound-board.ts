@@ -10,7 +10,9 @@ import {
     engineFilterOf, FetchingGridSource, GridViewState, GridViewStateJsonError, InMemoryGridSource, sameGridFilter, type ColumnViewState, type GridColumn, type GridFilter,
     type GridSelection, type GridSource,
 } from '@ex-grid/core';
-import { BoardRefusedError, type BoardInput, type DataShape, type DataShapeColumn, type Snapshot, type SnapshotKind } from '@ex-grid/data';
+import {
+    BoardRefusedError, type BoardInput, type ComputedSnapshot, type DataShape, type DataShapeColumn, type Snapshot, type SnapshotKind,
+} from '@ex-grid/data';
 import { SnapshotPivotSource, writePivotLayoutJson, type PivotLayout, type PivotSource } from '@ex-grid/pivot-engine';
 import { BoardChartChange, BoardDiff, BoardGridChange, BoardGridGroups, BoardPivotChange, kindsOf, placed, type BoardSheetChange } from './board-diff';
 import { BoardOutput } from './board-output';
@@ -31,6 +33,7 @@ import {
 import { boardValueOf, declaredChartData, gridValueOf } from './snapshot-values';
 import { defined, elementAt, messageOf } from './must';
 import { taggedFilter } from './tagged-filter';
+import { quoted } from './words';
 
 /** What a grid's selection is read by: its rectangles, in the rows the grid shows; a {@link @ex-grid/core#GridSelection} is one. */
 export type SelectedRows = Pick<GridSelection, 'ranges'>;
@@ -65,9 +68,11 @@ export type BoundView = BoundGridView | BoundPivotView | BoundChartView | BoundF
 export const boardChartPixels = 2048;
 
 /**
- * Binds each of `board`'s inputs to the Snapshot `data` holds under its name, and makes each view. Nothing is
+ * Binds each of `board`'s inputs to the Snapshot `data` holds under its name, computes the columns it computes, once
+ * and over every row (ADR-0802), and makes each view. Nothing is
  * drawn unless every input binds and every view can be made: an input with no data, a Snapshot whose shape is not
- * the declaration, a chart its spec cannot draw from the data and a sheet in a locale ExSheet holds no culture for are refused, with a {@link @ex-grid/data#BoardRefusedError}
+ * the declaration, or that already holds a column the input computes, an answer wider than a decimal, a chart its spec
+ * cannot draw from the data and a sheet in a locale ExSheet holds no culture for are refused, with a {@link @ex-grid/data#BoardRefusedError}
  * naming the input or the path. Data for a name the Board does not declare is not read.
  */
 export function bindBoard(board: BoardReading, data: Readonly<Record<string, Snapshot>>, options: BindBoardOptions = {}): BoundBoard {
@@ -84,7 +89,8 @@ export function bindBoard(board: BoardReading, data: Readonly<Record<string, Sna
  * narrowing the Board's links put on it; a pivot's source is made by the source's {@link BoardSource.pivot}, given
  * that narrowing; a chart is read through its {@link BoardSource.thin} (ADR-0344), from its first answers before the
  * Board is handed back; and a link from a pivot asks its {@link BoardSource.under} (ADR-0345). An input named in both
- * `data` and `sources`, and a pivot, a chart or such a link over a source that does not answer what it asks, is
+ * `data` and `sources`, one that computes columns held where the data lives (ADR-0802), whose source answers them itself,
+ * and a pivot, a chart or such a link over a source that does not answer what it asks, is
  * refused with a {@link @ex-grid/data#BoardRefusedError} naming the path. The counterpart of C#'s `BoundBoard.BindAsync`.
  */
 export async function bindBoardThrough(board: BoardReading, data: Readonly<Record<string, Snapshot>>, sources: Readonly<Record<string, BoardSource>>,
@@ -95,6 +101,12 @@ export async function bindBoardThrough(board: BoardReading, data: Readonly<Recor
         if (source === undefined) continue;
         if (Object.hasOwn(data, input.name)) {
             throw new BoardRefusedError(`inputs.${input.name}`, `Input '${input.name}' is bound both to a Snapshot and to a source held on a server.`);
+        }
+        // Its sort, its filter and its pivots run there, over the source's own columns: one computed here would be shown and
+        // could not be sorted by (ADR-0802).
+        if (input.computed.length > 0) {
+            throw new BoardRefusedError(input.name, `Input '${input.name}' is held on a server, which computes no column for a Board; `
+                + `have the source answer ${quoted(input.computed.map(column => column.name))}, and declare ${input.computed.length === 1 ? 'it' : 'them'} in columns.`);
         }
         held.set(input.name, source);
     }
@@ -146,25 +158,40 @@ function firstFailure<T>(settled: readonly PromiseSettledResult<T>[]): T[] {
     });
 }
 
-function bindData(board: BoardReading, data: Readonly<Record<string, Snapshot>>, held: ReadonlyMap<string, BoardSource>): Map<string, Snapshot> {
-    const bound = new Map<string, Snapshot>();
+// What the inputs held in memory are bound to: the Snapshots the host gave, and, for each input that computes columns,
+// the one that holds them after the host's own (ADR-0802).
+interface BoundData {
+    readonly host: ReadonlyMap<string, Snapshot>;
+    readonly computed: ReadonlyMap<string, ComputedSnapshot>;
+}
+
+function bindData(board: BoardReading, data: Readonly<Record<string, Snapshot>>, held: ReadonlyMap<string, BoardSource>): BoundData {
+    const host = new Map<string, Snapshot>();
+    const computed = new Map<string, ComputedSnapshot>();
     for (const input of board.inputs) {
         if (held.has(input.name)) continue;
         const snapshot = Object.hasOwn(data, input.name) ? data[input.name] : undefined;
         if (snapshot === undefined) throw new BoardRefusedError(`inputs.${input.name}`, `Input '${input.name}' is bound to no data.`);
-        bound.set(input.name, input.bind(snapshot));
+        host.set(input.name, input.bind(snapshot));
+        if (input.computed.length > 0) computed.set(input.name, input.withComputed(snapshot));
     }
-    return bound;
+    return { host, computed };
+}
+
+// The Snapshots the views read.
+function readBy({ host, computed }: BoundData): ReadonlyMap<string, Snapshot> {
+    return new Map([...host, ...[...computed].map(([name, { snapshot }]) => [name, snapshot] as const)]);
 }
 
 // The views made, the Diff laid over them, each chart to be read through its sources, by its place in the Board, and each
 // figure to be asked of one.
-function make(board: BoardReading, bound: ReadonlyMap<string, Snapshot>, held: ReadonlyMap<string, BoardSource>, options: BindBoardOptions): {
+function make(board: BoardReading, data: BoundData, held: ReadonlyMap<string, BoardSource>, options: BindBoardOptions): {
     readonly board: BoundBoard;
     readonly thinned: readonly { readonly chart: BoundChartView; readonly at: number }[];
     readonly figures: readonly BoundFigureView[];
 } {
     const { locale = 'invariant', diff: handed = BoardDiff.empty, drawn } = options;
+    const bound = readBy(data);
     const since = drawn === undefined || drawn === board ? undefined : handed.since(drawn, board);
     const diff = since === undefined ? handed : since.diff;
     const inputs = new Map(board.inputs.map(input => [input.name, input]));
@@ -279,7 +306,7 @@ function make(board: BoardReading, bound: ReadonlyMap<string, Snapshot>, held: R
             default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
         }
     }
-    const made = new BoundBoard(board, bound, held, inputs, views, dropped);
+    const made = new BoundBoard(board, data.host, data.computed, held, inputs, views, dropped);
     for (const view of views) if (view.kind === 'grid') view.begin(() => { made.tellFailed(); });
     const thinned = views.flatMap((view, at) => view.kind === 'chart' && view.thinned ? [{ chart: view, at }] : []);
     for (const { chart } of thinned) chart.asks(() => made.askChart(chart.view.id));
@@ -301,6 +328,7 @@ function heldData(bound: ReadonlyMap<string, Snapshot>, name: string): Snapshot 
  */
 export class BoundBoard {
     readonly #inputs: ReadonlyMap<string, BoardInput>;
+    readonly #read: ReadonlyMap<string, Snapshot>;
     readonly #conditions = new Map<BoardLink, LinkCondition>();
     readonly #taken = new Map<string, { readonly condition: LinkCondition; readonly from: Snapshot }>();
     readonly #listeners = new Set<() => void>();
@@ -308,7 +336,8 @@ export class BoundBoard {
 
     /** The Board. */
     readonly board: BoardReading;
-    /** The Snapshot each input held in memory is bound to. */
+    /** The Snapshot each input held in memory is bound to: the one the host gave, without the columns the Board
+     * computes, which the views read from Snapshots of their own (ADR-0802). */
     readonly data: ReadonlyMap<string, Snapshot>;
     /** The source each input held where the data lives is bound to (ADR-0343). */
     readonly sources: ReadonlyMap<string, BoardSource>;
@@ -317,12 +346,17 @@ export class BoundBoard {
     /** What of the Diff laid over at binding no longer fit the Board, one sentence per part naming its path
      * ({@link BoardDiff.fitTo}); empty when everything applied. */
     readonly dropped: readonly string[];
+    /** @internal For each input that computes columns, the Snapshot its views read, and how many rows of each column are
+     * Blank and why (ADR-0802). */
+    readonly computed: ReadonlyMap<string, ComputedSnapshot>;
 
     /** @internal Made by {@link bindBoard} and {@link bindBoardThrough}. */
-    constructor(board: BoardReading, data: ReadonlyMap<string, Snapshot>, sources: ReadonlyMap<string, BoardSource>, inputs: ReadonlyMap<string, BoardInput>,
-        views: readonly BoundView[], dropped: readonly string[]) {
+    constructor(board: BoardReading, data: ReadonlyMap<string, Snapshot>, computed: ReadonlyMap<string, ComputedSnapshot>, sources: ReadonlyMap<string, BoardSource>,
+        inputs: ReadonlyMap<string, BoardInput>, views: readonly BoundView[], dropped: readonly string[]) {
         this.board = board;
         this.data = data;
+        this.computed = computed;
+        this.#read = readBy({ host: data, computed });
         this.sources = sources;
         this.#inputs = inputs;
         this.views = Object.freeze([...views]);
@@ -534,7 +568,8 @@ export class BoundBoard {
      * What confirming output `name` hands on (ADR-0340, Q6): the values its grid's selection holds in its columns,
      * on its input, with the version of the input's data they were taken against, over a source held on a server the
      * version of the page they were read from; undefined while its grid selects nothing, or what
-     * {@link BoundGridView.withheld} says is not handed on. Nothing is raised by a selection on the way: only this, called
+     * {@link BoundGridView.withheld} says is not handed on. Its rows are of the Snapshot the host bound, never of the one
+     * the Board computed columns into (ADR-0802). Nothing is raised by a selection on the way: only this, called
      * when the user confirms. A name the Board does not declare is refused with a `RangeError`.
      */
     confirm(name: string): BoardOutput | undefined {
@@ -545,7 +580,9 @@ export class BoundBoard {
         const grid = this.view(declared.from);
         if (grid.kind !== 'grid') throw new Error(`Internal: output '${name}' is from view '${declared.from}', which is not a grid.`);
         const input = this.#input(grid.view.grid.data);
-        return new BoardOutput(name, input.name, taken.from, taken.condition, declared.on.map(column => {
+        // The rows stand where they stood; only the Snapshot they are told of is the host's.
+        const from = taken.from === this.#read.get(input.name) ? heldData(this.data, input.name) : taken.from;
+        return new BoardOutput(name, input.name, from, taken.condition, declared.on.map(column => {
             const kind = input.column(column)?.kind;
             if (kind === undefined) throw new Error(`Internal: output '${name}' hands on column '${column}', which input '${input.name}' does not declare.`);
             return kind;
@@ -602,7 +639,7 @@ export class BoundBoard {
                 if (thin === undefined) throw new Error(`Internal: chart '${id}' reads input '${name}' through a source that thins nothing.`);
                 sources.set(name, { thin: (query, asked) => thin({ view: id, chart: query, narrowing }, asked) });
             } else {
-                const snapshot = heldData(this.data, name);
+                const snapshot = heldData(this.#read, name);
                 sources.set(name, chartSourceOver(declaredChartData(snapshot, input, narrowing.length === 0 ? undefined : narrowedPositions(snapshot, narrowing)), snapshot.version));
             }
         }
@@ -619,7 +656,7 @@ export class BoundBoard {
     readFigure(view: BoundFigureView): void {
         const narrowing = this.#narrowingOf(view.view.id);
         const { figure } = view.view;
-        const data = (name: string): Snapshot => heldData(this.data, name);
+        const data = (name: string): Snapshot => heldData(this.#read, name);
         view.show({
             figure: figureOver(data, figure, narrowing), compared: figure.compare.map(one => figureOver(data, one, narrowing)),
             trend: figure.trend === undefined ? undefined : { points: trendOver(data, figure.trend, narrowing) },
@@ -655,7 +692,7 @@ export class BoundBoard {
         const ask = this.#asker(narrowing, signal);
         const measured = async (measure: FigureMeasure): Promise<FigureAnswer> => {
             const source = this.sources.get(measure.data);
-            return source === undefined ? figureOver(name => heldData(this.data, name), { ...measure, per: undefined }, narrowing)
+            return source === undefined ? figureOver(name => heldData(this.#read, name), { ...measure, per: undefined }, narrowing)
                 : measureServed(ask, measure, source.pivotWithin !== undefined);
         };
         const over = async (part: FigurePart): Promise<FigureAnswer> => {
@@ -664,7 +701,7 @@ export class BoundBoard {
         };
         const along = async (measure: FigureMeasure, trend: FigureTrend): Promise<TrendMeasured> => {
             const source = this.sources.get(measure.data);
-            return source === undefined ? trendMeasured(heldData(this.data, measure.data), measure, trend, narrowing)
+            return source === undefined ? trendMeasured(heldData(this.#read, measure.data), measure, trend, narrowing)
                 : trendServed(ask, measure, trend, source.pivotWithin !== undefined);
         };
         const history = async (trend: FigureTrend): Promise<FigureAnswers['trend']> => {
@@ -772,8 +809,8 @@ export class BoundBoard {
                 }
                 const path = `views[${this.board.views.findIndex(v => v.id === id)}].chart`;
                 try {
-                    view.read(readChart(view.view, this.data, this.#inputs, path,
-                        conditions.length === 0 ? undefined : name => narrowedPositions(heldData(this.data, name), conditions)));
+                    view.read(readChart(view.view, this.#read, this.#inputs, path,
+                        conditions.length === 0 ? undefined : name => narrowedPositions(heldData(this.#read, name), conditions)));
                 } catch (error) { // oxlint-disable-line ex-grid/no-catch -- a chart its spec cannot draw from the rows let through says why in its place (spine rule 1)
                     if (!(error instanceof BoardRefusedError)) throw error;
                     view.refuse(`${error.path}: ${error.message}`);
@@ -845,7 +882,8 @@ export class BoundGridView {
     readonly kind = 'grid';
     /** The view as the Board writes it. */
     readonly view: BoardGridView;
-    /** The Snapshot its input is bound to, or undefined where its rows are fetched from a source held on a server. */
+    /** The Snapshot its rows are of: the one its input is bound to, with the columns the input computes after its own
+     * (ADR-0802); undefined where its rows are fetched from a source held on a server. */
     readonly snapshot: Snapshot | undefined;
     /** The grid's source, over the rows its links let through, under the spec's sort and filter and the user's. */
     readonly source: GridSource<ShapedRow>;
@@ -1150,7 +1188,8 @@ export class BoundPivotView {
     readonly kind = 'pivot';
     /** The view as the Board writes it. */
     readonly view: BoardPivotView;
-    /** The Snapshot its input is bound to, or undefined where the input is held on a server. */
+    /** The Snapshot it is computed over: the one its input is bound to, with the columns the input computes after its
+     * own (ADR-0802); undefined where the input is held on a server. */
     readonly snapshot: Snapshot | undefined;
     /** Whether its input is held on a server: its source is the one the input's {@link BoardSource.pivot} made, and the
      * rows under its cells are asked of {@link BoardSource.under} ({@link BoundBoard.selectCellsThrough}). */
@@ -1348,7 +1387,7 @@ export class BoundChartView {
     }
 }
 
-// A chart reads only what its inputs declare: a column the source has beside them is not there for it (ADR-0341).
+// A chart reads only what its inputs declare or compute: a column the source has beside them is not there for it (ADR-0341).
 function readChart(view: BoardChartView, bound: ReadonlyMap<string, Snapshot>, inputs: ReadonlyMap<string, BoardInput>, path: string,
     narrowed: ((name: string) => readonly number[]) | undefined): ChartSpecReading {
     try {

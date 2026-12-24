@@ -19,6 +19,7 @@ function view(shown: BoardView): Json {
             return { ...base, columns: shown.grid.columns.map(c => ({
                 column: c.column, kind: c.kind, header: c.header, format: c.format === undefined ? null : c.format, ...(c.tone === undefined ? {} : { tone: c.tone }),
                 ...(c.aggregation === undefined ? {} : { aggregation: c.aggregation }),
+                ...(c.computed === undefined ? {} : { computed: c.computed.formula }),
             })), ...(shown.grid.groupBy.length === 0 ? {} : { groupBy: [...shown.grid.groupBy] }),
             ...(shown.grid.openLevels === 0 ? {} : { openLevels: shown.grid.openLevels }), ...(shown.grid.grandTotalRow ? { grandTotalRow: true } : {}) };
         case 'pivot':
@@ -81,7 +82,10 @@ function cell(value: BoardValue, kind: SnapshotKind): Json {
 function summary(board: BoardReading): JsonObject {
     return {
         title: board.title,
-        inputs: board.inputs.map(input => ({ name: input.name, columns: input.columns.map(c => ({ name: c.name, type: c.kind })) })),
+        inputs: board.inputs.map(input => ({
+            name: input.name, columns: input.columns.map(c => ({ name: c.name, type: c.kind })),
+            ...(input.computed.length === 0 ? {} : { computed: input.computed.map(c => ({ name: c.name, formula: c.formula, type: c.kind })) }),
+        })),
         views: board.views.map(view),
         layout: board.layout.map(row => ({ cells: row.cells.map(c => [c.view, c.width]), height: row.height })),
         links: board.links.map(l => ({ from: l.from, to: [...l.to], on: [...l.on] })),

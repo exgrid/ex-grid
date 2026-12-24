@@ -8,10 +8,10 @@ import {
     type CellTone, type GridColumn, type GridColumnWidth, type GridFilter, type GridRowGroup, type InMemorySourceOptions, type RowKind, type SortSpec,
 } from '@ex-grid/core';
 import {
-    AggregateAccumulator, aggregatePartsOf, BoardRefusedError, decimalCanonical, decimalText, ticksOfTemporal, type Aggregation, type AggregateResult,
-    type DataShapeColumn, type Snapshot, type SnapshotColumn, type SnapshotKind,
+    AggregateAccumulator, aggregatePartsOf, BoardRefusedError, decimalCanonical, decimalText, decimalToNumber, ticksOfTemporal, type Aggregation, type AggregateResult,
+    type ComputedColumn, type DataShapeColumn, type Snapshot, type SnapshotColumn, type SnapshotDecimal, type SnapshotKind,
 } from '@ex-grid/data';
-import { checkUngathered, drawnHeader, refusedAt, specColumn, type GridViewSpecReading, type ShapedColumn, type ShapedTone } from './grid-view-spec';
+import { checkUngathered, drawnHeader, refusedAt, specColumn, type GridViewSpecReading, type ShapedAggregation, type ShapedColumn, type ShapedTone } from './grid-view-spec';
 import { tupleKey } from './link-condition';
 import { defined, unreachable } from './must';
 import { foldSnapshotValue } from './snapshot-values';
@@ -75,12 +75,12 @@ export class ShapedFigure {
     readonly #code: FormatCode;
 
     /** What the figure is. */
-    readonly aggregation: Aggregation;
+    readonly aggregation: ShapedAggregation;
     /** The Aggregation's answer: a number, or an error. */
     readonly result: Exclude<AggregateResult, { readonly kind: 'empty' }>;
 
     /** @internal Made for a row that stands for others. */
-    constructor(aggregation: Aggregation, result: Exclude<AggregateResult, { readonly kind: 'empty' }>, code: FormatCode) {
+    constructor(aggregation: ShapedAggregation, result: Exclude<AggregateResult, { readonly kind: 'empty' }>, code: FormatCode) {
         this.aggregation = aggregation;
         this.result = result;
         this.#code = code;
@@ -138,7 +138,8 @@ export function shapedRows(snapshot: Snapshot): readonly ShapedDetailRow[] {
  * The grid's columns for `spec` over `snapshot`, in the spec's order, at the View State's widths, writing their
  * text in `locale` (`invariant` by default, ADR-0370 section 10). Refused, with a {@link @ex-grid/data#BoardRefusedError} naming
  * the input: a column the Snapshot does not hold, or holds as another kind than the input declares; and a Decimal
- * with more significant digits than a grid's number shows, which it would show rounded (spine rule 1).
+ * with more significant digits than a grid's number shows, which it would show rounded (spine rule 1); in a column the
+ * Board computes, only one whose text by the column's format would differ from the exact value's (ADR-0802).
  */
 export function shapedColumns(snapshot: Snapshot, spec: GridViewSpecReading, locale = 'invariant'): readonly GridColumn<ShapedRow>[] {
     return totalled(checkedColumns(snapshot, spec, locale), spec);
@@ -222,16 +223,46 @@ function widthOf(spec: GridViewSpecReading, shown: ShapedColumn): GridColumnWidt
     return state.width;
 }
 
-// A Decimal with more significant digits than a grid's number shows would be shown rounded (spine rule 1).
+// A Decimal with more significant digits than a grid's number shows would be shown rounded (spine rule 1). A quotient has
+// nearly always more, so a column the Board computes is refused only where the text the format gives it would tell
+// another value than the exact one's (ADR-0802).
 function checkDigits(shown: ShapedColumn, held: SnapshotColumn, rowCount: number): void {
     if (held.kind !== 'decimal') return;
+    const isShown = shown.computed === undefined ? () => false : shownExactly(parsed(shown, codeOf(shown, false)));
     for (let row = 0; row < rowCount; row++) {
         const value = held.valueAt(row);
-        if (value !== null && significantDigits(value) > exactDecimalDigits) {
+        if (value !== null && significantDigits(value) > exactDecimalDigits && !isShown(value)) {
             throw new BoardRefusedError(shown.column, `Column '${shown.column}' holds a value of ${significantDigits(value)} significant digits, `
                 + `and a grid shows a number to ${exactDecimalDigits}; it would be shown rounded.`);
         }
     }
+}
+
+/**
+ * @internal Whether a grid's number shows a Decimal, under `code`, as the text its exact value has. The two texts part
+ * only where the fifteen digits a grid's number keeps end on a half of the last place shown, which the exact value lies
+ * beside: told by arithmetic for nearly every value, since writing each twice costs a million rows a second and a half.
+ */
+export function shownExactly(code: FormatCode): (value: SnapshotDecimal) => boolean {
+    const step = halfSteps(code.code);
+    return value => {
+        const steps = Math.abs(Number(value.mantissa)) / 10 ** value.scale * step;
+        // A half is a whole number of steps, and the fifteen digits and the two divisions move the value by less than
+        // a part in 10^13. Past 10^13 steps nothing can be told apart, and an exponent has no step.
+        if (steps < 1e13 && Math.abs(steps - Math.round(steps)) > steps * 1e-13) return true;
+        return code.format(value, 'invariant') === code.format(gridNumberOf(value), 'invariant');
+    };
+}
+
+// How many steps one is, each a tenth of the last place `code` shows, of which its halves are five. The places are the most
+// of its sections', a digit in quoted text counted in, which only makes the steps finer; a percent shows two more.
+function halfSteps(code: string): number {
+    if (/e/iu.test(code)) return Number.POSITIVE_INFINITY;
+    const places = code.split(';').map(section => {
+        const point = section.indexOf('.');
+        return (point < 0 ? 0 : section.slice(point).replaceAll(/[^0#]/gu, '').length) + 2 * section.replaceAll(/[^%]/gu, '').length;
+    });
+    return 10 ** (Math.max(...places) + 1);
 }
 
 // ---- Groups and totals (ADR-0801) -----------------------------------------------------------------
@@ -282,14 +313,12 @@ export function columnsIn(snapshot: Snapshot, spec: GridViewSpecReading, locale:
 export function rowsOptions(snapshot: Snapshot, spec: GridViewSpecReading, columns: readonly GridColumn<ShapedRow>[]): InMemorySourceOptions<ShapedRow> {
     const { groupBy, openLevels, grandTotalRow } = spec;
     const figured = spec.columns.flatMap(shown => (shown.aggregation === undefined ? [] : [{
-        column: shown.column, aggregation: shown.aggregation, held: snapshot.column(shown.column),
+        column: shown.column, computed: shown.computed, aggregation: shown.aggregation, held: snapshot.column(shown.column),
         // A count is a count whatever it counts, and is written as one.
         code: parsed(shown, shown.aggregation === 'count' ? integerFormat : codeOf(shown, false)),
     }]));
-    const figuresOf = (rows: readonly ShapedDetailRow[]): ReadonlyMap<string, ShapedFigure> => new Map(figured.flatMap(({ column, aggregation, held, code }) => {
-        const sum = new AggregateAccumulator(aggregatePartsOf(aggregation));
-        for (const { at } of rows) foldSnapshotValue(sum, held.valueAt(at), held.kind);
-        const result = sum.read(aggregation);
+    const figuresOf = (rows: readonly ShapedDetailRow[]): ReadonlyMap<string, ShapedFigure> => new Map(figured.flatMap(({ column, computed, aggregation, held, code }) => {
+        const result = aggregation === 'ratioOfSums' ? ratioOf(defined(computed, `the formula of '${column}'`), snapshot, rows) : folded(held, aggregation, rows);
         return result.kind === 'empty' ? [] : [[column, new ShapedFigure(aggregation, result, code)] as const];
     }));
     const keyed = groupBy.map(name => snapshot.column(name));
@@ -321,6 +350,19 @@ export function rowsOptions(snapshot: Snapshot, spec: GridViewSpecReading, colum
         } : {}),
         ...(by.length === 0 ? {} : { grouping: { by, groupRow, openLevels, orderValue: (group, column) => orderOf(figures.get(group)?.get(column)) } }),
     };
+}
+
+function folded(held: SnapshotColumn, aggregation: Aggregation, rows: readonly ShapedDetailRow[]): AggregateResult {
+    const sum = new AggregateAccumulator(aggregatePartsOf(aggregation));
+    for (const { at } of rows) foldSnapshotValue(sum, held.valueAt(at), held.kind);
+    return sum.read(aggregation);
+}
+
+// A ratio's own total (ADR-0802), which is Blank, and so no figure, where its divisor sums to 0.
+function ratioOf(computed: ComputedColumn, snapshot: Snapshot, rows: readonly ShapedDetailRow[]): AggregateResult {
+    const ratio = computed.ratioOfSums(snapshot, rows.map(row => row.at));
+    if (ratio === null) return { kind: 'empty' };
+    return typeof ratio === 'number' ? { kind: 'number', number: ratio, exact: undefined } : { kind: 'number', number: decimalToNumber(ratio), exact: ratio };
 }
 
 // The number a group is ordered by in a column of figures: one past the numbers a grid holds stands at their end, and one it

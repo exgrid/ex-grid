@@ -10,7 +10,7 @@ export type {
     BoardView,
 } from './board-spec';
 export { boardDefaultRowHeight, boardInput, boardVersion, boardView, readBoard } from './board-spec';
-export type { GridViewSpecReading, ShapedColumn, ShapedTone } from './grid-view-spec';
+export type { GridViewSpecReading, ShapedAggregation, ShapedColumn, ShapedTone } from './grid-view-spec';
 export { readGridViewSpec } from './grid-view-spec';
 export type {
     DifferenceTone, FigureBound, FigureComparison, FigureCondition, FigureMeasure, FigurePart, FigureRange, FigureSpecReading, FigureTrend, TrendPeriod,

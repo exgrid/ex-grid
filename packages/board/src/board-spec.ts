@@ -13,6 +13,7 @@ import { readGridViewSpec, type GridViewSpecReading } from './grid-view-spec';
 import { members, optionalText } from './json-members';
 import { elementAt } from './must';
 import { readSheetViewSpec, type SheetViewSpecReading } from './sheet-view-spec';
+import { quoted } from './words';
 
 /** A grid view (ADR-0342): its spec read against its input's declaration. */
 export interface BoardGridView {
@@ -173,8 +174,8 @@ type Shapes = (name: string) => DataShape | undefined;
  * declarations; a sheet's spec {@link readSheetViewSpec} refuses; a layout that places a view twice, leaves one out, names one that is not there, or gives widths or
  * heights that are no widths or heights; a link from a view that is not a grid or a pivot, on a field a pivot does
  * not place in its rows or columns, to a view that is not there, to its own view or one that narrows it, on a column
- * its views' inputs do not all declare of one kind; and an output from a view that is not a grid, on a column its
- * input does not declare, or with no confirm action to raise it.
+ * its views' inputs do not all declare of one kind; a pivot that sums a column dividing by another (ADR-0802); and an
+ * output from a view that is not a grid, on a column its input does not declare or computes, or with no confirm action to raise it.
  */
 export function readBoard(json: string): BoardReading {
     let root: JsonValue;
@@ -280,8 +281,13 @@ function readOutputs(root: JsonObject, views: readonly BoardView[], shape: Shape
         const on = names(output, 'on', `${path}.on`, "An output names the columns whose values it hands on, in 'on'.");
         const input = declared(shape, from.grid.data);
         on.forEach((column, c) => {
-            if (shapeColumn(input, column) === undefined) {
+            const handed = shapeColumn(input, column);
+            if (handed === undefined) {
                 throw new BoardRefusedError(`${path}.on[${c}]`, `Output '${name}' hands on column '${column}', which input '${from.grid.data}' does not declare.`);
+            }
+            // A workflow looks the rows up in its own data, which has no such column (ADR-0802).
+            if (handed.computed !== undefined) {
+                throw new BoardRefusedError(`${path}.on[${c}]`, `Output '${name}' hands on column '${column}', which the Board computes and the workflow's data does not have.`);
             }
         });
         // Raised only by a confirm the Board declares, never by a selection on the way (Q6).
@@ -447,6 +453,14 @@ function readPivot(id: string, title: string, spec: JsonValue, path: string, sha
     for (const field of placed) {
         if (shapeColumn(input, field) === undefined) {
             throw new BoardRefusedError(`${path}.layout`, `The pivot places field '${field}', which input '${data}' does not declare.`);
+        }
+    }
+    // Written by whoever wrote the Board: a user who drops a ratio on Values sees `Sum of margin`, said for what it is (ADR-0802).
+    for (const { field, aggregation } of layout.values) {
+        const computed = shapeColumn(input, field)?.computed;
+        if (aggregation === 'sum' && computed?.isRatio === true) {
+            throw new BoardRefusedError(`${path}.layout`, `The pivot sums '${field}', which divides by ${quoted(computed.dividesBy)}, and a sum of ratios is no figure; `
+                + 'a grid grouped by the same columns shows it with "ratioOfSums".');
         }
     }
     return Object.freeze({ kind: 'pivot', id, title, input: data, layout, data: Object.freeze([data]) });

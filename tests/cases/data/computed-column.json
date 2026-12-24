@@ -1,0 +1,2554 @@
+{
+  "about": "Computed Columns (ADR-0802): a Board Input's `computed` read and written, every refusal of a formula, what each row comes to and why one is Blank, and a ratio's total, the division of its sums. The answers are worked out by hand.",
+  "kind": "computedColumn",
+  "cases": [
+    {
+      "name": "ADR-0802: a computed column stands after the declared ones, a decimal by its formula",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"variance\", \"formula\": \"=[@pnl]-[@budget]\"}, {\"name\": \"margin\", \"formula\": \"=[@pnl]/[@notional]\"}]}",
+      "columns": [
+        {
+          "name": "desk",
+          "type": "text"
+        },
+        {
+          "name": "pnl",
+          "type": "decimal"
+        },
+        {
+          "name": "budget",
+          "type": "decimal"
+        },
+        {
+          "name": "notional",
+          "type": "decimal"
+        }
+      ],
+      "shape": [
+        {
+          "name": "desk",
+          "type": "text"
+        },
+        {
+          "name": "pnl",
+          "type": "decimal"
+        },
+        {
+          "name": "budget",
+          "type": "decimal"
+        },
+        {
+          "name": "notional",
+          "type": "decimal"
+        },
+        {
+          "name": "variance",
+          "type": "decimal"
+        },
+        {
+          "name": "margin",
+          "type": "decimal"
+        }
+      ],
+      "computed": [
+        {
+          "name": "variance",
+          "formula": "=[@pnl]-[@budget]",
+          "type": "decimal",
+          "isRatio": false,
+          "dividesBy": [],
+          "noRatioOfSums": "divides by no column"
+        },
+        {
+          "name": "margin",
+          "formula": "=[@pnl]/[@notional]",
+          "type": "decimal",
+          "isRatio": true,
+          "dividesBy": [
+            "notional"
+          ],
+          "noRatioOfSums": null
+        }
+      ],
+      "written": "{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"},{\"name\":\"notional\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"variance\",\"formula\":\"=[@pnl]-[@budget]\"},{\"name\":\"margin\",\"formula\":\"=[@pnl]/[@notional]\"}]}"
+    },
+    {
+      "name": "ADR-0802: an input that computes none says so",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}]}",
+      "columns": [
+        {
+          "name": "desk",
+          "type": "text"
+        },
+        {
+          "name": "pnl",
+          "type": "decimal"
+        },
+        {
+          "name": "budget",
+          "type": "decimal"
+        },
+        {
+          "name": "notional",
+          "type": "decimal"
+        }
+      ],
+      "shape": [
+        {
+          "name": "desk",
+          "type": "text"
+        },
+        {
+          "name": "pnl",
+          "type": "decimal"
+        },
+        {
+          "name": "budget",
+          "type": "decimal"
+        },
+        {
+          "name": "notional",
+          "type": "decimal"
+        }
+      ],
+      "computed": [],
+      "written": "{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"},{\"name\":\"notional\",\"type\":\"decimal\"}]}"
+    },
+    {
+      "name": "ADR-0802: an empty list of computed columns computes none",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}], \"computed\": []}",
+      "columns": [
+        {
+          "name": "desk",
+          "type": "text"
+        },
+        {
+          "name": "pnl",
+          "type": "decimal"
+        },
+        {
+          "name": "budget",
+          "type": "decimal"
+        },
+        {
+          "name": "notional",
+          "type": "decimal"
+        }
+      ],
+      "shape": [
+        {
+          "name": "desk",
+          "type": "text"
+        },
+        {
+          "name": "pnl",
+          "type": "decimal"
+        },
+        {
+          "name": "budget",
+          "type": "decimal"
+        },
+        {
+          "name": "notional",
+          "type": "decimal"
+        }
+      ],
+      "computed": [],
+      "written": "{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"},{\"name\":\"notional\",\"type\":\"decimal\"}]}"
+    },
+    {
+      "name": "ADR-0802: integers and decimals make a decimal, and a double among them a double, through a column computed before too",
+      "read": "{\"columns\": [{\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"decimal\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"twice\", \"formula\": \"=[@qty]*2\"}, {\"name\": \"amount\", \"formula\": \"=[@twice]*[@price]\"}, {\"name\": \"valued\", \"formula\": \"=[@amount]*[@rate]\"}, {\"name\": \"half\", \"formula\": \"=[@valued]/2\"}]}",
+      "columns": [
+        {
+          "name": "qty",
+          "type": "integer"
+        },
+        {
+          "name": "price",
+          "type": "decimal"
+        },
+        {
+          "name": "rate",
+          "type": "double"
+        }
+      ],
+      "shape": [
+        {
+          "name": "qty",
+          "type": "integer"
+        },
+        {
+          "name": "price",
+          "type": "decimal"
+        },
+        {
+          "name": "rate",
+          "type": "double"
+        },
+        {
+          "name": "twice",
+          "type": "decimal"
+        },
+        {
+          "name": "amount",
+          "type": "decimal"
+        },
+        {
+          "name": "valued",
+          "type": "double"
+        },
+        {
+          "name": "half",
+          "type": "double"
+        }
+      ],
+      "computed": [
+        {
+          "name": "twice",
+          "formula": "=[@qty]*2",
+          "type": "decimal",
+          "isRatio": false,
+          "dividesBy": [],
+          "noRatioOfSums": "divides by no column"
+        },
+        {
+          "name": "amount",
+          "formula": "=[@twice]*[@price]",
+          "type": "decimal",
+          "isRatio": false,
+          "dividesBy": [],
+          "noRatioOfSums": "divides by no column"
+        },
+        {
+          "name": "valued",
+          "formula": "=[@amount]*[@rate]",
+          "type": "double",
+          "isRatio": false,
+          "dividesBy": [],
+          "noRatioOfSums": "divides by no column"
+        },
+        {
+          "name": "half",
+          "formula": "=[@valued]/2",
+          "type": "double",
+          "isRatio": false,
+          "dividesBy": [],
+          "noRatioOfSums": "divides by no column"
+        }
+      ],
+      "written": "{\"columns\":[{\"name\":\"qty\",\"type\":\"integer\"},{\"name\":\"price\",\"type\":\"decimal\"},{\"name\":\"rate\",\"type\":\"double\"}],\"computed\":[{\"name\":\"twice\",\"formula\":\"=[@qty]*2\"},{\"name\":\"amount\",\"formula\":\"=[@twice]*[@price]\"},{\"name\":\"valued\",\"formula\":\"=[@amount]*[@rate]\"},{\"name\":\"half\",\"formula\":\"=[@valued]/2\"}]}"
+    },
+    {
+      "name": "ADR-0802: a name Excel brackets again is read either way, and its own characters behind an apostrophe",
+      "read": "{\"columns\": [{\"name\": \"Sales Amount\", \"type\": \"decimal\"}, {\"name\": \"a[b]#c'd@e\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=[@Sales Amount]-[@[Sales Amount]]\"}, {\"name\": \"y\", \"formula\": \"=[@a'[b']'#c''d'@e]+[@[a'[b']'#c''d'@e]]\"}]}",
+      "columns": [
+        {
+          "name": "Sales Amount",
+          "type": "decimal"
+        },
+        {
+          "name": "a[b]#c'd@e",
+          "type": "decimal"
+        }
+      ],
+      "shape": [
+        {
+          "name": "Sales Amount",
+          "type": "decimal"
+        },
+        {
+          "name": "a[b]#c'd@e",
+          "type": "decimal"
+        },
+        {
+          "name": "x",
+          "type": "decimal"
+        },
+        {
+          "name": "y",
+          "type": "decimal"
+        }
+      ],
+      "computed": [
+        {
+          "name": "x",
+          "formula": "=[@Sales Amount]-[@[Sales Amount]]",
+          "type": "decimal",
+          "isRatio": false,
+          "dividesBy": [],
+          "noRatioOfSums": "divides by no column"
+        },
+        {
+          "name": "y",
+          "formula": "=[@a'[b']'#c''d'@e]+[@[a'[b']'#c''d'@e]]",
+          "type": "decimal",
+          "isRatio": false,
+          "dividesBy": [],
+          "noRatioOfSums": "divides by no column"
+        }
+      ],
+      "written": "{\"columns\":[{\"name\":\"Sales Amount\",\"type\":\"decimal\"},{\"name\":\"a[b]#c\\u0027d@e\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"x\",\"formula\":\"=[@Sales Amount]-[@[Sales Amount]]\"},{\"name\":\"y\",\"formula\":\"=[@a\\u0027[b\\u0027]\\u0027#c\\u0027\\u0027d\\u0027@e]\\u002B[@[a\\u0027[b\\u0027]\\u0027#c\\u0027\\u0027d\\u0027@e]]\"}]}"
+    },
+    {
+      "name": "ADR-0802: a formula is kept as it was written, spaces and all",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"= ( [@pnl] -\\t[@budget] ) * .5 + 1. \"}]}",
+      "columns": [
+        {
+          "name": "desk",
+          "type": "text"
+        },
+        {
+          "name": "pnl",
+          "type": "decimal"
+        },
+        {
+          "name": "budget",
+          "type": "decimal"
+        },
+        {
+          "name": "notional",
+          "type": "decimal"
+        }
+      ],
+      "shape": [
+        {
+          "name": "desk",
+          "type": "text"
+        },
+        {
+          "name": "pnl",
+          "type": "decimal"
+        },
+        {
+          "name": "budget",
+          "type": "decimal"
+        },
+        {
+          "name": "notional",
+          "type": "decimal"
+        },
+        {
+          "name": "net",
+          "type": "decimal"
+        }
+      ],
+      "computed": [
+        {
+          "name": "net",
+          "formula": "= ( [@pnl] -\t[@budget] ) * .5 + 1. ",
+          "type": "decimal",
+          "isRatio": false,
+          "dividesBy": [],
+          "noRatioOfSums": "divides by no column"
+        }
+      ],
+      "written": "{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"},{\"name\":\"notional\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"net\",\"formula\":\"= ( [@pnl] -\\t[@budget] ) * .5 \\u002B 1. \"}]}"
+    },
+    {
+      "name": "ADR-0802: one division by columns with only numbers outside it has a ratio of sums",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}, {\"name\": \"d\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=-(1-([@a]-[@b])/([@b]*[@c]/2))*10000+0.5\"}]}",
+      "columns": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        }
+      ],
+      "shape": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        },
+        {
+          "name": "x",
+          "type": "decimal"
+        }
+      ],
+      "computed": [
+        {
+          "name": "x",
+          "formula": "=-(1-([@a]-[@b])/([@b]*[@c]/2))*10000+0.5",
+          "type": "decimal",
+          "isRatio": true,
+          "dividesBy": [
+            "b",
+            "c"
+          ],
+          "noRatioOfSums": null
+        }
+      ],
+      "written": "{\"columns\":[{\"name\":\"a\",\"type\":\"decimal\"},{\"name\":\"b\",\"type\":\"decimal\"},{\"name\":\"c\",\"type\":\"decimal\"},{\"name\":\"d\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"x\",\"formula\":\"=-(1-([@a]-[@b])/([@b]*[@c]/2))*10000\\u002B0.5\"}]}"
+    },
+    {
+      "name": "ADR-0802: a number over a column is a ratio",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}, {\"name\": \"d\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=100/[@b]\"}]}",
+      "columns": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        }
+      ],
+      "shape": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        },
+        {
+          "name": "x",
+          "type": "decimal"
+        }
+      ],
+      "computed": [
+        {
+          "name": "x",
+          "formula": "=100/[@b]",
+          "type": "decimal",
+          "isRatio": true,
+          "dividesBy": [
+            "b"
+          ],
+          "noRatioOfSums": null
+        }
+      ],
+      "written": "{\"columns\":[{\"name\":\"a\",\"type\":\"decimal\"},{\"name\":\"b\",\"type\":\"decimal\"},{\"name\":\"c\",\"type\":\"decimal\"},{\"name\":\"d\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"x\",\"formula\":\"=100/[@b]\"}]}"
+    },
+    {
+      "name": "ADR-0802: two divisions by columns have none",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}, {\"name\": \"d\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=[@a]/[@b]+[@c]/[@d]\"}]}",
+      "columns": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        }
+      ],
+      "shape": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        },
+        {
+          "name": "x",
+          "type": "decimal"
+        }
+      ],
+      "computed": [
+        {
+          "name": "x",
+          "formula": "=[@a]/[@b]+[@c]/[@d]",
+          "type": "decimal",
+          "isRatio": true,
+          "dividesBy": [
+            "b",
+            "d"
+          ],
+          "noRatioOfSums": "has more than one division by a column"
+        }
+      ],
+      "written": "{\"columns\":[{\"name\":\"a\",\"type\":\"decimal\"},{\"name\":\"b\",\"type\":\"decimal\"},{\"name\":\"c\",\"type\":\"decimal\"},{\"name\":\"d\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"x\",\"formula\":\"=[@a]/[@b]\\u002B[@c]/[@d]\"}]}"
+    },
+    {
+      "name": "ADR-0802: a division inside a division has none, above",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}, {\"name\": \"d\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=[@a]/[@b]/[@c]\"}]}",
+      "columns": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        }
+      ],
+      "shape": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        },
+        {
+          "name": "x",
+          "type": "decimal"
+        }
+      ],
+      "computed": [
+        {
+          "name": "x",
+          "formula": "=[@a]/[@b]/[@c]",
+          "type": "decimal",
+          "isRatio": true,
+          "dividesBy": [
+            "c",
+            "b"
+          ],
+          "noRatioOfSums": "has more than one division by a column"
+        }
+      ],
+      "written": "{\"columns\":[{\"name\":\"a\",\"type\":\"decimal\"},{\"name\":\"b\",\"type\":\"decimal\"},{\"name\":\"c\",\"type\":\"decimal\"},{\"name\":\"d\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"x\",\"formula\":\"=[@a]/[@b]/[@c]\"}]}"
+    },
+    {
+      "name": "ADR-0802: a division inside a division has none, below",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}, {\"name\": \"d\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=[@a]/([@b]/[@c])\"}]}",
+      "columns": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        }
+      ],
+      "shape": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        },
+        {
+          "name": "x",
+          "type": "decimal"
+        }
+      ],
+      "computed": [
+        {
+          "name": "x",
+          "formula": "=[@a]/([@b]/[@c])",
+          "type": "decimal",
+          "isRatio": true,
+          "dividesBy": [
+            "b",
+            "c"
+          ],
+          "noRatioOfSums": "has more than one division by a column"
+        }
+      ],
+      "written": "{\"columns\":[{\"name\":\"a\",\"type\":\"decimal\"},{\"name\":\"b\",\"type\":\"decimal\"},{\"name\":\"c\",\"type\":\"decimal\"},{\"name\":\"d\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"x\",\"formula\":\"=[@a]/([@b]/[@c])\"}]}"
+    },
+    {
+      "name": "ADR-0802: a column added to a ratio has none",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}, {\"name\": \"d\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=[@a]/[@b]+[@c]\"}]}",
+      "columns": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        }
+      ],
+      "shape": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        },
+        {
+          "name": "x",
+          "type": "decimal"
+        }
+      ],
+      "computed": [
+        {
+          "name": "x",
+          "formula": "=[@a]/[@b]+[@c]",
+          "type": "decimal",
+          "isRatio": true,
+          "dividesBy": [
+            "b"
+          ],
+          "noRatioOfSums": "adds a column to a ratio"
+        }
+      ],
+      "written": "{\"columns\":[{\"name\":\"a\",\"type\":\"decimal\"},{\"name\":\"b\",\"type\":\"decimal\"},{\"name\":\"c\",\"type\":\"decimal\"},{\"name\":\"d\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"x\",\"formula\":\"=[@a]/[@b]\\u002B[@c]\"}]}"
+    },
+    {
+      "name": "ADR-0802: a column a ratio is taken from has none",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}, {\"name\": \"d\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=[@c]-[@a]/[@b]\"}]}",
+      "columns": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        }
+      ],
+      "shape": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        },
+        {
+          "name": "x",
+          "type": "decimal"
+        }
+      ],
+      "computed": [
+        {
+          "name": "x",
+          "formula": "=[@c]-[@a]/[@b]",
+          "type": "decimal",
+          "isRatio": true,
+          "dividesBy": [
+            "b"
+          ],
+          "noRatioOfSums": "adds a column to a ratio"
+        }
+      ],
+      "written": "{\"columns\":[{\"name\":\"a\",\"type\":\"decimal\"},{\"name\":\"b\",\"type\":\"decimal\"},{\"name\":\"c\",\"type\":\"decimal\"},{\"name\":\"d\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"x\",\"formula\":\"=[@c]-[@a]/[@b]\"}]}"
+    },
+    {
+      "name": "ADR-0802: a column a ratio is multiplied by has none",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}, {\"name\": \"d\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=[@a]/[@b]*[@c]\"}]}",
+      "columns": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        }
+      ],
+      "shape": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        },
+        {
+          "name": "x",
+          "type": "decimal"
+        }
+      ],
+      "computed": [
+        {
+          "name": "x",
+          "formula": "=[@a]/[@b]*[@c]",
+          "type": "decimal",
+          "isRatio": true,
+          "dividesBy": [
+            "b"
+          ],
+          "noRatioOfSums": "multiplies a ratio by a column"
+        }
+      ],
+      "written": "{\"columns\":[{\"name\":\"a\",\"type\":\"decimal\"},{\"name\":\"b\",\"type\":\"decimal\"},{\"name\":\"c\",\"type\":\"decimal\"},{\"name\":\"d\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"x\",\"formula\":\"=[@a]/[@b]*[@c]\"}]}"
+    },
+    {
+      "name": "ADR-0802: a column added to a ratio stays one under a number",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}, {\"name\": \"d\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=([@a]/[@b]+[@c])/2\"}]}",
+      "columns": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        }
+      ],
+      "shape": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        },
+        {
+          "name": "x",
+          "type": "decimal"
+        }
+      ],
+      "computed": [
+        {
+          "name": "x",
+          "formula": "=([@a]/[@b]+[@c])/2",
+          "type": "decimal",
+          "isRatio": true,
+          "dividesBy": [
+            "b"
+          ],
+          "noRatioOfSums": "adds a column to a ratio"
+        }
+      ],
+      "written": "{\"columns\":[{\"name\":\"a\",\"type\":\"decimal\"},{\"name\":\"b\",\"type\":\"decimal\"},{\"name\":\"c\",\"type\":\"decimal\"},{\"name\":\"d\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"x\",\"formula\":\"=([@a]/[@b]\\u002B[@c])/2\"}]}"
+    },
+    {
+      "name": "ADR-0802: a ratio is one through the column it reads, divided by the same column",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}, {\"name\": \"d\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"r\", \"formula\": \"=[@a]/[@b]\"}, {\"name\": \"x\", \"formula\": \"=[@r]*10000\"}]}",
+      "columns": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        }
+      ],
+      "shape": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        },
+        {
+          "name": "r",
+          "type": "decimal"
+        },
+        {
+          "name": "x",
+          "type": "decimal"
+        }
+      ],
+      "computed": [
+        {
+          "name": "r",
+          "formula": "=[@a]/[@b]",
+          "type": "decimal",
+          "isRatio": true,
+          "dividesBy": [
+            "b"
+          ],
+          "noRatioOfSums": null
+        },
+        {
+          "name": "x",
+          "formula": "=[@r]*10000",
+          "type": "decimal",
+          "isRatio": true,
+          "dividesBy": [
+            "b"
+          ],
+          "noRatioOfSums": null
+        }
+      ],
+      "written": "{\"columns\":[{\"name\":\"a\",\"type\":\"decimal\"},{\"name\":\"b\",\"type\":\"decimal\"},{\"name\":\"c\",\"type\":\"decimal\"},{\"name\":\"d\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"r\",\"formula\":\"=[@a]/[@b]\"},{\"name\":\"x\",\"formula\":\"=[@r]*10000\"}]}"
+    },
+    {
+      "name": "ADR-0802: a ratio read twice has two divisions",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}, {\"name\": \"d\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"r\", \"formula\": \"=[@a]/[@b]\"}, {\"name\": \"x\", \"formula\": \"=[@r]*[@r]\"}]}",
+      "columns": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        }
+      ],
+      "shape": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        },
+        {
+          "name": "r",
+          "type": "decimal"
+        },
+        {
+          "name": "x",
+          "type": "decimal"
+        }
+      ],
+      "computed": [
+        {
+          "name": "r",
+          "formula": "=[@a]/[@b]",
+          "type": "decimal",
+          "isRatio": true,
+          "dividesBy": [
+            "b"
+          ],
+          "noRatioOfSums": null
+        },
+        {
+          "name": "x",
+          "formula": "=[@r]*[@r]",
+          "type": "decimal",
+          "isRatio": true,
+          "dividesBy": [
+            "b"
+          ],
+          "noRatioOfSums": "has more than one division by a column"
+        }
+      ],
+      "written": "{\"columns\":[{\"name\":\"a\",\"type\":\"decimal\"},{\"name\":\"b\",\"type\":\"decimal\"},{\"name\":\"c\",\"type\":\"decimal\"},{\"name\":\"d\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"r\",\"formula\":\"=[@a]/[@b]\"},{\"name\":\"x\",\"formula\":\"=[@r]*[@r]\"}]}"
+    },
+    {
+      "name": "ADR-0802: a division by a column that divides by another names both",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}, {\"name\": \"d\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"r\", \"formula\": \"=[@a]/[@b]\"}, {\"name\": \"x\", \"formula\": \"=[@a]/[@r]\"}]}",
+      "columns": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        }
+      ],
+      "shape": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        },
+        {
+          "name": "r",
+          "type": "decimal"
+        },
+        {
+          "name": "x",
+          "type": "decimal"
+        }
+      ],
+      "computed": [
+        {
+          "name": "r",
+          "formula": "=[@a]/[@b]",
+          "type": "decimal",
+          "isRatio": true,
+          "dividesBy": [
+            "b"
+          ],
+          "noRatioOfSums": null
+        },
+        {
+          "name": "x",
+          "formula": "=[@a]/[@r]",
+          "type": "decimal",
+          "isRatio": true,
+          "dividesBy": [
+            "r",
+            "b"
+          ],
+          "noRatioOfSums": "has more than one division by a column"
+        }
+      ],
+      "written": "{\"columns\":[{\"name\":\"a\",\"type\":\"decimal\"},{\"name\":\"b\",\"type\":\"decimal\"},{\"name\":\"c\",\"type\":\"decimal\"},{\"name\":\"d\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"r\",\"formula\":\"=[@a]/[@b]\"},{\"name\":\"x\",\"formula\":\"=[@a]/[@r]\"}]}"
+    },
+    {
+      "name": "ADR-0802: a division by an amount computed before names that amount",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}, {\"name\": \"d\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"s\", \"formula\": \"=[@b]+[@c]\"}, {\"name\": \"x\", \"formula\": \"=[@a]/[@s]\"}]}",
+      "columns": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        }
+      ],
+      "shape": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        },
+        {
+          "name": "s",
+          "type": "decimal"
+        },
+        {
+          "name": "x",
+          "type": "decimal"
+        }
+      ],
+      "computed": [
+        {
+          "name": "s",
+          "formula": "=[@b]+[@c]",
+          "type": "decimal",
+          "isRatio": false,
+          "dividesBy": [],
+          "noRatioOfSums": "divides by no column"
+        },
+        {
+          "name": "x",
+          "formula": "=[@a]/[@s]",
+          "type": "decimal",
+          "isRatio": true,
+          "dividesBy": [
+            "s"
+          ],
+          "noRatioOfSums": null
+        }
+      ],
+      "written": "{\"columns\":[{\"name\":\"a\",\"type\":\"decimal\"},{\"name\":\"b\",\"type\":\"decimal\"},{\"name\":\"c\",\"type\":\"decimal\"},{\"name\":\"d\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"s\",\"formula\":\"=[@b]\\u002B[@c]\"},{\"name\":\"x\",\"formula\":\"=[@a]/[@s]\"}]}"
+    },
+    {
+      "name": "ADR-0802: a division by a number makes an amount",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}, {\"name\": \"d\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=[@a]/1000\"}]}",
+      "columns": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        }
+      ],
+      "shape": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "d",
+          "type": "decimal"
+        },
+        {
+          "name": "x",
+          "type": "decimal"
+        }
+      ],
+      "computed": [
+        {
+          "name": "x",
+          "formula": "=[@a]/1000",
+          "type": "decimal",
+          "isRatio": false,
+          "dividesBy": [],
+          "noRatioOfSums": "divides by no column"
+        }
+      ],
+      "written": "{\"columns\":[{\"name\":\"a\",\"type\":\"decimal\"},{\"name\":\"b\",\"type\":\"decimal\"},{\"name\":\"c\",\"type\":\"decimal\"},{\"name\":\"d\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"x\",\"formula\":\"=[@a]/1000\"}]}"
+    },
+    {
+      "name": "ADR-0802: computed columns are a list",
+      "read": "{\"columns\": [{\"name\": \"pnl\", \"type\": \"decimal\"}], \"computed\": {\"name\": \"x\", \"formula\": \"=[@pnl]\"}}",
+      "refused": {
+        "path": "inputs.trades.computed",
+        "message": "Input 'trades' declares its computed columns as a list."
+      }
+    },
+    {
+      "name": "ADR-0802: a null is no list",
+      "read": "{\"columns\": [{\"name\": \"pnl\", \"type\": \"decimal\"}], \"computed\": null}",
+      "refused": {
+        "path": "inputs.trades.computed",
+        "message": "Input 'trades' declares its computed columns as a list."
+      }
+    },
+    {
+      "name": "ADR-0802: a computed column is an object",
+      "read": "{\"columns\": [{\"name\": \"pnl\", \"type\": \"decimal\"}], \"computed\": [\"=[@pnl]\"]}",
+      "refused": {
+        "path": "inputs.trades.computed[0]",
+        "message": "A computed column of input 'trades' is not an object."
+      }
+    },
+    {
+      "name": "ADR-0802: a computed column has a name",
+      "read": "{\"columns\": [{\"name\": \"pnl\", \"type\": \"decimal\"}], \"computed\": [{\"formula\": \"=[@pnl]\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].name",
+        "message": "A computed column of input 'trades' has no name."
+      }
+    },
+    {
+      "name": "ADR-0802: a computed column's name is not empty",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"\", \"formula\": \"=[@pnl]\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].name",
+        "message": "A computed column of input 'trades' has no name."
+      }
+    },
+    {
+      "name": "ADR-0802: a computed column takes no declared column's name",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"pnl\", \"formula\": \"=[@budget]\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].name",
+        "message": "Input 'trades' computes column 'pnl', which it also declares."
+      }
+    },
+    {
+      "name": "ADR-0802: a computed column is computed once",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=[@pnl]\"}, {\"name\": \"x\", \"formula\": \"=[@budget]\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[1].name",
+        "message": "Input 'trades' computes column 'x' twice."
+      }
+    },
+    {
+      "name": "ADR-0802: a computed column's kind is not written",
+      "read": "{\"columns\": [{\"name\": \"pnl\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=[@pnl]\", \"type\": \"decimal\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].type",
+        "message": "A computed column of input 'trades' has no member 'type'; its kind follows from its formula."
+      }
+    },
+    {
+      "name": "ADR-0802: a member a computed column does not have is refused",
+      "read": "{\"columns\": [{\"name\": \"pnl\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=[@pnl]\", \"format\": \"0.0\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].format",
+        "message": "A computed column of input 'trades' has no member 'format'."
+      }
+    },
+    {
+      "name": "ADR-0802: a computed column has a formula",
+      "read": "{\"columns\": [{\"name\": \"pnl\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"x\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'x' is written as a formula, beginning with '='."
+      }
+    },
+    {
+      "name": "ADR-0802: a formula begins with an equals sign",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"[@pnl]-[@budget]\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' is written as a formula, beginning with '='."
+      }
+    },
+    {
+      "name": "ADR-0802: a column the input does not declare is refused",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"margin\", \"formula\": \"=[@pnl]/[@notionl]\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'margin' reads column 'notionl', which input 'trades' does not declare."
+      }
+    },
+    {
+      "name": "ADR-0802: a column computed after it is refused, with the way out",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"a\", \"formula\": \"=[@b]+1\"}, {\"name\": \"b\", \"formula\": \"=[@pnl]\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'a' reads column 'b', which is computed after it; write 'b' first."
+      }
+    },
+    {
+      "name": "ADR-0802: a column that reads itself is refused",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"a\", \"formula\": \"=[@a]+1\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'a' reads itself."
+      }
+    },
+    {
+      "name": "ADR-0802: text is no number to compute over",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"margin\", \"formula\": \"=[@desk]*2\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'margin' reads column 'desk', which is text; a formula computes over numbers."
+      }
+    },
+    {
+      "name": "ADR-0802: nor is a date",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=[@day]+1\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' reads column 'day', which is a date; a formula computes over numbers."
+      }
+    },
+    {
+      "name": "ADR-0802: nor is a boolean",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=[@live]+1\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' reads column 'live', which is a boolean; a formula computes over numbers."
+      }
+    },
+    {
+      "name": "ADR-0802: the whole of a column is refused with this row's spelling",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"share\", \"formula\": \"=[@pnl]/[pnl]\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'share' reads the whole of column 'pnl'; a computed column reads its own row, [@pnl]."
+      }
+    },
+    {
+      "name": "ADR-0802: the whole of a column of a table by name is refused alike",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"share\", \"formula\": \"=[@pnl]/trades[pnl]\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'share' reads the whole of column 'pnl'; a computed column reads its own row, [@pnl]."
+      }
+    },
+    {
+      "name": "ADR-0802: this row's spelling escapes what the name holds",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"share\", \"formula\": \"=[[a'#b]]\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'share' reads the whole of column 'a#b'; a computed column reads its own row, [@a'#b]."
+      }
+    },
+    {
+      "name": "ADR-0802: a function is refused by name",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=abs([@pnl])\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' calls ABS; a computed column adds, subtracts, multiplies and divides. A sheet view takes Excel's functions."
+      }
+    },
+    {
+      "name": "ADR-0802: a percent sign is refused by its place",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=[@qty]%\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 8: '%'."
+      }
+    },
+    {
+      "name": "ADR-0802: an exponent is no plain number",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=[@pnl]*1E5\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 10: 'E5'."
+      }
+    },
+    {
+      "name": "ADR-0802: a thousands separator is no plain number",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=[@pnl]*1,000\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 10: ','."
+      }
+    },
+    {
+      "name": "ADR-0802: a comparison is refused",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=[@pnl]>0\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 8: '>'."
+      }
+    },
+    {
+      "name": "ADR-0802: text in a formula is refused",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=[@pnl]&\\\"x\\\"\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 8: '&'."
+      }
+    },
+    {
+      "name": "ADR-0802: a name without its brackets is refused whole",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=pnl-budget\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 2: 'pnl'."
+      }
+    },
+    {
+      "name": "ADR-0802: a row of a table by name is refused at the name",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=trades[@pnl]\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 2: 'trades'."
+      }
+    },
+    {
+      "name": "ADR-0802: a character of two UTF-16 units is shown whole",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=[@pnl]+💰\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 9: '💰'."
+      }
+    },
+    {
+      "name": "ADR-0802: an operation with nothing on its left is refused there",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=*[@pnl]\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 2: '*'."
+      }
+    },
+    {
+      "name": "ADR-0802: two columns with nothing between them are refused at the second",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=[@pnl] [@budget]\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 9: '['."
+      }
+    },
+    {
+      "name": "ADR-0802: a formula that ends where a value belongs is refused at its end",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=[@pnl]-\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 9: its formula ends there."
+      }
+    },
+    {
+      "name": "ADR-0802: an equals sign alone is no formula",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 2: its formula ends there."
+      }
+    },
+    {
+      "name": "ADR-0802: a parenthesis is closed",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=([@pnl]-[@budget]\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' has a parenthesis that is not closed."
+      }
+    },
+    {
+      "name": "ADR-0802: a parenthesis closed twice is refused at the second",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=([@pnl]))\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 10: ')'."
+      }
+    },
+    {
+      "name": "ADR-0802: a bracket is closed",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=1+[@pnl\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 4: '['."
+      }
+    },
+    {
+      "name": "ADR-0802: a bracket within a bracket is closed too",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=1+[@[pnl]\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 4: '['."
+      }
+    },
+    {
+      "name": "ADR-0802: a bracket names a column",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=[@]\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 4: ']'."
+      }
+    },
+    {
+      "name": "ADR-0802: Excel's older spelling of this row is not read",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=[[#This Row],[pnl]]\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 4: '#'."
+      }
+    },
+    {
+      "name": "ADR-0802: an apostrophe escapes only what Excel escapes",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=[@it's]\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 6: '''."
+      }
+    },
+    {
+      "name": "ADR-0802: a number no decimal holds exactly is refused, never rounded",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=[@pnl]*0.00000000000000000000000000001\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 9: '0.00000000000000000000000000001'."
+      }
+    },
+    {
+      "name": "ADR-0802: a number wider than a decimal is refused",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=[@pnl]*79228162514264337593543950336\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 9: '79228162514264337593543950336'."
+      }
+    },
+    {
+      "name": "ADR-0802: a formula nests no deeper than Excel's 64 levels",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((([@pnl])))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' cannot be read at character 66: '('."
+      }
+    },
+    {
+      "name": "ADR-0802: a formula that reads no column is refused",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=1+2\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' reads no column."
+      }
+    },
+    {
+      "name": "ADR-0802: a division by a number that is 0 is refused",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=[@pnl]/0\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' divides by 0."
+      }
+    },
+    {
+      "name": "ADR-0802: a division by numbers that come to 0 is refused",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=[@pnl]/(0.3-0.1*3)\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' divides by 0."
+      }
+    },
+    {
+      "name": "ADR-0802: the first thing that cannot be read is what is said",
+      "read": "{\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}], \"computed\": [{\"name\": \"net\", \"formula\": \"=[@nothing]%\"}]}",
+      "refused": {
+        "path": "inputs.trades.computed[0].formula",
+        "message": "Column 'net' reads column 'nothing', which input 'trades' does not declare."
+      }
+    },
+    {
+      "name": "ADR-0802: money is computed as decimals, never as doubles: 100 at 1.15 against 115 is 0",
+      "read": "{\"columns\": [{\"name\": \"qty\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"decimal\"}, {\"name\": \"booked\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"break\", \"formula\": \"=[@qty]*[@price]-[@booked]\"}]}",
+      "rows": "[{\"qty\": 100, \"price\": \"1.15\", \"booked\": \"115\"}, {\"qty\": 3, \"price\": \"0.1\", \"booked\": \"0.3\"}, {\"qty\": -7, \"price\": \"19.99\", \"booked\": \"-139.94\"}]",
+      "computes": [
+        {
+          "name": "break",
+          "kind": "decimal",
+          "values": [
+            "0",
+            "0",
+            "0.01"
+          ]
+        }
+      ],
+      "blanks": [
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: Excel's order of precedence: a product before a sum, left to right, and a sign before either",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"p1\", \"formula\": \"=[@a]+[@b]*[@c]\"}, {\"name\": \"p2\", \"formula\": \"=([@a]+[@b])*[@c]\"}, {\"name\": \"p3\", \"formula\": \"=[@a]-[@b]-[@c]\"}, {\"name\": \"p4\", \"formula\": \"=[@a]/[@b]*[@c]\"}, {\"name\": \"p5\", \"formula\": \"=-[@a]*[@b]\"}, {\"name\": \"p6\", \"formula\": \"=[@a]--[@b]\"}, {\"name\": \"p7\", \"formula\": \"=[@a]*-[@b]/-[@c]\"}, {\"name\": \"p8\", \"formula\": \"=+[@a]-(-([@b]-[@c]))\"}]}",
+      "rows": "[{\"a\": \"12\", \"b\": \"2\", \"c\": \"5\"}]",
+      "computes": [
+        {
+          "name": "p1",
+          "kind": "decimal",
+          "values": [
+            "22"
+          ]
+        },
+        {
+          "name": "p2",
+          "kind": "decimal",
+          "values": [
+            "70"
+          ]
+        },
+        {
+          "name": "p3",
+          "kind": "decimal",
+          "values": [
+            "5"
+          ]
+        },
+        {
+          "name": "p4",
+          "kind": "decimal",
+          "values": [
+            "30"
+          ]
+        },
+        {
+          "name": "p5",
+          "kind": "decimal",
+          "values": [
+            "-24"
+          ]
+        },
+        {
+          "name": "p6",
+          "kind": "decimal",
+          "values": [
+            "14"
+          ]
+        },
+        {
+          "name": "p7",
+          "kind": "decimal",
+          "values": [
+            "4.8"
+          ]
+        },
+        {
+          "name": "p8",
+          "kind": "decimal",
+          "values": [
+            "9"
+          ]
+        }
+      ],
+      "blanks": [
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        },
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        },
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        },
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        },
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        },
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        },
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        },
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: a quotient has the places a decimal holds, the last rounded half to even",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"q\", \"formula\": \"=[@a]/[@b]\"}, {\"name\": \"r\", \"formula\": \"=[@q]*[@c]\"}]}",
+      "rows": "[{\"a\": \"1\", \"b\": \"3\", \"c\": \"3\"}, {\"a\": \"2\", \"b\": \"3\", \"c\": \"0.5\"}, {\"a\": \"-1000000\", \"b\": \"7\", \"c\": \"1\"}, {\"a\": \"1\", \"b\": \"8\", \"c\": \"8\"}]",
+      "computes": [
+        {
+          "name": "q",
+          "kind": "decimal",
+          "values": [
+            "0.3333333333333333333333333333",
+            "0.6666666666666666666666666667",
+            "-142857.14285714285714285714286",
+            "0.125"
+          ]
+        },
+        {
+          "name": "r",
+          "kind": "decimal",
+          "values": [
+            "0.9999999999999999999999999999",
+            "0.3333333333333333333333333334",
+            "-142857.14285714285714285714286",
+            "1"
+          ]
+        }
+      ],
+      "blanks": [
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        },
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: a column reads the one computed before it as the value it holds",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"v\", \"formula\": \"=[@a]-[@b]\"}, {\"name\": \"share\", \"formula\": \"=[@v]/[@b]\"}, {\"name\": \"points\", \"formula\": \"=[@share]*10000\"}]}",
+      "rows": "[{\"a\": \"110\", \"b\": \"100\", \"c\": \"0\"}, {\"a\": \"95.5\", \"b\": \"100\", \"c\": \"0\"}]",
+      "computes": [
+        {
+          "name": "v",
+          "kind": "decimal",
+          "values": [
+            "10",
+            "-4.5"
+          ]
+        },
+        {
+          "name": "share",
+          "kind": "decimal",
+          "values": [
+            "0.1",
+            "-0.045"
+          ]
+        },
+        {
+          "name": "points",
+          "kind": "decimal",
+          "values": [
+            "1000",
+            "-450"
+          ]
+        }
+      ],
+      "blanks": [
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        },
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        },
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: a Blank operand gives a Blank, never a 0, and is counted",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"v\", \"formula\": \"=[@a]-[@b]\"}, {\"name\": \"w\", \"formula\": \"=[@v]*2\"}]}",
+      "rows": "[{\"a\": \"5\", \"b\": \"3\", \"c\": \"0\"}, {\"a\": \"5\", \"b\": null, \"c\": \"0\"}, {\"a\": null, \"b\": null, \"c\": \"0\"}, {\"c\": \"1\"}]",
+      "computes": [
+        {
+          "name": "v",
+          "kind": "decimal",
+          "values": [
+            "2",
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "w",
+          "kind": "decimal",
+          "values": [
+            "4",
+            null,
+            null,
+            null
+          ]
+        }
+      ],
+      "blanks": [
+        {
+          "missingValue": 3,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        },
+        {
+          "missingValue": 3,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: a zero divisor gives a Blank, counted for itself, and one that reads it is Blank for the same reason",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"q\", \"formula\": \"=[@a]/[@b]\"}, {\"name\": \"s\", \"formula\": \"=[@q]+[@c]\"}]}",
+      "rows": "[{\"a\": \"1\", \"b\": \"0\", \"c\": \"1\"}, {\"a\": \"0\", \"b\": \"0.00\", \"c\": \"1\"}, {\"a\": \"1\", \"b\": null, \"c\": \"1\"}, {\"a\": \"0\", \"b\": \"2\", \"c\": \"1\"}, {\"a\": \"1\", \"b\": \"0\", \"c\": null}]",
+      "computes": [
+        {
+          "name": "q",
+          "kind": "decimal",
+          "values": [
+            null,
+            null,
+            null,
+            "0",
+            null
+          ]
+        },
+        {
+          "name": "s",
+          "kind": "decimal",
+          "values": [
+            null,
+            null,
+            null,
+            "1",
+            null
+          ]
+        }
+      ],
+      "blanks": [
+        {
+          "missingValue": 1,
+          "zeroDivisor": 3,
+          "notFinite": 0
+        },
+        {
+          "missingValue": 1,
+          "zeroDivisor": 3,
+          "notFinite": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: a Blank anywhere in the formula comes before a zero divisor",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=[@a]/[@b]+[@c]\"}]}",
+      "rows": "[{\"a\": \"1\", \"b\": \"0\", \"c\": null}, {\"a\": \"1\", \"b\": \"0\", \"c\": \"1\"}]",
+      "computes": [
+        {
+          "name": "x",
+          "kind": "decimal",
+          "values": [
+            null,
+            null
+          ]
+        }
+      ],
+      "blanks": [
+        {
+          "missingValue": 1,
+          "zeroDivisor": 1,
+          "notFinite": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: the divisor is what comes to 0, not what it reads",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=[@a]/([@b]-[@c])\"}]}",
+      "rows": "[{\"a\": \"1\", \"b\": \"3\", \"c\": \"3\"}, {\"a\": \"1\", \"b\": \"3\", \"c\": \"1\"}]",
+      "computes": [
+        {
+          "name": "x",
+          "kind": "decimal",
+          "values": [
+            null,
+            "0.5"
+          ]
+        }
+      ],
+      "blanks": [
+        {
+          "missingValue": 0,
+          "zeroDivisor": 1,
+          "notFinite": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: an integer times a decimal is a decimal, past what a double counts",
+      "read": "{\"columns\": [{\"name\": \"n\", \"type\": \"integer\"}, {\"name\": \"p\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=[@n]*[@p]\"}, {\"name\": \"y\", \"formula\": \"=[@n]+1\"}]}",
+      "rows": "[{\"n\": \"9007199254740993\", \"p\": \"0.01\"}, {\"n\": \"9223372036854775807\", \"p\": \"-3\"}, {\"n\": \"-9223372036854775808\", \"p\": \"1\"}]",
+      "computes": [
+        {
+          "name": "x",
+          "kind": "decimal",
+          "values": [
+            "90071992547409.93",
+            "-27670116110564327421",
+            "-9223372036854775808"
+          ]
+        },
+        {
+          "name": "y",
+          "kind": "decimal",
+          "values": [
+            "9007199254740994",
+            "9223372036854775808",
+            "-9223372036854775807"
+          ]
+        }
+      ],
+      "blanks": [
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        },
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: a double among them makes it a double, every number read as one",
+      "read": "{\"columns\": [{\"name\": \"r\", \"type\": \"double\"}, {\"name\": \"d\", \"type\": \"decimal\"}, {\"name\": \"n\", \"type\": \"integer\"}], \"computed\": [{\"name\": \"s\", \"formula\": \"=[@r]+[@d]\"}, {\"name\": \"t\", \"formula\": \"=[@r]*[@n]/3\"}, {\"name\": \"k\", \"formula\": \"=[@r]*0.1\"}]}",
+      "rows": "[{\"r\": 0.1, \"d\": \"0.2\", \"n\": 3}, {\"r\": 1.5, \"d\": \"-0.25\", \"n\": 2}]",
+      "computes": [
+        {
+          "name": "s",
+          "kind": "double",
+          "values": [
+            0.30000000000000004,
+            1.25
+          ]
+        },
+        {
+          "name": "t",
+          "kind": "double",
+          "values": [
+            0.10000000000000002,
+            1.0
+          ]
+        },
+        {
+          "name": "k",
+          "kind": "double",
+          "values": [
+            0.010000000000000002,
+            0.15000000000000002
+          ]
+        }
+      ],
+      "blanks": [
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        },
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        },
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: an answer in doubles that is no finite number is a Blank, on the way to one too",
+      "read": "{\"columns\": [{\"name\": \"r\", \"type\": \"double\"}, {\"name\": \"d\", \"type\": \"decimal\"}, {\"name\": \"n\", \"type\": \"integer\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=[@r]*[@r]\"}, {\"name\": \"y\", \"formula\": \"=1/[@r]\"}, {\"name\": \"z\", \"formula\": \"=1/([@r]*[@r])\"}]}",
+      "rows": "[{\"r\": 1e+200}, {\"r\": \"NaN\"}, {\"r\": \"-Infinity\"}, {\"r\": 0}, {\"r\": -0.0}, {\"r\": 2}, {}]",
+      "computes": [
+        {
+          "name": "x",
+          "kind": "double",
+          "values": [
+            null,
+            null,
+            null,
+            0,
+            0,
+            4,
+            null
+          ]
+        },
+        {
+          "name": "y",
+          "kind": "double",
+          "values": [
+            1e-200,
+            null,
+            null,
+            null,
+            null,
+            0.5,
+            null
+          ]
+        },
+        {
+          "name": "z",
+          "kind": "double",
+          "values": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.25,
+            null
+          ]
+        }
+      ],
+      "blanks": [
+        {
+          "missingValue": 1,
+          "zeroDivisor": 0,
+          "notFinite": 3
+        },
+        {
+          "missingValue": 1,
+          "zeroDivisor": 2,
+          "notFinite": 2
+        },
+        {
+          "missingValue": 1,
+          "zeroDivisor": 2,
+          "notFinite": 3
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: a computed column over no rows holds none",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"v\", \"formula\": \"=[@a]-[@b]\"}]}",
+      "rows": "[]",
+      "computes": [
+        {
+          "name": "v",
+          "kind": "decimal",
+          "values": []
+        }
+      ],
+      "blanks": [
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: a product wider than a decimal is refused by its row",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"amount\", \"formula\": \"=[@a]*[@b]\"}]}",
+      "rows": "[{\"a\": \"1\", \"b\": \"1\", \"c\": null}, {\"a\": \"1000000000000000\", \"b\": \"1000000000000000\", \"c\": null}, {\"a\": \"100000000000000000000\", \"b\": \"100000000000000000000\", \"c\": null}]",
+      "refused": {
+        "path": "trades",
+        "message": "Input 'trades', row 2: column 'amount' comes to more than a decimal holds."
+      }
+    },
+    {
+      "name": "ADR-0802: a sum wider than a decimal is refused by its row",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"amount\", \"formula\": \"=[@a]+[@b]\"}]}",
+      "rows": "[{\"a\": \"79228162514264337593543950335\", \"b\": \"0\", \"c\": null}, {\"a\": \"79228162514264337593543950335\", \"b\": \"1\", \"c\": null}]",
+      "refused": {
+        "path": "trades",
+        "message": "Input 'trades', row 2: column 'amount' comes to more than a decimal holds."
+      }
+    },
+    {
+      "name": "ADR-0802: a quotient wider than a decimal is refused by its row",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"amount\", \"formula\": \"=[@a]/[@b]\"}]}",
+      "rows": "[{\"a\": \"79228162514264337593543950335\", \"b\": \"0.1\", \"c\": null}]",
+      "refused": {
+        "path": "trades",
+        "message": "Input 'trades', row 1: column 'amount' comes to more than a decimal holds."
+      }
+    },
+    {
+      "name": "ADR-0802: a row past a thousand is named with its separator",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"amount\", \"formula\": \"=[@a]*[@b]\"}]}",
+      "rows": "[{\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 1}, {\"a\": \"100000000000000000000\", \"b\": \"100000000000000000000\"}]",
+      "refused": {
+        "path": "trades",
+        "message": "Input 'trades', row 1,234: column 'amount' comes to more than a decimal holds."
+      }
+    },
+    {
+      "name": "ADR-0802: a product too wide in a row with a Blank is a Blank, not a refusal",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=[@a]*[@b]+[@c]\"}]}",
+      "rows": "[{\"a\": \"100000000000000000000\", \"b\": \"100000000000000000000\", \"c\": null}]",
+      "computes": [
+        {
+          "name": "x",
+          "kind": "decimal",
+          "values": [
+            null
+          ]
+        }
+      ],
+      "blanks": [
+        {
+          "missingValue": 1,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: an answer is the largest a decimal holds",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=[@a]+[@b]\"}, {\"name\": \"y\", \"formula\": \"=-[@a]-[@b]\"}]}",
+      "rows": "[{\"a\": \"79228162514264337593543950334\", \"b\": \"1\", \"c\": null}]",
+      "computes": [
+        {
+          "name": "x",
+          "kind": "decimal",
+          "values": [
+            "79228162514264337593543950335"
+          ]
+        },
+        {
+          "name": "y",
+          "kind": "decimal",
+          "values": [
+            "-79228162514264337593543950335"
+          ]
+        }
+      ],
+      "blanks": [
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        },
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: a source that already holds a computed column's name is refused, with the way to show it",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"variance\", \"formula\": \"=[@a]-[@b]\"}]}",
+      "holds": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "decimal"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        },
+        {
+          "name": "variance",
+          "type": "decimal"
+        }
+      ],
+      "rows": "[]",
+      "refused": {
+        "path": "trades",
+        "message": "Input 'trades' computes column 'variance', which its source already holds; declare it in columns to show the source's."
+      }
+    },
+    {
+      "name": "ADR-0802: a source is checked against the declared columns alone",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"variance\", \"formula\": \"=[@a]-[@b]\"}]}",
+      "holds": [
+        {
+          "name": "a",
+          "type": "decimal"
+        },
+        {
+          "name": "b",
+          "type": "double"
+        },
+        {
+          "name": "c",
+          "type": "decimal"
+        }
+      ],
+      "rows": "[]",
+      "refused": {
+        "path": "trades",
+        "message": "Input 'trades', column 'b': declared decimal, and its source holds double."
+      }
+    },
+    {
+      "name": "ADR-0802: a member a row holds under a computed column's name is not read",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"v\", \"formula\": \"=[@a]-[@b]\"}]}",
+      "rows": "[{\"a\": \"5\", \"b\": \"3\", \"v\": \"99\"}]",
+      "computes": [
+        {
+          "name": "v",
+          "kind": "decimal",
+          "values": [
+            "2"
+          ]
+        }
+      ],
+      "blanks": [
+        {
+          "missingValue": 0,
+          "zeroDivisor": 0,
+          "notFinite": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: a ratio's total is the sums divided, never the ratios' sum or average",
+      "read": "{\"columns\": [{\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"margin\", \"formula\": \"=[@pnl]/[@notional]\"}]}",
+      "rows": "[{\"pnl\": \"10\", \"notional\": \"100\", \"budget\": null}, {\"pnl\": \"60\", \"notional\": \"300\", \"budget\": null}, {\"pnl\": \"-5\", \"notional\": \"50\", \"budget\": null}]",
+      "ratioOfSums": [
+        {
+          "column": "margin",
+          "rows": [
+            0,
+            1
+          ],
+          "is": "0.175"
+        },
+        {
+          "column": "margin",
+          "rows": [
+            0,
+            1,
+            2
+          ],
+          "is": "0.1444444444444444444444444444"
+        },
+        {
+          "column": "margin",
+          "rows": [
+            1
+          ],
+          "is": "0.2"
+        },
+        {
+          "column": "margin",
+          "rows": [],
+          "is": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: a number outside the division is applied to the sums' ratio",
+      "read": "{\"columns\": [{\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"bps\", \"formula\": \"=[@pnl]/[@notional]*10000\"}, {\"name\": \"left\", \"formula\": \"=1-[@pnl]/[@notional]\"}, {\"name\": \"back\", \"formula\": \"=-([@pnl]/[@notional])/2+3\"}]}",
+      "rows": "[{\"pnl\": \"1\", \"notional\": \"3\", \"budget\": null}, {\"pnl\": \"2\", \"notional\": \"5\", \"budget\": null}]",
+      "ratioOfSums": [
+        {
+          "column": "bps",
+          "rows": [
+            0,
+            1
+          ],
+          "is": "3750"
+        },
+        {
+          "column": "left",
+          "rows": [
+            0,
+            1
+          ],
+          "is": "0.625"
+        },
+        {
+          "column": "back",
+          "rows": [
+            0,
+            1
+          ],
+          "is": "2.8125"
+        },
+        {
+          "column": "bps",
+          "rows": [
+            0
+          ],
+          "is": "3333.333333333333333333333333"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: what is above and what is below are each summed as they stand",
+      "read": "{\"columns\": [{\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"over\", \"formula\": \"=([@pnl]-[@budget])/[@budget]\"}, {\"name\": \"each\", \"formula\": \"=100/([@budget]+1)\"}]}",
+      "rows": "[{\"pnl\": \"110\", \"notional\": \"0\", \"budget\": \"100\"}, {\"pnl\": \"45\", \"notional\": \"0\", \"budget\": \"50\"}]",
+      "ratioOfSums": [
+        {
+          "column": "over",
+          "rows": [
+            0,
+            1
+          ],
+          "is": "0.0333333333333333333333333333"
+        },
+        {
+          "column": "each",
+          "rows": [
+            0,
+            1
+          ],
+          "is": "1.3157894736842105263157894737"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: a price weighted by quantity is its own ratio of sums",
+      "read": "{\"columns\": [{\"name\": \"price\", \"type\": \"decimal\"}, {\"name\": \"qty\", \"type\": \"integer\"}], \"computed\": [{\"name\": \"avg\", \"formula\": \"=[@price]*[@qty]/[@qty]\"}]}",
+      "rows": "[{\"price\": \"10\", \"qty\": 1}, {\"price\": \"20\", \"qty\": 3}]",
+      "ratioOfSums": [
+        {
+          "column": "avg",
+          "rows": [
+            0,
+            1
+          ],
+          "is": "17.5"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: a row Blank on either side is in neither sum, and one whose divisor is 0 is in both",
+      "read": "{\"columns\": [{\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"margin\", \"formula\": \"=[@pnl]/[@notional]\"}]}",
+      "rows": "[{\"pnl\": \"10\", \"notional\": \"100\", \"budget\": null}, {\"pnl\": null, \"notional\": \"1000\", \"budget\": null}, {\"pnl\": \"1000\", \"notional\": null, \"budget\": null}, {\"pnl\": \"5\", \"notional\": \"0\", \"budget\": null}]",
+      "ratioOfSums": [
+        {
+          "column": "margin",
+          "rows": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "is": "0.15"
+        },
+        {
+          "column": "margin",
+          "rows": [
+            1,
+            2
+          ],
+          "is": null
+        },
+        {
+          "column": "margin",
+          "rows": [
+            0,
+            1
+          ],
+          "is": "0.1"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: a side too wide in a row Blank on the other is in neither sum, as the row is Blank",
+      "read": "{\"columns\": [{\"name\": \"a\", \"type\": \"decimal\"}, {\"name\": \"b\", \"type\": \"decimal\"}, {\"name\": \"c\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"x\", \"formula\": \"=[@a]*[@b]/[@c]\"}]}",
+      "rows": "[{\"a\": \"100000000000000000000\", \"b\": \"100000000000000000000\", \"c\": null}, {\"a\": \"3\", \"b\": \"4\", \"c\": \"5\"}]",
+      "ratioOfSums": [
+        {
+          "column": "x",
+          "rows": [
+            0,
+            1
+          ],
+          "is": "2.4"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: a divisor that sums to 0 leaves the total a Blank",
+      "read": "{\"columns\": [{\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"margin\", \"formula\": \"=[@pnl]/[@notional]\"}]}",
+      "rows": "[{\"pnl\": \"10\", \"notional\": \"100\", \"budget\": null}, {\"pnl\": \"5\", \"notional\": \"-100\", \"budget\": null}, {\"pnl\": \"7\", \"notional\": \"0\", \"budget\": null}]",
+      "ratioOfSums": [
+        {
+          "column": "margin",
+          "rows": [
+            0,
+            1
+          ],
+          "is": null
+        },
+        {
+          "column": "margin",
+          "rows": [
+            2
+          ],
+          "is": null
+        },
+        {
+          "column": "margin",
+          "rows": [
+            0,
+            1,
+            2
+          ],
+          "is": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: a chain is summed through the columns it reads",
+      "read": "{\"columns\": [{\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"variance\", \"formula\": \"=[@pnl]-[@budget]\"}, {\"name\": \"share\", \"formula\": \"=[@variance]/[@budget]\"}, {\"name\": \"points\", \"formula\": \"=[@share]*10000\"}]}",
+      "rows": "[{\"pnl\": \"110\", \"notional\": \"0\", \"budget\": \"100\"}, {\"pnl\": \"45\", \"notional\": \"0\", \"budget\": \"50\"}, {\"pnl\": \"1\", \"notional\": \"0\", \"budget\": null}]",
+      "ratioOfSums": [
+        {
+          "column": "share",
+          "rows": [
+            0,
+            1,
+            2
+          ],
+          "is": "0.0333333333333333333333333333"
+        },
+        {
+          "column": "points",
+          "rows": [
+            0,
+            1,
+            2
+          ],
+          "is": "333.333333333333333333333333"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: a sum past a decimal's width is still exact, whatever the order of its rows",
+      "read": "{\"columns\": [{\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"margin\", \"formula\": \"=[@pnl]/[@notional]\"}]}",
+      "rows": "[{\"pnl\": \"79228162514264337593543950335\", \"notional\": \"1\", \"budget\": null}, {\"pnl\": \"79228162514264337593543950335\", \"notional\": \"1\", \"budget\": null}, {\"pnl\": \"-79228162514264337593543950335\", \"notional\": \"1\", \"budget\": null}, {\"pnl\": \"-79228162514264337593543950335\", \"notional\": \"1\", \"budget\": null}, {\"pnl\": \"1\", \"notional\": \"0\", \"budget\": null}]",
+      "ratioOfSums": [
+        {
+          "column": "margin",
+          "rows": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "is": "0.25"
+        },
+        {
+          "column": "margin",
+          "rows": [
+            4,
+            3,
+            2,
+            1,
+            0
+          ],
+          "is": "0.25"
+        },
+        {
+          "column": "margin",
+          "rows": [
+            0,
+            1
+          ],
+          "is": "79228162514264337593543950335"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: a total wider than a decimal is a Blank",
+      "read": "{\"columns\": [{\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"notional\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"margin\", \"formula\": \"=[@pnl]/[@notional]\"}]}",
+      "rows": "[{\"pnl\": \"79228162514264337593543950335\", \"notional\": \"1\", \"budget\": null}, {\"pnl\": \"0\", \"notional\": \"-0.9999\", \"budget\": null}]",
+      "ratioOfSums": [
+        {
+          "column": "margin",
+          "rows": [
+            0,
+            1
+          ],
+          "is": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0802: a ratio among doubles is summed and divided in doubles",
+      "read": "{\"columns\": [{\"name\": \"v\", \"type\": \"double\"}, {\"name\": \"w\", \"type\": \"decimal\"}], \"computed\": [{\"name\": \"r\", \"formula\": \"=[@v]/[@w]\"}, {\"name\": \"p\", \"formula\": \"=[@v]/[@w]*100\"}]}",
+      "rows": "[{\"v\": 0.1, \"w\": \"1\"}, {\"v\": 0.2, \"w\": \"2\"}, {\"v\": \"NaN\", \"w\": \"5\"}, {\"v\": 1e+308, \"w\": \"1\"}, {\"v\": 1e+308, \"w\": \"1\"}]",
+      "ratioOfSums": [
+        {
+          "column": "r",
+          "rows": [
+            0,
+            1
+          ],
+          "is": 0.10000000000000002
+        },
+        {
+          "column": "p",
+          "rows": [
+            0,
+            1
+          ],
+          "is": 10.000000000000002
+        },
+        {
+          "column": "r",
+          "rows": [
+            0,
+            1,
+            2
+          ],
+          "is": 0.10000000000000002
+        },
+        {
+          "column": "r",
+          "rows": [
+            3,
+            4
+          ],
+          "is": null
+        }
+      ]
+    }
+  ]
+}

@@ -183,3 +183,54 @@ test.describe('groups', () => {
         await expect(view(page, 'blotter').locator('.ex-board-confirm-status')).toHaveText('');
     });
 });
+
+// The Board on /board-computed (ADR-0802): its one input computes a variance and a margin over nine rows, one with no budget
+// and one whose revenue is 0. Under Blazor the Board crosses to the Script Core as JSON, its formulas in it, and the
+// rows as an Arrow stream without the columns they make, so what .NET computed for its answer is computed again to be drawn.
+
+/** What the views of /board-computed show of the two computed columns, once the page and the host are still. */
+async function computed(page) {
+    await circuitQuiet();
+    for (const id of ['rows', 'byDesk'])
+        await settled(grid(page, id));
+    const cells = id => grid(page, id).locator('[role=row]').evaluateAll(rows => rows
+        .map(row => [...row.querySelectorAll('[role=gridcell], [role=rowheader]')].map(cell => cell.textContent.trim()))
+        .filter(row => row.length > 0));
+    const markers = series => view(page, 'months').locator(`g.ex-chart-series[data-series="${series}"] path.ex-chart-markers`)
+        .evaluateAll(paths => paths.reduce((points, path) => points + [...(path.getAttribute('d') ?? '').matchAll(/M/g)].length, 0));
+    return {
+        // A row's desk, variance and margin.
+        grid: (await cells('rows')).map(row => [row[1], row[4], row[5]].join(' ')),
+        pivot: (await cells('byDesk')).map(row => row.join(' ')),
+        points: { variance: await markers('variance'), margin: await markers('margin') },
+        total: await view(page, 'total').locator('.ex-board-figure-value').textContent(),
+    };
+}
+
+for (const host of ['@behaviour', '@blazor']) {
+    test(`ADR-0802: a grid, a pivot and a chart read the columns the input computes, a row with no answer Blank in each and the total row the ratio of the sums ${host}`, async ({ page }) => {
+        await page.goto('/board-computed');
+        await expect(view(page, 'months').locator('svg').first()).toBeVisible();
+
+        const pivot = ['Credit 118,650.10 31.8%', 'FX -455,870.50 8.4%', 'Rates 345,841.50 33.2%', 'Grand Total 8,621.10 26.5%'];
+        await expect.poll(() => computed(page)).toEqual({
+            // Credit had no budget in July, and FX no revenue in August.
+            grid: ['Rates 112,340.25 34.6%', 'FX -184,120.50 -13.6%', 'Credit  29.7%', 'Rates 338,000.75 38.7%', 'FX -336,000.00 ', 'Credit 180,450.10 43.5%',
+                'Rates -104,499.50 26.4%', 'FX 64,250.00 30.4%', 'Credit -61,800.00 22.3%',
+                // The P&L summed over the revenue summed, not the pivot's average of the margins.
+                ' 8,621.10 26.7%'],
+            pivot,
+            points: { variance: 8, margin: 8 },
+            total: '8,621.10',
+        });
+
+        await cell(page, 'byDesk', 'FX').click({ force: true });
+
+        await expect.poll(() => computed(page)).toEqual({
+            grid: ['FX -184,120.50 -13.6%', 'FX -336,000.00 ', 'FX 64,250.00 30.4%', ' -455,870.50 -13.4%'],
+            pivot,
+            points: { variance: 3, margin: 2 },
+            total: '-455,870.50',
+        });
+    });
+}

@@ -14,6 +14,7 @@ import type { ShapedTone } from './grid-view-spec';
 import { members } from './json-members';
 import type { BoardValue } from './link-condition';
 import { defined, elementAt } from './must';
+import { quoted } from './words';
 
 /** What a Figure View's spec says (ADR-0760). */
 export interface FigureSpecReading extends FigurePart {
@@ -235,6 +236,11 @@ function checked(measure: FigureMeasure, shapes: Shapes, path: string): FigureMe
     if (declared === undefined) throw new BoardRefusedError(`${path}.column`, `The figure summarises column '${column}', which input '${data}' does not declare.`);
     if (!isNumber(declared.kind) && aggregation !== 'count') {
         throw new BoardRefusedError(`${path}.aggregation`, `Column '${column}' is ${declared.kind}, and only its 'count' is a figure.`);
+    }
+    const { computed } = declared;
+    if (aggregation === 'sum' && computed?.isRatio === true) {
+        throw new BoardRefusedError(`${path}.aggregation`,
+            `The figure sums '${column}', which divides by ${quoted(computed.dividesBy)}, and a sum of ratios is no figure; divide the sums instead, with 'per'.`);
     }
     return Object.freeze(measure);
 }

@@ -26,6 +26,9 @@ internal static partial class Words
         };
     }
 
+    /// <summary>Names in a sentence, each in its quotes: <c>'a', 'b' and 'c'</c>.</summary>
+    public static string Quoted(IEnumerable<string> names) => And(names.Select(name => $"'{name}'"));
+
     /// <summary><paramref name="text"/> on one line, whatever it holds: each run of control characters and line ends a space.</summary>
     public static string OneLine(string text) => Breaks().Replace(text, " ");
 

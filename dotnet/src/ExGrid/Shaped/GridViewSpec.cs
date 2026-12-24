@@ -41,8 +41,35 @@ public sealed record ShapedColumn(string Column, SnapshotKind Kind, string Heade
     public ShapedTone? Tone { get; init; }
 
     /// <summary>The figure each group and the grand total show in this column (ADR-0801): one of sum, count, average, max and
-    /// min; null for none.</summary>
-    public Aggregation? Aggregation { get; init; }
+    /// min, or a ratio's own total (ADR-0802); null for none.</summary>
+    public ShapedAggregation? Aggregation { get; init; }
+
+    /// <summary>What the Board computes it by (ADR-0802); null for a column the source holds.</summary>
+    public ComputedColumn? Computed { get; init; }
+}
+
+/// <summary>The figure a grid's column shows in each group and in the grand total (ADR-0801); the other Aggregations are a
+/// pivot's.</summary>
+public enum ShapedAggregation
+{
+    /// <summary>The values added.</summary>
+    Sum,
+
+    /// <summary>How many rows hold a value, whatever its kind.</summary>
+    Count,
+
+    /// <summary>The mean of the values.</summary>
+    Average,
+
+    /// <summary>The greatest value.</summary>
+    Max,
+
+    /// <summary>The least value.</summary>
+    Min,
+
+    /// <summary>The total of a column the Board computes by dividing by a column (ADR-0802): what is above the division,
+    /// summed, by what is below it, summed over the same rows.</summary>
+    RatioOfSums,
 }
 
 /// <summary>How a Board's number column is toned by its value's sign (ADR-0721).</summary>
@@ -148,10 +175,10 @@ public static class GridViewSpec
             }
             CheckFormat(name, declared.Kind, format, $"{at}.format");
             var tone = ToneOf(name, declared.Kind, column, $"{at}.tone");
-            var aggregation = AggregationOf(name, declared.Kind, column, $"{at}.aggregation");
-            if (aggregation == Aggregation.Average && declared.Kind == SnapshotKind.Integer && format is null)
+            var aggregation = AggregationOf(declared, column, $"{at}.aggregation");
+            if (aggregation == ShapedAggregation.Average && declared.Kind == SnapshotKind.Integer && format is null)
                 throw new BoardRefusedException($"{at}.format", $"Column '{name}' is averaged and has no format; the places of an average are yours to choose.");
-            columns.Add(new ShapedColumn(name, declared.Kind, header, format) { Tone = tone, Aggregation = aggregation });
+            columns.Add(new ShapedColumn(name, declared.Kind, header, format) { Tone = tone, Aggregation = aggregation, Computed = declared.Computed });
             viewColumns.Add(new JsonObject
             {
                 ["column"] = name,
@@ -258,22 +285,41 @@ public static class GridViewSpec
     }
 
     // A column's aggregation (ADR-0801): a value that is no number is counted, and never read as one (ADR-0060).
-    private static Aggregation? AggregationOf(string name, SnapshotKind kind, JsonElement column, string path)
+    private static ShapedAggregation? AggregationOf(DataShapeColumn declared, JsonElement column, string path)
     {
+        var (name, kind, computed) = (declared.Name, declared.Kind, declared.Computed);
         if (!column.TryGetProperty("aggregation", out var value))
             return null;
         var aggregation = (value.ValueKind == JsonValueKind.String ? value.GetString() : null) switch
         {
-            "sum" => Aggregation.Sum,
-            "count" => Aggregation.Count,
-            "average" => Aggregation.Average,
-            "max" => Aggregation.Max,
-            "min" => Aggregation.Min,
-            _ => throw new BoardRefusedException(path, $"Column '{name}' is aggregated by sum, count, average, max or min."),
+            "sum" => ShapedAggregation.Sum,
+            "count" => ShapedAggregation.Count,
+            "average" => ShapedAggregation.Average,
+            "max" => ShapedAggregation.Max,
+            "min" => ShapedAggregation.Min,
+            "ratioOfSums" => ShapedAggregation.RatioOfSums,
+            _ => throw new BoardRefusedException(path, $"Column '{name}' is aggregated by sum, count, average, max, min or ratioOfSums."),
         };
-        if (aggregation != Aggregation.Count && !IsNumber(kind))
+        if (aggregation != ShapedAggregation.Count && !IsNumber(kind))
             throw new BoardRefusedException(path, $"Column '{name}' is {BoardInput.NameOf(kind)}, which a grid counts; its aggregation is count.");
+        if (aggregation == ShapedAggregation.RatioOfSums)
+        {
+            if (computed is not { IsRatio: true })
+                throw new BoardRefusedException(path, $"Column '{name}' divides by no column; \"ratioOfSums\" is for one that does.");
+            if (computed.NoRatioOfSums is { } none)
+                throw new BoardRefusedException(path, $"Column '{name}' {none}, so its ratio of sums has no one meaning.");
+        }
+        if (aggregation == ShapedAggregation.Sum && computed is { IsRatio: true })
+            throw new BoardRefusedException(path, $"Column '{name}' divides by {Quoted(computed.DividesBy)}, and a sum of ratios is no figure; "
+                + (computed.NoRatioOfSums is null ? "\"ratioOfSums\" divides the sums." : "its average, max and min are."));
         return aggregation;
+    }
+
+    // `'a'`, `'a' and 'b'`, `'a', 'b' and 'c'`: a list in words, as the Board writes one.
+    private static string Quoted(IReadOnlyList<string> names)
+    {
+        var quoted = names.Select(name => $"'{name}'").ToList();
+        return quoted.Count < 2 ? string.Concat(quoted) : $"{string.Join(", ", quoted.SkipLast(1))} and {quoted[^1]}";
     }
 
     private static bool IsNumber(SnapshotKind kind) => kind is SnapshotKind.Decimal or SnapshotKind.Integer or SnapshotKind.Double;

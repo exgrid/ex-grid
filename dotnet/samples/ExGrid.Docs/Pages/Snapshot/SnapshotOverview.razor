@@ -173,6 +173,12 @@ const { before, after, removed, added: brought } = applyChangeBatch(snapshot, ba
             from the rows: a first page of nulls, or <code>1</code> beside <code>1.5</code>, would be guessed wrong.
         </p>
         <p>
+            An input may also compute columns from those it declares, each a formula over the row such as
+            <code>=[@@pnl]-[@@budget]</code> (<code>Computed</code>). <code>FromJson</code> makes the declared columns alone;
+            <code>WithComputed(snapshot)</code> answers a Snapshot with the computed ones beside them and how many of their rows
+            are Blank, and why. A <a href="exboard#the-draw-board-tool">Board</a> does this for its views.
+        </p>
+        <p>
             <code>Bind</code> and <code>Check</code> hold a source's shape, a <code>DataShape</code>, against the declaration
             before any row is read, and refuse a missing column or one of another kind by name, so a change upstream is
             caught on the run that meets it. <a href="exgrid/columns">Columns built at run time</a> draws such a Snapshot.
@@ -334,6 +340,7 @@ const { before, after, removed, added: brought } = applyChangeBatch(snapshot, ba
         <ApiTable Type="typeof(global::ExGrid.Data.SnapshotColumnsBuilder)" />
         <ApiTable Type="typeof(global::ExGrid.Data.SnapshotChange)" />
         <ApiTable Type="typeof(global::ExGrid.Data.BoardInput)" />
+        <ApiTable Type="typeof(global::ExGrid.Data.ComputedColumn)" />
         <ApiTable Type="typeof(global::ExGrid.Data.DataShape)" />
     </DocsSection>
 </DocsPage>

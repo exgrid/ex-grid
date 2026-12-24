@@ -98,15 +98,15 @@ function grid(view: BoundGridView): string {
     if (rows.length === 0) return `: ${parts.join('')}.`;
     const shown = view.columns.map(({ name }) => specColumn(spec, name));
     // A column with an Aggregation is told by the table of its figures, below.
-    const numbers = shown.flatMap(({ column, kind, format, header: named, aggregation }) => (aggregation === undefined && isNumberKind(kind)
-        ? [{ column: snapshot.column(column), named: label(named), format: format === undefined ? integerFormat : format }] : []));
-    for (const { column, named, format } of numbers.slice(0, numberColumns)) {
+    const numbers = shown.flatMap(({ column, kind, format, header: named, aggregation, computed }) => (aggregation === undefined && isNumberKind(kind)
+        ? [{ column: snapshot.column(column), named: label(named), format: format === undefined ? integerFormat : format, isRatio: computed?.isRatio === true }] : []));
+    for (const { column, named, format, isRatio } of numbers.slice(0, numberColumns)) {
         const figures = summed(column, rows);
         const text = (aggregation: Aggregation) => textOf({ result: figures.read(aggregation), rows: rows.length }, format, 'invariant');
         const least = text('min');
         if (figures.read('min').kind === 'empty') parts.push(`${named} has no value`);
-        // Percents do not add up.
-        else if (isPercent(format)) parts.push(`${named} from ${least} to ${text('max')}`);
+        // Percents do not add up, and no more does a ratio shown another way (ADR-0802).
+        else if (isRatio || isPercent(format)) parts.push(`${named} from ${least} to ${text('max')}`);
         else parts.push(`${named} sums to ${text('sum')}, from ${least} to ${text('max')}`);
     }
     if (numbers.length > numberColumns) parts.push(`and ${count(numbers.length - numberColumns, 'more number column')}`);

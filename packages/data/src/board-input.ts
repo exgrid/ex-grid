@@ -7,33 +7,22 @@ import { daysIn, ticksOf } from './dates';
 import {
     JsonNumber, JsonTextError, isJsonArray, isJsonObject, jsonMember, jsonMemberNames, jsonRawText, readJsonText, type JsonValue,
 } from './json';
+import { jsonStringText } from './json-write';
 import { createSnapshot, type Snapshot, type SnapshotColumnInput, type SnapshotKind } from './snapshot';
 import type { DataShape, DataShapeColumn } from './arrow/reader';
-
-/**
- * A Board, or the data bound to one of its inputs, that cannot be drawn (ADR-0340, ADR-0341): its message names
- * the reason in one sentence and `path` says where, which a host returns to the AI or the person that wrote it.
- */
-export class BoardRefusedError extends Error {
-    /** Where it was refused, such as `inputs.trades.columns[2].type` in a Board or `trades[41].notional` in an
-     * input's data; empty for the whole. */
-    readonly path: string;
-
-    /** A refusal at `path`, said by `message`. */
-    constructor(path: string, message: string, options?: ErrorOptions) {
-        super(message, options);
-        this.name = 'BoardRefusedError';
-        this.path = path;
-    }
-}
+import { BoardRefusedError } from './board-refused-error';
+import {
+    computeColumns, readComputedColumns, type ComputedColumn, type ComputedColumnInput, type ComputedSnapshot, type HeldComputedColumn,
+} from './computed-column';
 
 const kindNames: readonly SnapshotKind[] = Object.freeze(['text', 'decimal', 'double', 'integer', 'date', 'boolean']);
 
 /** The JSON name of each kind, as a declaration writes it, in the order C# lists them. */
 export const boardKindNames: readonly SnapshotKind[] = kindNames;
 
-const declarationKeys = ['columns'];
+const declarationKeys = ['columns', 'computed'];
 const columnKeys = ['name', 'type'];
+const computedKeys = ['name', 'formula'];
 
 /** A source that answers its shape before any row (ADR-0341), as `IShapedSource` does in C#: `undefined` where it
  * was given none to say, which a Board refuses to bind rather than guess from rows. */
@@ -50,16 +39,20 @@ export function shapeColumn(shape: DataShape, name: string): DataShapeColumn | u
 /**
  * A Board Input (ADR-0341): the name a Board gives a piece of its data, and each column's name and kind, written by
  * whoever composed the Board while they knew what the data means. A workflow binds it to a source at run time; the
- * source's shape is checked against it before any row is drawn. Kinds are never inferred from rows.
+ * source's shape is checked against it before any row is drawn. Kinds are never inferred from rows. Beside the columns
+ * its source holds it may compute others from them, by a formula over the row (ADR-0802).
  */
 export class BoardInput {
     readonly #name: string;
+    readonly #columns: readonly DataShapeColumn[];
+    readonly #computed: readonly HeldComputedColumn[];
     readonly #shape: DataShape;
     readonly #byName: ReadonlyMap<string, DataShapeColumn>;
 
-    /** An input named `name` declaring `columns`, in order. An empty name, no columns, a column with no name or named
-     * twice, and a kind a Snapshot does not hold are refused with a `TypeError`. */
-    constructor(name: string, columns: readonly DataShapeColumn[]) {
+    /** An input named `name` declaring `columns`, in order, and computing `computed` from them, each reading the
+     * columns and those before it. An empty name, no columns, a column with no name or named twice, a kind a Snapshot
+     * does not hold and a formula that cannot be read are refused with a `TypeError`. */
+    constructor(name: string, columns: readonly DataShapeColumn[], computed: readonly ComputedColumnInput[] = []) {
         if (name === '') throw new TypeError('An input has a name.');
         if (columns.length === 0) throw new TypeError(`Input '${name}' declares no column.`);
         const byName = new Map<string, DataShapeColumn>();
@@ -70,6 +63,9 @@ export class BoardInput {
             byName.set(column.name, Object.freeze({ name: column.name, kind: column.kind }));
         }
         this.#name = name;
+        this.#columns = Object.freeze([...byName.values()]);
+        this.#computed = readComputedColumns(name, this.#columns, computed, (_, _member, message) => new TypeError(message));
+        for (const column of this.#computed) byName.set(column.name, Object.freeze({ name: column.name, kind: column.kind, computed: column }));
         this.#byName = byName;
         this.#shape = Object.freeze({ columns: Object.freeze([...byName.values()]) });
     }
@@ -79,25 +75,32 @@ export class BoardInput {
         return this.#name;
     }
 
-    /** The columns declared, in order. */
+    /** The columns declared, in order: what a source holds, and what its shape is checked against. */
     get columns(): readonly DataShapeColumn[] {
-        return this.#shape.columns;
+        return this.#columns;
     }
 
-    /** The declaration as a shape. */
+    /** The Computed Columns (ADR-0802), in order; empty for an input that computes none. */
+    get computed(): readonly ComputedColumn[] {
+        return this.#computed;
+    }
+
+    /** Every column a view may name, as a shape: the columns declared, and the Computed Columns after them. */
     get shape(): DataShape {
         return this.#shape;
     }
 
-    /** The column declared under `name` (ordinal), or `undefined`. */
+    /** The column a view names `name` (ordinal), declared or computed, or `undefined`. */
     column(name: string): DataShapeColumn | undefined {
         return this.#byName.get(name);
     }
 
     /**
-     * Reads a declaration as a Board writes it, `{"columns": [{"name": "desk", "type": "text"}, …]}`. A member the
-     * declaration does not have, a missing or empty name, a type that is none of {@link boardKindNames}, a column
-     * named twice and an empty list are refused, naming `path`, where the declaration stands (`inputs.trades`).
+     * Reads a declaration as a Board writes it, `{"columns": [{"name": "desk", "type": "text"}, …]}`, and beside
+     * `columns`, where the input computes any, `"computed": [{"name": "variance", "formula": "=[@pnl]-[@budget]"}, …]`.
+     * A member the declaration does not have, a missing or empty name, a type that is none of {@link boardKindNames},
+     * a column named twice, an empty list and a formula that cannot be read are refused, naming `path`, where the
+     * declaration stands (`inputs.trades`).
      */
     static read(name: string, declaration: JsonValue, path: string): BoardInput {
         if (name === '') throw new BoardRefusedError(path, 'An input has an empty name.');
@@ -128,7 +131,18 @@ export class BoardInput {
             columns.push({ name: columnName, kind });
         });
         if (columns.length === 0) throw new BoardRefusedError(`${path}.columns`, `Input '${name}' declares no column.`);
-        return new BoardInput(name, columns);
+        const computed = readComputedList(name, jsonMember(declaration, 'computed'), `${path}.computed`);
+        // Read here for a refusal that names its path, which the constructor has none of.
+        readComputedColumns(name, columns, computed, (i, member, message) => new BoardRefusedError(`${path}.computed[${i}].${member}`, message));
+        return new BoardInput(name, columns, computed);
+    }
+
+    /** The declaration as a Board writes it, which {@link BoardInput.read} reads back to the same input: `columns`,
+     * and `computed` where the input computes any, each formula as it was written. */
+    writeDeclaration(): string {
+        const columns = this.#columns.map(column => `{"name":${jsonStringText(column.name)},"type":${jsonStringText(column.kind)}}`);
+        const computed = this.#computed.map(column => `{"name":${jsonStringText(column.name)},"formula":${jsonStringText(column.formula)}}`);
+        return `{"columns":[${columns.join(',')}]${computed.length === 0 ? '' : `,"computed":[${computed.join(',')}]`}}`;
     }
 
     /**
@@ -170,9 +184,26 @@ export class BoardInput {
     }
 
     /**
+     * `snapshot`, bound to this input, with the Computed Columns after its own (ADR-0802): the same rows, version and
+     * Record Key, its columns shared, and each Computed Column computed over every row. A row with no answer is a
+     * Blank, and `blanks` counts them by why. Refused where the Snapshot's shape does not match the declaration, where
+     * it already holds a column an input computes, and where a row's answer is wider than a decimal, naming the row.
+     */
+    withComputed(snapshot: Snapshot): ComputedSnapshot {
+        this.bind(snapshot);
+        for (const { name } of this.#computed) {
+            if (snapshot.columns.some(column => column.name === name)) {
+                throw new BoardRefusedError(this.#name,
+                    `Input '${this.#name}' computes column '${name}', which its source already holds; declare it in columns to show the source's.`);
+            }
+        }
+        return computeColumns(snapshot, this.#computed);
+    }
+
+    /**
      * Data that arrived as JSON, a list of objects, made a Snapshot by the declared kinds: one column per declared
-     * column, in order. A member missing or `null` is a Blank; a member the input does not declare is not read. A
-     * value that does not convert is refused by input, row and column, never dropped or read as zero: a `decimal` is
+     * column, in order. A member missing or `null` is a Blank; a member the input does not declare, a Computed
+     * Column's among them, is not read. A value that does not convert is refused by input, row and column, never dropped or read as zero: a `decimal` is
      * a JSON number or its digits as a string, read exactly; a `double` a number, or `"NaN"`, `"Infinity"` or
      * `"-Infinity"`; an `integer` a whole number, or its digits as a string; a `date` a string `yyyy-MM-dd`, or with
      * a time `yyyy-MM-ddTHH:mm[:ss[.fffffff]]`, never with an offset; `text` a string, and a `boolean` `true` or
@@ -210,6 +241,26 @@ export class BoardInput {
         });
         return createSnapshot({ columns: this.columns.map((column, c) => columnInput(column, values[c])) });
     }
+}
+
+// A declaration's computed columns, each of the right form; what their names and formulas say is read after.
+function readComputedList(input: string, list: JsonValue | undefined, path: string): readonly ComputedColumnInput[] {
+    if (list === undefined) return [];
+    if (!isJsonArray(list)) throw new BoardRefusedError(path, `Input '${input}' declares its computed columns as a list.`);
+    return list.map((column, i) => {
+        const at = `${path}[${i}]`;
+        if (!isJsonObject(column)) throw new BoardRefusedError(at, `A computed column of input '${input}' is not an object.`);
+        for (const member of jsonMemberNames(column)) {
+            if (computedKeys.includes(member)) continue;
+            throw new BoardRefusedError(`${at}.${member}`,
+                `A computed column of input '${input}' has no member '${member}'${member === 'type' ? '; its kind follows from its formula' : ''}.`);
+        }
+        const name = jsonMember(column, 'name');
+        if (typeof name !== 'string' || name === '') throw new BoardRefusedError(`${at}.name`, `A computed column of input '${input}' has no name.`);
+        const formula = jsonMember(column, 'formula');
+        if (typeof formula !== 'string') throw new BoardRefusedError(`${at}.formula`, `Column '${name}' is written as a formula, beginning with '='.`);
+        return { name, formula };
+    });
 }
 
 // Each kind's values as createSnapshot takes them, which convert made of that kind.

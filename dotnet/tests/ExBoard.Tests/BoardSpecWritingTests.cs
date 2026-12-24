@@ -19,6 +19,9 @@ public class BoardSpecWritingTests
         Assert.Equal(board.Title, again.Title);
         Assert.Equal(board.Inputs.Select(i => (i.Name, Columns: string.Join(",", i.Columns.Select(c => $"{c.Name}:{c.Kind}")))),
             again.Inputs.Select(i => (i.Name, Columns: string.Join(",", i.Columns.Select(c => $"{c.Name}:{c.Kind}")))));
+        // ADR-0802: the formulas cross, since the Script Core computes them for the drawing.
+        Assert.Equal(board.Inputs.Select(i => string.Join(",", i.Computed.Select(c => $"{c.Name}{c.Formula}"))),
+            again.Inputs.Select(i => string.Join(",", i.Computed.Select(c => $"{c.Name}{c.Formula}"))));
         Assert.Equal(board.Views.Select(Said), again.Views.Select(Said));
         Assert.Equal(board.Layout.Select(r => (string.Join(",", r.Cells), r.Height)), again.Layout.Select(r => (string.Join(",", r.Cells), r.Height)));
         Assert.Equal(board.Links.Select(l => $"{l.From}>{string.Join(",", l.To)}:{string.Join(",", l.On)}"), again.Links.Select(l => $"{l.From}>{string.Join(",", l.To)}:{string.Join(",", l.On)}"));

@@ -23,6 +23,11 @@ export function and(items: readonly string[]): string {
     return `${items.slice(0, -1).join(', ')} and ${defined(items.at(-1), 'the last item')}`;
 }
 
+/** Names in a sentence, each in its quotes: `'a', 'b' and 'c'`. */
+export function quoted(names: readonly string[]): string {
+    return and(names.map(name => `'${name}'`));
+}
+
 /** `text` on one line, whatever it holds: each run of control characters and line ends a space. */
 export function oneLine(text: string): string {
     return text.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ');

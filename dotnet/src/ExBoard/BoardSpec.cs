@@ -173,9 +173,10 @@ public sealed record BoardCell(string View, int Width);
 /// names one that is not there, or gives widths or heights that are no widths or heights; and a link
 /// (<see cref="BoardLink"/>) from a view that is not a grid or a pivot, on a field a pivot does not place
 /// in its rows or columns, to a view that is not there, to its own
-/// view or one that narrows it, on a column its views' inputs do not all declare of one kind; and an
+/// view or one that narrows it, on a column its views' inputs do not all declare of one kind; a pivot that sums a
+/// column dividing by another (ADR-0802); and an
 /// output (<see cref="BoardOutputDeclaration"/>) from a view that is not a grid, on a column its input
-/// does not declare, or with no confirm action to raise it.</para>
+/// does not declare or computes, or with no confirm action to raise it.</para>
 /// </summary>
 public static partial class BoardSpec
 {
@@ -375,8 +376,11 @@ public static partial class BoardSpec
             var declared = shape(grid.Grid.Data)!;
             for (var c = 0; c < on.Count; c++)
             {
-                if (!declared.TryGetColumn(on[c], out _))
+                if (!declared.TryGetColumn(on[c], out var handed))
                     throw new BoardRefusedException($"{path}.on[{c}]", $"Output '{member.Name}' hands on column '{on[c]}', which input '{grid.Grid.Data}' does not declare.");
+                // A workflow looks the rows up in its own data, which has no such column (ADR-0802).
+                if (handed.Computed is not null)
+                    throw new BoardRefusedException($"{path}.on[{c}]", $"Output '{member.Name}' hands on column '{on[c]}', which the Board computes and the workflow's data does not have.");
             }
             // Raised only by a confirm the Board declares, never by a selection on the way (Q6).
             if (!output.TryGetProperty("confirm", out var confirm) || confirm.ValueKind != JsonValueKind.String || confirm.GetString() is not { Length: > 0 } label)
@@ -554,6 +558,16 @@ public static partial class BoardSpec
         {
             if (!declared.TryGetColumn(field, out _))
                 throw new BoardRefusedException($"{path}.layout", $"The pivot places field '{field}', which input '{data}' does not declare.");
+        }
+        // Written by whoever wrote the Board: a user who drops a ratio on Values sees `Sum of margin`, said for what it
+        // is (ADR-0802).
+        foreach (var value in layout.Values.Where(v => v.Aggregation == PivotAggregation.Sum))
+        {
+            if (declared.TryGetColumn(value.Field, out var summed) && summed.Computed is { IsRatio: true } ratio)
+            {
+                throw new BoardRefusedException($"{path}.layout", $"The pivot sums '{value.Field}', which divides by {Words.Quoted(ratio.DividesBy)}, and a sum of ratios is no figure; "
+                    + "a grid grouped by the same columns shows it with \"ratioOfSums\".");
+            }
         }
         return new BoardPivotView(id, title, data, layout);
     }
