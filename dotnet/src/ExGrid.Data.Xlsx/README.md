@@ -53,8 +53,9 @@ while (await sheet.ReadAsync())
 
 `OpenAsync` reads the workbook part (the sheets in order, the one shown, the 1904 date system and
 the defined names), the shared strings, the styles and the theme. `OpenSheet` then reads one
-worksheet's cells: its column widths come first, and `OtherElements` lists what else it holds
-(merged cells, conditional formatting, notes, print settings, extensions and the rest), none of which
+worksheet's cells: its column widths come first, `ConditionalFormats` holds its conditional
+formatting once every cell is read, and `OtherElements` lists what else it holds
+(merged cells, data validation, notes, print settings, extensions and the rest), none of which
 is read: each comes as an `XlsxElement` with its attributes, its text and its first children, enough
 for the program reading the file to judge whether it holds anything that matters to it.
 

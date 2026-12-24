@@ -55,7 +55,8 @@ dialog asks for it.
 
 Both engines answer for a cell the look its rules give it, held together by shared cases. A condition on the cell
 alone is judged as **the Formula Excel itself writes in the file for that rule**, evaluated for the cell:
-`cell` is `A1>5`, `text` is `NOT(ISERROR(SEARCH("late",A1)))`, `date` is `INT(A1)=TODAY()-1` and its like,
+`cell` is `A1>5`, `text` is `NOT(ISERROR(SEARCH("late",A1)))` (`SEARCH` answers Japanese and other text beyond
+ASCII since ADR-0047's note of the same day), `date` is `INT(A1)=TODAY()-1` and its like,
 `blank` is `LEN(TRIM(A1))=0`. For a date Excel writes `FLOOR(A1,1)`, which the engine does not have (ADR-0047); `INT`
 answers the same of a date, and the file is given Excel's own (section 6). The engine then has one definition of what "greater than" means, the one its
 Formulas have: a blank cell reads as 0, so *less than 5* colours it, as it does in Excel, and text sorts above
@@ -170,6 +171,8 @@ corner, as a cell's does, because a file that quietly lost a rule would look fin
 - Whether Duplicate Values compares text that reads as a number as the number, reads `*` as a wildcard, and marks two
   equal Error Values.
 - Whether a colour a look's Number Format names (`[Red]`) or the look's Font colour is the text's.
+- Whether `SEARCH`, and so a text rule, tells `ü` from `Ü`, full width from half, Hiragana from Katakana, and a small
+  kana from a large one (ADR-0047).
 - A colour scale over numbers all equal, and one whose middle point lies outside the other two.
 - Whether an average rule by standard deviations uses the population's or the sample's.
 - The rules left after a paste and after a fill, and the place of a pasted rule in the list.

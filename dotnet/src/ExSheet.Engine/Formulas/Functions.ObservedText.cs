@@ -70,8 +70,7 @@ internal static partial class FunctionLibrary
         'é' or 'É' or 'ß' or 'ẞ' or 'ı' or 'İ' or 'Ǳ' or 'ǲ' or 'ǳ' or 'ﬃ' or 'σ' or 'ς' or 'Σ';
 
     /// <summary>
-    /// SEARCH has its own observed case folding: dotless i does not equal i, although UPPER
-    /// maps both to I. Positions and question marks are answered only for the admitted BMP text.
+    /// SEARCH, whose folding is its own (<see cref="TextSearch"/>): dotless i does not equal i, although UPPER maps both to I.
     /// </summary>
     private static Operand SearchText(FunctionCall call)
     {
@@ -80,50 +79,11 @@ internal static partial class FunctionLibrary
         var start = 1.0;
         if (call.Has(2) && !TryNumber(call, 2, out start, out failure)) return failure;
         start = Math.Truncate(start);
-        if (wanted.Any(c => !ObservedSearchCharacter(c)) || within.Any(c => !ObservedSearchCharacter(c))) return call.Evaluator.Refuse();
+        if (!TextSearch.TryFind(wanted, within, (int)Math.Clamp(start, 1, within.Length + 1) - 1, out var found)) return call.Evaluator.Refuse();
         if (start < 1 || start > within.Length) return Operand.Of(ErrorValue.Value);
         if (wanted.Length == 0) return Operand.Of(Value.FromNumber(start));
-
-        var tokens = new List<(char Character, bool Wild)>();
-        for (var i = 0; i < wanted.Length; i++)
-        {
-            var c = wanted[i];
-            if (c == '~' && i + 1 < wanted.Length && wanted[i + 1] is '*' or '?' or '~')
-                tokens.Add((wanted[++i], false));
-            else
-                tokens.Add((c, c is '*' or '?'));
-        }
-
-        // A suffix of the pattern is matched at every text position. Once the pattern ends,
-        // remaining text is allowed: SEARCH finds a substring, unlike a full-cell criterion.
-        var next = new bool[within.Length + 1];
-        var current = new bool[within.Length + 1];
-        Array.Fill(next, true);
-        for (var p = tokens.Count - 1; p >= 0; p--)
-        {
-            var (c, wild) = tokens[p];
-            current[within.Length] = wild && c == '*' && next[within.Length];
-            for (var t = within.Length - 1; t >= (int)start - 1; t--)
-                current[t] = wild && c == '*'
-                    ? next[t] || current[t + 1]
-                    : next[t + 1] && (wild || ObservedSearchFold(c) == ObservedSearchFold(within[t]));
-            (current, next) = (next, current);
-        }
-        for (var i = (int)start - 1; i < within.Length; i++)
-            if (next[i]) return Operand.Of(Value.FromNumber(i + 1));
-        return Operand.Of(ErrorValue.Value);
+        return found is { } at ? Operand.Of(Value.FromNumber(at + 1)) : Operand.Of(ErrorValue.Value);
     }
-
-    private static bool ObservedSearchCharacter(char c) => char.IsAscii(c) || c is
-        'é' or 'É' or 'ß' or 'ı' or 'İ' or 'σ' or 'ς' or 'Σ';
-
-    private static char ObservedSearchFold(char c) => c switch
-    {
-        >= 'a' and <= 'z' => (char)(c - 32),
-        'é' => 'É',
-        'σ' or 'ς' => 'Σ',
-        _ => c,
-    };
 
     // An explicit alphabet keeps the result independent of an operating system's Unicode tables.
     private static bool ObservedCaseCharacter(char c) => char.IsAscii(c) || c is

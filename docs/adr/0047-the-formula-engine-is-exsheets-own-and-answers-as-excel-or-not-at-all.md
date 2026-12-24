@@ -597,9 +597,25 @@ answer the evidence does not establish:
 - Casing and SEARCH answer the explicit character domains documented in the engine's README.
   Other characters and unobserved sigma contexts give `#VALUE!`, including supplementary-plane
   cases whose observed answers do not establish the general matching or casing algorithm.
+  *(SEARCH answers more since 2026-12-24, below.)*
 
 The corpus retains Excel's answer alongside each deliberate refusal. Broadening a domain is
 future work, never a reason to loosen a comparison.
+
+**Characters beyond the observed alphabet, for SEARCH** *(2026-12-24, found when a Conditional Format
+that asks for a Japanese text ([ADR-0770](./0770-a-sheets-conditional-formats-are-document-data-judged-by-the-engine-and-painted-over-its-cell-formats.md))
+coloured nothing)*. Excel was not asked whether SEARCH tells `ü` from `Ü`, full width from half,
+Hiragana from Katakana, or a small kana from a large one. Most searches do not depend on the answer:
+`会議` is in `臨時会議費` at 3 under any folding. So for text of letters, kana, ideographs, Hangul and
+signs of one UTF-16 unit, a range written out in both engines, SEARCH matches twice, once with each
+unobserved character equal to itself alone and once with it equal to everything it could be folded to.
+Where both give the same place, or neither finds it, that is the answer, because no folding between
+the two gives another; where they differ it is refused as before (`=SEARCH("ア","あいう")`). A half-width
+kana and its voicing mark are one full-width character in the second match, and `?` over them is
+refused. Supplementary-plane text and combining marks stay refused. What was observed answers as it
+did. The comparison is not loosened: nothing is answered that depends on an unobserved folding. The
+criteria functions, the legacy lookups and the casing functions keep their domains; the same
+reasoning can widen them, each by a note of its own.
 
 `IRR`, `XIRR` and `RATE` remain undeclared: the reproducible experiment in
 `spikes/exsheet-financial-solvers/` found differences in chosen root, stopping result and failure

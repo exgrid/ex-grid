@@ -1,5 +1,5 @@
 {
-  "about": "UPPER, LOWER, PROPER and SEARCH through the Sheet beyond what Windows Excel answered in ExcelCases' upper, lower, proper and search (observed 2026-10-03): text outside the admitted alphabet or context is refused (ADR-0047). Transcribed from ExSheet.Engine.Tests' ObservedTextTests.",
+  "about": "UPPER, LOWER, PROPER and SEARCH through the Sheet beyond what Windows Excel answered in ExcelCases' upper, lower, proper and search (observed 2026-10-03): text outside the admitted alphabet or context is refused, and SEARCH beyond it answers where no folding would change the answer (ADR-0047). Transcribed from ExSheet.Engine.Tests' ObservedTextTests.",
   "kind": "sheet",
   "culture": "en-US",
   "cases": [
@@ -46,9 +46,42 @@
       ]
     },
     {
-      "name": "ADR-0047: text outside the admitted alphabet or context is refused: =SEARCH(\"a\",\"a日本語\")",
+      "name": "ADR-0047: SEARCH answers beyond the observed alphabet where no folding would change the answer",
       "steps": [
-        {"enter": {"ZZ1000": "=SEARCH(\"a\",\"a日本語\")"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
+        {"enter": {"A1": "'a", "B1": "'a日本語", "C1": "=SEARCH(A1,B1)",
+                   "A2": "'会議", "B2": "'臨時会議費", "C2": "=SEARCH(A2,B2)",
+                   "A3": "'会議", "B3": "'交通費", "C3": "=SEARCH(A3,B3)",
+                   "A4": "'会?費", "B4": "'臨時会議費", "C4": "=SEARCH(A4,B4)",
+                   "A5": "'会*費", "B5": "'会議の交通費", "C5": "=SEARCH(A5,B5)",
+                   "A6": "'late", "B6": "'納品 LATE", "C6": "=SEARCH(A6,B6)",
+                   "A7": "'ü", "B7": "'über", "C7": "=SEARCH(A7,B7)",
+                   "A8": "'é", "B8": "'Éclair für", "C8": "=SEARCH(A8,B8)",
+                   "A9": "'ガイ", "B9": "'ガイド", "C9": "=SEARCH(A9,B9)",
+                   "A10": "'ﾄﾞ", "B10": "'株式会社ﾄﾞｺﾓ", "C10": "=SEARCH(A10,B10)",
+                   "A11": "'会議", "B11": "'会議と会議", "C11": "=SEARCH(A11,B11,2)",
+                   "A12": "'費", "B12": "'費用", "C12": "=SEARCH(A12,B12,2)",
+                   "A13": "'東京", "B13": "'ﾄﾞｺﾓ東京", "C13": "=SEARCH(A13,B13)",
+                   "A14": "'①", "B14": "'案①", "C14": "=SEARCH(A14,B14)",
+                   "A15": "'Ж", "B15": "'аж Ж", "C15": "=SEARCH(A15,B15,4)"},
+         "expect": {"values": {"C1": 1, "C2": 3, "C3": {"error": "#VALUE!"}, "C4": 3, "C5": 1, "C6": 4, "C7": 1, "C8": 1, "C9": 1, "C10": 5, "C11": 4, "C12": {"error": "#VALUE!"}, "C13": 5, "C14": 2, "C15": 4}}}
+      ]
+    },
+    {
+      "name": "ADR-0047: SEARCH is refused where a small letter, a width, a kana or its size would decide it, and for text it does not know",
+      "steps": [
+        {"enter": {"A1": "'ü", "B1": "'Über", "C1": "=SEARCH(A1,B1)",
+                   "A2": "'ア", "B2": "'あいう", "C2": "=SEARCH(A2,B2)",
+                   "A3": "'ア", "B3": "'ｱｲｳ", "C3": "=SEARCH(A3,B3)",
+                   "A4": "'ガ", "B4": "'ｶﾞｲﾄﾞ", "C4": "=SEARCH(A4,B4)",
+                   "A5": "'A", "B5": "'ＡＢ", "C5": "=SEARCH(A5,B5)",
+                   "A6": "' ", "B6": "'東京　大阪", "C6": "=SEARCH(A6,B6)",
+                   "A7": "'つ", "B7": "'まって", "C7": "=SEARCH(A7,B7)",
+                   "A8": "'あ", "B8": "'アあ", "C8": "=SEARCH(A8,B8)",
+                   "A9": "'?ド", "B9": "'ｶﾞｲﾄﾞ", "C9": "=SEARCH(A9,B9)",
+                   "A10": "'か", "B10": "'が", "C10": "=SEARCH(A10,B10)",
+                   "A11": "'a", "B11": "'a𠮷", "C11": "=SEARCH(A11,B11)",
+                   "A12": "'ж", "B12": "'Ж", "C12": "=SEARCH(A12,B12)"},
+         "expect": {"values": {"C1": {"error": "#VALUE!", "refused": true}, "C2": {"error": "#VALUE!", "refused": true}, "C3": {"error": "#VALUE!", "refused": true}, "C4": {"error": "#VALUE!", "refused": true}, "C5": {"error": "#VALUE!", "refused": true}, "C6": {"error": "#VALUE!", "refused": true}, "C7": {"error": "#VALUE!", "refused": true}, "C8": {"error": "#VALUE!", "refused": true}, "C9": {"error": "#VALUE!", "refused": true}, "C10": {"error": "#VALUE!", "refused": true}, "C11": {"error": "#VALUE!", "refused": true}, "C12": {"error": "#VALUE!", "refused": true}}}}
       ]
     },
     {

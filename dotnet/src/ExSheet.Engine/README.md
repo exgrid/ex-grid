@@ -661,8 +661,10 @@ An argument outside these domains gives `#VALUE!` unless another Error Value is 
 - `UPPER`, `LOWER` and `PROPER` admit ASCII plus `éÉßẞıİǱǲǳﬃ`, nonbreaking space and `σςΣ`.
   `LOWER` also admits `ΑΟ`; a word containing `Σ` must contain only `ΑΟΣ`, with words separated
   by ASCII spaces. `PROPER` admits sigma only as a single-letter word separated by ASCII spaces.
-  `SEARCH` admits ASCII plus `éÉßıİσςΣ`, with its own observed case matching and wildcard rules.
-  Other characters, supplementary-plane text and other sigma contexts are refused. These
+  `SEARCH` admits ASCII plus `éÉßıİσςΣ`, with its own observed case matching and wildcard rules, and
+  beyond them letters, kana, ideographs and Hangul wherever case, width, Hiragana or Katakana and the
+  size of a kana would not change the answer: `=SEARCH("会議","臨時会議費")` is 3, and
+  `=SEARCH("ア","あいう")` is refused. Other characters, supplementary-plane text and other sigma contexts are refused. These
   explicit mappings do not depend on the operating system's Unicode casing tables.
 
 `NPV`, `IRR`, `XIRR`, `RATE` and the functions on loans and depreciation give the mathematically exact value, rounded

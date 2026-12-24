@@ -233,6 +233,57 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Conditional formatting">
+        <p>
+            A <b>Conditional Format</b> is a rule kept on the Sheet: the ranges it applies to, one condition, and the look
+            of the cells where the condition holds. ExSheet judges the rules again as the Values change, as Excel does, and
+            paints the look over each cell's own format without writing into it: Format Cells, the toolbar and a copy
+            still see the format you set. The rules are part of the Sheet Document, move with rows and columns inserted
+            and deleted, and an <code>.xlsx</code> <a href="exsheet/xlsx">carries them both ways</a>.
+        </p>
+        <ul>
+            <li>
+                <b>What a rule can ask.</b> A cell compared with one operand or two (greater than, between and the rest); a
+                text it contains, begins or ends with; a date (yesterday, today, last week, next month…); blank or not, an
+                error or not; duplicate or unique Values; the top or bottom N, or N percent; above or below the average; or
+                a Formula of your own. A <b>colour scale</b> of two or three colours fills each number by where it stands
+                among the others. Data bars and icon sets are not drawn yet.
+            </li>
+            <li>
+                <b>What a rule can set.</b> The Fill, the Font's colour, bold, italic, underline and strikethrough, and, from
+                code or a file, a Number Format and Borders. A part it does not set stays as the cell has it. Where two
+                rules hold on one cell, each part comes from the first of them that sets it, and a rule with <b>Stop If
+                True</b> ends the list there.
+            </li>
+            <li>
+                <b>The user writes rules from the toolbar.</b> <code>ConditionalFormatItem</code>
+                (<code>'conditionalFormat'</code> on a React toolbar) opens Excel's menu: Highlight Cells Rules, Top/Bottom
+                Rules, Colour Scales, New Rule…, Clear Rules and Manage Rules…. A rule is written in one dialog over the
+                Selection, with Excel's six preset looks or parts of your own and a preview. Manage Rules lists the Sheet's
+                rules in their order, to add, edit, delete and reorder them. Each OK is one undo step.
+            </li>
+            <li>
+                <b>Your code writes them as edits.</b> <code>SheetEdit.AddConditionalFormat</code> puts a rule first, as
+                New Rule does, <code>SetConditionalFormats</code> sets the whole list and
+                <code>ClearConditionalFormats</code> clears some ranges or the Sheet; under React the same names begin in
+                lower case. An operand and a Formula are written as a Formula in US English, <code>=12</code> or
+                <code>="late"</code>; relative References are for the top-left cell of the ranges and follow each cell from
+                there, so <code>=$B2="North"</code> over A2:C11 marks whole rows.
+            </li>
+            <li>
+                <b>Pasting and filling bring the rules along</b>, as in Excel; deleting a cell's content, typing and sorting
+                leave them where they are. A Protected Sheet refuses a change to its rules, as it refuses a format.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(ConditionalFormats)" Mud="typeof(ConditionalFormatsMud)" CodeOpen="true"
+                     Files="@(["Examples/Sheet/OrderBook.cs"])">
+            Type 5 over a number of Units: its cell turns red, and its Amount takes another colour as the scale moves.
+            Press the first button: the three largest Amounts turn blue, because the rule added is first and decides
+            their Fill before the colour scale. Then open Conditional Formatting, Manage Rules…, move it down, press OK
+            and see the scale win.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="The Sheet Toolbar">
         <p>
             The Sheet Toolbar is Excel's Home tab, above the Formula Bar. It is off until you set
@@ -262,6 +313,9 @@
             your own can hold any of them too. One more is not on Excel's Home tab, so the default row leaves it out:
             <code>FreezePanesItem</code> (<code>'freezePanes'</code>), Excel's View tab's Freeze Panes, for a row of
             your own keyed W (<a href="exsheet/workbook#frozen-panes">Frozen Panes</a>).
+            <code>ConditionalFormatItem</code> (<code>'conditionalFormat'</code>) is on Excel's Home tab, KeyTip L,
+            and the default row leaves it out too, because its rules are kept with the Sheet: you place it where you
+            offer them (<a href="exsheet/formatting#conditional-formatting">Conditional formatting</a>).
         </p>
         <p>
             Under React the rows are data: <code>toolbar={['default', review]}</code>, where <code>'default'</code> is
@@ -359,6 +413,8 @@
 
     <DocsSection Title="API">
         <ApiTable Type="typeof(global::ExSheet.Engine.CellFormatChange)" />
+        <ApiTable Type="typeof(global::ExSheet.Engine.ConditionalFormat)" />
+        <ApiTable Type="typeof(global::ExSheet.Engine.ConditionalLook)" />
         <ApiTable Type="typeof(global::ExSheet.ToolbarButton)" />
         <ApiTable Type="typeof(global::ExSheet.ToolbarRow)" />
     </DocsSection>

@@ -34,6 +34,18 @@
       ]
     },
     {
+      "name": "ADR-0770 (SH-108): Japanese text is found as any other",
+      "steps": [
+        {"do": {"enter": {"A1": "会議費", "A2": "臨時会議", "A3": "交通費", "A4": "late 納品", "A5": "ガイド料"}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["A1:A6"], "when": {"kind": "text", "operator": "contains", "text": "会議"}, "look": {"color": "#9C0006", "fill": "#FFC7CE"}}]}, "expect": {"looked": {"A1:A6": ["A1", "A2"]}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["A1:A6"], "when": {"kind": "text", "operator": "notContains", "text": "会議"}, "look": {"color": "#9C0006", "fill": "#FFC7CE"}}]}, "expect": {"looked": {"A1:A6": ["A3", "A4", "A5", "A6"]}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["A1:A6"], "when": {"kind": "text", "operator": "beginsWith", "text": "会議"}, "look": {"color": "#9C0006", "fill": "#FFC7CE"}}]}, "expect": {"looked": {"A1:A6": ["A1"]}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["A1:A6"], "when": {"kind": "text", "operator": "endsWith", "text": "費"}, "look": {"color": "#9C0006", "fill": "#FFC7CE"}}]}, "expect": {"looked": {"A1:A6": ["A1", "A3"]}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["A1:A6"], "when": {"kind": "text", "operator": "contains", "text": "late"}, "look": {"color": "#9C0006", "fill": "#FFC7CE"}}]}, "expect": {"looked": {"A1:A6": ["A4"]}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["A1:A6"], "when": {"kind": "text", "operator": "contains", "text": "ガイド"}, "look": {"color": "#9C0006", "fill": "#FFC7CE"}}]}, "expect": {"looked": {"A1:A6": ["A5"]}}}
+      ]
+    },
+    {
       "name": "ADR-0770 (SH-108): a date is judged by the Sheet Day, weeks begin on Sunday, and a time of day keeps its day",
       "steps": [
         {"do": {"enter": {"A1": "2026-12-24", "A2": "2026-12-23", "A3": "2026-12-25", "A4": "2026-12-18", "A5": "2026-12-17", "A6": "2026-12-13", "A7": "2026-12-20", "A8": "2026-12-27", "A9": "2026-11-30", "A10": "2027-01-01", "A11": "2026-12-24 18:00"}}},

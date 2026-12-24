@@ -1,0 +1,44 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+
+<div class="d-flex gap-2 mb-3">
+    <button type="button" @onclick="Largest">The three largest Amounts, from code</button>
+    <button type="button" @onclick="ClearAmounts">Clear the Amounts' rules, from code</button>
+    <span>@Said</span>
+</div>
+
+@* Conditional Formatting is Excel's Home tab's, KeyTip L; the default row leaves it out, so a Format row holds it here. *@
+<ExSheet @ref="_sheet" Document="_document" DocumentChanged="Changed" ShowToolbar="true"
+         ViewportHeight="400" ViewportWidth="ViewportSize.Stretch">
+    <ToolbarContent>
+        <DefaultToolbarRow />
+        <ToolbarRow Label="Format" KeyTip="M">
+            <ConditionalFormatItem />
+        </ToolbarRow>
+    </ToolbarContent>
+</ExSheet>
+
+@code {
+    private ExSheet? _sheet;
+
+    // A week's orders with three rules: small Units in red, a colour scale over the Amounts, the North's orders in bold.
+    private SheetDocument _document = OrderBook.RuledDocument();
+
+    // The document records the rules, the first one first.
+    private string Said => OrderBook.RulesSaid(_document);
+
+    // Raised when the user changes a rule or a cell, or your code does.
+    private void Changed(SheetDocument document) => _document = document;
+
+    // The Amount's own look for the three largest. Added first, it decides those cells' Fill before the colour scale.
+    private static readonly ConditionalFormat LargestThree = new(
+        [OrderBook.AmountCells], new TopCondition(3),
+        new ConditionalLook { Fill = CellFill.Solid(CellColour.FromRgb(0x305496)), FontColour = CellColour.FromRgb(0xFFFFFF), Bold = true });
+
+    // One step on the undo stack, as New Rule is.
+    private Task Largest() => _sheet!.DoAsync(SheetEdit.AddConditionalFormat(LargestThree));
+
+    // Clear Rules from Selected Cells: the rules let go of these cells, and one left with no cell goes.
+    private Task ClearAmounts() => _sheet!.DoAsync(SheetEdit.ClearConditionalFormats([OrderBook.AmountCells]));
+}
