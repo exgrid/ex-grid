@@ -26,13 +26,6 @@ internal sealed partial class Parser
     private readonly Stack<LetScope> _lets = new();
 
     /// <summary>
-    /// The names of another script than ASCII that no scope bound where they stand, with the
-    /// <c>LET</c>s around them. Each must be a name one of those <c>LET</c>s binds, later in its text,
-    /// or the Formula is refused, as it was before <c>LET</c> was admitted (ADR-0181).
-    /// </summary>
-    private readonly List<(NameNode Name, LetScope[] Around)> _wideNames = [];
-
-    /// <summary>
     /// The most levels of nested functions a Formula holds, a <c>LET</c> counted as one: 64, Excel's
     /// own limit, past which Excel refuses the Formula on entry ("more levels of nesting than allowed").
     /// </summary>
@@ -70,13 +63,9 @@ internal sealed partial class Parser
         var parser = new Parser(formula, Lexer.Tokenize(formula, 1));
         tokens = parser._tokens;
         if (parser.Peek.Kind == TokenKind.End) throw new FormulaSyntaxException(formula, 1, "the Formula is empty.");
-        // Outside a LET, a name of another script is refused where it stands, before anything after
-        // it, as the lexer refused it before LET was admitted (ADR-0181).
-        if (Lexer.WideNameOutsideLet(parser._tokens) is { } wide) throw parser.NotSyntax(wide.Position + Lexer.FirstWide(wide.Text));
         var node = parser.ParseComparison();
         if (parser.Peek.Kind != TokenKind.End) throw parser.Unexpected();
         parser.Bounded(node, parser.Peek);
-        parser.RefuseUnboundWideNames();
         return node;
     }
 
@@ -107,10 +96,7 @@ internal sealed partial class Parser
     private FormulaSyntaxException Unexpected() =>
         Peek.Kind == TokenKind.End
             ? new FormulaSyntaxException(_formula, Peek.Position, "the Formula ends too early.")
-            // A name of another script that no LET around it binds is refused as the lexer refused one (ADR-0181).
-            : Peek.Kind == TokenKind.Name && Lexer.FirstWide(Peek.Text) is var wide and >= 0 && Resolve(Peek.Text) is null
-                ? NotSyntax(Peek.Position + wide)
-                : new FormulaSyntaxException(_formula, Peek.Position, $"'{Peek.Text}' is not expected here.");
+            : new FormulaSyntaxException(_formula, Peek.Position, $"'{Peek.Text}' is not expected here.");
 
     /// <summary>
     /// An expression: operands joined by binary operators, read with a stack of operators rather than a
@@ -243,9 +229,7 @@ internal sealed partial class Parser
                 if (Peek.Kind == TokenKind.LeftParenthesis && !Peek.AfterSpace) return ParseCall(token);
                 if (token.Text.Equals("TRUE", StringComparison.OrdinalIgnoreCase)) return new BooleanNode(true);
                 if (token.Text.Equals("FALSE", StringComparison.OrdinalIgnoreCase)) return new BooleanNode(false);
-                var name = Bounded(new NameNode(token.Text, token.Position, Resolve(token.Text)), token);
-                if (name.Binding is null && Lexer.FirstWide(token.Text) >= 0) _wideNames.Add((name, [.. _lets]));
-                return name;
+                return Bounded(new NameNode(token.Text, token.Position, Resolve(token.Text)), token);
             default:
                 throw Unexpected();
         }
@@ -253,8 +237,6 @@ internal sealed partial class Parser
 
     private Node ParseCall(Token name)
     {
-        // A function's name is ASCII: one of another script is refused as it was before LET (ADR-0181).
-        if (Lexer.FirstWide(name.Text) is var wide and >= 0) throw NotSyntax(name.Position + wide);
         var function = FunctionLibrary.Find(name.Text);
         EnterFunction(name);
         Node call = function?.Name == "LET" ? ParseLet(name) : ParseCall(name, function);

@@ -529,23 +529,23 @@ internal static partial class WrittenFormula
 
     [GeneratedRegex(
         """
-        \G(?:(?<sheet>'(?:[^']|'')+'|[A-Za-z_][A-Za-z0-9_.]*)!)?
+        \G(?:(?<sheet>'(?:[^']|'')+'|[\p{L}_][\p{L}0-9_.]*)!)?
         (?:
             (?<c1>\$?[A-Za-z]{1,3})(?<r1>\$?[0-9]{1,7})(?::(?<c2>\$?[A-Za-z]{1,3})(?<r2>\$?[0-9]{1,7}))?
           | (?<cc1>\$?[A-Za-z]{1,3}):(?<cc2>\$?[A-Za-z]{1,3})
           | (?<rr1>\$?[0-9]{1,7}):(?<rr2>\$?[0-9]{1,7})
         )
-        (?![A-Za-z0-9_.(\[!:$])
+        (?![\p{L}0-9_.(\[!:$])
         """,
         RegexOptions.IgnorePatternWhitespace | RegexOptions.CultureInvariant)]
     private static partial Regex ReferencePattern();
 
-    [GeneratedRegex(@"\G(?<sheet>'(?:[^']|'')+'|[A-Za-z_][A-Za-z0-9_.]*)!#REF!", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\G(?<sheet>'(?:[^']|'')+'|[\p{L}_][\p{L}0-9_.]*)!#REF!", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex QualifiedRefError();
 
     /// <summary>A 3D Reference's span before its <c>!</c>, as the engine's lexer reads one: <c>Sheet1:Sheet3!</c>, <c>'Q1 Sales:Sheet3'!</c>.</summary>
     [GeneratedRegex(
-        @"\G(?:'(?<first>(?:[^':]|'')+):(?<last>(?:[^':]|'')+)'|(?<first>[A-Za-z_][A-Za-z0-9_.]*):(?<last>[A-Za-z_][A-Za-z0-9_.]*))!",
+        @"\G(?:'(?<first>(?:[^':]|'')+):(?<last>(?:[^':]|'')+)'|(?<first>[\p{L}_][\p{L}0-9_.]*):(?<last>[\p{L}_][\p{L}0-9_.]*))!",
         RegexOptions.CultureInvariant)]
     private static partial Regex SheetSpanPattern();
 

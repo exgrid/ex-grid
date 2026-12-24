@@ -2,7 +2,7 @@
 // decimal separator in every culture (ADR-0047).
 import { columnCount, rowCount, CellAddress } from '../cell-address';
 import { parseFormulaNumber } from '../constant-parser';
-import { isAscii, isAsciiDigit, isLetter, isWhiteSpace, startsWithAtIgnoreCase, equalsIgnoreCase } from '../dotnet';
+import { isAscii, isAsciiDigit, isLetter, isWhiteSpace, startsWithAtIgnoreCase } from '../dotnet';
 import { FormulaSyntaxError } from '../formula-syntax-error';
 import { errorValues, type ErrorValue } from '../value';
 import { Reference } from './reference';
@@ -36,21 +36,26 @@ function token(kind: TokenKind, position: number, text: string, afterSpace: bool
     };
 }
 
-const sheetPart = String.raw`'(?:[^']|'')+'|[A-Za-z_][A-Za-z0-9_.]*`;
+// \p{L} of one UTF-16 code unit, as .NET matches it: a letter outside the Basic Multilingual Plane is two code units,
+// neither a letter, so it is kept out here too.
+const bare = String.raw`(?=[\0-\uFFFF])[\p{L}_](?:(?=[\0-\uFFFF])[\p{L}0-9_.])*`;
+
+/** A Sheet's name before its `!`: quoted, or bare where it is letters of any script, digits, `_` and `.` (ADR-0831). */
+export const sheetPart = String.raw`'(?:[^']|'')+'|${bare}`;
 const placePart = String.raw`(?:(?<c1>\$?[A-Za-z]{1,3})(?<r1>\$?[0-9]{1,7})(?::(?<c2>\$?[A-Za-z]{1,3})(?<r2>\$?[0-9]{1,7}))?`
-    + String.raw`|(?<cc1>\$?[A-Za-z]{1,3}):(?<cc2>\$?[A-Za-z]{1,3})|(?<rr1>\$?[0-9]{1,7}):(?<rr2>\$?[0-9]{1,7}))(?![A-Za-z0-9_.(\[!:$])`;
+    + String.raw`|(?<cc1>\$?[A-Za-z]{1,3}):(?<cc2>\$?[A-Za-z]{1,3})|(?<rr1>\$?[0-9]{1,7}):(?<rr2>\$?[0-9]{1,7}))(?!(?=[\0-\uFFFF])[\p{L}0-9_.(\[!:$])`;
 
 /** A Reference: an optional Sheet qualifier, then a cell, a rectangle, whole columns or whole rows. */
-const referencePattern = new RegExp(`(?:(?<sheet>${sheetPart})!)?${placePart}`, 'yd');
+const referencePattern = new RegExp(`(?:(?<sheet>${sheetPart})!)?${placePart}`, 'ydu');
 
 /**
  * A 3D Reference's span before its `!` (ADR-0331 §7): `Sheet1:Sheet3!`, or quoted whole, `'Q1 Sales:Sheet3'!`,
  * as Excel writes one. A Sheet's name holds no `:`, so the one inside the quotes is the span's.
  */
-const sheetSpanPattern = /(?:'(?<quotedFirst>(?:[^':]|'')+):(?<quotedLast>(?:[^':]|'')+)'|(?<first>[A-Za-z_][A-Za-z0-9_.]*):(?<last>[A-Za-z_][A-Za-z0-9_.]*))!/y;
+const sheetSpanPattern = new RegExp(String.raw`(?:'(?<quotedFirst>(?:[^':]|'')+):(?<quotedLast>(?:[^':]|'')+)'|(?<first>${bare}):(?<last>${bare}))!`, 'yu');
 
 /** `Sheet1!#REF!`: a qualified Reference whose cells were deleted, as Excel writes it. */
-const qualifiedRefErrorPattern = new RegExp(`(?<sheet>${sheetPart})!#REF!`, 'iy');
+const qualifiedRefErrorPattern = new RegExp(`(?<sheet>${sheetPart})!#REF!`, 'iyu');
 
 const numberPattern = /(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/y;
 
@@ -72,7 +77,7 @@ function groupsOf(match: RegExpExecArray): Record<string, string | undefined> {
 }
 
 /**
- * A name that may hold a letter of any script, as a `LET` name may (`名前`, `é`; ADR-0181), read as .NET's
+ * A name, which may hold a letter of any script (`名前`, `é`; ADR-0181, ADR-0831), read as .NET's
  * `[\p{L}_\\][\p{L}0-9_.]*` reads it: a letter judged per UTF-16 unit. Its length, or 0 where none starts.
  */
 function wideNameLength(formula: string, at: number): number {
@@ -88,7 +93,7 @@ function wideNameLength(formula: string, at: number): number {
 }
 
 /** Where the first character outside ASCII stands in `text`, or −1. */
-export function firstWide(text: string): number {
+function firstWide(text: string): number {
     for (let i = 0; i < text.length; i++) {
         if (!isAscii(text.charCodeAt(i))) return i;
     }
@@ -106,34 +111,6 @@ export function isFormulaWhitespace(c: string): boolean {
 /** The Formula's tokens from `start`, ending with an `end` token; a Formula that cannot be read is a `FormulaSyntaxError`. */
 export function tokenize(formula: string, start: number): Token[] {
     const tokens: Token[] = [];
-    try {
-        read(formula, start, tokens);
-        return tokens;
-    } catch (error) {
-        const wide = wideNameOutsideLet(tokens);
-        if (!(error instanceof FormulaSyntaxError) || wide === undefined) throw error;
-        // Before LET was admitted (ADR-0181) the lexer refused a name of another script where it stood, before
-        // anything after it; outside a LET it still does.
-        const at = wide.position + firstWide(wide.text);
-        throw new FormulaSyntaxError(formula, at, `'${formula.charAt(at)}' is not part of the formula syntax ExSheet reads.`);
-    }
-}
-
-/**
- * The first name of another script than ASCII among `tokens`, when none of them is `LET`: such a name is a
- * `LET` name or nothing (ADR-0181). `undefined` otherwise.
- */
-export function wideNameOutsideLet(tokens: readonly Token[]): Token | undefined {
-    let wide: Token | undefined;
-    for (const t of tokens) {
-        if (t.kind !== 'name') continue;
-        if (equalsIgnoreCase(t.text, 'LET')) return undefined;
-        if (wide === undefined && firstWide(t.text) >= 0) wide = t;
-    }
-    return wide;
-}
-
-function read(formula: string, start: number, tokens: Token[]): void {
     let i = start;
     for (;;) {
         let afterSpace = false;
@@ -146,7 +123,7 @@ function read(formula: string, start: number, tokens: Token[]): void {
         }
         if (i >= formula.length) {
             tokens.push(token('end', i, '', afterSpace));
-            return;
+            return tokens;
         }
 
         const c = formula.charAt(i);

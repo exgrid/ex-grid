@@ -23,7 +23,6 @@ internal static class UnboundNameWalk
         {
             case NameNode name:
                 if (name.Binding is null
-                    && Lexer.FirstWide(name.Name) < 0
                     && !parameters.Contains(name.Name, StringComparer.OrdinalIgnoreCase))
                 {
                     found.Add(name.Name);
