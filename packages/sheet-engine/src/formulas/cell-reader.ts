@@ -82,4 +82,7 @@ export interface CellReader {
      * `undefined` for a constant or a blank.
      */
     formulaAt(address: CellAddress): Node | undefined;
+
+    /** The text of the Formula a cell itself holds, `=` included: what FORMULATEXT answers (ADR-0840); `undefined` for any other cell, one of a Spill Range that is not its Anchor included. */
+    ownFormulaAt(address: CellAddress): string | undefined;
 }

@@ -183,7 +183,7 @@ export function daysFunction(call: FunctionCall): Operand {
  * WORKDAY-011); below 0 or past 31 December 9999 is `#NUM!`, -0.5 included (NETWORKDAYS-009, WORKDAY-010).
  * Every serial from 0 is a day and takes the day of the week WEEKDAY gives it (NETWORKDAYS-005).
  */
-function workdayDate(call: FunctionCall, index: number): number | Operand {
+export function workdayDate(call: FunctionCall, index: number): number | Operand {
     const value = scalarArgument(call, index);
     if (value instanceof Operand) return value;
     if (value?.kind === 'boolean') return Operand.ofError('#VALUE!');
@@ -199,7 +199,7 @@ function workdayDate(call: FunctionCall, index: number): number | Operand {
  * `#VALUE!`, as Excel's is (WORKDAY-005); a boolean among them is refused until Excel is asked; an Error Value is
  * the result.
  */
-function holidaysOf(call: FunctionCall, index: number): Set<number> | Operand {
+export function holidaysOf(call: FunctionCall, index: number): Set<number> | Operand {
     const holidays = new Set<number>();
     if (!call.has(index)) return holidays;
     const operand = call.operand(index);

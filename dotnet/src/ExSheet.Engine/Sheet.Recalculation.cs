@@ -438,6 +438,8 @@ public sealed partial class Sheet
             return cell.SpilledFrom is { } anchor ? sheet._cells.GetValueOrDefault(anchor)?.Entry?.Parsed : null;
         }
 
+        public string? OwnFormulaAt(CellAddress address) => sheet._cells.GetValueOrDefault(address)?.Entry?.Formula;
+
         public ICellReader? Resolve(string? sheetName) =>
             sheet.IsThisSheet(sheetName) ? this : other(sheetName!);
 

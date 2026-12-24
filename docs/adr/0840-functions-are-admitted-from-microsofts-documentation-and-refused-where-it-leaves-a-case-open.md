@@ -53,6 +53,30 @@ Refused, and asked: `PERCENTRANK` for an `x` just above a number that appears mo
 number; `FREQUENCY` with bins that are not numbers in ascending order; `PROB` with a probability of 0, which the page
 calls an error and its formula does not; the `SUMX2MY2` family with no pair of numbers.
 
+## The second group: lookup, information and the calendar
+
+`LOOKUP`, `ADDRESS`, `FORMULATEXT`; `N`, `T`, `TYPE`, `ISERR`, `ISEVEN`, `ISODD`, `ISLOGICAL`, `ISNONTEXT`, `ISREF`,
+`ISFORMULA`; `TRUE()`, `FALSE()`; `WEEKNUM`, `ISOWEEKNUM`, `DAYS360`, `NETWORKDAYS.INTL`, `WORKDAY.INTL`, `DATEVALUE`,
+`TIMEVALUE`.
+
+- **`LOOKUP` answers over an unsorted vector in one case**: a number or a text greater than every Value of its kind in
+  the vector finds the last of them, and Error Values, blanks and Values of another kind are passed over. The page asks
+  for ascending order and says nothing of this, but `LOOKUP(2,1/(A1:A9="x"),B1:B9)` and `LOOKUP(9.99E+307,A:A)` are in
+  workbooks everywhere for exactly it, and any search that halves a vector ends there, since every comparison sends it
+  onwards. Any other vector not in ascending order is refused, as `VLOOKUP`'s is. The cases are `uncertain` and are
+  asked of Excel.
+- **`FORMULATEXT` and `ISFORMULA` read a Formula, not a Value**, and depend on the cell as any Reference does, so a
+  Formula rewritten by an inserted row is read again. Their own cell is `#CIRC!`, where Excel answers: a limit of this
+  engine, said in the catalogue.
+- **The corrected file names**: `NETWORKDAYS.INTL`, `WORKDAY.INTL` and `ECMA.CEILING` are written without `_xlfn.`,
+  as the grammar in \[MS-XLSX\] lists them; the engine wrote them prefixed before.
+
+Refused, and asked: `LOOKUP` with a result vector of another size; `ADDRESS` with an empty sheet name; `TYPE` and
+`ISFORMULA` of several cells, and `ISFORMULA` and `FORMULATEXT` of a cell another cell's array covers; `ISEVEN` and
+`ISODD` of a boolean; `WEEKNUM` of serial 0, and an ISO week before March 1900; `DAYS360` by the US method on
+February's last day, where the page's rule and the answers people report part, and backwards from a 31st;
+`DATEVALUE` of a time alone, `TIMEVALUE` of a date alone, and a text ExSheet does not read as a typed date.
+
 ## Considered options
 
 - **Observe each function first, as before.** Kept for what documentation cannot settle (the financial functions'

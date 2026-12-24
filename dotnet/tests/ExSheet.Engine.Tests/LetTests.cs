@@ -30,7 +30,6 @@ public class LetTests
     [InlineData("IRR", "SUM")]
     [InlineData("NPER", "RAND")]
     [InlineData("xirr", "rows")]
-    [InlineData("N", "PI")]
     public void ADR0181_the_pairs_bound_side_by_side_are_undeclared_and_declared(string undeclared, string declared)
     {
         Assert.Null(DeclaredFunction.Find(undeclared));

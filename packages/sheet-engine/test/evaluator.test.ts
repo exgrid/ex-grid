@@ -24,6 +24,7 @@ const noCells: CellReader = {
     draw: () => undefined,
     spill: () => Operand.ofError('#REF!'),
     formulaAt: () => undefined,
+    ownFormulaAt: () => undefined,
 };
 
 function evaluate(formula: string): string {
@@ -48,6 +49,6 @@ describe('evaluator', () => {
     });
 
     it('declares the functions the C# engine declares', () => {
-        expect(allFunctions()).toHaveLength(199);
+        expect(allFunctions()).toHaveLength(221);
     });
 });

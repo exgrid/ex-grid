@@ -18,7 +18,7 @@
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=I|'",
       "call": "FormulaEntry.complete",
       "args": ["=I", 2, []],
-      "is": {"candidates": [{"name": "IF"}, {"name": "IFERROR"}, {"name": "IFNA"}, {"name": "IFS"}, {"name": "INDEX"}, {"name": "INDIRECT"}, {"name": "INT"}, {"name": "INTERCEPT"}, {"name": "ISBLANK"}, {"name": "ISERROR"}, {"name": "ISNA"}, {"name": "ISNUMBER"}, {"name": "ISTEXT"}]}
+      "is": {"candidates": [{"name": "IF"}, {"name": "IFERROR"}, {"name": "IFNA"}, {"name": "IFS"}, {"name": "INDEX"}, {"name": "INDIRECT"}, {"name": "INT"}, {"name": "INTERCEPT"}, {"name": "ISBLANK"}, {"name": "ISERR"}, {"name": "ISERROR"}, {"name": "ISEVEN"}, {"name": "ISFORMULA"}, {"name": "ISLOGICAL"}, {"name": "ISNA"}, {"name": "ISNONTEXT"}, {"name": "ISNUMBER"}, {"name": "ISODD"}, {"name": "ISOWEEKNUM"}, {"name": "ISREF"}, {"name": "ISTEXT"}]}
     },
     {
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=IFE|'",
@@ -120,7 +120,7 @@
       "name": "ADR-0049/0051: Linked Tables' names are offered beside the functions, in one alphabetical list: '=a|'",
       "call": "FormulaEntry.complete",
       "args": ["=a", 2, ["Positions", "Accounts"]],
-      "is": {"candidates": [{"name": "ABS"}, {"name": "Accounts"}, {"name": "ACOS"}, {"name": "ACOSH"}, {"name": "ACOT"}, {"name": "ACOTH"}, {"name": "AGGREGATE"}, {"name": "AND"}, {"name": "ASIN"}, {"name": "ASINH"}, {"name": "ATAN"}, {"name": "ATAN2"}, {"name": "ATANH"}, {"name": "AVEDEV"}, {"name": "AVERAGE"}, {"name": "AVERAGEA"}, {"name": "AVERAGEIF"}, {"name": "AVERAGEIFS"}]}
+      "is": {"candidates": [{"name": "ABS"}, {"name": "Accounts"}, {"name": "ACOS"}, {"name": "ACOSH"}, {"name": "ACOT"}, {"name": "ACOTH"}, {"name": "ADDRESS"}, {"name": "AGGREGATE"}, {"name": "AND"}, {"name": "ASIN"}, {"name": "ASINH"}, {"name": "ATAN"}, {"name": "ATAN2"}, {"name": "ATANH"}, {"name": "AVEDEV"}, {"name": "AVERAGE"}, {"name": "AVERAGEA"}, {"name": "AVERAGEIF"}, {"name": "AVERAGEIFS"}]}
     },
     {
       "name": "ADR-0049/0051: Linked Tables' names are offered beside the functions, in one alphabetical list: '=SUM(pos|'",

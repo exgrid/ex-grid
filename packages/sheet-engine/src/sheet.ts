@@ -487,6 +487,10 @@ class StagedReader implements CellReader {
         return this.sheet.formulaShownAt(address);
     }
 
+    ownFormulaAt(address: CellAddress): string | undefined {
+        return this.sheet.getEntry(address)?.formula;
+    }
+
     resolve(sheetName: string | undefined): CellReader | undefined {
         return this.sheet.isThisSheet(sheetName) ? this : this.other(defined(sheetName, 'a qualifier'));
     }

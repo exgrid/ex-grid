@@ -211,6 +211,19 @@ them:
 | `FREQUENCY` | `data_array, bins_array` |
 | `STANDARDIZE` | `x, mean, standard_dev` |
 | `PROB` | `x_range, prob_range, lower_limit, [upper_limit]` |
+| LOOKUP | `(lookup_value, lookup_vector, [result_vector])` or `(lookup_value, array)` |
+| ADDRESS | `(row_num, column_num, [abs_num], [a1], [sheet_text])` |
+| FORMULATEXT, ISFORMULA | `(reference)` |
+| N, T, TYPE, ISERR, ISLOGICAL, ISNONTEXT, ISREF | `(value)` |
+| ISEVEN, ISODD | `(number)` |
+| TRUE, FALSE | `()` |
+| WEEKNUM | `(serial_number, [return_type])` |
+| ISOWEEKNUM | `(date)` |
+| DAYS360 | `(start_date, end_date, [method])` |
+| NETWORKDAYS.INTL | `(start_date, end_date, [weekend], [holidays])` |
+| WORKDAY.INTL | `(start_date, days, [weekend], [holidays])` |
+| DATEVALUE | `(date_text)` |
+| TIMEVALUE | `(time_text)` |
 
 A Formula whose result is an array of more than one Value **spills** (ADR-0125): its cell, the
 Anchor, shows the first Value, and the cells below and to the right show the rest, holding no

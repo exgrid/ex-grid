@@ -42,6 +42,66 @@ internal static partial class FunctionLibrary
         return Operand.Of(call.Evaluator.ScalarOf(result) ?? Value.FromNumber(0));
     }
 
+    /// <summary>
+    /// LOOKUP (ADR-0840): the vector form, whose result lies in a second row or column of the same
+    /// size, and the array form, which searches an array's first row and answers from its last where it
+    /// has more columns than rows, and its first column and last column otherwise. The search is the
+    /// approximate one of VLOOKUP, with one case more: a number or a text greater than every Value of
+    /// its kind finds the last of them, whatever else the vector holds and in any order, which is what
+    /// <c>LOOKUP(2,1/(A1:A9="x"),B1:B9)</c> is written for. Refused: a result vector of another size.
+    /// </summary>
+    private static Operand Lookup(FunctionCall call)
+    {
+        if (!TryScalar(call, 0, out var lookup, out var failure)) return failure;
+        var array = ArrayOrValue(call.KeepingBlanks(1));
+        if (array.KeptBlank) return call.Evaluator.Refuse();
+        if (!array.IsRange) return array.IsError ? array : Operand.Of(ErrorValue.Value);
+        Vector keys;
+        Vector results;
+        if (call.Count > 2)
+        {
+            var result = ArrayOrValue(call.KeepingBlanks(2));
+            if (result.KeptBlank) return call.Evaluator.Refuse();
+            if (!result.IsRange) return result.IsError ? result : Operand.Of(ErrorValue.Value);
+            if (Vector.Of(array) is not { } searched || Vector.Of(result) is not { } answered || searched.Length != answered.Length)
+                return call.Evaluator.Refuse();
+            (keys, results) = (searched, answered);
+        }
+        else
+        {
+            var (rows, columns) = array.Kind switch
+            {
+                OperandKind.Area => (array.Area.Rows, array.Area.Columns),
+                OperandKind.Array => (array.Array!.Rows, array.Array.Columns),
+                _ => (array.Column!.Count, 1),
+            };
+            var vertical = columns <= rows;
+            keys = LegacyTableLine(array, vertical, 0);
+            results = LegacyTableLine(array, vertical, (vertical ? columns : rows) - 1);
+        }
+        var outcome = AboveEvery(call.Evaluator, keys, lookup) ?? LegacySearch(call.Evaluator, keys, lookup, 1);
+        if (outcome.Failure is { } error) return error;
+        if (outcome.Found is not { } found) return Operand.Of(ErrorValue.NA);
+        return Operand.Of(call.Evaluator.ScalarOf(results.ItemAt(found)) ?? Value.FromNumber(0));
+    }
+
+    /// <summary>The last Value of the lookup value's kind where every one of them is less than it; <see langword="null"/> where that is not so.</summary>
+    private static SearchOutcome? AboveEvery(Evaluator evaluator, Vector keys, Value? lookup)
+    {
+        var wanted = lookup ?? Value.FromNumber(0);
+        if (wanted.Kind is not (ValueKind.Number or ValueKind.Text)) return null;
+        if (!LegacyOrderable(wanted) || (wanted.Kind == ValueKind.Text && wanted.Text.Length > 255)) return null;
+        int? found = null;
+        foreach (var (index, value) in keys.Candidates(evaluator))
+        {
+            if (value is { IsError: true, Error: ErrorValue.GettingData or ErrorValue.Circ }) return null;
+            if (value.Kind != wanted.Kind) continue;
+            if (!LegacyOrderable(value) || Evaluator.Compare(value, wanted) >= 0) return null;
+            found = index;
+        }
+        return new SearchOutcome(found, null);
+    }
+
     /// <summary>The indicated column or row of a table, retaining References and sparse ranges.</summary>
     private static Vector LegacyTableLine(Operand table, bool vertical, int index)
     {

@@ -150,6 +150,9 @@ function marked **Decide** waits for its ADR, and the P1 functions marked **Read
 | `COLUMNS` | Supported | — | |
 | `OFFSET` | Supported | — | Volatile (ADR-0124): recalculated after every change, its computed Reference read as it stands |
 | `INDIRECT` | Supported | — | Volatile, as `OFFSET`; A1-style text naming a place on the same Sheet, not rewritten by an insertion; R1C1 text (each R and C a number, an offset in brackets from the Formula's own cell, or none, the own row or column; a cell, a whole row or column, the rectangle two parts of the same kind span, or one cell's Spill Range with `#`), a Linked Table's column as structured text, and `A1#`, as the seventeenth run, the two area passes, run 18a and the oracle run of 2026-10-18 observed and by the rule they settle: an R1C1 offset past the Sheet's edge wraps round to the far side, and parts joined by `:` are joined left to right (`R2:R3C2:C3` is B2:C3); `#VALUE!` by decision for a declared Linked Table's bare name (ADR-0049's rule 2); `#REF!` for text that names no place, R1C1 parts of two kinds joined but a cell then a whole column and a whole row then a cell, an R1C1 row or column number 0 or past the Sheet's edge, `#` after a range, a row or a column or inside a join in either style (`A1:A2#`, `R3#`, `A1#:A2`), and A1 text past the Sheet's edge (`XFE1`) included (ADR-0124, 2026-10-10, 2026-10-12, 2026-10-14 and 2026-10-18) *(2026-10-12, decided with the user: a declared Linked Table's bare name stays `#VALUE!`, in either style; in R1C1 style, a row or column number past the Sheet's edge is `#VALUE!` until Excel is asked; A1 text past the edge stays `#REF!`, as `XFE1` was observed to be)* *(2026-10-18: Excel was asked; the R1C1 number past the edge is `#REF!`)*. Ticket 18 |
+| `LOOKUP` | Supported | — | Both forms. A vector not sorted is refused, but for a number or text above every one in it, which finds the last |
+| `ADDRESS` | Supported | — | A1 and R1C1 styles |
+| `FORMULATEXT` | Supported | — | Its own cell is `#CIRC!`; a cell another's array covers is refused |
 
 ### Math and rounding
 
@@ -231,6 +234,13 @@ Dates are serial day numbers in Excel's 1900 date system, 29 February 1900 inclu
 | `SECOND` | Supported | — | A serial between -1 and 0 is #VALUE! until Excel is asked (SECOND-003), and -1 or below #NUM! |
 | `TODAY` | Supported | — | The Sheet Day: a fixed day, or the day in the Consumer's time zone, or else the browser's; `#GETTING_DATA` until one is known (ADR-0121, ADR-0122) |
 | `NOW` | Supported | — | Volatile, and moved on each minute; the moment in the Sheet's zone (ADR-0124) |
+| `WEEKNUM` | Supported | — | |
+| `ISOWEEKNUM` | Supported | — | |
+| `DAYS360` | Supported | — | US method: a date on February's last day is refused |
+| `NETWORKDAYS.INTL` | Supported | — | |
+| `WORKDAY.INTL` | Supported | — | |
+| `DATEVALUE` | Supported | — | The texts a cell takes as a typed date |
+| `TIMEVALUE` | Supported | — | The texts a cell takes as a typed time |
 
 ### Text
 
@@ -333,6 +343,28 @@ Computed in doubles as Microsoft writes each formula, and refused where its page
 | `STANDARDIZE` | Supported | — | |
 | `PROB` | Supported | — | Refused for a probability of 0 |
 
+### Information
+
+| Function | Status | Priority | Notes |
+|---|---|---|---|
+| `N` | Supported | — | |
+| `T` | Supported | — | |
+| `TYPE` | Supported | — | |
+| `ISERR` | Supported | — | |
+| `ISEVEN` | Supported | — | |
+| `ISODD` | Supported | — | |
+| `ISLOGICAL` | Supported | — | |
+| `ISNONTEXT` | Supported | — | |
+| `ISREF` | Supported | — | |
+| `ISFORMULA` | Supported | — | As `FORMULATEXT` |
+
+### Logical
+
+| Function | Status | Priority | Notes |
+|---|---|---|---|
+| `TRUE` | Supported | — | `TRUE()`; without parentheses it is the constant |
+| `FALSE` | Supported | — | As `TRUE` |
+
 ## Excel's functions not in the queue
 
 The rest of Excel's worksheet functions, as Microsoft documents them. None of them is queued: each
@@ -346,8 +378,7 @@ Excel has beyond its rows, and `LetTests` binds each name-shaped one as a `LET` 
 letter, in order, and has no row. Cataloguing a function moves its name from here to a row; a
 function Excel adds is listed here.
 
-- **A**: `ACCRINT`, `ACCRINTM`, `ADDRESS`, `AMORDEGRC`, `AMORLINC`, `ARABIC`, `AREAS`,
-  `ARRAYTOTEXT`, `ASC`
+- **A**: `ACCRINT`, `ACCRINTM`, `AMORDEGRC`, `AMORLINC`, `ARABIC`, `AREAS`, `ARRAYTOTEXT`, `ASC`
 - **B**: `BAHTTEXT`, `BASE`, `BESSELI`, `BESSELJ`, `BESSELK`, `BESSELY`, `BETA.DIST`, `BETA.INV`,
   `BETADIST`, `BETAINV`, `BIN2DEC`, `BIN2HEX`, `BIN2OCT`, `BINOM.DIST`, `BINOM.DIST.RANGE`,
   `BINOM.INV`, `BINOMDIST`, `BITAND`, `BITLSHIFT`, `BITOR`, `BITRSHIFT`, `BITXOR`, `BYCOL`, `BYROW`
@@ -357,31 +388,29 @@ function Excel adds is listed here.
   `CONVERT`, `COPILOT`, `COUPDAYBS`, `COUPDAYS`, `COUPDAYSNC`, `COUPNCD`, `COUPNUM`, `COUPPCD`,
   `CRITBINOM`, `CUBEKPIMEMBER`, `CUBEMEMBER`, `CUBEMEMBERPROPERTY`, `CUBERANKEDMEMBER`, `CUBESET`,
   `CUBESETCOUNT`, `CUBEVALUE`, `CUMIPMT`, `CUMPRINC`
-- **D**: `DATEVALUE`, `DAVERAGE`, `DAYS360`, `DB`, `DBCS`, `DCOUNT`, `DCOUNTA`, `DDB`, `DEC2BIN`,
-  `DEC2HEX`, `DEC2OCT`, `DECIMAL`, `DELTA`, `DETECTLANGUAGE`, `DGET`, `DISC`, `DMAX`, `DMIN`,
-  `DOLLAR`, `DOLLARDE`, `DOLLARFR`, `DPRODUCT`, `DROP`, `DSTDEV`, `DSTDEVP`, `DSUM`, `DURATION`,
-  `DVAR`, `DVARP`
+- **D**: `DAVERAGE`, `DB`, `DBCS`, `DCOUNT`, `DCOUNTA`, `DDB`, `DEC2BIN`, `DEC2HEX`, `DEC2OCT`,
+  `DECIMAL`, `DELTA`, `DETECTLANGUAGE`, `DGET`, `DISC`, `DMAX`, `DMIN`, `DOLLAR`, `DOLLARDE`,
+  `DOLLARFR`, `DPRODUCT`, `DROP`, `DSTDEV`, `DSTDEVP`, `DSUM`, `DURATION`, `DVAR`, `DVARP`
 - **E**: `ECMA.CEILING`, `EFFECT`, `ENCODEURL`, `ERF`, `ERF.PRECISE`, `ERFC`, `ERFC.PRECISE`,
   `EUROCONVERT`, `EVEN`, `EXPAND`, `EXPON.DIST`, `EXPONDIST`
-- **F**: `F.DIST`, `F.DIST.RT`, `F.INV`, `F.INV.RT`, `F.TEST`, `FACT`, `FACTDOUBLE`, `FALSE`,
-  `FDIST`, `FIELDVALUE`, `FILTERXML`, `FINDB`, `FINV`, `FISHER`, `FISHERINV`, `FIXED`, `FLOOR`,
+- **F**: `F.DIST`, `F.DIST.RT`, `F.INV`, `F.INV.RT`, `F.TEST`, `FACT`, `FACTDOUBLE`, `FDIST`,
+  `FIELDVALUE`, `FILTERXML`, `FINDB`, `FINV`, `FISHER`, `FISHERINV`, `FIXED`, `FLOOR`,
   `FLOOR.PRECISE`, `FORECAST.ETS`, `FORECAST.ETS.CONFINT`, `FORECAST.ETS.SEASONALITY`,
-  `FORECAST.ETS.STAT`, `FORMULATEXT`, `FTEST`, `FVSCHEDULE`
+  `FORECAST.ETS.STAT`, `FTEST`, `FVSCHEDULE`
 - **G**: `GAMMA`, `GAMMA.DIST`, `GAMMA.INV`, `GAMMADIST`, `GAMMAINV`, `GAMMALN`, `GAMMALN.PRECISE`,
   `GAUSS`, `GCD`, `GESTEP`, `GETPIVOTDATA`, `GROUPBY`, `GROWTH`
 - **H**: `HEX2BIN`, `HEX2DEC`, `HEX2OCT`, `HSTACK`, `HYPERLINK`, `HYPGEOM.DIST`, `HYPGEOMDIST`
 - **I**: `IMABS`, `IMAGE`, `IMAGINARY`, `IMARGUMENT`, `IMCONJUGATE`, `IMCOS`, `IMCOSH`, `IMCOT`,
   `IMCSC`, `IMCSCH`, `IMDIV`, `IMEXP`, `IMLN`, `IMLOG10`, `IMLOG2`, `IMPOWER`, `IMPRODUCT`,
   `IMREAL`, `IMSEC`, `IMSECH`, `IMSIN`, `IMSINH`, `IMSQRT`, `IMSUB`, `IMSUM`, `IMTAN`, `INFO`,
-  `INTRATE`, `IPMT`, `ISERR`, `ISEVEN`, `ISFORMULA`, `ISLOGICAL`, `ISNONTEXT`, `ISO.CEILING`,
-  `ISODD`, `ISOMITTED`, `ISOWEEKNUM`, `ISPMT`, `ISREF`
+  `INTRATE`, `IPMT`, `ISO.CEILING`, `ISOMITTED`, `ISPMT`
 - **J**: `JIS`
 - **L**: `LAMBDA`, `LCM`, `LEFTB`, `LENB`, `LINEST`, `LOGEST`, `LOGINV`, `LOGNORM.DIST`,
-  `LOGNORM.INV`, `LOGNORMDIST`, `LOOKUP`
+  `LOGNORM.INV`, `LOGNORMDIST`
 - **M**: `MAKEARRAY`, `MAP`, `MDETERM`, `MDURATION`, `MIDB`, `MINVERSE`, `MIRR`, `MMULT`,
   `MULTINOMIAL`, `MUNIT`
-- **N**: `N`, `NEGBINOM.DIST`, `NEGBINOMDIST`, `NETWORKDAYS.INTL`, `NOMINAL`, `NORM.DIST`,
-  `NORM.INV`, `NORM.S.DIST`, `NORM.S.INV`, `NORMDIST`, `NORMINV`, `NORMSDIST`, `NORMSINV`, `NPER`
+- **N**: `NEGBINOM.DIST`, `NEGBINOMDIST`, `NOMINAL`, `NORM.DIST`, `NORM.INV`, `NORM.S.DIST`,
+  `NORM.S.INV`, `NORMDIST`, `NORMINV`, `NORMSDIST`, `NORMSINV`, `NPER`
 - **O**: `OCT2BIN`, `OCT2DEC`, `OCT2HEX`, `ODD`, `ODDFPRICE`, `ODDFYIELD`, `ODDLPRICE`, `ODDLYIELD`
 - **P**: `PDURATION`, `PERCENTOF`, `PERMUT`, `PERMUTATIONA`, `PHI`, `PHONETIC`, `PIVOTBY`,
   `POISSON`, `POISSON.DIST`, `PPMT`, `PRICE`, `PRICEDISC`, `PRICEMAT`, `PY`
@@ -389,12 +418,12 @@ function Excel adds is listed here.
 - **R**: `RANDARRAY`, `RECEIVED`, `REDUCE`, `REGEXEXTRACT`, `REGEXREPLACE`, `REGEXTEST`,
   `REGISTER.ID`, `REPLACEB`, `RIGHTB`, `ROMAN`, `RRI`, `RTD`
 - **S**: `SCAN`, `SEARCHB`, `SERIESSUM`, `SHEET`, `SHEETS`, `SLN`, `SQRTPI`, `STOCKHISTORY`, `SYD`
-- **T**: `T`, `T.DIST`, `T.DIST.2T`, `T.DIST.RT`, `T.INV`, `T.INV.2T`, `T.TEST`, `TAKE`, `TBILLEQ`,
-  `TBILLPRICE`, `TBILLYIELD`, `TDIST`, `TEXTAFTER`, `TEXTBEFORE`, `TEXTSPLIT`, `TIMEVALUE`, `TINV`,
-  `TOCOL`, `TOROW`, `TRANSLATE`, `TREND`, `TRIMRANGE`, `TRUE`, `TTEST`, `TYPE`
+- **T**: `T.DIST`, `T.DIST.2T`, `T.DIST.RT`, `T.INV`, `T.INV.2T`, `T.TEST`, `TAKE`, `TBILLEQ`,
+  `TBILLPRICE`, `TBILLYIELD`, `TDIST`, `TEXTAFTER`, `TEXTBEFORE`, `TEXTSPLIT`, `TINV`, `TOCOL`,
+  `TOROW`, `TRANSLATE`, `TREND`, `TRIMRANGE`, `TTEST`
 - **U**: `UNICHAR`, `UNICODE`
 - **V**: `VALUETOTEXT`, `VDB`, `VSTACK`
-- **W**: `WEBSERVICE`, `WEEKNUM`, `WEIBULL`, `WEIBULL.DIST`, `WORKDAY.INTL`, `WRAPCOLS`, `WRAPROWS`
+- **W**: `WEBSERVICE`, `WEIBULL`, `WEIBULL.DIST`, `WRAPCOLS`, `WRAPROWS`
 - **Y**: `YIELD`, `YIELDDISC`, `YIELDMAT`
 - **Z**: `Z.TEST`, `ZTEST`
 
@@ -496,5 +525,5 @@ Formula's, and every Formula's that reads its cell, which no Formula catches (AD
 decided with the user). The engine's
 README lists the admitted domains; broadening one requires evidence, not a relaxed assertion.
 17. **The rest of Excel's functions, from Microsoft's documentation** (2026-12-24, asked for by the user, ADR-0840), in
-    groups: the statistics (ticket 19) first. A case the documentation leaves open is refused, and its
+    groups: the statistics (ticket 19) first, then `LOOKUP`, the information functions and the calendar ones (ticket 20). A case the documentation leaves open is refused, and its
     `uncertain` and `documented` cases go to Excel by `oracle.ps1 -Area` before the next release candidate.

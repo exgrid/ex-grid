@@ -56,6 +56,11 @@
             than there are bins: the last counts the weeks above them all. <code>FORECAST.LINEAR</code> reads the line of least
             squares that <code>SLOPE</code> gives the steepness of.
         </DocsExample>
+        <DocsExample Title="Lookup, information and calendar" Builtin="typeof(OrderCalendar)" Mud="typeof(OrderCalendarMud)" Files="@(["Examples/Sheet/SupplierOrders.cs"])">
+            Change a supplier in B2 to B9: <code>LOOKUP(2,1/(B2:B9="Aoki"),C2:C9)</code> answers from the last row that
+            meets the condition. <code>WORKDAY.INTL</code> counts five workdays on with Sundays off, and <code>FORMULATEXT</code>
+            in A12 to A17 shows the Formula beside its answer.
+        </DocsExample>
     </DocsSection>
 
     @if (FunctionCatalogue.Pending.Count > 0)

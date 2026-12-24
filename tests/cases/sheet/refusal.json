@@ -680,15 +680,15 @@
       ]
     },
     {
-      "name": "ADR-0047 (2026-10-13, decided with the user): a call of a function Excel has and ExSheet does not declare is a Refused Formula: it shows #NAME?, as before, and nothing catches it, in its cell or in a cell that reads it: LOOKUP(2,G1:G3)",
+      "name": "ADR-0047 (2026-10-13, decided with the user): a call of a function Excel has and ExSheet does not declare is a Refused Formula: it shows #NAME?, as before, and nothing catches it, in its cell or in a cell that reads it: CUBEVALUE(2,G1:G3)",
       "steps": [
-        {"enter": {"G1": "1", "G2": "2", "G3": "3", "B1": "=LOOKUP(2,G1:G3)", "C1": "=IFERROR(LOOKUP(2,G1:G3),0)", "C2": "=ISERROR(LOOKUP(2,G1:G3))", "C3": "=IF(TRUE,1,LOOKUP(2,G1:G3))", "C4": "=IFERROR(B1,0)", "C5": "=ISNA(B1)"}, "expect": {"values": {"B1": {"error": "#NAME?", "refused": true}, "C1": {"error": "#NAME?", "refused": true}, "C2": {"error": "#NAME?", "refused": true}, "C3": 1, "C4": {"error": "#VALUE!", "refused": true}, "C5": {"error": "#VALUE!", "refused": true}}, "texts": {"B1": "#NAME?"}}}
+        {"enter": {"G1": "1", "G2": "2", "G3": "3", "B1": "=CUBEVALUE(2,G1:G3)", "C1": "=IFERROR(CUBEVALUE(2,G1:G3),0)", "C2": "=ISERROR(CUBEVALUE(2,G1:G3))", "C3": "=IF(TRUE,1,CUBEVALUE(2,G1:G3))", "C4": "=IFERROR(B1,0)", "C5": "=ISNA(B1)"}, "expect": {"values": {"B1": {"error": "#NAME?", "refused": true}, "C1": {"error": "#NAME?", "refused": true}, "C2": {"error": "#NAME?", "refused": true}, "C3": 1, "C4": {"error": "#VALUE!", "refused": true}, "C5": {"error": "#VALUE!", "refused": true}}, "texts": {"B1": "#NAME?"}}}
       ]
     },
     {
-      "name": "ADR-0047 (2026-10-13, decided with the user): a call of a function Excel has and ExSheet does not declare is a Refused Formula: it shows #NAME?, as before, and nothing catches it, in its cell or in a cell that reads it: N(1)",
+      "name": "ADR-0047 (2026-10-13, decided with the user): a call of a function Excel has and ExSheet does not declare is a Refused Formula: it shows #NAME?, as before, and nothing catches it, in its cell or in a cell that reads it: PHONETIC(1)",
       "steps": [
-        {"enter": {"G1": "1", "G2": "2", "G3": "3", "B1": "=N(1)", "C1": "=IFERROR(N(1),0)", "C2": "=ISERROR(N(1))", "C3": "=IF(TRUE,1,N(1))", "C4": "=IFERROR(B1,0)", "C5": "=ISNA(B1)"}, "expect": {"values": {"B1": {"error": "#NAME?", "refused": true}, "C1": {"error": "#NAME?", "refused": true}, "C2": {"error": "#NAME?", "refused": true}, "C3": 1, "C4": {"error": "#VALUE!", "refused": true}, "C5": {"error": "#VALUE!", "refused": true}}, "texts": {"B1": "#NAME?"}}}
+        {"enter": {"G1": "1", "G2": "2", "G3": "3", "B1": "=PHONETIC(1)", "C1": "=IFERROR(PHONETIC(1),0)", "C2": "=ISERROR(PHONETIC(1))", "C3": "=IF(TRUE,1,PHONETIC(1))", "C4": "=IFERROR(B1,0)", "C5": "=ISNA(B1)"}, "expect": {"values": {"B1": {"error": "#NAME?", "refused": true}, "C1": {"error": "#NAME?", "refused": true}, "C2": {"error": "#NAME?", "refused": true}, "C3": 1, "C4": {"error": "#VALUE!", "refused": true}, "C5": {"error": "#VALUE!", "refused": true}}, "texts": {"B1": "#NAME?"}}}
       ]
     },
     {
