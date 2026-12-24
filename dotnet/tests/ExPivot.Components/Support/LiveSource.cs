@@ -142,10 +142,15 @@ internal sealed class LiveSource : PivotSource
             ? reference.DetailsAsync(query, cancellationToken)
             : ValueTask.FromResult(PivotDetailPage.Refused(PivotSourceRefusal.SourceVersionNotHeld(query.SourceVersion)));
 
+    /// <summary>Whether Refresh ends cancelled by the source itself, as one that waits only so long for its server does.</summary>
+    public bool GivesUpRefresh { get; init; }
+
     /// <summary>Excel's Refresh: says the data moved on, as a server's source does.</summary>
     public override ValueTask RefreshAsync(CancellationToken cancellationToken = default)
     {
         Refreshes++;
+        if (GivesUpRefresh)
+            throw new TaskCanceledException("The warehouse did not answer in time.");
         OnChanged(new PivotSourceChanged());
         return ValueTask.CompletedTask;
     }

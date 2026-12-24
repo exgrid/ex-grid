@@ -308,6 +308,34 @@ public class ScriptPivotTests : BunitContext
         Assert.Equal("The warehouse is out of reach.", Parsed(answer).GetProperty("failed").GetString());
     }
 
+    [Fact] // ADR-0451 (2026-12-24): a question the browser called off is answered: its report source asks the next once this one has ended, and .NET 10 answers a call that ended cancelled with nothing
+    public async Task ADR0451_a_question_the_browser_called_off_is_answered()
+    {
+        var source = new LiveSource { AnswersAtOnce = false };
+        Pivot(source);
+        var bridge = Bridge().Value;
+
+        var asked = bridge.Aggregate(1, 7, PivotJson.Write(new PivotQuery(rows: [new PivotQueryField("Region")])));
+        Assert.False(asked.IsCompleted);
+        await bridge.Cancel(7);
+
+        Assert.True(Parsed(await asked).TryGetProperty("failed", out _));
+        Assert.Empty(source.Open);
+    }
+
+    [Fact] // ADR-0451 (2026-12-24): a Refresh the source gave up itself has failed, and is answered so: every question after it waits for its answer
+    public async Task ADR0451_a_refresh_the_source_gave_up_is_answered_as_failed()
+    {
+        Pivot(new LiveSource(canRefresh: true) { GivesUpRefresh = true });
+
+        var refreshed = Bridge().Value.Refresh(1);
+
+        var failed = await Assert.ThrowsAsync<InvalidOperationException>(() => refreshed);
+        Assert.Equal("The warehouse did not answer in time.", failed.Message);
+        // Failed, and never cancelled, which .NET 10 answers the browser with nothing.
+        Assert.Equal(TaskStatus.Faulted, refreshed.Status);
+    }
+
     [Fact] // ADR-0067, ADR-0370 section 1: the change a Refresh the browser asked says is the browser's own, which asks again once it is done; one said after it crosses
     public async Task ADR0067_the_change_a_refresh_says_is_not_passed_on()
     {

@@ -46,16 +46,16 @@ internal static class PivotSourceCrossing
             case "aggregate":
                 var aggregate = PivotJson.ReadQuery(Must(query));
                 return await FromSourceAsync(() => source.AggregateAsync(aggregate, token), answer => Keyed(source, PivotJson.Write(answer),
-                    answer.IsRefused ? [] : [.. answer.Rows.Concat(answer.Columns).Select(axis => (axis.Field, axis.Items))]), token);
+                    answer.IsRefused ? [] : [.. answer.Rows.Concat(answer.Columns).Select(axis => (axis.Field, axis.Items))]));
             case "items":
                 var asked = PivotJson.ReadItemsQuery(Must(query));
                 return await FromSourceAsync(() => source.ItemsAsync(asked, token),
-                    page => Keyed(source, PivotJson.Write(page), page.IsRefused ? [] : [(asked.Field, page.Items)]), token);
+                    page => Keyed(source, PivotJson.Write(page), page.IsRefused ? [] : [(asked.Field, page.Items)]));
             case "details":
                 var details = PivotJson.ReadDetailsQuery(Must(query));
-                return await FromSourceAsync(() => source.DetailsAsync(details, token), PivotJson.Write, token);
+                return await FromSourceAsync(() => source.DetailsAsync(details, token), PivotJson.Write);
             case "itemCounts":
-                return await FromSourceAsync(() => source.ItemCountsAsync(token), PivotJson.Write, token);
+                return await FromSourceAsync(() => source.ItemCountsAsync(token), PivotJson.Write);
             default:
                 throw new InvalidOperationException($"Internal: the browser asked a question of the kind '{kind}'.");
         }
@@ -63,16 +63,18 @@ internal static class PivotSourceCrossing
 
     // The source's answer written, or the failure it answered with in its own words, which the browser shows as the
     // reason the report could not be asked, as the Razor pivot shows them: Blazor would cross the exception without
-    // its message. A cancellation the browser asked for is not the source's answer, and a defect in writing the answer
-    // is the crossing's own: both are thrown.
-    private static async Task<string> FromSourceAsync<T>(Func<ValueTask<T>> ask, Func<T, string> write, CancellationToken token)
+    // its message. A question the browser called off is answered as failed too, though the browser reads nothing of it
+    // but that it has ended: its report source asks one question at a time, and .NET 10's JS interop never answers a
+    // call whose task ended cancelled, so the pivot would wait for that answer for good (ADR-0451, 2026-12-24). A
+    // defect in writing the answer is the crossing's own, and is thrown.
+    private static async Task<string> FromSourceAsync<T>(Func<ValueTask<T>> ask, Func<T, string> write)
     {
         T answer;
         try
         {
             answer = await ask();
         }
-        catch (Exception failed) when (failed is not OutOfMemoryException && !(failed is OperationCanceledException && token.IsCancellationRequested))
+        catch (Exception failed) when (failed is not OutOfMemoryException)
         {
             return Failed(failed.Message);
         }

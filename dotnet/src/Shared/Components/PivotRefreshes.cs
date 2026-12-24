@@ -32,6 +32,13 @@ internal sealed class PivotRefreshes
         {
             await source.RefreshAsync();
         }
+        catch (OperationCanceledException givenUp)
+        {
+            // A Refresh the source gave up itself, on a time limit of its own for one, has failed, and is thrown as a
+            // failure: .NET 10's JS interop never answers a call whose task ended cancelled, and every question the
+            // browser asks after a Refresh waits for its answer (ADR-0451, 2026-12-24).
+            throw new InvalidOperationException(givenUp.Message, givenUp);
+        }
         finally
         {
             lock (_lock)
