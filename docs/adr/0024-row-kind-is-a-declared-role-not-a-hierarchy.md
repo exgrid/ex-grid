@@ -37,7 +37,9 @@ paints a perfectly ordinary-looking row is the one outcome worth ruling out.
   is indented, because the grid is told neither how deep a group sits nor what it
   contains. A Consumer that wants indentation puts it in the value
   ([ADR-0001](./0001-consumer-pushes-the-window-grid-does-not-fetch.md) — the grid does
-  not group).
+  not group). *(2026-12-24, by [ADR-0860](./0860-a-row-says-how-deep-it-stands-and-the-grid-sets-it-in.md): how deep a row
+  stands is a question of its own now, `rowDepth`, asked beside the toggle, and the grid sets the row in by it. Row Kind still
+  carries no depth, and the grid still knows no parent and no children.)*
 - **Not the aggregate.** A total row's numbers are values in the Window like any other
   row's, extracted through `Column.Value`. The grid sums nothing, so a total row copies,
   formats and overflows (`####`) exactly as its neighbours do.

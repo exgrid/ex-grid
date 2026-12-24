@@ -347,7 +347,8 @@
    both. Every cell of its column keeps the toggle's place in its padding, the width the core
    charges the column for, and the button stands in it, floated so that text aligned to the
    right still leaves it at the left. */
-.ex-cell.ex-row-toggle-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px)); }
+/* One toggle's width further in for each level the row stands in (ADR-0860), the room the core charges it. */
+.ex-cell.ex-row-toggle-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px) * (1 + var(--ex-row-depth, 0))); }
 .ex-row-toggle {
     position: relative;
     float: left;

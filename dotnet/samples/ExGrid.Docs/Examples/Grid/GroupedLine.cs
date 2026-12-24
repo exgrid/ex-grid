@@ -33,9 +33,9 @@ public sealed record GroupedLine(RowKind Kind, string Group, int? Id, string Des
     /// <summary>Which lines are groups and totals, so the grid draws them as such.</summary>
     public static readonly Func<GroupedLine, RowKind> KindOf = line => line.Kind;
 
-    // The line above a group. The grid knows no level, so the indent is part of the name.
+    // The line above a group. The grid sets it in by its depth, so the name is only the name.
     private static GroupedLine HeadOf(GridRowGroup<GroupedLine> group) =>
-        Summed(RowKind.Group, $"{new string('\u2003', group.Level)}{group.Value} ({group.Rows.Count})", group);
+        Summed(RowKind.Group, $"{group.Value} ({group.Rows.Count})", group);
 
     // A subtotal after each desk's lines; the instruments inside it have none.
     private static GroupedLine? SubtotalOf(GridRowGroup<GroupedLine> group) =>

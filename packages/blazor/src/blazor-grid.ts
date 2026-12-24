@@ -75,6 +75,8 @@ export interface WireOptions extends Partial<Pick<GridOptions<BlazorRow>, Passed
     readonly rowKinds?: true;
     /** The column whose cells draw a row's toggle (ADR-0710): whether a row is open comes with it. */
     readonly rowToggleColumn?: string;
+    /** Whether the Consumer answers how deep each row stands, which comes with the row (ADR-0860). */
+    readonly rowDepths?: true;
     /** Whether the Consumer answers cells' Font, Fill and Borders, which come with each row (ADR-0050 item 15). */
     readonly appearances?: true;
     /** Whether the Consumer answers when cells changed, which comes with each row (ADR-0068). */
@@ -987,6 +989,7 @@ interface Paint {
     readonly cellState: NonNullable<GridOptions<BlazorRow>['cellState']>;
     readonly rowKind: (row: BlazorRow) => RowKind;
     readonly rowOpen: (row: BlazorRow) => boolean | undefined;
+    readonly rowDepth: (row: BlazorRow) => number | undefined;
     readonly cellAppearance: (row: BlazorRow, column: GridColumn<BlazorRow>) => CellAppearance;
     readonly cellChangedAt: (row: BlazorRow, column: string) => number | undefined;
     /** The message function for the Consumer's judgement numbered `judgement`: the same while the number is, and
@@ -1018,6 +1021,7 @@ function cellPaint(dotnet: DotNetHandle, columns: ColumnSet): Paint {
         // Each comes with its row, as a state does: a row whose kind, appearance or change times change is another object.
         rowKind: (row: BlazorRow): RowKind => row.kind ?? 'detail', // oxlint-disable-line ex-grid/no-stand-in-default -- a Detail row crosses with no kind (RowPaint.WriteRow)
         rowOpen: (row: BlazorRow): boolean | undefined => row.open,
+        rowDepth: (row: BlazorRow): number | undefined => row.depth,
         cellAppearance: (row: BlazorRow, column: GridColumn<BlazorRow>): CellAppearance => {
             if (row.appearances === undefined) return noAppearance;
             const appearance = row.appearances[columns.indexOf(column)];
@@ -1067,6 +1071,7 @@ function gridOptions(
         ...(wire.cellStates === true ? { cellState: paint.cellState } : {}),
         ...(wire.rowKinds === true ? { rowKind: paint.rowKind } : {}),
         ...(wire.rowToggleColumn === undefined ? {} : { rowToggleColumn: wire.rowToggleColumn, rowOpen: paint.rowOpen, onRowToggled: heard.onRowToggled }),
+        ...(wire.rowDepths === true ? { rowDepth: paint.rowDepth } : {}),
         ...(wire.appearances === true ? { cellAppearance: paint.cellAppearance } : {}),
         ...(wire.changeTimes === true ? { cellChangedAt: paint.cellChangedAt } : {}),
         ...(wire.marks === true ? { marks: asked.marks } : {}),

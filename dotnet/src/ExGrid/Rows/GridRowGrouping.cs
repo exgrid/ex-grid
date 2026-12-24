@@ -92,11 +92,12 @@ public sealed class RowGroups<TRow>
     private readonly RowGroupArranger<TRow> _arranger;
     private readonly Action<Action> _change;
 
-    internal RowGroups(RowGroupArranger<TRow> arranger, Action<Action> change)
+    internal RowGroups(RowGroupArranger<TRow> arranger, Action<Action> change, Func<TRow, bool> isTrailing)
     {
         _arranger = arranger;
         _change = change;
         IsOpen = arranger.IsOpen;
+        DepthOf = row => isTrailing(row) ? 0 : arranger.DepthOf(row);
     }
 
     /// <summary>The columns grouped by, outermost first.</summary>
@@ -105,6 +106,11 @@ public sealed class RowGroups<TRow>
     /// <summary>Whether a group row's group is open, and null for a row that is not a group row. One delegate for the
     /// source's life, to hand to the grid.</summary>
     public Func<TRow, bool?> IsOpen { get; }
+
+    /// <summary>How deep a row this source shows stands, to hand to the grid's <c>RowDepth</c> (ADR-0860): a group row and a
+    /// subtotal row by their group's level, a row of the data one level inside its group, and a trailing row at 0. One
+    /// delegate for the source's life.</summary>
+    public Func<TRow, int> DepthOf { get; }
 
     /// <summary>Groups by other columns, or by none. What was open is forgotten: the groups are others.</summary>
     public void SetBy(IReadOnlyList<GridColumn<TRow>> by)

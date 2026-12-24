@@ -144,6 +144,9 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     #result: readonly Row[];
     readonly #trailingRows: ((result: readonly Row[]) => readonly Row[]) | undefined;
     readonly #grouped: Grouped<Row> | undefined;
+    // The trailing rows of the Windows made under a grouping, which stand under no group (ADR-0860). Weak, as what a
+    // group row stands for is: one the grid still paints is known until it is painted again.
+    readonly #trailed = new WeakSet<object>();
     // The last Find All's matches, kept while the result, the columns and the question stand, so a list scrolled
     // through is walked once (ADR-0470 §2).
     readonly #findAllRowLabel: ((row: Row) => string) | undefined;
@@ -1064,6 +1067,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             setBy: (by: readonly QueryColumn<Row>[]) => { change(() => { arranger.setBy(by); }); },
             groupOf: (row: Row) => arranger.groupOf(row),
             isOpen: (row: Row) => arranger.isOpen(row),
+            depthOf: (row: Row) => (typeof row === 'object' && row !== null && this.#trailed.has(row) ? 0 : arranger.depthOf(row)),
             setOpen: (row: Row, open: boolean) => { change(() => { arranger.setOpen(row, open); }); },
             openLevels: (count: number) => { change(() => { arranger.openLevels(count); }); },
         });
@@ -1083,6 +1087,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         const trailing = this.#trailingOf(result);
         const window = Object.freeze([...rows, ...trailing]);
         refuseRepeatedRows(window, 0, this.#rowKey);
+        for (const row of trailing) if (typeof row === 'object' && row !== null) this.#trailed.add(row);
         this.#grouped.madeFor.set(window, madeFor);
         this.#grouped.spans.set(window, spans);
         return window;

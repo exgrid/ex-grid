@@ -43,6 +43,9 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     // The grouping (ADR-0710), and beside each row of the Window before the trailing rows, what a row the grouping made
     // stands for, null for a row of the data.
     private readonly Rows.RowGroupArranger<TRow>? _arranger;
+    // The trailing rows of the Windows made under a grouping, which stand under no group (ADR-0860). Weak, as what a group
+    // row stands for is.
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, object> _trailed = new();
     private IReadOnlyList<Rows.MadeRow?> _madeFor = [];
 
     // ---- Live data, under a Row Key (ADR-0141). All null or empty without one. ----------------
@@ -1382,7 +1385,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         if (grouping is null)
             return (null, null);
         var arranger = new Rows.RowGroupArranger<TRow>(grouping);
-        return (arranger, new Rows.RowGroups<TRow>(arranger, ChangeGroups));
+        return (arranger, new Rows.RowGroups<TRow>(arranger, ChangeGroups, row => _trailed.TryGetValue(row!, out _)));
     }
 
     // Opens, closes or groups otherwise, over the result as it was last shown: nothing gathered is put out by it. A
@@ -1416,7 +1419,12 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             return null;
         var (rows, madeFor, spans) = _arranger.Arrange(result, columns, sorts);
         if (_trailingRows is { } trailing)
-            rows.AddRange(TrailingOf(trailing, result));
+        {
+            var after = TrailingOf(trailing, result);
+            rows.AddRange(after);
+            foreach (var row in after)
+                _trailed.TryAdd(row!, row!);
+        }
         if (_key is { } key)
             RefuseRepeatedKeys(rows, key);
         else

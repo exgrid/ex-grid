@@ -67,6 +67,10 @@ export interface RowGroups<Row> {
     /** Whether a group row's group is open, and `undefined` for a row that is not a group row. One function for the
      * source's life, to hand to the grid. */
     readonly isOpen: (row: Row) => boolean | undefined;
+    /** How deep a row this source shows stands, to hand to the grid's `rowDepth` (ADR-0860): a group row and a subtotal row by
+     * their group's level, a row of the data one level inside its group, and a trailing row at 0. One function for the
+     * source's life. */
+    readonly depthOf: (row: Row) => number;
     /** Opens or closes the group of a group row or a subtotal row; one already so changes nothing. A row this source does
      * not show as one is refused by name. */
     readonly setOpen: (row: Row, open: boolean) => void;
@@ -153,6 +157,12 @@ export class RowGroupArranger<Row> {
     isOpen(row: Row): boolean | undefined {
         const standing = this.#standing(row);
         return standing?.heads === true ? standing.group.open : undefined;
+    }
+
+    /** How deep a row stands that this grouping shows; a trailing row, which stands under no group, is the source's to say. */
+    depthOf(row: Row): number {
+        const level = this.#standing(row)?.group.level;
+        return level === undefined ? this.#by.length : level;
     }
 
     /** What is grouped by, what is open and what is kept, as it stands: the answer puts it back. */

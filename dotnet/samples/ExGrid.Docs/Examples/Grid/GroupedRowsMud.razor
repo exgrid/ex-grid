@@ -11,7 +11,8 @@
     </ToolBarContent>
     <ChildContent>
         <ExGrid TRow="GroupedLine" Source="_source" Columns="GroupedLine.Columns" RowKind="GroupedLine.KindOf" Chrome="_chrome"
-                RowToggleColumn="Group" RowOpen="_groups.IsOpen" OnRowToggled="t => _groups.SetOpen(t.Row, t.Open)"
+                RowToggleColumn="Group" RowOpen="_groups.IsOpen" RowDepth="_groups.DepthOf"
+                OnRowToggled="t => _groups.SetOpen(t.Row, t.Open)"
                 PinnedTrailingRowCount="1" ViewportHeight="400" ViewportWidth="ViewportSize.Stretch" />
     </ChildContent>
 </MudExGridPaper>

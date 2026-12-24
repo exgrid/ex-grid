@@ -110,7 +110,9 @@ source, a fetching one or the Consumer's own.
 - **It is the Header Group's toggle in a cell**: the same icon tokens, the same words ("Expand {label}", "Collapse {label}"), so a Wrapper that draws
   one draws the other. The button carries `aria-expanded`, and so does its cell, since the cell is what a screen reader is told of
   while the Focus stands in it.
-- **No level and no indent reach the grid** (ADR-0024). A Consumer that wants an indent puts it in the value.
+- **No level and no indent reach the grid** (ADR-0024). A Consumer that wants an indent puts it in the value. *(Changed on 2026-12-24 by
+  [ADR-0860](./0860-a-row-says-how-deep-it-stands-and-the-grid-sets-it-in.md): spaces in the value travel with every copy and Find, so a row's
+  depth is declared by `rowDepth`, which `groups.depthOf` answers.)*
 
 ### 7. What it does not do
 

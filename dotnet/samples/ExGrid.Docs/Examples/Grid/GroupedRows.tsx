@@ -17,7 +17,7 @@ export default function GroupedRows(): ReactElement {
                 {levels.map(([label, count]) => <button key={label} type="button" onClick={() => { source.groups.openLevels(count); }}>{label}</button>)}
             </div>
             <ExGrid source={source} columns={columns} rowKind={kindOf} rowToggleColumn="Group" rowOpen={source.groups.isOpen}
-                onRowToggled={toggled} pinnedTrailingRowCount={1} viewportHeight={400} viewportWidth="stretch" />
+                rowDepth={source.groups.depthOf} onRowToggled={toggled} pinnedTrailingRowCount={1} viewportHeight={400} viewportWidth="stretch" />
         </>
     );
 }
