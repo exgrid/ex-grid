@@ -6,7 +6,8 @@
 import type { QueryColumn } from '../query/columns';
 import type { GridFilter } from '../query/filter';
 import type { SortSpec } from '../query/sort';
-import { InMemoryGridSource, type GroupedGridSource, type InMemorySourceOptions, type TreeGridSource } from './in-memory-source';
+import { InMemoryGridSource, type GroupedGridSource, type InMemorySourceOptions, type TrackedGridSource, type TreeGridSource } from './in-memory-source';
+import type { RebaseRow } from './unsaved-changes';
 import type { GridRowGrouping } from './row-groups';
 import type { GridRowTree } from './row-tree';
 import { FetchingGridSource, type FetchingSourceOptions, type GridPage, type GridQuery } from './fetching-source';
@@ -135,6 +136,9 @@ export interface GridSource<Row> {
 }
 
 // A source made with a grouping has its groups for certain, so a page reads them without asking (ADR-0710).
+function from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly trackUnsaved: true | { readonly rebase: RebaseRow<Row> } } & { readonly grouping: GridRowGrouping<Row> }): GroupedGridSource<Row> & TrackedGridSource<Row>;
+function from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly trackUnsaved: true | { readonly rebase: RebaseRow<Row> } } & { readonly rowKey: RowKeyOf<Row>; readonly tree: GridRowTree<Row> }): TrackedGridSource<Row> & TreeGridSource<Row>;
+function from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly trackUnsaved: true | { readonly rebase: RebaseRow<Row> } }): TrackedGridSource<Row>;
 function from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly grouping: GridRowGrouping<Row> }): GroupedGridSource<Row>;
 function from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly rowKey: RowKeyOf<Row>; readonly tree: GridRowTree<Row> }): TreeGridSource<Row>;
 function from<Row>(rows: readonly Row[], options?: InMemorySourceOptions<Row>): InMemoryGridSource<Row>;
@@ -146,6 +150,9 @@ function from<Row>(rows: readonly Row[], options?: InMemorySourceOptions<Row>): 
 export const GridSource: Readonly<{
     /** A source over rows held in memory that groups them (ADR-0710): its `groups` say which are open. Name the row
      * type, `from<Trade>(…)`, where a group row holds a literal: TypeScript widens it to a `string` otherwise. */
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly trackUnsaved: true | { readonly rebase: RebaseRow<Row> } } & { readonly grouping: GridRowGrouping<Row> }): GroupedGridSource<Row> & TrackedGridSource<Row>;
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly trackUnsaved: true | { readonly rebase: RebaseRow<Row> } } & { readonly rowKey: RowKeyOf<Row>; readonly tree: GridRowTree<Row> }): TrackedGridSource<Row> & TreeGridSource<Row>;
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly trackUnsaved: true | { readonly rebase: RebaseRow<Row> } }): TrackedGridSource<Row>;
     from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly grouping: GridRowGrouping<Row> }): GroupedGridSource<Row>;
     /** A source over rows held in memory that shows them as a tree, each under the row its `parentKey` names (ADR-0861): its
      * `tree` says which are open. */

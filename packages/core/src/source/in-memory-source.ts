@@ -28,6 +28,7 @@ import { systemClock, type GridClock } from './grid-clock';
 import type { DistinctValues, GridSource, GridSourceState, GroupSpans } from './grid-source';
 import { CellChangeTimes, defaultChangeTimesKeptFor, type CellChangedAt, type ChangedPair } from './cell-change-times';
 import { InMemoryRowMarks } from './in-memory-row-marks';
+import { orderPutBack, refuseUntrackable, UnsavedChanges, type RebaseRow } from './unsaved-changes';
 import { findStep, type GridFindRequest, type GridFindResult } from '../finding/find';
 import { FindAllMatches, type GridFindAllPage, type GridFindAllRequest } from '../finding/find-all';
 import { planReplace, replacedCells, type EditableDeclaration, type GridReplaceAnswer, type GridReplacedRow, type GridReplaceRequest, type GridReplaceWrite } from '../finding/replace';
@@ -78,6 +79,13 @@ export interface InMemorySourceOptions<Row> {
      * together with `grouping`: rows gathered by a value and rows under their parents are two arrangements.
      */
     readonly tree?: GridRowTree<Row>;
+    /**
+     * Keeps what the user has changed and not saved (ADR-0858): every `replaceRow`, `replace`, `insertRows` and `deleteRows`,
+     * in the source's `unsaved`, so the changes can be saved together, marked in the grid and put back. Needs a Row Key.
+     * Live changes are the server's: they are not unsaved, and where one reaches a row the user has changed, what the user
+     * changed stays on top of it, property by property. Rows that are not plain objects need a `rebase` of your own for that.
+     */
+    readonly trackUnsaved?: boolean | { readonly rebase: RebaseRow<Row> };
 }
 
 /** The version of a row the result was last computed from, if one was held then. */
@@ -154,6 +162,12 @@ export interface GridRowPlace<Row> {
     readonly after?: Row | undefined;
 }
 
+/** An in-memory source made with `trackUnsaved` (ADR-0858): one whose `unsaved` is there. */
+export interface TrackedGridSource<Row> extends InMemoryGridSource<Row> {
+    /** What the user has changed in this source and not saved. */
+    readonly unsaved: UnsavedChanges<Row>;
+}
+
 /** An in-memory source made with a grouping (ADR-0710): one whose `groups` are there. */
 export interface GroupedGridSource<Row> extends InMemoryGridSource<Row> {
     /** The groups of this source's rows, and which are open. */
@@ -183,12 +197,13 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     // The trailing rows of the Windows made under a grouping, which stand under no group (ADR-0860). Weak, as what a
     // group row stands for is: one the grid still paints is known until it is painted again.
     readonly #trailed = new WeakSet<object>();
+    readonly #unsaved: UnsavedChanges<Row> | undefined;
     // The last Find All's matches, kept while the result, the columns and the question stand, so a list scrolled
     // through is walked once (ADR-0470 §2).
     readonly #findAllRowLabel: ((row: Row) => string) | undefined;
     #findAll: { readonly key: string; readonly window: readonly Row[]; readonly columns: readonly QueryColumn<Row>[]; readonly matches: FindAllMatches<Row> } | undefined;
 
-    private constructor(rows: readonly Row[], { rowKey, clock = systemClock, findAllRowLabel, trailingRows, grouping, tree }: InMemorySourceOptions<Row>) {
+    private constructor(rows: readonly Row[], { rowKey, clock = systemClock, findAllRowLabel, trailingRows, grouping, tree, trackUnsaved = false }: InMemorySourceOptions<Row>) {
         this.#rowKey = rowKey;
         this.#arranging = this.#arrangingOf(grouping, tree);
         this.#trailingRows = trailingRows;
@@ -218,6 +233,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             };
             window = Object.freeze(held.rows);
         }
+        this.#unsaved = trackUnsaved === false ? undefined : this.#tracking(trackUnsaved === true ? undefined : trackUnsaved.rebase);
         this.#marks = new InMemoryRowMarks({
             current: () => this.#state,
             shown: key => this.#shownUnder(key),
@@ -267,7 +283,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
 
     set gatherInterval(milliseconds: number) {
         this.#requireLive('gatherInterval').gatherer.interval = milliseconds;
-        if (this.#shouldPublish() && this.#publishPending()) this.#notify();
+        if (this.#shouldPublish()) this.#publishNow();
     }
 
     /** The groups of this source's rows, and which are open (ADR-0710); `undefined` for a source made without a
@@ -279,6 +295,12 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     /** The tree of this source's rows, and which are open (ADR-0861); `undefined` for a source made without a `tree`. */
     get tree(): RowTree<Row> | undefined {
         return this.#arranging?.tree?.handed;
+    }
+
+    /** What the user has changed in this source and not saved (ADR-0858); `undefined` for a source made without
+     * `trackUnsaved`. */
+    get unsaved(): UnsavedChanges<Row> | undefined {
+        return this.#unsaved;
     }
 
     /** The Row Marks of this source (ADR-0043): kept per row it holds, by identity, or under a Row Key by
@@ -410,10 +432,11 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             const plan = this.#planOf(keyed, { added: rows });
             const named = beside === undefined ? undefined : this.#heldKey(keyed, beside);
             // At the end is where a row added goes already; elsewhere the keys say the order.
-            const keys = named === undefined ? undefined : keyed.snapshot().rows.map(row => keyed.keyOf(row, 'The row'));
+            const keys = named === undefined ? undefined : [...orderedKeys(keyed)];
             if (named !== undefined) keys?.splice(keys.indexOf(named) + step, 0, ...plan.added.map(([key]) => key));
             this.#fold(live, { ...plan, order: keys }, true);
-            if (this.#publishPending()) this.#notify();
+            for (const [key, row] of plan.added) this.#unsaved?.inserted(key, row);
+            this.#publishNow();
             return;
         }
         const at = beside === undefined ? this.#rows.length : this.#indexOf(beside) + step;
@@ -433,8 +456,15 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         if (live !== undefined) {
             const removed = rows.map(row => this.#heldKey(live.keyed, row));
             if (new Set(removed).size !== rows.length) throw new TypeError('A row is deleted twice in one change (ADR-0858).');
+            const unsaved = this.#unsaved;
+            const before = unsaved === undefined ? undefined : keyBefore(orderedKeys(live.keyed), key => unsaved.isAdded(key));
             this.#fold(live, { added: [], changed: [], removed, order: undefined }, true);
-            if (this.#publishPending()) this.#notify();
+            // In the source's order, so rows deleted together come back in it.
+            if (before !== undefined) {
+                const taken = new Map(rows.map((row, i) => [itemAt(removed, i), this.#ownOf(row)]));
+                for (const [key, after] of before) if (taken.has(key)) unsaved?.deleted(key, defined(taken.get(key), 'the row deleted'), after);
+            }
+            this.#publishNow();
             return;
         }
         for (const row of rows) this.#indexOf(row);
@@ -467,6 +497,24 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     #ownOf(row: Row): Row {
         const made = this.#arranging?.tree?.arranger.madeOf(row);
         return made === undefined ? row : made;
+    }
+
+    #tracking(rebase: RebaseRow<Row> | undefined): UnsavedChanges<Row> {
+        const live = this.#live;
+        if (live === undefined) refuseUntrackable();
+        const { keyed } = live;
+        return new UnsavedChanges<Row>({
+            keyOf: row => keyed.keyOf(row, 'The row'),
+            ownOf: row => this.#ownOf(row),
+            putBack: ({ changed, removed, restored }, taken) => {
+                const rows = restored.map(({ row, after }) => ({ row, key: keyed.keyOf(row, 'The row'), after }));
+                const gone = new Set(removed);
+                const order = rows.length === 0 ? undefined : orderPutBack(orderedKeys(keyed).filter(key => !gone.has(key)), rows);
+                this.#fold(live, { added: rows.map(({ key, row }) => [key, row]), changed: changed.map(row => [keyed.keyOf(row, 'The row'), row]), removed, order }, true);
+                taken();
+                this.#publishNow();
+            },
+        }, rebase);
     }
 
     /** The key of a row this source holds, in this version of it. */
@@ -511,10 +559,17 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
      */
     apply(batch: GridChangeBatch<Row>): void {
         const live = this.#requireLive('apply');
-        const plan = this.#planOf(live.keyed, batch);
-        if (isEmpty(plan)) return;
+        const rebased = this.#unsaved?.rebasedBatch(batch);
+        const plan = this.#planOf(live.keyed, rebased === undefined ? batch : rebased.taken);
+        if (isEmpty(plan)) {
+            rebased?.commit();
+            this.#unsaved?.tell();
+            return;
+        }
+        // What is unsaved moves once the change is taken in: one that would leave no tree is refused here (ADR-0861).
         this.#fold(live, plan);
-        if (this.#shouldPublish() && this.#publishPending()) this.#notify();
+        rebased?.commit();
+        if (this.#shouldPublish()) this.#publishNow();
     }
 
     /**
@@ -529,10 +584,17 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
      */
     replaceAll(rows: readonly Row[]): void {
         const live = this.#requireLive('replaceAll');
-        const plan = this.#pairWithHeld(live.keyed, rows);
-        if (isEmpty(plan)) return;
+        const rebased = this.#unsaved?.rebasedList(rows, orderedKeys(live.keyed));
+        const plan = this.#pairWithHeld(live.keyed, rebased === undefined ? rows : rebased.taken);
+        if (isEmpty(plan)) {
+            rebased?.commit();
+            this.#unsaved?.tell();
+            return;
+        }
+        // What is unsaved moves once the change is taken in: one that would leave no tree is refused here (ADR-0861).
         this.#fold(live, plan);
-        if (this.#shouldPublish() && this.#publishPending()) this.#notify();
+        rebased?.commit();
+        if (this.#shouldPublish()) this.#publishNow();
     }
 
     /**
@@ -543,7 +605,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
      * out, and never when it did not. Nothing gathered, or no Row Key, and it does nothing.
      */
     publishGathered(): void {
-        if (this.#live !== undefined && this.#publishPending()) this.#notify();
+        if (this.#live !== undefined) this.#publishNow();
     }
 
     /** Everything is in hand, so the Pinned Rows are in the Window wherever the Viewport stands, and nothing is
@@ -733,7 +795,8 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             }
             this.#checkValues(changes.map(change => change.after));
             this.#fold(live, { added: [], changed, removed: [], order: undefined }, true);
-            if (this.#publishPending()) this.#notify();
+            changes.forEach(({ before, after }, i) => { this.#unsaved?.edited(itemAt(changed, i)[0], before, after); });
+            this.#publishNow();
             return true;
         }
         const at = new Map<Row, number>();
@@ -1034,10 +1097,17 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         return live.gatherer.shouldAskNow();
     }
 
+    /** Puts out what is gathered, and tells who listens; the Unsaved Changes' listeners after the grid's, and where the grid
+     * has nothing new to paint as well: a row changed out of sight is unsaved all the same. */
+    #publishNow(): void {
+        if (this.#publishPending()) this.#notify();
+        this.#unsaved?.tell();
+    }
+
     /** The gathering timer fired. */
     #gatherDue(): void {
         this.#live?.gatherer.fired();
-        if (this.#shouldPublish() && this.#publishPending()) this.#notify();
+        if (this.#shouldPublish()) this.#publishNow();
     }
 
     /**
@@ -1167,7 +1237,8 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         this.#requireColumns();
         this.#checkValues([replacement]);
         this.#fold(live, { added: [], changed: [[key, replacement]], removed: [], order: undefined }, true);
-        if (this.#publishPending()) this.#notify();
+        this.#unsaved?.edited(key, row, replacement);
+        this.#publishNow();
     }
 
     #sameKeys(a: readonly Row[], b: readonly Row[]): boolean {
@@ -1417,4 +1488,20 @@ function columnsEqual<Row>(a: readonly QueryColumn<Row>[], b: readonly QueryColu
             && column.value === other.value && column.queryable === other.queryable && column.dateType === other.dateType
             && column.format === other.format));
     });
+}
+
+/** The keys held, in the source's order. */
+function orderedKeys<Row>(keyed: KeyedRows<Row>): readonly RowKey[] {
+    return keyed.snapshot().rows.map(row => keyed.keyOf(row, 'The row'));
+}
+
+/** Each key with the one before it that `passed` does not pass over, `undefined` where there is none. */
+function keyBefore(keys: readonly RowKey[], passed: (key: RowKey) => boolean): ReadonlyMap<RowKey, RowKey | undefined> {
+    const before = new Map<RowKey, RowKey | undefined>();
+    let last: RowKey | undefined;
+    for (const key of keys) {
+        before.set(key, last);
+        if (!passed(key)) last = key;
+    }
+    return before;
 }

@@ -1509,6 +1509,7 @@ export interface GridHandle<Row> {
     cancellableInOrder(handling: (signal: AbortSignal) => void | PromiseLike<void>, cancelledTooLate: (landed: boolean) => void): Promise<boolean>;
     readonly canSummarize: boolean;
     closePopover(): void;
+    commitEdit(): Promise<boolean>;
     destroy(): void;
     focus(): void;
     handKeyboardTo(control: HTMLElement, options?: {
@@ -2226,6 +2227,26 @@ export interface GridSource<Row> {
 // @public
 export const GridSource: Readonly<{
     from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & {
+        readonly trackUnsaved: true | {
+            readonly rebase: RebaseRow<Row>;
+        };
+    } & {
+        readonly grouping: GridRowGrouping<Row>;
+    }): GroupedGridSource<Row> & TrackedGridSource<Row>;
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & {
+        readonly trackUnsaved: true | {
+            readonly rebase: RebaseRow<Row>;
+        };
+    } & {
+        readonly rowKey: RowKeyOf<Row>;
+        readonly tree: GridRowTree<Row>;
+    }): TrackedGridSource<Row> & TreeGridSource<Row>;
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & {
+        readonly trackUnsaved: true | {
+            readonly rebase: RebaseRow<Row>;
+        };
+    }): TrackedGridSource<Row>;
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & {
         readonly grouping: GridRowGrouping<Row>;
     }): GroupedGridSource<Row>;
     from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & {
@@ -2453,6 +2474,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     subscribe(listener: () => void): () => void;
     summarize(request: GridSummaryRequest, signal: AbortSignal): Promise<GridSummaryResult>;
     get tree(): RowTree<Row> | undefined;
+    get unsaved(): UnsavedChanges<Row> | undefined;
     get vouchesDistinctRows(): boolean;
 }
 
@@ -2480,6 +2502,9 @@ export interface InMemorySourceOptions<Row> {
     readonly findAllRowLabel?: (row: Row) => string;
     readonly grouping?: GridRowGrouping<Row>;
     readonly rowKey?: RowKeyOf<Row>;
+    readonly trackUnsaved?: boolean | {
+        readonly rebase: RebaseRow<Row>;
+    };
     readonly trailingRows?: (result: readonly Row[]) => readonly Row[];
     readonly tree?: GridRowTree<Row>;
 }
@@ -2655,6 +2680,9 @@ export interface ReadTypedValueOptions {
     readonly dateType?: DateType | undefined;
     readonly temporal?: TemporalLike | undefined;
 }
+
+// @public
+export type RebaseRow<Row> = (mine: Row, base: Row, theirs: Row) => Row;
 
 // @public
 export type ReferenceColour = 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -2968,6 +2996,11 @@ export interface TemporalLike {
 export function textOf<Row>(column: Pick<QueryColumn<Row>, 'name' | 'value' | 'format'>, row: Row): string;
 
 // @public
+export interface TrackedGridSource<Row> extends InMemoryGridSource<Row> {
+    readonly unsaved: UnsavedChanges<Row>;
+}
+
+// @public
 export interface TreeGridSource<Row> extends InMemoryGridSource<Row> {
     readonly tree: RowTree<Row>;
 }
@@ -2983,6 +3016,51 @@ export type TypedValue = {
 
 // @public
 export function typedValueText(value: unknown, locale: string): string;
+
+// @public
+export class UnsavedChanges<Row> {
+    // Warning: (ae-forgotten-export) The symbol "UnsavedHost" needs to be exported by the entry point index.d.ts
+    //
+    // @internal
+    constructor(host: UnsavedHost<Row>, rebase?: RebaseRow<Row>);
+    get cellState(): (row: Row, column: GridColumn<Row>) => CellState;
+    get current(): UnsavedRows<Row>;
+    // @internal
+    deleted(key: RowKey, row: Row, after: RowKey | undefined): void;
+    discard(): void;
+    // @internal
+    edited(key: RowKey, before: Row, after: Row): void;
+    // @internal
+    inserted(key: RowKey, row: Row): void;
+    // @internal
+    isAdded(key: RowKey): boolean;
+    // Warning: (ae-forgotten-export) The symbol "Rebased" needs to be exported by the entry point index.d.ts
+    //
+    // @internal
+    rebasedBatch(batch: GridChangeBatch<Row>): Rebased<GridChangeBatch<Row>>;
+    // @internal
+    rebasedList(rows: readonly Row[], held: readonly RowKey[]): Rebased<readonly Row[]>;
+    saved(taken: UnsavedRows<Row>): void;
+    readonly subscribe: (listener: () => void) => (() => void);
+    // @internal
+    tell(): void;
+}
+
+// @public
+export interface UnsavedRow<Row> {
+    readonly after: Row;
+    readonly before: Row;
+    readonly overtaken: boolean;
+}
+
+// @public
+export interface UnsavedRows<Row> {
+    readonly added: readonly Row[];
+    readonly changed: readonly UnsavedRow<Row>[];
+    readonly count: number;
+    readonly deleted: readonly Row[];
+    readonly lost: readonly Row[];
+}
 
 // @public
 export interface ValueListKeyEvent extends MenuItemKeyEvent {

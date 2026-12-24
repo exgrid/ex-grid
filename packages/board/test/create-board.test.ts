@@ -105,6 +105,7 @@ class StandIns implements BoardMounts {
             showNewView: unused('hand a grid a new view'),
             readEditText: unused('read a grid\'s edit text'),
             search: unused('search a grid'),
+            commitEdit: unused('commit a grid\'s edit'),
             openColumnPanel: unused('open a grid\'s Column Panel'),
             focus: unused('hand a grid the keyboard'),
             keyName: unused('name a grid\'s keys'),

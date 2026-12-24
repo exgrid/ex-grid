@@ -407,6 +407,53 @@ rules.evaluate(trades, columns);   // after each apply, over the whole collectio
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Saving changes together">
+        <p>
+            Where your page has a Save button, let the source keep count. <code>source.TrackUnsaved()</code> answers its
+            <strong>unsaved changes</strong>: every row the user has added, changed or deleted since the last save,
+            whether they typed, pasted, filled, replaced or cleared. They are in the source already, so a sort, a filter and a
+            total read them; only the server has not been told.
+        </p>
+        <ul>
+            <li>
+                <code>Current</code> is what to send: <code>Added</code>, <code>Changed</code> with the row before and after,
+                and <code>Deleted</code>. A row is there once, whatever was done to it, and one typed back to what it was is
+                not there at all.
+            </li>
+            <li>
+                <code>Saved(taken)</code> says the server has what you sent. Nobody has to stop typing while it answers: what
+                is changed meanwhile stays unsaved. If the save fails, call nothing, and nothing is lost.
+            </li>
+            <li>
+                <code>CommitEditAsync()</code>, on the grid, takes in what still stands in the editor. Await it first when Save is pressed: it answers
+                false where your column's check keeps the editor open.
+            </li>
+            <li><code>Discard()</code> puts every row back, the deleted ones where they stood.</li>
+            <li>
+                <code>CellState</code> marks the cells not saved yet with the corner of a modified cell: hand it to the grid's
+                <code>CellState</code>.
+            </li>
+        </ul>
+        <p>
+            <strong>Live data goes on underneath.</strong> Where it reaches a row the user has changed, the server's newest row
+            is taken and the user's own values stay on top, and <code>Overtaken</code> says that it happened. In C# you say
+            how with one function,
+            <code>TrackUnsaved((mine, start, theirs) => theirs with { Price = mine.Price == start.Price ? theirs.Price : mine.Price })</code>;
+            without one, such a change is refused rather than either side lost. A row the server deletes under the user's change is told in
+            <code>Lost</code>. Two people who change the same value are yours to settle: your server knows which came first.
+        </p>
+        <p>
+            In ExGrid for React, make the source with <code>GridSource.from(rows, { rowKey, trackUnsaved: true })</code> and read
+            <code>source.unsaved</code> with <code>useSyncExternalStore</code>, as here. Rows that are plain objects are put
+            together with live data property by property, so they need no function.
+        </p>
+        <DocsExample Title="Orders saved together" Builtin="typeof(SavingTogether)" Mud="typeof(SavingTogetherMud)"
+                     Files="@(["Examples/Grid/Order.cs"])">
+            Change a few cells, add an order and delete one, then press <strong>Save</strong> and go on typing: the server takes a moment, and
+            what you type meanwhile is not saved with the rest. <strong>Discard</strong> puts the orders back.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="A column that asks the row">
         <p>
             Some cells of an editable column take no write: a settled record's kind, a total row's amount, a

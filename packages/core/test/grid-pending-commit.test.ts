@@ -9,7 +9,7 @@ import { elementDefault, selectionOf } from '../src/dom/pending-commit';
 import type { EditVerdict, GridEditIntent } from '../src/cells/edit-intent';
 import type { GridPasteIntent } from '../src/clipboard/paste-intent';
 import type { GridColumn } from '../src/dom/grid-column';
-import { joinInputRoot, type GridOptions } from '../src/dom/grid-view';
+import { joinInputRoot, type GridOptions, GridView } from '../src/dom/grid-view';
 import type { GridRefusal } from '../src/dom/grid-refusal';
 import type { GridSelection } from '../src/selection/selection';
 import { mount, painted, q, trades, unmountAll, type Told, type Trade } from './grid-harness';
@@ -62,17 +62,17 @@ interface Heard {
 }
 
 function grid(options: Partial<GridOptions<Trade>>, asked: Asked<EditVerdict>[] = [], parent: HTMLElement = document.body): {
-    readonly root: HTMLElement; readonly heard: Heard; readonly told: Told;
+    readonly root: HTMLElement; readonly view: GridView<Trade>; readonly heard: Heard; readonly told: Told;
 } {
     const heard: Heard = { edits: [], refusals: [], selections: [] };
-    const { root, told } = mount({
+    const { root, view, told } = mount({
         columns: laterColumns(asked), rows: trades(20), rowHeight: 24, viewportHeight: 480,
         onEdit: intent => { heard.edits.push(intent); },
         onRefused: refusal => { heard.refusals.push(refusal); },
         onSelectionChanged: selection => { heard.selections.push(selection); },
         ...options,
     }, {}, parent);
-    return { root, heard, told };
+    return { root, view, heard, told };
 }
 
 /** A press on the rows, as the browser lands it: the scroller takes DOM focus by default, unless prevented. */
@@ -875,5 +875,37 @@ describe('held text in a field that commits on change', () => {
         unmountAll();
         field.blur();
         expect(changes).toEqual([]);
+    });
+});
+
+describe('A commit asked for from outside the grid (ADR-0858 section 5)', () => {
+    it('ED-90: commitEdit lands the open edit and answers once it has, behind a verdict and an answer given later', async () => {
+        const asked: Asked<EditVerdict>[] = [];
+        const answers: (() => void)[] = [];
+        const { root, view, heard } = grid({ columns: laterColumns(asked), onEdit: intent => new Promise<void>(resolve => { heard.edits.push(intent); answers.push(resolve); }) });
+        await painted();
+        expect(await view.commitEdit(), 'with no edit open').toBe(true);
+        press(root, notional, rowY(0));
+        keys('1500');
+        const answered = vi.fn<(landed: boolean) => void>();
+        const asking = view.commitEdit().then(answered);
+        await answerAll(asked, domain);
+        expect([heard.edits.map(edit => edit.value), answered.mock.calls]).toEqual([['1500'], []]);
+        defined(answers.shift(), 'the answer asked')();
+        await asking;
+        expect(answered.mock.calls).toEqual([[true]]);
+        expect(editor(root)).toBe(undefined);
+    });
+
+    it('ED-90: an edit a Reject holds stays open, and commitEdit answers false', async () => {
+        const asked: Asked<EditVerdict>[] = [];
+        const { root, view, heard } = grid({ columns: laterColumns(asked) });
+        await painted();
+        press(root, notional, rowY(0));
+        keys('15');
+        const asking = view.commitEdit();
+        await answerAll(asked, domain);
+        expect(await asking).toBe(false);
+        expect([editor(root)?.value, heard.edits]).toEqual(['15', []]);
     });
 });

@@ -493,6 +493,15 @@ public class ScriptGridHandleTests : BunitContext
         await Assert.ThrowsAsync<ArgumentNullException>(() => cut.Instance.SearchAsync(null!));
     }
 
+    [Fact] // ADR-0858 / ED-90: CommitEditAsync asks the browser's grid, and answers what it answered
+    public async Task ADR0858_CommitEditAsync_crosses_to_the_browser()
+    {
+        var cut = Grid();
+        _grid.Setup<bool>("commitEdit", _ => true).SetResult(false);
+        Assert.False(await cut.InvokeAsync(() => cut.Instance.CommitEditAsync()));
+        Assert.Single(_grid.Invocations["commitEdit"]);
+    }
+
     [Fact] // ADR-0441 section 4: a claimed handler's failure is thrown from its call as it was thrown; disposing of the grid ends a handed work not yet run with nothing done
     public async Task ADR0441_a_claimed_failure_is_thrown_and_disposal_ends_handed_work()
     {

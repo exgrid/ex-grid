@@ -978,6 +978,20 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         await grid.InvokeVoidAsync("search", text);
     }
 
+    /// <summary>
+    /// Commits the open edit, as Enter would without moving the Focus, for a press of the Consumer's own outside the grid
+    /// that reads the rows: a Save (ADR-0858). It completes once the commit has landed, behind every input made before it,
+    /// so <see cref="OnEdit"/> has been heard. Await it from a handler of the page's, never from one of the grid's own
+    /// events, which the commit would wait behind.
+    /// </summary>
+    /// <returns>True with no edit open any more; false where a refusal or a Reject keeps the editor open.</returns>
+    /// <exception cref="InvalidOperationException">The grid is not attached yet.</exception>
+    public async Task<bool> CommitEditAsync()
+    {
+        var grid = _grid ?? throw new InvalidOperationException("This ExGrid is not attached: a grid not drawn commits nothing.");
+        return await grid.InvokeAsync<bool>("commitEdit");
+    }
+
     /// <summary>Hands the keyboard to the grid (ADR-0080).</summary>
     public async Task FocusAsync()
     {
