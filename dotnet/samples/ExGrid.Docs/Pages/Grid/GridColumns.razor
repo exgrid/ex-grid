@@ -520,7 +520,9 @@
             <code>#,##0</code> and a date as <code>yyyy-mm-dd</code> unless the spec writes otherwise (a date holding a
             time of day as <code>yyyy-mm-dd hh:mm:ss</code>, so the time is never hidden); text and booleans show as
             they are. A code may have up to three sections (positive; negative; zero), quoted text, <code>%</code> and
-            exponents; colours and conditions in brackets, <code>@@</code>, <code>_</code>, <code>*</code>, <code>?</code>
+            exponents, and each comma after the last digit divides by a thousand, after the decimals too, as in Excel:
+            <code>$#,##0.0,,"M"</code> writes 125,000,000 as <code>$125.0M</code>. A comma that neither groups digits nor
+            follows the last of them is refused; colours and conditions in brackets, <code>@@</code>, <code>_</code>, <code>*</code>, <code>?</code>
             and fractions are refused rather than shown some other way. A format that is merely wrong, two places on a
             rate, is not caught: it is written in the spec, where a person reading it sees it.
         </p>

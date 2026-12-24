@@ -52,3 +52,16 @@ what lets a number that does not fit become `####` instead of being rounded to f
 - A date column holding a time of day, with no format written, shows `yyyy-mm-dd hh:mm:ss` rather
   than the fixed `yyyy-mm-dd`, so that a time is never hidden (spine rule 1). The text is written in
   the invariant culture unless the host passes one, as a column's default text is.
+
+## Note of 2026-12-24: a comma after the decimals divides too
+
+The subset takes Excel's scaling commas, and read only those left of the decimal point. `0.0,,"M"`, which is how
+money in millions is most often written, showed 11,600,000 as `11600000.0M`: a figure a million times the one the
+unit says, with nothing to tell the reader so. Excel shows 1234567890 under `0.0,,` as `1234.6` (FMT-012,
+the third run), and ExSheet's own formatter has always done so. The code was handed to .NET, which divides only for a
+comma directly left of the point and drops one after the decimals without a word.
+
+- **Each comma after the section's last digit placeholder divides by a thousand**, whichever side of the point it
+  stands on. The translation moves it to where .NET reads it.
+- **A comma that neither groups digits nor follows the last of them is refused** (`,0`, `0.0,0`, `0.0"M",,`,
+  `0.0E+00,`). .NET dropped some and scaled by others, and what Excel shows for them was not observed.
