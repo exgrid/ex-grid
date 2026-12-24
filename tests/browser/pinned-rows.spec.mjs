@@ -86,6 +86,18 @@ test('VZ-22, VZ-21: a press on a band lands on the row painted there, a Shift pr
     expect(end, 'Ctrl+End scrolls to the end').toBeLessThanOrEqual(1);
 });
 
+test('VZ-22: a press in the Cell Editor over a Pinned Row places the caret, and the edit goes on (ADR-0600) @behaviour', async ({ page }) => {
+    await scrollTo(page, 25_000);
+    await clickCell(page, 0, NOTIONAL);
+    await page.keyboard.press('F2');
+    const editor = grid(page).locator('.ex-pinned-rows .ex-editor');
+    await expect.poll(() => editor.evaluate((field) => field.selectionStart)).toBeGreaterThan(0);
+    await editor.click({ position: { x: 3, y: 14 } });
+    await expect.poll(() => editor.evaluate((field) => field.selectionStart)).toBe(0);
+    await page.keyboard.type('9');
+    await expect(editor).toHaveValue(/^9\d/u);
+});
+
 test('VZ-26: the pinned rows .NET sends past the slice are painted far down the result, and the totals line follows an edit (ADR-0600) @blazor', async ({ page }) => {
     await scrollTo(page, 28_000);
     // Settled says nothing owed by the grid, not that every row has crossed from .NET: the pinned rows arrive in
