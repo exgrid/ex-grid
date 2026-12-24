@@ -18,6 +18,7 @@ internal static class KeyboardByHand
     private const string Bulk = "exgrid/editing#bulk-changes--delete-and-undo";
     private const string Undo = "exgrid/editing#undo-and-redo";
     private const string Reading = "exchart/tooltip#reading-by-key-and-by-touch";
+    private const string Selecting = "exchart/tooltip#selecting-points";
 
     /// <summary>ExGrid's keys, which ExSheet's and ExPivot's grids answer too.</summary>
     public static IReadOnlyList<KeyRow> ExGrid { get; } =
@@ -208,6 +209,9 @@ internal static class KeyboardByHand
         new("The values", "[PageUp] / [PageDown]", "A tenth of the positions back or on.", Reading, ["ADR-0930"]),
         new("The values", "[Enter] / [Space]", "A click on the point the keys are on, raised as OnPointClick.", Reading, ["ADR-0930", "ADR-0258"]),
         new("The values", "[Escape]", "Dismiss the tooltip, wherever the keyboard is. The next arrow key brings it back.", Reading, ["ADR-0930", "ADR-0583"]),
+        new("Selecting points", "[Ctrl] + [Enter]", "Select the point the keys are on as well, or no longer; [Enter] alone selects it and no other.", Selecting, ["ADR-0935"]),
+        new("Selecting points", "[Shift] + drag", "Select every point in a box; with [Ctrl] too, those as well.", Selecting, ["ADR-0935"]),
+        new("Selecting points", "[Escape]", "Let every selected point go, once no tooltip stands.", Selecting, ["ADR-0935"]),
         new("The legend and the menu", "[Enter] / [Space] on a legend entry", "Hide its series, or show it again.", "exchart/panels#the-legend", ["ADR-0271"]),
         new("The legend and the menu", "[Shift] + [F10] or the menu key", "Open the chart's context menu, with the keyboard on the plots.",
             "exchart/tooltip#the-context-menu", ["ADR-0281"]),

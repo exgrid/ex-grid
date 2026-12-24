@@ -32,6 +32,8 @@ indices or pixels. So:
   dropped when it ends rather than applied to the new data: it carries the drawing's version, as the
   pointer's reports do (ADR-0255), and the version no longer holds (spine rule 6, ADR-0240). A
   Playwright run meets this at machine speed even where a hand rarely does.
+- *(2026-12-24, [ADR-0935](./0935-the-user-selects-points-of-a-chart-by-click-and-by-a-box-and-the-page-holds-them.md))* **The points selected are raised and taken back in the same way**, and go with
+  their names when new data move these.
 
 ## Considered
 

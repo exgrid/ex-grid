@@ -26,9 +26,22 @@ public sealed record ChartRange(double? From, double? To, double? YFrom = null, 
 /// <param name="Hidden">Whether it is now hidden.</param>
 public sealed record SeriesVisibility(string Key, bool Hidden);
 
-
 /// <summary>A click on a point of a chart (ADR-0258, M3-Q6): the series nearest the pointer, at the position clicked.</summary>
 /// <param name="SeriesId">The series' identity, as the Chart Definition gives it.</param>
 /// <param name="Position">The position clicked, in the axis' own values.</param>
 /// <param name="Row">The Row Key of an Observation's point clicked, as its <see cref="ExChart.Engine.ChartPoint.Row"/> gives it (ADR-0290); null otherwise.</param>
 public sealed record ChartPointClick(string SeriesId, double Position, object? Row = null);
+
+/// <summary>A point of a chart the user selected (ADR-0935): a series' point at a position, and, where the point has one, its Row Key.</summary>
+/// <param name="SeriesId">The series' identity, as the Chart Definition gives it.</param>
+/// <param name="Position">Where the point stands, in the axis' own values: a date's day number, a number, a name's place in the list.</param>
+/// <param name="Row">The Row Key of the point, as its <see cref="ExChart.Engine.ChartPoint.Row"/> gives it (ADR-0290); null for one without.</param>
+public sealed record SelectedPoint(string SeriesId, double Position, object? Row = null);
+
+/// <summary>The points selected on a chart (ADR-0935), all of them, in the order of the definition's series and points. Two of the same points are equal.</summary>
+/// <param name="Points">The points; empty where none is selected.</param>
+public sealed record ChartSelection(EquatableList<SelectedPoint> Points)
+{
+    /// <summary>No point selected.</summary>
+    public static ChartSelection None { get; } = new(EquatableList<SelectedPoint>.Empty);
+}

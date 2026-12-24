@@ -31,7 +31,8 @@ export const chartSlotAttributes = Object.freeze({
 function commandJson(command: ChartCommand): object {
     return {
         id: command.id, label: command.label, enabled: command.enabled,
-        expanded: command.expanded === undefined ? null : command.expanded, title: command.title === undefined ? null : command.title,
+        expanded: command.expanded === undefined ? null : command.expanded, pressed: command.pressed === undefined ? null : command.pressed,
+        title: command.title === undefined ? null : command.title,
     };
 }
 

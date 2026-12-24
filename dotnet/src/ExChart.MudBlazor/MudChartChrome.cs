@@ -64,6 +64,8 @@ public sealed class MudChartChrome : IChartChrome
     {
         ChartCommandIds.Filters => Icons.Material.Filled.FilterList,
         ChartCommandIds.ResetRange => Icons.Material.Filled.ZoomOutMap,
+        ChartCommandIds.Select => Icons.Material.Filled.HighlightAlt,
+        ChartCommandIds.ClearSelection => Icons.Material.Filled.Deselect,
         ChartCommandIds.Table => Icons.Material.Filled.TableChart,
         ChartCommandIds.DownloadCsv => Icons.Material.Filled.Description,
         ChartCommandIds.DownloadSvg => Icons.Material.Filled.Image,

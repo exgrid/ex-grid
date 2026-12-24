@@ -34,6 +34,12 @@ public static class ChartCommandIds
     /// <summary>Returns the range narrowed by a drag or by Chart Filters to the whole axis (ADR-0273).</summary>
     public const string ResetRange = "exchart.reset-range";
 
+    /// <summary>Turns the mode in which a press chooses points and a drag draws a box, a finger's too, on and off (ADR-0935).</summary>
+    public const string Select = "exchart.select";
+
+    /// <summary>Lets go of every selected point (ADR-0935).</summary>
+    public const string ClearSelection = "exchart.clear-selection";
+
     /// <summary>Shows or hides the chart's data as a table (ADR-0275).</summary>
     public const string Table = "exchart.table";
 

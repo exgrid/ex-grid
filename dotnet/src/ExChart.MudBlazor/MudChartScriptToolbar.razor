@@ -23,9 +23,10 @@
     @foreach (var command in View.Commands.Where(c => !IsDownload(c.Id)))
     {
         <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Chrome.IconFor(command.Id)"
-                   Color="@(command.Expanded == true ? Color.Primary : Color.Default)" Disabled="@(!command.Enabled)"
+                   Color="@(command.Expanded == true || command.Pressed == true ? Color.Primary : Color.Default)" Disabled="@(!command.Enabled)"
                    Class="mud-ex-chart-toolbar-button" title="@command.Title" data-ex-command="@command.Id"
-                   aria-expanded="@(command.Expanded is { } open ? (open ? "true" : "false") : null)">@command.Label</MudButton>
+                   aria-expanded="@(command.Expanded is { } open ? (open ? "true" : "false") : null)"
+                   aria-pressed="@(command.Pressed is { } on ? (on ? "true" : "false") : null)">@command.Label</MudButton>
     }
     <MudButtonGroup Variant="Variant.Text" Size="Size.Small" Class="mud-ex-chart-downloads" aria-label="@View.Words.Downloads">
         @foreach (var command in View.Commands.Where(c => IsDownload(c.Id)))

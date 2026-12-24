@@ -82,6 +82,7 @@ internal static class ChartRazorSlot
             new ChartCommandView(Text(command, "id"), Text(command, "label"), command.GetProperty("enabled").GetBoolean())
             {
                 Expanded = command.GetProperty("expanded") is { ValueKind: JsonValueKind.True or JsonValueKind.False } expanded ? expanded.GetBoolean() : null,
+                Pressed = command.GetProperty("pressed") is { ValueKind: JsonValueKind.True or JsonValueKind.False } pressed ? pressed.GetBoolean() : null,
                 Title = OptionalText(command, "title"),
             }).ToEquatableList();
 

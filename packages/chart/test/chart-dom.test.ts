@@ -15,6 +15,7 @@ import { wrappedText } from '../src/dom/wrapped-text';
 import { datePosition } from '../src/date-position';
 import { dayNumber } from '../src/day-numbers';
 import type { ChartPoint } from '../src/model';
+import type { SelectedPoint } from '../src/selected-points';
 
 const mounted: ChartHandle[] = [];
 
@@ -2009,5 +2010,263 @@ describe('createChart', () => {
         // The chart takes back only what it set: the Consumer's own style stays.
         expect(drawn.getAttribute('style')).toBe('margin: 8px;');
         expect(() => { chart.update({ definition: definition() }); }).toThrow(Error);
+    });
+});
+
+// A chart whose page holds what is chosen and hands it back, and every selection it raised, each point as its series and position.
+function selectable(options: ChartOptions): { readonly root: HTMLElement; readonly chart: ChartHandle; readonly raised: string[][]; readonly hand: (change: Partial<ChartOptions>) => void } {
+    const raised: string[][] = [];
+    let held: ChartOptions = options;
+    const hand = (change: Partial<ChartOptions>): void => {
+        held = { ...held, ...change };
+        chart.update(held);
+    };
+    const onSelectionChanged = (selected: readonly SelectedPoint[]): void => {
+        raised.push(selected.map(p => `${p.seriesId}@${String(p.position)}${typeof p.row === 'string' ? `:${p.row}` : ''}`));
+        hand({ selected });
+    };
+    held = { ...options, onSelectionChanged };
+    const { root, chart } = mount(held);
+    return { root, chart, raised, hand };
+}
+
+// A press and its release at a share of the plot, with the keys held.
+function pressAt(root: HTMLElement, across: number, down = 0.5, keys: PointerEventInit = {}): void {
+    const told = { ...at(root, across, down), ...keys };
+    pointer('pointermove', told);
+    pointer('pointerdown', told);
+    pointer('pointerup', told);
+}
+
+function boxOver(root: HTMLElement, from: readonly [number, number], to: readonly [number, number], keys: PointerEventInit = { shiftKey: true }): void {
+    pointer('pointerdown', { ...at(root, ...from), ...keys });
+    pointer('pointermove', { ...at(root, ...to), ...keys });
+    pointer('pointerup', { ...at(root, ...to), ...keys });
+}
+
+const one = (options: Partial<ChartDefinitionOptions> = {}): ChartDefinition => new ChartDefinition({
+    axis: { values: 'numbers' }, series: [{ id: 's', name: 'S', kind: 'level', points: points([1, 5, 9, 4, 2]) }], ...options,
+});
+const desksWorth = (labels: readonly string[], ys: readonly number[]): ChartDefinition => new ChartDefinition({
+    axis: { values: 'labels', labels }, series: [{ id: 's', name: 'P&L', kind: 'amount', points: points(ys) }],
+});
+const toolbarButton = (root: HTMLElement, name: string): HTMLButtonElement => q(root, `.ex-chart-toolbar .${name}`, HTMLButtonElement);
+// How many dots are drawn over a line for its selected points.
+const dotsOf = (root: HTMLElement): number => [...root.querySelectorAll('.ex-chart-selected-dots')].reduce((sum, e) => sum + String(e.getAttribute('d')).split('M').length - 1, 0);
+
+describe('a chart whose points the user selects', () => {
+    it('ADR-0935: a click selects a point alone, again on the only one lets it go, and Ctrl or Cmd adds one or takes it away', () => {
+        const clicks: number[] = [];
+        const { root, raised } = selectable({ definition: one(), onPointClick: c => { clicks.push(c.position); } });
+        pressAt(root, 0.25);
+        pressAt(root, 0.5, 0.5, { ctrlKey: true });
+        pressAt(root, 0.75, 0.5, { metaKey: true });
+        pressAt(root, 0.25, 0.5, { ctrlKey: true });
+        pressAt(root, 1);
+        pressAt(root, 1);
+        expect(raised).toEqual([['s@1'], ['s@1', 's@2'], ['s@1', 's@2', 's@3'], ['s@2', 's@3'], ['s@4'], []]);
+        // A click is told as it always was (ADR-0258).
+        expect(clicks).toEqual([1, 2, 3, 1, 4, 4]);
+    });
+
+    it('ADR-0935: a drag with Shift held draws a box and selects what stands in it, and one with none narrows as it did', () => {
+        const ranges: (ChartRange | null)[] = [];
+        const { root, raised } = selectable({ definition: one(), onRangeChanged: r => { ranges.push(r); } });
+        pointer('pointerdown', { ...at(root, 0.2, 0), shiftKey: true });
+        pointer('pointermove', { ...at(root, 0.8, 0.55), shiftKey: true });
+        expect(root.querySelectorAll('.ex-chart-band')).toHaveLength(1);
+        expect(raised).toEqual([]);
+        pointer('pointerup', { ...at(root, 0.8, 0.55), shiftKey: true });
+        // 5 and 9 stand in the upper part, 4 under it.
+        expect(raised).toEqual([['s@1', 's@2']]);
+        expect(root.querySelector('.ex-chart-band')).toBeNull();
+        boxOver(root, [0.7, 0], [1, 1], { shiftKey: true, ctrlKey: true });
+        expect(raised.at(-1)).toEqual(['s@1', 's@2', 's@3', 's@4']);
+        boxOver(root, [0.05, 0], [0.2, 1]);
+        expect(raised.at(-1)).toEqual([]);
+        expect(ranges).toEqual([]);
+        drag(root, 0.25, 0.75);
+        expect(ranges).toEqual([{ from: 1, to: 3 }]);
+        expect(raised).toHaveLength(3);
+    });
+
+    it('ADR-0935: what is selected is drawn again over a drawing made pale, which is not drawn again', () => {
+        const { root, hand } = selectable({ definition: one() });
+        const svg = q(root, '.ex-chart-svg');
+        const line = q(root, 'g.ex-chart-series');
+        expect(svg.classList.contains('ex-chart-has-selection')).toBe(false);
+        pressAt(root, 0.5);
+        expect(svg.classList.contains('ex-chart-has-selection')).toBe(true);
+        expect(q(root, 'g.ex-chart-series')).toBe(line);
+        expect(dotsOf(root)).toBe(1);
+        // Selected, and not in the range shown: still pale, and nothing drawn over it.
+        hand({ range: { from: 3, to: 4 } });
+        expect(svg.classList.contains('ex-chart-has-selection')).toBe(true);
+        expect(dotsOf(root)).toBe(0);
+        hand({ range: null, selected: [] });
+        expect(svg.classList.contains('ex-chart-has-selection')).toBe(false);
+    });
+
+    it('ADR-0935, CH-62: however many points of a line are selected, a column of pixels has its highest and its lowest dot', () => {
+        const ys = Array.from({ length: 20_000 }, (_, i) => (i % 7) * 10);
+        const { root, hand } = selectable({ definition: one({ series: [{ id: 's', name: 'S', kind: 'level', points: points(ys) }] }) });
+        hand({ selected: ys.map((_, position) => ({ seriesId: 's', position })) });
+        const across = Number.parseFloat(q(root, '.ex-chart-hit', HTMLElement).style.width);
+        // A column a pixel from the plot's left edge to its right, and the points of each reach from 0 to 60.
+        expect(dotsOf(root)).toBe(2 * (Math.round(across) + 1));
+    });
+
+    it('ADR-0935, CH-62: a saved picture is the drawing with nothing selected', async () => {
+        const saved: Blob[] = [];
+        const created = vi.spyOn(URL, 'createObjectURL').mockImplementation(blob => {
+            if (blob instanceof Blob) saved.push(blob);
+            return 'blob:chart';
+        });
+        const revoked = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+        const anchor = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+        const { root, chart, hand } = selectable({ definition: one(), fileName: 'pnl' });
+        hand({ selected: [{ seriesId: 's', position: 2 }] });
+        expect(dotsOf(root)).toBe(1);
+        await expect(chart.download('svg')).resolves.toBe(true);
+        hand({ selected: [] });
+        await expect(chart.download('svg')).resolves.toBe(true);
+        const [chosen, none] = await Promise.all(saved.map(blob => blob.text()));
+        expect(chosen).toContain('data-series="s"');
+        expect(chosen).toBe(none);
+        for (const spy of [created, revoked, anchor]) spy.mockRestore();
+    });
+
+    it('ADR-0935: where colour is the value nothing pales, and what is selected is outlined', () => {
+        const { root, raised } = selectable({ definition: heat() });
+        pressAt(root, 1 / 6, 0.25);
+        expect(raised).toEqual([['rates@0']]);
+        expect(q(root, '.ex-chart-selected .ex-chart-cell-over').getAttribute('d')?.match(/M/g)).toHaveLength(1);
+        // The cell with no value names no point: a click there lets go.
+        pressAt(root, 0.5, 0.75);
+        expect(raised.at(-1)).toEqual([]);
+    });
+
+    it('ADR-0935: the page holds the selection: a chart told nothing draws what it is handed, and one with no hearer selects nothing', () => {
+        const raised: unknown[] = [];
+        const { root, chart } = mount({ definition: one(), selected: [{ seriesId: 's', position: 2 }], onSelectionChanged: s => { raised.push(s); } });
+        expect(dotsOf(root)).toBe(1);
+        chart.update({ definition: one(), selected: [{ seriesId: 's', position: 2 }] });
+        pressAt(root, 0);
+        boxOver(root, [0, 0], [1, 1]);
+        expect(raised).toEqual([]);
+        expect(root.querySelector('.ex-chart-select')).toBeNull();
+        expect(dotsOf(root)).toBe(1);
+    });
+
+    it('ADR-0935: Select points is for whoever has no Shift key: while it is on, a press toggles and a drag, a finger\'s too, draws a box that adds', () => {
+        const { root, raised } = selectable({ definition: one() });
+        const select = toolbarButton(root, 'ex-chart-select');
+        expect([select.textContent, select.getAttribute('aria-pressed'), toolbarButton(root, 'ex-chart-clear-selection').disabled]).toEqual(['Select points', 'false', true]);
+        expect(hit(root).classList.contains('ex-chart-hit-selecting')).toBe(false);
+        click(select);
+        expect(toolbarButton(root, 'ex-chart-select').getAttribute('aria-pressed')).toBe('true');
+        expect(hit(root).classList.contains('ex-chart-hit-selecting')).toBe(true);
+        pressAt(root, 0.25);
+        boxOver(root, [0.4, 0], [1, 1], { pointerType: 'touch' });
+        pressAt(root, 0.5);
+        expect(raised).toEqual([['s@1'], ['s@1', 's@2', 's@3', 's@4'], ['s@1', 's@3', 's@4']]);
+        click(toolbarButton(root, 'ex-chart-clear-selection'));
+        expect(raised.at(-1)).toEqual([]);
+        // The menu says it in words, having no pressed look of its own.
+        q(root, '.ex-chart-svg').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+        const item = q(root, '[role=menuitem][data-ex-command="exchart.select"]', HTMLButtonElement);
+        expect(item.textContent).toBe('Stop selecting points');
+        click(item);
+        expect(toolbarButton(root, 'ex-chart-select').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('ADR-0935: by keys: Enter selects, Ctrl+Enter adds, the value is said as selected, and Escape lets all go once no tooltip is open', () => {
+        const { root, raised } = selectable({ definition: one() });
+        reader(root).focus();
+        strike(root, 'Enter');
+        expect(saysOf(root)).toMatch(/, selected$/);
+        strike(root, 'ArrowRight');
+        expect(saysOf(root)).not.toMatch(/selected$/);
+        strike(root, 'Enter', { ctrlKey: true });
+        expect(raised).toEqual([['s@0'], ['s@0', 's@1']]);
+        strike(root, 'Escape');
+        expect(raised).toHaveLength(2);
+        strike(root, 'Escape');
+        expect(raised.at(-1)).toEqual([]);
+    });
+
+    it('ADR-0935: a selection goes with its names when they move, and is raised as it is left', () => {
+        const { root, raised, hand } = selectable({ definition: desksWorth(['Rates', 'Credit', 'FX'], [3, 2, 1]) });
+        boxOver(root, [0, 0], [0.6, 1]);
+        expect(raised).toEqual([['s@0', 's@1']]);
+        hand({ definition: desksWorth(['FX', 'Rates', 'Equities'], [4, 3, 1]) });
+        expect(raised.at(-1)).toEqual(['s@1']);
+        // Handed with the definition, a selection is in its terms already.
+        hand({ definition: desksWorth(['Rates', 'FX'], [4, 3]), selected: [{ seriesId: 's', position: 1 }, { seriesId: 's', position: 0 }] });
+        expect(raised).toHaveLength(2);
+        expect(q(root, '.ex-chart-svg').classList.contains('ex-chart-has-selection')).toBe(true);
+    });
+
+    it('ADR-0935: a box over points a Chart Source thinned refuses and says so, and a click still selects the point the chart holds', () => {
+        const { root, raised } = selectable({ definition: one({ series: [
+            { id: 's', name: 'S', kind: 'level', points: points([1, 5, 9, 4, 2]), thinned: [{ from: 0, to: 4, count: 500, min: 1, max: 9 }] },
+        ] }) });
+        pointer('pointerdown', { ...at(root, 0, 0), shiftKey: true });
+        pointer('pointermove', { ...at(root, 1, 1), shiftKey: true });
+        expect(q(root, '.ex-chart-box-refused').textContent).toContain('a box would miss the others');
+        pointer('pointerup', { ...at(root, 1, 1), shiftKey: true });
+        expect(raised).toEqual([]);
+        expect(root.querySelector('.ex-chart-box-refused')).toBeNull();
+    });
+
+    it('ADR-0935: a box begun and ended close to the plot\'s edge reaches it, where the greatest and the least stand, and is drawn so', () => {
+        const { root, raised } = selectable({ definition: trades([[0, 0, 'a'], [5, 5, 'b'], [10, 10, 'c']]) });
+        const { width, height } = hit(root).style;
+        pointer('pointerdown', { ...at(root, 0.008, 0.02), shiftKey: true });
+        pointer('pointermove', { ...at(root, 0.992, 0.98), shiftKey: true });
+        const band = q(root, '.ex-chart-band');
+        expect(['width', 'height'].map(name => Number(band.getAttribute(name)))).toEqual([parseFloat(width), parseFloat(height)]);
+        pointer('pointerup', { ...at(root, 0.992, 0.98), shiftKey: true });
+        expect(raised).toEqual([['o@0:a', 'o@5:b', 'o@10:c']]);
+        boxOver(root, [0.05, 0.05], [1.5, 1.5]);
+        expect(raised.at(-1)).toEqual(['o@5:b']);
+    });
+
+    it('ADR-0935: a mark is known by its Row Key, and a selection is worked out again for the rows a new definition holds', () => {
+        const { root, raised, hand, chart } = selectable({ definition: trades([[0, 0, 'a'], [5, 5, 'b'], [10, 10, 'c']]) });
+        pressAt(root, 0.5, 0.5);
+        expect(raised).toEqual([['o@5:b']]);
+        // The row moved: the selection is of the row.
+        hand({ definition: trades([[0, 0, 'a'], [8, 5, 'b'], [10, 10, 'c']]) });
+        expect(q(root, '.ex-chart-svg').classList.contains('ex-chart-has-selection')).toBe(true);
+        chart.raiseSelection();
+        expect(raised.at(-1)).toEqual(['o@8:b']);
+    });
+
+    it('ADR-0935: a click whose hearer drew other data selects nothing: what was clicked is no longer shown (spine rule 6)', () => {
+        const { root, raised, hand } = selectable({ definition: one(), onPointClick: () => { hand({ definition: one({ series: [{ id: 's', name: 'S', kind: 'level', points: points([7, 7]) }] }) }); } });
+        pressAt(root, 0.5);
+        expect(raised).toEqual([]);
+    });
+
+    it('ADR-0935: a press the browser takes away draws no box, and a box held as the data were replaced selects nothing', () => {
+        const { root, raised, hand } = selectable({ definition: one() });
+        pointer('pointerdown', { ...at(root, 0.2, 0), shiftKey: true });
+        pointer('pointermove', { ...at(root, 0.8, 1), shiftKey: true });
+        pointer('pointercancel', at(root, 0.8, 1));
+        expect(root.querySelector('.ex-chart-band')).toBeNull();
+        pointer('pointerdown', { ...at(root, 0.2, 0), shiftKey: true });
+        pointer('pointermove', { ...at(root, 0.8, 1), shiftKey: true });
+        hand({ definition: one({ series: [{ id: 's', name: 'S', kind: 'level', points: points([9, 1, 9, 1, 9]) }] }) });
+        pointer('pointerup', { ...at(root, 0.8, 1), shiftKey: true });
+        expect(raised).toEqual([]);
+    });
+
+    it('ADR-0935: untyped options are refused by name', () => {
+        const root = document.createElement('div');
+        // @ts-expect-error -- an untyped caller's hearer that is not a function
+        expect(() => createChart(root, { definition: one(), onSelectionChanged: 'no' })).toThrow(TypeError);
+        // @ts-expect-error -- a point with no position
+        expect(() => createChart(root, { definition: one(), selected: [{ seriesId: 's' }] })).toThrow(TypeError);
     });
 });

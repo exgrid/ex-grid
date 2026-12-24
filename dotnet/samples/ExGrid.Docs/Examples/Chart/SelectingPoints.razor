@@ -1,0 +1,44 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+@using ExGrid.Columns
+
+<div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start">
+    <ExChart Definition="Definition" Title="CDS spread vs leverage" Width="560" Height="360"
+             Selected="_selected" OnSelectionChanged="SelectionChanged" />
+    <ExGrid TRow="CreditNames.Name" Rows="_rows" Columns="Columns" ViewportHeight="360" ViewportWidth="330" />
+</div>
+<p class="docs-muted">@_said</p>
+
+@code {
+    private static readonly GridColumn<CreditNames.Name>[] Columns =
+    [
+        new("Ticker", ColumnType.Text, n => n.Ticker, "Name", new ColumnWidthSpec(ColumnWidth.Fixed(80))),
+        new("Leverage", ColumnType.Number, n => n.Leverage, width: new ColumnWidthSpec(ColumnWidth.Fixed(115)), format: v => ((double)v).ToString("0.00") + "x"),
+        new("Spread", ColumnType.Number, n => n.Spread, "5Y spread", new ColumnWidthSpec(ColumnWidth.Fixed(120)), format: v => ((double)v).ToString("0") + "bp"),
+    ];
+
+    // DSTR, at 2,400bp, would press the others flat.
+    private static readonly CreditNames.Name[] All = [.. CreditNames.All.Where(n => n.Ticker != "DSTR")];
+
+    // Each point is a row: its name for the tooltip, and its Row Key, which a selection hands back.
+    private static readonly ChartDefinition Definition = new(ChartAxis.Numbers("Leverage") with { FormatCode = "0.0\"x\"" },
+    [
+        ChartSeries.Of("names", "Names", SeriesKind.Observation,
+            All.Select(n => new ChartPoint(n.Leverage, ChartValue.Of(n.Spread)) { Name = n.Ticker, Row = n.Ticker })) with { FormatCode = "0\"bp\"" },
+    ]);
+
+    private ChartSelection _selected = ChartSelection.None;
+    private CreditNames.Name[] _rows = All;
+    private string _said = "Drag a box with Shift held, or turn on Select points.";
+
+    // The page holds the selection and hands it back, and shows what it is of: here, their rows and their average.
+    private void SelectionChanged(ChartSelection selection)
+    {
+        _selected = selection;
+        var tickers = selection.Points.Select(p => p.Row).OfType<string>().ToHashSet();
+        _rows = tickers.Count == 0 ? All : [.. All.Where(n => tickers.Contains(n.Ticker))];
+        _said = tickers.Count == 0 ? "Nothing selected: every name is listed."
+            : $"{tickers.Count} selected, {_rows.Average(n => n.Spread):0}bp on average.";
+    }
+}

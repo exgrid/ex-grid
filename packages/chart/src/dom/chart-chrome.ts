@@ -30,6 +30,8 @@ export interface ChartCommand {
     readonly enabled: boolean;
     /** For a toggle, Chart Filters and View as table, whether what it opens is open; absent on a plain command. */
     readonly expanded?: boolean;
+    /** For a mode, Select points, whether it is on (ADR-0935); absent on a plain command. */
+    readonly pressed?: boolean;
     /** Why it is not available, where the chart says why (CSV on a thinned chart, ADR-0344); absent otherwise. */
     readonly title?: string;
     /** Runs it, as the built-in control's click does; from the context menu it closes the menu first. Nothing once
@@ -73,7 +75,7 @@ export interface ChartFiltersSlotContext {
 export interface ChartToolbarSlotContext {
     /** The toolbar's accessible name: the chart's title, or its word for a chart. */
     readonly name: string;
-    /** Chart Filters' toggle, Reset range, View as table, then CSV, SVG and PNG, in that order. */
+    /** Chart Filters' toggle, Reset range, on a selectable chart Select points and Clear selection (ADR-0935), View as table, then CSV, SVG and PNG, in that order. */
     readonly commands: readonly ChartCommand[];
     /** Chart Filters while it is open; absent while it is closed. */
     readonly filters?: ChartFiltersSlotContext;
@@ -87,7 +89,7 @@ export interface ChartToolbarSlotContext {
 export interface ChartMenuSlotContext {
     /** The menu's accessible name. */
     readonly name: string;
-    /** Reset range, View as table, then CSV, SVG and PNG. */
+    /** Reset range, on a selectable chart Select points and Clear selection (ADR-0935), View as table, then CSV, SVG and PNG. */
     readonly commands: readonly ChartCommand[];
     /** Closes the menu, for a dismissal of the contents' own; nothing once the menu has closed. */
     readonly close: () => void;

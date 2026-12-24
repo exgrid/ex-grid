@@ -19,6 +19,11 @@ export interface ChartHandle {
      * whose host learns only after the release that the data was replaced before it (ADR-0272, spine rule 6).
      */
     dropRange(): void;
+    /**
+     * Raises `onSelectionChanged` with what is chosen of the definition drawn (ADR-0935): for a Framework Adapter whose host refused a
+     * selection made on data that was replaced before it learned of it (spine rule 6).
+     */
+    raiseSelection(): void;
 }
 
 /**
@@ -33,5 +38,6 @@ export function createChart(element: HTMLElement, options: ChartOptions): ChartH
         destroy: () => { chart.destroy(); },
         download: (format: ChartFileFormat) => chart.download(format),
         dropRange: () => { chart.dropRange(); },
+        raiseSelection: () => { chart.raiseSelection(); },
     });
 }

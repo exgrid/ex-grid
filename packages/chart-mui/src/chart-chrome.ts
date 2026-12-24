@@ -13,12 +13,13 @@ import { MuiSizeContext, refuseThemeWithoutVariables } from '@ex-grid/mui';
 
 const downloads: ReadonlySet<string> = new Set([chartWordIds.downloadCsv, chartWordIds.downloadSvg, chartWordIds.downloadPng]);
 
-/** One of the toolbar's commands: MUI's text button, outlined while what it opens is open. */
+/** One of the toolbar's commands: MUI's text button, outlined while what it opens is open, or its mode is on. */
 function commandButton(command: ChartCommand, size: 'small' | 'medium'): ReactElement {
     return createElement(Button, {
-        key: command.id, type: 'button', size, variant: command.expanded === true ? 'outlined' : 'text',
+        key: command.id, type: 'button', size, variant: command.expanded === true || command.pressed === true ? 'outlined' : 'text',
         disabled: !command.enabled, onClick: command.invoke, className: 'mui-ex-chart-command',
         ...(command.expanded === undefined ? {} : { 'aria-expanded': command.expanded }),
+        ...(command.pressed === undefined ? {} : { 'aria-pressed': command.pressed }),
         ...(command.title === undefined ? {} : { title: command.title }),
     }, command.label);
 }

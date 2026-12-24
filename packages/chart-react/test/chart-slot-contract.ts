@@ -144,6 +144,25 @@ export function chartSlotContract(name: string, chrome: ExChartChrome, host: Cha
             expect(root.querySelector('.ex-chart-table')).toBeNull();
         });
 
+        it('ADR-0935: a chart whose points can be selected draws Select points, which says that its mode is on, and Clear selection', async () => {
+            const selections: number[] = [];
+            const { container } = render(createElement(ExChart, {
+                definition: numbers, title: 'Exposure', chrome, width: 600, height: 300,
+                selected: [{ seriesId: 'epe', position: 1 }], onSelectionChanged: selected => { selections.push(selected.length); },
+            }), host);
+            const root = container.querySelector('.ex-chart');
+            if (!(root instanceof HTMLElement)) throw new Error('The chart drew no root.');
+            await settled();
+            expect(button(toolbarOf(root), 'Select points').getAttribute('aria-pressed')).toBe('false');
+            expect(button(toolbarOf(root), 'Chart Filters').hasAttribute('aria-pressed')).toBe(false);
+            await press(button(toolbarOf(root), 'Select points'));
+            expect(button(toolbarOf(root), 'Select points').getAttribute('aria-pressed')).toBe('true');
+            expect(enabled(button(toolbarOf(root), 'Clear selection'))).toBe(true);
+            await press(button(toolbarOf(root), 'Clear selection'));
+            expect(selections).toEqual([0]);
+            expect(enabled(button(toolbarOf(root), 'Clear selection'))).toBe(false);
+        });
+
         it('ADR-0273: Chart Filters hands the typed range to the chart, which says what it could not read, and keeps the typing across a new context', async () => {
             const { root, ranges, scales } = mounted(chrome, host);
             await settled();

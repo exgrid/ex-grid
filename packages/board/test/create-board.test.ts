@@ -134,7 +134,7 @@ class StandIns implements BoardMounts {
     readonly chart = (element: HTMLElement, options: ChartOptions): ChartHandle => {
         const made = new Mounted(element, options);
         this.charts.push(made);
-        return { ...made.handle(), download: () => Promise.resolve(false), dropRange: () => { throw new Error('A Board drops no range of its charts.'); } };
+        return { ...made.handle(), download: () => Promise.resolve(false), raiseSelection: () => { throw new Error('A Board raises no selection of its charts again.'); }, dropRange: () => { throw new Error('A Board drops no range of its charts.'); } };
     };
 
     readonly sheet = (element: HTMLElement, options: SheetOptions): SheetHandle => {
