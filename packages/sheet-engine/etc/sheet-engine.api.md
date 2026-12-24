@@ -442,6 +442,8 @@ export class HiddenPositions {
     show(first: number, last: number): HiddenPositions;
     shownIndexOf(position: number): number;
     // @internal
+    shownRowsOf(range: CellRange): CellRange[];
+    // @internal
     within(last: number): HiddenPositions;
 }
 
@@ -806,7 +808,7 @@ export class Sheet {
     // Warning: (ae-forgotten-export) The symbol "FillPlan" needs to be exported by the entry point index.d.ts
     //
     // @internal
-    planFill(source: CellRange, target: CellRange, direction: FillDirection, copyOnly?: boolean): FillPlan;
+    planFill(source: CellRange, target: CellRange, direction: FillDirection, copyOnly?: boolean, leftOut?: HiddenPositions): FillPlan;
     // Warning: (ae-forgotten-export) The symbol "SortPlan" needs to be exported by the entry point index.d.ts
     //
     // @internal
@@ -1149,12 +1151,16 @@ export abstract class SheetEdit {
     static enterMany(typed: Iterable<TypedCell>): SheetEdit;
     static fill(source: CellRange, target: CellRange, direction: FillDirection): SheetEdit;
     static fillCopy(source: CellRange, target: CellRange, direction: FillDirection): SheetEdit;
+    // @internal
+    static fillCopyOver(source: CellRange, target: CellRange, direction: 'down' | 'right', leftOut: HiddenPositions): SheetEdit;
     static insertColumns(column: number, count?: number): SheetEdit;
     static insertRows(row: number, count?: number): SheetEdit;
     static insertSheet(name?: string, before?: boolean): SheetEdit;
     static moveSheet(index: number): SheetEdit;
     static paste(block: SheetBlock, at: CellAddress | CellRange | Iterable<CellRange>): SheetEdit;
     static pasteFields(fields: Iterable<TypedCell>, entries?: Iterable<EntryOfCell>): SheetEdit;
+    // @internal
+    static pasteOverRuns(block: SheetBlock, targets: Iterable<readonly CellRange[]>): SheetEdit;
     static pasteText(fields: readonly (readonly string[])[], origin: CellAddress): SheetEdit;
     // @internal
     get ranges(): readonly CellRange[];

@@ -89,7 +89,7 @@ export type SheetWordId =
     | 'sortWarning.said' | 'sortWarning.expand' | 'sortWarning.continue' | `sortDialog.${SheetSortDialogWord}` | 'sortDialog.columnName'
     | 'sortDialog.sameColumnTwice' | `filterPanel.${SheetFilterWord}` | 'filterPanel.clearFrom' | 'filterPanel.showRowsWhere'
     | `filterOperator.${AutoFilterOperator}` | 'filterButton' | 'filterRecords' | 'filterWhileEditing' | 'filterNothing' | 'filterProtected'
-    | 'filterPasteRefused' | 'filterFillRefused' | `filterChoice.${SheetFilterChoice}` | 'filterChoiceUnavailable' | 'filterChoiceNothingToClear'
+    | 'filterFillRefused' | `filterChoice.${SheetFilterChoice}` | 'filterChoiceUnavailable' | 'filterChoiceNothingToClear'
     | 'structureKeyNeedsWholeRowsOrColumns.insert' | 'structureKeyNeedsWholeRowsOrColumns.delete'
     | 'toolbarName' | 'toolbarWhileEditing' | 'toolbar.row.home' | 'toolbar.withShortcut' | `toolbar.item.${SheetToolbarCommand}` | 'toolbar.more' | 'toolbar.automatic' | 'toolbar.noFill'
     | `toolbar.border.${SheetToolbarBorder}` | 'toolbar.moreNumberFormats' | `freeze.${SheetFreezeChoice}` | 'nothingToFreeze' | 'panesFixed' | 'sheetTabsName' | 'editSheetGone'
@@ -455,11 +455,6 @@ export class SheetWords {
     /** Filtering refused because `sheet` is protected (ADR-0733 section 6, ADR-0650). */
     filterProtected(sheet: string): string {
         return this.#say('filterProtected', sheet);
-    }
-
-    /** A paste refused over rows an AutoFilter leaves out (ADR-0733 section 5). */
-    get filterPasteRefused(): string {
-        return this.word('filterPasteRefused');
     }
 
     /** A choice of the Filter item's list (ADR-0733 section 4): `Reapply`. */

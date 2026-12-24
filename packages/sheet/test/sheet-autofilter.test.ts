@@ -4,7 +4,7 @@
 // item and Ctrl+Shift+L, the header cells' buttons and their popover, the rows the grid shows, the notice, what Delete
 // and a paste do across rows left out, and the handle's commands.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CellAddress, CellRange, Culture, SheetEdit, SheetRefusedError, Workbook, type WorkbookDocument } from '@ex-grid/sheet-engine';
+import { CellAddress, CellFormatChange, CellRange, Culture, NumberFormat, SheetEdit, SheetRefusedError, Workbook, type WorkbookDocument } from '@ex-grid/sheet-engine';
 import type { GridSelection } from '@ex-grid/core';
 import { createSheet, type SheetHandle, type SheetOptions } from '../src/create-sheet';
 
@@ -15,14 +15,15 @@ afterEach(() => {
     document.body.replaceChildren();
 });
 
-/** Sheet1: a header row, Region and Amount, over five rows in A and B. */
-function workbookOf(protect = false): WorkbookDocument {
+/** Sheet1: a header row, Region and Amount, over five rows in A and B, after `edit`. */
+function workbookOf(protect = false, edit: (workbook: Workbook) => void = () => undefined): WorkbookDocument {
     const workbook = new Workbook(Culture.of('en-US'));
     const rows: readonly (readonly [string, string])[] = [['Region', 'Amount'], ['North', '10'], ['South', '25'], ['North', '5'], ['East', '40'], ['South', '15']];
     rows.forEach(([region, amount], row) => {
         workbook.do('Sheet1', SheetEdit.enter(new CellAddress(row, 0), region));
         workbook.do('Sheet1', SheetEdit.enter(new CellAddress(row, 1), amount));
     });
+    edit(workbook);
     if (protect) workbook.protect('Sheet1');
     return workbook.toDocument();
 }
@@ -97,31 +98,68 @@ function copied(): Map<string, string> {
     return data;
 }
 
-/** The paste the browser's command makes on the keyboard's element, carrying `text` and no other flavour. */
-function paste(text: string): void {
+/** The paste the browser's command makes on the keyboard's element, carrying `flavours`, or `text/plain` alone. */
+function paste(flavours: string | ReadonlyMap<string, string>): void {
     const target = document.activeElement;
     if (target === null) throw new Error('Nothing holds the keyboard.');
+    const held = typeof flavours === 'string' ? new Map([['text/plain', flavours]]) : flavours;
     const event = new Event('paste', { bubbles: true, cancelable: true });
-    Object.defineProperty(event, 'clipboardData', { value: { getData: (type: string) => (type === 'text/plain' ? text : '') } });
+    Object.defineProperty(event, 'clipboardData', { value: { getData: (type: string) => held.get(type) ?? '' } }); // oxlint-disable-line ex-grid/no-stand-in-default -- a clipboard answers the empty string for a type it does not hold
     target.dispatchEvent(event);
+}
+
+/** The Fill Handle dragged to the grid's `row`. */
+async function dragHandle(element: HTMLElement, row: number): Promise<void> {
+    const viewport = element.querySelector<HTMLElement>('.ex-viewport');
+    if (viewport === null) throw new Error('The grid has no viewport.');
+    const handle = await vi.waitFor(() => {
+        const found = element.querySelector<HTMLElement>('.ex-selection .ex-fill-handle');
+        if (found === null) throw new Error('No Fill Handle is painted.');
+        return found;
+    });
+    const centre = (side: 'left' | 'top'): number => Number.parseFloat(handle.style[side]) + (Number.parseFloat(handle.style.width) / 2);
+    const x = centre('left');
+    for (const [type, left, top] of [['mousedown', x, centre('top')], ['mousemove', x - 20, (row * 28) + 5], ['mouseup', x - 20, (row * 28) + 5]] as const) {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === 'mouseup' ? 0 : 1 });
+        Object.defineProperty(event, 'offsetX', { value: left });
+        Object.defineProperty(event, 'offsetY', { value: top });
+        viewport.dispatchEvent(event);
+    }
 }
 
 /** The Amounts of the Sheet's rows 2 to 6, those left out among them, as the Sheet holds them. */
 const amountsHeld = (sheet: SheetHandle): (string | undefined)[] => [1, 2, 3, 4, 5].map(row => sheet.workbook.shown.getValue(new CellAddress(row, 1))?.toString());
 
-/** The Sheet filtered to North, its rows 2 and 4, with both their Amounts selected across the row left out between them. */
-async function selectedAcrossLeftOut(): Promise<Mounted> {
-    const mount = await sheetOf({ document: workbookOf() });
+/** The Sheet's column `column`, its rows 2 to 6, as each Entry reads. */
+const entriesHeld = (sheet: SheetHandle, column: number): (string | undefined)[] =>
+    [1, 2, 3, 4, 5].map(row => sheet.workbook.shown.getEntry(new CellAddress(row, column))?.toString());
+
+/** The Sheet filtered to North, its rows 2 and 4, the grid's rows 1 and 2; its first shown row after the range is 7. */
+async function filteredToNorth(document: WorkbookDocument = workbookOf()): Promise<Mounted> {
+    const mount = await sheetOf({ document });
     mount.sheet.setAutoFilter(CellRange.parse('A1:B6'));
     mount.sheet.filterColumn(0, { kind: 'values', values: ['North'], blanks: false });
-    await vi.waitFor(() => { expect(rowLabels(mount.element, 3)).toEqual(['1', '2', '4']); });
-    press(mount.element, 1, 1);
-    mount.element.querySelector<HTMLElement>('.ex-scroller')?.focus();
-    await mount.selected('1,1 1x1');
-    key('ArrowDown', { shiftKey: true });
-    await mount.selected('1,1 2x1');
+    await vi.waitFor(() => { expect(rowLabels(mount.element, 4)).toEqual(['1', '2', '4', '7']); });
     return mount;
 }
+
+/** The grid's cell at `row`, `column` selected, and from it `down` rows and `across` columns further. */
+async function select(mount: Mounted, row: number, column: number, down = 0, across = 0): Promise<void> {
+    press(mount.element, row, column);
+    mount.element.querySelector<HTMLElement>('.ex-scroller')?.focus();
+    await mount.selected(`${String(row)},${String(column)} 1x1`);
+    for (let i = 0; i < down; i++) key('ArrowDown', { shiftKey: true });
+    for (let i = 0; i < across; i++) key('ArrowRight', { shiftKey: true });
+    await mount.selected(`${String(row)},${String(column)} ${String(down + 1)}x${String(across + 1)}`);
+}
+
+/** The Sheet filtered to North, with both the Amounts shown selected across the row left out between them. */
+async function selectedAcrossLeftOut(): Promise<Mounted> {
+    const mount = await filteredToNorth();
+    await select(mount, 1, 1, 1);
+    return mount;
+}
+
 
 /** The header cells' buttons, by their names. */
 const buttonNames = (element: HTMLElement): (string | null)[] => [...element.querySelectorAll<HTMLElement>('.ex-cell-button')].map(each => each.getAttribute('aria-label'));
@@ -305,20 +343,147 @@ describe('what crosses rows the AutoFilter leaves out (ADR-0733 section 5)', () 
         expect(copied().get('text/plain')).toBe('10\r\n5\r\n');
     });
 
-    it('SH-104: a paste over rows left out is refused, changes nothing and says why', async () => {
-        const { element, sheet } = await selectedAcrossLeftOut();
-        paste('1\r\n2\r\n');
-        await vi.waitFor(() => { expect(noticeOf(element)).toBe('Nothing was pasted: the cells pasted over span rows the filter leaves out, and the paste would write into them too. Paste into the shown rows a run at a time, or clear the filter first.'); });
+    it('SH-104: a copy over rows left out carries the columns hidden inside it, so its paste back puts each value in its own column', async () => {
+        const mount = await filteredToNorth(workbookOf(false, workbook => {
+            workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse('C2'), 'c two'));
+            workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse('C4'), 'c four'));
+            workbook.hideColumns('Sheet1', 1, 1);
+        }));
+        await select(mount, 1, 0, 1, 1);
+        const flavours = copied();
+        expect(flavours.get('text/plain')).toBe('North\t10\tc two\r\nNorth\t5\tc four\r\n');
+        mount.sheet.do(SheetEdit.clear([CellRange.parse('B2:C2')]));
+        await select(mount, 1, 0);
+        paste(flavours);
+        await vi.waitFor(() => { expect(entriesHeld(mount.sheet, 2)).toEqual(['c two', undefined, 'c four', undefined, undefined]); });
+        expect(amountsHeld(mount.sheet)).toEqual(['10', '25', '5', '40', '15']);
+    });
+
+    it('SH-104: one value pasted over the rows shown is written into each of them and into no row left out, as one step', async () => {
+        const { element, sheet, selected } = await selectedAcrossLeftOut();
+        // A table of one cell, as a spreadsheet copies one: plain text of one value goes into one cell (ADR-0014).
+        paste(new Map([['text/plain', '99'], ['text/html', '<table><tr><td>99</td></tr></table>']]));
+        await vi.waitFor(() => { expect(amountsHeld(sheet)).toEqual(['99', '25', '99', '40', '15']); });
+        await selected('1,1 2x1');
+        expect(noticeOf(element) ?? '').toBe(''); // oxlint-disable-line ex-grid/no-stand-in-default -- no notice and an empty one both say nothing
+        expect(sheet.undo()).toBe(true);
         expect(amountsHeld(sheet)).toEqual(['10', '25', '5', '40', '15']);
         expect(sheet.canUndo).toBe(false);
     });
 
-    it('SH-104: a fill over rows left out is refused, changes nothing and says why', async () => {
+    it('SH-104: a block pasted over the rows shown lays its rows onto them one after another', async () => {
+        const { sheet } = await selectedAcrossLeftOut();
+        paste('1\r\n2\r\n');
+        await vi.waitFor(() => { expect(amountsHeld(sheet)).toEqual(['1', '25', '2', '40', '15']); });
+    });
+
+    it('SH-104: a block that does not repeat over the rows shown is refused, changes nothing and says why', async () => {
         const { element, sheet } = await selectedAcrossLeftOut();
-        key('d', { ctrlKey: true });
-        await vi.waitFor(() => { expect(noticeOf(element)).toBe('Nothing was filled: the cells filled span rows the filter leaves out. Fill the shown rows a run at a time, or clear the filter first.'); });
+        // Over the Sheet's rows 2 to 4, the row left out counted, it would fit.
+        paste('1\r\n2\r\n3\r\n');
+        await vi.waitFor(() => { expect(noticeOf(element)).toBe('Nothing was pasted: the selection is not a whole multiple of the copied block. Select one cell, or a range the block repeats over exactly.'); });
         expect(amountsHeld(sheet)).toEqual(['10', '25', '5', '40', '15']);
         expect(sheet.canUndo).toBe(false);
+    });
+
+    it('SH-104: a block pasted onto one cell runs over the rows shown from it, past the rows left out, and the Selection covers what was pasted', async () => {
+        const mount = await filteredToNorth();
+        const { sheet, selected } = mount;
+        await select(mount, 1, 0);
+        paste('p\t1\r\nq\t2\r\nr\t3\r\n');
+        await vi.waitFor(() => { expect(amountsHeld(sheet)).toEqual(['1', '25', '2', '40', '15']); });
+        expect(entriesHeld(sheet, 0)).toEqual(['p', 'South', 'q', 'East', 'South']);
+        expect(sheet.workbook.shown.getValue(CellAddress.parse('B7'))?.toString()).toBe('3');
+        await selected('1,0 3x2');
+    });
+
+    it("SH-104: the Sheet's own copy pasted over the rows shown carries its Formulas, each shifted to its own row, and its formats", async () => {
+        const mount = await filteredToNorth(workbookOf(false, workbook => {
+            workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse('C8'), '=B8+1'));
+            workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse('C9'), '=B9*2'));
+            workbook.do('Sheet1', SheetEdit.setNumberFormat(CellRange.parse('C9'), NumberFormat.parse('0.00')));
+        }));
+        const { sheet } = mount;
+        // The Sheet's rows 8 and 9 are the grid's 4 and 5.
+        await select(mount, 4, 2, 1);
+        const flavours = copied();
+        await select(mount, 1, 2);
+        paste(flavours);
+        await vi.waitFor(() => { expect(entriesHeld(sheet, 2)).toEqual(['=B2+1', undefined, '=B4*2', undefined, undefined]); });
+        expect(sheet.workbook.shown.getDisplay(CellAddress.parse('C4')).text).toBe('10.00');
+        expect(sheet.workbook.shown.getNumberFormat(CellAddress.parse('C3')).equals(NumberFormat.general)).toBe(true);
+        // One Formula of it, over both rows shown.
+        await select(mount, 1, 2);
+        const one = copied();
+        await select(mount, 1, 3, 1);
+        paste(one);
+        await vi.waitFor(() => { expect(entriesHeld(sheet, 3)).toEqual(['=C2+1', undefined, '=C4+1', undefined, undefined]); });
+        expect(sheet.undo()).toBe(true);
+        expect(entriesHeld(sheet, 3)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+        expect(sheet.undo()).toBe(true);
+        expect(entriesHeld(sheet, 2)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    });
+
+    it('SH-104: over rows left out, a row hidden by hand is not written either: a paste, Ctrl+Enter, Ctrl+D and Delete reach the rows shown', async () => {
+        const mount = await sheetOf({ document: workbookOf(false, workbook => { workbook.hideRows('Sheet1', 3, 1); }) });
+        const { element, sheet } = mount;
+        sheet.setAutoFilter(CellRange.parse('A1:B6'));
+        // South's row 3 is left out by the filter and row 4 hidden by hand; 2 and 5 are shown.
+        sheet.filterColumn(0, { kind: 'values', values: ['North', 'East'], blanks: false });
+        await vi.waitFor(() => { expect(rowLabels(element, 4)).toEqual(['1', '2', '5', '7']); });
+        await select(mount, 1, 1, 1);
+        paste('1\r\n2\r\n');
+        await vi.waitFor(() => { expect(amountsHeld(sheet)).toEqual(['1', '25', '5', '2', '15']); });
+        key('8');
+        await vi.waitFor(() => { expect(sheet.isEditing).toBe(true); });
+        key('Enter', { ctrlKey: true });
+        await vi.waitFor(() => { expect(amountsHeld(sheet)).toEqual(['8', '25', '5', '8', '15']); });
+        sheet.do(SheetEdit.enter(CellAddress.parse('B2'), '9'));
+        key('d', { ctrlKey: true });
+        await vi.waitFor(() => { expect(amountsHeld(sheet)).toEqual(['9', '25', '5', '9', '15']); });
+        key('Delete');
+        await vi.waitFor(() => { expect(amountsHeld(sheet)).toEqual([undefined, '25', '5', undefined, '15']); });
+    });
+
+    it('SH-104: on a Protected Sheet a paste over rows left out is judged on the cells it writes', async () => {
+        const document = workbookOf(true, workbook => {
+            workbook.setAutoFilter('Sheet1', CellRange.parse('A1:B6'));
+            workbook.filterColumn('Sheet1', 0, { kind: 'values', values: ['North'], blanks: false });
+            workbook.do('Sheet1', SheetEdit.setCellFormat([CellRange.parse('B2'), CellRange.parse('B4')], new CellFormatChange({ locked: false })));
+        });
+        const mount = await sheetOf({ document });
+        await vi.waitFor(() => { expect(rowLabels(mount.element, 3)).toEqual(['1', '2', '4']); });
+        await select(mount, 1, 1, 1);
+        // B3, left out between them, is Locked.
+        paste('1\r\n2\r\n');
+        await vi.waitFor(() => { expect(amountsHeld(mount.sheet)).toEqual(['1', '25', '2', '40', '15']); });
+        key('d', { ctrlKey: true });
+        await vi.waitFor(() => { expect(amountsHeld(mount.sheet)).toEqual(['1', '25', '1', '40', '15']); });
+    });
+
+    it('SH-104: Ctrl+D and Ctrl+R write the rows shown only, a Formula shifted to each, as one step', async () => {
+        const mount = await filteredToNorth(workbookOf(false, workbook => { workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse('C2'), '=B2*2')); }));
+        const { sheet } = mount;
+        await select(mount, 1, 2, 1);
+        key('d', { ctrlKey: true });
+        await vi.waitFor(() => { expect(entriesHeld(sheet, 2)).toEqual(['=B2*2', undefined, '=B4*2', undefined, undefined]); });
+        await select(mount, 1, 2, 1, 1);
+        key('r', { ctrlKey: true });
+        await vi.waitFor(() => { expect(entriesHeld(sheet, 3)).toEqual(['=C2*2', undefined, '=C4*2', undefined, undefined]); });
+        expect(sheet.undo()).toBe(true);
+        expect(entriesHeld(sheet, 3)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+        expect(sheet.undo()).toBe(true);
+        expect(entriesHeld(sheet, 2)).toEqual(['=B2*2', undefined, undefined, undefined, undefined]);
+        expect(sheet.canUndo).toBe(false);
+    });
+
+    it('SH-104: the Fill Handle dragged over rows left out is refused, changes nothing and says why', async () => {
+        const mount = await filteredToNorth();
+        await select(mount, 1, 1);
+        await dragHandle(mount.element, 2);
+        await vi.waitFor(() => { expect(noticeOf(mount.element)).toBe('Nothing was filled: the cells filled span rows the filter leaves out. Fill the shown rows a run at a time, or clear the filter first.'); });
+        expect(amountsHeld(mount.sheet)).toEqual(['10', '25', '5', '40', '15']);
+        expect(mount.sheet.canUndo).toBe(false);
     });
 
     it('SH-103: the handle filters, clears and filters again by code, and Reapply shows a row whose value stopped matching', async () => {

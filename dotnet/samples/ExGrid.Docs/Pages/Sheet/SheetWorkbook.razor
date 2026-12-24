@@ -613,9 +613,15 @@ await sheet.DoAsync("Totals", SheetEdit.MoveSheet(0));</code></pre>
             </li>
             <li>
                 <b>Rows left out are not rows hidden by hand.</b> A row can be both, and Unhide does not show a row the
-                AutoFilter leaves out. Copy copies the shown rows only; Delete and <kbd>Ctrl</kbd>+<kbd>Enter</kbd> write
-                the shown cells only; a sort sorts the shown rows among the others; SUBTOTAL and AGGREGATE's options that
-                skip hidden rows skip them too.
+                AutoFilter leaves out. Copy copies the shown rows only; Delete, <kbd>Ctrl</kbd>+<kbd>Enter</kbd>,
+                <kbd>Ctrl</kbd>+<kbd>D</kbd> and <kbd>Ctrl</kbd>+<kbd>R</kbd> write the shown cells only; a sort sorts the
+                shown rows among the others; SUBTOTAL and AGGREGATE's options that skip hidden rows skip them too.
+            </li>
+            <li>
+                <b>A paste into a filtered table writes the rows shown</b>, and nothing into a row left out. A block's rows
+                are laid onto the rows shown one after another, over a Selection or from the one cell selected, and a
+                Formula reads the row it lands on. Users of Excel report that a block pasted there can also write the rows
+                left out; ExSheet never does. A block that does not repeat whole over the rows selected is refused.
             </li>
             <li>
                 <b>Your code filters</b> with <code>SetAutoFilterAsync(range)</code>,
@@ -628,9 +634,10 @@ await sheet.DoAsync("Totals", SheetEdit.MoveSheet(0));</code></pre>
             </li>
             <li>
                 <b>What is refused.</b> Nothing is filtered, and the notice says why, while an edit is open and on a
-                Protected Sheet. A paste over rows the AutoFilter leaves out is refused, where Excel pastes into them too
-                and seems to have pasted into the rows shown; so is a fill across them, since how Excel continues a series
-                over the rows it skips is not settled. From code the same refusals are thrown.
+                Protected Sheet; from code the same refusals are thrown. The Fill Handle dragged across rows left out is
+                refused, since how Excel continues a series over the rows it skips is not settled:
+                <kbd>Ctrl</kbd>+<kbd>D</kbd> copies down over them. So is <kbd>Ctrl</kbd>+<kbd>R</kbd> over whole columns,
+                whose format would reach the rows left out.
             </li>
             <li>
                 <b>From an <code>.xlsx</code></b> a criterion ExSheet does not hold (by colour, Top 10, dynamic dates,

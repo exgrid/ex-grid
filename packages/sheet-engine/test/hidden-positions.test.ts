@@ -2,6 +2,8 @@
 // and searches them, since a filter over a long Sheet leaves out tens of thousands; here each answer is held to the one
 // counted position by position.
 import { describe, expect, it } from 'vitest';
+import { CellAddress } from '../src/cell-address';
+import { CellRange } from '../src/cell-range';
 import { HiddenPositions, type HiddenRun } from '../src/hidden-positions';
 
 /** Every position from 0 to `last`, whether `runs` hide it. */
@@ -35,5 +37,20 @@ describe('HiddenPositions (ADR-0731 section 1)', () => {
             }
         }
         expect(shown.map((_position, index) => positions.positionOfShown(index))).toEqual(shown);
+    });
+
+    it.each(sets)('ADR-0733: over %s, shownRowsOf gives the rows shown inside a range, as runs with a row left out between each two', (_name, runs) => {
+        const last = 21;
+        const hidden = hides(runs, last);
+        const positions = HiddenPositions.of(runs);
+        for (let from = 0; from <= last; from++) {
+            for (let to = from; to <= last; to++) {
+                const given = positions.shownRowsOf(new CellRange(new CellAddress(from, 1), new CellAddress(to, 3)));
+                expect(given.flatMap(({ first, last: end }) => Array.from({ length: end.row - first.row + 1 }, (_, i) => first.row + i)))
+                    .toEqual(Array.from({ length: to - from + 1 }, (_, i) => from + i).filter(row => hidden[row] !== true));
+                expect(given.every(({ first, last: end }) => first.column === 1 && end.column === 3)).toBe(true);
+                expect(given.slice(1).every((run, i) => run.first.row > (given[i]?.last.row ?? Infinity) + 1)).toBe(true); // oxlint-disable-line ex-grid/no-stand-in-default -- a run missing fails the comparison
+            }
+        }
     });
 });

@@ -1,6 +1,9 @@
 // A Sheet's hidden rows or hidden columns (C#'s HiddenPositions.cs; ADR-0731): positions held as runs, so a Sheet that
 // hides every row below its data holds two numbers, not a million.
 
+import { CellAddress } from './cell-address';
+import { CellRange } from './cell-range';
+
 /** A run of hidden positions, from `first` to `last`, both 0-based and both hidden (ADR-0731). */
 export interface HiddenRun {
     /** The run's first hidden position, 0-based. */
@@ -72,6 +75,22 @@ export class HiddenPositions {
         // The last run that begins at or before `last` ends furthest among them.
         const run = this.runs[this.#runAtOrBefore(last)];
         return run !== undefined && run.last >= first;
+    }
+
+    /** Where these are rows, the runs of `range`'s rows they do not hide, in order; none where every one is hidden. @internal */
+    shownRowsOf(range: CellRange): CellRange[] {
+        const { first, last } = range;
+        const shown: CellRange[] = [];
+        const rows = (from: number, to: number): CellRange => new CellRange(new CellAddress(from, first.column), new CellAddress(to, last.column));
+        let from = first.row;
+        for (const run of this.runs) {
+            if (run.last < from) continue;
+            if (run.first > last.row) break;
+            if (run.first > from) shown.push(rows(from, run.first - 1));
+            from = run.last + 1;
+        }
+        if (from <= last.row) shown.push(rows(from, last.row));
+        return shown;
     }
 
     /** These with the positions `first` to `last` hidden too. @internal */
