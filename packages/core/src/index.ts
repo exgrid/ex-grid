@@ -26,6 +26,7 @@ export type {
     GridPointArrow, GridPointDashes, GridPointedPress, GridPointedPressKind, GridPointedStep, GridPointedStepKind, PointedAtGrid,
 } from './dom/pointed-at';
 export type { BorderStyle, CellAppearance, CellBorder, CellTextMeasure, EdgeBorderOf } from './cells/cell-appearance';
+export type { CellBar, CellBarAxis, CellIcon, CellIconPath } from './cells/cell-drawing';
 export type { ActionRefusalReason, FindRefusalReason, GridRefusal, PlacementRefusalReason } from './dom/grid-refusal';
 export type { GridColumnWidthChange } from './dom/column-gestures';
 export type { GridCommand, GridContextMenuContext } from './dom/grid-command';

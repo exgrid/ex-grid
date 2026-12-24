@@ -1197,6 +1197,18 @@ ExSheet's AutoFilter puts one in each cell of a table's header row
 ([ADR-0734](./docs/adr/0734-a-consumer-declares-a-cell-button-the-grid-draws-it-and-notifies-its-press.md)).
 _Avoid_: dropdown cell, filter button (for the grid's seam)
 
+**Cell Bar**:
+A band the Consumer declares behind one cell's text, from one share of the cell's width to another, with an axis where
+it wants one. The grid draws it and does not know what its length means
+([ADR-0771](./docs/adr/0771-a-consumer-declares-a-bar-and-an-icon-in-a-cells-appearance-and-the-grid-draws-them.md)).
+_Avoid_: data bar (that is a Sheet's **Data Bar**, below), progress bar, sparkline
+
+**Cell Icon**:
+A small drawing the Consumer declares at the left of one cell's text, with the words a reader is told. The text keeps
+out from under it. It is no button: a press on it is a press on the cell
+([ADR-0771](./docs/adr/0771-a-consumer-declares-a-bar-and-an-icon-in-a-cells-appearance-and-the-grid-draws-them.md)).
+_Avoid_: icon set (that is a Sheet's **Icon Set**, below), badge, glyph
+
 **Template Column**:
 A column whose cell contents the Consumer paints with arbitrary markup. It costs whatever that
 markup costs — the fragment rides inside the row's own boundary rather than adding one per cell
@@ -1651,6 +1663,18 @@ order, the first deciding first; they are document data, recorded in the Sheet D
 colour scale is one, whose Fill lies between the colours of its points
 ([ADR-0770](./docs/adr/0770-a-sheets-conditional-formats-are-document-data-judged-by-the-engine-and-painted-over-its-cell-formats.md)).
 _Avoid_: rule on its own outside the Rules Manager's words, Tone (a Column's, declared by a Consumer), highlight
+
+**Data Bar**:
+A **Conditional Format** that shows each number of its ranges as a bar in its cell, its length the number's place between
+two ends. The engine places it and the grid draws it as a **Cell Bar**
+([ADR-0772](./docs/adr/0772-a-data-bar-and-an-icon-set-are-conditional-formats-the-engine-places-and-the-grid-draws.md)).
+_Avoid_: bar on its own, in-cell chart
+
+**Icon Set**:
+A **Conditional Format** that shows beside each number of its ranges one of three to five icons, by the step the number
+has reached. The grid draws the icon as a **Cell Icon**
+([ADR-0772](./docs/adr/0772-a-data-bar-and-an-icon-set-are-conditional-formats-the-engine-places-and-the-grid-draws.md)).
+_Avoid_: indicator, traffic light (one of the sets)
 
 **Conditional Look**:
 The parts of a Cell Format a **Conditional Format** sets on a cell its condition holds for, each other part left the

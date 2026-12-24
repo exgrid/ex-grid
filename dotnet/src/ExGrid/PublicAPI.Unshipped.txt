@@ -49,12 +49,76 @@ ExGrid.Rows.RowTree<TRow>.NodeOf(TRow row) -> ExGrid.Rows.GridTreeNode<TRow>?
 ExGrid.Rows.RowTree<TRow>.OpenLevels(int count) -> void
 ExGrid.Rows.RowTree<TRow>.OpenTo(object! key) -> void
 ExGrid.Rows.RowTree<TRow>.SetOpen(TRow row, bool open) -> void
+ExGrid.Cells.CellAppearance.Bar.get -> ExGrid.Cells.CellBar?
+ExGrid.Cells.CellAppearance.Bar.init -> void
+ExGrid.Cells.CellAppearance.Icon.get -> ExGrid.Cells.CellIcon?
+ExGrid.Cells.CellAppearance.Icon.init -> void
+ExGrid.Cells.CellBar
+ExGrid.Cells.CellBar.<Clone>$() -> ExGrid.Cells.CellBar!
+ExGrid.Cells.CellBar.Axis.get -> ExGrid.Cells.CellBarAxis?
+ExGrid.Cells.CellBar.Axis.init -> void
+ExGrid.Cells.CellBar.BorderColour.get -> ExGrid.Cells.RgbColour?
+ExGrid.Cells.CellBar.BorderColour.init -> void
+ExGrid.Cells.CellBar.CellBar(double from, double to, ExGrid.Cells.RgbColour colour) -> void
+ExGrid.Cells.CellBar.Colour.get -> ExGrid.Cells.RgbColour
+ExGrid.Cells.CellBar.Equals(ExGrid.Cells.CellBar? other) -> bool
+ExGrid.Cells.CellBar.Fade.get -> ExGrid.Cells.CellBarFade
+ExGrid.Cells.CellBar.Fade.init -> void
+ExGrid.Cells.CellBar.From.get -> double
+ExGrid.Cells.CellBar.To.get -> double
+ExGrid.Cells.CellBarAxis
+ExGrid.Cells.CellBarAxis.<Clone>$() -> ExGrid.Cells.CellBarAxis!
+ExGrid.Cells.CellBarAxis.At.get -> double
+ExGrid.Cells.CellBarAxis.CellBarAxis(double at, ExGrid.Cells.RgbColour colour = default(ExGrid.Cells.RgbColour)) -> void
+ExGrid.Cells.CellBarAxis.Colour.get -> ExGrid.Cells.RgbColour
+ExGrid.Cells.CellBarAxis.Equals(ExGrid.Cells.CellBarAxis? other) -> bool
+ExGrid.Cells.CellBarFade
+ExGrid.Cells.CellBarFade.Left = 1 -> ExGrid.Cells.CellBarFade
+ExGrid.Cells.CellBarFade.None = 0 -> ExGrid.Cells.CellBarFade
+ExGrid.Cells.CellBarFade.Right = 2 -> ExGrid.Cells.CellBarFade
+ExGrid.Cells.CellIcon
+ExGrid.Cells.CellIcon.<Clone>$() -> ExGrid.Cells.CellIcon!
+ExGrid.Cells.CellIcon.CellIcon(string! label, params System.Collections.Generic.IEnumerable<ExGrid.Cells.CellIconPath!>! paths) -> void
+ExGrid.Cells.CellIcon.Equals(ExGrid.Cells.CellIcon? other) -> bool
+ExGrid.Cells.CellIcon.Label.get -> string!
+ExGrid.Cells.CellIcon.Paths.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Cells.CellIconPath!>!
+ExGrid.Cells.CellIconPath
+ExGrid.Cells.CellIconPath.<Clone>$() -> ExGrid.Cells.CellIconPath!
+ExGrid.Cells.CellIconPath.CellIconPath(string! data) -> void
+ExGrid.Cells.CellIconPath.Data.get -> string!
+ExGrid.Cells.CellIconPath.Equals(ExGrid.Cells.CellIconPath? other) -> bool
+ExGrid.Cells.CellIconPath.Fill.get -> ExGrid.Cells.RgbColour?
+ExGrid.Cells.CellIconPath.Fill.init -> void
+ExGrid.Cells.CellIconPath.Stroke.get -> ExGrid.Cells.RgbColour?
+ExGrid.Cells.CellIconPath.Stroke.init -> void
+ExGrid.Cells.CellIconPath.StrokeWidth.get -> double
+ExGrid.Cells.CellIconPath.StrokeWidth.init -> void
 ExGrid.ShapedColumn.Tone.get -> ExGrid.ShapedTone?
 ExGrid.ShapedColumn.Tone.init -> void
 ExGrid.ShapedTone
 ExGrid.ShapedTone.Negative = 1 -> ExGrid.ShapedTone
 ExGrid.ShapedTone.Sign = 0 -> ExGrid.ShapedTone
 static ExGrid.GridSource.From<TRow>(System.Collections.Generic.IReadOnlyList<TRow>! rows, ExGrid.Rows.GridRowTree<TRow>! tree, System.Func<TRow, object!>! rowKey, System.Func<System.Collections.Generic.IReadOnlyList<TRow>!, System.Collections.Generic.IReadOnlyList<TRow>!>? trailingRows = null, System.TimeProvider? clock = null) -> ExGrid.InMemoryGridSource<TRow>!
+override ExGrid.Cells.CellBar.Equals(object? obj) -> bool
+override ExGrid.Cells.CellBar.GetHashCode() -> int
+override ExGrid.Cells.CellBar.ToString() -> string!
+override ExGrid.Cells.CellBarAxis.Equals(object? obj) -> bool
+override ExGrid.Cells.CellBarAxis.GetHashCode() -> int
+override ExGrid.Cells.CellBarAxis.ToString() -> string!
+override ExGrid.Cells.CellIcon.Equals(object? obj) -> bool
+override ExGrid.Cells.CellIcon.GetHashCode() -> int
+override ExGrid.Cells.CellIcon.ToString() -> string!
+override ExGrid.Cells.CellIconPath.Equals(object? obj) -> bool
+override ExGrid.Cells.CellIconPath.GetHashCode() -> int
+override ExGrid.Cells.CellIconPath.ToString() -> string!
+static ExGrid.Cells.CellBar.operator !=(ExGrid.Cells.CellBar? left, ExGrid.Cells.CellBar? right) -> bool
+static ExGrid.Cells.CellBar.operator ==(ExGrid.Cells.CellBar? left, ExGrid.Cells.CellBar? right) -> bool
+static ExGrid.Cells.CellBarAxis.operator !=(ExGrid.Cells.CellBarAxis? left, ExGrid.Cells.CellBarAxis? right) -> bool
+static ExGrid.Cells.CellBarAxis.operator ==(ExGrid.Cells.CellBarAxis? left, ExGrid.Cells.CellBarAxis? right) -> bool
+static ExGrid.Cells.CellIcon.operator !=(ExGrid.Cells.CellIcon? left, ExGrid.Cells.CellIcon? right) -> bool
+static ExGrid.Cells.CellIcon.operator ==(ExGrid.Cells.CellIcon? left, ExGrid.Cells.CellIcon? right) -> bool
+static ExGrid.Cells.CellIconPath.operator !=(ExGrid.Cells.CellIconPath? left, ExGrid.Cells.CellIconPath? right) -> bool
+static ExGrid.Cells.CellIconPath.operator ==(ExGrid.Cells.CellIconPath? left, ExGrid.Cells.CellIconPath? right) -> bool
 static ExGrid.GridViewStateJson.Read<TRow>(string! json, System.Collections.Generic.IEnumerable<ExGrid.GridColumn<TRow>!>! columns) -> ExGrid.GridViewState!
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.Rows.RowToggled<TRow!>!>
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.set -> void

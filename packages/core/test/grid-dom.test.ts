@@ -59,7 +59,8 @@ describe('createGrid', () => {
             + '--ex-cell-padding-x: 8px; --ex-action-padding-x: 6px; --ex-action-border-width: 1px; --ex-action-gap: 4px; '
             + '--ex-menu-button-width: 16px; --ex-menu-button-inset: 6px; --ex-sort-mark-width: 20px; --ex-resize-grip-width: 5px; '
             // A Header Group's toggle's box is the Script Core's alone: the C# core never draws a toggle (ADR-0400 section 10).
-            + '--ex-column-guide-width: 2px; --ex-header-group-toggle-width: 20px; --ex-dp: 1px');
+            // A Cell Icon's box and the room it keeps from the text are the Script Core's alone too (ADR-0771).
+            + '--ex-column-guide-width: 2px; --ex-header-group-toggle-width: 20px; --ex-cell-icon-size: 16px; --ex-cell-icon-room: 20px; --ex-dp: 1px');
         // The root is a frame, focusable out of the tab sequence; the grid assistive technology reads is the grid element
         // inside the scroller, which owns the header and the rows' box by reference and holds nothing (ADR-0610).
         expect(Object.fromEntries(['dir', 'role', 'aria-multiselectable', 'aria-rowcount', 'tabindex']

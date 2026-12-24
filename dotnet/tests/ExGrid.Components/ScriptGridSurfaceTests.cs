@@ -90,6 +90,45 @@ public class ScriptGridSurfaceTests : BunitContext
         Assert.False(window[1].TryGetProperty("h", out _));
     }
 
+    [Fact] // ADR-0771: a cell's bar and icon cross with its row, each part it has and none it has not
+    public void ADR0771_a_cells_bar_and_icon_cross_with_its_appearance()
+    {
+        var bar = new CellBar(0.25, 0.75, RgbColour.FromRgb(0x638EC6))
+        {
+            Fade = CellBarFade.Right, BorderColour = RgbColour.FromRgb(0x0000FF), Axis = new CellBarAxis(0.25, RgbColour.FromRgb(0x123456)),
+        };
+        var icon = new CellIcon("rising", new CellIconPath("M0 0h4v4z") { Fill = RgbColour.FromRgb(0x00FF00) },
+            new CellIconPath("M0 0l4 4") { Stroke = RgbColour.FromRgb(0xFF0000), StrokeWidth = 1.5 }, new CellIconPath("M8 8h1v1z"));
+        var columns = TestRows.Columns();
+        Grid(ps => ps.Add(g => g.CellAppearance, (TestRow row, GridColumn<TestRow> column) => (row.Book, column.Name) switch
+        {
+            ("Alpha", "Amount") => new CellAppearance { Bar = bar, Icon = icon },
+            ("Beta", "Amount") => new CellAppearance { Bar = new CellBar(0, 1, RgbColour.FromRgb(1)) },
+            _ => CellAppearance.None,
+        }), columns);
+
+        var amount = columns.ToList().FindIndex(column => column.Name == "Amount");
+        var window = Window();
+        Assert.Equal("""{"bar":{"from":0.25,"to":0.75,"colour":6524614,"fade":"right","borderColour":255,"axis":{"at":0.25,"colour":1193046}}"""
+            + ""","icon":{"label":"rising","paths":[{"d":"M0 0h4v4z","fill":65280},{"d":"M0 0l4 4","stroke":16711680,"strokeWidth":1.5},{"d":"M8 8h1v1z"}]}}""",
+            window[0].GetProperty("a")[amount].GetRawText());
+        Assert.Equal("""{"bar":{"from":0,"to":1,"colour":1}}""", window[1].GetProperty("a")[amount].GetRawText());
+    }
+
+    [Fact] // ADR-0771: a bar and an icon the grid could only draw as something else are refused where they are made
+    public void ADR0771_a_bar_or_an_icon_that_is_none_is_refused_where_it_is_made()
+    {
+        var colour = RgbColour.FromRgb(1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CellBar(-0.1, 1, colour));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CellBar(0, double.NaN, colour));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CellBar(0.6, 0.5, colour));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CellBarAxis(1.1));
+        Assert.Throws<ArgumentException>(() => new CellIcon(" ", new CellIconPath("M0 0z")));
+        Assert.Throws<ArgumentException>(() => new CellIcon("rising"));
+        Assert.Throws<ArgumentException>(() => new CellIconPath(""));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CellIconPath("M0 0z") { StrokeWidth = 0 });
+    }
+
     private static GridColumn<TestRow> Review(Func<TestRow, GridAction, bool> available)
         => GridColumn<TestRow>.ActionColumn("Review", [new GridAction("open", "Open"), new GridAction("close", "Close")]) with { ActionAvailable = available };
 

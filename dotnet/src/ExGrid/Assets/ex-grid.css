@@ -373,6 +373,44 @@
 .ex-cell.ex-cell-numeric.ex-cell-button-cell {
     padding-right: calc(var(--ex-cell-padding-x, 8px) + var(--ex-menu-button-width, 16px) + var(--ex-menu-button-inset, 6px) - var(--ex-number-dp));
 }
+/* A Cell Bar and a Cell Icon (ADR-0771): what the Consumer has drawn beside a cell's text. The bar
+   lies over the cell's whole ground, its Fill, its tints and its lines, and beneath the text, as the
+   Match Mark's ::before does, which it lies beneath in turn: an element and not one more image, which
+   every stack of a cell's grounds would have to restate. Its shares run over the cell less a small
+   inset, so it touches no line at the cell's edges. The colours and shares are the Consumer's data,
+   written inline by the core (ADR-0590), and no Visual Token names them. */
+:where(.ex-cell.ex-cell-bar-cell) { position: relative; isolation: isolate; }
+.ex-cell-bar, .ex-cell-bar-axis {
+    --ex-cell-bar-inset: 2px;
+    position: absolute;
+    z-index: -2;
+    box-sizing: border-box;
+    left: calc(var(--ex-cell-bar-inset) + var(--ex-cell-bar-from) * (100% - 2 * var(--ex-cell-bar-inset)));
+    pointer-events: none;
+}
+.ex-cell-bar {
+    top: var(--ex-cell-bar-inset);
+    bottom: calc(var(--ex-cell-bar-inset) + var(--ex-rule-dp, 1px));
+    right: calc(var(--ex-cell-bar-inset) + (1 - var(--ex-cell-bar-to)) * (100% - 2 * var(--ex-cell-bar-inset)));
+    background: var(--ex-cell-bar-color);
+    border: var(--ex-dp, 1px) solid var(--ex-cell-bar-border, transparent);
+    background-clip: border-box;
+    background-origin: border-box;
+}
+.ex-cell-bar[data-ex-fade="right"] { background-image: linear-gradient(to right, var(--ex-cell-bar-color), color-mix(in srgb, var(--ex-cell-bar-color) 10%, transparent)); background-color: transparent; }
+.ex-cell-bar[data-ex-fade="left"] { background-image: linear-gradient(to left, var(--ex-cell-bar-color), color-mix(in srgb, var(--ex-cell-bar-color) 10%, transparent)); background-color: transparent; }
+.ex-cell-bar-axis { top: 0; bottom: 0; border-left: var(--ex-dp, 1px) dashed var(--ex-cell-bar-color); }
+/* The icon stands in the cell's left padding, widened by the room the core charges the cell's text
+   for, after a row's toggle where its cell has one. Beside no text it stands where the text would. */
+:where(.ex-cell.ex-cell-icon-cell) { position: relative; }
+.ex-cell.ex-cell-icon-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-cell-icon-room, 20px)); }
+.ex-cell.ex-cell-icon-cell.ex-row-toggle-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px) + var(--ex-cell-icon-room, 20px)); }
+.ex-cell-icon { width: var(--ex-cell-icon-size, 16px); height: var(--ex-cell-icon-size, 16px); pointer-events: none; }
+.ex-cell-icon-cell > .ex-cell-icon { position: absolute; top: 50%; left: var(--ex-cell-padding-x, 8px); transform: translateY(-50%); }
+.ex-cell-icon-cell.ex-row-toggle-cell > .ex-cell-icon { left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px)); }
+.ex-cell-icon-alone { text-align: left; }
+/* On the text's line, its middle where the text's middle is, and no taller to the line than nothing. */
+.ex-cell-icon-alone > .ex-cell-icon { position: relative; top: calc(var(--ex-cell-icon-size, 16px) / 2 - 0.5ex); margin-top: calc(-1 * var(--ex-cell-icon-size, 16px)); }
 .ex-cell-button {
     position: absolute;
     top: 50%;
@@ -1857,6 +1895,10 @@
     .ex-header-group-toggle::before, .ex-row-toggle::before { forced-color-adjust: none; background-color: ButtonText; }
     .ex-cell-button { forced-color-adjust: none; background: ButtonFace; box-shadow: inset 0 0 0 1px ButtonText; color: ButtonText; }
     .ex-cell-button::after { background-color: ButtonText; }
+    /* A Cell Bar keeps its length as an outline and gives up its fill, so the text over it stays
+       legible; its axis is a border, which forced colours keep (ADR-0771). An icon keeps its colours. */
+    .ex-cell-bar, .ex-cell-bar[data-ex-fade] { background: none; border-color: CanvasText; }
+    .ex-cell-icon { forced-color-adjust: none; }
     /* A header's marks keep their pictures too, in the header's text colour: the funnel of a
        filtered column under either display (ADR-0501), and a compact header's arrows (ADR-0500). */
     .ex-header-cell[data-ex-filtered] > :is(.ex-menu-button, .ex-header-state)::after,
