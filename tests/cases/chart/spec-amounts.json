@@ -620,7 +620,7 @@
       },
       "refused": {
         "path": "series[0]",
-        "message": "series[0]: 'Hazard' is a Rate over an interval, whose steps run across: a down axis takes Amounts, Changes and Levels."
+        "message": "series[0]: 'Hazard' is a Rate over an interval, whose steps run across: a down axis takes Amounts, Changes, Distributions and Levels."
       }
     },
     {

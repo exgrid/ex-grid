@@ -41,6 +41,7 @@ public static class LatticeTables
         "fails" => SettlementFails.Table,
         "exposures" => SettlementFails.ExposureTable,
         "earned" => DeskHeat.Table,
+        "desk-days" => DeskSpread.Table,
         _ => null,
     };
 
@@ -393,6 +394,20 @@ public static class LatticeTables
               "split": "desk", "format": "$#,##0,\"K\"" }
           ],
           "heatMap": { "centre": 0 }
+        }
+        """;
+
+    /// <summary>Three thousand days as twelve boxes: every row at a desk is a value of its box, a box a year side by side.</summary>
+    public const string BoxSpec = """
+        {
+          "version": 1,
+          "title": "Daily P&L by desk and year, USD thousands",
+          "axis": { "values": "labels", "title": "Desk" },
+          "series": [
+            { "id": "pnl", "name": "Daily P&L", "kind": "distribution", "data": "desk-days", "x": "desk", "y": "pnl",
+              "split": "year", "whiskers": [5, 95], "format": "#,##0" }
+          ],
+          "referenceLines": [{ "name": "Daily loss limit", "at": -100, "tone": "negative" }]
         }
         """;
 

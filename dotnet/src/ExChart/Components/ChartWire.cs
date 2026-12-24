@@ -372,19 +372,20 @@ internal static class ChartWire
         WriteLabels(w, "pointLabels", s.PointLabels);
         WriteSampler(w, s);
 
-        // A Price Range's points are its closes, which the browser makes from its rows, as C# does.
+        // A Price Range's points are its closes, and a Distribution's its medians, which the browser makes from its rows or its boxes, as C# does.
         var bars = s.Kind == SeriesKind.PriceRange;
+        var made = bars || s.Distribution is not null;
         w.WriteStartArray("x");
-        if (!bars)
+        if (!made)
             foreach (var p in s.Points)
                 WriteNumber(w, p.X);
         w.WriteEndArray();
         w.WriteStartArray("y");
-        if (!bars)
+        if (!made)
             foreach (var p in s.Points)
                 WriteValue(w, p.Y);
         w.WriteEndArray();
-        if (!bars && s.Points.Any(p => p.Name is not null))
+        if (!made && s.Points.Any(p => p.Name is not null))
         {
             w.WriteStartArray("names");
             foreach (var p in s.Points)
@@ -395,7 +396,7 @@ internal static class ChartWire
         {
             w.WriteNull("names");
         }
-        if (!bars && s.Points.Any(p => p.Row is not null))
+        if (!made && s.Points.Any(p => p.Row is not null))
         {
             w.WriteStartArray("rows");
             foreach (var p in s.Points)
@@ -490,6 +491,7 @@ internal static class ChartWire
         {
             w.WriteNull("bars");
         }
+        WriteDistribution(w, s.Distribution);
         if (s.MergeTo is { } mergeTo)
             w.WriteString("mergeTo", Camel(mergeTo));
         else
@@ -599,8 +601,8 @@ internal static class ChartWire
         ScriptFunctionJson.Write(w, script);
     }
 
-    // Every value a series other than a Price Range holds that the chart writes through the series: its points' and its
-    // bounds'.
+    // Every value a series other than a Price Range holds that the chart writes through the series: its points', its bounds' and
+    // its boxes'.
     private static IEnumerable<ChartValue> Held(ChartSeries s)
     {
         foreach (var p in s.Points)
@@ -609,6 +611,43 @@ internal static class ChartWire
             foreach (var b in interval.Bounds)
                 foreach (var v in new[] { b.Lower, b.Upper })
                     if (v is { } held) yield return held;
+        if (s.Distribution is { } distribution)
+            foreach (var b in distribution.Boxes)
+                foreach (var v in b.Beyond.Select(v => (ChartValue?)v).Concat([b.Low, b.LowerQuartile, b.UpperQuartile, b.High, b.Mean]))
+                    if (v is { } figure) yield return figure;
+    }
+
+    // A Distribution's boxes and what they say (ADR-0907), each box as its position, its five figures, its mean, its count and the values beyond its whiskers.
+    private static void WriteDistribution(Utf8JsonWriter w, Distribution? distribution)
+    {
+        if (distribution is null)
+        {
+            w.WriteNull("distribution");
+            return;
+        }
+        w.WriteStartObject("distribution");
+        w.WriteString("whiskers", distribution.Whiskers);
+        w.WriteString("quartiles", distribution.Quartiles);
+        w.WriteNumber("missing", distribution.Missing);
+        w.WriteStartArray("boxes");
+        foreach (var b in distribution.Boxes)
+        {
+            w.WriteStartArray();
+            WriteNumber(w, b.X);
+            foreach (var v in new[] { b.Low, b.LowerQuartile, b.Median, b.UpperQuartile, b.High, b.Mean })
+                WriteValue(w, v);
+            if (b.Count is { } count)
+                w.WriteNumberValue(count);
+            else
+                w.WriteNullValue();
+            w.WriteStartArray();
+            foreach (var v in b.Beyond)
+                WriteValue(w, v);
+            w.WriteEndArray();
+            w.WriteEndArray();
+        }
+        w.WriteEndArray();
+        w.WriteEndObject();
     }
 
     private static void WriteInterval(Utf8JsonWriter w, string name, SeriesInterval? interval)

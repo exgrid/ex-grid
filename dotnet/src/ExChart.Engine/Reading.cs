@@ -81,14 +81,17 @@ public static class ChartReadings
         // A header line, the lines, the "more" line and the totals, all inside the plot's height; what happened there takes what the lines leave, or half.
         var height = Math.Max(1, (int)Math.Floor(p.Plot.Height / metrics.LineHeight) - 2 - totals.Count);
         var written = axis.Write(position);
-        var (events, moreEvents, taken) = Beside(EventsNear(scene, position).Select(e => Event(definition, e, written)).ToList(), metrics, Math.Max(height / 2.0, height - lines.Count));
-        var room = Math.Max(1, height - taken);
+        var (events, moreEvents, taken) = Beside(EventsNear(scene, position).Select(e => Event(definition, e, written)).ToList(), metrics, Math.Max(height / 2.0, height - lines.Sum(LinesTaken)));
+        var room = Math.Max(1, (height - taken) / lines.Select(LinesTaken).Prepend(1).Max());
         var shown = lines.Count <= room ? lines
             : lines.OrderBy(l => l.Y is { } y ? Math.Abs(y - pointerY) : double.PositiveInfinity).Take(room).ToList();
         // Top to bottom as they stand; where the bars lie, that is the definition's order (ADR-0753).
         var ordered = shown.OrderBy(l => scene.Down ? 0 : l.Y ?? double.PositiveInfinity).ThenBy(l => lines.IndexOf(l)).ToEquatableList();
         return new ChartReading(written, ordered, lines.Count - shown.Count) { Totals = totals, Events = events.ToEquatableList(), MoreEvents = moreEvents };
     }
+
+    // How many lines of text a series takes in the tooltip: a box says what one line has no room for (ADR-0907).
+    private static int LinesTaken(ReadingLine line) => line is { Kind: SeriesKind.Distribution, Value: not null } ? 3 : 1;
 
     // Every line and every total of a panel at a position, whatever has room.
     private static (List<ReadingLine> Lines, EquatableList<ReadingTotal> Totals) HeldAt(ChartDefinition definition, ChartScene scene, double position, PanelScene p)
@@ -368,6 +371,11 @@ public static class ChartReadings
             return Make(step.Value is { } value ? s.Write(value) : null, Join(StepNote(s, axis, step), Forecasts.At(s, x)?.Meaning),
                 piece.Bars.Where(b => b.From == x).Select(b => (double?)b.EndY).FirstOrDefault());
         }
+        if (s.Kind == SeriesKind.Distribution)
+        {
+            if (s.Distribution!.Boxes.FirstOrDefault(b => b.X == x) is not { } box) return Make(null, "no box here", null);
+            return box is { Whole: true, Median: { } median } ? Make(s.Write(median), BoxNote(s, box), Y(median.ToDouble())) : Make(null, "missing", null);
+        }
         if (s.Kind == SeriesKind.Level)
         {
             var i = points.ToList().FindIndex(q => q.X == x);
@@ -390,6 +398,23 @@ public static class ChartReadings
             : s.Write(v1.IsDecimal && Math.Abs(yearly) < 1e28 ? ChartValue.Of(DecimalReading.Of(yearly)) : ChartValue.Of(yearly));
         return Make(s.Write(v1), Join($"{written} a year", note), Y(yearly));
     }
+
+    // What a box says beside its median (ADR-0907); its mean is in the table.
+    private static string BoxNote(ChartSeries s, DistributionBox box)
+    {
+        string Between(ChartValue from, ChartValue to) => $"{s.Write(from)} – {s.Write(to)}";
+        var says = new List<string> { "median", $"box {Between(box.LowerQuartile!.Value, box.UpperQuartile!.Value)}", $"whiskers {Between(box.Low!.Value, box.High!.Value)}" };
+        if (box.Beyond.Count > 0)
+        {
+            var (lowest, highest) = (box.Beyond.MinBy(v => v.ToDouble()), box.Beyond.MaxBy(v => v.ToDouble()));
+            says.Add($"{Grouped(box.Beyond.Count)} beyond ({(lowest.ToDouble() == highest.ToDouble() ? s.Write(lowest) : Between(lowest, highest))})");
+        }
+        if (box.Count is { } count)
+            says.Add($"of {(count == 1 ? "1 value" : $"{Grouped(count)} values")}");
+        return string.Join(", ", says);
+    }
+
+    private static string Grouped(int n) => n.ToString("N0", CultureInfo.InvariantCulture);
 
     // A candle's four values, its change from the previous candle's close and its volume; a merged
     // candle names its period and how many rows it holds (ADR-0300, ADR-0302). In a volume panel, the

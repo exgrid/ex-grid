@@ -121,6 +121,7 @@ public static class ChartSummary
             return said;
         }
         if (s.Kind == SeriesKind.Change) return Walk(s, axis, scene);
+        if (s.Kind == SeriesKind.Distribution) return Boxes(s, axis, scene);
         var valued = SeenAlong(s, scene);
         if (valued.Count == 0) return $"{s.Name}: no value in range.";
         if (s.Share) return OfShares(s, valued, axis, definition, IsOne(axis, scene));
@@ -134,6 +135,16 @@ public static class ChartSummary
             return $"{s.Name}{(s.Stack is { } stack ? $" (stacked in {stack})" : "")}: maximum {At(max)}{lowest}.";
         }
         return $"{s.Name}: maximum {At(max)}.";
+    }
+
+    // A Distribution's highest and lowest median, and how far its values reach (ADR-0907).
+    private static string Boxes(ChartSeries s, ChartAxis axis, ChartScene scene)
+    {
+        var seen = Distributions.Of(s).Where(b => b.X >= scene.XFrom && b.X <= scene.XTo).ToList();
+        if (seen.Count == 0) return $"{s.Name}: no value in range.";
+        string At(DrawnBox b) => $"{s.Write(b.Median)} at {axis.Write(b.X)}";
+        var (max, min) = (seen.MaxBy(b => b.Median)!, seen.MinBy(b => b.Median)!);
+        return $"{s.Name}: {(seen.Count == 1 ? $"median {At(max)}" : $"{seen.Count} boxes, highest median {At(max)}, lowest {At(min)}")}; the values run from {s.Write(seen.Min(b => b.Reach.Low))} to {s.Write(seen.Max(b => b.Reach.High))}.";
     }
 
     // A series drawn as its share of a Stack (ADR-0901): the highest it is, and the lowest where it is not the same throughout.

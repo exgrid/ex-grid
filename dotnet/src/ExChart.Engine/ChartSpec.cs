@@ -101,7 +101,7 @@ public static class ChartSpec
     internal static readonly string[] OrderKeys = ["by", "first", "most"];
     internal static readonly string[] SeriesKeys =
         ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "mergeTo", "label", "panel", "stack", "share", "total", "sum", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
-         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "noRow"];
+         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "noRow", "whiskers"];
     internal static readonly string[] ForecastKeys = ["column", "values", "meaning"];
     internal static readonly string[] PointLabelKeys = ["at", "text"];
     private static readonly Dictionary<string, LabelAt> LabelAts = new()
@@ -136,6 +136,7 @@ public static class ChartSpec
         ["change"] = SeriesKind.Change,
         ["observation"] = SeriesKind.Observation,
         ["priceRange"] = SeriesKind.PriceRange,
+        ["distribution"] = SeriesKind.Distribution,
     };
 
     internal static IEnumerable<string> KindNames => Kinds.Keys;
@@ -361,7 +362,7 @@ public static class ChartSpec
               "properties": {
                 "id": { "type": "string", "description": "Its identity, unique in the chart." },
                 "name": { "type": "string", "description": "Its name in the legend and the tooltip." },
-                "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange"] },
+                "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange", "distribution"] },
                 "data": { "type": "string", "description": "The Data Handle of the table its values are read from." },
                 "x": { "type": "string", "description": "The column of its positions across; left out only beside round, for one circle." },
                 "y": { "type": "string", "description": "The column of its values; every kind but priceRange, and left out for an amount on an axis with bins." },
@@ -379,6 +380,10 @@ public static class ChartSpec
                 "sum": { "type": "string", "description": "On a labels axis, the name of a bar the chart adds after a change's last row for what its rows come to: name one instead of adding the rows up yourself." },
                 "cumulative": { "type": "string", "description": "On an amount, the name of a line the chart adds on the other vertical axis, the share of the whole reached at each position, such as \"Cumulative share\": with the axis' order a Pareto chart, and as well over bins or months." },
                 "noRow": { "enum": ["zero"], "description": "\"zero\" where a part of a stack or of a split that has no row at a position had nothing there, as trades or positions held do: otherwise it is missing, and its stack has no total. Never where a value may be unknown." },
+                "whiskers": {
+                  "anyOf": [{ "enum": ["extremes"] }, { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }],
+                  "description": "What the whiskers of a distribution's boxes reach: \"extremes\" for the lowest and the highest value, or two percentiles, such as [5, 95]. Left out, the last value within 1.5 times the box's length, and each value past it is a circle."
+                },
                 "axis": { "enum": ["left", "right"], "description": "The vertical axis it reads on." },
                 "fromZero": { "type": "boolean", "description": "Whether its axis reaches zero; false for a rate or a volatility." },
                 "step": { "enum": ["preceding", "following"], "description": "Which interval a step's point stands for." },
@@ -587,11 +592,15 @@ public static class ChartSpec
 
     // A series as the spec says it, before its split is drawn as a series a value and its look is chosen (ADR-0811). Expected
     // is what each row's value is where it is a forecast (ADR-0812), null where the spec marks none, and Counted what each row holds where the
-    // series is a count of its rows in bins (ADR-0903), which has no points until every series is read. Cumulative is what the line that says how much
+    // series is a count of its rows in bins (ADR-0903), which has no points until every series is read. Spread is what they hold where they are the
+    // values of its boxes. Cumulative is what the line that says how much
     // of the whole is reached is called, where an amount asks for one (ADR-0904), and NoRowIsZero whether the series says that having no row in Handle's table means zero
     // (ADR-0905).
     private sealed record SeriesRead(ChartSeries Series, List<SplitValue>? Split, string? Line, string? Marker, string? ColourAs, string? Sum,
-        double[] Positions, string?[]? Expected, ChartValue?[]? Counted, string? Cumulative, bool NoRowIsZero, string Handle);
+        double[] Positions, string?[]? Expected, ChartValue?[]? Counted, Spread? Spread, string? Cumulative, bool NoRowIsZero, string Handle);
+
+    // What each row holds, and what the whiskers reach, where the rows at a position are the values of one box (ADR-0907).
+    private sealed record Spread(ChartValue?[] Values, Func<IEnumerable<DistributionGroup>, Distribution> Boxes);
 
     // The order an axis of labels asks for (ADR-0904): by which series, whether the smallest value stands first, and how many names are kept.
     private sealed record AxisOrder(string? By, bool SmallestFirst, int? Most);
@@ -1145,7 +1154,9 @@ public static class ChartSpec
             var splitIn = new Dictionary<(bool Bars, string Panel), int>();
             for (var i = 0; i < read.Count; i++)
             {
-                var (series, split, line, marker, colourAs, sum, positions, expected, counted, _, _, _) = read[i];
+                var (series, split, line, marker, colourAs, sum, positions, expected, counted, spread, _, _, _) = read[i];
+                if (split is null or { Count: 0 })
+                    series = Boxed(series, spread, positions, Enumerable.Range(0, positions.Length));
                 var path = $"series[{i}]";
                 if (split is null)
                 {
@@ -1155,7 +1166,7 @@ public static class ChartSpec
                 }
                 if (colourAs is not null)
                     throw Refuse($"{path}.colourAs", $"{path}.colourAs is not said beside split: each value of the split has a colour of its own.");
-                var drawnAsBars = series.Kind is SeriesKind.Amount or SeriesKind.Change;
+                var drawnAsBars = series.Kind is SeriesKind.Amount or SeriesKind.Change or SeriesKind.Distribution;
                 var nth = splitIn.GetValueOrDefault((drawnAsBars, series.Panel));
                 splitIn[(drawnAsBars, series.Panel)] = nth + 1;
                 var lineStyle = line ?? (nth > 0 && !drawnAsBars ? Appearance.LinePatterns[nth % Appearance.LinePatterns.Length] : null);
@@ -1165,7 +1176,7 @@ public static class ChartSpec
                 foreach (var (value, rows) in split)
                 {
                     var named = $"{series.Name} · {value}";
-                    placed.Add(new((counted is null ? RowsOf(series, rows) : series) with
+                    placed.Add(new((counted is null && spread is null ? RowsOf(series, rows) : Boxed(series, spread, positions, rows)) with
                     {
                         Id = $"{series.Id}/{value}",
                         Name = read.Count == 1 ? value : named,
@@ -1177,6 +1188,10 @@ public static class ChartSpec
             }
             return placed;
         }
+
+        // The series as boxes of some of its rows, each of all their values at one position (ADR-0907).
+        private static ChartSeries Boxed(ChartSeries s, Spread? spread, double[] positions, IEnumerable<int> rows) => spread is null ? s
+            : s with { Distribution = spread.Boxes(rows.GroupBy(r => positions[r]).OrderBy(g => g.Key).Select(g => new DistributionGroup(g.Key, g.Select(r => spread.Values[r])))) };
 
         // The colour key of the series a colourAs names, for one that takes its colour (ADR-0811).
         private static string ColourOf(List<SeriesRead> read, string id, string path)
@@ -1245,7 +1260,7 @@ public static class ChartSpec
         // remark and no refusal: a saved chart is drawn again over rows that may hold no forecast any more.
         private string?[] Expected(JsonElement f, string path, SeriesKind kind, string kindText, string handle, IChartData table)
         {
-            if (kind is SeriesKind.Observation or SeriesKind.PriceRange)
+            if (kind is SeriesKind.Observation or SeriesKind.PriceRange or SeriesKind.Distribution)
                 throw Refuse(path, $"{path} belongs to a series with one value at a position, a level, a rateOverInterval, an amountPerPeriod, an amount or a change; kind \"{kindText}\" is none of these.");
             if (f.ValueKind != JsonValueKind.Object)
                 throw Refuse(path, $"{path} is a JSON object: the column that says which rows are a forecast, and the values it holds there.");
@@ -1832,6 +1847,11 @@ public static class ChartSpec
             foreach (var (other, why) in counted is null ? [] : CountRefuses)
                 if (s.TryGetProperty(other, out _))
                     throw Refuse($"{path}.{other}", $"{path}.{other} {why}.");
+            foreach (var (other, why) in kind == SeriesKind.Distribution ? BoxRefuses : [])
+                if (s.TryGetProperty(other, out _))
+                    throw Refuse($"{path}.{other}", $"{path}.{other} {why}.");
+            if (kind != SeriesKind.Distribution && s.TryGetProperty("whiskers", out _))
+                throw Refuse($"{path}.whiskers", $"{path}.whiskers belongs to a distribution, whose boxes have them; a series of kind \"{kindText}\" has none.");
             var positions = new double[counted is null ? rows : 0];
             for (var r = 0; r < positions.Length; r++)
                 positions[r] = x is null ? _labels.At([String(s, "stack", path) ?? throw Missing(path, "stack", "the whole its shares are of")])
@@ -1848,6 +1868,7 @@ public static class ChartSpec
             var split = splitColumn is null ? null : SplitValues(table, splitColumn, $"{path}.split", handle);
             var result = new ChartSeries { Id = id, Name = name, Kind = kind };
             string? sum = null;
+            Spread? spread = null;
             if (kind == SeriesKind.PriceRange)
             {
                 if (s.TryGetProperty("y", out _))
@@ -1868,7 +1889,9 @@ public static class ChartSpec
                         throw Refuse($"{path}.{c}", $"{path}.{c} belongs to a priceRange; a {kindText} reads one value a row, from y.");
                 var y = counted is null ? Column(s, "y", path, handle, table, required: true)! : "";
                 (var total, sum) = WalkOf(s, path, kindText, values, handle, table);
-                var points = new ChartPoint[positions.Length];
+                if (kind == SeriesKind.Distribution)
+                    spread = new Spread(Values(table, y, $"{path}.y", handle), WhiskersOf(s, path));
+                var points = new ChartPoint[spread is null ? positions.Length : 0];
                 for (var r = 0; r < points.Length; r++)
                     points[r] = new ChartPoint(positions[r], ValueOf(table.Value(y, r), $"{path}.y", handle, r))
                     {
@@ -1967,23 +1990,46 @@ public static class ChartSpec
             var drawnAsBars = kind is SeriesKind.Amount or SeriesKind.Change;
             if (line is not null && drawnAsBars)
                 throw Refuse($"{path}.line", $"{path}.line is a line's pattern, and kind \"{kindText}\" is drawn as bars.");
-            if (line is not null && (kind == SeriesKind.PriceRange || (kind == SeriesKind.Observation && !s.TryGetProperty("edges", out _))))
-                throw Refuse($"{path}.line", $"{path}.line is a line's pattern, and {(kind == SeriesKind.PriceRange ? "a priceRange" : "an observation without edges")} draws none.");
+            if (line is not null && (kind is SeriesKind.PriceRange or SeriesKind.Distribution || (kind == SeriesKind.Observation && !s.TryGetProperty("edges", out _))))
+                throw Refuse($"{path}.line", $"{path}.line is a line's pattern, and {(kind == SeriesKind.Observation ? "an observation without edges" : $"a {kindText}")} draws none.");
             var marker = s.TryGetProperty("marker", out _) ? Choice(s, "marker", path, Appearance.MarkerShapes.ToDictionary(m => m), "its markers' shape") : null;
             if (marker is not null && drawnAsBars)
                 throw Refuse($"{path}.marker", $"{path}.marker is a point's shape, and kind \"{kindText}\" is drawn as bars.");
             if (marker is not null && kind == SeriesKind.PriceRange)
                 throw Refuse($"{path}.marker", $"{path}.marker is a point's shape, and a priceRange draws candles.");
+            if (marker is not null && kind == SeriesKind.Distribution)
+                throw Refuse($"{path}.marker", $"{path}.marker is a point's shape, and a distribution draws boxes.");
             var colourAs = String(s, "colourAs", path);
             var expected = s.TryGetProperty("forecast", out var forecastElement) ? Expected(forecastElement, $"{path}.forecast", kind, kindText, handle, table) : null;
             if (s.TryGetProperty("pointLabels", out var labelsElement))
                 result = result with { PointLabels = Labels(labelsElement, $"{path}.pointLabels", kind, kindText) };
-            if (kind != SeriesKind.Observation && counted is null)
+            if (kind != SeriesKind.Observation && counted is null && spread is null)
                 OnePosition(positions, split, splitColumn, values, kindText, path, handle, splittable: answer is null, placed: x is not null);
             if (expected is not null)
                 result = result with { Forecasts = ForecastParts(positions, Enumerable.Range(0, positions.Length), expected) };
             var (own, ofSplit) = Along(result, split, positions);
-            return new SeriesRead(own, ofSplit, line, marker, colourAs, sum, positions, expected, counted, cumulative, noRow, handle);
+            return new SeriesRead(own, ofSplit, line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, noRow, handle);
+        }
+
+        // What a series whose rows are the values of its boxes does not say beside its x and y (ADR-0907).
+        private static readonly (string Key, string Why)[] BoxRefuses =
+        [
+            ("label", "names one row, and a box stands for every row at its position"),
+            ("key", "names one row, and a box stands for every row at its position"),
+            ("colour", "is read a row at a time, and a box stands for every row at its position: name the column in split, and each of its values has boxes of its own"),
+            ("size", "is read a row at a time, and a box stands for every row at its position"),
+            ("tooltip", "is read a row at a time, and a box stands for every row at its position: its tooltip gives its five figures"),
+            ("pointLabels", "writes one value beside a point, and a box has five"),
+        ];
+
+        // What the whiskers of a distribution's boxes reach, as the spec asks for them (ADR-0907).
+        private static Func<IEnumerable<DistributionGroup>, Distribution> WhiskersOf(JsonElement s, string path)
+        {
+            if (!s.TryGetProperty("whiskers", out var said)) return groups => Distribution.Of(groups);
+            if (said.ValueKind == JsonValueKind.String && said.GetString() == "extremes") return groups => Distribution.Of(groups, WhiskerRule.Extremes);
+            var ends = said.ValueKind == JsonValueKind.Array ? said.EnumerateArray().Select(v => v.ValueKind == JsonValueKind.Number ? v.GetDouble() : double.NaN).ToArray() : [];
+            if (ends is [>= 0 and <= 25 and var lower, >= 75 and <= 100 and var upper]) return groups => Distribution.Of(groups, lower, upper);
+            throw Refuse($"{path}.whiskers", $"{path}.whiskers is \"extremes\", or two percentiles, the one from 0 to 25 and the other from 75 to 100, such as [5, 95]; left out, they reach the last value within 1.5 times the box's length.");
         }
 
         // What having no row may be said to mean something of (ADR-0905).

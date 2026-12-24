@@ -130,6 +130,7 @@ public sealed class Bins
         SeriesKind.Observation => "an Observation",
         SeriesKind.PriceRange => "a Price Range",
         SeriesKind.Change => "a Change",
+        SeriesKind.Distribution => "a Distribution",
         _ => null,
     };
 

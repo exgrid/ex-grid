@@ -14,7 +14,7 @@
 // whose own offsets the layer carries. A press taken against one drawing is refused when it is released
 // against another (spine rule 6).
 import { densityText, type DensityText, type GridDensity } from '@ex-grid/core';
-import { isBars } from '../bars';
+import { standsBeside } from '../bars';
 import { edgesOf } from '../bin-edges';
 import { ChartDefinition } from '../definition';
 import { resolveMetrics, type ChartMetrics, type ChartView } from '../metrics';
@@ -23,10 +23,10 @@ import { defined, elementAt } from '../must';
 import { roundHalfToEven, roundToDigits } from '../numbers';
 import { chartCsvWide, chartTable, type ChartTable } from '../csv';
 import { eventMarkAt, type EventStrip } from '../event-marks';
-import { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice, type ChartReading } from '../reading';
+import { linesTaken, readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice, type ChartReading } from '../reading';
 import { cellAt, type PlacedHeatMap } from '../heat-map';
 import { pointedAt, pointedSlices, sliceAt } from '../round';
-import { buildScene, isInArea, legendMembers, positionAt, valueAt, type ChangeWords, type ChartScene, type LegendPlacement } from '../scene';
+import { buildScene, extentOf, isInArea, legendMembers, positionAt, valueAt, type ChangeWords, type ChartScene, type LegendPlacement } from '../scene';
 import { chartSummary } from '../summary';
 import type { AxisStyle } from '../ticks';
 import { labelName } from '../values';
@@ -648,7 +648,7 @@ export class ChartElement {
         const reading = readingAt(this.#options.definition, scene, this.#metrics, elementAt(scene.positions, index)[0], panel, y);
         this.#reading = reading;
         // A bar's end is on the bar, not on the guide through the middle of its group (ADR-0750).
-        this.#dots = reading.lines.flatMap(l => (l.y === null || isBars(l) ? [] : [{ y: l.y, look: l.look }]));
+        this.#dots = reading.lines.flatMap(l => (l.y === null || standsBeside(l) ? [] : [{ y: l.y, look: l.look }]));
     }
 
     // On a round chart the pointer is over a slice, or a ring that has none (ADR-0902).
@@ -1032,12 +1032,17 @@ export class ChartElement {
     #clicked(reading: ChartReading, position: number, point: Pointer): string | undefined {
         const { series } = elementAt(this.#scene.panels, this.#pointerPanel);
         const away = (stacked: boolean): { readonly id: string; readonly away: number }[] => reading.lines
-            .flatMap(l => (l.y === null || l.value === null || isBars(l) || l.stacked !== stacked ? [] : [{ id: l.id, away: Math.abs(l.y - point.y) }]));
+            .flatMap(l => (l.y === null || l.value === null || standsBeside(l) || l.stacked !== stacked ? [] : [{ id: l.id, away: Math.abs(l.y - point.y) }]));
         const boxes = series.flatMap(p => [
             ...p.bars.filter(b => b.from <= position && position <= b.to).map(b => ({
                 id: p.id,
                 away: Math.hypot(Math.max(0, Math.abs(point.x - b.x) - b.halfWidth), Math.max(0, Math.min(b.baseY, b.endY) - point.y, point.y - Math.max(b.baseY, b.endY))),
             })),
+            // A box with its whiskers and the values beyond them, as wide as the box (ADR-0907).
+            ...p.boxes.filter(b => b.position === position).map(b => {
+                const [top, foot] = extentOf(b);
+                return { id: p.id, away: Math.hypot(Math.max(0, Math.abs(point.x - b.x) - b.halfWidth), Math.max(0, top - point.y, point.y - foot)) };
+            }),
             ...p.areas.filter(a => isInArea(a, point.x, point.y)).map(() => ({ id: p.id, away: 0 })),
         ]);
         const [line] = away(false).toSorted((a, b) => a.away - b.away);
@@ -1920,11 +1925,11 @@ export class ChartElement {
         const scene = this.#scene;
         const { plot, series } = elementAt(scene.panels, this.#pointerPanel);
         const position = elementAt(scene.positions, index)[0];
-        const bars = series.flatMap(p => p.bars.filter(b => b.from <= position && position <= b.to));
+        const bars = series.flatMap(p => [...p.bars.filter(b => b.from <= position && position <= b.to), ...p.boxes.filter(b => b.position === position)]);
         const half = this.#lineHeight / 2;
         const reach = Math.max(half, ...bars.map(b => Math.abs(b.x - at) + b.halfWidth)) + half / 2;
         const { lines, more, totals } = this.#reading;
-        const height = (2 + lines.length + totals.length + (more > 0 ? 1 : 0)) * this.#lineHeight;
+        const height = (2 + lines.reduce((sum, l) => sum + linesTaken(l), 0) + totals.length + (more > 0 ? 1 : 0)) * this.#lineHeight;
         const foot = plot.y + plot.height;
         const above = at + reach + height > foot && at - plot.y > foot - at;
         const flip = plot.x + plot.width / 2 > this.#width * 2 / 3;

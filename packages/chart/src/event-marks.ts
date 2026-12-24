@@ -1,6 +1,7 @@
 // What happened, named above the plots (ADR-0815): what may be an Event Mark, which of them stand in the range shown, where
 // each one's dot and name stand in their strip, and what the Notes, the summary and the files say of them. The port of the C#
 // engine's `EventMarks`, held to it by the shared cases under tests/cases/chart/.
+import { boxesOf } from './distributions';
 import { grouped, roundTrip } from './invariant-text';
 import type { Box } from './metrics';
 import type { ChartAxis, ChartSeries, EventMark, ReferenceTone } from './model';
@@ -288,6 +289,9 @@ export function toneOf(marks: readonly EventMark[]): ReferenceTone | null {
 export function heightAt(s: ChartSeries, axis: ChartAxis, candles: readonly DrawnCandle[], x: number): number | undefined {
     if (s.kind === 'priceRange') {
         return candles.find(c => c.from <= x && x <= c.to)?.high;
+    }
+    if (s.kind === 'distribution') {
+        return boxesOf(s).find(b => b.x === x)?.high;
     }
     if (s.kind === 'amount' || s.kind === 'change') {
         // Its bars' points may be handed in any order (ADR-0750), and one of a walk with no bar holds none (ADR-0751).

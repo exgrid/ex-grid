@@ -134,6 +134,22 @@ public sealed record ChartSeries
     public CandlePeriod? MergeTo { get; init; }
 
     /// <summary>
+    /// A Distribution's boxes and what they say (ADR-0907). Setting it also sets <see cref="Points"/> to each box's median, or a gap where the box lacks a
+    /// figure, as <see cref="Bars"/> sets a Price Range's closes.
+    /// </summary>
+    public Distribution? Distribution
+    {
+        get => _distribution;
+        init
+        {
+            _distribution = value;
+            if (value is not null) Points = value.Boxes.Select(b => new ChartPoint(b.X, b.Whole ? b.Median : null)).ToArray();
+        }
+    }
+
+    private readonly Distribution? _distribution;
+
+    /// <summary>
     /// The series' vertical Interval, its bounds and their meaning (ADR-0303): a Level's, by position,
     /// or an Observation's, one bound a row in the points' order (ADR-0304).
     /// </summary>
@@ -200,7 +216,7 @@ public sealed record ChartSeries
     public AppearanceKeys EffectiveKeys => Keys ?? new AppearanceKeys(Id);
 
     /// <summary>Whether its axis reaches zero, defaults applied.</summary>
-    public bool ReachesZero => Kind is SeriesKind.AmountPerPeriod or SeriesKind.Amount || (Kind is SeriesKind.Observation or SeriesKind.PriceRange ? FromZero == true : FromZero != false);
+    public bool ReachesZero => Kind is SeriesKind.AmountPerPeriod or SeriesKind.Amount || (Kind is SeriesKind.Observation or SeriesKind.PriceRange or SeriesKind.Distribution ? FromZero == true : FromZero != false);
 
     /// <summary>A series of points.</summary>
     public static ChartSeries Of(string id, string name, SeriesKind kind, IEnumerable<ChartPoint> points) =>
@@ -209,6 +225,10 @@ public sealed record ChartSeries
     /// <summary>A Price Range of these rows (ADR-0300).</summary>
     public static ChartSeries Candles(string id, string name, IEnumerable<PriceBar> bars) =>
         new() { Id = id, Name = name, Kind = SeriesKind.PriceRange, Bars = bars.ToArray() };
+
+    /// <summary>A Distribution of these boxes (ADR-0907).</summary>
+    public static ChartSeries Boxes(string id, string name, Distribution distribution) =>
+        new() { Id = id, Name = name, Kind = SeriesKind.Distribution, Distribution = distribution };
 
     /// <summary>A series sampled from the Consumer's function over a range.</summary>
     public static ChartSeries Sampled(string id, string name, SeriesKind kind, double from, double to, Func<double, ChartValue?> valueAt) =>

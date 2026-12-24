@@ -43,6 +43,8 @@ function outsideBins(s: ChartSeries): string | undefined {
             return 'a Price Range';
         case 'change':
             return 'a Change';
+        case 'distribution':
+            return 'a Distribution';
         default:
             return unreachable(s.kind);
     }

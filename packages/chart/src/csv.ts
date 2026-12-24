@@ -5,16 +5,18 @@
 import { edgesOf } from './bin-edges';
 import { clockOf, finerClock, momentText, wholeDay } from './day-numbers';
 import type { ChartDefinition } from './definition';
+import { isWhole } from './distributions';
 import { writeEvent } from './event-marks';
 import { forecastAt, standForecastAt } from './forecast';
 import { roundTrip } from './invariant-text';
 import type { ChartMetrics, ChartView } from './metrics';
-import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, EventMark, PriceBar, SeriesInterval } from './model';
+import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, DistributionBox, EventMark, PriceBar, SeriesInterval } from './model';
 import { defined, elementAt, unreachable } from './must';
+import { firstBy } from './numbers';
 import { hasOpen } from './price-ranges';
 import { frameOf, quotesOf } from './scene';
 import { sample, segmentAt } from './series-drawing';
-import { invariantText, labelName, standsAt, writeObject } from './values';
+import { invariantText, labelName, standsAt, toNumber, writeObject } from './values';
 import { partOf, walkOf } from './walks';
 
 /** A table of what the chart shows: a header and rows of invariant text. */
@@ -40,7 +42,7 @@ export interface ChartCsvOptions {
 
 /**
  * A row per point, after a byte-order mark: Series, the axis' title, Value, Kind (quoted, interpolated,
- * extrapolated, forecast; a Price Range's columns are "price range", an Interval's bounds "interval"; a Change's are change,
+ * extrapolated, forecast; a Price Range's columns are "price range", a Distribution's "distribution", an Interval's bounds "interval"; a Change's are change,
  * total and sum, a forecast's too) and Method (the Segment's, or what a forecast is). Its empty Value is only ever a missing one, but in the rows after the points: one per
  * Event Mark in the range (ADR-0815), its name as the Series, of the Kind "event", which has no value.
  */
@@ -67,8 +69,8 @@ export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics,
         const more = extra(s, points);
         if (more.length > 0) {
             // A Price Range's every row, and an Interval's bounds named by their meaning (ADR-0300, ADR-0303).
-            const kind = s.kind === 'priceRange' ? 'price range' : 'interval';
-            if (s.kind !== 'priceRange') {
+            const kind = s.kind === 'priceRange' ? 'price range' : s.kind === 'distribution' ? 'distribution' : 'interval';
+            if (s.kind !== 'priceRange' && s.kind !== 'distribution') {
                 for (const p of points) {
                     const [pk, pm] = kindOf(s, p.x);
                     csv += row([s.name, position(axis, p.x), text(p.y), pk, pm]);
@@ -118,7 +120,7 @@ export function chartTable(definition: ChartDefinition, metrics: ChartMetrics, v
     }
     const columns: Column[] = [];
     for (const [s, points] of all) {
-        if (s.kind === 'priceRange') {
+        if (s.kind === 'priceRange' || s.kind === 'distribution') {
             columns.push(...extra(s, points));
             continue;
         }
@@ -290,7 +292,7 @@ function walkColumns(s: ChartSeries, points: readonly ChartPoint[]): Column[] {
     });
 }
 
-// The columns a series carries beyond its points: a Price Range's open, high, low, close and volume, and an
+// The columns a series carries beyond its points: a Price Range's open, high, low, close and volume, a Distribution's figures, and an
 // Interval's lower and upper bounds, each named by its meaning.
 function extra(s: ChartSeries, points: readonly ChartPoint[]): Column[] {
     const xs = new Set(points.map(p => p.x));
@@ -308,6 +310,21 @@ function extra(s: ChartSeries, points: readonly ChartPoint[]): Column[] {
             cols.push(['volume', x => text(bar(x).volume)]);
         }
         return columns(cols);
+    }
+    if (s.distribution !== undefined) {
+        const boxes = new Map(s.distribution.boxes.filter(b => xs.has(b.x)).map(b => [b.x, b] as const));
+        const of = (figure: (box: DistributionBox) => ChartValue | null | undefined) => (x: number): string => text(figure(defined(boxes.get(x), `the box at ${roundTrip(x)}`)));
+        const beyond = [...boxes.values()].some(b => b.beyond !== undefined && b.beyond.length > 0);
+        // The values beyond the whiskers are too many for a table: how far they reach, and how many they are (ADR-0907).
+        const end = (furthest: (a: number, b: number) => boolean, whisker: 'low' | 'high') => of(b => (b[whisker] === null ? null
+            : firstBy([b[whisker], ...(b.beyond === undefined ? [] : b.beyond)], toNumber, furthest)));
+        return columns([
+            ...(beyond ? [['lowest', end((a, b) => a < b, 'low')] as const] : []),
+            ['lower whisker', of(b => b.low)], ['lower quartile', of(b => b.lowerQuartile)], ['median', of(b => b.median)], ['upper quartile', of(b => b.upperQuartile)], ['upper whisker', of(b => b.high)],
+            ...(beyond ? [['highest', end((a, b) => a > b, 'high')] as const, ['values beyond the whiskers', of(b => (isWhole(b) && b.beyond !== undefined ? b.beyond.length : null))] as const] : []),
+            ...([...boxes.values()].some(b => b.mean !== undefined && b.mean !== null) ? [['mean', of(b => b.mean)] as const] : []),
+            ...([...boxes.values()].some(b => b.count !== undefined && b.count !== null) ? [['values', of(b => b.count)] as const] : []),
+        ]);
     }
     const iv = s.interval;
     if (iv !== undefined) {

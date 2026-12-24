@@ -3,7 +3,7 @@
 // written from the immutable piece of the scene it draws, so the element that holds it is rewritten only
 // when its markup changed, and a move of the pointer rewrites the tooltip and the guide and nothing else.
 // The same writers draw a saved file (ADR-0282), so a file cannot drift from the screen.
-import { isBars, type BarRole } from '../bars';
+import { standsBeside, type BarRole } from '../bars';
 import type { Box } from '../metrics';
 import { eventRadius, eventTextWidth, ringRadius, type EventStrip } from '../event-marks';
 import type { PlacedLabel } from '../point-labels';
@@ -12,7 +12,7 @@ import type { ColourKey, SizeKey } from '../point-scales';
 import type { PlacedGroup } from '../axis-groups';
 import { isInkTurned, type HeatKey, type PlacedHeatMap } from '../heat-map';
 import { onCircle, type PlacedCircle, type PlacedSlice } from '../round';
-import type { ChangeKeyEntry, ChartScene, HorizontalTick, LegendEntry, PanelScene, PlacedTotal, SeriesPiece, VerticalAxis } from '../scene';
+import { beyondRadius, type ChangeKeyEntry, type ChartScene, type HorizontalTick, type LegendEntry, type PanelScene, type PlacedTotal, type SeriesPiece, type VerticalAxis } from '../scene';
 import type { DrawnWhisker } from '../series-drawing';
 import type { SeriesKind, ReferenceTone, SeriesLook } from '../model';
 import { elementAt } from '../must';
@@ -199,6 +199,9 @@ export function seriesMarkup(piece: SeriesPiece, plot: Box, lineHeight: number, 
             }
         }
     }
+    if (piece.boxes.length > 0) {
+        out += boxesMarkup(piece, lineHeight, at);
+    }
     out += element('path', [['class', 'ex-chart-path'], ['d', polylines(piece.lines, at)]]);
     if (piece.forecastLines.length > 0) {
         // Where the values are a forecast, the line's own colour in another pattern (ADR-0812).
@@ -241,6 +244,29 @@ export function seriesMarkup(piece: SeriesPiece, plot: Box, lineHeight: number, 
     }
     const classes = `ex-chart-series ${lookClasses(piece.look)}${piece.interpolated ? ' ex-chart-interpolated' : ''}`;
     return element('g', [['class', classes], ['data-series', piece.id]], out);
+}
+
+// A Distribution's boxes (ADR-0907), however many in five paths (CH-3): the boxes, their whiskers, the medians, the means and the values beyond.
+function boxesMarkup(piece: SeriesPiece, lineHeight: number, at: Place): string {
+    let [bodies, whiskers, medians, means, beyond] = ['', '', '', '', ''];
+    const r = beyondRadius(lineHeight);
+    for (const b of piece.boxes) {
+        const [left, right] = [b.x - b.halfWidth, b.x + b.halfWidth];
+        if (b.body !== null) {
+            const [lower, upper] = b.body;
+            bodies += `M${at(left, lower)}L${at(right, lower)}L${at(right, upper)}L${at(left, upper)}Z`;
+        }
+        whiskers += b.whiskers.map(([from, to]) => `M${at(b.x, from)}L${at(b.x, to)}`).join('')
+            + b.caps.map(y => `M${at(b.x - b.halfWidth / 2, y)}L${at(b.x + b.halfWidth / 2, y)}`).join('');
+        medians += b.medianY === null ? '' : `M${at(left, b.medianY)}L${at(right, b.medianY)}`;
+        if (b.meanY !== null) {
+            const arm = Math.min(r, b.halfWidth);
+            means += `M${at(b.x - arm, b.meanY - arm)}L${at(b.x + arm, b.meanY + arm)}M${at(b.x - arm, b.meanY + arm)}L${at(b.x + arm, b.meanY - arm)}`;
+        }
+        beyond += b.beyondY.map(y => (at === lying ? markerPath('circle', y, b.x, r) : markerPath('circle', b.x, y, r))).join('');
+    }
+    return path('ex-chart-whiskers', whiskers) + path('ex-chart-boxes', bodies) + path('ex-chart-box-medians', medians) + path('ex-chart-box-means', means)
+        + path('ex-chart-box-beyond', beyond);
 }
 
 // The lines a Change's walk goes along, under the bars of every series beside it (ADR-0751).
@@ -350,6 +376,12 @@ function swatchMarkup({ kind, look, stacked }: { readonly kind: SeriesKind; read
     if (kind === 'amount') {
         const half = lineHeight * 0.3;
         return path('ex-chart-bars', rect(x + width / 2 - lineHeight / 2, mid - half, x + width / 2 + lineHeight / 2, mid + half));
+    }
+    if (kind === 'distribution') {
+        // A box that lies, its whiskers to either side.
+        const [half, foot, top] = [lineHeight * 0.3, x + width * 0.25, x + width * 0.75];
+        return path('ex-chart-whiskers', `M${n(x)},${n(mid)}H${n(foot)}M${n(top)},${n(mid)}H${n(x + width)}`) + path('ex-chart-boxes', rect(foot, mid - half, top, mid + half))
+            + path('ex-chart-box-medians', vLine(x + width / 2, mid - half, mid + half));
     }
     if (kind === 'change') {
         const third = width / 3;
@@ -677,7 +709,7 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
         }
         // Areas first and then bars, so that neither covers a line or a mark of its panel (ADR-0750, ADR-0900).
         parts.push(...panel.series.filter(p => p.areas.length > 0).map(p => ({ key: `areas:${p.id}`, markup: areasMarkup(p, scene.down) })));
-        const bars = panel.series.filter(isBars);
+        const bars = panel.series.filter(standsBeside);
         parts.push(...bars.filter(p => p.joins.length > 0).map(p => ({ key: `joins:${p.id}`, markup: joinsMarkup(p, scene.down) })));
         const drawn = (piece: SeriesPiece): DrawingPart =>
             ({ key: `${panel.volumeOf === null ? 'series:' : 'volume:'}${piece.id}`, markup: seriesMarkup(piece, panel.plot, lineHeight, scene.down) });
@@ -695,7 +727,7 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
         if (panel.totalLines.length > 0) {
             parts.push(...totals);
         }
-        parts.push(...panel.series.filter(p => !isBars(p) && !p.stacked).map(drawn));
+        parts.push(...panel.series.filter(p => !standsBeside(p) && !p.stacked).map(drawn));
         if (panel.eventRings.length > 0 || panel.eventFrames.length > 0) {
             parts.push({ key: `event-rings:${panel.name}`, markup: eventRingsMarkup(panel, lineHeight) });
         }

@@ -24,7 +24,7 @@ function series(overrides: Partial<WireSeries> = {}): WireSeries {
     return {
         id: 'bonds', name: 'Bonds', kind: 'observation', step: 'following', axis: 'left', panel: '', stack: null, share: false, formatCode: null, formatScript: null, keys: null, fromZero: null, interpolated: false,
         segments: [], forecasts: [], pointLabels: null, sampler: null, x: [0, 10, 5], y: [0, 10, 2], names: ['A', 'B', 'C'], rows: ['a', 7, true], parts: null, colourBy: null, sizeBy: null, details: [],
-        edges: [], bars: null, mergeTo: null, interval: null, xInterval: null, thinned: [], texts: null,
+        edges: [], bars: null, distribution: null, mergeTo: null, interval: null, xInterval: null, thinned: [], texts: null,
         ...overrides,
     };
 }
@@ -115,6 +115,24 @@ describe('a definition .NET wrote', () => {
         expect(readDefinition({ ...wire, heatMap: { centre: 0, title: 'P&L' } }).heatMap).toEqual({ centre: 0, title: 'P&L' });
         expect(readDefinition({ ...wire, heatMap: { centre: null, title: null } }).heatMap).toEqual({});
         expect(readDefinition(wire).heatMap).toBeUndefined();
+    });
+
+    it('ADR-0907: a Distribution crosses as its boxes and what they say, a figure it has not as none, and any other series with none', () => {
+        const wire = series({
+            kind: 'distribution', x: [], y: [], names: null, rows: null, texts: [[3, '3.00'], [9, '9.00']],
+            distribution: { whiskers: 'percentiles 5 and 95', quartiles: 'QUARTILE.EXC', missing: 2, boxes: [[1, 1, 2, 3, 4, 5, 3.5, 40, [-2, 9]], [0, null, null, null, null, null, null, null, []]] },
+        });
+        const [read] = readDefinition(definition(wire)).series;
+        expect(read?.distribution).toEqual({
+            whiskers: 'percentiles 5 and 95', quartiles: 'QUARTILE.EXC', missing: 2,
+            boxes: [
+                { x: 1, low: 1, lowerQuartile: 2, median: 3, upperQuartile: 4, high: 5, mean: 3.5, count: 40, beyond: [-2, 9] },
+                { x: 0, low: null, lowerQuartile: null, median: null, upperQuartile: null, high: null, mean: null, count: null, beyond: [] },
+            ],
+        });
+        expect(read?.points.map(p => [p.x, p.y])).toEqual([[1, 3], [0, null]]);
+        expect([3, 9, 4].map(v => read?.format?.(v))).toEqual(['3.00', '9.00', '4']);
+        expect(readDefinition(definition()).series[0]?.distribution).toBeUndefined();
     });
 
     it('ADR-0753: an axis that runs down crosses as one, and any other as one that runs across', () => {

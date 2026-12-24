@@ -14,7 +14,7 @@
 
 import { ChartDefinition, FittedCurve, interpolateLinear, interpolateNaturalCubicSpline, SurfaceAxis, SurfaceDefinition } from '@ex-grid/chart';
 import type {
-    AppearanceKeys, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, EventMark, ForecastPart, IntervalBound,
+    AppearanceKeys, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, Distribution, EventMark, ForecastPart, IntervalBound,
     HeatMap, IntervalStyle, NamedPosition, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
     SeriesSampler, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
 } from '@ex-grid/chart';
@@ -116,6 +116,14 @@ export interface WireSeries {
     readonly edges: readonly (readonly [from: WireRow, to: WireRow])[];
     /** A Price Range's rows, each `[x, open, high, low, close, volume]`; `null` for any other series. */
     readonly bars: readonly (readonly [x: WireNumber, open: WireValue, high: WireValue, low: WireValue, close: WireValue, volume: WireValue])[] | null;
+    /** A Distribution's boxes and what they say, `null` for any other series (ADR-0907). */
+    readonly distribution: {
+        readonly whiskers: string;
+        readonly quartiles: string;
+        readonly missing: number;
+        readonly boxes: readonly (readonly [x: WireNumber, low: WireValue, lowerQuartile: WireValue, median: WireValue, upperQuartile: WireValue, high: WireValue, mean: WireValue,
+            count: number | null, beyond: readonly WireValue[]])[];
+    } | null;
     readonly mergeTo: CandlePeriod | null;
     readonly interval: WireInterval | null;
     readonly xInterval: WireInterval | null;
@@ -371,8 +379,8 @@ function series(s: WireSeries, calls: ScriptCalls): ChartSeriesOptions {
         forecasts: s.forecasts.map((f): ForecastPart => ({ from: wireNumber(f.from), to: wireNumber(f.to), meaning: f.meaning })),
         ...(s.pointLabels === null ? {} : { pointLabels: s.pointLabels }),
         ...(sampled === undefined ? {} : { sampler: sampled }),
-        // A Price Range's points are its closes, which the definition makes from its rows, as C#'s does.
-        ...(s.bars === null
+        // A Price Range's points are its closes, and a Distribution's its medians, which the definition makes from its rows or its boxes, as C#'s does.
+        ...(s.distribution !== null ? { distribution: distribution(s.distribution) } : s.bars === null
             ? { points: points(s) }
             : {
                 bars: s.bars.map(([x, open, high, low, close, volume]): PriceBar => ({
@@ -460,6 +468,14 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
         notes: wire.notes,
     });
 }
+
+const distribution = ({ boxes, ...says }: NonNullable<WireSeries['distribution']>): Distribution => ({
+    ...says,
+    boxes: boxes.map(([x, low, lowerQuartile, median, upperQuartile, high, mean, count, beyond]) => ({
+        x: wireNumber(x), low: wireValue(low), lowerQuartile: wireValue(lowerQuartile), median: wireValue(median), upperQuartile: wireValue(upperQuartile), high: wireValue(high),
+        mean: wireValue(mean), count, beyond: beyond.flatMap(v => { const value = wireValue(v); return value === null ? [] : [value]; }),
+    })),
+});
 
 const heatMap = ({ centre, title }: NonNullable<WireDefinition['heatMap']>): HeatMap => ({
     ...(centre === null ? {} : { centre }),

@@ -83,7 +83,7 @@ export function upToPlaces(value: number, places: number): string {
     if (value === 0) {
         return negative ? '-0' : '0';
     }
-    const r = rounded(fifteenDigits(value), places);
+    const r = rounded(significantDigits(value, 15), places);
     const digits = r.digits.replace(/0+$/, '');
     const text = digits === '' ? '0' : placed(digits, r.point);
     return (negative ? '-' : '') + text;
@@ -115,7 +115,7 @@ function twoPlacesMoved(value: number, shift: number): string {
     const negative = value < 0 || Object.is(value, -0);
     let text = '0.00';
     if (value !== 0) {
-        const d = fifteenDigits(value);
+        const d = significantDigits(value, 15);
         const r = rounded({ ...d, point: d.point + shift }, 2);
         if (r.digits !== '') {
             const whole = r.point <= 0 ? '0' : r.digits.slice(0, r.point).padEnd(r.point, '0');
@@ -145,23 +145,29 @@ function rounded(d: Digits, places: number): { readonly digits: string; readonly
     return { digits, point };
 }
 
-// The number to fifteen significant digits as .NET takes it for a custom format: a tie goes to the even
-// digit, where `toExponential(14)` would send it up. A hundred digits hold the expansion as far as a tie
-// can be told.
-function fifteenDigits(value: number): Digits {
+// The number to `count` significant digits as .NET takes it, for a custom format to fifteen: a tie goes to the even
+// digit, where `toExponential` would send it up. A hundred digits hold the expansion as far as a tie can be told.
+function significantDigits(value: number, count: number): Digits {
     // oxlint-disable-next-line oxc/number-arg-out-of-range -- ES2018 raised the limit to 100 digits, which an exact tie needs
     const exact = digitsOf(value, Math.abs(value).toExponential(99));
-    const kept = exact.digits.slice(0, 15);
-    const next = Number(exact.digits.charAt(15));
-    const tie = next === 5 && /^0*$/.test(exact.digits.slice(16));
-    const up = next > 5 || (next === 5 && !tie) || (tie && Number(kept.charAt(14)) % 2 === 1);
+    const kept = exact.digits.slice(0, count);
+    const next = Number(exact.digits.charAt(count));
+    const tie = next === 5 && /^0*$/.test(exact.digits.slice(count + 1));
+    const up = next > 5 || (next === 5 && !tie) || (tie && Number(kept.charAt(count - 1)) % 2 === 1);
     if (!up) {
         return { ...exact, digits: kept };
     }
     const carried = carry(kept);
     return carried.length > kept.length
-        ? { ...exact, digits: carried.slice(0, 15), point: exact.point + 1 }
+        ? { ...exact, digits: carried.slice(0, count), point: exact.point + 1 }
         : { ...exact, digits: carried };
+}
+
+/** C#'s `double.Parse(value.ToString("E" + (count - 1)))`: the number of `count` significant digits nearest `value`, a tie to the even one. */
+export function toSignificant(value: number, count: number): number {
+    finite(value, 'E');
+    const { negative, digits, point } = significantDigits(value, count);
+    return Number(`${negative ? '-' : ''}0.${digits}e${String(point)}`);
 }
 
 // One added to the last digit, carried left.
