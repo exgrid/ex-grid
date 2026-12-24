@@ -53,6 +53,8 @@ export type { MenuKey, MenuKeyKind } from './chrome/menu-keys';
 export { gridCommandIds, gridLabelIds, reloadNoticeLabelIds } from './chrome/command-ids';
 export { markLabelIds } from './chrome/mark-words';
 export { selectionLabelIds } from './chrome/selection-words';
+export { columnPanelLabelIds } from './chrome/column-panel-words';
+export type { ColumnChoice, ColumnPanelOptions, ColumnsChosen } from './dom/column-choice';
 export { filterBuilderLabelIds } from './chrome/filter-builder-words';
 export { filterPanelLabelIds, operatorLabelId, periodLabelId } from './chrome/filter-panel-words';
 export { findOutcomeText, findPanelLabelIds, type FindOutcome, type FindPanelRefusedCell } from './chrome/find-panel-labels';

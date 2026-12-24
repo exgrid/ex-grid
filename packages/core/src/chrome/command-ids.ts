@@ -37,6 +37,9 @@ export const gridCommandIds = Object.freeze({
     /** Asks for this Computed Column to be taken away (ADR-0894); shown on one, where a change is heard, and disabled while
      * another Computed Column of the grid reads it. */
     removeComputedColumn: 'remove-computed-column',
+    /** Opens the Column Panel, which shows, hides and orders every column in one place; shown where the grid is given
+     * `columnChoices` (ADR-0856). */
+    columns: 'columns',
     /** Selects the whole column: ExGrid's explicit column selection, for an input with no Shift+click (ADR-0700
      * section 10). */
     selectColumn: 'select-column',

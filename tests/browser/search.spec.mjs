@@ -150,3 +150,53 @@ test('@behaviour FL-39 / ADR-0855: conditions on two columns are joined by Or, b
 test('@blazor FL-39 / ADR-0855: the Filter Builder asks .NET\'s source the same', async ({ page }) => {
     await buildByKeyboard(page);
 });
+
+// The Column Panel (ADR-0856) on the same rows: Trader hidden, Id pinned and required.
+const panelRow = (page, name) => page.locator('.ex-column-panel-row', { hasText: name });
+const headers = (page) => page.locator('.ex-header .ex-header-cell');
+
+async function openColumnPanel(page) {
+    await page.goto('/search?choices=1');
+    await expect(rows(page).first()).toBeVisible();
+    await expect(headers(page)).toHaveText([/^Id/, /^Book/, /^Notional/]);
+    await rows(page).first().locator('.ex-cell').nth(1).click({ force: true });
+    await page.keyboard.press('Alt+ArrowDown');
+    await page.getByText('Columns…', { exact: true }).click();
+    await settled(grid(page));
+    await expect(page.locator('.ex-column-panel-row')).toHaveText(['Id', 'Book', 'Trader', 'Notional']);
+}
+
+test('@behaviour FL-42/FL-43 / ADR-0856: a hidden column is shown again and dragged to its place, and the grid shows it there', async ({ page }) => {
+    await openColumnPanel(page);
+    await panelRow(page, 'Trader').locator('input').check();
+    await settled(grid(page));
+    const handle = await panelRow(page, 'Notional').locator('.ex-column-panel-handle').boundingBox();
+    const book = await panelRow(page, 'Book').boundingBox();
+    const id = await panelRow(page, 'Id').boundingBox();
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(id.x + 40, id.y + id.height / 2, { steps: 4 });
+    await expect(page.locator('.ex-column-panel-before'), 'a Pinned Column\'s place is not offered').toHaveCount(0);
+    await page.mouse.move(book.x + 40, book.y + book.height / 2, { steps: 4 });
+    await expect(page.locator('.ex-column-panel-before')).toHaveText('Book');
+    await page.mouse.up();
+    await expect(page.locator('.ex-column-panel-row')).toHaveText(['Id', 'Notional', 'Book', 'Trader']);
+    const [ok, frame] = [await page.locator('.ex-column-panel-apply').boundingBox(), await page.locator('.ex-popover').boundingBox()];
+    expect(ok.y + ok.height, 'OK stands in sight whatever the list holds').toBeLessThanOrEqual(frame.y + frame.height);
+    await page.locator('.ex-column-panel-apply').click();
+    await settled(grid(page));
+    await expect(headers(page)).toHaveText([/^Id/, /^Notional/, /^Book/, /^Trader/]);
+});
+
+test('@blazor FL-42/FL-43 / ADR-0856: the columns chosen by keyboard reach .NET, which shows them', async ({ page }) => {
+    await openColumnPanel(page);
+    // From Id, the first row: Trader shown, and moved over Book.
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Alt+ArrowUp');
+    await expect(page.locator('.ex-column-panel-row')).toHaveText(['Id', 'Trader', 'Book', 'Notional']);
+    await page.keyboard.press('Enter');
+    await expect(headers(page)).toHaveText([/^Id/, /^Trader/, /^Book/, /^Notional/]);
+    await expect(rows(page).first()).toHaveText('1NovakRates1,000');
+});

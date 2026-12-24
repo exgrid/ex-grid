@@ -527,6 +527,14 @@ _Avoid_: advanced filter, expression, query, row group (that gathers rows)
 The band above the header that says the Group of Conditions in force, and the panel its button opens to put one together.
 _Avoid_: query builder, advanced filter panel
 
+**Column Choice**:
+A column the user can show or hide, shown now or not, as the Consumer names it to the grid ([ADR-0856](./docs/adr/0856-the-column-panel-shows-hides-and-orders-every-column-in-one-place.md)).
+_Avoid_: available column, column definition (that is the column itself)
+
+**Column Panel**:
+The panel that lists every Column Choice, to show, hide and order the columns, and answers once.
+_Avoid_: column chooser, tool panel, sidebar
+
 **Opaque Filter**:
 A condition only the Consumer understands. The grid renders no UI for it and passes it straight
 through.

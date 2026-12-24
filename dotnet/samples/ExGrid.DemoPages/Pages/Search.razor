@@ -7,12 +7,36 @@
 
 <p>One field above the header narrows the rows to those that hold every word typed, in any column shown (ADR-0852), and one under each header holds its column's condition (ADR-0853).</p>
 
-<ExGrid TRow="SearchedTrade" Source="_source" Columns="Columns" ShowSearchBox="true" ShowFilterRow="true"
-        ShowFilterBuilder="Conditions is not null" RowHeight="28" ViewportHeight="360" ViewportWidth="560" />
+<ExGrid TRow="SearchedTrade" Source="_source" Columns="_columns" ShowSearchBox="true" ShowFilterRow="true"
+        ShowFilterBuilder="Conditions is not null" RowHeight="28" ViewportHeight="360" ViewportWidth="560"
+        ColumnChoices="_choices" OnColumnsChosen="_chosen" PinnedColumnCount="_pinned" />
 
 @code {
     // `/search?conditions=1` shows the Filter Builder too, whose button stands between the box and the grid (ADR-0855).
     [SupplyParameterFromQuery] private string? Conditions { get; set; }
+
+    // `/search?choices=1` names every column to the Column Panel, Trader hidden (ADR-0856).
+    [SupplyParameterFromQuery] private string? Choices { get; set; }
+
+    private IReadOnlyList<GridColumn<SearchedTrade>> _columns = Columns;
+    private IReadOnlyList<ColumnChoice>? _choices;
+    private EventCallback<ColumnsChosen> _chosen;
+    private int _pinned;
+
+    protected override void OnInitialized()
+    {
+        if (Choices is null)
+            return;
+        _chosen = EventCallback.Factory.Create<ColumnsChosen>(this, Show);
+        Show(new(["Id", "Book", "Notional"], [.. Columns.Select(c => c.Name)], 1));
+    }
+
+    private void Show(ColumnsChosen chosen)
+    {
+        _columns = [.. chosen.Columns.Select(name => Columns.Single(c => c.Name == name))];
+        _choices = [.. chosen.Order.Select(name => new ColumnChoice(name) { Required = name == "Id" })];
+        _pinned = chosen.PinnedCount;
+    }
 
     /// <summary>A trade looked for by any of its columns.</summary>
     public sealed record SearchedTrade(int Id, string Book, string Trader, decimal Notional);

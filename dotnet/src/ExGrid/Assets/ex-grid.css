@@ -978,6 +978,49 @@
 .ex-builder-kept { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ex-builder .ex-cross { margin-left: auto; padding: 0; height: 1.6em; align-self: auto; }
 .ex-builder-message { flex: 1 0 100%; contain: inline-size; margin: 0; color: var(--ex-state-error-color, #b3261e); }
+/* The Column Panel (ADR-0856): the list scrolls and not the popover, so OK and Cancel stay in sight. */
+.ex-popover-body:has(> .ex-builder, > .ex-column-panel) { display: flex; flex-direction: column; min-height: 0; }
+.ex-column-panel { display: flex; flex-direction: column; gap: 6px; min-height: 0; padding: 4px; width: 20em; max-width: 100%; box-sizing: border-box; }
+.ex-column-panel-search, .ex-column-panel .ex-popover-actions button {
+    font: inherit;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 2px 6px;
+    color: inherit;
+    background: var(--ex-filter-field-background, transparent);
+    border: 1px solid var(--ex-filter-field-border-color, var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)));
+    border-radius: var(--ex-filter-field-radius, 3px);
+}
+.ex-column-panel :is(input, button):focus-visible { outline: var(--ex-editor-outline, 2px solid Highlight); outline-offset: -1px; }
+.ex-column-panel-all { display: flex; align-items: center; gap: 6px; padding: 0 6px; }
+.ex-column-panel-check { flex: 0 0 auto; margin: 0; }
+.ex-column-panel-check[aria-disabled="true"] { opacity: 0.45; }
+.ex-column-panel-list {
+    overflow: auto;
+    flex: 0 1 auto;
+    min-height: 48px;
+    border-top: 1px solid var(--ex-header-rule-color, rgba(128, 128, 128, 0.45));
+    border-bottom: 1px solid var(--ex-header-rule-color, rgba(128, 128, 128, 0.45));
+}
+.ex-column-panel-head { padding: 4px 6px 0; font-size: 0.85em; opacity: 0.75; }
+.ex-column-panel-none { padding: 8px 6px; opacity: 0.75; }
+.ex-column-panel-row { display: flex; align-items: center; position: relative; padding: 1px 0 1px calc(var(--ex-column-panel-depth, 0) * 1.25em); }
+.ex-column-panel-group { font-weight: 600; }
+.ex-column-panel-label { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.ex-column-panel-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-column-panel-handle { flex: 0 0 auto; align-self: stretch; width: 18px; cursor: grab; touch-action: none; opacity: 0.55; background: radial-gradient(circle, currentColor 1px, transparent 1.5px) center / 5px 5px content-box; padding: 6px 4px; box-sizing: border-box; }
+.ex-column-panel-still .ex-column-panel-handle { visibility: hidden; }
+.ex-column-panel .ex-column-panel-move { flex: 0 0 auto; width: 24px; height: 24px; padding: 0; margin: 0; border: 0; background: none; color: inherit; display: flex; align-items: center; justify-content: center; }
+.ex-column-panel .ex-column-panel-move:hover:not(:disabled) { background: var(--ex-row-hover-background, rgba(128, 128, 128, 0.06)); }
+.ex-column-panel .ex-column-panel-move:disabled { opacity: 0.25; }
+.ex-column-panel-move::before { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 1.5px 0 0 1.5px; transform: translateY(2px) rotate(45deg); }
+.ex-column-panel-down::before { transform: translateY(-2px) rotate(225deg); }
+.ex-column-panel-dragging { cursor: grabbing; user-select: none; }
+.ex-column-panel-dragging .ex-column-panel-handle { cursor: grabbing; }
+.ex-column-panel-held { opacity: 0.5; }
+.ex-column-panel-before::after, .ex-column-panel-after::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; background: var(--ex-drop-indicator-color, rgba(60, 120, 216, 0.9)); }
+.ex-column-panel-before::after { top: -1px; }
+.ex-column-panel-after::after { bottom: -1px; }
 /* The Filter Row (ADR-0853): under the header and held there with it, one field over each column. Its place and its height
    arrive inline; its cells are the header's cells' widths, and a Pinned Column's is held as its header is. */
 .ex-filter-row {

@@ -26,7 +26,7 @@ import { WriteGate } from './write-gate';
 /** The events .NET listens to: each one the component has a handler for, and no other, since a grid given a
  * handler can behave otherwise than one without (a grid without `onEdit` edits nothing). */
 export type HeardKind =
-    | 'selectionChanged' | 'edit' | 'paste' | 'fill' | 'clear' | 'undo' | 'redo' | 'refused' | 'columnWidthChanged' | 'computedColumnChanged' | 'columnOrderChanged' | 'groupedByChanged'
+    | 'selectionChanged' | 'edit' | 'paste' | 'fill' | 'clear' | 'undo' | 'redo' | 'refused' | 'columnWidthChanged' | 'computedColumnChanged' | 'columnOrderChanged' | 'groupedByChanged' | 'columnsChosen'
     | 'columnHidden' | 'pinnedCountChanged' | 'headerGroupToggled' | 'rowToggled' | 'editingChanged' | 'editDiscarded' | 'editNotOpened' | 'cellDoubleClick' | 'leave' | 'overwriteNotice'
     | 'action' | 'nameBoxEntered' | 'referenceKeyColoursChanged' | 'declaredKey' | 'selectionSummaryChanged' | 'summaryFiguresChanged'
     | 'replace' | 'mark' | 'parentWithoutHeight' | 'fontProblem';
@@ -119,13 +119,13 @@ export interface WirePointedAt {
 type PassedOption =
     | 'density' | 'rowHeight' | 'headerHeight' | 'viewportHeight' | 'viewportWidth' | 'pinnedColumnCount' | 'pinnedRowCount' | 'pinnedTrailingRowCount' | 'virtualiseColumns' | 'stripeRows'
     | 'highlightFocusRow' | 'highlightFocusColumn' | 'highlightHoverRow' | 'hideColumnMenu' | 'headerDisplay' | 'hideCopyWithHeaders' | 'ariaLabel' | 'headerClickSelects' | 'pasteMaySpill' | 'findsHeaders'
-    | 'showSelectionSummary' | 'copyCellCap' | 'pasteByteCap' | 'headerGroups' | 'showFillHandle' | 'showFormulaBar' | 'showGroupPanel' | 'groupedBy' | 'showSearchBox' | 'showFilterRow' | 'showFilterBuilder' | 'outlinedColumns'
+    | 'showSelectionSummary' | 'copyCellCap' | 'pasteByteCap' | 'headerGroups' | 'showFillHandle' | 'showFormulaBar' | 'showGroupPanel' | 'groupedBy' | 'showSearchBox' | 'showFilterRow' | 'showFilterBuilder' | 'columnChoices' | 'outlinedColumns'
     | 'pageSize' | 'rangeRequestMargin' | 'rowHeadingWidth' | 'hideHeader' | 'summaryFigures' | 'declaredKeys' | 'changeHighlightDuration' | 'font';
 
 const passedOptions: readonly PassedOption[] = Object.freeze([
     'density', 'rowHeight', 'headerHeight', 'viewportHeight', 'viewportWidth', 'pinnedColumnCount', 'pinnedRowCount', 'pinnedTrailingRowCount', 'virtualiseColumns', 'stripeRows',
     'highlightFocusRow', 'highlightFocusColumn', 'highlightHoverRow', 'hideColumnMenu', 'headerDisplay', 'hideCopyWithHeaders', 'ariaLabel', 'headerClickSelects', 'pasteMaySpill', 'findsHeaders',
-    'showSelectionSummary', 'copyCellCap', 'pasteByteCap', 'headerGroups', 'showFillHandle', 'showFormulaBar', 'showGroupPanel', 'groupedBy', 'showSearchBox', 'showFilterRow', 'showFilterBuilder', 'outlinedColumns',
+    'showSelectionSummary', 'copyCellCap', 'pasteByteCap', 'headerGroups', 'showFillHandle', 'showFormulaBar', 'showGroupPanel', 'groupedBy', 'showSearchBox', 'showFilterRow', 'showFilterBuilder', 'columnChoices', 'outlinedColumns',
     'pageSize', 'rangeRequestMargin', 'rowHeadingWidth', 'hideHeader', 'summaryFigures', 'declaredKeys', 'changeHighlightDuration', 'font',
 ]);
 
@@ -186,6 +186,8 @@ export interface BlazorGrid {
     /** Opens the Consumer's popover of the opening .NET numbered, its contents a Razor slot .NET draws (ADR-0441
      * section 4): false where the core refuses it, an edit being open. .NET hears it close (`PopoverClosed`). */
     openPopover(opening: number, label: string): boolean;
+    /** Opens the Column Panel (ADR-0856): false where an open edit could not be committed. */
+    openColumnPanel(): boolean;
     /** Closes the Consumer's popover where one stands. */
     closePopover(): void;
     /** The contents of the opening `opening` close their popover, while it stands. */
@@ -673,6 +675,10 @@ export function attach(
                 if (!stopped) void dotnet.invokeMethodAsync('PopoverClosed', opening);
             });
         },
+        openColumnPanel: () => {
+            gate.flush();
+            return grid.openColumnPanel();
+        },
         closePopover: () => {
             gate.flush();
             grid.closePopover();
@@ -717,7 +723,7 @@ export function parsed<T>(json: string): T {
 }
 
 type Handlers = Required<Pick<GridOptions<BlazorRow>,
-    | 'onSelectionChanged' | 'onEdit' | 'onPaste' | 'onFill' | 'onClear' | 'onUndo' | 'onRedo' | 'onRefused' | 'onColumnWidthChanged' | 'onComputedColumnChanged' | 'onColumnOrderChanged' | 'onGroupedByChanged'
+    | 'onSelectionChanged' | 'onEdit' | 'onPaste' | 'onFill' | 'onClear' | 'onUndo' | 'onRedo' | 'onRefused' | 'onColumnWidthChanged' | 'onComputedColumnChanged' | 'onColumnOrderChanged' | 'onGroupedByChanged' | 'onColumnsChosen'
     | 'onColumnHidden' | 'onPinnedCountChanged' | 'onHeaderGroupToggled' | 'onRowToggled' | 'onEditingChanged' | 'onEditDiscarded' | 'onEditNotOpened' | 'onCellDoubleClick' | 'onLeave'
     | 'onOverwriteNotice' | 'onAction' | 'onNameBoxEntered' | 'onReferenceKeyColoursChanged' | 'onParentWithoutHeight' | 'onFontProblem'>>;
 
@@ -800,6 +806,7 @@ function handlers(dotnet: DotNetHandle, numbers: InputNumbers, write: Write, ask
         onComputedColumnChanged: change => { send('computedColumnChanged', change); },
         onColumnOrderChanged: order => { send('columnOrderChanged', order); },
         onGroupedByChanged: groupedBy => { send('groupedByChanged', groupedBy); },
+        onColumnsChosen: chosen => { send('columnsChosen', chosen); },
         onColumnHidden: column => { send('columnHidden', column); },
         onPinnedCountChanged: count => { send('pinnedCountChanged', count); },
         onHeaderGroupToggled: toggle => { send('headerGroupToggled', toggle); },
@@ -1132,6 +1139,7 @@ function gridOptions(
         ...(hears.has('computedColumnChanged') ? { onComputedColumnChanged: heard.onComputedColumnChanged } : {}),
         ...(hears.has('columnOrderChanged') ? { onColumnOrderChanged: heard.onColumnOrderChanged } : {}),
         ...(hears.has('groupedByChanged') ? { onGroupedByChanged: heard.onGroupedByChanged } : {}),
+        ...(hears.has('columnsChosen') ? { onColumnsChosen: heard.onColumnsChosen } : {}),
         ...(hears.has('columnHidden') ? { onColumnHidden: heard.onColumnHidden } : {}),
         ...(hears.has('pinnedCountChanged') ? { onPinnedCountChanged: heard.onPinnedCountChanged } : {}),
         ...(hears.has('headerGroupToggled') ? { onHeaderGroupToggled: heard.onHeaderGroupToggled } : {}),
