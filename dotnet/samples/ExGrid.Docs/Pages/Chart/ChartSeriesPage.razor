@@ -17,7 +17,8 @@
     <DocsSection Title="Amounts as bars">
         <p>
             A series declared <code>SeriesKind.Amount</code> (<code>kind: 'amount'</code> in TypeScript and in a Chart
-            Spec) is drawn as upright bars, on labels, dates or numbers. Every bar stands on zero, so its height is its
+            Spec) is drawn as bars, on labels, dates or numbers: upright, or
+            <a href="exchart/series#horizontal-bars">lying across</a>. Every bar stands on zero, so its height is its
             value: <code>FromZero = false</code> is refused, and a vertical axis asked to be logarithmic stays
             proportional and says why. The Amounts of one panel stand side by side at each position, in the order they
             were handed in, whichever axis they read on, and a hidden series gives its place to the others. All the bars
@@ -48,6 +49,29 @@
             drawn and a note says to narrow the range.
         </p>
         <DocsExample Builtin="typeof(Amounts)" Mud="typeof(AmountsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Horizontal bars">
+        <p>
+            Where the names are long, or many, run the positions down the chart's side: <code>Down = true</code> on the axis
+            (<code>down: true</code> in TypeScript, <code>"down": true</code> in a Chart Spec). Nothing else in the definition
+            changes. The bars lie from zero, positive to the right, and each name stands beside its bars, never turned.
+            Names and dates read down from the first; numbers, such as strikes, rise as on any vertical axis.
+        </p>
+        <p>
+            The left axis lies along the plot's foot and the right one along its head. Panels stand side by side, because the
+            names at the left are what they share, so several figures of one desk are read along one row. The guide runs along
+            the row too, a drag narrows to the rows it covers, and the tooltip opens under the row's bars, or above them near
+            the foot.
+        </p>
+        <p>
+            The chart's height is yours to give: allow about 20 pixels a name, and more where several bars stand at each. In a
+            chart too low for a line of text a name, some names are left out and a note counts them; the tooltip has every one.
+            A name longer than two fifths of the chart's width is cut with "…". An axis that runs down takes Amounts and
+            Levels, the latter for a limit or an average over the bars, and refuses every other Series Kind by name: time and
+            intervals run across.
+        </p>
+        <DocsExample Builtin="typeof(AmountsDown)" Mud="typeof(AmountsDownMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
     </DocsSection>
 
     <DocsSection Title="Gaps">

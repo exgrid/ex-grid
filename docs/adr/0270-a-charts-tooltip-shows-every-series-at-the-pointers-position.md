@@ -14,7 +14,9 @@ is over** (ADR-0255 reports it):
 - **many series**: the N nearest the pointer's height, then "and M more series" — never a tooltip
   taller than the plot, and never a silent cut;
 - **panels split**: only the pointer's panel is listed; the vertical guide is drawn across every
-  panel, so the reader can follow the same date down;
+  panel, so the reader can follow the same date down *(2026-12-24: where the positions run down, the guide lies along the
+  row, the tooltip opens under it or over it, and the series are listed in the definition's order:
+  [ADR-0753](./0753-a-charts-positions-run-down-its-side-and-its-bars-lie-across.md))*;
 - a thinned pixel names its range (ADR-0254), a step names its interval (ADR-0253), an interpolated
   value says so (ADR-0257).
 

@@ -39,6 +39,12 @@ public sealed record ChartAxis
     public bool Packed { get; init; }
 
     /// <summary>
+    /// Whether the positions run down the chart's left side, so that an Amount's bars lie across and each name stands
+    /// beside its bar (ADR-0753); across its foot by default. It takes Amounts and Levels.
+    /// </summary>
+    public bool Down { get; init; }
+
+    /// <summary>
     /// Writes a position, as the column the positions came from writes it (ADR-0250). Null writes a
     /// date as <c>yyyy-MM-dd</c>, a label as itself, a named position by its name and a number
     /// invariantly.

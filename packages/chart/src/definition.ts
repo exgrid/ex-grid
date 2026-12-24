@@ -6,7 +6,7 @@ import { roundTrip } from './invariant-text';
 import type {
     AppearanceKeys, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartValue, SeriesInterval,
 } from './model';
-import { elementAt } from './must';
+import { elementAt, unreachable } from './must';
 import { pointScaleRefusal } from './point-scales';
 import { disagreement, hasOpen, wholeBar } from './price-ranges';
 import { codeResolution } from './ticks';
@@ -16,14 +16,14 @@ const kinds = new Set(['level', 'rateOverInterval', 'amountPerPeriod', 'observat
 
 /** The horizontal axis with its defaults applied. */
 export function chartAxis(options: ChartAxisOptions): ChartAxis {
-    const { values, title = '', labels = [], named = [], daysPerYear = 365.25, packed = false } = options;
+    const { values, title = '', labels = [], named = [], daysPerYear = 365.25, packed = false, down = false } = options;
     const effectiveScale = options.scale === undefined ? (values === 'labels' ? 'categories' : 'proportional') : options.scale;
     return Object.freeze({
         values, title,
         ...(options.scale === undefined ? {} : { scale: options.scale }),
         labels: Object.freeze([...labels]),
         named: Object.freeze(named.map(n => Object.freeze([n[0], n[1]] as const))),
-        daysPerYear, packed,
+        daysPerYear, packed, down,
         ...(options.format === undefined ? {} : { format: options.format }),
         ...(options.formatCode === undefined ? {} : { formatCode: options.formatCode }),
         effectiveScale,
@@ -262,6 +262,28 @@ function checkSeriesCode(s: ChartSeries): void {
     }
 }
 
+// Why a down axis does not take the series, or undefined where it does (ADR-0753).
+function notLying(s: ChartSeries): string | undefined {
+    if (s.sampler !== undefined) {
+        return 'is a function, which is sampled across the plot';
+    }
+    switch (s.kind) {
+        case 'amount':
+        case 'level':
+            return undefined;
+        case 'rateOverInterval':
+            return 'is a Rate over an interval, whose steps run across';
+        case 'amountPerPeriod':
+            return 'is an Amount per period, whose steps run across';
+        case 'priceRange':
+            return 'is a Price Range, whose candles run across';
+        case 'observation':
+            return 'is an Observation, which is turned by swapping its two columns';
+        default:
+            return unreachable(s.kind);
+    }
+}
+
 function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
     const ids = new Set<string>();
     const logarithmic = axis.effectiveScale === 'logarithmic';
@@ -312,6 +334,10 @@ function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
         }
         if (logarithmic && s.sampler !== undefined && !(s.sampler.from > 0)) {
             throw new ChartRefusedError(`'${s.name}' is sampled from ${roundTrip(s.sampler.from)}, which a logarithmic axis cannot place: every position must be above zero.`);
+        }
+        const across = axis.down ? notLying(s) : undefined;
+        if (across !== undefined) {
+            throw new ChartRefusedError(`'${s.name}' ${across}: a down axis takes Amounts and Levels.`);
         }
         const unfit = amountRefusal(s, axis);
         if (unfit !== undefined) {

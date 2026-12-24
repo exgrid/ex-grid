@@ -65,6 +65,37 @@ function seriesNodes(n: number): number {
     return q(root, 'g.ex-chart-series').querySelectorAll('*').length;
 }
 
+// Four desks whose bars lie (ADR-0753), with a target over them.
+function lying(options: Partial<ChartOptions> = {}): HTMLElement {
+    return mount({ definition: new ChartDefinition({
+        axis: { values: 'labels', title: 'Desk', labels: ['Rates', 'Credit', 'FX', 'Equities'], down: true },
+        series: [
+            { id: 'actual', name: 'Actual', kind: 'amount', points: points([8, -2, 4, 6]) },
+            { id: 'budget', name: 'Budget', kind: 'amount', points: points([6, 3, 5, 9]) },
+            { id: 'target', name: 'Target', kind: 'level', points: points([7, 1, 2, 5]) },
+        ],
+    }), ...options }).root;
+}
+
+interface BarBox { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number }
+
+// The boxes of a series' bars, as its path draws them: M left,top H right V bottom H left Z.
+function barsOf(root: ParentNode, series: string): BarBox[] {
+    const d = q(root, `g.ex-chart-series[data-series="${series}"] .ex-chart-bars`).getAttribute('d');
+    return [...String(d).matchAll(/M([-\d.]+),([-\d.]+)H([-\d.]+)V([-\d.]+)H/g)].map(m => {
+        const [x0, top, x1, bottom] = m.slice(1).map(Number) as [number, number, number, number];
+        return { left: Math.min(x0, x1), right: Math.max(x0, x1), top, bottom };
+    });
+}
+
+function nth(boxes: readonly BarBox[], index: number): BarBox {
+    const box = boxes[index];
+    if (box === undefined) {
+        throw new Error(`There is no bar ${String(index)}.`);
+    }
+    return box;
+}
+
 function hit(root: HTMLElement, panel = 0): HTMLElement {
     return q(root, `.ex-chart-hit[data-ex-panel="${String(panel)}"]`, HTMLElement);
 }
@@ -439,6 +470,92 @@ describe('createChart', () => {
             clickAt(across, value);
         }
         expect(clicks).toEqual(['budget 0', 'carry 0', 'trading 0', 'limit 0', 'budget 1', 'trading 1']);
+    });
+
+    it('ADR-0753: on a down axis the bars lie across, first at the top, with each name beside its bars and the values along the foot', () => {
+        const root = lying();
+        const bars = barsOf(root, 'actual');
+        expect(bars).toHaveLength(4);
+        expect(bars.map(b => b.top)).toEqual(bars.map(b => b.top).toSorted((a, b) => a - b));
+        // One zero: a positive bar starts where a negative one does.
+        expect(nth(bars, 0).left).toBe(nth(bars, 1).right);
+        expect(bars.every(b => b.right - b.left > 0 && b.bottom - b.top > 0)).toBe(true);
+        const names = [...root.querySelectorAll('.ex-chart-tick-x')];
+        expect(names.map(t => t.textContent)).toEqual(['Rates', 'Credit', 'FX', 'Equities']);
+        const budget = barsOf(root, 'budget');
+        const plot = q(root, '.ex-chart-plot');
+        names.forEach((name, i) => {
+            expect(name.getAttribute('text-anchor')).toBe('end');
+            expect(Number(name.getAttribute('x'))).toBeLessThan(Number(plot.getAttribute('x')));
+            // Beside its own bars: its baseline between the top of the first and the foot of the last.
+            expect(Number(name.getAttribute('y'))).toBeGreaterThan(nth(bars, i).top);
+            expect(Number(name.getAttribute('y'))).toBeLessThan(nth(budget, i).bottom);
+        });
+        const values = [...root.querySelectorAll('.ex-chart-tick:not(.ex-chart-tick-x)')];
+        expect(values.map(t => t.textContent)).toEqual(['-2.5', '0', '2.5', '5', '7.5', '10']);
+        const foot = Number(plot.getAttribute('y')) + Number(plot.getAttribute('height'));
+        expect(values.every(t => Number(t.getAttribute('y')) > foot && t.getAttribute('text-anchor') === 'middle')).toBe(true);
+    });
+
+    it('ADR-0753, ADR-0270: the guide lies along the row, the tooltip opens under its bars, and over them near the foot', () => {
+        const root = lying();
+        pointer('pointermove', at(root, 0.9, 0.1));
+        const guide = q(root, '.ex-chart-guide line');
+        expect(guide.getAttribute('y1')).toBe(guide.getAttribute('y2'));
+        expect(Number(guide.getAttribute('x2'))).toBeGreaterThan(Number(guide.getAttribute('x1')));
+        const tooltip = q(root, '.ex-chart-tooltip', HTMLElement);
+        expect(q(tooltip, '.ex-chart-tooltip-position').textContent).toBe('Rates');
+        expect([...tooltip.querySelectorAll('.ex-chart-tooltip-line')].map(l => l.textContent)).toEqual(['Actual8', 'Budget6', 'Target7']);
+        expect(parseFloat(tooltip.style.top)).toBeGreaterThan(nth(barsOf(root, 'budget'), 0).bottom);
+        expect(tooltip.classList.contains('ex-chart-tooltip-above')).toBe(false);
+        // The target's dot stands on the guide, at its value across.
+        const dot = q(root, '.ex-chart-dot');
+        expect(dot.getAttribute('cy')).toBe(guide.getAttribute('y1'));
+
+        pointer('pointermove', at(root, 0.1, 0.95));
+        const above = q(root, '.ex-chart-tooltip', HTMLElement);
+        expect(q(above, '.ex-chart-tooltip-position').textContent).toBe('Equities');
+        expect(above.classList.contains('ex-chart-tooltip-above')).toBe(true);
+        expect(parseFloat(above.style.top)).toBeLessThan(nth(barsOf(root, 'actual'), 3).top);
+    });
+
+    it('ADR-0753, ADR-0272: a click on a lying bar names it, and a drag down the rows narrows to them, whichever end it began at', () => {
+        const clicks: string[] = [];
+        const heard: (ChartRange | null)[] = [];
+        const root = lying({ onPointClick: c => { clicks.push(`${c.seriesId} ${String(c.position)}`); }, onRangeChanged: range => { heard.push(range); } });
+        // The axis is -2.5 to 10, four rows of a quarter each: Actual's bar above the row's middle, Budget's under it.
+        for (const [value, down] of [[3, 0.08], [3, 0.17], [-1, 0.33], [5.02, 0.875]] as const) {
+            const told = at(root, (value + 2.5) / 12.5, down);
+            pointer('pointermove', told);
+            pointer('pointerdown', told);
+            pointer('pointerup', told);
+        }
+        expect(clicks).toEqual(['actual 0', 'budget 0', 'actual 1', 'target 3']);
+
+        pointer('pointermove', at(root, 0.5, 0.875));
+        pointer('pointerdown', at(root, 0.5, 0.875));
+        pointer('pointermove', at(root, 0.5, 0.375));
+        const band = q(root, '.ex-chart-band');
+        expect(Number(band.getAttribute('height'))).toBeGreaterThan(0);
+        expect(band.getAttribute('width')).toBe(q(root, '.ex-chart-plot').getAttribute('width'));
+        pointer('pointerup', at(root, 0.5, 0.375));
+        expect(heard).toEqual([{ from: 1, to: 3 }]);
+        expect([...root.querySelectorAll('.ex-chart-tick-x')].map(t => t.textContent)).toEqual(['Credit', 'FX', 'Equities']);
+    });
+
+    it('ADR-0753: numbers rise on a down axis, and a drag up it still narrows from the lesser to the greater', () => {
+        const heard: (ChartRange | null)[] = [];
+        const { root } = mount({ definition: new ChartDefinition({
+            axis: { values: 'numbers', title: 'Strike', down: true },
+            series: [{ id: 'oi', name: 'Open interest', kind: 'amount', points: points([1, 2, 5, 3, 1]) }],
+        }), onRangeChanged: range => { heard.push(range); } });
+        const rows = [...root.querySelectorAll('.ex-chart-tick-x')].map(t => [Number(t.textContent), Number(t.getAttribute('y'))] as const);
+        expect(rows.toSorted((a, b) => a[1] - b[1]).map(r => r[0])).toEqual([4, 3, 2, 1, 0]);
+        pointer('pointermove', at(root, 0.5, 0.3));
+        pointer('pointerdown', at(root, 0.5, 0.3));
+        pointer('pointermove', at(root, 0.5, 0.7));
+        pointer('pointerup', at(root, 0.5, 0.7));
+        expect(heard).toEqual([{ from: 1, to: 3 }]);
     });
 
     it('ADR-0273: a typed range narrows the chart, and a value the axis does not hold is said, never guessed', () => {

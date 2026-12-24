@@ -326,6 +326,16 @@ public class ScriptChartTests : BunitContext
         Assert.Equal("[[2,\"2 USD\"]]", Parsed(alone).GetProperty("series")[0].GetProperty("texts").GetRawText());
     }
 
+    [Fact] // ADR-0753: whether the axis runs down crosses with it
+    public void An_axis_that_runs_down_crosses_as_one()
+    {
+        var amounts = ChartSeries.Of("pnl", "P&L", SeriesKind.Amount, [P(0, 1), P(1, -2)]);
+        var across = ChartAxis.Categories(["Rates", "Credit"], "Desk");
+        bool Down(ChartAxis axis) => Parsed(ChartWire.Definition(new ChartDefinition(axis, [amounts])).Json).GetProperty("axis").GetProperty("down").GetBoolean();
+        Assert.True(Down(across with { Down = true }));
+        Assert.False(Down(across));
+    }
+
     [Fact] // ADR-0420: a format code crosses as itself, for the Script Core's reader to write every value by, so a candle's change is written by it too
     public void A_format_code_crosses_as_itself_in_place_of_texts()
     {

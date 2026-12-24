@@ -27,7 +27,7 @@ export interface ReadingLine {
     readonly value: string | null;
     /** What the value is: a step's interval, a thinned pixel's count, interpolated or extrapolated, or why there is no value. */
     readonly note: string | null;
-    /** The value's height in pixels, which the nearest lines are chosen by; `null` when it has none there. */
+    /** The value's height in pixels, or how far across it stands where the positions run down (ADR-0753), which the nearest lines are chosen by; `null` when it has none there. */
     readonly y: number | null;
 }
 
@@ -55,8 +55,8 @@ export interface ChartReading {
 
 /**
  * What the tooltip says at `position` in panel `panel` of `scene`, built from `definition` at `metrics`.
- * Past what fits the plot's height, the series nearest `pointerY` are listed and the rest counted. The
- * view is the scene's own: what it hides and the range it shows are already laid out in it.
+ * Past what fits the plot's height, the series nearest `pointerY` are listed and the rest counted; where the
+ * positions run down, `pointerY` is how far across the pointer is (ADR-0753). The view is the scene's own: what it hides and the range it shows are already laid out in it.
  */
 export function readingAt(definition: ChartDefinition, scene: ChartScene, metrics: ChartMetrics, position: number, panel: number,
     pointerY: number): ChartReading {
@@ -80,7 +80,8 @@ export function readingAt(definition: ChartDefinition, scene: ChartScene, metric
             .toSorted((a, b) => (a.d === b.d ? a.i - b.i : a.d < b.d ? -1 : 1)).slice(0, room).map(t => t.l);
     const ordered = shown.map(l => ({ l, i: lines.indexOf(l) }))
         .toSorted((a, b) => {
-            const byHeight = heightOrder(a.l.y, b.l.y);
+            // Top to bottom as they stand; where the bars lie, that is the definition's order (ADR-0753).
+            const byHeight = scene.down ? 0 : heightOrder(a.l.y, b.l.y);
             return byHeight === 0 ? a.i - b.i : byHeight;
         }).map(t => t.l);
     return reading(writePosition(axis, position), ordered, lines.length - shown.length, totals);

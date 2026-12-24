@@ -63,7 +63,8 @@ public static class ChartReadings
         var room = Math.Max(1, (int)Math.Floor(p.Plot.Height / metrics.LineHeight) - 2 - totals.Count);
         var shown = lines.Count <= room ? lines
             : lines.OrderBy(l => l.Y is { } y ? Math.Abs(y - pointerY) : double.PositiveInfinity).Take(room).ToList();
-        var ordered = shown.OrderBy(l => l.Y ?? double.PositiveInfinity).ThenBy(l => lines.IndexOf(l)).ToEquatableList();
+        // Top to bottom as they stand; where the bars lie, that is the definition's order (ADR-0753).
+        var ordered = shown.OrderBy(l => scene.Down ? 0 : l.Y ?? double.PositiveInfinity).ThenBy(l => lines.IndexOf(l)).ToEquatableList();
         return new ChartReading(axis.Write(position), ordered, lines.Count - shown.Count) { Totals = totals };
     }
 

@@ -41,6 +41,8 @@ export interface WireAxis {
     readonly named: readonly (readonly [position: WireNumber, label: string])[];
     readonly daysPerYear: number;
     readonly packed: boolean;
+    /** Whether the positions run down the chart's left side (ADR-0753). */
+    readonly down: boolean;
     /** The Excel format code its positions are written by, which the Script Core reads as C# does (ADR-0420). */
     readonly formatCode: string | null;
     /** The Consumer's function its positions are written by (ADR-0420 section 3). */
@@ -384,6 +386,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
             named,
             daysPerYear: wire.axis.daysPerYear,
             packed: wire.axis.packed,
+            down: wire.axis.down,
             ...(wire.axis.formatCode === null ? {} : { formatCode: wire.axis.formatCode }),
             ...(wire.axis.formatScript === null ? {} : { format: writerBy(calls, wire.axis.formatScript, 'the position') }),
         },

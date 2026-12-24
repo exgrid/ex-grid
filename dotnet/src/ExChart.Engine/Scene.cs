@@ -42,7 +42,7 @@ public sealed record ChartView(IReadOnlySet<string> Hidden, double? From = null,
 /// <param name="Height">Its height.</param>
 public readonly record struct Box(double X, double Y, double Width, double Height);
 
-/// <summary>A vertical axis, laid out.</summary>
+/// <summary>A vertical axis, laid out; or, on a chart whose positions run down, an axis of values that lies along the plots' foot or head (ADR-0753).</summary>
 /// <param name="Side">Which side it stands on.</param>
 /// <param name="Min">The value at the plot's foot.</param>
 /// <param name="Max">The value at its top.</param>
@@ -53,14 +53,24 @@ public sealed record VerticalAxis(AxisSide Side, double Min, double Max, Equatab
     /// <summary>Whether it is logarithmic, its Min and Max then both above zero (ADR-0290).</summary>
     public bool Logarithmic { get; init; }
 
-    /// <summary>The height in pixels at which <paramref name="value"/> stands on <paramref name="plot"/>.</summary>
-    public double YOf(double value, Box plot) =>
-        plot.Y + plot.Height - (Max == Min ? 0.5 : Logarithmic ? Math.Log(value / Min) / Math.Log(Max / Min) : (value - Min) / (Max - Min)) * plot.Height;
+    /// <summary>
+    /// Whether it lies, its least value at the plot's left: the left axis along the plot's foot and the right one along its
+    /// head (ADR-0753). A tick's height is then how far across it stands, and its label is empty where it was left out so
+    /// as not to touch the one before.
+    /// </summary>
+    public bool Lies { get; init; }
+
+    /// <summary>The height in pixels at which <paramref name="value"/> stands on <paramref name="plot"/>, or how far across where the axis lies.</summary>
+    public double YOf(double value, Box plot)
+    {
+        var share = Max == Min ? 0.5 : Logarithmic ? Math.Log(value / Min) / Math.Log(Max / Min) : (value - Min) / (Max - Min);
+        return Lies ? plot.X + share * plot.Width : plot.Y + plot.Height - share * plot.Height;
+    }
 
     /// <summary>The value that stands at height <paramref name="y"/> on <paramref name="plot"/>.</summary>
     public double ValueAt(double y, Box plot)
     {
-        var share = plot.Height == 0 ? 0.5 : (plot.Y + plot.Height - y) / plot.Height;
+        var share = Lies ? (plot.Width == 0 ? 0.5 : (y - plot.X) / plot.Width) : plot.Height == 0 ? 0.5 : (plot.Y + plot.Height - y) / plot.Height;
         return Logarithmic ? Min * Math.Pow(Max / Min, share) : Min + share * (Max - Min);
     }
 }
@@ -142,7 +152,10 @@ public sealed record PanelScene(string Name, Box Plot, VerticalAxis? Left, Verti
 
 /// <summary>
 /// A chart laid out in CSS pixels as immutable pieces (ADR-0252): panels stacked down the chart, the
-/// horizontal axis under the last, and the Notes. A change to one series changes only its piece.
+/// horizontal axis under the last, and the Notes. A change to one series changes only its piece. Where its
+/// positions run down (ADR-0753), whatever is placed by a position and a value has its X and its Y changed places:
+/// X is where the position stands, down the chart, and Y where the value does, across it. A box is in the chart's
+/// own pixels either way.
 /// </summary>
 /// <param name="Panels">The panels, top to bottom.</param>
 /// <param name="XTicks">The horizontal axis' ticks, each with its pixel position.</param>
@@ -153,6 +166,12 @@ public sealed record PanelScene(string Name, Box Plot, VerticalAxis? Left, Verti
 public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<(double Position, double X, string? Label)> XTicks, double XFrom, double XTo, EquatableList<string> Notes,
     EquatableList<(double Position, double X)> Positions)
 {
+    /// <summary>Whether the positions run down the chart's left side, and the panels stand side by side (ADR-0753).</summary>
+    public bool Down { get; init; }
+
+    /// <summary>Whether a down axis' positions rise, the first at its foot: numbers do, names and dates read from the top (ADR-0753).</summary>
+    public bool Rises { get; init; }
+
     /// <summary>Whether a visible series is an Observation: the pointer then finds the nearest mark, and a drag narrows both axes (ADR-0290).</summary>
     public bool Scatter { get; init; }
 
@@ -174,13 +193,15 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     /// <summary>The size keys of the visible series that take their size from a column, beside the plot (ADR-0320).</summary>
     public EquatableList<SizeKey> SizeKeys { get; init; } = EquatableList<SizeKey>.Empty;
 
-    /// <summary>The position across that stands at <paramref name="x"/> pixels, on a proportional or logarithmic axis.</summary>
+    /// <summary>The position that stands at <paramref name="x"/> pixels along a proportional or logarithmic axis: across the chart, or down it where its positions run down.</summary>
     public double PositionAt(double x)
     {
         if (Panels.Count == 0) return XFrom;
         var plot = Panels[0].Plot;
-        var width = plot.Width - 2 * XInset;
-        var share = width <= 0 ? 0.5 : (x - plot.X - XInset) / width;
+        var (start, length) = Down ? (plot.Y, plot.Height) : (plot.X, plot.Width);
+        var width = length - 2 * XInset;
+        var along = width <= 0 ? 0.5 : (x - start - XInset) / width;
+        var share = Rises ? 1 - along : along;
         return LogarithmicX ? XFrom * Math.Pow(XTo / XFrom, share) : XFrom + share * (XTo - XFrom);
     }
 
@@ -205,6 +226,12 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     // A bar's widest, in lines of text (ADR-0750).
     private const double WidestBar = 4;
 
+    // The most of a down axis' chart its names may take across; one that would take more is cut (ADR-0753).
+    private const double WidestNames = 0.4;
+
+    // How many round steps an axis of values takes, about.
+    private const int UsualSteps = 5;
+
     // A candle's body against the width it stands for.
     private const double BodyShare = 0.7;
 
@@ -223,7 +250,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         style ??= AxisStyle.Default;
         legend ??= LegendPlacement.Default;
         var (looks, coloursRepeat) = Appearance.Of(definition, metrics.ColourSlots);
-        var (axis, visible, from, to, plotLeft, plotWidth, devicePixels) = Frame(definition, metrics, view, legend);
+        var framed = Frame(definition, metrics, view, legend);
+        var (axis, visible, from, to) = (framed.Axis, framed.Visible, framed.From, framed.To);
         var legendKeys = LegendKeys(definition.Series);
         var categories = axis.EffectiveScale == AxisScale.Categories;
         var logX = axis.EffectiveScale == AxisScale.Logarithmic;
@@ -236,46 +264,18 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         foreach (var key in view.Hidden.Where(k => definition.Series.All(s => s.Id != k)).Order(StringComparer.Ordinal))
             notes.Add($"\"{key}\" is hidden, but no series has that key.");
         // A scale asked for and not drawn is said by name (ADR-0290).
+        var way = axis.Down ? "down" : "across";
         if (view.Scale == AxisScale.Logarithmic && !logX && axis.Values == AxisValues.Numbers
             && visible.FirstOrDefault(s => LowBound(s.XInterval) is not null) is { } bounded && !visible.Any(s => s.Points.Any(p => !(p.X > 0)) || s.Sampler is { From: <= 0 }))
-            notes.Add($"The axis across stays proportional: '{bounded.Name}' has a bound of {LowBound(bounded.XInterval)!.Value.Bound.ToString("0.####", CultureInfo.InvariantCulture)} in its {bounded.XInterval!.Meaning} at {axis.Write(LowBound(bounded.XInterval)!.Value.X)}, which a logarithmic axis cannot place.");
+            notes.Add($"The axis {way} stays proportional: '{bounded.Name}' has a bound of {LowBound(bounded.XInterval)!.Value.Bound.ToString("0.####", CultureInfo.InvariantCulture)} in its {bounded.XInterval!.Meaning} at {axis.Write(LowBound(bounded.XInterval)!.Value.X)}, which a logarithmic axis cannot place.");
         else if (view.Scale == AxisScale.Logarithmic && !logX)
-            notes.Add(NotLogarithmic(visible.FirstOrDefault(s => s.Points.Any(p => !(p.X > 0)) || s.Sampler is { From: <= 0 } || LowBound(s.XInterval) is not null), "across", axis.Values != AxisValues.Numbers));
+            notes.Add(NotLogarithmic(visible.FirstOrDefault(s => s.Points.Any(p => !(p.X > 0)) || s.Sampler is { From: <= 0 } || LowBound(s.XInterval) is not null), way, axis.Values != AxisValues.Numbers));
         var logY = view.YScale == AxisScale.Logarithmic;
-        if (logY && LogarithmicRefusal(visible, axis, from, to, devicePixels) is { } refusal)
+        if (logY && LogarithmicRefusal(visible, axis, from, to, framed.DevicePixels) is { } refusal)
         {
             notes.Add(refusal);
             logY = false;
         }
-
-        // The horizontal map: proportional, or categories evenly spaced, centred in their slots.
-        var slots = CategorySlots(axis, from, to);
-        var room = BarRoomOf(visible, categories ? slots.Count : null, logX, from, to, plotWidth, lh, metrics.DevicePixelRatio);
-        var inset = room?.Inset ?? 0;
-        var span = plotWidth - 2 * inset;
-        Func<double, double> map = categories
-            ? x => slots.TryGetValue(x, out var i) ? plotLeft + (i + 0.5) * plotWidth / Math.Max(1, slots.Count) : double.NaN
-            : logX ? x => plotLeft + inset + (to == from ? 0.5 : Math.Log(x / from) / Math.Log(to / from)) * span
-            : x => plotLeft + inset + (to == from ? 0.5 : (x - from) / (to - from)) * span;
-
-        var positions = PositionsOf(visible, from, to, plotWidth, map, categories ? slots.Keys : null);
-        if (visible.Count > 0 && positions.Count == 0)
-            notes.Add($"No series has a point between {axis.Write(from)} and {axis.Write(to)}.");
-
-        var points = visible.SelectMany(s => s.Points.Select(p => p.X)).ToHashSet();
-        // On packed sessions a date tick (a month's start) stands at the first session on or after it (ADR-0301).
-        var sessions = categories && axis.Values == AxisValues.Dates ? slots.Keys.Order().ToArray() : null;
-        Func<double, double> tickMap = sessions is null ? map : x =>
-        {
-            var i = Array.BinarySearch(sessions, x);
-            if (i < 0) i = ~i;
-            return i < sessions.Length ? map(sessions[i]) : double.NaN;
-        };
-        var named = room is not null && axis.Values == AxisValues.Labels;
-        var xTicks = named
-            ? TickLayout.Names(slots.Keys.Order().Select(i => (i, axis.Labels[(int)i])).ToList(), style.Angle, map, metrics.EffectiveTextWidth, lh, metrics.Width, metrics.Height / 3)
-            : TickLayout.Horizontal(axis, style, from, to, points, tickMap, metrics.EffectiveTextWidth, lh);
-        var ticksBand = xTicks.Depth + lh / 2;
 
         // Every series' panel, hidden ones included, so a panel whose series are all hidden keeps
         // its legend and can show them again.
@@ -290,10 +290,50 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         }
         var swatch = lh * 1.5;
         double EntryWidth(ChartSeries s) => swatch + pad / 2 + metrics.EffectiveTextWidth(LegendName(s)) + pad;
-        var rows = specs.Select(spec => spec.VolumeOf is null && legend.Position is LegendPosition.Top or LegendPosition.Bottom
-            ? Rows(LegendSeries(definition.Series, legendKeys, spec.Name), EntryWidth, plotWidth)
+        List<List<List<ChartSeries>>> RowsWithin(double width) => specs.Select(spec => spec.VolumeOf is null && legend.Position is LegendPosition.Top or LegendPosition.Bottom
+            ? Rows(LegendSeries(definition.Series, legendKeys, spec.Name), EntryWidth, width)
             : []).ToList();
-        double Band(int i) => rows[i].Count == 0 ? 0 : rows[i].Count * lh + pad / 2;
+        double BandOf(int count) => count == 0 ? 0 : count * lh + pad / 2;
+
+        var slots = CategorySlots(axis, from, to);
+        var points = visible.SelectMany(s => s.Points.Select(p => p.X)).ToHashSet();
+        // Where the positions run down, the plots stand side by side and share their height (ADR-0753).
+        var lain = !axis.Down ? null : LayDown(axis, visible, from, to, framed.Column, slots, points, style, metrics, specs.Count, width =>
+        {
+            var bands = RowsWithin(width).Select(r => BandOf(r.Count)).DefaultIfEmpty(0).Max();
+            return (legend.Position == LegendPosition.Top ? bands : 0, legend.Position == LegendPosition.Bottom ? bands : 0);
+        });
+        // Where the positions' axis starts, and how long it is.
+        var (plotLeft, plotWidth) = lain is null ? (framed.PlotLeft, framed.PlotWidth) : (lain.Top, lain.Height);
+        var devicePixels = lain is null ? framed.DevicePixels : (int)Math.Ceiling(plotWidth * metrics.DevicePixelRatio);
+        // Numbers rise on a down axis, as on every vertical axis of numbers; names and dates read down it (ADR-0753).
+        var rises = axis.Down && axis.Values == AxisValues.Numbers;
+
+        var room = BarRoomOf(visible, categories ? slots.Count : null, logX, from, to, plotWidth, lh, metrics.DevicePixelRatio);
+        var inset = room?.Inset ?? 0;
+        var forward = PositionMap(axis, slots, from, to, plotLeft, plotWidth, inset);
+        Func<double, double> map = rises ? x => 2 * plotLeft + plotWidth - forward(x) : forward;
+
+        var positions = PositionsOf(visible, from, to, plotWidth, map, categories ? slots.Keys : null);
+        if (visible.Count > 0 && positions.Count == 0)
+            notes.Add($"No series has a point between {axis.Write(from)} and {axis.Write(to)}.");
+
+        // On packed sessions a date tick (a month's start) stands at the first session on or after it (ADR-0301).
+        var sessions = categories && axis.Values == AxisValues.Dates ? slots.Keys.Order().ToArray() : null;
+        Func<double, double> tickMap = sessions is null ? map : x =>
+        {
+            var i = Array.BinarySearch(sessions, x);
+            if (i < 0) i = ~i;
+            return i < sessions.Length ? map(sessions[i]) : double.NaN;
+        };
+        var named = axis.Values == AxisValues.Labels && (room is not null || lain is not null);
+        var xTicks = lain is not null ? BesideTicks(axis, style, from, to, points, slots, forward, metrics.EffectiveTextWidth, lh, lain.Names)
+            : named ? TickLayout.Names(slots.Keys.Order().Select(i => (i, axis.Labels[(int)i])).ToList(), style.Angle, map, metrics.EffectiveTextWidth, lh, metrics.Width, metrics.Height / 3)
+            : TickLayout.Horizontal(axis, style, from, to, points, tickMap, metrics.EffectiveTextWidth, lh);
+        var ticksBand = xTicks.Depth + lh / 2;
+
+        var rows = RowsWithin(lain is null ? plotWidth : lain.Width);
+        double Band(int i) => BandOf(rows[i].Count);
         static double Weight((string Name, ChartSeries? VolumeOf) spec) => spec.VolumeOf is null ? 1 : VolumeShare;
 
         var bands = Enumerable.Range(0, specs.Count).Sum(Band);
@@ -319,7 +359,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         if (axis.Packed)
             notes.Add("Dates are packed: the days nobody traded are left out, so the spacing is sessions, not calendar time.");
         if (named && xTicks.Labelled < xTicks.Ticks.Count)
-            notes.Add($"{Grouped(xTicks.Ticks.Count - xTicks.Labelled)} of {Grouped(xTicks.Ticks.Count)} names under the bars do not fit; the tooltip says each.");
+            notes.Add($"{Grouped(xTicks.Ticks.Count - xTicks.Labelled)} of {Grouped(xTicks.Ticks.Count)} names {(lain is null ? "under the bars do not fit" : "do not fit beside the plot")}; the tooltip says each.");
 
         var panels = new List<PanelScene>();
         var marks = new List<ChartMark>();
@@ -331,7 +371,12 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             var panelHeight = Weight(specs[pi]) * unit;
             var last = pi == specs.Count - 1;
             double plotY, legendY;
-            if (legend.Position == LegendPosition.Top)
+            if (lain is not null)
+            {
+                plotY = lain.Top;
+                legendY = legend.Position == LegendPosition.Top ? pad : lain.Top + lain.Height + lh * 1.5;
+            }
+            else if (legend.Position == LegendPosition.Top)
             {
                 legendY = y;
                 plotY = y + Band(pi);
@@ -345,7 +390,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             }
             y += metrics.PanelGap;
 
-            var plot = new Box(plotLeft, plotY, plotWidth, panelHeight);
+            var plot = lain is null ? new Box(plotLeft, plotY, plotWidth, panelHeight)
+                : new Box(lain.Left + pi * (lain.Width + lain.Gap), plotY, lain.Width, lain.Height);
             if (volumeOf is not null)
             {
                 panels.Add(VolumePanel(name, volumeOf, looks[volumeOf.Id], merged[volumeOf.Id].Candles, map, rowWidth, plot));
@@ -357,12 +403,15 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 ? new SeriesDrawing([], []) { Candles = merged[s.Id].Candles }
                 : s.Kind == SeriesKind.Amount ? new SeriesDrawing([], []) { Bars = bars[s.Id] }
                 : SeriesDrawing.Of(s, axis, from, to, devicePixels, Quotes(s, visible)));
-            var (left, right, independent) = VerticalAxes(members, drawings, from, to, plot, independentScales?.Contains(name) == true, logY, view.YFrom, view.YTo);
+            (VerticalAxis? Left, VerticalAxis? Right, bool Independent) Axes(int count) =>
+                VerticalAxes(members, drawings, from, to, plot, independentScales?.Contains(name) == true, logY, view.YFrom, view.YTo, axis.Down, count);
+            var (left, right, independent) = lain is null ? Axes(UsualSteps) : LyingAxes(Axes, metrics.EffectiveTextWidth, lh);
+            var apart = axis.Down ? "places" : "heights";
             if (independent)
                 notes.Add(panelNames.Count > 1 && name.Length > 0
-                    ? $"{name}: the left and right axes put zero at different heights."
-                    : "The left and right axes put zero at different heights.");
-            var laid = room is null ? null : BarLayoutOf(members, room, plotLeft, metrics.DevicePixelRatio);
+                    ? $"{name}: the left and right axes put zero at different {apart}."
+                    : $"The left and right axes put zero at different {apart}.");
+            var laid = room is null ? null : BarLayoutOf(members, room, plotLeft, metrics.DevicePixelRatio, axis.Down);
             var totals = new List<PlacedTotal>();
             if (laid is not null)
             {
@@ -382,9 +431,12 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 foreach (var e in piece.Edges)
                     edgeMarks.Add(new ChartEdgeMark(piece.Id, pi, e));
             var zero = left is { } l && l.Min <= 0 && l.Max >= 0 ? YOf(l, 0, plot) : right is { } r && r.Min <= 0 && r.Max >= 0 ? YOf(r, 0, plot) : (double?)null;
+            // At the chart's side the legends of plots side by side are one column.
+            (int Above, int All)? column = lain is null ? null
+                : (specs.Take(pi).Sum(p => LegendSeries(definition.Series, legendKeys, p.Name).Count), specs.Sum(p => LegendSeries(definition.Series, legendKeys, p.Name).Count));
             var entries = Legend(LegendSeries(definition.Series, legendKeys, name), rows[pi], legend, metrics, plot, legendY, looks,
                 s => definition.Series.Where(o => legendKeys[o.Id] == legendKeys[s.Id]).All(o => !visible.Contains(o)),
-                s => legendKeys[s.Id], EntryWidth);
+                s => legendKeys[s.Id], EntryWidth, column);
             panels.Add(new PanelScene(name, plot, left, right, zero, pieces, entries) { Totals = totals.ToEquatableList() });
         }
 
@@ -405,6 +457,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             positions.ToEquatableList())
         {
             XTitle = TitleOf(axis, merged.Select(m => (m.Value.Period, visible.First(s => s.Id == m.Key).MergeTo is not null))),
+            Down = axis.Down,
+            Rises = rises,
             Scatter = scatter,
             Marks = marks.ToEquatableList(),
             EdgeMarks = edgeMarks.ToEquatableList(),
@@ -424,22 +478,23 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     // always reaches zero (ADR-0290). A value is never dropped to make the axis fit.
     private static string? LogarithmicRefusal(List<ChartSeries> visible, ChartAxis axis, double from, double to, int devicePixels)
     {
+        var upright = axis.Down ? "The values' axis" : "The vertical axis";
         foreach (var s in visible)
         {
             if (s.Kind == SeriesKind.AmountPerPeriod)
-                return $"The vertical axis stays proportional: '{s.Name}' is an Amount per period, which is drawn from zero.";
+                return $"{upright} stays proportional: '{s.Name}' is an Amount per period, which is drawn from zero.";
             if (s.Kind == SeriesKind.Amount)
-                return $"The vertical axis stays proportional: '{s.Name}' is an Amount, which is drawn from zero.";
+                return $"{upright} stays proportional: '{s.Name}' is an Amount, which is drawn from zero.";
             // A function is judged by the samples it would be drawn from, such as a fitted line that
             // crosses zero inside its range.
             var low = s.Sampler is null ? [] : SeriesDrawing.Of(s, axis, from, to, devicePixels, Quotes(s, visible)).Lines.SelectMany(l => l).Where(p => !(p.Y > 0)).Take(1).ToList();
             if (low is [var sample])
-                return $"The vertical axis stays proportional: '{s.Name}' reaches {sample.Y.ToString("0.####", CultureInfo.InvariantCulture)} at {axis.Write(sample.X)}, which a logarithmic axis cannot place.";
+                return $"{upright} stays proportional: '{s.Name}' reaches {sample.Y.ToString("0.####", CultureInfo.InvariantCulture)} at {axis.Write(sample.X)}, which a logarithmic axis cannot place.";
             var point = s.Sampler is null ? s.Points.FirstOrDefault(p => p.Y is { } v && !(v.ToDouble() > 0)) : default;
             if (s.Sampler is null && point.Y is { } value)
-                return $"The vertical axis stays proportional: '{s.Name}' has {s.Write(value)} at {axis.Write(point.X)}, which a logarithmic axis cannot place.";
+                return $"{upright} stays proportional: '{s.Name}' has {s.Write(value)} at {axis.Write(point.X)}, which a logarithmic axis cannot place.";
             if (LowBound(s.Interval) is { } low0)
-                return $"The vertical axis stays proportional: '{s.Name}' has a bound of {low0.Bound.ToString("0.####", CultureInfo.InvariantCulture)} in its {s.Interval!.Meaning} at {axis.Write(low0.X)}, which a logarithmic axis cannot place.";
+                return $"{upright} stays proportional: '{s.Name}' has a bound of {low0.Bound.ToString("0.####", CultureInfo.InvariantCulture)} in its {s.Interval!.Meaning} at {axis.Write(low0.X)}, which a logarithmic axis cannot place.";
         }
         return null;
     }
@@ -448,7 +503,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     /// What both the scene and the CSV read: the axis as the viewer switched it, the visible series,
     /// the range shown, and the plot's span in pixels and in device pixels.
     /// </summary>
-    internal static (ChartAxis Axis, List<ChartSeries> Visible, double From, double To, double PlotLeft, double PlotWidth, int DevicePixels) Frame(
+    internal static (ChartAxis Axis, List<ChartSeries> Visible, double From, double To, double PlotLeft, double PlotWidth, int DevicePixels, (double Left, double Right) Column) Frame(
         ChartDefinition definition, ChartMetrics metrics, ChartView view, LegendPlacement? legend = null)
     {
         var axis = AxisOf(definition, view);
@@ -464,7 +519,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             - (visible.Any(s => s.Axis == AxisSide.Right) ? YAxisWidth(metrics) : 0)
             - PointScales.ColumnWidth(visible, metrics);
         var plotWidth = Math.Max(1, plotRight - plotLeft);
-        return (axis, visible, from, to, plotLeft, plotWidth, (int)Math.Ceiling(plotWidth * metrics.DevicePixelRatio));
+        return (axis, visible, from, to, plotLeft, plotWidth, (int)Math.Ceiling(plotWidth * metrics.DevicePixelRatio),
+            (legend?.Position == LegendPosition.Left ? column : 0, legend?.Position == LegendPosition.Right ? column : 0));
     }
 
     // The axis as the viewer switched it (ADR-0251). A Number or Date axis drawn as categories with
@@ -537,7 +593,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     }
 
     private static EquatableList<LegendEntry> Legend(List<ChartSeries> series, List<List<ChartSeries>> rows, LegendPlacement legend, ChartMetrics metrics,
-        Box plot, double legendY, IReadOnlyDictionary<string, SeriesLook> looks, Func<ChartSeries, bool> hidden, Func<ChartSeries, string> key, Func<ChartSeries, double> width)
+        Box plot, double legendY, IReadOnlyDictionary<string, SeriesLook> looks, Func<ChartSeries, bool> hidden, Func<ChartSeries, string> key, Func<ChartSeries, double> width,
+        (int Above, int All)? shared = null)
     {
         var lh = metrics.LineHeight;
         var pad = metrics.Padding;
@@ -565,7 +622,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             case LegendPosition.Left or LegendPosition.Right:
                 var column = series.Count == 0 ? 0 : series.Max(width);
                 var x0 = legend.Position == LegendPosition.Left ? pad : metrics.Width - pad - column;
-                var y = plot.Y + Math.Max(0, Offset(plot.Height, series.Count * lh));
+                var (above, all) = shared ?? (0, series.Count);
+                var y = plot.Y + Math.Max(0, Offset(plot.Height, all * lh)) + above * lh;
                 foreach (var s in series)
                 {
                     entries.Add(Entry(s, x0, y));
@@ -646,8 +704,89 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         s.Sampler is null ? [] : visible.Where(o => o.Id != s.Id && !o.Interpolated && o.EffectiveKeys.Colour == s.EffectiveKeys.Colour)
             .SelectMany(o => o.Points.Select(p => p.X)).ToList();
 
+    // The map of the positions' axis, from start and length pixels long: proportional or logarithmic, or categories evenly
+    // spaced and centred in their slots.
+    private static Func<double, double> PositionMap(ChartAxis axis, Dictionary<double, int> slots, double from, double to, double start, double length, double inset)
+    {
+        var span = length - 2 * inset;
+        return axis.EffectiveScale switch
+        {
+            AxisScale.Categories => x => slots.TryGetValue(x, out var i) ? start + (i + 0.5) * length / Math.Max(1, slots.Count) : double.NaN,
+            AxisScale.Logarithmic => x => start + inset + (to == from ? 0.5 : Math.Log(x / from) / Math.Log(to / from)) * span,
+            _ => x => start + inset + (to == from ? 0.5 : (x - from) / (to - from)) * span,
+        };
+    }
+
+    // A down axis' chart, laid out (ADR-0753): the plots side by side, sharing the names at their left and their height.
+    // Gap is the space between two plots, a value label wide, so that two axes' ends do not touch; Names is the widest a
+    // name may be.
+    private sealed record LaidDown(double Left, double Top, double Width, double Height, double Gap, double Names);
+
+    private static LaidDown LayDown(ChartAxis axis, List<ChartSeries> visible, double from, double to, (double Left, double Right) column, Dictionary<double, int> slots,
+        IReadOnlyCollection<double> points, AxisStyle style, ChartMetrics m, int plots, Func<double, (double Above, double Below)> legendBands)
+    {
+        var lh = m.LineHeight;
+        var pad = m.Padding;
+        var width = m.EffectiveTextWidth;
+        var label = YAxisWidth(m);
+        var names = m.Width * WidestNames;
+        // As many ticks as the chart's whole height would take: the plot is lower, and takes no wider ones.
+        var tall = PositionMap(axis, slots, from, to, 0, m.Height, 0);
+        var written = axis.Values == AxisValues.Labels ? slots.Keys.Select(i => axis.Labels[(int)i])
+            : BesideTicks(axis, style, from, to, points, slots, tall, width, lh, names).Ticks.Select(t => t.Label).OfType<string>();
+        var widest = written.Select(t => width(TickLayout.Cut(t, names, width))).DefaultIfEmpty(0).Max();
+        // A value label stands centred at the plot's edge, so half of one is kept clear at each end.
+        var left = pad + column.Left + Math.Max(widest + lh / 2, label / 2);
+        var gap = Math.Max(m.PanelGap, label);
+        var plot = Math.Max(1, (m.Width - pad - column.Right - label / 2 - left - gap * (plots - 1)) / Math.Max(1, plots));
+        var (above, below) = legendBands(plot);
+        var top = pad + above + (visible.Any(s => s.Axis == AxisSide.Right) ? lh * 1.5 : 0);
+        return new LaidDown(left, top, plot, Math.Max(1, m.Height - pad - lh * 1.5 - below - top), gap, names);
+    }
+
+    // The ticks of a down axis (ADR-0753): a line of text each, one below the other. Every category is named, and any
+    // other axis is ticked as it is across, with a line's height for its labels' width.
+    private static AxisTicks BesideTicks(ChartAxis axis, AxisStyle style, double from, double to, IReadOnlyCollection<double> points, Dictionary<double, int> slots,
+        Func<double, double> map, Func<string, double> textWidth, double lineHeight, double widest)
+    {
+        double Line(string text) => lineHeight;
+        var ticks = axis.Values == AxisValues.Labels
+            ? TickLayout.Fit(slots.Keys.Order().Select(i => (i, axis.Labels[(int)i])).ToList(), 0, map, Line, lineHeight, 0)
+            : TickLayout.Horizontal(axis, style with { Angle = 0 }, from, to, points, map, Line, lineHeight);
+        return ticks with { Ticks = ticks.Ticks.Select(t => t.Label is { } label ? t with { Label = TickLayout.Cut(label, widest, textWidth) } : t).ToList() };
+    }
+
+    // The axes with as many round steps as their labels have room for side by side (ADR-0753).
+    private static (VerticalAxis? Left, VerticalAxis? Right, bool Independent) LyingAxes(Func<int, (VerticalAxis? Left, VerticalAxis? Right, bool Independent)> axes,
+        Func<string, double> textWidth, double lineHeight)
+    {
+        // The labels that stand clear of the one before; those that do not are empty.
+        VerticalAxis? Clear(VerticalAxis? axis)
+        {
+            if (axis is null) return null;
+            var end = double.NegativeInfinity;
+            return axis with
+            {
+                Ticks = axis.Ticks.Select(t =>
+                {
+                    var half = textWidth(t.Label) / 2;
+                    if (t.Y - half < end) return (t.Value, t.Y, "");
+                    end = t.Y + half + lineHeight / 2;
+                    return t;
+                }).ToEquatableList(),
+            };
+        }
+        static bool Whole(VerticalAxis? axis) => axis is null || axis.Ticks.All(t => t.Label.Length > 0);
+        for (var count = UsualSteps; ; count--)
+        {
+            var (left, right, independent) = axes(count);
+            var (l, r) = (Clear(left), Clear(right));
+            if (count == 1 || (Whole(l) && Whole(r))) return (l, r, independent);
+        }
+    }
+
     private static (VerticalAxis? Left, VerticalAxis? Right, bool Independent) VerticalAxes(List<ChartSeries> members, Dictionary<string, SeriesDrawing> drawings, double from, double to, Box plot, bool declaredIndependent,
-        bool logarithmic = false, double? yFrom = null, double? yTo = null)
+        bool logarithmic, double? yFrom, double? yTo, bool lies, int count)
     {
         (double Lo, double Hi, double Step, bool Zero)? Range(AxisSide side)
         {
@@ -668,9 +807,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 var (dlo, dhi) = narrowed && lo > 0 && hi > lo ? (lo, hi) : TickLayout.Decades(lo, hi);
                 return (dlo, dhi, 0, false);
             }
-            if (narrowed && hi > lo) return (lo, hi, TickLayout.Nice(lo, hi).Step, lo <= 0 && hi >= 0);
+            if (narrowed && hi > lo) return (lo, hi, TickLayout.Nice(lo, hi, count).Step, lo <= 0 && hi >= 0);
             if (ss.Any(s => s.ReachesZero)) { lo = Math.Min(lo, 0); hi = Math.Max(hi, 0); }
-            var (nlo, nhi, step) = TickLayout.Nice(lo, hi);
+            var (nlo, nhi, step) = TickLayout.Nice(lo, hi, count);
             return (nlo, nhi, step, nlo <= 0 && nhi >= 0);
         }
         var l = Range(AxisSide.Left);
@@ -678,7 +817,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         var independent = false;
         // A logarithmic axis has no zero to align (ADR-0290).
         if (logarithmic)
-            return (l is { } la ? LogAxis(AxisSide.Left, la.Lo, la.Hi, plot) : null, r is { } ra ? LogAxis(AxisSide.Right, ra.Lo, ra.Hi, plot) : null, false);
+            return (l is { } la ? LogAxis(AxisSide.Left, la.Lo, la.Hi, plot, lies) : null, r is { } ra ? LogAxis(AxisSide.Right, ra.Lo, ra.Hi, plot, lies) : null, false);
         if (l is { } a && r is { } b)
         {
             if (declaredIndependent || !a.Zero || !b.Zero) independent = true;
@@ -691,7 +830,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 r = Stretch(b, share);
             }
         }
-        return (l is { } x ? Axis(AxisSide.Left, x, plot) : null, r is { } y ? Axis(AxisSide.Right, y, plot) : null, independent);
+        return (l is { } x ? Axis(AxisSide.Left, x, plot, lies) : null, r is { } y ? Axis(AxisSide.Right, y, plot, lies) : null, independent);
     }
 
     private static double Below(double lo, double hi) => hi == lo ? 0 : -lo / (hi - lo);
@@ -704,9 +843,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         return a;
     }
 
-    private static VerticalAxis Axis(AxisSide side, (double Lo, double Hi, double Step, bool Zero) a, Box plot)
+    private static VerticalAxis Axis(AxisSide side, (double Lo, double Hi, double Step, bool Zero) a, Box plot, bool lies = false)
     {
-        var v = new VerticalAxis(side, a.Lo, a.Hi, EquatableList<(double, double, string)>.Empty, Broken: !a.Zero);
+        var v = new VerticalAxis(side, a.Lo, a.Hi, EquatableList<(double, double, string)>.Empty, Broken: !a.Zero) { Lies = lies };
         var first = Math.Ceiling(a.Lo / a.Step - 1e-9) * a.Step;
         var ticks = new List<(double, double, string)>();
         for (var t = first; t <= a.Hi + a.Step * 1e-9; t += a.Step)
@@ -718,9 +857,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         return v with { Ticks = ticks.ToEquatableList() };
     }
 
-    private static VerticalAxis LogAxis(AxisSide side, double lo, double hi, Box plot)
+    private static VerticalAxis LogAxis(AxisSide side, double lo, double hi, Box plot, bool lies)
     {
-        var v = new VerticalAxis(side, lo, hi, EquatableList<(double, double, string)>.Empty, Broken: false) { Logarithmic = true };
+        var v = new VerticalAxis(side, lo, hi, EquatableList<(double, double, string)>.Empty, Broken: false) { Logarithmic = true, Lies = lies };
         var ticks = TickLayout.LogSteps(lo, hi).Select(t => (t, v.YOf(t, plot), t.ToString("0.####", CultureInfo.InvariantCulture))).ToEquatableList();
         return v with { Ticks = ticks };
     }
@@ -771,12 +910,12 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 ColourDiverging = s.ColourBy?.Centre is not null,
                 Edges = ExChart.Engine.Edges.Pixels(s, map, v => YOf(axis, v, plot), plot).ToEquatableList(),
             };
-        var thinned = Thinning.Of(inRange, x => (map(x) - plot.X) * dpr, devicePixels);
+        var thinned = Thinning.Of(inRange, x => (map(x) - (axis.Lies ? plot.Y : plot.X)) * dpr, devicePixels);
         var (whiskers, bands) = Intervals(drawing with
         {
             Whiskers = drawing.Whiskers.Where(w => w.X >= from && w.X <= to).ToList(),
             Bands = drawing.Bands.Select(b => (IReadOnlyList<DrawnWhisker>)b.Where(w => w.X >= from && w.X <= to).ToList()).Where(b => b.Count > 0).ToList(),
-        }, x => (map(x) - plot.X) * dpr, devicePixels);
+        }, x => (map(x) - (axis.Lies ? plot.Y : plot.X)) * dpr, devicePixels);
         DrawnPoint Px(DrawnPoint p) => new(map(p.X), YOf(axis, p.Y, plot));
         DrawnWhisker Wpx(DrawnWhisker w) => new(map(w.X), YOf(axis, w.Lower, plot), YOf(axis, w.Upper, plot));
         return new SeriesPiece(s.Id, s.Name, s.EffectiveKeys, look, s.Kind, s.Interpolated,
@@ -814,12 +953,12 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
 
     // Where the bars of one panel stand: each Amount's place in the group centred on its position. `Alone` says
     // whether one series stands alone at each position, so that a pixel can stand for several of its bars.
-    private sealed record BarLayout(double Width, bool Fits, double PlotLeft, double Dpr, bool Alone, IReadOnlyDictionary<string, double> Offsets);
+    private sealed record BarLayout(bool Down, double Width, bool Fits, double PlotLeft, double Dpr, bool Alone, IReadOnlyDictionary<string, double> Offsets);
 
-    private static BarLayout BarLayoutOf(List<ChartSeries> members, BarRoom room, double plotLeft, double dpr)
+    private static BarLayout BarLayoutOf(List<ChartSeries> members, BarRoom room, double plotLeft, double dpr, bool down)
     {
         var (places, count) = Bars.PlacesOf(members);
-        return new BarLayout(room.Width, room.Fits, plotLeft, dpr, places.Count == 1,
+        return new BarLayout(down, room.Width, room.Fits, plotLeft, dpr, places.Count == 1,
             places.ToDictionary(p => p.Key, p => (p.Value - (count - 1) / 2d) * room.Width));
     }
 
@@ -838,7 +977,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             return Of(bars.Where(b => Math.Max(b.Base, b.End) >= axis.Min && Math.Min(b.Base, b.End) <= axis.Max).Select(b =>
             {
                 var baseY = Y(b.Base);
-                return new PlacedBar(map(b.X) + offset, laid.Width / 2, baseY, s.Stack is null ? VisibleEnd(baseY, Y(b.End), b.End < 0, plot) : Y(b.End), b.Point, 1, b.X, b.X);
+                return new PlacedBar(map(b.X) + offset, laid.Width / 2, baseY, s.Stack is null ? VisibleEnd(baseY, Y(b.End), b.End < 0, plot, axis.Lies) : Y(b.End), b.Point, 1, b.X, b.X);
             }), []);
         }
         if (!laid.Alone) return Of([], []);
@@ -856,7 +995,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             {
                 var up = hi > 0 || lo == 0;
                 var baseY = Y(up ? lo : hi);
-                columns.Add(new PlacedBar(laid.PlotLeft + (column.Key + 0.5) / laid.Dpr, 0.5 / laid.Dpr, baseY, VisibleEnd(baseY, Y(up ? hi : lo), !up, plot),
+                columns.Add(new PlacedBar(laid.PlotLeft + (column.Key + 0.5) / laid.Dpr, 0.5 / laid.Dpr, baseY, VisibleEnd(baseY, Y(up ? hi : lo), !up, plot, axis.Lies),
                     held.Count == 1 ? first.Point : -1, held.Count, first.X, last.X));
             }
             if (held.Count > 1)
@@ -867,8 +1006,10 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
 
     // A bar shorter than two pixels is drawn two high, so that zero stands out of the axis' line and is not taken for a
     // missing value.
-    private static double VisibleEnd(double baseY, double endY, bool down, Box plot) =>
-        Math.Abs(endY - baseY) >= 2 ? endY : down || baseY - 2 < plot.Y ? baseY + 2 : baseY - 2;
+    private static double VisibleEnd(double baseY, double endY, bool below, Box plot, bool lies) =>
+        Math.Abs(endY - baseY) >= 2 ? endY
+        : lies ? (below || baseY + 2 > plot.X + plot.Width ? baseY - 2 : baseY + 2)
+        : below || baseY - 2 < plot.Y ? baseY + 2 : baseY - 2;
 
     // What a panel's bars must say of themselves (ADR-0750): bars that do not fit, a Stack that lacks a value, and
     // what the line across a Stack of both signs is.
@@ -878,7 +1019,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         {
             var positions = members.Where(s => s.Kind == SeriesKind.Amount).SelectMany(s => s.Points.Select(p => p.X)).Where(x => x >= from && x <= to).Distinct().Count();
             if (positions > 0)
-                yield return $"The bars at {Grouped(positions)} positions do not fit; narrow the range or widen the chart.";
+                yield return $"The bars at {Grouped(positions)} positions do not fit; narrow the range or {(laid.Down ? "make the chart taller" : "widen the chart")}.";
             yield break;
         }
         foreach (var stack in Bars.StacksOf(members).Where(stack => stack.Members.Count > 1))

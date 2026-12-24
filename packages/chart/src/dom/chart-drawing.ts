@@ -17,6 +17,12 @@ export interface DrawingPart {
     readonly markup: string;
 }
 
+// Writes a place by its position and its value as a point of a path: down the chart and across it where the positions
+// run down (ADR-0753).
+type Place = (position: number, value: number) => string;
+const across: Place = (position, value) => `${n(position)},${n(value)}`;
+const lying: Place = (position, value) => `${n(value)},${n(position)}`;
+
 /** A panel's plot frame, grid lines, zero line, break mark and vertical axes; under the last panel, the horizontal axis. */
 export function axesMarkup(panel: PanelScene, xTicks: readonly HorizontalTick[], last: boolean, lineHeight: number, angle: number): string {
     const p = panel.plot;
@@ -55,6 +61,53 @@ export function axesMarkup(panel: PanelScene, xTicks: readonly HorizontalTick[],
     return element('g', [['class', 'ex-chart-axes']], out);
 }
 
+const straight = (cls: string, x1: number, y1: number, x2: number, y2: number): string =>
+    element('line', [['class', cls], ['x1', n(x1)], ['x2', n(x2)], ['y1', n(y1)], ['y2', n(y2)]]);
+
+// A label at a tick; a tick with none, or one whose label does not fit, writes nothing.
+const tickLabel = (cls: string, x: number, y: number, anchor: string, text: string | null, more: readonly (readonly [string, string])[] = []): string =>
+    (text === null || text === '' ? '' : element('text', [['class', cls], ['x', n(x)], ['y', n(y)], ...more, ['text-anchor', anchor]], escapeText(text)));
+
+/**
+ * A panel's plot frame, grid lines, zero line and axes where the positions run down (ADR-0753): the values' axes along its
+ * foot and its head, and beside the first panel the positions' names.
+ */
+export function lyingAxesMarkup(panel: PanelScene, ticks: readonly HorizontalTick[], first: boolean, lineHeight: number): string {
+    const p = panel.plot;
+    const right = p.x + p.width;
+    const foot = p.y + p.height;
+    let out = element('rect', [['class', 'ex-chart-plot'], ['x', n(p.x)], ['y', n(p.y)], ['width', n(p.width)], ['height', n(p.height)]]);
+    for (const [, y] of ticks) {
+        out += straight('ex-chart-grid', p.x, y, right, y);
+    }
+    for (const axis of [panel.left, panel.right]) {
+        if (axis === null) {
+            continue;
+        }
+        const atFoot = axis.side === 'left';
+        for (const [, x, text] of axis.ticks) {
+            out += (atFoot ? straight('ex-chart-grid', x, p.y, x, foot) : '')
+                + tickLabel('ex-chart-tick', x, atFoot ? foot + lineHeight : p.y - lineHeight / 2, 'middle', text);
+        }
+        if (axis.broken) {
+            // The axis does not reach zero (ADR-0253): a break mark where it starts says so.
+            const edge = atFoot ? foot : p.y;
+            const s = lineHeight / 4;
+            out += element('path', [['class', 'ex-chart-break'],
+                ['d', `M${n(p.x + s * 0.5)},${n(edge + s)}l${n(s)},${n(-2 * s)}M${n(p.x + s * 1.5)},${n(edge + s)}l${n(s)},${n(-2 * s)}`]]);
+        }
+    }
+    if (panel.zeroY !== null) {
+        out += straight('ex-chart-zero', panel.zeroY, p.y, panel.zeroY, foot);
+    }
+    if (first) {
+        for (const [, y, text] of ticks) {
+            out += tickLabel('ex-chart-tick ex-chart-tick-x', p.x - lineHeight / 2, y, 'end', text, [['dy', '0.35em']]);
+        }
+    }
+    return element('g', [['class', 'ex-chart-axes']], out);
+}
+
 function vertical(axis: VerticalAxis, x: number, anchor: string, p: Box, lineHeight: number): string {
     let out = '';
     for (const [, y, label] of axis.ticks) {
@@ -82,10 +135,13 @@ const rect = (x0: number, y0: number, x1: number, y1: number): string =>
 const vLine = (x: number, y0: number, y1: number): string => `M${n(x)},${n(y0)}V${n(y1)}`;
 
 /** One series: its lines as one path, its markers as two (filled and open), its extrapolated ranges. Its node count does not grow with its points (CH-3). */
-export function seriesMarkup(piece: SeriesPiece, plot: Box, lineHeight: number): string {
+export function seriesMarkup(piece: SeriesPiece, plot: Box, lineHeight: number, down: boolean): string {
+    const at = down ? lying : across;
     let out = '';
     for (const [from, to] of piece.extrapolated) {
-        out += element('rect', [['class', 'ex-chart-extrapolated'], ['x', n(from)], ['y', n(plot.y)], ['width', n(Math.max(0, to - from))], ['height', n(plot.height)]]);
+        out += down
+            ? element('rect', [['class', 'ex-chart-extrapolated'], ['x', n(plot.x)], ['y', n(Math.min(from, to))], ['width', n(plot.width)], ['height', n(Math.abs(to - from))]])
+            : element('rect', [['class', 'ex-chart-extrapolated'], ['x', n(from)], ['y', n(plot.y)], ['width', n(Math.max(0, to - from))], ['height', n(plot.height)]]);
     }
     if (piece.edges.length > 0) {
         // A node's edges, under its markers (ADR-0321).
@@ -93,11 +149,13 @@ export function seriesMarkup(piece: SeriesPiece, plot: Box, lineHeight: number):
     }
     if (piece.bars.length > 0) {
         // An Amount's bars, one path for all of them (ADR-0750, CH-3).
-        out += path('ex-chart-bars', piece.bars.map(b => rect(b.x - b.halfWidth, b.baseY, b.x + b.halfWidth, b.endY)).join(''));
+        out += path('ex-chart-bars', piece.bars.map(b => (down
+            ? rect(Math.min(b.baseY, b.endY), b.x - b.halfWidth, Math.max(b.baseY, b.endY), b.x + b.halfWidth)
+            : rect(b.x - b.halfWidth, b.baseY, b.x + b.halfWidth, b.endY))).join(''));
     }
     let d = '';
     for (const line of piece.lines) {
-        line.forEach((point, i) => { d += `${i === 0 ? 'M' : 'L'}${n(point.x)},${n(point.y)}`; });
+        line.forEach((point, i) => { d += `${i === 0 ? 'M' : 'L'}${at(point.x, point.y)}`; });
     }
     out += element('path', [['class', 'ex-chart-path'], ['d', d]]);
 
@@ -107,7 +165,7 @@ export function seriesMarkup(piece: SeriesPiece, plot: Box, lineHeight: number):
     // A marker coloured from a column is filled with its band's Visual Token (ADR-0320).
     const banded = new Map<number, string[]>();
     for (const m of piece.markers) {
-        const outline = markerPath(piece.look.shape, m.x, m.y, m.radius ?? r);
+        const outline = markerPath(piece.look.shape, down ? m.y : m.x, down ? m.x : m.y, m.radius ?? r);
         if (!m.filled) {
             open += outline;
         } else if (m.band !== undefined) {
@@ -130,7 +188,7 @@ export function seriesMarkup(piece: SeriesPiece, plot: Box, lineHeight: number):
         out += candles(piece);
     }
     if (piece.whiskers.length > 0 || piece.bands.length > 0) {
-        out += intervals(piece, r);
+        out += intervals(piece, r, at);
     }
     if (piece.markers.some(m => m.yBounds !== undefined || m.xBounds !== undefined)) {
         out += markIntervals(piece, r);
@@ -181,11 +239,11 @@ function candles(piece: SeriesPiece): string {
 
 // An Interval: whiskers with a cap at each bound, or a band between the bounds over each run of
 // neighbours; a run of one is drawn as a whisker, never dropped (ADR-0303).
-function intervals(piece: SeriesPiece, r: number): string {
+function intervals(piece: SeriesPiece, r: number, at: Place): string {
     let whiskers = '';
     let band = '';
     const whisker = (w: DrawnWhisker): void => {
-        whiskers += `${vLine(w.x, w.lower, w.upper)}M${n(w.x - r)},${n(w.lower)}h${n(2 * r)}M${n(w.x - r)},${n(w.upper)}h${n(2 * r)}`;
+        whiskers += `M${at(w.x, w.lower)}L${at(w.x, w.upper)}M${at(w.x - r, w.lower)}L${at(w.x + r, w.lower)}M${at(w.x - r, w.upper)}L${at(w.x + r, w.upper)}`;
     };
     piece.whiskers.forEach(whisker);
     for (const run of piece.bands) {
@@ -194,8 +252,8 @@ function intervals(piece: SeriesPiece, r: number): string {
             whisker(only);
             continue;
         }
-        run.forEach((w, i) => { band += `${i === 0 ? 'M' : 'L'}${n(w.x)},${n(w.upper)}`; });
-        run.toReversed().forEach(w => { band += `L${n(w.x)},${n(w.lower)}`; });
+        run.forEach((w, i) => { band += `${i === 0 ? 'M' : 'L'}${at(w.x, w.upper)}`; });
+        run.toReversed().forEach(w => { band += `L${at(w.x, w.lower)}`; });
         band += 'Z';
     }
     return path('ex-chart-interval-band', band) + path('ex-chart-whiskers', whiskers);
@@ -230,8 +288,9 @@ function swatchMarkup(kind: SeriesKind, look: SeriesLook, x: number, mid: number
 }
 
 /** The lines across a panel's Stacks at their totals, over the bars (ADR-0750). */
-function totalsMarkup(totals: readonly PlacedTotal[]): string {
-    const d = totals.map(t => `M${n(t.x - t.halfWidth)},${n(t.y)}H${n(t.x + t.halfWidth)}`).join('');
+function totalsMarkup(totals: readonly PlacedTotal[], down: boolean): string {
+    const at = down ? lying : across;
+    const d = totals.map(t => `M${at(t.x - t.halfWidth, t.y)}L${at(t.x + t.halfWidth, t.y)}`).join('');
     // The halo keeps the line apart from a bar of its own colour.
     return path('ex-chart-total ex-chart-total-halo', d) + path('ex-chart-total', d);
 }
@@ -298,14 +357,16 @@ export function sizeKeyMarkup(key: SizeKey, lineHeight: number): string {
 export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart[] {
     const parts: DrawingPart[] = [];
     scene.panels.forEach((panel, i) => {
-        parts.push({ key: `axes:${panel.name}`, markup: axesMarkup(panel, scene.xTicks, i === scene.panels.length - 1, lineHeight, scene.xAngle) });
+        parts.push({ key: `axes:${panel.name}`, markup: scene.down
+            ? lyingAxesMarkup(panel, scene.xTicks, i === 0, lineHeight)
+            : axesMarkup(panel, scene.xTicks, i === scene.panels.length - 1, lineHeight, scene.xAngle) });
         // Bars first, so that no bar covers a line or a mark of its panel (ADR-0750).
         const bars = panel.series.filter(p => p.kind === 'amount');
         const drawn = (piece: SeriesPiece): DrawingPart =>
-            ({ key: `${panel.volumeOf === null ? 'series:' : 'volume:'}${piece.id}`, markup: seriesMarkup(piece, panel.plot, lineHeight) });
+            ({ key: `${panel.volumeOf === null ? 'series:' : 'volume:'}${piece.id}`, markup: seriesMarkup(piece, panel.plot, lineHeight, scene.down) });
         parts.push(...bars.map(drawn));
         if (panel.totals.length > 0) {
-            parts.push({ key: `totals:${panel.name}`, markup: totalsMarkup(panel.totals) });
+            parts.push({ key: `totals:${panel.name}`, markup: totalsMarkup(panel.totals, scene.down) });
         }
         parts.push(...panel.series.filter(p => p.kind !== 'amount').map(drawn));
         parts.push({ key: `legend:${panel.name}`, markup: legendMarkup(panel.legend, lineHeight) });
@@ -325,30 +386,39 @@ export interface GuideDot {
     readonly look: SeriesLook;
 }
 
-/** The vertical guide at the pointer's position, across every panel, and the dots of the pointer's panel (ADR-0270). */
-export function guideMarkup(x: number | null, top: number, bottom: number, dots: readonly GuideDot[], lineHeight: number): string {
+/**
+ * The guide at the pointer's position, across every panel from `start` to `end`, and the dots of the pointer's panel
+ * (ADR-0270): upright, or along the row where the positions run down (ADR-0753).
+ */
+export function guideMarkup(x: number | null, start: number, end: number, dots: readonly GuideDot[], lineHeight: number, down: boolean): string {
     if (x === null) {
         return '';
     }
-    const line = element('line', [['class', 'ex-chart-guide-line'], ['x1', n(x)], ['x2', n(x)], ['y1', n(top)], ['y2', n(bottom)]]);
-    const circles = dots.map(d => element('circle', [['class', `ex-chart-dot ${lookClasses(d.look)}`], ['cx', n(x)], ['cy', n(d.y)], ['r', n(lineHeight / 5)]]));
+    const [x1, x2, y1, y2] = down ? [start, end, x, x] : [x, x, start, end];
+    const line = element('line', [['class', 'ex-chart-guide-line'], ['x1', n(x1)], ['x2', n(x2)], ['y1', n(y1)], ['y2', n(y2)]]);
+    const circles = dots.map(d => element('circle', [['class', `ex-chart-dot ${lookClasses(d.look)}`],
+        ['cx', n(down ? d.y : x)], ['cy', n(down ? x : d.y)], ['r', n(lineHeight / 5)]]));
     return element('g', [['class', 'ex-chart-guide']], line + circles.join(''));
 }
 
 /** The band a drag across the plot draws (ADR-0273). */
-export function bandMarkup(span: readonly [from: number, to: number] | null, top: number, bottom: number): string {
+export function bandMarkup(span: readonly [from: number, to: number] | null, start: number, end: number, down: boolean): string {
     if (span === null) {
         return '';
     }
     const [from, to] = span;
-    return element('rect', [['class', 'ex-chart-band'], ['x', n(Math.min(from, to))], ['y', n(top)], ['width', n(Math.abs(to - from))], ['height', n(bottom - top)]]);
+    const least = Math.min(from, to);
+    const length = Math.abs(to - from);
+    const [x, y, width, height] = down ? [start, least, end - start, length] : [least, start, length, end - start];
+    return element('rect', [['class', 'ex-chart-band'], ['x', n(x)], ['y', n(y)], ['width', n(width)], ['height', n(height)]]);
 }
 
-/** Where the tooltip stands, and whether it opens to the left of the guide. */
+/** Where the tooltip stands, and whether it opens to the left of there and above it. */
 export interface TooltipPlace {
     readonly left: number;
     readonly top: number;
     readonly flip: boolean;
+    readonly above: boolean;
 }
 
 /** The tooltip (ADR-0270): the position, then a line per series, then "and M more series", as HTML. */
@@ -381,7 +451,7 @@ export function tooltipMarkup(reading: ChartReading | null, place: TooltipPlace,
             + (total.note === null ? '' : element('span', [['class', 'ex-chart-tooltip-note']], escapeText(total.note))));
     }
     return element('div', [
-        ['class', `ex-chart-tooltip${place.flip ? ' ex-chart-tooltip-flip' : ''}`],
+        ['class', `ex-chart-tooltip${place.flip ? ' ex-chart-tooltip-flip' : ''}${place.above ? ' ex-chart-tooltip-above' : ''}`],
         ['style', `left:${n(place.left)}px;top:${n(place.top)}px;line-height:${n(lh)}px`],
     ], out);
 }

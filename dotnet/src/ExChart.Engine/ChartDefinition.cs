@@ -100,6 +100,8 @@ public sealed record ChartDefinition
                 throw new ChartRefusedException($"'{s.Name}' has a point at {s.Points.First(p => !(p.X > 0)).X}, which a logarithmic axis cannot place: every position must be above zero.");
             if (logarithmic && s.Sampler is { } sampled && !(sampled.From > 0))
                 throw new ChartRefusedException($"'{s.Name}' is sampled from {sampled.From}, which a logarithmic axis cannot place: every position must be above zero.");
+            if (Axis.Down && NotLying(s) is { } across)
+                throw new ChartRefusedException($"'{s.Name}' {across}: a down axis takes Amounts and Levels.");
             if (Bars.Refusal(s, Axis) is { } unfit)
                 throw new ChartRefusedException(unfit);
             // An Observation's points are neither ordered nor unique in x (ADR-0290), and nothing joins an Amount's (ADR-0750).
@@ -148,6 +150,17 @@ public sealed record ChartDefinition
                     throw new ChartRefusedException($"'{s.Name}' has an empty segment, '{g.Method}'.");
         }
     }
+
+    // Why a down axis does not take the series, or null where it does (ADR-0753).
+    private static string? NotLying(ChartSeries s) => s switch
+    {
+        { Sampler: not null } => "is a function, which is sampled across the plot",
+        { Kind: SeriesKind.RateOverInterval } => "is a Rate over an interval, whose steps run across",
+        { Kind: SeriesKind.AmountPerPeriod } => "is an Amount per period, whose steps run across",
+        { Kind: SeriesKind.PriceRange } => "is a Price Range, whose candles run across",
+        { Kind: SeriesKind.Observation } => "is an Observation, which is turned by swapping its two columns",
+        _ => null,
+    };
 
     // A Level's bounds are found by position; an Observation's are one a row, in the points' order (ADR-0303, ADR-0304).
     private void ValidateInterval(ChartSeries s, SeriesInterval iv, string which)

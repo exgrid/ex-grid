@@ -88,7 +88,7 @@ public static class ChartSpec
     internal static readonly string[] SurfaceKeys =
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "method", "interpolated", "key", "triangles"];
     internal static readonly string[] TriangleKeys = ["data", "a", "b", "c"];
-    internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed"];
+    internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down"];
     internal static readonly string[] SeriesKeys =
         ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "label", "panel", "stack", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval"];
     internal static readonly string[] EdgeKeys = ["data", "from", "to"];
@@ -300,7 +300,8 @@ public static class ChartSpec
                 "values": { "enum": ["dates", "numbers", "labels"], "description": "What the positions across are." },
                 "title": { "type": "string" },
                 "scale": { "enum": ["proportional", "categories", "logarithmic"], "description": "How positions are placed; by default labels are categories and the rest proportional." },
-                "packed": { "type": "boolean", "description": "A dates axis with a priceRange: one slot a session, the days nobody traded skipped." }
+                "packed": { "type": "boolean", "description": "A dates axis with a priceRange: one slot a session, the days nobody traded skipped." },
+                "down": { "type": "boolean", "description": "Runs the positions down the left side, each name whole beside its row, so that amounts lie as horizontal bars: for long names, or for more than about ten. Takes amount and level series only." }
               }
             },
             "series": {
@@ -439,6 +440,7 @@ public static class ChartSpec
                 Scale = scale,
                 Labels = _labels.ToArray(),
                 Packed = Bool(axisElement, "packed", "axis") ?? false,
+                Down = Bool(axisElement, "down", "axis") ?? false,
             };
             // Each series is checked on its own first, so a refusal names the series it belongs to.
             for (var n = 0; n < series.Count; n++)

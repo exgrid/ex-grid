@@ -985,7 +985,7 @@ function run(given: Json | undefined, what: string): number[] {
 }
 
 function axis(given: Json | undefined): ChartAxisOptions {
-    const e = allow(given, 'an axis', ['values', 'title', 'scale', 'labels', 'named', 'daysPerYear', 'packed', 'formatCode']);
+    const e = allow(given, 'an axis', ['values', 'title', 'scale', 'labels', 'named', 'daysPerYear', 'packed', 'down', 'formatCode']);
     return {
         values: oneOf(e['values'], ['dates', 'numbers', 'labels'], 'AxisValues'),
         ...optionalPart('title', optional(e, 'title', v => string(v, 'title'))),
@@ -997,6 +997,7 @@ function axis(given: Json | undefined): ChartAxisOptions {
         }))),
         ...optionalPart('daysPerYear', optional(e, 'daysPerYear', number)),
         ...optionalPart('packed', optional(e, 'packed', v => boolean(v, 'packed'))),
+        ...optionalPart('down', optional(e, 'down', v => boolean(v, 'down'))),
         ...optionalPart('formatCode', optional(e, 'formatCode', v => string(v, 'formatCode'))),
     };
 }
