@@ -247,6 +247,10 @@
             <code>Spec</code> opens there, and so does a <a href="exboard#charts-read-together">Board</a>. A host that reads the spec itself finds it as
             the reading's <code>Shows</code> and hands it on as the range, with <code>ChartRange.Last</code>.
         </p>
+        <p>
+            <code>"navigator": true</code> beside them puts the <a href="exchart/tooltip#navigator">Navigator</a> under the plots, the whole drawn small with
+            a frame round what is shown (ADR-0934), and the answer says that it is there.
+        </p>
     </DocsSection>
 
     <DocsSection Title="A limit from the data, or from the conversation">
@@ -376,6 +380,7 @@
             it is first drawn, and again each time the range changes, by a drag, by a
             <a href="exchart/tooltip#zooming-and-moving">zoom</a> once it is over, under Chart Filters or through <code>Range</code>, so a narrowed range is drawn at full detail rather than stretched from the whole.
             A <a href="exchart/tooltip#periods">period</a> that no one has yet said the beginning of is asked for in two steps: the whole, which says where the data end, and then the period.
+            A chart with a <a href="exchart/tooltip#navigator">Navigator</a>, as this one, asks for the whole beside each range, since its strip draws it.
             Until the newest ask is answered it keeps what it shows and is Busy; an answer to an ask a later one
             replaced is dropped, and one read from an older version of the data than the chart shows is said in its
             place, never drawn. It saves no CSV and shows no table, since it holds only the points drawn. Below, two

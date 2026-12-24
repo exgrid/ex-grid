@@ -48,6 +48,8 @@ ExChart.Engine.ChartAxis.Down.get -> bool
 ExChart.Engine.ChartAxis.Down.init -> void
 ExChart.Engine.ChartAxis.Groups.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<string!>!>!
 ExChart.Engine.ChartAxis.Groups.init -> void
+ExChart.Engine.ChartAxis.Navigator.get -> bool
+ExChart.Engine.ChartAxis.Navigator.init -> void
 ExChart.Engine.ChartAxis.Opens.get -> System.Collections.Generic.IReadOnlyList<int>!
 ExChart.Engine.ChartAxis.Opens.init -> void
 ExChart.Engine.ChartAxis.Periods.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartPeriod!>!
@@ -60,6 +62,8 @@ ExChart.Engine.ChartDefinition.Round.get -> ExChart.Engine.RoundShape?
 ExChart.Engine.ChartDefinition.Round.init -> void
 ExChart.Engine.ChartDefinition.StackLabels.get -> ExChart.Engine.PointLabels?
 ExChart.Engine.ChartDefinition.StackLabels.init -> void
+ExChart.Engine.ChartDefinition.Whole.get -> ExChart.Engine.ChartDefinition?
+ExChart.Engine.ChartDefinition.Whole.init -> void
 ExChart.Engine.ChartPeriod
 ExChart.Engine.ChartPeriod.<Clone>$() -> ExChart.Engine.ChartPeriod!
 ExChart.Engine.ChartPeriod.Equals(ExChart.Engine.ChartPeriod? other) -> bool

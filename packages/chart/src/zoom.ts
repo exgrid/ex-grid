@@ -117,6 +117,11 @@ export class ZoomAxis {
         return { from, to: from + own };
     }
 
+    /** The room everything between two of the axis' own values takes, which is all of it where what stands on it takes room itself. */
+    spanOf(from: number, to: number): Stretch {
+        return this.#options.cells ? this.whole : { from: this.#even(from), to: this.#even(to) };
+    }
+
     /** What stands `share` of the way along `window`. */
     at(window: Stretch, share: number): number {
         return window.from + share * widthOf(window);
@@ -143,6 +148,49 @@ export class ZoomAxis {
     settled(window: Stretch): Stretch {
         const { room, isLeast } = this.#cut(window);
         return isLeast && widthOf(room) > widthOf(window) ? room : window;
+    }
+
+    /** The room that what `window` shows takes, its ends on positions: where a Navigator draws its frame (ADR-0934). */
+    shown(window: Stretch): Stretch {
+        return this.#cut(window).room;
+    }
+
+    /** What the ends of `window` say in the axis' own values, those of everything there is where it leaves nothing out. */
+    valuesOf(window: Stretch): Stretch {
+        const { values } = this.#cut(window);
+        const { stops, cells, ends } = this.#options;
+        const [first, last] = [stops[0], stops.at(-1)];
+        return values ?? (cells && first !== undefined && last !== undefined ? { from: first.values.from, to: last.values.to } : ends);
+    }
+
+    /** `window` with its `end` brought to `at`, no nearer to the other than the least a window may be. */
+    stretched({ from, to }: Stretch, end: keyof Stretch, at: number): Stretch {
+        const { whole } = this;
+        return end === 'from' ? { from: clamp(at, whole.from, Math.max(whole.from, to - this.#narrowest)), to }
+            : { from, to: clamp(at, Math.min(whole.to, from + this.#narrowest), whole.to) };
+    }
+
+    /** How many steps an end takes from one end of the axis to the other: its positions, or a hundred where they are not to be counted. */
+    get steps(): number {
+        const { stops, partial } = this.#options;
+        return partial || stops.length === 0 ? 100 : stops.length;
+    }
+
+    /** What `window` shows with its `end` moved by `by` positions, or hundredths of the whole where none stand, up to where it meets the other. */
+    stepped(window: Stretch, end: keyof Stretch, by: number): Stretch {
+        const shown = this.shown(window);
+        const [own, others] = end === 'from' ? [this.#lows, this.#highs] : [this.#highs, this.#lows];
+        const at = shown[end];
+        const next = nearest(own, at) + by;
+        const [first, last] = [own[0], own.at(-1)];
+        const isCounted = first !== undefined && last !== undefined && (!this.#options.partial || (at >= first && at <= last && next >= 0 && next < own.length));
+        if (!isCounted) {
+            return this.stretched(shown, end, at + by * widthOf(this.whole) / 100);
+        }
+        const other = nearest(others, shown[end === 'from' ? 'to' : 'from']);
+        const apart = this.#options.cells ? 0 : 1;
+        return end === 'from' ? { from: elementAt(own, clamp(next, 0, Math.max(0, other - apart))), to: shown.to }
+            : { from: shown.from, to: elementAt(own, clamp(next, Math.min(own.length - 1, other + apart), own.length - 1)) };
     }
 
     // What a window shows: its range, the room that takes, and whether that is the two positions a line is not narrowed past.

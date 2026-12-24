@@ -389,6 +389,30 @@
 .ex-chart-menu-item:focus-visible { background: var(--_ex-chart-grid); outline: none; }
 .ex-chart-menu-item:disabled { opacity: 0.45; cursor: default; }
 
+/* The Navigator (ADR-0934): the whole drawn small, its lines as thin as they are drawn whatever it is flattened by, what is not shown under a shade, and a frame with
+   a grip on either end. A finger along it moves the frame, and up or down it scrolls the page. */
+.ex-chart-navigator { position: relative; }
+.ex-chart-navigator-svg { display: block; overflow: visible; pointer-events: none; }
+.ex-chart-navigator-marks * { vector-effect: non-scaling-stroke; }
+.ex-chart-navigator-marks .ex-chart-path { stroke-width: 1; }
+.ex-chart-navigator-dots { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
+.ex-chart-navigator-track { fill: none; stroke: var(--_ex-chart-grid); stroke-width: 1; }
+.ex-chart-navigator-beyond { fill: var(--_ex-chart-background); fill-opacity: 0.6; }
+.ex-chart-navigator-border { fill: none; stroke: var(--_ex-chart-axis); stroke-width: 1; }
+.ex-chart-navigator-grip { fill: var(--_ex-chart-background); stroke: var(--_ex-chart-text); stroke-width: 1; }
+.ex-chart-navigator-grip-lines { fill: none; stroke: var(--_ex-chart-text); stroke-width: 1; }
+.ex-chart-navigator-hit,
+.ex-chart-navigator-frame,
+.ex-chart-navigator-handle { position: absolute; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; }
+.ex-chart-navigator-hit { cursor: pointer; }
+.ex-chart-navigator-whole { cursor: crosshair; }
+.ex-chart-navigator-frame { cursor: grab; }
+.ex-chart-navigator-handle { cursor: ew-resize; }
+.ex-chart-navigator-moving { cursor: grabbing; }
+.ex-chart-navigator-sizing { cursor: ew-resize; }
+.ex-chart-navigator-handle:focus { outline: none; }
+.ex-chart-navigator-handle:focus-visible { outline: 2px solid var(--ex-focus-outline, Highlight); outline-offset: -1px; border-radius: 3px; }
+
 .ex-chart-notes { margin: 0.25em 0 0; padding-left: 1.2em; color: var(--_ex-chart-muted); }
 .ex-chart-script-notice { margin: 0.25em 0 0; color: var(--_ex-chart-error); }
 

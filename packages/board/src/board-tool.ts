@@ -1257,7 +1257,11 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
           "items": { "type": "string" },
           "description": "Buttons over a chart of dates that show its last stretch, counted back from the end of the data: a number and minute, hour, day, week, month, quarter or year, or \"year to date\", or \"all\", such as [\"1 month\", \"3 months\", \"year to date\", \"all\"]. Hand in all the rows, and cut none yourself."
         },
-        "shows": { "type": "string", "description": "The period the chart opens at, written as in periods, such as \"3 months\"; the whole without it." }
+        "shows": { "type": "string", "description": "The period the chart opens at, written as in periods, such as \"3 months\"; the whole without it." },
+        "navigator": {
+          "type": "boolean",
+          "description": "Draws the whole small under the chart, with a frame round the part shown that the reader drags: for a long series. Hand in all the rows."
+        }
       }
     },
     "series": {

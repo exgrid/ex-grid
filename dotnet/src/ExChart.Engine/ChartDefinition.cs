@@ -22,6 +22,7 @@ public sealed record ChartDefinition
         Validate();
         ValidatePacked();
         Bars.CheckStacks(Series);
+        CheckDrawnAs();
     }
 
     /// <summary>The horizontal axis.</summary>
@@ -116,9 +117,31 @@ public sealed record ChartDefinition
         }
     } = [];
 
+    /// <summary>
+    /// The chart of everything there is, where this one holds a part of it, as one read through a Chart Source for a range does (ADR-0344): what its Navigator
+    /// draws, and how far its axis reaches (ADR-0934). Null, the default: this chart holds all there is.
+    /// </summary>
+    /// <exception cref="ChartRefusedException">Its axis places other values than this one's, or it is a part of another itself.</exception>
+    public ChartDefinition? Whole
+    {
+        get;
+        init
+        {
+            if (value is not null && value.Axis.Values != Axis.Values)
+                throw new ChartRefusedException($"The axis places {Placed(Axis)}, and that of the whole it is a part of {Placed(value.Axis)}.");
+            if (value?.Whole is not null)
+                throw new ChartRefusedException("The whole a chart is a part of is a part of another itself: hand in the one that holds everything.");
+            field = value;
+
+            static string Placed(ChartAxis axis) => axis.Values.ToString().ToLowerInvariant();
+        }
+    }
+
     // Held whichever of the four is said last (ADR-0902, ADR-0906).
     private void CheckDrawnAs()
     {
+        if (ChartAxis.NavigatorRefusal(Axis.Navigator, Axis.Down, Round) is { } unnarrowed)
+            throw new ChartRefusedException(unnarrowed);
         if (Round is { } shape && Engine.Round.Refusal(shape, Axis, Series, ReferenceLines, EventMarks) is { } unround)
             throw new ChartRefusedException(unround);
         if (HeatMap is { } heat && HeatMaps.Refusal(heat, Axis, Series, ReferenceLines, EventMarks, Round) is { } refusal)
@@ -127,10 +150,10 @@ public sealed record ChartDefinition
 
     /// <summary>
     /// Every function of the Consumer's own script the definition names (ADR-0420 section 3), the axis' first and then
-    /// each series' format and sampler; empty for a definition a chart drawn in .NET can draw.
+    /// each series' format and sampler, and those of its <see cref="Whole"/>; empty for a definition a chart drawn in .NET can draw.
     /// </summary>
     public IEnumerable<ScriptFunction> ScriptFunctions =>
-        new[] { Axis.FormatScript }.Concat(Series.SelectMany(s => new[] { s.FormatScript, s.Sampler?.Script })).OfType<ScriptFunction>();
+        new[] { Axis.FormatScript }.Concat(Series.SelectMany(s => new[] { s.FormatScript, s.Sampler?.Script })).OfType<ScriptFunction>().Concat(Whole?.ScriptFunctions ?? []);
 
     private void ValidatePacked()
     {

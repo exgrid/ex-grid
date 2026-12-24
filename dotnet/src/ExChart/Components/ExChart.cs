@@ -322,6 +322,9 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         string? refusal = null;
         try
         {
+            // What a spec that opens at a period is read whole for says the whole its Navigator draws too (ADR-0934).
+            if (_isOpening && range is null)
+                sources = Remembering(sources);
             // Resumed where the ask was made: the reading is the renderer's.
             read = range is { Period: { } period, From: null }
                 ? await ChartSpec.ReadAsync(spec, sources, pixels, period, CancellationToken.None)
@@ -386,6 +389,25 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
             return null;
         var positions = reading.Definition.Series.SelectMany(s => s.Points).Select(p => p.X).ToList();
         return positions.Count > 0 && shows.StartOf(positions.Max(), reading.Definition.Axis.Clock) is var start && start > positions.Min() ? start : null;
+    }
+
+    // Sources that answer a question asked twice from the first answer.
+    private static Func<string, IChartSource?> Remembering(Func<string, IChartSource?> sources)
+    {
+        var known = new Dictionary<string, IChartSource?>(StringComparer.Ordinal);
+        return data => known.TryGetValue(data, out var source) ? source : known[data] = sources(data) is { } own ? new Remembered(own) : null;
+    }
+
+    private sealed class Remembered(IChartSource source) : IChartSource
+    {
+        private readonly Dictionary<ChartSourceQuery, Task<ChartSourceAnswer>> _answers = [];
+
+        public ValueTask<ChartSourceAnswer> ThinAsync(ChartSourceQuery query, CancellationToken cancellationToken = default)
+        {
+            if (!_answers.TryGetValue(query, out var answer))
+                _answers[query] = answer = source.ThinAsync(query, cancellationToken).AsTask();
+            return new(answer);
+        }
     }
 
     private void SetRefusal(string? refusal)

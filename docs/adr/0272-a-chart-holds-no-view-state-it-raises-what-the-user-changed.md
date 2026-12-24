@@ -40,6 +40,8 @@ indices or pixels. So:
   once, when it is over.** Until then the chart is ahead of its page, and the range last raised, handed back, does not undo it.
 - *(2026-12-24, [ADR-0939](./0939-a-range-may-be-a-period-counted-back-from-the-end-of-the-data-and-an-axis-of-dates-offers-buttons-for-it.md))* **The range
   may be a period**, `3 months`, which the chart counts back from the end of the data it is handed: tomorrow's run moves it on, where two dates would stay.
+- *(2026-12-24, [ADR-0934](./0934-a-navigator-under-the-plots-shows-the-whole-and-the-window-on-it.md))* **A Navigator's frame is the
+  range and nothing more**: moved, it raises the range once, when it is let go, and a range handed in moves the frame.
 
 ## Considered
 

@@ -74,6 +74,12 @@ public sealed record ChartAxis
     public IReadOnlyList<ChartPeriod> Periods { get; init; } = [];
 
     /// <summary>
+    /// Whether a Navigator stands under the plots (ADR-0934): the whole drawn small, with a frame round what is shown that is dragged along it. False by
+    /// default. Refused where the positions run down the side, and over circles.
+    /// </summary>
+    public bool Navigator { get; init; }
+
+    /// <summary>
     /// Writes a position, as the column the positions came from writes it (ADR-0250). Null writes a
     /// date as <c>yyyy-MM-dd</c>, a label as itself, a named position by its name and a number
     /// invariantly.
@@ -243,6 +249,13 @@ public sealed record ChartAxis
         if (Periods.GroupBy(p => p).FirstOrDefault(p => p.Count() > 1) is { Key: var twice })
             throw new ChartRefusedException($"The axis offers the period '{twice}' twice.");
     }
+
+    // Why this axis takes no Navigator (ADR-0934), or null where it does or asks for none.
+    internal static string? NavigatorRefusal(bool navigator, bool down, RoundShape? round) =>
+        !navigator ? null
+        : down ? "A Navigator lies under the plots, and these positions run down their side."
+        : round is not null ? "A Navigator narrows an axis, and circles have none."
+        : null;
 
     /// <summary>The scale, defaults applied.</summary>
     public AxisScale EffectiveScale => Scale ?? (Values == AxisValues.Labels ? AxisScale.Categories : AxisScale.Proportional);

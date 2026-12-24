@@ -1,6 +1,7 @@
 // What a wheel turned and two fingers did, in the terms a chart is zoomed in (ADR-0933): how much of its window is left, and how far along it is moved.
 // Nothing here knows a chart.
-import type { ZoomAxes, ZoomShares, ZoomWindow } from '../zoom';
+import { unreachable } from '../must';
+import type { Stretch, ZoomAxes, ZoomAxis, ZoomShares, ZoomWindow } from '../zoom';
 
 /** What a chart leaves of the wheel and the pinch to the browser (ADR-0933). */
 export type ChartZoom = 'withCtrl' | 'wheel' | 'none';
@@ -29,6 +30,23 @@ export interface AlongDrag {
     readonly axes: ZoomAxes;
     readonly window: ZoomWindow;
 }
+
+/** A drag on a Navigator (ADR-0934): the frame, one of its ends, or a frame drawn from where it was pressed. */
+export interface FrameDrag {
+    readonly pointer: number;
+    readonly axes: ZoomAxes;
+    readonly grip: 'frame' | 'from' | 'to' | 'draw';
+    /** Where on the axis it was pressed, and where on the screen across. */
+    readonly pressed: number;
+    readonly pressedX: number;
+    /** What was shown then, or what the press brought there. */
+    readonly shown: Stretch;
+    /** Whether anything came of it yet: of a press that draws nothing until it is moved, or a finger's that may be about to scroll the page. */
+    readonly isBegun: boolean;
+}
+
+/** How far a press has to go, in pixels, to be one that draws a frame. */
+export const drawsFrom = 4;
 
 /** How long a wheel has to rest, in milliseconds, for its gesture to be over. */
 export const wheelRests = 200;
@@ -96,6 +114,46 @@ export function zoomedAbout(axes: ZoomAxes, { along, up }: ZoomWindow, shares: Z
 /** `window` moved along the positions' axis by `by` of its width. */
 export function movedAlong(axes: ZoomAxes, { along, up }: ZoomWindow, by: number): ZoomWindow {
     return { along: axes.along.moved(along, by), up };
+}
+
+/** What a drag on a Navigator shows with its pointer at `at`: the frame at its width, or an end of it at the pointer, whatever of the two was pressed. */
+export function framed({ grip, pressed, shown }: Pick<FrameDrag, 'grip' | 'pressed' | 'shown'>, along: ZoomAxis, at: number): Stretch {
+    switch (grip) {
+        case 'frame': {
+            const width = shown.to - shown.from;
+            return along.placed(at, (pressed - shown.from) / width, width);
+        }
+        case 'draw':
+            return along.stretched({ from: pressed, to: pressed }, at < pressed ? 'from' : 'to', at);
+        case 'from':
+        case 'to':
+            return along.stretched(shown, grip, shown[grip] + at - pressed);
+        default:
+            return unreachable(grip);
+    }
+}
+
+/** What a key does to an end of a Navigator's frame, or `null` for one that does nothing there: a slider's keys (WAI-ARIA APG). */
+export function steppedBy(key: string, along: ZoomAxis, shown: Stretch, end: keyof Stretch): Stretch | null {
+    const page = Math.max(1, Math.round(along.steps / 10));
+    switch (key) {
+        case 'ArrowRight':
+        case 'ArrowUp':
+            return along.stepped(shown, end, 1);
+        case 'ArrowLeft':
+        case 'ArrowDown':
+            return along.stepped(shown, end, -1);
+        case 'PageUp':
+            return along.stepped(shown, end, page);
+        case 'PageDown':
+            return along.stepped(shown, end, -page);
+        case 'Home':
+            return along.stretched(shown, end, along.whole.from);
+        case 'End':
+            return along.stretched(shown, end, along.whole.to);
+        default:
+            return null;
+    }
 }
 
 /** Whether a gesture begun on `one` goes on on `other`: the names and the columns counted are the same, and the axis up is there in both or in neither. */

@@ -24,7 +24,7 @@ public static class SourcedTicks
     public const string Spec = """
         {
           "version": 1,
-          "axis": { "values": "numbers", "title": "Second" },
+          "axis": { "values": "numbers", "title": "Second", "navigator": true },
           "series": [ { "id": "price", "name": "Price", "kind": "level", "data": "ticks", "x": "second", "y": "price", "fromZero": false } ]
         }
         """;

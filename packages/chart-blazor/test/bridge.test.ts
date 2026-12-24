@@ -31,7 +31,7 @@ function series(overrides: Partial<WireSeries> = {}): WireSeries {
 
 function definition(s: WireSeries = series()): WireDefinition {
     return {
-        axis: { values: 'numbers', title: '', scale: null, labels: [], groups: [], named: [], daysPerYear: 365, packed: false, down: false, opens: [], periods: [], binWidth: null, formatCode: null, formatScript: null },
+        axis: { values: 'numbers', title: '', scale: null, labels: [], groups: [], named: [], daysPerYear: 365, packed: false, down: false, opens: [], periods: [], navigator: false, binWidth: null, formatCode: null, formatScript: null },
         series: [s],
         referenceLines: [],
         eventMarks: [],
@@ -40,7 +40,14 @@ function definition(s: WireSeries = series()): WireDefinition {
         heatMap: null,
         firstKeys: [],
         notes: [],
+        whole: null,
     };
+}
+
+// A line under which its axis asks for a Navigator (ADR-0934).
+function navigated(x: readonly number[], formatScript: WireScript | null = null): WireDefinition {
+    const wire = definition(series({ kind: 'level', x: [...x], y: [...x], names: null, rows: null, formatScript }));
+    return { ...wire, axis: { ...wire.axis, navigator: true } };
 }
 
 const options: WireChartOptions = {
@@ -626,6 +633,22 @@ describe('a Razor Chrome in the chart\'s slots', () => {
         ]);
         expect(pressed()).toEqual(['true', 'false']);
         chart.dispose();
+    });
+
+    it('ADR-0934: the Navigator a definition asks for and the whole it is a part of cross, the whole\'s own functions with it', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        const whole = navigated(Array.from({ length: 101 }, (_, i) => i));
+        const chart = await attachChart(element, dotnet, JSON.stringify({ ...ranging({ range: { from: 20, to: 40 } }), definition: { ...navigated([20, 30, 40]), whole }, generation: 1 }));
+        const said = (): (string | null)[] => [...element.querySelectorAll('.ex-chart-navigator-handle')].map(handle => handle.getAttribute('aria-valuenow'));
+        expect(said()).toEqual(['20', '40']);
+        const end = element.querySelector('.ex-chart-navigator-to');
+        end?.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+        end?.dispatchEvent(new KeyboardEvent('keyup', { key: 'End', bubbles: true }));
+        expect(dotnet.heard).toEqual([{ kind: 'rangeChanged', payload: { generation: 1, raised: 1, range: { from: 20, to: 100 } } }]);
+        chart.dispose();
+        const price = { module: './m.js', export: 'price' };
+        expect(scriptsOf({ ...navigated([0, 1]), whole: navigated([0, 1], price) })).toEqual([price]);
     });
 
     it('ADR-0933: a range .NET wrote before it had heard the last undoes nothing done since, and what zooms the chart crosses', async () => {

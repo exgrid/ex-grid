@@ -536,7 +536,7 @@ export class ChartCase {
     }
 
     #definition(given: Json | undefined): ChartDefinition {
-        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'firstKeys']);
+        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'firstKeys', 'whole']);
         const series = list(d['series'], 'series').map(s => this.#series(s));
         return new ChartDefinition({
             axis: axis(d['axis']),
@@ -547,6 +547,7 @@ export class ChartCase {
             ...optionalPart('round', optional(d, 'round', v => oneOf(v, ['pie', 'donut'], 'RoundShape'))),
             ...optionalPart('heatMap', optional(d, 'heatMap', heatMapOf)),
             ...optionalPart('firstKeys', optional(d, 'firstKeys', v => list(v, 'firstKeys').map(appearanceKeys))),
+            ...optionalPart('whole', optional(d, 'whole', v => this.#definition(v))),
             ...optionalPart('notes', optional(d, 'notes', v => list(v, 'notes').map(n => string(n, 'a note')))),
         });
     }
@@ -1087,7 +1088,7 @@ function run(given: Json | undefined, what: string): number[] {
 }
 
 function axis(given: Json | undefined): ChartAxisOptions {
-    const e = allow(given, 'an axis', ['values', 'title', 'scale', 'labels', 'groups', 'named', 'daysPerYear', 'packed', 'down', 'binWidth', 'opens', 'periods', 'formatCode']);
+    const e = allow(given, 'an axis', ['values', 'title', 'scale', 'labels', 'groups', 'named', 'daysPerYear', 'packed', 'down', 'binWidth', 'opens', 'periods', 'navigator', 'formatCode']);
     return {
         values: oneOf(e['values'], ['dates', 'numbers', 'labels'], 'AxisValues'),
         ...optionalPart('title', optional(e, 'title', v => string(v, 'title'))),
@@ -1104,6 +1105,7 @@ function axis(given: Json | undefined): ChartAxisOptions {
         ...optionalPart('binWidth', optional(e, 'binWidth', number)),
         ...optionalPart('opens', optional(e, 'opens', v => list(v, 'opens').map(number))),
         ...optionalPart('periods', optional(e, 'periods', v => list(v, 'periods').map(periodChoice))),
+        ...optionalPart('navigator', optional(e, 'navigator', v => boolean(v, 'navigator'))),
         ...optionalPart('formatCode', optional(e, 'formatCode', v => string(v, 'formatCode'))),
     };
 }

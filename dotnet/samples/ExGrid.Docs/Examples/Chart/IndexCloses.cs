@@ -19,6 +19,9 @@ public static class IndexCloses
         },
         [ChartSeries.Of("close", "Close", SeriesKind.Level, Closes().Where(c => c.X <= last.DayNumber)) with { FromZero = false, FormatCode = "#,##0.0" }]);
 
+    /// <summary>The closes with the whole of them drawn small under the plots, and a frame round what is shown (ADR-0934).</summary>
+    public static readonly ChartDefinition WithNavigator = new(ChartAxis.Dates("Day") with { Navigator = true }, Definition.Series);
+
     /// <summary>A position of the axis as a date.</summary>
     public static string Day(double position) => DateOnly.FromDayNumber((int)position).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 

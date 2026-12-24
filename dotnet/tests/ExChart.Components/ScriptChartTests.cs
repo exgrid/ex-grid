@@ -824,6 +824,32 @@ public class ScriptChartTests : BunitContext
 
     private JsonElement OptionsSent() => Parsed(_chart.Invocations["update"][^1].Arguments[0]).GetProperty("options");
 
+    [Fact] // ADR-0934: a spec whose axis has a Navigator is read whole beside its range, and both cross
+    public async Task ADR0934_a_spec_with_a_navigator_is_read_whole_beside_its_range()
+    {
+        var source = new Gated(Year());
+        var cut = Render<ScriptChart>(ps => ps.Add(c => c.Spec, YearSpec.Replace("\"values\": \"dates\"", "\"values\": \"dates\", \"navigator\": true", StringComparison.Ordinal))
+            .Add(c => c.Sources, h => h == "days" ? source : null).Add(c => c.Width, 600));
+        source.Answer(0);
+        await source.Asked(2);
+        source.Answer(1);
+        await cut.WaitForStateAsync(() => DefinitionsSent().Count == 1);
+        // What it opens at was counted in the whole, which is not asked for again.
+        var opened = DefinitionsSent()[0].GetProperty("definition");
+        Assert.True(opened.GetProperty("axis").GetProperty("navigator").GetBoolean());
+        Assert.Equal((92, 365), (Points(opened), Points(opened.GetProperty("whole"))));
+
+        await Bridge("attachChart").Value.Heard("rangeChanged", Parsed($$"""{"range":{"from":{{At(3, 1)}},"to":{{At(3, 31)}}},"generation":2,"raised":1}"""));
+        Assert.Equal((4, At(3, 1), null), (source.Asks.Count, source.Asks[2].Query.From, source.Asks[3].Query.From));
+        source.Answer(2);
+        source.Answer(3);
+        await cut.WaitForStateAsync(() => DefinitionsSent().Count == 2);
+        var narrowed = DefinitionsSent()[1].GetProperty("definition");
+        Assert.Equal((31, 365), (Points(narrowed), Points(narrowed.GetProperty("whole"))));
+
+        static int Points(JsonElement definition) => definition.GetProperty("series")[0].GetProperty("x").GetArrayLength();
+    }
+
     [Fact] // ADR-0939: a spec opens at the period its axis shows, read whole and then from where the period begins, and stands there until the user or the Consumer says a range
     public async Task ADR0939_a_spec_opens_at_the_period_its_axis_shows()
     {

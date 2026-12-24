@@ -19,6 +19,7 @@ internal static class KeyboardByHand
     private const string Undo = "exgrid/editing#undo-and-redo";
     private const string Reading = "exchart/tooltip#reading-by-key-and-by-touch";
     private const string Zooming = "exchart/tooltip#zooming-and-moving";
+    private const string Navigating = "exchart/tooltip#navigator";
     private const string Selecting = "exchart/tooltip#selecting-points";
     private const string Opening = "exchart/tooltip#bars-that-open";
 
@@ -214,6 +215,9 @@ internal static class KeyboardByHand
         new("Zooming and moving", "[+] / [-]", "Zoom in or out about the position the keys are on.", Zooming, ["ADR-0933"]),
         new("Zooming and moving", "[Shift] + [←] / [→]", "Move a narrowed chart along its axis. Where the positions run down the side, [↑] and [↓] do.", Zooming, ["ADR-0933"]),
         new("Zooming and moving", "[Ctrl] + the wheel", "Zoom about the pointer. [Shift] with the wheel moves a narrowed chart along.", Zooming, ["ADR-0933"]),
+        new("The Navigator", "[←] / [→]", "On a handle of the frame: move that end by a position.", Navigating, ["ADR-0934"]),
+        new("The Navigator", "[PageUp] / [PageDown]", "On a handle: a tenth of the positions on or back, as a slider goes.", Navigating, ["ADR-0934"]),
+        new("The Navigator", "[Home] / [End]", "On a handle: as far as that end goes.", Navigating, ["ADR-0934"]),
         new("Selecting points", "[Ctrl] + [Enter]", "Select the point the keys are on as well, or no longer; [Enter] alone selects it and no other.", Selecting, ["ADR-0935"]),
         new("Selecting points", "[Shift] + drag", "Select every point in a box; with [Ctrl] too, those as well.", Selecting, ["ADR-0935"]),
         new("Selecting points", "[Escape]", "Let every selected point go, once no tooltip stands.", Selecting, ["ADR-0935"]),

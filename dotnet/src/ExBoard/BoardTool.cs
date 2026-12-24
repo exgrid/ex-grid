@@ -1305,6 +1305,10 @@ public static partial class BoardSpec
                 "shows": {
                   "type": "string",
                   "description": "The period the chart opens at, written as in periods, such as \"3 months\"; the whole without it."
+                },
+                "navigator": {
+                  "type": "boolean",
+                  "description": "Draws the whole small under the chart, with a frame round the part shown that the reader drags: for a long series. Hand in all the rows."
                 }
               }
             },

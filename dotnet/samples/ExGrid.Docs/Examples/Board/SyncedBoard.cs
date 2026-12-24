@@ -12,7 +12,7 @@ public static class SyncedBoard
                     "weeks": {"columns": [{"name": "week", "type": "date"}, {"name": "vol", "type": "decimal"}]}},
          "views": [
            {"id": "pnl", "title": "P&L a day, USD millions", "chart": {"version": 1,
-             "axis": {"values": "dates", "format": "d mmm", "periods": ["2 weeks", "1 month", "all"], "shows": "1 month"},
+             "axis": {"values": "dates", "format": "d mmm", "periods": ["2 weeks", "1 month", "all"], "shows": "1 month", "navigator": true},
              "series": [{"id": "pnl", "name": "P&L", "kind": "amount", "data": "days", "x": "day", "y": "pnl", "format": "0.0"}]}},
            {"id": "volatility", "title": "Implied volatility each Friday, %", "chart": {"version": 1, "axis": {"values": "dates", "format": "d mmm", "shows": "1 month"},
              "series": [{"id": "vol", "name": "Volatility", "kind": "level", "data": "weeks", "x": "week", "y": "vol", "format": "0.0", "fromZero": false, "marker": "circle"}]}}],
