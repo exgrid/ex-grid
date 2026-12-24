@@ -142,6 +142,28 @@ public class ScriptGridRowToggleTests : BunitContext
         Assert.False(Assert.Single(sent.GetProperty("window").EnumerateArray()).TryGetProperty("e", out _));
     }
 
+    [Fact] // ADR-0862: the columns grouped by cross with the panel, one that is not groupable says so, and what is asked reaches the Consumer
+    public async Task ADR0862_the_columns_grouped_by_cross_and_an_ask_reaches_OnGroupedByChanged()
+    {
+        IReadOnlyList<string>? asked = null;
+        GridColumn<TestRow>[] columns = [Columns[0], new("Amount", ColumnType.Number, r => r.Amount) { IsGroupable = false }];
+        var cut = Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => ps
+            .Add(g => g.Source, Grouped(TestRows.Window())).Add(g => g.Columns, columns)
+            .Add(g => g.ShowGroupPanel, true).Add(g => g.GroupedBy, ["Book"]).Add(g => g.OnGroupedByChanged, (IReadOnlyList<string> by) => asked = by));
+
+        var attached = Attached();
+        var options = attached.GetProperty("options");
+        Assert.True(options.GetProperty("showGroupPanel").GetBoolean());
+        Assert.Equal(["Book"], options.GetProperty("groupedBy").EnumerateArray().Select(name => name.GetString()));
+        Assert.Contains("\"groupable\":false", Assert.IsType<string>(Assert.Single(_module.Invocations["attach"]).Arguments[2]), StringComparison.Ordinal);
+
+        await cut.InvokeAsync(() => Bridge().Heard("groupedByChanged", Payload("""["Amount","Book"]""")));
+        Assert.Equal(["Amount", "Book"], asked);
+
+        Assert.Contains("ADR-0862", Assert.Throws<InvalidOperationException>(() => Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => ps
+            .Add(g => g.Rows, TestRows.Window()).Add(g => g.Columns, Columns).Add(g => g.ShowGroupPanel, true))).Message, StringComparison.Ordinal);
+    }
+
     // A Consumer's own source, whose Window starts past the group rows that head it.
     private sealed class HeadedSource(IReadOnlyList<TestRow> rows) : IGridSource<TestRow>, IGroupSpansSource<TestRow>
     {

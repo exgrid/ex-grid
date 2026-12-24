@@ -25,7 +25,7 @@ import { WriteGate } from './write-gate';
 /** The events .NET listens to: each one the component has a handler for, and no other, since a grid given a
  * handler can behave otherwise than one without (a grid without `onEdit` edits nothing). */
 export type HeardKind =
-    | 'selectionChanged' | 'edit' | 'paste' | 'fill' | 'clear' | 'undo' | 'redo' | 'refused' | 'columnWidthChanged' | 'columnOrderChanged'
+    | 'selectionChanged' | 'edit' | 'paste' | 'fill' | 'clear' | 'undo' | 'redo' | 'refused' | 'columnWidthChanged' | 'columnOrderChanged' | 'groupedByChanged'
     | 'columnHidden' | 'pinnedCountChanged' | 'headerGroupToggled' | 'rowToggled' | 'editingChanged' | 'editDiscarded' | 'editNotOpened' | 'cellDoubleClick' | 'leave' | 'overwriteNotice'
     | 'action' | 'nameBoxEntered' | 'referenceKeyColoursChanged' | 'declaredKey' | 'selectionSummaryChanged' | 'summaryFiguresChanged'
     | 'replace' | 'mark' | 'parentWithoutHeight' | 'fontProblem';
@@ -117,13 +117,13 @@ export interface WirePointedAt {
 type PassedOption =
     | 'density' | 'rowHeight' | 'headerHeight' | 'viewportHeight' | 'viewportWidth' | 'pinnedColumnCount' | 'pinnedRowCount' | 'pinnedTrailingRowCount' | 'virtualiseColumns' | 'stripeRows'
     | 'highlightFocusRow' | 'highlightFocusColumn' | 'highlightHoverRow' | 'hideColumnMenu' | 'headerDisplay' | 'hideCopyWithHeaders' | 'ariaLabel' | 'headerClickSelects' | 'pasteMaySpill' | 'findsHeaders'
-    | 'showSelectionSummary' | 'copyCellCap' | 'pasteByteCap' | 'headerGroups' | 'showFillHandle' | 'showFormulaBar' | 'outlinedColumns'
+    | 'showSelectionSummary' | 'copyCellCap' | 'pasteByteCap' | 'headerGroups' | 'showFillHandle' | 'showFormulaBar' | 'showGroupPanel' | 'groupedBy' | 'outlinedColumns'
     | 'pageSize' | 'rangeRequestMargin' | 'rowHeadingWidth' | 'hideHeader' | 'summaryFigures' | 'declaredKeys' | 'changeHighlightDuration' | 'font';
 
 const passedOptions: readonly PassedOption[] = Object.freeze([
     'density', 'rowHeight', 'headerHeight', 'viewportHeight', 'viewportWidth', 'pinnedColumnCount', 'pinnedRowCount', 'pinnedTrailingRowCount', 'virtualiseColumns', 'stripeRows',
     'highlightFocusRow', 'highlightFocusColumn', 'highlightHoverRow', 'hideColumnMenu', 'headerDisplay', 'hideCopyWithHeaders', 'ariaLabel', 'headerClickSelects', 'pasteMaySpill', 'findsHeaders',
-    'showSelectionSummary', 'copyCellCap', 'pasteByteCap', 'headerGroups', 'showFillHandle', 'showFormulaBar', 'outlinedColumns',
+    'showSelectionSummary', 'copyCellCap', 'pasteByteCap', 'headerGroups', 'showFillHandle', 'showFormulaBar', 'showGroupPanel', 'groupedBy', 'outlinedColumns',
     'pageSize', 'rangeRequestMargin', 'rowHeadingWidth', 'hideHeader', 'summaryFigures', 'declaredKeys', 'changeHighlightDuration', 'font',
 ]);
 
@@ -706,7 +706,7 @@ export function parsed<T>(json: string): T {
 }
 
 type Handlers = Required<Pick<GridOptions<BlazorRow>,
-    | 'onSelectionChanged' | 'onEdit' | 'onPaste' | 'onFill' | 'onClear' | 'onUndo' | 'onRedo' | 'onRefused' | 'onColumnWidthChanged' | 'onColumnOrderChanged'
+    | 'onSelectionChanged' | 'onEdit' | 'onPaste' | 'onFill' | 'onClear' | 'onUndo' | 'onRedo' | 'onRefused' | 'onColumnWidthChanged' | 'onColumnOrderChanged' | 'onGroupedByChanged'
     | 'onColumnHidden' | 'onPinnedCountChanged' | 'onHeaderGroupToggled' | 'onRowToggled' | 'onEditingChanged' | 'onEditDiscarded' | 'onEditNotOpened' | 'onCellDoubleClick' | 'onLeave'
     | 'onOverwriteNotice' | 'onAction' | 'onNameBoxEntered' | 'onReferenceKeyColoursChanged' | 'onParentWithoutHeight' | 'onFontProblem'>>;
 
@@ -786,6 +786,7 @@ function handlers(dotnet: DotNetHandle, numbers: InputNumbers, write: Write, ask
         onRefused: (refusal: GridRefusal<BlazorRow>) => { send('refused', wireRefusal(refusal)); },
         onColumnWidthChanged: change => { send('columnWidthChanged', change); },
         onColumnOrderChanged: order => { send('columnOrderChanged', order); },
+        onGroupedByChanged: groupedBy => { send('groupedByChanged', groupedBy); },
         onColumnHidden: column => { send('columnHidden', column); },
         onPinnedCountChanged: count => { send('pinnedCountChanged', count); },
         onHeaderGroupToggled: toggle => { send('headerGroupToggled', toggle); },
@@ -1102,6 +1103,7 @@ function gridOptions(
         ...(hears.has('refused') ? { onRefused: heard.onRefused } : {}),
         ...(hears.has('columnWidthChanged') ? { onColumnWidthChanged: heard.onColumnWidthChanged } : {}),
         ...(hears.has('columnOrderChanged') ? { onColumnOrderChanged: heard.onColumnOrderChanged } : {}),
+        ...(hears.has('groupedByChanged') ? { onGroupedByChanged: heard.onGroupedByChanged } : {}),
         ...(hears.has('columnHidden') ? { onColumnHidden: heard.onColumnHidden } : {}),
         ...(hears.has('pinnedCountChanged') ? { onPinnedCountChanged: heard.onPinnedCountChanged } : {}),
         ...(hears.has('headerGroupToggled') ? { onHeaderGroupToggled: heard.onHeaderGroupToggled } : {}),

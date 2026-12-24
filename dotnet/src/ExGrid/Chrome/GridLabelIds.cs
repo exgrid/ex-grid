@@ -40,6 +40,15 @@ public static class GridLabelIds
     /// <summary>The Cell Editor's accessible description, and F2's announcement, in Enter mode (ADR-0580).</summary>
     public const string EditorModeEnter = "editor-mode-enter";
 
+    /// <summary>The Group Panel, the band that holds the columns the rows are grouped by (ADR-0862).</summary>
+    public const string GroupPanel = "group-panel";
+
+    /// <summary>What the Group Panel says while it holds none (ADR-0862).</summary>
+    public const string GroupPanelEmpty = "group-panel-empty";
+
+    /// <summary>A Group Panel's button that takes a column out; <c>{label}</c> is the column's header (ADR-0862).</summary>
+    public const string GroupPanelRemove = "group-panel-remove";
+
     /// <summary>The Cell Editor's accessible description, and F2's announcement, in Edit mode (ADR-0580).</summary>
     public const string EditorModeEdit = "editor-mode-edit";
 

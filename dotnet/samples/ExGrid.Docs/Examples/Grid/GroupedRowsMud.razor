@@ -1,16 +1,16 @@
 @using ExGrid.Rows
-@* Three hundred positions gathered by desk and instrument. The source makes the groups and holds which are open; the grid
-   draws the toggle and says when it is pressed (ADR-0710). *@
+@* Three hundred positions gathered by the columns on the Group Panel. The source makes the groups and holds which are open;
+   the grid draws the panel and the toggles and says what was asked (ADR-0710, ADR-0862). *@
 <MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
     <ToolBarContent>
-        <MudSwitch T="bool" Value="_byInstrument" ValueChanged="GroupByInstrument" Color="Color.Primary" Label="Group by instrument within a desk" />
         <MudSpacer />
-        <MudButton Size="Size.Small" OnClick="() => _groups.OpenLevels(2)">Open all</MudButton>
-        <MudButton Size="Size.Small" OnClick="() => _groups.OpenLevels(1)">Open desks</MudButton>
+        <MudButton Size="Size.Small" OnClick="() => _groups.OpenLevels(9)">Open all</MudButton>
+        <MudButton Size="Size.Small" OnClick="() => _groups.OpenLevels(1)">Open one level</MudButton>
         <MudButton Size="Size.Small" OnClick="() => _groups.OpenLevels(0)">Close all</MudButton>
     </ToolBarContent>
     <ChildContent>
         <ExGrid TRow="GroupedLine" Source="_source" Columns="GroupedLine.Columns" RowKind="GroupedLine.KindOf" Chrome="_chrome"
+                ShowGroupPanel="true" GroupedBy="_by" OnGroupedByChanged="GroupBy"
                 RowToggleColumn="Group" RowOpen="_groups.IsOpen" RowDepth="_groups.DepthOf"
                 OnRowToggled="t => _groups.SetOpen(t.Row, t.Open)"
                 PinnedTrailingRowCount="1" ViewportHeight="400" ViewportWidth="ViewportSize.Stretch" />
@@ -22,13 +22,17 @@
 
     private readonly InMemoryGridSource<GroupedLine> _source = GroupedLine.Source();
     private RowGroups<GroupedLine> _groups = default!;
-    private bool _byInstrument = true;
+    private IReadOnlyList<string> _by = [];
 
-    protected override void OnInitialized() => _groups = _source.Groups!;
-
-    private void GroupByInstrument(bool byInstrument)
+    protected override void OnInitialized()
     {
-        _byInstrument = byInstrument;
-        _groups.SetBy(byInstrument ? GroupedLine.ByInstrument : GroupedLine.ByDesk);
+        _groups = _source.Groups!;
+        _by = [.. _groups.By.Select(column => column.Name)];
+    }
+
+    private void GroupBy(IReadOnlyList<string> names)
+    {
+        _groups.SetBy(GroupedLine.Named(names));
+        _by = names;
     }
 }

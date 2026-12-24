@@ -376,6 +376,10 @@ public sealed record GridColumn<TRow>
         }
     }
 
+    /// <summary>Whether the user may group the rows by the column (ADR-0862), by dropping its header on the Group Panel or
+    /// from its menu. True unless set, for a column that is <see cref="IsQueryable"/>.</summary>
+    public bool IsGroupable { get; init; } = true;
+
     /// <summary>The cells' alignment (ADR-0016): Auto derives from the type — the
     /// ex-cell-numeric behaviour — and an explicit value beats the derivation.</summary>
     public CellAlign Align { get; }

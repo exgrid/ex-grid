@@ -22,11 +22,11 @@ const instrument: GridColumn<GroupedLine> = { name: 'Instrument', type: 'text', 
 // so nothing sorts or filters by it.
 export const columns: readonly GridColumn<GroupedLine>[] = [
     { name: 'Group', type: 'text', value: l => l.group, width: 210, queryable: false },
-    { name: 'Id', type: 'number', value: l => l.id, width: 70 },
+    { name: 'Id', type: 'number', value: l => l.id, width: 70, groupable: false },
     desk,
     instrument,
-    { name: 'Quantity', type: 'number', value: l => l.quantity, width: 110, format: v => whole.format(v as number) },
-    { name: 'Pnl', header: 'P&L', type: 'number', value: l => l.pnl, width: 140, format: v => money.format(v as number) },
+    { name: 'Quantity', type: 'number', value: l => l.quantity, width: 110, groupable: false, format: v => whole.format(v as number) },
+    { name: 'Pnl', header: 'P&L', type: 'number', value: l => l.pnl, width: 140, groupable: false, format: v => money.format(v as number) },
 ];
 
 const line = (kind: RowKind, group: string, rows: readonly GroupedLine[]): GroupedLine => ({
@@ -46,7 +46,7 @@ export const source = GridSource.from<GroupedLine>(
         grouping: {
             by: [desk, instrument],
             groupRow: headOf,
-            // A subtotal after each desk's lines; the instruments inside it have none.
+            // A subtotal after each outermost group's lines; the groups inside it have none.
             subtotalRow: group => (group.level === 0 ? line('total', `Total ${String(group.value)}`, group.rows) : undefined),
             openLevels: 0,
         },
@@ -56,11 +56,20 @@ export const source = GridSource.from<GroupedLine>(
 /** Which lines are groups and totals, so the grid draws them as such. */
 export const kindOf = (each: GroupedLine): RowKind => each.kind;
 
-/** Groups by desk, or by desk and then instrument. */
-export const groupByInstrument = (on: boolean): void => { source.groups.setBy(on ? [desk, instrument] : [desk]); };
+/** The names of the columns the source groups by, as the grid's Group Panel shows them. */
+export const groupedBy = (): readonly string[] => source.groups.by.map(column => column.name);
+
+/** Groups by the columns the user dropped on the panel, outermost first. */
+export const groupBy = (names: readonly string[]): void => {
+    source.groups.setBy(names.map(name => {
+        const column = columns.find(each => each.name === name);
+        if (column === undefined) throw new Error(`There is no column ${name}.`);
+        return column;
+    }));
+};
 
 /** The grid says which row was pressed and what was asked; the source opens or closes its group. */
 export const toggled = ({ row, open }: GridRowToggled<GroupedLine>): void => { source.groups.setOpen(row, open); };
 
 /** The levels the buttons open. */
-export const levels = [['Open all', 2], ['Open desks', 1], ['Close all', 0]] as const;
+export const levels = [['Open all', 9], ['Open one level', 1], ['Close all', 0]] as const;

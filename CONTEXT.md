@@ -1156,6 +1156,12 @@ unlike a **Row Group**'s group row, and may show figures of the rows under it in
 ([ADR-0861](./docs/adr/0861-the-bundled-source-shows-rows-as-a-tree-by-their-parents-keys.md)).
 _Avoid_: tree data, nested rows, master-detail (a panel under a row), Row Group (rows that share a value)
 
+**Group Panel**:
+The band above the header that holds the columns the rows are grouped by, outermost first, each as a chip. A header dropped on it asks
+to group by that column. The **Consumer** holds the list and groups the source by it; the grid only says what was asked
+([ADR-0862](./docs/adr/0862-the-columns-grouped-by-stand-in-a-band-above-the-header.md)).
+_Avoid_: group bar, drop zone, pivot area (**ExPivot**'s Areas make a report)
+
 **Row Depth**:
 How many rows a row stands under, 0 for the outermost, as the Consumer or the source declares it (`rowDepth`). The grid sets the
 row's toggle and text in by it and tells assistive technology the level; it learns no parent and no children, and computes

@@ -52,6 +52,8 @@ internal static class ScriptColumns
             json.WriteString("filterUi", ScriptJson.Camel(column.FilterUi));
             json.WriteString("dateType", ScriptJson.Camel(column.DateType));
             json.WriteBoolean("queryable", column.IsQueryable);
+            if (!column.IsGroupable)
+                json.WriteBoolean("groupable", false);
             if (column.Format is { } format)
                 json.WriteString("format", FormattableString.Invariant($"{formats.NumberOf(format)} {culture}"));
             else

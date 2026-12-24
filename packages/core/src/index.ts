@@ -15,6 +15,7 @@ export { gridInputRoot } from './dom/grid-view';
 export type { HeaderGroupToggle, HiddenMark } from './columns/header-groups';
 export { cellTextMeasure, type CellPaintOptions, type GridCellButton } from './dom/cell-paint';
 export { formulaBarHeight, type FormulaBarOptions } from './dom/formula-bar';
+export type { GroupPanelOptions } from './dom/group-panel';
 export { referenceColour, referencePaletteLength, type GridEditorReference, type ReferenceColour, type ReferenceKeyColour } from './cells/reference-colouring';
 export type { GridOutlinedColumn } from './dom/reference-outlines';
 export type { GridEditorRewrite, GridPointState } from './dom/point-mode';

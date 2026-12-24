@@ -310,6 +310,17 @@
             <code>HoldGroupRows</code> to false on the grouping to let them scroll away. A source of your own has the
             same by being an <code>IGroupSpansSource</code>, which says how far each open group reaches.
         </p>
+        <p>
+            To let the user choose the columns, set <code>ShowGroupPanel</code>. A band above the header, as high as the
+            header row and taken off <code>ViewportHeight</code>, shows the columns in <code>GroupedBy</code>, outermost
+            first. Drop a header on it to group by that column, drag a chip onto another to take its place, and press a
+            chip's &times; to stop. The grid only asks: <code>OnGroupedByChanged</code> hands you the whole new list of
+            names, for you to pass to <code>Groups.SetBy</code> and set as <code>GroupedBy</code>. The column menu has the
+            same as <em>Group by this column</em> and <em>Stop grouping by this column</em>, for the keyboard and for a
+            finger, and it has them without the band too. Set <code>IsGroupable</code> to false on a column that makes no
+            sense as a group, such as an amount. While the band is shown, dragging along the headers no longer selects
+            columns.
+        </p>
         <p>Three things to know:</p>
         <ul>
             <li>
@@ -329,14 +340,17 @@
             In ExGrid for React it is <code>GridSource.from(rows, { grouping: { by, groupRow, subtotalRow } })</code>, and
             <code>rowToggleColumn</code>, <code>rowOpen</code>, <code>rowDepth</code> and <code>onRowToggled</code> on the
             grid, with <code>source.groups.depthOf</code> for the depth; the option is
-            <code>holdGroupRows</code>, and a source of your own hands <code>groupSpans</code> in its state. To turn rows into
+            <code>holdGroupRows</code>, and a source of your own hands <code>groupSpans</code> in its state. The band is
+            <code>showGroupPanel</code>, <code>groupedBy</code> and <code>onGroupedByChanged</code>, and a column's option is
+            <code>groupable</code>. To turn rows into
             columns as well, or to let the user choose the figures, use <a href="expivot">ExPivot</a>.
         </p>
         <DocsExample Title="Positions grouped by desk and instrument" Builtin="typeof(GroupedRows)" Mud="typeof(GroupedRowsMud)"
                      Files="@(["Examples/Grid/GroupedLine.cs"])">
             Open a desk with its toggle, or put the Focus on its name and press Space. Sort by P&amp;L from its header: the
             desks change places by their subtotals, and the lines inside each are sorted too. Filter Instrument: the
-            figures follow, and a desk with nothing left goes. Open a desk and scroll: its row stays at the top.
+            figures follow, and a desk with nothing left goes. Open a desk and scroll: its row stays at the top. Drag
+            Instrument in the band onto Desk, and the instruments are outermost; press a chip's &times; to stop grouping by it.
         </DocsExample>
     </DocsSection>
 

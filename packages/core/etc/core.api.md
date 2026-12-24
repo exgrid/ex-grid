@@ -887,6 +887,7 @@ export interface GridColumn<Row> extends QueryColumn<Row> {
     readonly align?: CellAlign;
     readonly editable?: boolean | ((row: Row) => boolean);
     readonly filterUi?: FilterUi;
+    readonly groupable?: boolean;
     readonly header?: string;
     readonly headerAlign?: CellAlign;
     readonly headingGap?: HeadingGap;
@@ -932,6 +933,8 @@ export const gridCommandIds: Readonly<{
     readonly moveLeft: 'move-left';
     readonly moveRight: 'move-right';
     readonly columnWidth: 'column-width';
+    readonly groupBy: 'group-by';
+    readonly ungroup: 'ungroup';
     readonly selectColumn: 'select-column';
     readonly resizeColumn: 'resize-column';
     readonly moveColumn: 'move-column';
@@ -1275,6 +1278,9 @@ export const gridLabelIds: Readonly<{
     readonly grid: 'grid';
     readonly nameBox: 'name-box';
     readonly formulaBar: 'formula-bar';
+    readonly groupPanel: 'group-panel';
+    readonly groupPanelEmpty: 'group-panel-empty';
+    readonly groupPanelRemove: 'group-panel-remove';
     readonly columnMenu: 'column-menu';
     readonly columnMenuFiltered: 'column-menu-filtered';
     readonly columnFiltered: 'column-filtered';
@@ -1377,7 +1383,7 @@ export interface GridNameBoxSlotContext {
 export function gridNumberOf(value: SnapshotDecimal): number;
 
 // @public
-export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row> {
+export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row>, GroupPanelOptions {
     readonly ariaLabel?: string;
     readonly cellMessage?: (row: Row, column: GridColumn<Row>) => string | undefined | PromiseLike<string | undefined>;
     readonly cellMetrics?: CellTextMetrics;
@@ -1989,6 +1995,13 @@ export interface GridViewStateOptions {
 // @public
 export interface GroupedGridSource<Row> extends InMemoryGridSource<Row> {
     readonly groups: RowGroups<Row>;
+}
+
+// @public
+export interface GroupPanelOptions {
+    readonly groupedBy?: readonly string[];
+    readonly onGroupedByChanged?: (groupedBy: readonly string[]) => void;
+    readonly showGroupPanel?: boolean;
 }
 
 // @public
