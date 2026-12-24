@@ -14,8 +14,8 @@
 
 import { ChartDefinition, FittedCurve, interpolateLinear, interpolateNaturalCubicSpline, SurfaceAxis, SurfaceDefinition } from '@ex-grid/chart';
 import type {
-    AppearanceKeys, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, IntervalBound, IntervalStyle,
-    NamedPosition, PixelSummary, PointColour, PointDetail, PointSize, PriceBar, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
+    AppearanceKeys, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, ForecastPart, IntervalBound,
+    IntervalStyle, NamedPosition, PixelSummary, PointColour, PointDetail, PointSize, PriceBar, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
     SeriesSampler, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
 } from '@ex-grid/chart';
 import { keyOf, noScripts, samplerBy, writerBy, type ScriptCalls, type WireScript } from './scripts';
@@ -95,6 +95,8 @@ export interface WireSeries {
     readonly fromZero: boolean | null;
     readonly interpolated: boolean;
     readonly segments: readonly { readonly from: WireNumber; readonly to: WireNumber; readonly method: string; readonly extrapolated: boolean }[];
+    /** Its Forecast Parts, an end every point is before as `'Infinity'` (ADR-0812). */
+    readonly forecasts: readonly { readonly from: WireNumber; readonly to: WireNumber; readonly meaning: string }[];
     /** The curve it is sampled from, `null` for a series of points. */
     readonly sampler: WireSampler | null;
     readonly x: readonly WireNumber[];
@@ -332,6 +334,7 @@ function series(s: WireSeries, calls: ScriptCalls): ChartSeriesOptions {
         ...(s.fromZero === null ? {} : { fromZero: s.fromZero }),
         interpolated: s.interpolated,
         segments: s.segments.map((g): Segment => ({ from: wireNumber(g.from), to: wireNumber(g.to), method: g.method, extrapolated: g.extrapolated })),
+        forecasts: s.forecasts.map((f): ForecastPart => ({ from: wireNumber(f.from), to: wireNumber(f.to), meaning: f.meaning })),
         ...(sampled === undefined ? {} : { sampler: sampled }),
         // A Price Range's points are its closes, which the definition makes from its rows, as C#'s does.
         ...(s.bars === null

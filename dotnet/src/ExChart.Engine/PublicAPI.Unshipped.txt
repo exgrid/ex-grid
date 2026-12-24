@@ -190,5 +190,29 @@ static ExChart.Engine.ReadingTotal.operator ==(ExChart.Engine.ReadingTotal? left
 ~override ExChart.Engine.PlacedTotal.Equals(object obj) -> bool
 ~override ExChart.Engine.PlacedTotal.ToString() -> string
 static ExChart.Engine.ChartSummary.Figures(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene) -> System.Collections.Generic.IReadOnlyList<string!>!
+ExChart.Engine.ChartSeries.Forecasts.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ForecastPart!>!
+ExChart.Engine.ChartSeries.Forecasts.init -> void
+ExChart.Engine.ChartSpecReading.Remarks.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExChart.Engine.ChartSpecReading.Remarks.init -> void
+ExChart.Engine.ForecastPart
+ExChart.Engine.ForecastPart.<Clone>$() -> ExChart.Engine.ForecastPart!
+ExChart.Engine.ForecastPart.Deconstruct(out double From, out string! Meaning) -> void
+ExChart.Engine.ForecastPart.Equals(ExChart.Engine.ForecastPart? other) -> bool
+ExChart.Engine.ForecastPart.ForecastPart(double From, string! Meaning) -> void
+ExChart.Engine.ForecastPart.From.get -> double
+ExChart.Engine.ForecastPart.From.init -> void
+ExChart.Engine.ForecastPart.Meaning.get -> string!
+ExChart.Engine.ForecastPart.Meaning.init -> void
+ExChart.Engine.ForecastPart.To.get -> double
+ExChart.Engine.ForecastPart.To.init -> void
+ExChart.Engine.SeriesPiece.ForecastLines.get -> ExChart.Engine.EquatableList<ExChart.Engine.EquatableList<ExChart.Engine.DrawnPoint>!>!
+ExChart.Engine.SeriesPiece.ForecastLines.init -> void
+ExChart.Engine.SeriesPiece.ForecastLineStyle.get -> int
+ExChart.Engine.SeriesPiece.ForecastLineStyle.init -> void
 ExChart.Engine.VerticalAxis.FormatCode.get -> string?
 ExChart.Engine.VerticalAxis.FormatCode.init -> void
+override ExChart.Engine.ForecastPart.Equals(object? obj) -> bool
+override ExChart.Engine.ForecastPart.GetHashCode() -> int
+override ExChart.Engine.ForecastPart.ToString() -> string!
+static ExChart.Engine.ForecastPart.operator !=(ExChart.Engine.ForecastPart? left, ExChart.Engine.ForecastPart? right) -> bool
+static ExChart.Engine.ForecastPart.operator ==(ExChart.Engine.ForecastPart? left, ExChart.Engine.ForecastPart? right) -> bool

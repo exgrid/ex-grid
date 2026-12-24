@@ -65,7 +65,8 @@ public static class ChartSummary
             var lowest = min.Y!.Value.ToDouble() < 0 ? $", minimum {s.Write(min.Y!.Value)} at {axis.Write(min.X)}" : "";
             return $"{s.Name}{(s.Stack is { } stack ? $" (stacked in {stack})" : "")}: maximum {s.Write(max.Y!.Value)} at {axis.Write(max.X)}{lowest}.";
         }
-        return $"{s.Name}: maximum {s.Write(max.Y!.Value)} at {axis.Write(max.X)}.";
+        var forecast = Forecasts.At(s, max.X) is { } part ? $" ({part.Meaning})" : "";
+        return $"{s.Name}: maximum {s.Write(max.Y!.Value)} at {axis.Write(max.X)}{forecast}.";
     }
 
     // A Change's walk (ADR-0751): where it starts and ends in range, its largest rise and its largest fall, and what it
@@ -148,7 +149,7 @@ public static class ChartSummary
     {
         var seen = SeenAlong(s, scene);
         if (seen.Count == 0) return $"{s.Name}: no value in range.";
-        string Said(ChartPoint p) => $"{s.Write(p.Y!.Value)} at {axis.Write(p.X)}";
+        string Said(ChartPoint p) => $"{s.Write(p.Y!.Value)} at {axis.Write(p.X)}{Expected(Forecasts.At(s, p.X)?.Meaning)}";
         if (seen.Count == 1) return $"{s.Name}: 1 value, {Said(seen[0])}.";
         var min = seen.MinBy(p => p.Y!.Value.ToDouble());
         var max = seen.MaxBy(p => p.Y!.Value.ToDouble());

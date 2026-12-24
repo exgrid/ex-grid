@@ -133,6 +133,27 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Forecast values">
+        <p>
+            A column often holds what was measured up to last month and what is expected after it. ExChart forecasts
+            nothing, but a series may say which of its values are a forecast, with
+            <code>Forecasts = [new ForecastPart(from, "Forecast")]</code> (ADR-0812): the part runs from that position to the
+            series' last point, or to <code>To</code> where it ends sooner, and says what its values are, such as "Forecast",
+            "Estimate" or "Budget". The line stays one line. Each join that touches a forecast value is drawn in another
+            pattern, dashed unless the series itself or another of its colour in the panel is dashed, and a level's markers there
+            are outlines. A step is drawn so over the periods whose own value is a forecast, as the costs below, which are amounts
+            a month drawn at their height a year.
+        </p>
+        <p>
+            The Notes under the chart say where the forecast starts and how it is drawn, the tooltip says "Forecast" beside such
+            a value, the chart's summary says it of a maximum, the long CSV carries it in <code>Kind</code> and
+            <code>Method</code>, and the table and the wide CSV give those values a column of their own. In TypeScript a
+            series takes <code>forecasts: [{ from, to, meaning }]</code>. An observation, a price range and an interpolated
+            curve take none, and bars none yet: a curve's Segments say which of its values are extrapolated.
+        </p>
+        <DocsExample Builtin="typeof(ForecastParts)" Mud="typeof(ForecastPartsMud)" Files="@(["Examples/Chart/Outlook.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Axes">
         <p>
             <code>ChartAxis.Dates</code>, <code>ChartAxis.Numbers</code> and <code>ChartAxis.Categories</code>

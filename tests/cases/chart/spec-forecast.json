@@ -1,0 +1,950 @@
+{
+  "about": "A Chart Spec's `forecast` (ADR-0812): the column and the values that mark rows as a forecast, what each part is called, a value no row holds said and not refused, and the refusals.",
+  "kind": "chart",
+  "tables": {
+    "plan": {
+      "day": [
+        {
+          "date": "2026-10-01"
+        },
+        {
+          "date": "2026-10-02"
+        },
+        {
+          "date": "2026-10-03"
+        },
+        {
+          "date": "2026-10-04"
+        }
+      ],
+      "pnl": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "scenario": [
+        "Actual",
+        "Actual",
+        "Forecast",
+        "Forecast"
+      ],
+      "mixed": [
+        "Actual",
+        "Estimate",
+        "Forecast",
+        "Forecast"
+      ],
+      "expected": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "flag": [
+        0,
+        0,
+        1,
+        1
+      ]
+    },
+    "desks": {
+      "day": [
+        {
+          "date": "2026-10-01"
+        },
+        {
+          "date": "2026-10-01"
+        },
+        {
+          "date": "2026-10-02"
+        },
+        {
+          "date": "2026-10-02"
+        },
+        {
+          "date": "2026-10-03"
+        },
+        {
+          "date": "2026-10-03"
+        }
+      ],
+      "desk": [
+        "Rates",
+        "FX",
+        "Rates",
+        "FX",
+        "Rates",
+        "FX"
+      ],
+      "pnl": [
+        1,
+        10,
+        2,
+        20,
+        3,
+        30
+      ],
+      "scenario": [
+        "Actual",
+        "Actual",
+        "Actual",
+        "Forecast",
+        "Forecast",
+        "Forecast"
+      ]
+    },
+    "sources": {
+      "n": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "pnl": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "kind": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g"
+      ]
+    },
+    "none": {
+      "day": [],
+      "pnl": [],
+      "scenario": []
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0812: the rows whose column holds the value named are a Forecast Part, called by the value",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "plan",
+            "x": "day",
+            "y": "pnl",
+            "forecast": {
+              "column": "scenario",
+              "values": [
+                "Forecast"
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.forecasts",
+          "is": [
+            {
+              "from": {
+                "date": "2026-10-03"
+              },
+              "to": {
+                "date": "2026-10-04"
+              },
+              "meaning": "Forecast"
+            }
+          ]
+        },
+        {
+          "at": "remarks",
+          "empty": true
+        },
+        {
+          "at": "answer.text",
+          "has": "Forecast from 2026-10-03, drawn dashed."
+        },
+        {
+          "at": "answer.text",
+          "has": "P&L: maximum 4 at 2026-10-04 (Forecast)."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: two values are two parts, and a meaning given makes them one",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "plan",
+            "x": "day",
+            "y": "pnl",
+            "forecast": {
+              "column": "mixed",
+              "values": [
+                "Estimate",
+                "Forecast"
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.forecasts",
+          "is": [
+            {
+              "from": {
+                "date": "2026-10-02"
+              },
+              "to": {
+                "date": "2026-10-02"
+              },
+              "meaning": "Estimate"
+            },
+            {
+              "from": {
+                "date": "2026-10-03"
+              },
+              "to": {
+                "date": "2026-10-04"
+              },
+              "meaning": "Forecast"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: a meaning is said in place of the values",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "plan",
+            "x": "day",
+            "y": "pnl",
+            "forecast": {
+              "column": "mixed",
+              "values": [
+                "Estimate",
+                "Forecast"
+              ],
+              "meaning": "Expected"
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.forecasts",
+          "is": [
+            {
+              "from": {
+                "date": "2026-10-02"
+              },
+              "to": {
+                "date": "2026-10-04"
+              },
+              "meaning": "Expected"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: rows apart are parts of their own",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "plan",
+            "x": "day",
+            "y": "pnl",
+            "forecast": {
+              "column": "mixed",
+              "values": [
+                "Actual",
+                "Forecast"
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.forecasts",
+          "is": [
+            {
+              "from": {
+                "date": "2026-10-01"
+              },
+              "to": {
+                "date": "2026-10-01"
+              },
+              "meaning": "Actual"
+            },
+            {
+              "from": {
+                "date": "2026-10-03"
+              },
+              "to": {
+                "date": "2026-10-04"
+              },
+              "meaning": "Forecast"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: a column of true and false marks a forecast",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "plan",
+            "x": "day",
+            "y": "pnl",
+            "forecast": {
+              "column": "expected",
+              "values": [
+                true
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.forecasts",
+          "is": [
+            {
+              "from": {
+                "date": "2026-10-03"
+              },
+              "to": {
+                "date": "2026-10-04"
+              },
+              "meaning": "Forecast"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: a column of numbers is named as text, and marks a forecast",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "plan",
+            "x": "day",
+            "y": "pnl",
+            "forecast": {
+              "column": "flag",
+              "values": [
+                "1"
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.forecasts",
+          "is": [
+            {
+              "from": {
+                "date": "2026-10-03"
+              },
+              "to": {
+                "date": "2026-10-04"
+              },
+              "meaning": "Forecast"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: each value of a split has parts of its own",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "desks",
+            "x": "day",
+            "y": "pnl",
+            "split": "desk",
+            "forecast": {
+              "column": "scenario",
+              "values": [
+                "Forecast"
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "name",
+          "is": [
+            "Rates",
+            "FX"
+          ]
+        },
+        {
+          "at": "definition.series.0.forecasts",
+          "is": [
+            {
+              "from": {
+                "date": "2026-10-03"
+              },
+              "to": {
+                "date": "2026-10-03"
+              },
+              "meaning": "Forecast"
+            }
+          ]
+        },
+        {
+          "at": "definition.series.1.forecasts",
+          "is": [
+            {
+              "from": {
+                "date": "2026-10-02"
+              },
+              "to": {
+                "date": "2026-10-03"
+              },
+              "meaning": "Forecast"
+            }
+          ]
+        },
+        {
+          "at": "answer.text",
+          "has": "Forecast from 2026-10-03, drawn dashed: Rates."
+        },
+        {
+          "at": "answer.text",
+          "has": "Forecast from 2026-10-02, drawn dashed: FX."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: a value no row holds is said in the Notes and to the AI, with what the column holds, and nothing is refused",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "plan",
+            "x": "day",
+            "y": "pnl",
+            "forecast": {
+              "column": "scenario",
+              "values": [
+                "Forcast"
+              ]
+            }
+          }
+        ],
+        "notes": [
+          "Closed books only."
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.forecasts",
+          "empty": true
+        },
+        {
+          "at": "answer.accepted",
+          "is": true
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "No row's \"scenario\" is \"Forcast\": it holds \"Actual\", \"Forecast\"."
+          ]
+        },
+        {
+          "at": "definition.notes",
+          "is": [
+            "Closed books only.",
+            "No row's \"scenario\" is \"Forcast\": it holds \"Actual\", \"Forecast\"."
+          ]
+        },
+        {
+          "at": "answer.text",
+          "has": "No row's \"scenario\" is \"Forcast\": it holds \"Actual\", \"Forecast\"."
+        },
+        {
+          "at": "answer.text",
+          "lacks": "Closed books only."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: a remark lists five of the values a column holds, and counts the rest",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "sources",
+            "x": "n",
+            "y": "pnl",
+            "forecast": {
+              "column": "kind",
+              "values": [
+                "z"
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "remarks",
+          "is": [
+            "No row's \"kind\" is \"z\": it holds \"a\", \"b\", \"c\", \"d\", \"e\" and 2 more."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: two series that ask for the same are told once",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "plan",
+            "x": "day",
+            "y": "pnl",
+            "forecast": {
+              "column": "scenario",
+              "values": [
+                "Plan"
+              ]
+            }
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "data": "plan",
+            "x": "day",
+            "y": "pnl",
+            "forecast": {
+              "column": "scenario",
+              "values": [
+                "Plan"
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "remarks",
+          "count": true,
+          "is": 1
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: a table with no rows has nothing to say",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "none",
+            "x": "day",
+            "y": "pnl",
+            "forecast": {
+              "column": "scenario",
+              "values": [
+                "Forecast"
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.forecasts",
+          "empty": true
+        },
+        {
+          "at": "remarks",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: a forecast is an object",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "plan",
+            "x": "day",
+            "y": "pnl",
+            "forecast": "scenario"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].forecast",
+        "message": "series[0].forecast is a JSON object: the column that says which rows are a forecast, and the values it holds there."
+      }
+    },
+    {
+      "name": "ADR-0812: its keys are known",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "plan",
+            "x": "day",
+            "y": "pnl",
+            "forecast": {
+              "column": "scenario",
+              "values": [
+                "Forecast"
+              ],
+              "from": "2026-10-03"
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].forecast.from",
+        "message": "series[0].forecast.from is not part of a Chart Spec: series[0].forecast takes column, values, meaning."
+      }
+    },
+    {
+      "name": "ADR-0812: its column is one of the table's",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "plan",
+            "x": "day",
+            "y": "pnl",
+            "forecast": {
+              "column": "kind",
+              "values": [
+                "Forecast"
+              ]
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].forecast.column",
+        "message": "series[0].forecast.column: \"plan\" has no column \"kind\"; its columns are day, pnl, scenario, mixed, expected, flag."
+      }
+    },
+    {
+      "name": "ADR-0812: its values are named",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "plan",
+            "x": "day",
+            "y": "pnl",
+            "forecast": {
+              "column": "scenario"
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].forecast.values",
+        "message": "series[0].forecast.values is missing: it lists the values of \"scenario\" that mark a row as a forecast, such as [\"Forecast\"]."
+      }
+    },
+    {
+      "name": "ADR-0812: at least one value is named",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "plan",
+            "x": "day",
+            "y": "pnl",
+            "forecast": {
+              "column": "scenario",
+              "values": []
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].forecast.values",
+        "message": "series[0].forecast.values is missing: it lists the values of \"scenario\" that mark a row as a forecast, such as [\"Forecast\"]."
+      }
+    },
+    {
+      "name": "ADR-0812: a number is named as text",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "plan",
+            "x": "day",
+            "y": "pnl",
+            "forecast": {
+              "column": "flag",
+              "values": [
+                1
+              ]
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].forecast.values[0]",
+        "message": "series[0].forecast.values[0] is text, or true or false: a number the column holds is written as text, such as \"1\"."
+      }
+    },
+    {
+      "name": "ADR-0812: an empty meaning is refused",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "plan",
+            "x": "day",
+            "y": "pnl",
+            "forecast": {
+              "column": "scenario",
+              "values": [
+                "Forecast"
+              ],
+              "meaning": " "
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].forecast.meaning",
+        "message": "series[0].forecast.meaning says what the values are, such as \"Forecast\", \"Estimate\" or \"Budget\"; leave it out to say the column's own value."
+      }
+    },
+    {
+      "name": "ADR-0812: an observation has no line to change",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "observation",
+            "data": "plan",
+            "x": "day",
+            "y": "pnl",
+            "forecast": {
+              "column": "scenario",
+              "values": [
+                "Forecast"
+              ]
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].forecast",
+        "message": "series[0].forecast belongs to a series a line or a step runs through, a level, a rateOverInterval or an amountPerPeriod; a observation says nothing of which rows are expected."
+      }
+    },
+    {
+      "name": "ADR-0812, ADR-0750: an amount's bars are not drawn as a forecast yet",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "plan",
+            "x": "day",
+            "y": "pnl",
+            "forecast": {
+              "column": "scenario",
+              "values": [
+                "Forecast"
+              ]
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].forecast",
+        "message": "series[0].forecast belongs to a series a line or a step runs through, a level, a rateOverInterval or an amountPerPeriod; kind \"amount\" is drawn as bars, which are not drawn as a forecast yet."
+      }
+    },
+    {
+      "name": "ADR-0812: which rows are a forecast is known only from every row, so a Chart Source is not asked",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "sources",
+            "x": "n",
+            "y": "pnl",
+            "forecast": {
+              "column": "kind",
+              "values": [
+                "a"
+              ]
+            }
+          }
+        ]
+      },
+      "sources": {
+        "pixels": 100,
+        "versions": {
+          "sources": [
+            1
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].forecast",
+        "message": "series[0].forecast is one value a point, and a point read from a Chart Source stands for every row of its pixel; a series read from one draws its line from x and y.",
+        "asked": 0
+      }
+    }
+  ]
+}

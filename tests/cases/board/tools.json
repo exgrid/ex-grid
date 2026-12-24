@@ -519,7 +519,8 @@
               "colourAs": {
                 "type": "string",
                 "description": "The id of another series, whose colour this one takes, such as a plan dashed in its actual's colour. Never a colour's name."
-              }
+              },
+              "forecast": { "$ref": "#/$defs/forecast" }
             }
           },
           "interval": {
@@ -537,6 +538,22 @@
                 "enum": ["whiskers", "band"],
                 "description": "Whiskers at each point, or a level's band joining neighbours; by default whiskers."
               }
+            }
+          },
+          "forecast": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["column", "values"],
+            "description": "The rows of a level, a rateOverInterval or an amountPerPeriod that are expected and not measured: its line changes its pattern there, and the chart says so. One series holds both, never two.",
+            "properties": {
+              "column": { "type": "string", "description": "The column that says which rows they are, such as scenario." },
+              "values": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": ["string", "boolean"] },
+                "description": "Its values that mark such a row, such as [\"Forecast\"] or [true]."
+              },
+              "meaning": { "type": "string", "description": "What those rows are, such as Estimate; by default the column's own text, else Forecast." }
             }
           },
           "edges": {

@@ -1,0 +1,1408 @@
+{
+  "about": "The parts of a series whose values are expected rather than measured (ADR-0812): the line's pattern there, the markers, and what the Notes, the tooltip, the summary and the files say.",
+  "kind": "chart",
+  "definitions": {
+    "plan": {
+      "axis": {
+        "values": "numbers",
+        "title": "Months"
+      },
+      "series": [
+        {
+          "id": "a",
+          "name": "P&L",
+          "kind": "level",
+          "points": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              4,
+              5
+            ]
+          ],
+          "forecasts": [
+            {
+              "from": 3,
+              "meaning": "Forecast"
+            }
+          ],
+          "keys": {
+            "colour": "a",
+            "marker": "circle"
+          }
+        }
+      ]
+    },
+    "middle": {
+      "axis": {
+        "values": "numbers",
+        "title": "Months"
+      },
+      "series": [
+        {
+          "id": "a",
+          "name": "P&L",
+          "kind": "level",
+          "points": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              5,
+              6
+            ]
+          ],
+          "forecasts": [
+            {
+              "from": 2,
+              "to": 3,
+              "meaning": "Estimate"
+            }
+          ]
+        }
+      ]
+    },
+    "desks": {
+      "axis": {
+        "values": "numbers",
+        "title": "Months"
+      },
+      "series": [
+        {
+          "id": "a",
+          "name": "Rates",
+          "kind": "level",
+          "points": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              4,
+              5
+            ]
+          ],
+          "forecasts": [
+            {
+              "from": 3,
+              "meaning": "Forecast"
+            }
+          ],
+          "keys": {
+            "colour": "r"
+          }
+        },
+        {
+          "id": "b",
+          "name": "FX",
+          "kind": "level",
+          "points": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              4,
+              5
+            ]
+          ],
+          "forecasts": [
+            {
+              "from": 3,
+              "meaning": "Forecast"
+            }
+          ],
+          "keys": {
+            "colour": "f"
+          }
+        },
+        {
+          "id": "c",
+          "name": "Limit",
+          "kind": "level",
+          "points": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              4,
+              5
+            ]
+          ],
+          "keys": {
+            "colour": "l"
+          }
+        }
+      ]
+    },
+    "budgeted": {
+      "axis": {
+        "values": "numbers",
+        "title": "Months"
+      },
+      "series": [
+        {
+          "id": "a",
+          "name": "Actual",
+          "kind": "level",
+          "points": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              4,
+              5
+            ]
+          ],
+          "forecasts": [
+            {
+              "from": 3,
+              "meaning": "Forecast"
+            }
+          ],
+          "keys": {
+            "colour": "d",
+            "lineStyle": "solid"
+          }
+        },
+        {
+          "id": "b",
+          "name": "Budget",
+          "kind": "level",
+          "points": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              4,
+              5
+            ]
+          ],
+          "keys": {
+            "colour": "d",
+            "lineStyle": "dashed"
+          }
+        }
+      ]
+    },
+    "amounts": {
+      "axis": {
+        "values": "dates"
+      },
+      "series": [
+        {
+          "id": "a",
+          "name": "Theta",
+          "kind": "amountPerPeriod",
+          "step": "preceding",
+          "points": [
+            [
+              {
+                "date": "2026-01-31"
+              },
+              null
+            ],
+            [
+              {
+                "date": "2026-02-28"
+              },
+              28
+            ],
+            [
+              {
+                "date": "2026-03-31"
+              },
+              62
+            ],
+            [
+              {
+                "date": "2026-04-30"
+              },
+              60
+            ]
+          ],
+          "forecasts": [
+            {
+              "from": {
+                "date": "2026-03-31"
+              },
+              "meaning": "Forecast"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0812: a level's line changes at the last measured point, and its markers in the part are outlines",
+      "definition": "plan",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.lines",
+          "count": true,
+          "is": 1
+        },
+        {
+          "at": "panels.0.series.0.lines.0",
+          "count": true,
+          "is": 3
+        },
+        {
+          "at": "panels.0.series.0.forecastLines",
+          "count": true,
+          "is": 1
+        },
+        {
+          "at": "panels.0.series.0.forecastLines.0",
+          "count": true,
+          "is": 3
+        },
+        {
+          "at": "panels.0.series.0.forecastLineStyle",
+          "is": 1
+        },
+        {
+          "at": "panels.0.series.0.markers",
+          "map": "filled",
+          "is": [
+            true,
+            true,
+            true,
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: a part inside the series is joined on both sides, and the line goes on after it",
+      "definition": "middle",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.lines",
+          "map": "length",
+          "is": [
+            2,
+            2
+          ]
+        },
+        {
+          "at": "panels.0.series.0.forecastLines",
+          "count": true,
+          "is": 1
+        },
+        {
+          "at": "panels.0.series.0.forecastLines.0",
+          "count": true,
+          "is": 4
+        },
+        {
+          "at": "notes",
+          "has": "Estimate from 2Y to 3Y, drawn dashed."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: a series that is a forecast throughout has no measured line",
+      "definition": {
+        "axis": {
+          "values": "numbers",
+          "title": "Months"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Plan",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ]
+            ],
+            "forecasts": [
+              {
+                "from": 0,
+                "meaning": "Budget"
+              }
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.lines",
+          "empty": true
+        },
+        {
+          "at": "panels.0.series.0.forecastLines.0",
+          "count": true,
+          "is": 5
+        },
+        {
+          "at": "notes",
+          "has": "Budget from 0Y, drawn dashed."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: a part between two points covers no value, so nothing is drawn or said",
+      "definition": {
+        "axis": {
+          "values": "numbers",
+          "title": "Months"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "P&L",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ]
+            ],
+            "forecasts": [
+              {
+                "from": 2.2,
+                "to": 2.8,
+                "meaning": "Forecast"
+              }
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.lines.0",
+          "count": true,
+          "is": 5
+        },
+        {
+          "at": "panels.0.series.0.forecastLines",
+          "empty": true
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: a missing value in a part is a gap, as anywhere",
+      "definition": {
+        "axis": {
+          "values": "numbers",
+          "title": "Months"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "P&L",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                null
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ]
+            ],
+            "forecasts": [
+              {
+                "from": 2,
+                "meaning": "Forecast"
+              }
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.forecastLines",
+          "count": true,
+          "is": 1
+        },
+        {
+          "at": "panels.0.series.0.forecastLines.0",
+          "count": true,
+          "is": 2
+        },
+        {
+          "at": "notes",
+          "has": "Forecast from 3Y, drawn dashed."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: a series without one is drawn as before",
+      "definition": {
+        "axis": {
+          "values": "numbers",
+          "title": "Months"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "P&L",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.forecastLines",
+          "empty": true
+        },
+        {
+          "at": "panels.0.series.0.forecastLineStyle",
+          "is": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: the Notes say a part once for the series that share it, and name them where not every series does",
+      "definition": "desks",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "notes",
+          "is": [
+            "Forecast from 3Y, drawn dashed: Rates, FX."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: hiding the others leaves the names out",
+      "definition": "desks",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {
+          "hidden": [
+            "c"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "notes",
+          "is": [
+            "Forecast from 3Y, drawn dashed."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: a forecast beside a dashed plan of its colour is dotted, and stays so when the plan is hidden",
+      "build": {
+        "both": {
+          "definition": "budgeted",
+          "scene": {
+            "metrics": {
+              "width": 800,
+              "height": 400
+            }
+          }
+        },
+        "alone": {
+          "definition": "budgeted",
+          "scene": {
+            "metrics": {
+              "width": 800,
+              "height": 400
+            },
+            "view": {
+              "hidden": [
+                "b"
+              ]
+            }
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "both.panels.0.series.0.forecastLineStyle",
+          "is": 2
+        },
+        {
+          "at": "alone.panels.0.series.0.forecastLineStyle",
+          "is": 2
+        },
+        {
+          "at": "alone.notes",
+          "is": [
+            "Forecast from 3Y, drawn dotted."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: a dashed series' own forecast is dotted",
+      "definition": {
+        "axis": {
+          "values": "numbers",
+          "title": "Months"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Plan",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ]
+            ],
+            "keys": {
+              "colour": "p",
+              "lineStyle": "dashed"
+            },
+            "forecasts": [
+              {
+                "from": 3,
+                "meaning": "Forecast"
+              }
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.forecastLineStyle",
+          "is": 2
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: a dashed plan in another colour takes no pattern from it",
+      "definition": {
+        "axis": {
+          "values": "numbers",
+          "title": "Months"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Actual",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ]
+            ],
+            "keys": {
+              "colour": "a"
+            },
+            "forecasts": [
+              {
+                "from": 3,
+                "meaning": "Forecast"
+              }
+            ]
+          },
+          {
+            "id": "b",
+            "name": "Budget",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ]
+            ],
+            "keys": {
+              "colour": "b",
+              "lineStyle": "dashed"
+            }
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.forecastLineStyle",
+          "is": 1
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: a step's level is drawn so where its own value is forecast, and its ends keep saying which side it is taken at",
+      "definition": "amounts",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.lines",
+          "count": true,
+          "is": 1
+        },
+        {
+          "at": "panels.0.series.0.forecastLines",
+          "count": true,
+          "is": 2
+        },
+        {
+          "at": "panels.0.series.0.markers",
+          "where": {
+            "filled": true
+          },
+          "count": true,
+          "is": 3
+        },
+        {
+          "at": "notes",
+          "has": "Forecast from 2026-03-31, drawn dashed."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: the tooltip says what the value is",
+      "build": {
+        "measured": {
+          "definition": "plan",
+          "reading": {
+            "metrics": {
+              "width": 800,
+              "height": 400
+            },
+            "view": {},
+            "at": {
+              "position": 2,
+              "panel": 0,
+              "pointerY": 0
+            }
+          }
+        },
+        "expected": {
+          "definition": "plan",
+          "reading": {
+            "metrics": {
+              "width": 800,
+              "height": 400
+            },
+            "view": {},
+            "at": {
+              "position": 3,
+              "panel": 0,
+              "pointerY": 0
+            }
+          }
+        },
+        "amount": {
+          "definition": "amounts",
+          "reading": {
+            "metrics": {
+              "width": 800,
+              "height": 400
+            },
+            "view": {},
+            "at": {
+              "position": {
+                "date": "2026-03-15"
+              },
+              "panel": 0,
+              "pointerY": 0
+            }
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "measured.lines.0.note",
+          "is": null
+        },
+        {
+          "at": "expected.lines.0.note",
+          "is": "Forecast"
+        },
+        {
+          "at": "expected.lines.0.value",
+          "is": "4"
+        },
+        {
+          "at": "amount.lines.0.note",
+          "is": "2026-02-28 – 2026-03-31, Forecast"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: the summary says that a maximum is a forecast",
+      "build": {
+        "plan": {
+          "definition": "plan",
+          "summary": {
+            "metrics": {
+              "width": 800,
+              "height": 400
+            },
+            "view": {},
+            "title": "P&L"
+          }
+        },
+        "middle": {
+          "definition": "middle",
+          "summary": {
+            "metrics": {
+              "width": 800,
+              "height": 400
+            },
+            "view": {},
+            "title": "P&L"
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "plan",
+          "has": "P&L: maximum 5 at 4 (Forecast)."
+        },
+        {
+          "at": "middle",
+          "has": "P&L: maximum 6 at 5."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: the long file gives such a row its kind, and what it is as its method",
+      "definition": "middle",
+      "csv": {
+        "form": "long",
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "﻿Series,Months,Value,Kind,Method\r\nP&L,0,1,quoted,\r\nP&L,1,2,quoted,\r\nP&L,2,3,forecast,Estimate\r\nP&L,3,4,forecast,Estimate\r\nP&L,4,5,quoted,\r\nP&L,5,6,quoted,\r\n"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: the wide file gives the forecast values a column of their own",
+      "definition": "middle",
+      "csv": {
+        "form": "wide",
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "﻿Months,P&L,P&L (Estimate)\r\n0,1,\r\n1,2,\r\n2,,3\r\n3,,4\r\n4,5,\r\n5,6,\r\n"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: a part says what its values are",
+      "definition": {
+        "axis": {
+          "values": "numbers",
+          "title": "Months"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "P&L",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ]
+            ],
+            "forecasts": [
+              {
+                "from": 3,
+                "meaning": " "
+              }
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'P&L' has a Forecast Part that does not say what it is: name it (\"Forecast\", \"Estimate\", \"Budget\")."
+    },
+    {
+      "name": "ADR-0812: a part ends where it starts or later",
+      "definition": {
+        "axis": {
+          "values": "numbers",
+          "title": "Months"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "P&L",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ]
+            ],
+            "forecasts": [
+              {
+                "from": 3,
+                "to": 2,
+                "meaning": "Forecast"
+              }
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'P&L' has a Forecast Part, 'Forecast', that ends before it starts."
+    },
+    {
+      "name": "ADR-0812: a value is in one part",
+      "definition": {
+        "axis": {
+          "values": "numbers",
+          "title": "Months"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "P&L",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ]
+            ],
+            "forecasts": [
+              {
+                "from": 3,
+                "meaning": "Budget"
+              },
+              {
+                "from": 1,
+                "to": 3,
+                "meaning": "Forecast"
+              }
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'P&L' has two Forecast Parts at 3, 'Forecast' and 'Budget': a value is one or the other."
+    },
+    {
+      "name": "ADR-0812: an Observation has none",
+      "definition": {
+        "axis": {
+          "values": "numbers",
+          "title": "Months"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Trades",
+            "kind": "observation",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ]
+            ],
+            "forecasts": [
+              {
+                "from": 3,
+                "meaning": "Forecast"
+              }
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Trades' has a Forecast Part, which belongs to a series whose points a line or a step runs through: a Level, a rate over an interval or an amount per period."
+    },
+    {
+      "name": "ADR-0812, ADR-0750: bars are not drawn as a forecast yet",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Jan",
+            "Feb"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Fees",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ],
+            "forecasts": [
+              {
+                "from": 1,
+                "meaning": "Forecast"
+              }
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Fees' has a Forecast Part, and is drawn as bars, which are not drawn as a forecast yet: a series whose points a line or a step runs through takes one."
+    },
+    {
+      "name": "ADR-0812, ADR-0753: a level's line changes its pattern on a down axis too",
+      "definition": {
+        "axis": {
+          "values": "numbers",
+          "down": true
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Rate",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ]
+            ],
+            "forecasts": [
+              {
+                "from": 2,
+                "meaning": "Forecast"
+              }
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.lines.0",
+          "count": true,
+          "is": 2
+        },
+        {
+          "at": "panels.0.series.0.forecastLines.0",
+          "count": true,
+          "is": 3
+        }
+      ]
+    },
+    {
+      "name": "ADR-0812: an interpolated curve says it by its Segments",
+      "definition": {
+        "axis": {
+          "values": "numbers",
+          "title": "Months"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Curve",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ]
+            ],
+            "interpolated": true,
+            "forecasts": [
+              {
+                "from": 3,
+                "meaning": "Forecast"
+              }
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Curve' has a Forecast Part, but its values are a function's or interpolated: a Segment says which of them are extrapolated."
+    }
+  ]
+}

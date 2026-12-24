@@ -15,9 +15,9 @@ public static partial class ChartCsv
     private const string Bom = "﻿";
 
     /// <summary>
-    /// A row per point: Series, the axis' title, Value, Kind (quoted, interpolated, extrapolated; a
+    /// A row per point: Series, the axis' title, Value, Kind (quoted, interpolated, extrapolated, forecast; a
     /// Price Range's columns are "price range", an Interval's bounds "interval"; a Change's are change, total and
-    /// sum) and Method (the Segment's). Its empty Value is only ever a missing one.
+    /// sum) and Method (the Segment's, or what a forecast is). Its empty Value is only ever a missing one.
     /// </summary>
     /// <param name="definition">The chart.</param>
     /// <param name="metrics">Its size, which decides the points a sampled series shows.</param>
@@ -74,7 +74,7 @@ public static partial class ChartCsv
 
     /// <summary>
     /// A row per position, a column per series — an Interpolated series' column says so, a series with
-    /// extrapolated points has a column of its own for them, and a Change has two: its changes, and where its
+    /// extrapolated points, or forecast ones (ADR-0812), has a column of its own for them, and a Change has two: its changes, and where its
     /// walk stands after each position. An empty cell cannot tell a
     /// missing value from a position the series has no point at; the long form can.
     /// </summary>
@@ -122,11 +122,16 @@ public static partial class ChartCsv
             }
             var main = new Dictionary<double, string>();
             var extra = new Dictionary<double, string>();
+            var forecasts = s.Forecasts.Select(f => f.Meaning).Distinct().Select(m => (Meaning: m, Values: new Dictionary<double, string>())).ToList();
             foreach (var p in points)
-                (KindOf(s, p.X).Kind == "extrapolated" ? extra : main)[p.X] = p.Y?.ToInvariantString() ?? "";
+            {
+                var (kind, method) = KindOf(s, p.X);
+                (kind == "extrapolated" ? extra : kind == "forecast" ? forecasts.First(f => f.Meaning == method).Values : main)[p.X] = p.Y?.ToInvariantString() ?? "";
+            }
             var name = s.Interpolated ? $"{s.Name} (interpolated)" : s.Name;
             columns.Add((name, main));
             if (extra.Count > 0) columns.Add(($"{s.Name} (extrapolated)", extra));
+            columns.AddRange(forecasts.Where(f => f.Values.Count > 0).Select(f => ($"{s.Name} ({f.Meaning})", f.Values)));
             columns.AddRange(Extra(s, points));
         }
         var rows = columns.SelectMany(c => c.Values.Keys).Distinct().Order()
@@ -253,6 +258,7 @@ public static partial class ChartCsv
     {
         var g = s.Segments.FirstOrDefault(g => g.From <= x && x < g.To) ?? s.Segments.LastOrDefault(g => g.To == x);
         if (s.Kind == SeriesKind.Observation) return ("observed", "");
+        if (Forecasts.At(s, x) is { } part) return ("forecast", part.Meaning);
         if (g?.Extrapolated == true) return ("extrapolated", g.Method);
         return (s.Interpolated ? "interpolated" : "quoted", g?.Method ?? "");
     }

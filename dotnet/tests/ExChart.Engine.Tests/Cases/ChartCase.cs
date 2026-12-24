@@ -500,7 +500,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             Allow(e, "a fitted series", "id", "name", "curve");
             return Fitted(fitted).Series(e.GetProperty("id").GetString()!, e.GetProperty("name").GetString()!);
         }
-        Allow(e, "a series", "id", "name", "kind", "step", "axis", "panel", "keys", "fromZero", "interpolated", "segments", "points", "colourBy", "sizeBy",
+        Allow(e, "a series", "id", "name", "kind", "step", "axis", "panel", "keys", "fromZero", "interpolated", "segments", "forecasts", "points", "colourBy", "sizeBy",
             "details", "edges", "bars", "mergeTo", "interval", "xInterval", "thinned", "sampler", "format", "formatCode", "stack");
         var id = e.GetProperty("id").GetString()!;
         // A series that leaves out its kind declares none, which the definition refuses (ADR-0253).
@@ -524,6 +524,16 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                     Allow(g, "a segment", "from", "to", "method", "extrapolated");
                     return new Segment(Position(g.GetProperty("from")), Position(g.GetProperty("to")), g.GetProperty("method").GetString()!,
                         g.TryGetProperty("extrapolated", out var x) && x.GetBoolean());
+                }).ToList(),
+            };
+        if (e.TryGetProperty("forecasts", out var forecasts))
+            s = s with
+            {
+                Forecasts = forecasts.EnumerateArray().Select(g =>
+                {
+                    Allow(g, "a forecast part", "from", "to", "meaning");
+                    var part = new ForecastPart(Position(g.GetProperty("from")), g.GetProperty("meaning").GetString()!);
+                    return g.TryGetProperty("to", out var to) ? part with { To = Position(to) } : part;
                 }).ToList(),
             };
         if (e.TryGetProperty("points", out var points)) s = s with { Points = Points(points) };
@@ -1252,7 +1262,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         }
         var answer = new JsonObject
         {
-            ["title"] = reading.Title, ["definition"] = definition, ["surface"] = Serialise(reading.Surface),
+            ["title"] = reading.Title, ["definition"] = definition, ["surface"] = Serialise(reading.Surface), ["remarks"] = Serialise(reading.Remarks),
             ["answer"] = new JsonObject { ["accepted"] = told.Accepted, ["text"] = told.Text },
         };
         Assert.True(checks.GetArrayLength() > 0, $"\"{Name}\" checks nothing.");

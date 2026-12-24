@@ -161,7 +161,10 @@ const barFills: readonly (readonly [cls: string, roles: readonly BarRole[]])[] =
     [fallClass, ['fall']],
 ];
 
-/** One series: its lines as one path, its markers as two (filled and open), its extrapolated ranges. Its node count does not grow with its points (CH-3). */
+const polylines = (lines: SeriesPiece['lines'], at: Place): string =>
+    lines.map(line => line.map((point, i) => `${i === 0 ? 'M' : 'L'}${at(point.x, point.y)}`).join('')).join('');
+
+/** One series: its lines as one path and its forecast's as another, its markers as two (filled and open), its extrapolated ranges. Its node count does not grow with its points (CH-3). */
 export function seriesMarkup(piece: SeriesPiece, plot: Box, lineHeight: number, down: boolean): string {
     const at = down ? lying : across;
     let out = '';
@@ -182,11 +185,11 @@ export function seriesMarkup(piece: SeriesPiece, plot: Box, lineHeight: number, 
                 : rect(b.x - b.halfWidth, b.baseY, b.x + b.halfWidth, b.endY))).join(''));
         }
     }
-    let d = '';
-    for (const line of piece.lines) {
-        line.forEach((point, i) => { d += `${i === 0 ? 'M' : 'L'}${at(point.x, point.y)}`; });
+    out += element('path', [['class', 'ex-chart-path'], ['d', polylines(piece.lines, at)]]);
+    if (piece.forecastLines.length > 0) {
+        // Where the values are a forecast, the line's own colour in another pattern (ADR-0812).
+        out += element('path', [['class', `ex-chart-path ex-chart-forecast-${String(piece.forecastLineStyle)}`], ['d', polylines(piece.forecastLines, at)]]);
     }
-    out += element('path', [['class', 'ex-chart-path'], ['d', d]]);
 
     const r = lineHeight / 5;
     let filled = '';

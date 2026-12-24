@@ -363,6 +363,17 @@ public class ScriptChartTests : BunitContext
         Assert.Contains("where the walk stands", refused, StringComparison.Ordinal);
     }
 
+    [Fact] // ADR-0812: a Forecast Part crosses with its meaning, and one with no end as the number JSON cannot hold
+    public void A_forecast_part_crosses_with_its_meaning()
+    {
+        var plan = ChartSeries.Of("a", "A", SeriesKind.Level, [P(0, 1), P(1, 2), P(2, 3)]) with
+        {
+            Forecasts = [new ForecastPart(0, "Estimate") { To = 0 }, new ForecastPart(2, "Forecast")],
+        };
+        var forecasts = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Numbers(), [plan])).Json).GetProperty("series")[0].GetProperty("forecasts");
+        Assert.Equal("""[{"from":0,"to":0,"meaning":"Estimate"},{"from":2,"to":"Infinity","meaning":"Forecast"}]""", forecasts.GetRawText());
+    }
+
     [Fact] // ADR-0420: a format code crosses as itself, for the Script Core's reader to write every value by, so a candle's change is written by it too
     public void A_format_code_crosses_as_itself_in_place_of_texts()
     {

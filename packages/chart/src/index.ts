@@ -15,8 +15,8 @@
  */
 export type {
     AppearanceKeys, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxis, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeries,
-    ChartSeriesOptions, ChartValue, IntervalBound, IntervalStyle, MarkerShape, NamedPosition, PixelSummary, PointColour, PointDetail,
-    PointSize, PriceBar, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, StepSide, WalkPart,
+    ChartSeriesOptions, ChartValue, ForecastPart, IntervalBound, IntervalStyle, MarkerShape, NamedPosition, PixelSummary, PointColour,
+    PointDetail, PointSize, PriceBar, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, StepSide, WalkPart,
 } from './model';
 export type { BarRole } from './bars';
 export { ChartDefinition } from './definition';

@@ -217,6 +217,18 @@ describe('createChart', () => {
         expect(seriesNodes(10)).toBe(seriesNodes(10_000));
     });
 
+    it('ADR-0812: a forecast is one more path of its series, classed by its own pattern, and a series without one has none', () => {
+        const { root } = mount({ definition: new ChartDefinition({
+            axis: { values: 'numbers' },
+            series: [
+                { id: 'a', name: 'Actual', kind: 'level', points: points([1, 2, 3, 4]), keys: { colour: 'd' }, forecasts: [{ from: 2, meaning: 'Forecast' }] },
+                { id: 'b', name: 'Budget', kind: 'level', points: points([2, 3, 4, 5]), keys: { colour: 'd', lineStyle: 'dashed' } },
+            ],
+        }) });
+        const paths = [...root.querySelectorAll('g.ex-chart-series')].map(g => [...g.querySelectorAll('path.ex-chart-path')].map(p => p.getAttribute('class')));
+        expect(paths).toEqual([['ex-chart-path', 'ex-chart-path ex-chart-forecast-2'], ['ex-chart-path']]);
+    });
+
     it('ADR-0270, ADR-0252: a pointer move reads its position and rewrites only the tooltip and the guide', () => {
         const { root } = mount({ definition: definition() });
         const drawn = [...q(root, 'svg').children].filter(c => !c.classList.contains('ex-chart-guide'));

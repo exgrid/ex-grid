@@ -31,6 +31,15 @@ public sealed record PointDetail(string Title, IReadOnlyList<string?> Values);
 /// <param name="Extrapolated">Whether the range lies beyond the quotes.</param>
 public sealed record Segment(double From, double To, string Method, bool Extrapolated = false);
 
+/// <summary>A range of a series' positions whose values the Consumer expects rather than measured, and what they are (ADR-0812).</summary>
+/// <param name="From">The first position of the part.</param>
+/// <param name="Meaning">What the values are: "Forecast", "Estimate", "Budget"; required.</param>
+public sealed record ForecastPart(double From, string Meaning)
+{
+    /// <summary>The last position, itself in the part; by default every point from <see cref="From"/> on is.</summary>
+    public double To { get; init; } = double.PositiveInfinity;
+}
+
 /// <summary>The keys a series' look is chosen by; the same key always takes the same look (ADR-0256).</summary>
 /// <param name="Colour">The colour key.</param>
 /// <param name="LineStyle">The line-style key, or null for a solid line.</param>

@@ -68,7 +68,8 @@ export function answerChartSpec(
     const missing = definition.series.reduce((sum, s) => sum + s.points.filter(p => p.y === null).length, 0);
     parts.push(missing === 0 ? 'No point is missing.'
         : `${String(missing)} ${missing === 1 ? 'point is' : 'points are'} missing, drawn as ${missing === 1 ? 'a gap' : 'gaps'}.`);
-    parts.push(...except(scene.notes, definition.notes));
+    // The spec's own notes are the AI's words; what the reading found to say is not (ADR-0812).
+    parts.push(...except(scene.notes, definition.notes.filter(n => !reading.remarks.includes(n))));
     return { accepted: true, text: parts.join(' '), reading };
 }
 

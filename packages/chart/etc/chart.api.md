@@ -326,6 +326,7 @@ export interface ChartSeries {
     readonly details: readonly PointDetail[];
     readonly edges: readonly ChartEdge[];
     readonly effectiveKeys: AppearanceKeys;
+    readonly forecasts: readonly Required<ForecastPart>[];
     readonly format?: (value: ChartValue) => string;
     readonly formatCode?: string;
     readonly fromZero?: boolean;
@@ -355,6 +356,7 @@ export interface ChartSeriesOptions {
     readonly colourBy?: PointColour;
     readonly details?: readonly PointDetail[];
     readonly edges?: readonly ChartEdge[];
+    readonly forecasts?: readonly ForecastPart[];
     readonly format?: (value: ChartValue) => string;
     readonly formatCode?: string;
     readonly fromZero?: boolean;
@@ -423,6 +425,7 @@ export type ChartSpecAnswer = {
 export class ChartSpecReading {
     constructor(options: ChartSpecReadingOptions);
     get definition(): ChartDefinition;
+    get remarks(): readonly string[];
     get surface(): SurfaceDefinition | undefined;
     get title(): string;
 }
@@ -431,6 +434,7 @@ export class ChartSpecReading {
 export type ChartSpecReadingOptions = {
     readonly title: string;
     readonly definition: ChartDefinition;
+    readonly remarks?: readonly string[];
 } | {
     readonly title: string;
     readonly surface: SurfaceDefinition;
@@ -643,6 +647,13 @@ export interface FittedCurveOptions {
 
 // @public
 export function fitTheilSen(xs: readonly number[], ys: readonly number[], space?: FitSpace): FittedCurve;
+
+// @public
+export interface ForecastPart {
+    readonly from: number;
+    readonly meaning: string;
+    readonly to?: number;
+}
 
 // @public
 export interface GridCell {
@@ -1088,6 +1099,8 @@ export interface SeriesPiece {
     readonly colourDiverging: boolean;
     readonly edges: readonly DrawnEdge[];
     readonly extrapolated: readonly (readonly [from: number, to: number])[];
+    readonly forecastLines: readonly (readonly DrawnPoint[])[];
+    readonly forecastLineStyle: number;
     readonly id: string;
     readonly interpolated: boolean;
     readonly intervalMeaning: string | null;
