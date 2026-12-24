@@ -47,6 +47,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'Columns whose Editable asks the row: a blank line takes typing in one column, a record in the others, and a write that covers a cell whose row answers no is refused whole (ADR-0520).',
     },
     {
+        route: 'column-editors', title: 'Column editors', group: 'Interaction',
+        description: 'Columns that say how their cells are written: a list to choose from, a list each row decides, a number with bounds and a step, and a checkbox (ADR-0850).',
+    },
+    {
         route: 'group-toggle', title: 'Header Groups that open and close', group: 'Interaction',
         description: 'A Header Group\'s toggle and Alt+Shift+Up/Down ask the page to show or hide its columns, and a closed group\'s Hidden Mark says what they hold (ADR-0400).',
     },

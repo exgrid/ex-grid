@@ -72,6 +72,13 @@ public static class BuiltInCommandLabels
         ComputedColumnLabelIds.WholeColumn => "[" + ComputedColumnLabelIds.ColumnPlaceholder + "] is the whole column. Write [@" + ComputedColumnLabelIds.ColumnPlaceholder + "] for this row's value.",
         ComputedColumnLabelIds.Unfinished => "The formula is not finished.",
         ComputedColumnLabelIds.Unread => "The formula cannot be read at character " + ComputedColumnLabelIds.AtPlaceholder + ".",
+        ColumnEditorLabelIds.NotAChoice => "“" + ColumnEditorLabelIds.TextPlaceholder + "” is not one of the choices.",
+        ColumnEditorLabelIds.BelowMin =>
+            ColumnEditorLabelIds.TextPlaceholder + " is below the smallest number allowed, " + ColumnEditorLabelIds.MinPlaceholder + ".",
+        ColumnEditorLabelIds.AboveMax =>
+            ColumnEditorLabelIds.TextPlaceholder + " is above the largest number allowed, " + ColumnEditorLabelIds.MaxPlaceholder + ".",
+        ColumnEditorLabelIds.MoreChoices =>
+            ColumnEditorLabelIds.ShownPlaceholder + " of " + ColumnEditorLabelIds.CountPlaceholder + " choices. Type to narrow the list.",
         GridLabelIds.CellEditor => GridLabelIds.ColumnPlaceholder + ", row " + GridLabelIds.RowPlaceholder,
         GridLabelIds.EditorModeEnter => "Enter mode",
         GridLabelIds.EditorModeEdit => "Edit mode",

@@ -508,7 +508,9 @@
    aria-checked — the one attribute assistive technology reads — so the stylesheet reads it
    too rather than a second, class-borne copy that could disagree. Sized in em, from the
    font-size Geometry Token the core already writes, so it scales with the Density and adds
-   no length of its own; the tick is painted, not laid out. */
+   no length of its own; the tick is painted, not laid out. An empty box's edge is its row's text
+   colour: the tick's colour is a ticked box's alone, or the edge would take it and be lost on the Canvas.
+   It holds a character of no width, so an empty box stands on the baseline a ticked one does. */
 .ex-mark {
     appearance: none;
     box-sizing: border-box;
@@ -520,13 +522,18 @@
     line-height: 1;
     border: var(--ex-action-border-width, 1px) solid var(--ex-mark-border-color, currentColor);
     background: var(--ex-mark-background, Canvas);
-    color: var(--ex-mark-checked-color, HighlightText);
+    color: inherit;
     cursor: pointer;
 }
-.ex-mark[aria-checked="true"], .ex-mark[aria-checked="mixed"] { background: var(--ex-mark-checked-background, Highlight); }
+.ex-mark[aria-checked="true"], .ex-mark[aria-checked="mixed"] { background: var(--ex-mark-checked-background, Highlight); color: var(--ex-mark-checked-color, HighlightText); }
+.ex-mark::before { content: "\200B"; }
 .ex-mark[aria-checked="true"]::after { content: "\2713"; }
 .ex-mark[aria-checked="mixed"]::after { content: "\2013"; }
 .ex-header .ex-mark { pointer-events: auto; }
+/* A cell's checkbox (ADR-0850): the mark's box, centred in its cell whatever the column aligns, over a cell whose text it
+   stands for. One its row takes no write on is thinned, and lets a press through to the cell, which it selects. */
+.ex-cell.ex-check-cell { text-align: center; }
+.ex-check:disabled { opacity: 0.45; pointer-events: none; cursor: default; }
 /* The button's own box comes from the action Geometry Tokens, which are what an Auto
    Action Column's width is measured from (ADR-0016/0028) — the pairing is structural,
    so the column cannot stop fitting its own buttons. */
@@ -1656,6 +1663,7 @@
    scroll to follow the row, so the editor stays open, holding the keyboard, at its column on the
    first painted row — and neither seen nor pressed there, over a cell that is not its own. */
 .ex-editor.ex-editor-away,
+.ex-editor.ex-editor-unseen,
 .ex-reference-text.ex-editor-away { opacity: 0; pointer-events: none; }
 .ex-editor {
     outline: var(--ex-editor-outline, 2px solid Highlight);
@@ -1813,6 +1821,10 @@
     color: inherit;
     outline: var(--ex-grid-focus-outline, 1px solid Highlight);
 }
+/* A column's choices in the editing dialog (ADR-0850), under its field: as tall as the field is made for a finger, and
+   scrolled past a few of them, so the dialog's buttons stay in reach over a software keyboard. */
+.ex-completion.ex-completion-framed { position: static; flex: 0 1 auto; min-height: 44px; max-height: 176px; }
+.ex-completion-framed .ex-completion-item { line-height: 44px; font-size: max(16px, 1em); flex: none; }
 .ex-completion-list { display: flex; flex-direction: column; }
 .ex-completion-item {
     padding: 0 var(--ex-cell-padding-x, 8px);

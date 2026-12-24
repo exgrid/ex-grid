@@ -257,6 +257,29 @@ export interface CellWidthsWithBold extends CellWidthsFourClasses {
 export function changeComputedColumns(definitions: readonly ComputedColumnDefinition[], change: ComputedColumnChange): readonly ComputedColumnDefinition[];
 
 // @public
+export interface CheckboxEditor {
+    readonly kind: 'checkbox';
+}
+
+// @public
+export interface ChoiceEditor<Row> {
+    readonly allowOther?: boolean;
+    readonly choices: readonly string[] | ((row: Row) => readonly string[] | PromiseLike<readonly string[]>);
+    readonly kind: 'choice';
+}
+
+// @public
+export type ColumnEditor<Row> = ChoiceEditor<Row> | NumberEditor | CheckboxEditor;
+
+// @public
+export const columnEditorLabelIds: Readonly<{
+    readonly notAChoice: 'column-editor-not-a-choice';
+    readonly belowMin: 'column-editor-below-min';
+    readonly aboveMax: 'column-editor-above-max';
+    readonly moreChoices: 'column-editor-more-choices';
+}>;
+
+// @public
 export interface ColumnsWithComputed<Row> {
     readonly columns: readonly GridColumn<Row>[];
     readonly refused: readonly ComputedColumnRefusal[];
@@ -1010,6 +1033,7 @@ export interface GridColumn<Row> extends QueryColumn<Row> {
     readonly align?: CellAlign;
     readonly computed?: ComputedColumnDefinition;
     readonly editable?: boolean | ((row: Row) => boolean);
+    readonly editor?: ColumnEditor<Row>;
     readonly filterUi?: FilterUi;
     readonly groupable?: boolean;
     readonly header?: string;
@@ -1126,11 +1150,12 @@ export type GridDirection = 'up' | 'down' | 'left' | 'right';
 // @public
 export class GridEditIntent<Row> {
     // @internal
-    constructor(row: Row, column: string, value: string, seenText: string, replacedText: string, signal: AbortSignal);
+    constructor(row: Row, column: string, value: string, seenText: string, replacedText: string, signal: AbortSignal, read?: unknown);
     // @internal
     get answeringCancel(): boolean;
     answersCancel(): void;
     readonly column: string;
+    readonly read: unknown;
     get refusalMessage(): string | undefined;
     refuse(message: string): void;
     get refused(): boolean;
@@ -2341,6 +2366,14 @@ export type MenuKeyKind = 'none' | 'move' | 'run' | 'close' | 'filterFirst' | 'f
 
 // @public
 export const nameBoxFieldAttribute = "data-ex-name-box-field";
+
+// @public
+export interface NumberEditor {
+    readonly kind: 'number';
+    readonly max?: number;
+    readonly min?: number;
+    readonly step?: number;
+}
 
 // @public
 export function onGridFontLoaded(element: HTMLElement, options: GridTextOptions, loaded: () => void): () => void;

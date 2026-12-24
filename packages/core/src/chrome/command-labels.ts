@@ -1,4 +1,5 @@
 import { gridCommandIds, gridLabelIds, reloadNoticeLabelIds } from './command-ids';
+import { columnEditorWords } from './column-editor-words';
 import { columnWidthWords } from './column-width-words';
 import { computedColumnWords } from './computed-column-words';
 import { errorCountWords } from './error-count-words';
@@ -76,6 +77,7 @@ const words: ReadonlyMap<string, string> = new Map([
     ...errorCountWords,
     ...columnWidthWords,
     ...computedColumnWords,
+    ...columnEditorWords,
 ]);
 
 /**

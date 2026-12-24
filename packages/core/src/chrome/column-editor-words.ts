@@ -1,0 +1,22 @@
+// The words of a column that declares its editor (ADR-0850), by id, resolved as every word of the grid's own is: the
+// Consumer's `commandLabel`, else the built-in English. A word with `{name}` is a template.
+
+/** The label ids of a Column Editor's refusals, and of the line under a list too long to show whole. */
+export const columnEditorLabelIds = Object.freeze({
+    /** A text that is none of the choices: `{text}` typed. */
+    notAChoice: 'column-editor-not-a-choice',
+    /** A number below the smallest allowed: `{text}` typed, `{min}` the bound. */
+    belowMin: 'column-editor-below-min',
+    /** A number above the largest allowed: `{text}` typed, `{max}` the bound. */
+    aboveMax: 'column-editor-above-max',
+    /** The line under a list of choices that shows only the first of them: `{shown}` of `{count}`. */
+    moreChoices: 'column-editor-more-choices',
+} as const);
+
+/** The built-in English, by id. */
+export const columnEditorWords: ReadonlyMap<string, string> = new Map([
+    [columnEditorLabelIds.notAChoice, '“{text}” is not one of the choices.'],
+    [columnEditorLabelIds.belowMin, '{text} is below the smallest number allowed, {min}.'],
+    [columnEditorLabelIds.aboveMax, '{text} is above the largest number allowed, {max}.'],
+    [columnEditorLabelIds.moreChoices, '{shown} of {count} choices. Type to narrow the list.'],
+]);

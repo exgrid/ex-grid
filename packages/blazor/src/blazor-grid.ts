@@ -19,7 +19,7 @@ import { ConsumerClaims } from './consumer-claims';
 import { InputNumbers, LostCall } from './input-numbers';
 import { DotNetSource, type DotNetHandle, type SummarizeOf, type WireSourceTraits, type WireState } from './dotnet-source';
 import { RazorSlots } from './razor-slots';
-import { ColumnSet, RowSet, type BlazorRow, type RowCollector, type VerdictOf, type WireColumn } from './wire-rows';
+import { ColumnSet, RowSet, type BlazorRow, type ChoicesOf, type RowCollector, type VerdictOf, type WireColumn } from './wire-rows';
 import { WriteGate } from './write-gate';
 
 /** The events .NET listens to: each one the component has a handler for, and no other, since a grid given a
@@ -369,7 +369,13 @@ export function attach(
         passed: number => { if (!stopped) void dotnet.invokeMethodAsync('ClaimPassed', number); },
     });
     const slots = new RazorSlots(dotnet, slotHostOptionsOf(() => made.grid, 'grid'), claims);
-    const columns = new ColumnSet(verdict, (slot, cell) => slots.template(slot, cell));
+    const choices: ChoicesOf = async (row, column) => {
+        const answer: unknown = await dotnet.invokeMethodAsync('Choices', columns.version, row.id, column);
+        const listed: unknown = typeof answer === 'string' ? JSON.parse(answer) : undefined;
+        if (!Array.isArray(listed) || !listed.every(each => typeof each === 'string')) throw new TypeError(`Internal: .NET answered the choices of column '${column}' with no list of texts.`);
+        return listed;
+    };
+    const columns: ColumnSet = new ColumnSet(verdict, (slot, cell) => slots.template(slot, cell), choices);
     columns.take(init.options.columns, init.options.columnsVersion);
     // .NET answers the rows it let go, whose values the bridge then lets go too.
     const rows: RowSet = new RowSet(makeCollector, (ids, seen) => { void dotnet.invokeMethodAsync('Release', ids, seen).then(answer => { rows.released(answer); }); });
@@ -738,6 +744,7 @@ function handlers(dotnet: DotNetHandle, numbers: InputNumbers, write: Write, ask
             return asking(intent.signal, async answer => {
                 const answered = await write('edit', {
                     answer, row: intent.row.id, column: intent.column, value: intent.value, seenText: intent.seenText, replacedText: intent.replacedText,
+                    ...readOf(intent.read),
                 }, true);
                 // Never reached .NET: refused in the editor, which keeps the text, never sent again; cancelled meanwhile,
                 // nothing was written.
@@ -1045,6 +1052,15 @@ function cellPaint(dotnet: DotNetHandle, columns: ColumnSet): Paint {
 // The reference rule over the text .NET formats (ADR-0332 §4), for a source in .NET that finds by it, so a mark agrees
 // with the step. One function for every grid: its identity never asks the painted rows to judge again (ADR-0003).
 const referenceMark = (row: BlazorRow, column: GridColumn<BlazorRow>, pattern: GridFindPattern): boolean => findMatches(textOf(column, row), pattern);
+
+// What an entry was read as (ADR-0850), as .NET reads it back: a number in its own shortest text, which
+// .NET reads as the decimal it says and never as a double's; nothing where the grid read nothing.
+function readOf(read: unknown): object {
+    if (read === undefined) return {};
+    if (typeof read === 'number' || typeof read === 'bigint') return { read: { number: String(read) } };
+    if (read === null || typeof read === 'boolean' || typeof read === 'string') return { read: { value: read } };
+    throw new TypeError(`Internal: an entry was read as a ${typeof read}, which nothing here carries to .NET.`);
+}
 
 /** No Font, Fill or Border of the Consumer's: the column's own paint. */
 const noAppearance: CellAppearance = Object.freeze({});

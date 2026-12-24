@@ -658,6 +658,13 @@ breaks row memoisation
 uncommitted text lives.
 _Avoid_: input, editing cell
 
+**Column Editor**:
+What a column declares about how its cells are written: a **choice** from a list, a **number**, or a
+**checkbox**. It says what stands beside the Cell Editor and how its text is read, and never replaces it; a
+checkbox opens no Cell Editor, since its press is the write
+([ADR-0850](./docs/adr/0850-a-column-declares-the-editor-its-cells-are-written-with.md)).
+_Avoid_: cell type, input type, widget, picker
+
 **Keyboard Field**:
 The unseen text field of a grid's own that holds the keyboard while a cell is selected and no edit
 is open, on a grid with an editable column, so that an IME can start there. It stands over the

@@ -415,9 +415,11 @@ export interface GridNameBoxSlotContext {
  * keyboard in the editor. A new answer, or another candidate chosen, mounts the contents again.
  */
 export interface GridEditorCompletionSlotContext {
-    /** The candidates, in the Consumer's order; may be empty, an answer with only a hint. */
+    /** The candidates, in the Consumer's order, or a column's choices the text narrows to (ADR-0850); may be empty, an
+     * answer with only a hint. */
     readonly candidates: readonly CompletionCandidate[];
-    /** The index of the chosen candidate, or -1 when there are none. */
+    /** The index of the chosen candidate, or -1 when there are none, or none is chosen: a column's choices beside a
+     * text of the user's own, until ↑ or ↓ chooses one. */
     readonly selected: number;
     /** The argument hint, drawn beneath the candidates, with `parts()` setting off the argument the caret is in. */
     readonly hint: EditorHint | undefined;
