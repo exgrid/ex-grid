@@ -100,6 +100,9 @@ internal sealed class ScriptBridge<TRow>(ExGrid<TRow> grid)
     public Task SetPinnedRows(int generation, int leading, int trailing) => Calls.InOrder(() => grid.SetPinnedRowsAsync(generation, leading, trailing));
 
     [JSInvokable]
+    public Task SetRowFit(int generation, JsonElement terms) => Calls.InOrder(() => grid.SetRowFitAsync(generation, terms));
+
+    [JSInvokable]
     public Task<string> Rows(int generation, long id, int start, int count) => Calls.InOrder(() => grid.RowsAsync(generation, id, start, count));
 
     [JSInvokable]
@@ -186,6 +189,9 @@ internal sealed class ScriptBridge<TRow>(ExGrid<TRow> grid)
                 return null;
             case nameof(Release):
                 return grid.Release([.. At(0).EnumerateArray().Select(id => id.GetInt64())], At(1).GetInt64());
+            case nameof(SetRowFit):
+                await grid.SetRowFitAsync(At(0).GetInt32(), At(1));
+                return null;
             case nameof(MountSlot):
                 grid.MountSlot(At(0).GetInt64(), At(1).GetInt32(), Text(2), Text(3));
                 return null;

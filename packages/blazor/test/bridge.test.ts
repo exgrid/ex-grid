@@ -15,6 +15,7 @@ import { operandOf } from '../src/wire-query';
 import { valueKey, valueOf } from '../src/wire-values';
 import { WriteGate, type Sent } from '../src/write-gate';
 import { InputNumbers } from '../src/input-numbers';
+import type { WireCellMetrics } from '../src/wire-metrics';
 
 /** What .NET answers an edit, a paste or a fill it took, refused or kept from being written (ADR-0380, ED-34). */
 const takenAnswer = '{"taken":true}';
@@ -105,6 +106,14 @@ const state = (seq: number, window: readonly WireRow[], overrides: Partial<WireS
 
 const rates: WireRow = { i: 1, c: ['Rates', 1500], t: [null, '1,500.00'] };
 const credit: WireRow = { i: 2, c: ['Credit', 2500], t: [null, '2,500.00'] };
+
+const wrapped: WireColumn = { ...book, width: { px: 117, minPx: 40, maxPx: 400 }, wrap: {} };
+
+// Every character ten pixels wide, and twenty where it is bold.
+const tenPx: WireCellMetrics = {
+    wideWidthPx: 10, digitWidthPx: 10, narrowWidthPx: 10, fullWidthPx: 14, otherWidthPx: 10, cellHorizontalPaddingPx: 8,
+    boldWideWidthPx: 20, boldDigitWidthPx: 20, boldNarrowWidthPx: 20, boldOtherWidthPx: 20,
+};
 
 const attached: BlazorGrid[] = [];
 
@@ -388,6 +397,44 @@ describe('rows let go', () => {
 
         source.take(state(4, [credit], { totalCount: 50 }));
         expect(source.snapshot().rowHeights).toBeUndefined();
+    });
+
+    it('ADR-0872: .NET is told what the wrapped columns are laid out by, in the shape its ScriptRowFit reads, and nothing once it has let the grid go', () => {
+        const dotnet = new FakeDotNet();
+        const cellMetrics: WireCellMetrics = { ...tenPx, glyphWidths: { measuredAtPx: 7, glyphs: [['i', 1, 1.5]] }, fontSizePx: 14 };
+        const wired = options({ columns: [wrapped, { ...wrapped, name: 'Note', wrap: { maxLines: 2 } }, notional], cellMetrics });
+        const rows = [{ i: 1, c: ['Rates', 'a', 1500], t: [null, null, '1,500.00'] }];
+        const { grid } = mount({ options: wired, source: { generation: 3, rowKey: false, vouchesDistinctRows: false, finds: false, fitsRows: true }, state: state(1, rows) }, dotnet);
+        const told = (): readonly (readonly unknown[])[] => dotnet.calls.filter(call => call.method === 'SetRowFit').map(call => call.args);
+
+        const widths = { wideWidthPx: 10, digitWidthPx: 10, narrowWidthPx: 10, fullWidthPx: 14, otherWidthPx: 10, cellHorizontalPaddingPx: 8 };
+        const bold = { wideWidthPx: 20, digitWidthPx: 20, narrowWidthPx: 20, fullWidthPx: 20, otherWidthPx: 20, cellHorizontalPaddingPx: 8 };
+        expect(told()).toEqual([[3, {
+            rowHeightPx: 28, linePitchPx: 20, linesInRow: 1, columns: [{ column: 'Book', roomPx: 100 }, { column: 'Note', roomPx: 100, maxLines: 2 }],
+            text: widths, boldText: bold, glyphs: [[105, 2, 3]],
+        }]]);
+
+        // The parameters handed again as they were lay nothing out anew; columns that wrap no more say so.
+        grid.update(JSON.stringify({ options: wired }));
+        expect(told()).toHaveLength(1);
+        grid.update(JSON.stringify({ options: options({ columnsVersion: 2, cellMetrics }), state: state(2, [rates], { cv: 2 }) }));
+        expect(told().slice(1)).toEqual([[3, null]]);
+
+        grid.update(JSON.stringify({ options: { ...wired, columnsVersion: 3 }, state: state(3, rows, { cv: 3 }) }));
+        expect(told()).toHaveLength(3);
+        attached.splice(attached.indexOf(grid), 1);
+        grid.dispose();
+        expect(told()).toHaveLength(3);
+    });
+
+    it('ADR-0872: a .NET source that does not fit its rows is told nothing, and its wrapped cells show the lines their rows hold', () => {
+        const dotnet = new FakeDotNet();
+        const { root } = mount({
+            options: options({ columns: [{ ...book, wrap: {} }, notional], cellMetrics: tenPx }),
+            state: state(1, [{ ...rates, c: ['one line and another line', 1500] }], { heights: 1, rowHeights: [0, 1, 48] }),
+        }, dotnet);
+        expect(dotnet.calls.filter(call => call.method === 'SetRowFit')).toEqual([]);
+        expect(root.querySelector('.ex-wrapped')?.textContent.split('\n')).toHaveLength(2);
     });
 
     it('the spine\'s sixth rule: rows read by columns .NET has since replaced are asked for again', async () => {

@@ -702,6 +702,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             if (_source is not null)
             {
                 _source.StateChanged -= OnSourceChanged;
+                LetGoOfRowFit(_source);
                 (_source as IBindsToOneCircuit)?.Binding.Detach(this);
                 _sourceReplaced = true;
             }
@@ -747,6 +748,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
                 _renderOwed |= _slots.Any;
             }
         }
+        TellRowFit(source);
     }
 
     // The Consumer's functions of Formula entry, taken as the grid is made: their modules load before the grid is
@@ -1305,6 +1307,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         // Over Rows, OnSummarize answers in place of the source the grid made (ADR-0440).
         json.WriteBoolean("summarizes", source.CanSummarize && !(Rows is not null && OnSummarize is not null));
         json.WriteBoolean("pinsRows", source is IPinnedRowsSource<TRow>);
+        json.WriteBoolean("fitsRows", source is IRowFitSource<TRow>);
         json.WriteEndObject();
     }
 
@@ -1719,6 +1722,47 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         _stateOwed = true;
         if (_attached)
             await SendStateAsync();
+    }
+
+    // What the browser's wrapped columns are counted by, and the source it was told to (ADR-0872): null while none wraps.
+    private GridRowFitTerms? _rowFitTerms;
+    private GridRowFit<TRow>? _rowFit;
+
+    /// <summary>The browser laid out its wrapped columns, or has none (ADR-0872): the source is told, and names the heights
+    /// its rows then have in its state.</summary>
+    internal async Task SetRowFitAsync(int generation, JsonElement terms)
+    {
+        if (SourceOf(generation) is not IRowFitSource<TRow> source)
+            return;
+        _rowFitTerms = terms.ValueKind == JsonValueKind.Null ? null : ScriptRowFit.Read(terms);
+        await Telling(() => TellRowFit((IGridSource<TRow>)source));
+    }
+
+    // Counted by the columns and the cells' marks as they stand: one declared again with another value, format or bold is
+    // another fit, though the browser laid out nothing anew.
+    private void TellRowFit(IGridSource<TRow> source)
+    {
+        // Columns declared since the browser laid them out are laid out by it again, which says so: what it said of one no
+        // longer declared, or that no longer wraps, is not counted by meanwhile.
+        if (source is not IRowFitSource<TRow> fitting
+            || (_rowFitTerms is { } terms && !terms.Columns.All(fit => TakenColumns.Any(column => column.Name == fit.Column && column.Wrap is not null))))
+        {
+            return;
+        }
+        if (_rowFitTerms is null ? _rowFit is null : _rowFit?.CountsAs(_rowFitTerms, TakenColumns, CellAppearance) == true)
+            return;
+        _rowFit = _rowFitTerms is null ? null : new GridRowFit<TRow>(_rowFitTerms, TakenColumns, CellAppearance);
+        fitting.OnRowFitChanged(_rowFit);
+    }
+
+    // The source may outlive the grid, or be shown by one whose columns do not wrap.
+    private void LetGoOfRowFit(IGridSource<TRow> source)
+    {
+        _rowFitTerms = null;
+        if (_rowFit is null)
+            return;
+        _rowFit = null;
+        (source as IRowFitSource<TRow>)?.OnRowFitChanged(null);
     }
 
     // The Pinned Rows outside the rows sent, from the Window where it holds them and otherwise from the source's own
@@ -3007,6 +3051,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         if (_source is not null)
         {
             _source.StateChanged -= OnSourceChanged;
+            LetGoOfRowFit(_source);
             (_source as IBindsToOneCircuit)?.Binding.Detach(this);
         }
         LetGoOfSurface();

@@ -1,4 +1,4 @@
-import { test, expect, settled, layoutCeilingTold } from './fixtures.mjs';
+import { test, expect, scrollToShare, settled, layoutCeilingTold } from './fixtures.mjs';
 
 // Rows of their own height (ADR-0870) against /row-heights: four hundred thousand lines from 12.5 to 300 pixels tall,
 // taller together than a browser lays out. What layers 1 and 2 cannot see is here: that the rows stand one under the
@@ -18,14 +18,6 @@ const TOTAL = 400_000;
 const grid = (page) => page.locator('.ex-grid').first();
 const cell = (page, row, column) => grid(page).locator(`[id$='r${row}c${column}']`);
 
-/** Scrolls to a share of the way down, or to the end, and waits for the grid to paint there. */
-async function scrollTo(page, share) {
-    await grid(page).locator(':scope > .ex-scroller').evaluate((scroller, to) => {
-        scroller.scrollTop = to * (scroller.scrollHeight - scroller.clientHeight);
-    }, share);
-    await settled(grid(page));
-}
-
 /** The rows painted, by position, and the readable box: each row's own box, its Row Heading's and its first cell's. */
 const painted = (page) => grid(page).evaluate((root) => {
     const scroller = root.querySelector(':scope > .ex-scroller');
@@ -40,7 +32,7 @@ const painted = (page) => grid(page).evaluate((root) => {
 
 test('VZ-57, VZ-60: at the start, the middle and the end of 400,000 rows of differing heights, each stands under the one before it at its own height, its heading and cells as tall, and they fill the Viewport (ADR-0870) @behaviour', async ({ page }) => {
     for (const share of [0, 0.37, 0.5, 1]) {
-        await scrollTo(page, share);
+        await scrollToShare(grid(page), share);
         const { rows, top, bottom } = await painted(page);
         expect(rows.length, `rows at ${share}`).toBeGreaterThan(1);
         for (const [at, { index, row, cell: first, heading }] of rows.entries()) {
@@ -64,7 +56,7 @@ test('VZ-57, VZ-60: at the start, the middle and the end of 400,000 rows of diff
 });
 
 test('VZ-58: a range pressed and extended across rows of differing heights is outlined on their edges, deep in the result (ADR-0870, ADR-0008) @behaviour', async ({ page }) => {
-    await scrollTo(page, 0.61);
+    await scrollToShare(grid(page), 0.61);
     const { rows, top, bottom } = await painted(page);
     // Two rows wholly in view, with one between them where three are.
     const whole = rows.filter(({ row }) => row.top >= top && row.bottom <= bottom);
@@ -79,7 +71,7 @@ test('VZ-58: a range pressed and extended across rows of differing heights is ou
 });
 
 test('VZ-61: the row under the header stays where it is as a thousand rows above it change height (ADR-0870 section 6) @behaviour', async ({ page }) => {
-    await scrollTo(page, 0.5);
+    await scrollToShare(grid(page), 0.5);
     const before = (await painted(page)).rows[0];
     await page.locator('#raise').click();
     await settled(grid(page));

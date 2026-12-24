@@ -208,8 +208,9 @@ const lineOfGlyphs = measuredGlyphs.join('');
 /** A column of boxes in `key`'s font at `weight`, each laid out at its own width. */
 function fontColumn(doc: Document, key: FontKey, weight: number): HTMLElement {
     const column = doc.createElement('div');
-    column.style.cssText = 'all: initial; display: flex; flex-direction: column; align-items: flex-start; white-space: pre; '
-        + 'font-variant-numeric: tabular-nums; font-kerning: normal; letter-spacing: normal; word-spacing: normal; line-height: normal;';
+    column.style.cssText = 'all: initial; display: block; white-space: pre; '
+        + 'font-variant-numeric: tabular-nums; font-kerning: normal; letter-spacing: normal; word-spacing: normal; line-height: normal; '
+        + 'text-autospace: no-autospace;';
     column.style.fontFamily = key.family;
     // A list the browser does not read is dropped without a word, and the reading would be another face's.
     if (column.style.fontFamily === '') {
@@ -221,7 +222,7 @@ function fontColumn(doc: Document, key: FontKey, weight: number): HTMLElement {
 }
 
 function fontBox(doc: Document, text: string): HTMLElement {
-    const box = doc.createElement('div');
+    const box = doc.createElement('span');
     box.textContent = text;
     return box;
 }
@@ -354,9 +355,10 @@ export const browserReports: BrowserReports = Object.freeze({
     },
     readFont(element: HTMLElement, key: FontKey): FontReading {
         const doc = element.ownerDocument;
-        // One hidden container, a column of boxes per weight, each box laid out at its own width: a glyph alone, then ten
-        // of it, so nothing is shaped across glyphs (ADR-0630); and last all of them on one line, which is what a probe
-        // of the font is held to.
+        // One hidden container, a block per weight, each glyph on a line of its own in an inline box: the glyph alone, then
+        // ten of it, so nothing is shaped across glyphs (ADR-0630); and last all of them on one line, which is what a
+        // probe of the font is held to. A forced break ends each line. An inline box is laid out in about half the time of
+        // a block, to the same width.
         const host = doc.createElement('div');
         host.setAttribute('aria-hidden', 'true');
         host.setAttribute('data-ex-font-reading', '');
@@ -365,7 +367,7 @@ export const browserReports: BrowserReports = Object.freeze({
         const columns = weightsRead.map(weight => {
             const column = fontColumn(doc, key, weight);
             const boxes = texts.map(text => fontBox(doc, text));
-            column.append(...boxes);
+            column.append(...boxes.flatMap(box => [box, '\n']));
             host.append(column);
             return { weight, boxes };
         });

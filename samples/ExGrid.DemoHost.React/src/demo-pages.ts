@@ -39,6 +39,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'Four hundred thousand lines from 12.5 to 300 pixels tall, their heights named by the source and added up by the grid to place the rows, the Selection and the scroll bar (ADR-0870).',
     },
     {
+        route: 'wrapped-text', title: 'Wrapped text', group: 'Rows and data',
+        description: 'Two thousand reviews whose notes wrap in their column, English and Japanese, each row as tall as its text takes; the grid breaks the lines itself and the source answers the heights (ADR-0872).',
+    },
+    {
         route: 'row-groups', title: 'Row groups', group: 'Rows and data',
         description: 'Rows the source gathers by desk and book, with a subtotal after each desk. The grid draws a row\'s toggle and says what was asked; the page\'s source opens and closes (ADR-0710).',
     },

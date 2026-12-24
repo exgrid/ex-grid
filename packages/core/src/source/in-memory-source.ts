@@ -37,6 +37,7 @@ import { planReplace, replacedCells, type EditableDeclaration, type GridReplaceA
 import { KeyedRows } from './keyed-rows';
 import { summaryOf, type GridSummaryRequest, type GridSummaryResult } from '../summary/grid-summary';
 import { liveRequery, type LiveRequeryOutcome, type RowChange } from './live-requery';
+import type { GridRowFit } from './row-fit';
 import { checkedKey, quoted, type RowKey, type RowKeyOf } from './row-key';
 import { RowGroupArranger, type GridRowGrouping, type RowGroups } from './row-groups';
 import { RowTreeArranger, type GridRowTree, type RowTree } from './row-tree';
@@ -111,7 +112,8 @@ export interface InMemorySourceOptions<Row> {
      * they stood and stand: where an application that saves each edit saves its undo (ADR-0790 section 7). */
     readonly onRestored?: (restored: GridRestored<Row>) => void;
     /**
-     * The height of a row that is not the grid's row height, in CSS pixels, and `undefined` for one that is (ADR-0870).
+     * The height of a row that is not the grid's row height, in CSS pixels, and `undefined` for one that is (ADR-0870),
+     * which where a column wraps is the height its text takes (ADR-0872).
      * Asked of every row of the result each time the result changes, the group, subtotal and trailing rows among them, so
      * the grid knows where each row stands without painting it: answer from the row, and do no measuring here. Heights
      * kept beside the rows, one the user dragged, say, are asked again by `rowHeightsChanged`.
@@ -230,6 +232,9 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     readonly #trailed = new WeakSet<object>();
     readonly #unsaved: UnsavedChanges<Row> | undefined;
     readonly #rowHeightOf: ((row: Row) => number | undefined) | undefined;
+    // The fit the grid asks for, and what it answered for each row (ADR-0872): a row's text is broken over lines once, not
+    // again for every Sort, Filter and change of another row.
+    #rowFit: { readonly fit: GridRowFit<Row>; readonly heights: WeakMap<object, number | undefined> } | undefined;
     // The last Find All's matches, kept while the result, the columns and the question stand, so a list scrolled
     // through is walked once (ADR-0470 §2).
     readonly #findAllRowLabel: ((row: Row) => string) | undefined;
@@ -763,6 +768,18 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         const heights = this.#heightsOf(before.window, before.rowHeights);
         if (heights.rowHeights === before.rowHeights) return;
         this.#state = Object.freeze({ ...before, ...heights });
+        this.#notify();
+    }
+
+    /** Every row is in hand, so each is as tall as its wrapped cells' text takes (ADR-0872), unless `rowHeightOf` names a
+     * height of its own for it. A row's text is counted once, and again when the row, a wrapped column or its width changes. */
+    setRowFit(fit: GridRowFit<Row> | undefined): void {
+        if (fit === this.#rowFit?.fit) return;
+        this.#rowFit = fit === undefined ? undefined : { fit, heights: new WeakMap() };
+        const { rowHeights: before, ...state } = this.#state;
+        const heights = this.#heightsOf(state.window, before);
+        if (heights.rowHeights === before) return;
+        this.#state = Object.freeze({ ...state, ...heights });
         this.#notify();
     }
 
@@ -1696,9 +1713,13 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
 
     // The heights of a Window's rows (ADR-0870), the ones held before where none of them changed.
     #heightsOf(window: readonly Row[], before: RowHeights | undefined): Pick<GridSourceState<Row>, 'rowHeights'> {
-        const rowHeightOf = this.#rowHeightOf;
-        if (rowHeightOf === undefined) return {};
-        const heights = RowHeights.ofRows(window.length, at => rowHeightOf(itemAt(window, at)));
+        const own = this.#rowHeightOf;
+        const fitted = this.#rowFit;
+        if (own === undefined && fitted === undefined) return {};
+        const heights = RowHeights.ofRows(window.length, at => {
+            const row = itemAt(window, at);
+            return own?.(row) ?? (fitted === undefined ? undefined : fittedHeight(fitted, row));
+        });
         return { rowHeights: before?.equals(heights) === true ? before : heights };
     }
 
@@ -1736,6 +1757,16 @@ function checkedBy({ by }: GridChangeOptions): GridChangeBy | undefined {
         throw new TypeError(`A change is by 'user', 'undo' or 'redo', or left out for live data, not ${String(given)} (ADR-0790).`);
     }
     return by;
+}
+
+// What the fit answers for a row, asked once: a row changed is another object (ADR-0003).
+function fittedHeight<Row>({ fit, heights }: { readonly fit: GridRowFit<Row>; readonly heights: WeakMap<object, number | undefined> }, row: Row): number | undefined {
+    if (typeof row !== 'object' || row === null) return fit.heightOf(row);
+    const known = heights.get(row);
+    if (known !== undefined || heights.has(row)) return known;
+    const height = fit.heightOf(row);
+    heights.set(row, height);
+    return height;
 }
 
 /** What `#show` is told beside the result. */

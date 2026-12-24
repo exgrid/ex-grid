@@ -15,6 +15,7 @@ import type { GridFindRequest, GridFindResult } from '../finding/find';
 import type { GridFindAllPage, GridFindAllRequest } from '../finding/find-all';
 import type { GridSummaryRequest, GridSummaryResult } from '../summary/grid-summary';
 import type { RowMarks } from '../rows/row-marks';
+import type { GridRowFit } from './row-fit';
 import type { RowKey, RowKeyOf } from './row-key';
 import type { RowHeights } from '../viewport/row-heights';
 import type { RowRange } from '../viewport/row-range';
@@ -142,6 +143,11 @@ export interface GridSource<Row> {
      * under every Sort and Filter, until it is told 0 and 0. A grid given Pinned Rows over a source without this
      * member refuses them by name. */
     setPinnedRows?(leading: number, trailing: number): void;
+    /** Told how tall each row stands to show its wrapped cells' text whole (ADR-0872), and told again whenever that may
+     * have changed, `undefined` once no column wraps or the grid lets the source go: the source names the heights in its state's `rowHeights`, a height
+     * of the row's own, one its user gave it, say, before the one its text asks for. Over a source without this member
+     * the rows keep the grid's height, and a wrapped cell shows the lines they have room for. */
+    setRowFit?(fit: GridRowFit<Row> | undefined): void;
     /** Told the key an open edit follows, and `undefined` once none does (ADR-0440 section 5): a source that hands over
      * a slice of its Window names that key's row in `beyond` wherever its Window holds it outside the slice. */
     holdKey?(key: RowKey | undefined): void;

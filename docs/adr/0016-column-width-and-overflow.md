@@ -575,3 +575,9 @@ differ.
 - **Only a `####` run may break.** A number that is shown keeps `white-space: nowrap`, so an estimate
   that came out under the painted width would still show its ellipsis rather than wrap a digit out of
   sight.
+
+## Text may wrap *(2026-12-24, [ADR-0872](./0872-text-wraps-in-its-column-and-its-row-is-as-tall-as-the-lines-counted-from-the-fonts-widths.md))*
+
+A Text or Boolean column may declare `wrap`: its text stands on as many lines as it takes, and its rows are as tall as they are, over a source
+that names their heights. It declares a width, since an Auto one leaves nothing to wrap at. **Numbers and dates are as they were**: shown whole or as `####`, never over two lines.
+Without `wrap`, text that does not fit is cut with an ellipsis, as before, and "there is no vertical alignment anywhere" holds: a wrapped cell's first line stands where the text beside it does.

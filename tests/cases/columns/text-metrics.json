@@ -348,6 +348,20 @@
       ]
     },
     {
+      "name": "ADR-0630: a full-width glyph the table holds is charged its own width, and one it lacks its class",
+      "create": {"wideWidthPx": 14, "digitWidthPx": 9, "narrowWidthPx": 5, "fullWidthPx": 16, "cellHorizontalPaddingPx": 0, "boldWideWidthPx": 15, "boldDigitWidthPx": 10, "boldNarrowWidthPx": 6, "otherWidthPx": 18, "boldOtherWidthPx": 19},
+      "expect": [
+        {"call": "withGlyphWidths", "args": [{"new": "GlyphWidthTable", "with": {"measuredAtPx": 14, "glyphs": [["あ", 17, 19], ["、", 7, 8]]}}, 14], "then": [{"call": "textWidthPx", "args": ["あ"], "is": 17}, {"call": "textWidthPx", "args": ["、"], "is": 7}, {"call": "textWidthPx", "args": ["ア"], "is": 16}, {"call": "textWidthPx", "args": ["評"], "is": 16}, {"get": "bold", "then": [{"call": "textWidthPx", "args": ["あ"], "is": 19}, {"call": "textWidthPx", "args": ["評"], "is": 16}]}]}
+      ]
+    },
+    {
+      "name": "ADR-0630: a pictograph the table lacks is charged as the table's, and by its class where the table holds none",
+      "create": {"wideWidthPx": 14, "digitWidthPx": 9, "narrowWidthPx": 5, "fullWidthPx": 16, "cellHorizontalPaddingPx": 0, "boldWideWidthPx": 15, "boldDigitWidthPx": 10, "boldNarrowWidthPx": 6, "otherWidthPx": 18, "boldOtherWidthPx": 19},
+      "expect": [
+        {"call": "withGlyphWidths", "args": [{"new": "GlyphWidthTable", "with": {"measuredAtPx": 14, "glyphs": [["🌀", 21, 22], ["★", 15, 16]]}}, 14], "then": [{"call": "textWidthPx", "args": ["🌀"], "is": 21}, {"call": "textWidthPx", "args": ["😀"], "is": 21}, {"call": "textWidthPx", "args": ["🚀"], "is": 21}, {"call": "textWidthPx", "args": ["✅"], "is": 21}, {"call": "textWidthPx", "args": ["★"], "is": 15}, {"call": "textWidthPx", "args": ["→"], "is": 18}, {"get": "bold", "then": [{"call": "textWidthPx", "args": ["🚀"], "is": 22}]}, {"call": "withGlyphWidths", "args": [null, 14], "then": [{"call": "textWidthPx", "args": ["😀"], "is": 16}, {"call": "textWidthPx", "args": ["🚀"], "is": 18}]}]}
+      ]
+    },
+    {
       "name": "ADR-0016 / ADR-0028: the table is scaled from the size it was measured at to the metrics' own",
       "create": {"wideWidthPx": 14, "digitWidthPx": 9, "narrowWidthPx": 5, "fullWidthPx": 16, "cellHorizontalPaddingPx": 0, "boldWideWidthPx": 15, "boldDigitWidthPx": 10, "boldNarrowWidthPx": 6, "otherWidthPx": 18, "boldOtherWidthPx": 19},
       "expect": [

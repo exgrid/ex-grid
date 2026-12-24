@@ -7,7 +7,7 @@
 
 import {
     actionColumn, markColumn, type CellAlign, type CellAppearance, type CellState, type CellTone, type ColumnType, type ComputedColumnDefinition, type DateType, type EditVerdict, type FilterUi,
-    type CheckboxEditor, type ChoiceEditor, type ColumnEditor, type DateEditor, type GridAction, type GridColumn, type GridColumnWidth, type NumberEditor, type GridTemplate, type RowKey, type RowKind,
+    type CheckboxEditor, type ChoiceEditor, type ColumnEditor, type DateEditor, type GridAction, type GridColumn, type GridColumnWidth, type NumberEditor, type GridColumnWrap, type GridTemplate, type RowKey, type RowKind,
 } from '@ex-grid/core';
 import { rowKeyOf, valueKey, valueOf } from './wire-values';
 
@@ -126,6 +126,8 @@ export interface WireColumn {
     readonly mark?: true;
     /** What a Computed Column was made from (ADR-0894): the grid's form reads it, and the values are computed in .NET. */
     readonly computed?: ComputedColumnDefinition;
+    /** How the column's text wraps, absent where it stands on one line (ADR-0872). */
+    readonly wrap?: GridColumnWrap;
 }
 
 /** .NET's verdict on a commit into `column` of `row`, asked across the wire: `signal` aborts as the user cancels the
@@ -398,6 +400,7 @@ function columnOf(
         queryable: wire.queryable,
         ...(wire.groupable === false ? { groupable: false } : {}),
         ...(wire.type === 'date' ? { dateType: wire.dateType } : {}),
+        ...(wire.wrap === undefined ? {} : { wrap: wire.wrap }),
         value: (row: BlazorRow) => cellOf(row, index),
         ...(texts === undefined ? {} : { format: (value: unknown) => texts.textOf(value) }),
         // A tone .NET read of the value, as a text it formatted: the core asks it of a value a painted row holds.

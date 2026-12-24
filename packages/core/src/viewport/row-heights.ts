@@ -116,6 +116,11 @@ export class RowHeights {
         return named;
     }
 
+    /** The same heights, with every row taller than `heightPx` at that height instead. @internal */
+    atMost(heightPx: number): RowHeights {
+        return RowHeights.of(this.runs().map(run => ({ ...run, heightPx: Math.min(run.heightPx, heightPx) })));
+    }
+
     /** Whether another names the same height for every row. */
     equals(other: RowHeights): boolean {
         return other === this || (other.end === this.end && other.#starts.length === this.#starts.length

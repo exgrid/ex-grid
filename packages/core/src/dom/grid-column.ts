@@ -128,6 +128,12 @@ export interface GridTemplateCell<Row> {
  */
 export type GridTemplate<Row> = (slot: HTMLElement, cell: GridTemplateCell<Row>) => () => void;
 
+/** How a column's text wraps (ADR-0872). */
+export interface GridColumnWrap {
+    /** The most lines a row grows for: a whole number of at least 1; as many as the text takes unless given. */
+    readonly maxLines?: number;
+}
+
 /** Which side of a heading rows or columns the Consumer leaves out lie on, there and not shown (ADR-0731): the heading
  * marks that edge with a double rule, as Excel marks hidden rows and columns. */
 export type HeadingGap = 'before' | 'after' | 'both';
@@ -143,6 +149,15 @@ export interface GridColumn<Row> extends QueryColumn<Row> {
     /** How the column's header aligns; as its cells unless given. A Sheet centres its column letters over cells
      * that align each by its own kind (ADR-0050, item 7). */
     readonly headerAlign?: CellAlign;
+    /**
+     * Whether the column's text wraps onto as many lines as it takes in the column's width, and its rows grow to show them
+     * (ADR-0872); one line, cut with an ellipsis, unless given. `maxLines` bounds how many a row grows for on its own; a
+     * row that is taller, by another column or by its user, shows as many as it holds. The text's own line breaks are
+     * shown. A column whose rows are over a source that cannot fit them (`GridSource.setRowFit`) shows the lines its rows
+     * have room for. Text and Boolean columns wrap; a number or a date is shown whole or as `####` (ADR-0016). The column
+     * declares its width: an Auto one is taken from the text, which leaves nothing to wrap at.
+     */
+    readonly wrap?: boolean | GridColumnWrap;
     /** Whether typing and a paste may write this column's cells (ADR-0007, ADR-0035). Off unless given: this
      * is a display-first grid, and a cell written where nobody hears the intent would be written into
      * nothing, so a grid with no `onEdit` opens no Cell Editor, and one with no `onPaste` takes a paste on no
@@ -215,6 +230,8 @@ export interface ResolvedColumn<Row> {
     readonly spec: ColumnWidthSpec;
     /** Whether its cells are a numeric presentation, `####` when too narrow (ADR-0016). */
     readonly numeric: boolean;
+    /** How its text wraps, or `undefined` for one line (ADR-0872). */
+    readonly wrap: GridColumnWrap | undefined;
     /** Whether a write may land in the column (ADR-0035): in every cell of it, or, where {@link editableOf} asks
      * the row, in the cells whose row answers yes. */
     readonly editable: boolean;
@@ -308,7 +325,7 @@ export function resolveColumns<Row>(columns: readonly GridColumn<Row>[]): readon
         if (actionAvailable !== undefined && actions === undefined) {
             throw new TypeError(`Column '${name}' declares actionAvailable and no actions: only an Action Column has actions for a row to withhold (ADR-0020).`);
         }
-        const { headingGap, groupable, computed }: { readonly headingGap?: unknown; readonly groupable?: unknown; readonly computed?: unknown } = column;
+        const { headingGap, groupable, computed, wrap }: { readonly headingGap?: unknown; readonly groupable?: unknown; readonly computed?: unknown; readonly wrap?: unknown } = column;
         if (groupable !== undefined && typeof groupable !== 'boolean') {
             throw new TypeError(`Column '${name}': groupable is true or false (ADR-0862).`);
         }
@@ -339,10 +356,22 @@ export function resolveColumns<Row>(columns: readonly GridColumn<Row>[]): readon
             throw new TypeError(`Column '${name}' is editable and paints ${actions === undefined ? 'a template' : 'actions'}: the Cell Editor `
                 + 'opens over a value painted as text, and these cells paint none (ADR-0020).');
         }
+        const spec = specOf(column);
+        const wraps = checkedWrap(name, wrap);
+        if (wraps !== undefined && (actions !== undefined || template !== undefined || mark === true)) {
+            throw new TypeError(`Column '${name}' wraps and paints ${actions !== undefined ? 'actions' : template !== undefined ? 'a template' : 'checkboxes'}: only text wraps (ADR-0872).`);
+        }
+        if (wraps !== undefined && hashesWhenOverflowing(type)) {
+            throw new TypeError(`Column '${name}' holds ${type === 'number' ? 'numbers' : 'dates'} and wraps: a ${type} over two lines reads as two, so it is shown whole or as #### (ADR-0016, ADR-0872).`);
+        }
+        if (wraps !== undefined && spec.width.isAuto) {
+            throw new TypeError(`Column '${name}' wraps and declares no width: an Auto width is taken from the text, which leaves nothing to wrap at. Give it a width in pixels (ADR-0872).`);
+        }
         return Object.freeze({
             column,
             header: header ?? name,
-            spec: specOf(column),
+            spec,
+            wrap: wraps,
             numeric: hashesWhenOverflowing(type),
             editable: edits,
             editableOf: rowAnswerOf(name, column.editable),
@@ -368,6 +397,21 @@ export interface ActionColumnOptions<Row> {
      * given. What it is asked, and when, is {@link GridColumn.actionAvailable}'s. Hold the column in a field: a
      * new function is a new column, and every row paints again (ADR-0003). */
     readonly actionAvailable?: (row: Row, action: GridAction) => boolean;
+}
+
+// A column's `wrap` as an untyped caller may hand it (ADR-0872).
+function checkedWrap(name: string, wrap: unknown): GridColumnWrap | undefined {
+    if (wrap === undefined || wrap === false) return undefined;
+    if (wrap === true) return Object.freeze({});
+    if (typeof wrap !== 'object' || wrap === null || Object.keys(wrap).some(key => key !== 'maxLines')) {
+        throw new TypeError(`Column '${name}': wrap is true, false, or an object with maxLines (ADR-0872).`);
+    }
+    const { maxLines }: { readonly maxLines?: unknown } = wrap;
+    if (maxLines === undefined) return Object.freeze({});
+    if (typeof maxLines !== 'number' || !Number.isSafeInteger(maxLines) || maxLines < 1) {
+        throw new RangeError(`Column '${name}': wrap.maxLines is a whole number of at least 1 (ADR-0872).`);
+    }
+    return Object.freeze({ maxLines });
 }
 
 // The row's answer to a column's `editable`, where it asks the row (ADR-0520). An answer that is neither `true`
