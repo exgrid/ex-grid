@@ -131,6 +131,8 @@ public sealed partial class Sheet
         _customCallers.Clear();
         _randomReaders.Clear();
         _subtotalReaders.Clear();
+        _nameReaders.Clear();
+        _bound.Clear();
         foreach (var cell in _cells.Values)
         {
             if (cell.Entry?.Parsed is { } parsed) Register(cell.Address, parsed);

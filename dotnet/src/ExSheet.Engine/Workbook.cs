@@ -85,6 +85,7 @@ public sealed partial class Workbook
         // Declared before any Formula is computed: a reader shows #GETTING_DATA, never #NAME? (ADR-0049).
         foreach (var table in document.LinkedTables) workbook._sheets[0].Declare(table.Name, table.Columns, table.KeyColumns);
         for (var i = 0; i < document.Sheets.Count; i++) workbook._sheets[i].OpenFormats(document.Sheets[i]);
+        workbook.OpenNames(document.Names);
         for (var i = 0; i < document.Sheets.Count; i++) workbook._sheets[i].OpenEntries(document.Sheets[i]);
         workbook._shown = workbook.Find(document.Shown)!;
         workbook.Opened();
@@ -115,7 +116,7 @@ public sealed partial class Workbook
     /// Value, nor a table's rows (ADR-0331).
     /// </summary>
     public WorkbookDocument ToDocument() =>
-        new(Culture.Name, _shown.Name, _sheets[0].TableDeclarations, [.. _sheets.Select(s => s.ToDocument([]))]);
+        new(Culture.Name, _shown.Name, _sheets[0].TableDeclarations, [.. _sheets.Select(s => s.ToDocument([]))], Names);
 
     private Sheet _shown;
 

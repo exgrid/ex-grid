@@ -75,7 +75,7 @@ public sealed partial class Sheet
     internal bool LooksReachOtherRows => _conditionalFormats.Any(rule => rule.ReadsBeyondItsRow);
 
     /// <summary>Whether a Conditional Format's Formula calls a volatile function, a Custom Function declared so among them (ADR-0843).</summary>
-    private bool HasVolatileRules => _conditionalFormats.Any(rule => rule.Formulas.Any(node => node.Calls.Any(call => call.Function is null
+    private bool HasVolatileRules => _conditionalFormats.Any(rule => rule.Formulas.Any(formula => BoundRule(formula).Calls.Any(call => call.Function is null
         ? Workbook.VolatileCustomFunctions.Contains(call.Name, StringComparer.OrdinalIgnoreCase)
         : VolatileFunctions.Contains(call.Name))));
 
@@ -89,7 +89,7 @@ public sealed partial class Sheet
     /// <paramref name="rows"/> down and <paramref name="columns"/> across from where they are written; <see langword="null"/>
     /// where it waits for data, meets a cycle or is refused.
     /// </summary>
-    internal Value? RuleAnswer(Node formula, CellAddress at, int rows, int columns) =>
+    internal Value? RuleAnswer(Judging formula, CellAddress at, int rows, int columns) =>
         TryReadRule(formula, at, rows, columns, (evaluator, computed) => Evaluator.IsMulti(computed) ? evaluator.ToArray(computed)[0, 0] : evaluator.ScalarOf(computed), out var value)
             && value is not { IsRefused: true } ? value ?? Value.FromNumber(0) : null;
 
@@ -97,11 +97,12 @@ public sealed partial class Sheet
     /// What <paramref name="read"/> makes of what a rule's Formula evaluates to for the cell at <paramref name="at"/>:
     /// <see langword="false"/> where it waits, or reads a cell in a cycle or refused.
     /// </summary>
-    private bool TryReadRule<T>(Node formula, CellAddress at, int rows, int columns, Func<Evaluator, Operand, T> read, out T? result)
+    private bool TryReadRule<T>(Judging rule, CellAddress at, int rows, int columns, Func<Evaluator, Operand, T> read, out T? result)
     {
         result = default;
         var readers = Workbook.SettledReaders;
         var evaluator = readers.BySheet[this].Evaluator;
+        var formula = BoundRule(rule);
         if (Waits(formula)) return false;
         foreach (var written in formula.References)
         {
@@ -116,6 +117,14 @@ public sealed partial class Sheet
         return readers.Reads.Met is null && !readers.Reads.MetRefusal;
     }
 
+    /// <summary>A rule's Formula with the Defined Names it reads bound, kept until the Workbook changes: every cell of a rule asks (ADR-0832).</summary>
+    private Node BoundRule(Judging rule)
+    {
+        var bound = Workbook.SettledReaders.BySheet[this].Bound;
+        if (bound.TryGetValue(rule.Node, out var known)) return known;
+        return bound[rule.Node] = DefinedNames.Read(rule.Node).Count == 0 ? rule.Node : WithNames(rule.Formula) ?? rule.Node;
+    }
+
     /// <summary>What a rectangle a rule's Formula names taints it with, kept until the Workbook changes: every cell of a rule reads <c>$A$1:$A$9999</c>.</summary>
     private Tainted TaintOfRule(SettledSheets readers, Reference reference)
     {
@@ -125,7 +134,7 @@ public sealed partial class Sheet
         var taint = Tainted.No;
         foreach (var target in targets)
         {
-            var (reader, _, taints) = readers.BySheet[target];
+            var (reader, _, taints, _) = readers.BySheet[target];
             if (!taints.TryGetValue(reference.Area, out var found)) taints[reference.Area] = found = TaintOfArea(reader, reference.Area);
             taint = Worse(taint, found);
         }
@@ -142,14 +151,14 @@ public sealed partial class Sheet
                 var reader = new StagedReader(sheet, [], _ => null, [], Reads,
                     name => workbook.Find(name) is { } other ? BySheet[other].Reader : null,
                     (first, last) => workbook.Span(first, last) is { } span ? [.. span.Select(s => BySheet[s].Reader)] : null);
-                BySheet[sheet] = (reader, new Evaluator(reader, sheet.Culture), []);
+                BySheet[sheet] = (reader, new Evaluator(reader, sheet.Culture), [], []);
             }
         }
 
         public ReadState Reads { get; } = new();
 
-        /// <summary>Each Sheet's reader, with nothing staged; its evaluator; and what reading a rectangle of it taints a Formula with.</summary>
-        public Dictionary<Sheet, (StagedReader Reader, Evaluator Evaluator, Dictionary<Area, Tainted> Taints)> BySheet { get; } = [];
+        /// <summary>Each Sheet's reader, with nothing staged; its evaluator; what reading a rectangle of it taints a Formula with; and its rules' Formulas with the Defined Names they read bound (ADR-0832).</summary>
+        public Dictionary<Sheet, (StagedReader Reader, Evaluator Evaluator, Dictionary<Area, Tainted> Taints, Dictionary<Node, Node> Bound)> BySheet { get; } = [];
     }
 
     /// <summary>

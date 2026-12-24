@@ -17,6 +17,9 @@ public enum CompletionKind
 
     /// <summary>One of the values an argument takes from a fixed list (<see cref="T:ExSheet.Engine.ArgumentValue"/>, ADR-0058).</summary>
     ArgumentValue,
+
+    /// <summary>A Defined Name (<see cref="T:ExSheet.Engine.DefinedName"/>, ADR-0832).</summary>
+    DefinedName,
 }
 
 /// <summary>One candidate completion offers (ADR-0051, ADR-0058).</summary>
@@ -161,8 +164,25 @@ public static partial class FormulaEntry
     /// <param name="columnsOf">The columns of the Linked Table a name names; <see langword="null"/> for a name no table has.</param>
     /// <param name="customFunctions">The Custom Functions the application declares (<see cref="Workbook.CustomFunctions"/>).</param>
     public static FormulaCompletion? Complete(
-        string text, int caret, IEnumerable<string> linkedTables, Func<string, IReadOnlyList<string>?> columnsOf, IReadOnlyList<DeclaredFunction> customFunctions)
+        string text, int caret, IEnumerable<string> linkedTables, Func<string, IReadOnlyList<string>?> columnsOf, IReadOnlyList<DeclaredFunction> customFunctions) =>
+        Complete(text, caret, linkedTables, columnsOf, customFunctions, []);
+
+    /// <summary>
+    /// What completion offers at the caret with the Defined Names the Formula can read, listed with the functions and the
+    /// tables (ADR-0832), and the application's Custom Functions among the functions (ADR-0843), as
+    /// <see cref="Complete(string, int, IEnumerable{string}, Func{string, IReadOnlyList{string}?})"/> offers it without.
+    /// </summary>
+    /// <param name="text">The text being edited.</param>
+    /// <param name="caret">Where the caret stands in it.</param>
+    /// <param name="linkedTables">The Linked Tables' names.</param>
+    /// <param name="columnsOf">The columns of the Linked Table a name names; <see langword="null"/> for a name no table has.</param>
+    /// <param name="customFunctions">The Custom Functions the application declares (<see cref="Workbook.CustomFunctions"/>).</param>
+    /// <param name="definedNames">The Defined Names.</param>
+    public static FormulaCompletion? Complete(
+        string text, int caret, IEnumerable<string> linkedTables, Func<string, IReadOnlyList<string>?> columnsOf, IReadOnlyList<DeclaredFunction> customFunctions,
+        IEnumerable<string> definedNames)
     {
+        ArgumentNullException.ThrowIfNull(definedNames);
         ArgumentNullException.ThrowIfNull(linkedTables);
         ArgumentNullException.ThrowIfNull(columnsOf);
         ArgumentNullException.ThrowIfNull(customFunctions);
@@ -181,7 +201,7 @@ public static partial class FormulaEntry
             return CompleteValue(text, caret, tokens, argument.Start, argument.Values);
         // Before a structured reference's brackets or past them, no name is being typed.
         if (bracketed is not null) return null;
-        return index >= 0 ? CompleteName(text, caret, tokens, index, linkedTables, customFunctions) : null;
+        return index >= 0 ? CompleteName(text, caret, tokens, index, linkedTables, customFunctions, definedNames) : null;
     }
 
     /// <summary>
@@ -206,9 +226,9 @@ public static partial class FormulaEntry
         return true;
     }
 
-    /// <summary>The functions and tables beginning with the name that ends at the caret.</summary>
+    /// <summary>The functions, tables and Defined Names beginning with the name that ends at the caret.</summary>
     private static FormulaCompletion? CompleteName(
-        string text, int caret, List<Token> tokens, int index, IEnumerable<string> linkedTables, IReadOnlyList<DeclaredFunction> customFunctions)
+        string text, int caret, List<Token> tokens, int index, IEnumerable<string> linkedTables, IReadOnlyList<DeclaredFunction> customFunctions, IEnumerable<string> definedNames)
     {
         var token = tokens[index];
         if (token.Kind != TokenKind.Operand || token.Unterminated) return null;
@@ -224,6 +244,9 @@ public static partial class FormulaEntry
             .Concat(linkedTables
                 .Where(t => t.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                 .Select(t => new CompletionCandidate(t, CompletionKind.LinkedTable, t, null)))
+            .Concat(definedNames
+                .Where(n => n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .Select(n => new CompletionCandidate(n, CompletionKind.DefinedName, n, null)))
             .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
         return candidates.Count == 0 ? null : new FormulaCompletion(token.Start, token.End - token.Start, candidates);
@@ -806,7 +829,7 @@ public static partial class FormulaEntry
         return next is null || next.Kind is TokenKind.Close or TokenKind.Comma or TokenKind.Operator;
     }
 
-    [GeneratedRegex(@"^[A-Za-z_\\][A-Za-z0-9_.]*\z", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[\p{L}_\\][\p{L}0-9_.?\\]*\z", RegexOptions.CultureInvariant)]
     private static partial Regex NamePattern();
 
     [GeneratedRegex(@"^\$?[A-Za-z]{1,3}\$?[1-9][0-9]{0,6}(?::\$?[A-Za-z]{1,3}\$?[1-9][0-9]{0,6})?\z", RegexOptions.CultureInvariant)]
@@ -960,7 +983,8 @@ public sealed partial class Sheet
             caret,
             Tables.Values.OrderBy(t => t.Order).Select(t => t.Name),
             name => Tables.TryGetValue(name, out var table) ? table.Columns : null,
-            Workbook.CustomFunctions);
+            Workbook.CustomFunctions,
+            Workbook.NamesOffered(this));
 
     /// <summary>The argument hint for the Formula being typed (<see cref="FormulaEntry.HintAt(string, int)"/>), the Workbook's Custom Functions among the functions it knows (ADR-0843).</summary>
     public ArgumentHint? HintAt(string text, int caret) => FormulaEntry.HintAt(text, caret, Workbook.CustomFunctions);

@@ -163,7 +163,7 @@ internal static partial class WrittenFormula
         }
         problem = Bind(tokens);
         if (problem != WrittenFormulaProblem.None) return formula[1..];
-        if (columnsOf is not null && tokens.Any(t => t is { Kind: Kind.Name, Called: false, Bound: false, Function: false } && columnsOf(t.Text) is not null))
+        if (columnsOf is not null && tokens.Any(t => t is { Kind: Kind.Name, Sheet: null, Called: false, Bound: false, Function: false } && columnsOf(t.Text) is not null))
         {
             problem = WrittenFormulaProblem.TableName;
             return formula[1..];
@@ -303,6 +303,14 @@ internal static partial class WrittenFormula
                 if (!number.Success) return Unreadable(out problem);
                 tokens.Add(new Token(Kind.Number, number.Value));
                 i += number.Length;
+                continue;
+            }
+            if (QualifiedNamePattern().Match(formula, i) is { Success: true } qualified
+                // Neither a function nor a table is a Sheet's.
+                && (i + qualified.Length == formula.Length || formula[i + qualified.Length] is not ('(' or '[')))
+            {
+                tokens.Add(new Token(Kind.Name, qualified.Value) { Sheet = SheetOf(qualified) });
+                i += qualified.Length;
                 continue;
             }
             if (NamePattern().Match(formula, i) is { Success: true } name)
@@ -536,15 +544,12 @@ internal static partial class WrittenFormula
 
     private static Token? Previous(List<Token> tokens, int i) => i > 0 ? tokens[i - 1] : null;
 
-    /// <summary>
-    /// Whether the names left unbound here are the ones the engine found unbound: what it parsed is what is written. A name of
-    /// another script is one the engine takes only where a <c>LET</c> binds it, and lists in neither.
-    /// </summary>
+    /// <summary>Whether the names left unbound here are the ones the engine found unbound: what it parsed is what is written.</summary>
     private static bool SameUnbound(List<Token> tokens, IReadOnlyList<string> engine)
     {
         var unbound = tokens
-            .Where(t => t is { Kind: Kind.Name, Called: false, Bound: false, Function: false } && !IsBoolean(t.Text) && t.Text.All(char.IsAscii))
-            .Select(t => t.Text)
+            .Where(t => t is { Kind: Kind.Name, Called: false, Bound: false, Function: false } && !IsBoolean(t.Text))
+            .Select(t => t.Sheet is null ? t.Text : t.Text[(t.Text.LastIndexOf('!') + 1)..])
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         return unbound.SetEquals(engine);
     }
@@ -575,7 +580,7 @@ internal static partial class WrittenFormula
           | (?<cc1>\$?[A-Za-z]{1,3}):(?<cc2>\$?[A-Za-z]{1,3})
           | (?<rr1>\$?[0-9]{1,7}):(?<rr2>\$?[0-9]{1,7})
         )
-        (?![\p{L}0-9_.(\[!:$])
+        (?![\p{L}0-9_.?\\(\[!:$])
         """,
         RegexOptions.IgnorePatternWhitespace | RegexOptions.CultureInvariant)]
     private static partial Regex ReferencePattern();
@@ -592,6 +597,10 @@ internal static partial class WrittenFormula
     [GeneratedRegex(@"\G(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", RegexOptions.CultureInvariant)]
     private static partial Regex NumberPattern();
 
-    [GeneratedRegex(@"\G[\p{L}_\\][\p{L}0-9_.]*", RegexOptions.CultureInvariant)]
+    /// <summary><c>Sheet1!Rate</c>: a Defined Name read through a Sheet (ADR-0832).</summary>
+    [GeneratedRegex(@"\G(?<sheet>'(?:[^']|'')+'|[\p{L}_][\p{L}0-9_.]*)!(?<name>[\p{L}_\\][\p{L}0-9_.?\\]*)", RegexOptions.CultureInvariant)]
+    private static partial Regex QualifiedNamePattern();
+
+    [GeneratedRegex(@"\G[\p{L}_\\][\p{L}0-9_.?\\]*", RegexOptions.CultureInvariant)]
     private static partial Regex NamePattern();
 }

@@ -98,6 +98,7 @@ public sealed partial class Sheet
         recalculated.AddRange(PutBackElsewhere(outcome.RewrittenElsewhere).Recalculated);
         // The lists the edit rewrote as they were, and every other as it stood: the inverse alone grows a rule that ends above the rows put back.
         foreach (var (sheet, rules) in rulesNow.Concat(outcome.RulesBefore)) Workbook.Collect(sheet, sheet.PutRules(rules));
+        recalculated.AddRange(Workbook.SetNames(this, outcome.NamesBefore).Recalculated);
         return SheetChange.Merge([Diff(before, recalculated, shownBefore), new SheetChange([], [], [], WidthsChangedSince(widthsBefore))])
             .ReformattingUnnamedRows();
     }

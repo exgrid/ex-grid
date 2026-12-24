@@ -17,7 +17,9 @@ const japaneseEditOpenThenTryAgain = 'Enter キーで編集を確定するか Es
 export const englishSheetWordTable: Readonly<Record<SheetWordId, string>> = Object.freeze({
     'formulaUnreadable': "This Formula cannot be read at character {0}: {1}",
     'addressUnreadable':
-        "'{0}' is not a cell address. Type an address such as D200, a range such as A1:C3, a column such as B:B or a row such as 5:5.",
+        "'{0}' is not a cell address or a name. Type an address such as D200, a range such as A1:C3, a column such as B:B, a row such as 5:5, or a name.",
+    'nameOfNoPlace': "The name '{0}' is defined, and stands for no cells to go to.",
+    'nameNeedsOneRange': "The name '{0}' was not defined: select one range for it to stand for.",
     'addressPastEdge': "'{0}' lies past the Sheet's edge ({1}).",
     'sheetNotNamed':
         "Nothing was changed: the Workbook holds {0} Sheets, and the command names none. Name the Sheet it acts on.",
@@ -810,7 +812,9 @@ export const englishSheetWordTable: Readonly<Record<SheetWordId, string>> = Obje
 export const japaneseSheetWordTable: Readonly<Record<SheetWordId, string>> = Object.freeze({
     'formulaUnreadable': "この数式は {0} 文字目で読み取れません: {1}",
     'addressUnreadable':
-        "'{0}' はセル番地ではありません。D200 のような番地、A1:C3 のような範囲、B:B のような列、5:5 のような行を入力してください。",
+        "'{0}' はセル番地でも名前でもありません。D200 のような番地、A1:C3 のような範囲、B:B のような列、5:5 のような行、または名前を入力してください。",
+    'nameOfNoPlace': "名前 '{0}' は定義されていますが、移動先のセルを指していません。",
+    'nameNeedsOneRange': "名前 '{0}' は定義されませんでした: 名前を付ける範囲を 1 つだけ選択してください。",
     'addressPastEdge': "'{0}' はシートの端 ({1}) より外にあります。",
     'sheetNotNamed':
         "何も変更されませんでした: ブックには {0} 枚のシートがあり、コマンドはどのシートも指定していません。対象のシートを指定してください。",

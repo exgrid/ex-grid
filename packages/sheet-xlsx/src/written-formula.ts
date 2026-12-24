@@ -162,7 +162,7 @@ export function writeFormula(
     }
     const bound = bind(tokens);
     if (bound !== 'none') return refused(bound);
-    if (columnsOf !== undefined && tokens.some(t => t.kind === 'name' && !t.called && !t.bound && !t.function && columnsOf(t.text) !== undefined)) return refused('tableName');
+    if (columnsOf !== undefined && tokens.some(t => t.kind === 'name' && t.sheet === undefined && !t.called && !t.bound && !t.function && columnsOf(t.text) !== undefined)) return refused('tableName');
     if (tokens.some(t => t.kind === 'text' && t.text.length - 2 - count(t.text, '""') > maxText)) return refused('longText');
     if (!sameUnbound(tokens, entry.unboundNames)) return refused('unreadable');
     let text = '';
@@ -195,7 +195,7 @@ const referencePattern = new RegExp(
     + String.raw`(?:(?<c1>\$?[A-Za-z]{1,3})(?<r1>\$?[0-9]{1,7})(?::(?<c2>\$?[A-Za-z]{1,3})(?<r2>\$?[0-9]{1,7}))?`
     + String.raw`|(?<cc1>\$?[A-Za-z]{1,3}):(?<cc2>\$?[A-Za-z]{1,3})`
     + String.raw`|(?<rr1>\$?[0-9]{1,7}):(?<rr2>\$?[0-9]{1,7}))`
-    + String.raw`(?!(?=[\0-\uFFFF])[\p{L}0-9_.(\[!:$])`,
+    + String.raw`(?!(?=[\0-\uFFFF])[\p{L}0-9_.?\\(\[!:$])`,
     'uy');
 
 const qualifiedRefError = new RegExp(String.raw`(?<sheet>'(?:[^']|'')+'|${bareSheet})!#REF!`, 'iuy');
@@ -205,7 +205,10 @@ const sheetSpanPattern = new RegExp(String.raw`(?:'(?<quotedFirst>(?:[^':]|'')+)
 
 const numberPattern = /(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/y;
 
-const namePattern = /(?=[\0-￿])[\p{L}_\\](?:(?=[\0-￿])[\p{L}0-9_.])*/uy;
+/** `Sheet1!Rate`: a Defined Name read through a Sheet (ADR-0832). */
+const qualifiedNamePattern = new RegExp(String.raw`(?<sheet>'(?:[^']|'')+'|${bareSheet})!(?<name>(?=[\0-\uFFFF])[\p{L}_\\](?:(?=[\0-\uFFFF])[\p{L}0-9_.?\\])*)`, 'uy');
+
+const namePattern = new RegExp(String.raw`(?=[\0-\uFFFF])[\p{L}_\\](?:(?=[\0-\uFFFF])[\p{L}0-9_.?\\])*`, 'uy');
 
 function matchAt(pattern: RegExp, text: string, at: number): RegExpExecArray | null {
     pattern.lastIndex = at;
@@ -290,6 +293,16 @@ function splitFormula(formula: string, columnsOf: ((name: string) => readonly st
             tokens.push(new Token('number', number[0]));
             i += number[0].length;
             continue;
+        }
+        const qualified = matchAt(qualifiedNamePattern, formula, i);
+        if (qualified !== null) {
+            const end = i + qualified[0].length;
+            // Neither a function nor a table is a Sheet's.
+            if (formula.charAt(end) !== '(' && formula.charAt(end) !== '[') {
+                tokens.push(new Token('name', qualified[0], { sheet: sheetOf(qualified) }));
+                i = end;
+                continue;
+            }
         }
         const name = matchAt(namePattern, formula, i);
         if (name !== null) {
@@ -502,24 +515,13 @@ function binds(frame: Frame, tokens: readonly Token[], close: number, bindings: 
     }
 }
 
-/**
- * Whether the names left unbound here are the ones the engine found unbound: what it parsed is what is written. A name of
- * another script is one the engine takes only where a `LET` binds it, and lists in neither.
- */
+/** Whether the names left unbound here are the ones the engine found unbound: what it parsed is what is written. */
 function sameUnbound(tokens: readonly Token[], engine: readonly string[]): boolean {
     const unbound = new Set(tokens
-        .filter(t => t.kind === 'name' && !t.called && !t.bound && !t.function && !isBoolean(t.text) && isAscii(t.text))
-        .map(t => foldCase(t.text)));
+        .filter(t => t.kind === 'name' && !t.called && !t.bound && !t.function && !isBoolean(t.text))
+        .map(t => foldCase(t.sheet === undefined ? t.text : t.text.slice(t.text.lastIndexOf('!') + 1))));
     const found = new Set(engine.map(foldCase));
     return unbound.size === found.size && [...found].every(name => unbound.has(name));
-}
-
-/** Whether every UTF-16 code unit of `text` is ASCII. */
-function isAscii(text: string): boolean {
-    for (let i = 0; i < text.length; i++) {
-        if (text.charCodeAt(i) >= 0x80) return false;
-    }
-    return true;
 }
 
 function isBoolean(name: string): boolean {

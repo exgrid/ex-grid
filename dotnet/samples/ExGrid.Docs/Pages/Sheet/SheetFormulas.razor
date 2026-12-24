@@ -261,7 +261,8 @@
                 written <code>[y]</code> may be left out, and <code>ISOMITTED(y)</code> tells that it was. The functions
                 that take a <code>LAMBDA</code> also take the name of one of 16 functions, such as <code>SUM</code> or
                 <code>AVERAGE</code>, and hand a <code>LAMBDA</code> over a range the cells themselves, so
-                <code>ROW</code> and <code>SUBTOTAL</code> read them. Names given in Excel's Name Manager are not read.
+                <code>ROW</code> and <code>SUBTOTAL</code> read them. A <a href="exsheet/workbook#defined-names">Defined Name</a>
+                that stands for a <code>LAMBDA</code> is called too, <code>=WithTax(B2)</code>.
                 Refused with <code>#VALUE!</code>, because Microsoft's pages do not say what Excel answers: a call by
                 <code>MAP</code>, <code>SCAN</code>, <code>BYROW</code>, <code>BYCOL</code> or
                 <code>MAKEARRAY</code> that gives more than one Value, <code>MAP</code> over arrays of different sizes,

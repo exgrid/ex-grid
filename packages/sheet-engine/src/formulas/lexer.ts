@@ -25,7 +25,7 @@ export interface Token {
     readonly error: ErrorValue | undefined;
     /** For a structured reference: the table's name; `text` is the column's. */
     readonly tableName: string | undefined;
-    /** For `#REF!` written after a Sheet qualifier (`Sheet1!#REF!`): the Sheet's name, unquoted. */
+    /** For `#REF!` written after a Sheet qualifier (`Sheet1!#REF!`), and for a name after one (`Sheet1!Rate`): the Sheet's name, unquoted. */
     readonly sheetName: string | undefined;
 }
 
@@ -43,7 +43,7 @@ const bare = String.raw`(?=[\0-\uFFFF])[\p{L}_](?:(?=[\0-\uFFFF])[\p{L}0-9_.])*`
 /** A Sheet's name before its `!`: quoted, or bare where it is letters of any script, digits, `_` and `.` (ADR-0831). */
 export const sheetPart = String.raw`'(?:[^']|'')+'|${bare}`;
 const placePart = String.raw`(?:(?<c1>\$?[A-Za-z]{1,3})(?<r1>\$?[0-9]{1,7})(?::(?<c2>\$?[A-Za-z]{1,3})(?<r2>\$?[0-9]{1,7}))?`
-    + String.raw`|(?<cc1>\$?[A-Za-z]{1,3}):(?<cc2>\$?[A-Za-z]{1,3})|(?<rr1>\$?[0-9]{1,7}):(?<rr2>\$?[0-9]{1,7}))(?!(?=[\0-\uFFFF])[\p{L}0-9_.(\[!:$])`;
+    + String.raw`|(?<cc1>\$?[A-Za-z]{1,3}):(?<cc2>\$?[A-Za-z]{1,3})|(?<rr1>\$?[0-9]{1,7}):(?<rr2>\$?[0-9]{1,7}))(?!(?=[\0-\uFFFF])[\p{L}0-9_.?\\(\[!:$])`;
 
 /** A Reference: an optional Sheet qualifier, then a cell, a rectangle, whole columns or whole rows. */
 const referencePattern = new RegExp(`(?:(?<sheet>${sheetPart})!)?${placePart}`, 'ydu');
@@ -56,6 +56,9 @@ const sheetSpanPattern = new RegExp(String.raw`(?:'(?<quotedFirst>(?:[^':]|'')+)
 
 /** `Sheet1!#REF!`: a qualified Reference whose cells were deleted, as Excel writes it. */
 const qualifiedRefErrorPattern = new RegExp(`(?<sheet>${sheetPart})!#REF!`, 'iyu');
+
+/** `Sheet1!Rate`: a Sheet's own Defined Name, or the Workbook's read through a Sheet (ADR-0832). */
+const qualifiedNamePattern = new RegExp(String.raw`(?<sheet>${sheetPart})!(?=(?=[\0-\uFFFF])[\p{L}_\\])`, 'yu');
 
 const numberPattern = /(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/y;
 
@@ -78,7 +81,7 @@ function groupsOf(match: RegExpExecArray): Record<string, string | undefined> {
 
 /**
  * A name, which may hold a letter of any script (`名前`, `é`; ADR-0181, ADR-0831), read as .NET's
- * `[\p{L}_\\][\p{L}0-9_.]*` reads it: a letter judged per UTF-16 unit. Its length, or 0 where none starts.
+ * `[\p{L}_\\][\p{L}0-9_.?\\]*` reads it: a letter judged per UTF-16 unit. Its length, or 0 where none starts.
  */
 function wideNameLength(formula: string, at: number): number {
     const first = formula.charCodeAt(at);
@@ -86,7 +89,7 @@ function wideNameLength(formula: string, at: number): number {
     let i = at + 1;
     while (i < formula.length) {
         const c = formula.charCodeAt(i);
-        if (!(isLetter(c) || isAsciiDigit(c) || c === 0x5f || c === 0x2e)) break;
+        if (!(isLetter(c) || isAsciiDigit(c) || c === 0x5f || c === 0x2e || c === 0x3f || c === 0x5c)) break;
         i++;
     }
     return i - at;
@@ -218,6 +221,19 @@ export function tokenize(formula: string, start: number): Token[] {
             tokens.push(token('number', i, number[0], afterSpace, { number: value, length: number[0].length }));
             i += number[0].length;
             continue;
+        }
+
+        const qualifier = stickyMatch(qualifiedNamePattern, formula, i);
+        if (qualifier !== null) {
+            const at = i + qualifier[0].length;
+            const end = at + wideNameLength(formula, at);
+            // Neither a function nor a table is a Sheet's.
+            const after = formula.charAt(end);
+            if (after !== '(' && after !== '[') {
+                tokens.push(token('name', i, formula.slice(at, end), afterSpace, { sheetName: unquoteSheet(groupText(groupsOf(qualifier), 'sheet')), length: end - i }));
+                i = end;
+                continue;
+            }
         }
 
         const nameLength = wideNameLength(formula, i);

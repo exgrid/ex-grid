@@ -1,10 +1,10 @@
 import {
     CellAddress, Culture, Entry, Sheet,
-    type LinkedTable, type SheetDocument, type Value, type Workbook,
+    type DefinedName, type LinkedTable, type SheetDocument, type Value, type Workbook,
 } from '@ex-grid/sheet-engine';
 import {
     createXlsxWriter, defaultMaxCells, defaultMaxUncompressedBytes, formatCell, isValidTableName, maxColumns, maxRows, rgbColor, XlsxError,
-    type XlsxCellInput, type XlsxSheetWriter, type XlsxWriter,
+    type XlsxCellInput, type XlsxDefinedNameInput, type XlsxSheetWriter, type XlsxWriter,
 } from '@ex-grid/data-xlsx';
 import { autoFilterToFile, hiddenInFile } from './auto-filter-file';
 import { carries } from './carried-text';
@@ -20,7 +20,7 @@ import { XlsxSaveError, type XlsxSaveOptions } from './save-error';
 import { SavePacer } from './save-pacer';
 import { SheetFormatPlan } from './sheet-format-plan';
 import { StyleTable } from './style-table';
-import { foldCase } from './text-casing';
+import { equalsIgnoreCase, foldCase } from './text-casing';
 import { maxArguments, maxDepth, maxText, writeFormula, type WrittenFormula } from './written-formula';
 
 // Writes a Workbook as it stands to an .xlsx (ADR-0330 §6), as ExSheet.Xlsx's XlsxWorkbookWriter writes it: every Sheet, in
@@ -119,6 +119,8 @@ interface Snapshot {
     /** Each Sheet's name, by its name folded. */
     readonly sheetNames: ReadonlyMap<string, string>;
     readonly tables: readonly TableSnapshot[];
+    /** The Defined Names (ADR-0832). */
+    readonly names: readonly DefinedName[];
 }
 
 function snapshotOf(workbook: Workbook): Snapshot {
@@ -139,7 +141,7 @@ function snapshotOf(workbook: Workbook): Snapshot {
     });
     // A table's rows are read-only, and replaced whole by a later snapshot: holding the reference holds them as they are.
     const tables = workbook.linkedTables.map(table => ({ table, columns: table.isWaiting ? undefined : workbook.linkedTableColumns(table.name) }));
-    return { culture: workbook.culture, shown: indexOf(workbook, workbook.shown), sheets, sheetNames: names, tables };
+    return { culture: workbook.culture, shown: indexOf(workbook, workbook.shown), sheets, sheetNames: names, tables, names: document.names };
 }
 
 function indexOf(workbook: Workbook, sheet: Sheet): number {
@@ -231,18 +233,19 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, for
     const laid = tables.map(({ table, columns }) => ({ table, columns, layout: layoutOf(table, columns, formatOf, styles, snapshot.culture) }));
     pacer.total = cells;
     pacer.sheet = 0;
-    const writer = createXlsxWriter({
-        styles: styles.build(),
-        activeSheet: snapshot.shown,
-        fullCalculationOnLoad: true,
-        maxUncompressedBytes: maxBytes,
-    });
     const declared = new Map<string, readonly string[]>();
     for (const { table } of snapshot.tables) {
         if (!declared.has(foldCase(table.name))) declared.set(foldCase(table.name), table.columns);
     }
     const columnsOf = (name: string): readonly string[] | undefined => declared.get(foldCase(name));
     const hasSheet = (name: string): boolean => snapshot.sheetNames.has(foldCase(name));
+    const writer = createXlsxWriter({
+        styles: styles.build(),
+        definedNames: snapshot.names.map(name => definedName(name, snapshot, hasSheet, columnsOf)),
+        activeSheet: snapshot.shown,
+        fullCalculationOnLoad: true,
+        maxUncompressedBytes: maxBytes,
+    });
     const commentIds = new CommentIdsGiven();
     try {
         for (const { sheet, plan, cells: recorded, spills } of sheets) {
@@ -262,7 +265,7 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, for
             const out = new Paced(added, pacer);
             await writeSheet(out, sheet, plan, recorded, spills, hasSheet, columnsOf);
             const stored = (formula: string, corner: CellAddress): WrittenFormula => (
-                storedFormula(sheet.name, corner, defined(Entry.parse(formula, Culture.invariant), 'the Entry of a Formula'), hasSheet, columnsOf));
+                storedFormula(defined(Entry.parse(formula, Culture.invariant), 'the Entry of a Formula'), { sheet: sheet.name, cell: corner.toString() }, 'The Formula', hasSheet, columnsOf));
             for (const rule of conditionalFormatsToFile(sheet.document.conditionalFormats, snapshot.culture, stored)) added.addConditionalFormat(rule);
             for (const validation of dataValidationsToFile(sheet.document.dataValidations, sheet.name, stored)) added.addDataValidation(validation);
             for (const each of annotationsToFile(sheet.document.annotations, sheet.name, commentIds)) {
@@ -282,6 +285,18 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, for
         await writer.abandon();
         throw e;
     }
+}
+
+/** A Defined Name as the file holds it, or its refusal by name (ADR-0832). */
+function definedName(
+    { name, sheet, refersTo, hidden }: DefinedName, snapshot: Snapshot,
+    hasSheet: (name: string) => boolean, columnsOf: (name: string) => readonly string[] | undefined,
+): XlsxDefinedNameInput {
+    const entry = Entry.parse(refersTo, Culture.invariant);
+    if (entry === undefined) throw new Error('Internal: a Defined Name stands for a Formula.');
+    const { text } = storedFormula(entry, { sheet }, `The Defined Name '${name}'`, hasSheet, columnsOf);
+    const local = sheet === undefined ? null : snapshot.sheets.findIndex(s => equalsIgnoreCase(s.name, sheet));
+    return { name, text, localSheet: local, hidden: hidden === true };
 }
 
 /** The elements written between two flushes of a sheet's text, so that memory holds it compressed. */
@@ -507,7 +522,7 @@ function cellOf(
     const value = sheet.values.get(at.key);
     const formula = entry?.formula;
     if (entry !== undefined && formula !== undefined) {
-        const { text: stored } = storedFormula(sheet.name, at, entry, hasSheet, columnsOf);
+        const { text: stored } = storedFormula(entry, { sheet: sheet.name, cell: at.toString() }, 'The Formula', hasSheet, columnsOf);
         const last = spills.get(at.key);
         const range = last === undefined ? at.toString() : `${at.toString()}:${last.toString()}`;
         const written = { text: stored, kind: 'array' as const, reference: range, isDynamicArray: true };
@@ -517,42 +532,43 @@ function cellOf(
 }
 
 /**
- * A Formula as the file stores it, or its refusal by name, said of the cell at `at`: the cell that holds it, or the corner a
- * Conditional Format's or a Data Validation's is written for.
+ * A Formula's text as the file stores it, or its refusal by name, which says `what` cannot be written: a cell's Formula,
+ * one of a Conditional Format or a Data Validation, said of the corner it is written for, or what a Defined Name stands for.
  */
 function storedFormula(
-    sheet: string, at: CellAddress, entry: Entry, hasSheet: (name: string) => boolean, columnsOf: (name: string) => readonly string[] | undefined,
+    entry: Entry, place: { readonly sheet?: string | undefined; readonly cell?: string }, what: string,
+    hasSheet: (name: string) => boolean, columnsOf: (name: string) => readonly string[] | undefined,
 ): WrittenFormula {
     const formula = defined(entry.formula, 'the Formula of a Formula Entry');
-    const where = { sheet, cell: at.toString(), held: formula };
+    const where = { ...place, held: formula };
     if (formula.length - 1 > maxFormulaLength) {
         throw new XlsxSaveError('formula',
-            `The Formula is ${grouped(formula.length - 1)} characters long, and Excel holds at most ${grouped(maxFormulaLength)}.`, { sheet, cell: at.toString() });
+            `${what} is ${grouped(formula.length - 1)} characters long, and Excel holds at most ${grouped(maxFormulaLength)}.`, place);
     }
-    if (!carries(formula, false)) throw new XlsxSaveError('formula', 'The Formula holds half of a surrogate pair, which a file cannot carry.', where);
+    if (!carries(formula, false)) throw new XlsxSaveError('formula', `${what} holds half of a surrogate pair, which a file cannot carry.`, where);
     const written = writeFormula(entry, hasSheet, columnsOf);
     switch (written.problem) {
         case 'boundCall':
-            throw new XlsxSaveError('formula', "The Formula calls a name a LET binds inside that name's own value, and how Excel stores such a call has not been seen.", where);
+            throw new XlsxSaveError('formula', `${what} calls a name a LET binds inside that name's own value, and how Excel stores such a call has not been seen.`, where);
         case 'longText':
-            throw new XlsxSaveError('formula', `The Formula holds a text constant longer than the ${String(maxText)} characters Excel takes in one.`, where);
+            throw new XlsxSaveError('formula', `${what} holds a text constant longer than the ${String(maxText)} characters Excel takes in one.`, where);
         case 'tooDeep':
-            throw new XlsxSaveError('formula', `The Formula nests its calls deeper than the ${String(maxDepth)} levels Excel takes.`, where);
+            throw new XlsxSaveError('formula', `${what} nests its calls deeper than the ${String(maxDepth)} levels Excel takes.`, where);
         case 'tooManyArguments':
-            throw new XlsxSaveError('formula', `The Formula makes a call with more than the ${String(maxArguments)} arguments Excel takes.`, where);
+            throw new XlsxSaveError('formula', `${what} makes a call with more than the ${String(maxArguments)} arguments Excel takes.`, where);
         case 'missingSheet':
-            throw new XlsxSaveError('formula', 'The Formula reads a Sheet the Workbook does not have, which Excel would read as another workbook\'s.', where);
+            throw new XlsxSaveError('formula', `${what} reads a Sheet the Workbook does not have, which Excel would read as another workbook's.`, where);
         case 'structuredReference':
             throw new XlsxSaveError('formula',
-                'The Formula reads, by a structured reference, a Linked Table or a column the Workbook does not declare; the file would hold no Excel Table of it for Excel to read.', where);
+                `${what} reads, by a structured reference, a Linked Table or a column the Workbook does not declare; the file would hold no Excel Table of it for Excel to read.`, where);
         case 'columnName':
             throw new XlsxSaveError('formula',
-                'The Formula reads a Linked Table\'s column whose name begins or ends with a space, which a structured reference in Excel does not keep, or holds @ or one of , : . " { } $ ^ & * + = - < > / or a tab or line break, whose form in a structured reference Excel has not been seen to write.', where);
+                `${what} reads a Linked Table's column whose name begins or ends with a space, which a structured reference in Excel does not keep, or holds @ or one of , : . " { } $ ^ & * + = - < > / or a tab or line break, whose form in a structured reference Excel has not been seen to write.`, where);
         case 'tableName':
             throw new XlsxSaveError('formula',
-                'The Formula reads a Linked Table\'s name as a name of its own, which ExSheet shows as #NAME? and Excel would read as the Excel Table written.', where);
+                `${what} reads a Linked Table's name as a name of its own, which ExSheet shows as #NAME? and Excel would read as the Excel Table written.`, where);
         case 'unreadable':
-            throw new XlsxSaveError('formula', 'The Formula cannot be written as Excel stores it: its names do not bind as the engine binds them.', where);
+            throw new XlsxSaveError('formula', `${what} cannot be written as Excel stores it: its names do not bind as the engine binds them.`, where);
         case 'none':
             return written;
         default:

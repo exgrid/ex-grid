@@ -25,7 +25,7 @@ public sealed partial class Workbook
     }
 
     /// <summary>What a rename did, and the Formulas it rewrote on every Sheet, as they were, for undoing it.</summary>
-    internal sealed record SheetRename(SheetChange Change, string OldName, RewrittenFormulas Rewritten);
+    internal sealed record SheetRename(SheetChange Change, string OldName, RewrittenFormulas Rewritten, IReadOnlyList<NameOf<Sheet>> NamesBefore);
 
     /// <summary>What an operation on the Workbook's Sheets rewrote, as it was: Formulas, and the rules of its Sheets (ADR-0770 section 4, ADR-0773 section 6).</summary>
     internal sealed class RewrittenFormulas
@@ -57,9 +57,10 @@ public sealed partial class Workbook
     internal SheetRename Rename(Sheet sheet, string name)
     {
         var oldName = sheet.Name;
-        if (string.Equals(oldName, name, StringComparison.Ordinal)) return new SheetRename(SheetChange.None, oldName, new RewrittenFormulas());
+        if (string.Equals(oldName, name, StringComparison.Ordinal)) return new SheetRename(SheetChange.None, oldName, new RewrittenFormulas(), _names);
         if (NameTaken(name, sheet) is { } refusal) throw new SheetRefusedException(refusal);
         var rewritten = new RewrittenFormulas();
+        var namesBefore = _names;
         var change = Reshape(sheet, dirty =>
         {
             string? Requalify(string qualifier) => Sheet.Names(qualifier, oldName) ? name : qualifier;
@@ -71,13 +72,14 @@ public sealed partial class Workbook
             }, Requalify, rewritten, dirty);
             sheet.Name = name;
         });
-        return new SheetRename(change, oldName, rewritten);
+        return new SheetRename(change, oldName, rewritten, namesBefore);
     }
 
     /// <summary>Undoes a rename: the old name back, and the Formulas it rewrote exactly as they were. The undo of a rename that changed nothing changes nothing.</summary>
     internal SheetChange UndoRename(Sheet sheet, SheetRename rename)
     {
         if (string.Equals(sheet.Name, rename.OldName, StringComparison.Ordinal)) return SheetChange.None;
+        HoldNames(rename.NamesBefore);
         return Reshape(sheet, _ =>
         {
             PutBackRewritten(rename.Rewritten);
@@ -181,6 +183,8 @@ public sealed partial class Workbook
             if (delete)
             {
                 var name = sheet.Name;
+                // A Sheet's own names go with it, as in Excel (ADR-0832).
+                _names = [.. _names.Where(n => n.Scope != sheet)];
                 Rewrite(r => r.IsThreeD ? Deleted(r, before, name) : r.SheetName is { } qualifier && Sheet.Names(qualifier, name) ? null : r,
                     q => Sheet.Names(q, name) ? null : q, rewritten, dirty);
             }
@@ -248,6 +252,7 @@ public sealed partial class Workbook
                 copy.ReplaceEntry(cell.Address, requalified);
                 dirty.Add(new SheetCell(copy, cell.Address));
             }
+            _names = NamesCopied(source, copy);
         });
         return copy;
     }
@@ -292,6 +297,7 @@ public sealed partial class Workbook
     /// and marks it to be recalculated: a Formula left naming no Sheet (<c>=#REF!*2</c>) is no longer among the qualified ones the change recalculates.</summary>
     private void Rewrite(Func<Reference, Reference?> map, Func<string, string?> requalify, RewrittenFormulas rewritten, HashSet<SheetCell> dirty)
     {
+        HoldNames(MapNames(map, requalify));
         foreach (var sheet in _sheets)
         {
             var rules = sheet.Rules;

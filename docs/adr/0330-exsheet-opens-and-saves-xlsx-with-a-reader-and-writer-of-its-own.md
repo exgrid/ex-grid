@@ -74,7 +74,9 @@ date.
 shows:
 
 - a Formula the engine cannot read;
-- a reference to a defined name, to another workbook, or to an Excel Table (§6);
+- a reference to a defined name that is not carried, to another workbook, or to an Excel Table (§6);
+  *(2026-12-24: a defined name was refused whatever it stood for; they are carried now,
+  [ADR-0832](./0832-a-defined-name-stands-for-an-absolute-formula-and-is-the-workbooks-or-one-sheets-own.md).)*
 - a legacy multi-cell array formula;
 - **a Number Format the engine does not read** (Q3), as ADR-0048 refuses one in a Sheet Document. A
   cell shown in General instead would show a date as `45000`, or drop a currency symbol, and look
@@ -90,7 +92,7 @@ font names and sizes, row heights, vertical alignment, wrapping, indent and rota
 pattern and gradient fills, conditional formatting, data validation, notes and comments, hyperlinks,
 pictures and charts, frozen panes, hidden rows and columns, protection, print settings, rich-text runs
 inside a cell (the text is carried), tab colours, a Sheet's being hidden (it opens shown, ADR-0331 §4),
-defined names no Formula reads, the structure of an Excel Table no Formula reads (its cells are
+defined names that stand for what the engine does not read and no Formula reads (ADR-0832), the structure of an Excel Table no Formula reads (its cells are
 carried), and the link from a colour to the theme (§8).
 
 A Formula naming a function ExSheet does not support is **carried**: it shows `#NAME?`, which

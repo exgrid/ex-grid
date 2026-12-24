@@ -46,7 +46,7 @@ public enum NotCarriedKind
     ChartSheet,
 
     /// <summary>
-    /// A defined name, which no Formula carried reads; <see cref="NotCarried.Detail"/> is its name, and
+    /// A defined name that is not carried, which no Formula carried reads (ADR-0832); <see cref="NotCarried.Detail"/> is its name, and
     /// <see cref="NotCarried.Sheet"/> the sheet it is local to, or null for a name of the whole workbook.
     /// </summary>
     DefinedName,

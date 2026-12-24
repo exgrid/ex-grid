@@ -21,8 +21,10 @@ export interface FormulaBarOptions<Row> {
     /** Shows the Formula Bar (ADR-0051): a band above the header with the Name Box and the Focus cell's text,
      * which is also where an edit can be typed. The band's height comes off `viewportHeight`. Off unless given. */
     readonly showFormulaBar?: boolean;
-    /** The Name Box's words for the Focus (ADR-0051): `D200` on a Sheet. The box is empty unless given. */
-    readonly nameBoxLabel?: (cell: CellPosition) => string;
+    /** The Name Box's words for the Focus (ADR-0051): `D200` on a Sheet. `range` is the whole Selection where it is one
+     * range, for a Consumer that names one, as a Sheet names a range by its Defined Name (ADR-0832); undefined where the
+     * Selection is several, and while the words are of a pointed cell. The box is empty unless given. */
+    readonly nameBoxLabel?: (cell: CellPosition, range?: SelectionRange) => string;
     /** The Name Box's words for the size of a range while a drag selects it (ADR-0052): `4R x 3C` on a Sheet, as
      * Excel shows while the button is down. Asked for the range holding the Focus on each pass of a selecting drag
      * once it covers more than one cell; when the button comes up the Name Box names the Focus again through
@@ -47,7 +49,7 @@ export function formulaBarHeight(density: GridDensity, rowHeight?: number): numb
 /** The Formula Bar's declarations, taken and checked. */
 export interface FormulaBarDeclarations<Row> {
     readonly shown: boolean;
-    readonly nameBoxLabel: ((cell: CellPosition) => string) | undefined;
+    readonly nameBoxLabel: ((cell: CellPosition, range?: SelectionRange) => string) | undefined;
     readonly nameBoxSizeLabel: ((range: SelectionRange) => string | undefined) | undefined;
     readonly onNameBoxEntered: ((typed: string) => void) | undefined;
     readonly borrowedText: ((row: Row, column: GridColumn<Row>) => string | undefined) | undefined;

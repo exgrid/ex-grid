@@ -9,7 +9,6 @@ import { parseConstant } from './constant-parser';
 import type { Culture } from './culture';
 import { trimWhiteSpace } from './dotnet';
 import { approximatelyEqual } from './formulas/arithmetic';
-import type { Node } from './formulas/nodes';
 import type { Reference } from './formulas/reference';
 import { wrapReference } from './formulas/reference-shift';
 import type { LocalReferences, StructuralEdit } from './formulas/structural-edit';
@@ -118,8 +117,8 @@ export class DataValidation {
     readonly corner: CellAddress;
 
     #judged: Judging | undefined;
-    #source: Node | undefined;
-    #operands: readonly Node[] | undefined;
+    #source: Judging | undefined;
+    #operands: readonly Judging[] | undefined;
 
     private constructor(ranges: readonly CellRange[], rule: ValidationRule, options: Required<DataValidationOptions>) {
         this.ranges = ranges;
@@ -192,20 +191,20 @@ export class DataValidation {
     }
 
     /** `judgedBy`, parsed. @internal */
-    get judged(): Node | undefined {
-        return this.#judging()?.node;
+    get judged(): Judging | undefined {
+        return this.#judging();
     }
 
     /** The source of a `listFrom` rule, parsed; `undefined` for any other. @internal */
-    get source(): Node | undefined {
+    get source(): Judging | undefined {
         if (this.rule.kind !== 'listFrom') return undefined;
-        this.#source ??= parsedFormula(this.rule.source).node;
+        this.#source ??= parsedFormula(this.rule.source);
         return this.#source;
     }
 
     /** The operands of a rule that compares, parsed; none for any other. @internal */
-    get operands(): readonly Node[] {
-        this.#operands ??= operandsOf(this.rule).map(formula => parsedFormula(formula).node);
+    get operands(): readonly Judging[] {
+        this.#operands ??= operandsOf(this.rule).map(formula => parsedFormula(formula));
         return this.#operands;
     }
 

@@ -573,6 +573,42 @@ describe('The Formula Bar and the Name Box (ADR-0051)', () => {
         expect(nameBox(element).value).toBe('C5');
     });
 
+    it('ADR-0832 (SH-142): a new name typed into the Name Box defines it for the Selection, one undo step, and shows while exactly that range is selected', async () => {
+        const { element, sheet } = sheetOf({ document: documentOf({ A1: '2', B3: '3', B4: '4' }) });
+        await vi.waitFor(() => { expect(textAt(element, 2, 1)).toBe('3'); });
+        enter(element, 'B3:B4');
+        await vi.waitFor(() => { expect(nameBox(element).value).toBe('B3'); });
+        enter(element, '金額');
+        await vi.waitFor(() => { expect(nameBox(element).value).toBe('金額'); });
+        expect(sheet.workbook.names).toEqual([{ name: '金額', sheet: undefined, refersTo: '=Sheet1!$B$3:$B$4' }]);
+        press(element, 2, 1);
+        await vi.waitFor(() => { expect(nameBox(element).value).toBe('B3'); });
+        // The name typed again goes to its place, in any case, and defines nothing.
+        enter(element, '金額');
+        await vi.waitFor(() => { expect(nameBox(element).value).toBe('金額'); });
+        sheet.undo();
+        await vi.waitFor(() => { expect(nameBox(element).value).toBe('B3'); });
+        expect(sheet.workbook.names).toEqual([]);
+    });
+
+    it('ADR-0832 (SH-142): a name goes to its place on another Sheet; one of no place, and a new one over several ranges, are said and change nothing', async () => {
+        const workbook = new Workbook(Culture.of('en-US'), ['Trades', 'Rates']);
+        workbook.do('Rates', SheetEdit.enter(CellAddress.parse('C5'), '0.1'));
+        workbook.do('Rates', SheetEdit.defineName('TaxRate', '=$C$5'));
+        workbook.do('Rates', SheetEdit.defineName('Fee', '=0.3'));
+        const { element, sheet } = sheetOf({ document: workbook.toDocument() });
+        await vi.waitFor(() => { expect(element.querySelector('.ex-row')).not.toBeNull(); });
+        enter(element, 'fee');
+        await vi.waitFor(() => { expect(noticeOf(element)).toBe("The name 'fee' is defined, and stands for no cells to go to."); });
+        enter(element, 'taxrate');
+        await vi.waitFor(() => { expect([sheet.workbook.shown.name, nameBox(element).value]).toEqual(['Rates', 'TaxRate']); });
+        pressGrid(element, 0, 0);
+        pressGrid(element, 2, 2, { ctrlKey: true });
+        enter(element, 'Both');
+        await vi.waitFor(() => { expect(noticeOf(element)).toBe("The name 'Both' was not defined: select one range for it to stand for."); });
+        expect(sheet.workbook.names.map(n => n.name)).toEqual(['Fee', 'TaxRate']);
+    });
+
     it('ADR-0125: a cell an array spills into shows its Anchor\'s Formula in the bar, dimmed and read only', async () => {
         const { element } = sheetOf({ document: documentOf({ A1: '=SEQUENCE(3)' }) });
         await vi.waitFor(() => { expect(textAt(element, 2, 0)).toBe('3'); });

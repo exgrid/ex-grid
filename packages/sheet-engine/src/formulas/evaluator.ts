@@ -6,12 +6,13 @@ import { elementAt } from '../must';
 import { Value, type ErrorValue } from '../value';
 import { approximatelyEqual, finalAdd, power } from './arithmetic';
 import type { CellReader } from './cell-reader';
+import { namesRead } from './defined-name';
 import { nthOf } from './draws';
 import { isUndeclaredExcelFunction } from './excel-function-names';
 import { FunctionCall, type ThreeDArgument } from './function-definition';
 import { callCustom } from './functions/custom';
 import { namedFunction, type BindingSlot, type Lambda } from './lambda';
-import { FunctionNode, LambdaNode, LetBinding, MissingNode, NameNode, type InvokeNode, type LetNode, type Node } from './nodes';
+import { ErrorNode, FunctionNode, LambdaNode, LetBinding, MissingNode, NameNode, type InvokeNode, type LetNode, type Node } from './nodes';
 import { Operand } from './operand';
 import { wrapReference } from './reference-shift';
 import { compareText } from './text-order';
@@ -144,6 +145,8 @@ export class Evaluator {
     }
 
     #result(node: Node): Operand {
+        // The names a Formula reads stand around it: its last operation is still its own (ADR-0832).
+        if (node.kind === 'let' && node.definesNames) return this.#let(node, calculation => this.#result(calculation));
         if (node.kind === 'binary' && (node.operator === '+' || node.operator === '-')) {
             const left = this.operand(node.left);
             const right = this.operand(node.right);
@@ -347,7 +350,7 @@ export class Evaluator {
             case 'number': return Operand.of(Value.fromNumber(node.number));
             case 'text': return Operand.of(Value.fromText(node.text));
             case 'boolean': return Operand.of(Value.fromBoolean(node.value));
-            case 'error': return Operand.ofError(node.error);
+            case 'error': return node === ErrorNode.refusal ? this.refuse() : Operand.ofError(node.error);
             case 'missing': return Operand.missing;
             case 'reference': {
                 const reference = wrapReference(node.reference, this.offset.rows, this.offset.columns);
@@ -367,8 +370,11 @@ export class Evaluator {
             }
             case 'structuredReference': return this.cells.tableColumn(node.table, node.column);
             case 'name':
-            case 'intersection':
                 return this.#namesLinkedTable(node) ? this.refuseName() : Operand.ofError('#NAME?');
+            case 'intersection':
+                if (this.#namesLinkedTable(node)) return this.refuseName();
+                // Of ranges that names stand for: Excel answers it, and the engine does not (ADR-0832).
+                return namesRead(node).length === 0 ? this.refuse() : Operand.ofError('#NAME?');
             case 'let':
             case 'lambda':
             case 'invoke':
@@ -462,14 +468,14 @@ export class Evaluator {
      * `LET` (ADR-0181): its calculation, with its names in scope. A binding is computed when its name is first
      * read and at most once, every read giving that one Value; one never read is never computed.
      */
-    #let(let_: LetNode): Operand {
+    #let(let_: LetNode, compute: (calculation: Node) => Operand = calculation => this.operand(calculation)): Operand {
         const outer = let_.bindings.map(binding => {
             const slot = this.#bindings.get(binding);
             this.#bindings.set(binding, { value: undefined });
             return slot;
         });
         try {
-            return this.operand(let_.calculation);
+            return compute(let_.calculation);
         } finally {
             outer.forEach((slot, i) => {
                 const binding = let_.bindings[i];

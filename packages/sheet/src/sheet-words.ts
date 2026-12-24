@@ -169,7 +169,7 @@ export type SheetToolbarBorder = 'bottom' | 'top' | 'left' | 'right' | 'none' | 
  * reason or a name in it takes the reason or the name as the union beside it spells it.
  */
 export type SheetWordId =
-    | 'formulaUnreadable' | 'addressUnreadable' | 'addressPastEdge' | 'sheetNotNamed' | 'editIsOpen' | 'selectionMoved' | 'focusFormatChanged'
+    | 'formulaUnreadable' | 'addressUnreadable' | 'addressPastEdge' | 'nameOfNoPlace' | 'nameNeedsOneRange' | 'sheetNotNamed' | 'editIsOpen' | 'selectionMoved' | 'focusFormatChanged'
     | 'saveWhileEditing' | 'opening' | 'openWhileEditing' | 'opened'
     | 'openingCancelled' | 'openingRefused' | 'openingAlreadyLanded'
     | 'openingNothingToCancel' | 'editDiscardedByOpening' | 'formatKeyWhileEditing'
@@ -307,6 +307,16 @@ export class SheetWords {
     /** What was typed into the Name Box is not a place on the Sheet (ADR-0051). */
     addressUnreadable(typed: string): string {
         return this.#say('addressUnreadable', typed);
+    }
+
+    /** A Defined Name typed into the Name Box that stands for no place on a Sheet: a constant, or a Formula (ADR-0832). */
+    nameOfNoPlace(name: string): string {
+        return this.#say('nameOfNoPlace', name);
+    }
+
+    /** A new Defined Name typed into the Name Box while nothing, or more than one range, is selected (ADR-0832). */
+    nameNeedsOneRange(name: string): string {
+        return this.#say('nameNeedsOneRange', name);
     }
 
     /** What was typed into the Name Box is a place past the Sheet Size, whose last cell is `edge` (ADR-0460). */

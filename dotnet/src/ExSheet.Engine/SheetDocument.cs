@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using ExSheet.Engine.Formulas;
 using static ExSheet.Engine.CellFormatJson;
 
 namespace ExSheet.Engine;
@@ -37,12 +38,13 @@ namespace ExSheet.Engine;
 /// versions 1 to 14 recorded no groups of rows or columns, and a Sheet opened from one has none (ADR-0820);
 /// versions 1 to 15 recorded no Conditional Format, and a Sheet opened from one has none (ADR-0770);
 /// versions 1 to 16 recorded no Data Validation, and a Sheet opened from one has none (ADR-0773);
-/// versions 1 to 17 recorded no Annotation, and a Sheet opened from one has none (ADR-0776).
+/// versions 1 to 17 recorded no Annotation, and a Sheet opened from one has none (ADR-0776);
+/// versions 1 to 18 recorded no Defined Names, and a Workbook opened from one has none (ADR-0832).
 /// </remarks>
 public sealed class SheetDocument
 {
     /// <summary>The version this engine writes.</summary>
-    public const int CurrentVersion = 18;
+    public const int CurrentVersion = 19;
 
     /// <summary>The oldest version this engine reads.</summary>
     public const int OldestReadableVersion = 1;
@@ -297,6 +299,117 @@ public sealed class SheetDocument
             field = ExSheet.Engine.Annotations.Of(value).List;
         }
     } = [];
+    /// <summary>
+    /// The Workbook's Defined Names and the Sheet's own (ADR-0832): none for a document read from versions 1 to 18, and for
+    /// a Sheet of a Workbook Document, which records them once.
+    /// </summary>
+    /// <exception cref="ArgumentException">Set to names no Workbook can define. Nothing is guessed.</exception>
+    public IReadOnlyList<DefinedName> Names
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            CheckNames(value, [Name], LinkedTables, message => new ArgumentException(message, nameof(value)));
+            field = value;
+        }
+    } = [];
+
+    /// <summary>
+    /// Refuses, with <paramref name="refusal"/>, Defined Names no Workbook of <paramref name="sheets"/> declaring
+    /// <paramref name="tables"/> can define (ADR-0832): one that is no name, one defined twice, a Linked Table's, one of a
+    /// Sheet the document does not hold, one that stands for what cannot be read or for a relative Reference, and one that
+    /// stands for itself.
+    /// </summary>
+    internal static void CheckNames(IReadOnlyList<DefinedName> names, IReadOnlyList<string> sheets, IReadOnlyList<SheetDocumentTable> tables, Func<string, Exception> refusal)
+    {
+        var held = new List<NameOf<string>>();
+        NameOf<string>? Find(string name, string? scope) => held.Find(n => n.Scope == scope && string.Equals(n.Name, name, StringComparison.OrdinalIgnoreCase));
+        string? SheetOf(string name) => sheets.FirstOrDefault(s => string.Equals(s, name, StringComparison.OrdinalIgnoreCase));
+        foreach (var (name, sheet, refersTo) in names)
+        {
+            if (DefinedNames.WhyNotAName(name) is { } why) throw refusal(why);
+            if (tables.Any(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase))) throw refusal($"'{name}' is a Linked Table's name.");
+            var scope = sheet is null ? null : SheetOf(sheet);
+            if (sheet is not null && scope is null) throw refusal($"The Defined Name '{name}' is of the Sheet '{sheet}', which the document does not hold.");
+            if (Find(name, scope) is not null) throw refusal($"The Defined Name '{name}' is defined twice.");
+            Entry entry;
+            try
+            {
+                entry = Entry.FromFormula(refersTo);
+            }
+            catch (FormulaSyntaxException e)
+            {
+                throw refusal($"What the Defined Name '{name}' stands for cannot be read: {e.Message}");
+            }
+            if (DefinedNames.WhyNotStoodFor(name, entry) is { } whyNot) throw refusal(whyNot);
+            held.Add(new NameOf<string>(name, scope, entry));
+        }
+        foreach (var own in held)
+        {
+            var standsForItself = DefinedNames.ReadsItself(own, (name, qualifier, from) =>
+            {
+                var scope = qualifier is null ? from : SheetOf(qualifier);
+                if (qualifier is not null && scope is null) return null;
+                return (scope is null ? null : Find(name, scope)) ?? Find(name, null);
+            });
+            if (standsForItself) throw refusal($"The Defined Name '{own.Name}' stands for itself.");
+        }
+    }
+
+    /// <summary>The Defined Names, as a Sheet Document and a Workbook Document both write them; nothing for none (version 19; ADR-0832).</summary>
+    internal static void WriteNames(Utf8JsonWriter json, IReadOnlyList<DefinedName> names)
+    {
+        if (names.Count == 0) return;
+        json.WriteStartArray("names");
+        foreach (var name in names)
+        {
+            json.WriteStartObject();
+            json.WriteString("name", name.Name);
+            if (name.Sheet is not null) json.WriteString("sheet", name.Sheet);
+            json.WriteString("refersTo", name.RefersTo);
+            if (name.IsHidden) json.WriteBoolean("hidden", true);
+            json.WriteEndObject();
+        }
+        json.WriteEndArray();
+    }
+
+    /// <summary>The Defined Names, as a Sheet Document and a Workbook Document both read them, each on its own: <see cref="CheckNames"/> judges them together.</summary>
+    internal static List<DefinedName> ReadNames(JsonElement array)
+    {
+        if (array.ValueKind != JsonValueKind.Array) throw new SheetDocumentException("The Defined Names are not an array.");
+        var names = new List<DefinedName>();
+        foreach (var element in array.EnumerateArray())
+        {
+            if (element.ValueKind != JsonValueKind.Object) throw new SheetDocumentException("A Defined Name is a JSON object.");
+            string? name = null;
+            string? sheet = null;
+            string? refersTo = null;
+            var hidden = false;
+            foreach (var property in element.EnumerateObject())
+            {
+                if (property.Name == "hidden")
+                {
+                    hidden = property.Value.ValueKind switch
+                    {
+                        JsonValueKind.True => true,
+                        JsonValueKind.False => false,
+                        _ => throw new SheetDocumentException($"'{property.Value.GetRawText()}' does not say whether a Defined Name is hidden."),
+                    };
+                    continue;
+                }
+                if (property.Name is not ("name" or "sheet" or "refersTo")) throw new SheetDocumentException($"'{property.Name}' is not part of a Defined Name.");
+                if (property.Value.ValueKind != JsonValueKind.String) throw new SheetDocumentException($"'{property.Value.GetRawText()}' is not a Defined Name's {property.Name}.");
+                var text = property.Value.GetString();
+                if (property.Name == "name") name = text;
+                else if (property.Name == "sheet") sheet = text;
+                else refersTo = text;
+            }
+            if (name is null || refersTo is null) throw new SheetDocumentException("A Defined Name records its name and what it stands for.");
+            names.Add(new DefinedName(name, sheet, refersTo) { IsHidden = hidden });
+        }
+        return names;
+    }
 
     /// <summary>Whether <paramref name="text"/> is a tab colour as a document records one: <c>#RRGGBB</c>, in upper case (ADR-0735).</summary>
     internal static bool IsTabColour(string text) =>
@@ -315,13 +428,13 @@ public sealed class SheetDocument
     }
 
     /// <summary>The document declaring <paramref name="linkedTables"/> and holding <paramref name="cells"/>, in
-    /// row-major order, in place of its own, and recording everything else it records.</summary>
-    internal SheetDocument With(IReadOnlyList<SheetDocumentTable> linkedTables, IReadOnlyList<SheetDocumentCell> cells) =>
+    /// row-major order, in place of its own, with <paramref name="names"/> where given, and recording everything else it records.</summary>
+    internal SheetDocument With(IReadOnlyList<SheetDocumentTable> linkedTables, IReadOnlyList<SheetDocumentCell> cells, IReadOnlyList<DefinedName>? names = null) =>
         new(Culture, Name, linkedTables, cells)
         {
             Columns = Columns, Rows = Rows, ColumnWidths = ColumnWidths, IsProtected = IsProtected, FrozenRows = FrozenRows, FrozenColumns = FrozenColumns,
             HiddenRows = HiddenRows, HiddenColumns = HiddenColumns, RowOutline = RowOutline, ColumnOutline = ColumnOutline, AutoFilter = AutoFilter, FilteredRows = FilteredRows,
-            TabColour = TabColour, IsHidden = IsHidden, ConditionalFormats = ConditionalFormats, DataValidations = DataValidations, Annotations = Annotations,
+            TabColour = TabColour, IsHidden = IsHidden, ConditionalFormats = ConditionalFormats, DataValidations = DataValidations, Annotations = Annotations, Names = names ?? Names,
         };
 
     /// <summary>Writes the document as JSON.</summary>
@@ -335,6 +448,7 @@ public sealed class SheetDocument
             json.WriteString("culture", Culture);
             json.WriteString("name", Name);
             WriteTables(json, LinkedTables);
+            WriteNames(json, Names);
             WriteBody(json);
             json.WriteEndObject();
         }
@@ -567,6 +681,7 @@ public sealed class SheetDocument
         var culture = workbookCulture;
         string? name = null;
         var tables = new List<SheetDocumentTable>();
+        var names = new List<DefinedName>();
         var cells = new List<SheetDocumentCell>();
         var seen = new HashSet<CellAddress>();
         var columns = new List<SheetDocumentAxisFormat>();
@@ -597,6 +712,9 @@ public sealed class SheetDocument
                     break;
                 case "linkedTables" when number >= 2 && workbookCulture is null:
                     tables = ReadTables(property.Value, number);
+                    break;
+                case "names" when number >= 19 && workbookCulture is null:
+                    names = ReadNames(property.Value);
                     break;
                 case "protected" when number >= 10:
                     isProtected = property.Value.ValueKind switch
@@ -669,13 +787,14 @@ public sealed class SheetDocument
         if (number >= 2 && name is null) throw new SheetDocumentException(workbookCulture is null ? "The Sheet Document records no name." : "A Sheet of the Workbook Document records no name.");
         ResolveCulture(culture);
         cells.Sort((a, b) => a.Address.CompareTo(b.Address));
+        CheckNames(names, [name ?? Sheet.DefaultName], tables, message => new SheetDocumentException(message));
         return new SheetDocument(culture, name ?? Sheet.DefaultName, tables, cells)
         {
             Columns = columns, Rows = rows, ColumnWidths = widths, IsProtected = isProtected, FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns,
             HiddenRows = Checked(hidden.Rows, Sheet.RowCount, "rows"), HiddenColumns = Checked(hidden.Columns, Sheet.ColumnCount, "columns"),
             RowOutline = CheckedOutline(outline.Rows, Sheet.RowCount, "rows"), ColumnOutline = CheckedOutline(outline.Columns, Sheet.ColumnCount, "columns"),
             AutoFilter = autoFilter?.Filter, FilteredRows = autoFilter is { } read ? read.Filtered : HiddenPositions.None,
-            TabColour = tabColour, IsHidden = isHidden, ConditionalFormats = conditionalFormats, DataValidations = dataValidations, Annotations = annotations,
+            TabColour = tabColour, IsHidden = isHidden, ConditionalFormats = conditionalFormats, DataValidations = dataValidations, Annotations = annotations, Names = names,
         };
     }
 

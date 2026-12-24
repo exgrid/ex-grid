@@ -186,7 +186,7 @@ internal sealed class ConditionalJudge(Sheet sheet, IReadOnlyList<ConditionalFor
                 case ScalePosition.Percent: places.Add(lowest + ((highest - lowest) * place.Value / 100)); break;
                 case ScalePosition.Percentile: places.Add(Percentile(numbers, place.Value)); break;
                 default:
-                    if (sheet.RuleAnswer(rule.NodeOf(place.Formula!), rule.Corner, 0, 0) is not { Kind: ValueKind.Number } answer) return _places[rule] = null;
+                    if (sheet.RuleAnswer(rule.PointOf(place.Formula!), rule.Corner, 0, 0) is not { Kind: ValueKind.Number } answer) return _places[rule] = null;
                     places.Add(answer.Number);
                     break;
             }

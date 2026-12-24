@@ -4,9 +4,10 @@ import {
 } from '@ex-grid/sheet-engine';
 import {
     openXlsx, parseCell, formatCell, XlsxError,
-    type XlsxCell, type XlsxColumn, type XlsxDefinedName, type XlsxFormula, type XlsxReader, type XlsxReadOptions, type XlsxRow,
+    type XlsxCell, type XlsxColumn, type XlsxDefinedName, type XlsxFormula, type XlsxReader, type XlsxReadOptions, type XlsxRow, type XlsxSheetInfo,
     type XlsxElement, type XlsxRowRun, type XlsxSheetReader,
 } from '@ex-grid/data-xlsx';
+import { FileNames, isFilterDatabase } from './defined-names';
 import { autoFilterFromFile, splitHidden, type FileAutoFilter } from './auto-filter-file';
 import { conditionalFormatsFromFile, type FileConditionalFormats } from './conditional-format-file';
 import { annotationsFromFile, type AnnotationNotCarried } from './annotation-file';
@@ -76,7 +77,6 @@ export async function openXlsxWorkbook(file: Uint8Array | ArrayBuffer | Blob, cu
     }
 }
 
-const filterDatabase = '_xlnm._FilterDatabase';
 const printArea = '_xlnm.Print_Area';
 const printTitles = '_xlnm.Print_Titles';
 
@@ -112,7 +112,7 @@ class Mapping {
     readonly #signal: AbortSignal | undefined;
     readonly #notCarried: NotCarried[] = [];
     readonly #unsupported: UnsupportedFunctionCell[] = [];
-    readonly #definedNames: ReadonlySet<string>;
+    readonly #names: FileNames;
     readonly #customFunctions: ReadonlySet<string>;
     readonly #hasExcelTables: boolean;
     readonly #dateStyles = new Map<number, boolean>();
@@ -124,8 +124,8 @@ class Mapping {
         this.#reader = reader;
         this.#culture = culture;
         this.#signal = signal;
-        this.#definedNames = new Set(reader.definedNames.map(n => foldCase(n.name)));
         this.#hasExcelTables = reader.parts.some(p => startsWithIgnoreCase(p, 0, 'xl/tables/'));
+        this.#names = new FileNames(reader.definedNames, reader.sheets, i => isWorksheet(reader.sheets[i]), this.#hasExcelTables);
         this.#styles = new StyleReading(reader.styles, reader.theme);
     }
 
@@ -135,7 +135,7 @@ class Mapping {
         const names = new Map<string, string>();
         for (let i = 0; i < reader.sheets.length; i++) {
             const info = elementAt(reader.sheets, i);
-            if (info.kind !== 'worksheet' || info.part === null) {
+            if (!isWorksheet(info)) {
                 this.#notCarried.push({
                     kind: 'chartSheet', sheet: info.name, detail: null,
                     description: `The sheet '${info.name}' is not a worksheet (a chart sheet, or another that holds no cells), and is not opened.`,
@@ -155,14 +155,16 @@ class Mapping {
         if (worksheets.length === 0) throw new XlsxOpenError('sheets', 'The workbook holds no worksheet, so it holds no cells to open.');
 
         this.#workbookParts();
-        for (const name of reader.definedNames) {
+        for (const [i, name] of reader.definedNames.entries()) {
+            const whyNot = this.#names.whyNotCarried(i);
+            if (whyNot === undefined) continue;
             // A name local to a worksheet is said with that Sheet's entries; one of the workbook's, or of a chart sheet, here.
             const local = name.localSheet;
             if (local !== null && worksheets.includes(local)) continue;
             const shown = builtInName(name);
             if (shown === undefined) continue;
             const sheet = local !== null && local >= 0 && local < reader.sheets.length ? elementAt(reader.sheets, local).name : null;
-            this.#notCarried.push({ kind: 'definedName', sheet, detail: shown, description: describeName(name, shown, sheet) });
+            this.#notCarried.push({ kind: 'definedName', sheet, detail: shown, description: describeName(name, shown, sheet, whyNot) });
         }
         const workbookEntries = this.#notCarried.length;
         // The Sheet shown is the file's active one where it is a worksheet not hidden, else the first such; a Workbook shows
@@ -184,14 +186,15 @@ class Mapping {
                     description: `The Sheet '${info.name}' is very hidden in the file, which Excel's Unhide does not offer; it opens hidden, and Unhide offers it.` });
             }
             let printNames = false;
-            for (const name of reader.definedNames) {
-                if (name.localSheet !== index) continue;
+            for (const [i, name] of reader.definedNames.entries()) {
+                const whyNot = this.#names.whyNotCarried(i);
+                if (name.localSheet !== index || whyNot === undefined) continue;
                 if (equalsIgnoreCase(name.name, printArea) || equalsIgnoreCase(name.name, printTitles)) {
                     printNames = true;
                 } else {
                     const shown = builtInName(name);
                     if (shown !== undefined) {
-                        this.#notCarried.push({ kind: 'definedName', sheet: info.name, detail: shown, description: describeName(name, shown, info.name) });
+                        this.#notCarried.push({ kind: 'definedName', sheet: info.name, detail: shown, description: describeName(name, shown, info.name, whyNot) });
                     }
                 }
             }
@@ -204,7 +207,7 @@ class Mapping {
                 description: 'Colours of the workbook name its theme: each is carried as the RGB value the file\'s theme gives it, and the link to the theme is not, so another theme will not recolour them.',
             });
         }
-        const document = WorkbookDocument.of(this.#culture, elementAt(reader.sheets, shownIndex).name, sheets);
+        const document = WorkbookDocument.of(this.#culture, elementAt(reader.sheets, shownIndex).name, sheets, this.#names.carried);
         return { document, report: new OpenReport(this.#notCarried, this.#unsupported) };
     }
 
@@ -278,9 +281,9 @@ class Mapping {
             columns ??= this.#readColumns(name, sheet.columns, formats);
             const hiddenLines = hiddenOf(sheet.hiddenRowRuns, sheet.columns);
             const autoFilter = autoFilterFromFile(sheet.autoFilter, this.#culture);
-            const conditional = conditionalFormatsFromFile(sheet.conditionalFormats, color => this.#styles.rgb(color), entry => this.#reads(entry));
+            const conditional = conditionalFormatsFromFile(sheet.conditionalFormats, color => this.#styles.rgb(color), entry => this.#reads(entry, name));
             this.#namesTheme ||= conditional.namesTheme;
-            const validations = dataValidationsFromFile(sheet.dataValidations, this.#reader.date1904, entry => this.#reads(entry));
+            const validations = dataValidationsFromFile(sheet.dataValidations, this.#reader.date1904, entry => this.#reads(entry, name));
             const { annotations, notCarried: comments } = annotationsFromFile(await this.#reader.readComments(index));
             this.#sheetElements(name, sheet, hiddenLines, autoFilter, conditional, validations.notCarried, comments, richCells, firstRich, printNames, formats);
             const frozen = frozenPanesOf(sheet.otherElements);
@@ -437,25 +440,25 @@ class Mapping {
             if (e instanceof FormulaSyntaxError) throw new XlsxOpenError('unreadableFormula', `The engine cannot read the Formula: ${e.message}`, where, { cause: e });
             throw e;
         }
+        const names = this.#names.readBy(entry, sheet);
+        if (names.refused !== undefined) {
+            throw new XlsxOpenError('definedName', `The Formula reads the defined name '${names.refused.file.name}', which is not carried: ${String(names.refused.whyNot)}.`, where);
+        }
         for (const name of entry.unboundNames) {
-            if (this.#definedNames.has(foldCase(name))) {
-                throw new XlsxOpenError('definedName', `The Formula reads the defined name '${name}', which ExSheet does not define.`, where);
-            }
-            if (this.#hasExcelTables) {
+            if (this.#hasExcelTables && !this.#names.defines(name)) {
                 throw new XlsxOpenError('excelTable',
                     `The Formula reads the name '${name}', which the workbook does not define; it holds Excel Tables, which a name can read, and ExSheet does not read them.`,
                     where);
             }
         }
-        const functions = entry.undeclaredFunctions;
-        const lambda = functions.find(f => this.#definedNames.has(foldCase(f)));
-        if (lambda !== undefined) throw new XlsxOpenError('definedName', `The Formula calls the defined name '${lambda}', which ExSheet does not define.`, where);
-        return { entry, unsupported: functions };
+        return { entry, unsupported: names.functions };
     }
 
-    /** Whether a Formula of a Conditional Format or a Data Validation names nothing ExSheet does not have: no defined name, no Excel Table, no function that neither it nor the application declares (ADR-0843). */
-    #reads(entry: Entry): boolean {
-        return entry.unboundNames.length === 0 && entry.undeclaredFunctions.every(name => this.#customFunctions.has(foldCase(name)));
+    /** Whether a Formula of a Conditional Format or a Data Validation of `sheet` names nothing ExSheet does not have: no defined name left out (ADR-0832), no Excel Table, no function that neither it nor the application declares (ADR-0843). */
+    #reads(entry: Entry, sheet: string): boolean {
+        const names = this.#names.readBy(entry, sheet);
+        return names.refused === undefined && entry.unboundNames.every(name => this.#names.defines(name))
+            && names.functions.every(name => this.#customFunctions.has(foldCase(name)));
     }
 
     #report(sheet: string, cell: string, named: readonly string[]): void {
@@ -561,13 +564,18 @@ class Mapping {
  * AutoFilter keeps, which the AutoFilter's own entry says. A print area or titles is a print setting of its Sheet's.
  */
 function builtInName(name: XlsxDefinedName): string | undefined {
-    return equalsIgnoreCase(name.name, filterDatabase) ? undefined : name.name;
+    return isFilterDatabase(name) ? undefined : name.name;
 }
 
-function describeName(name: XlsxDefinedName, shown: string, sheet: string | null): string {
+/** Whether a sheet of the file is a worksheet, whose cells are opened. */
+function isWorksheet(info: XlsxSheetInfo | undefined): boolean {
+    return info !== undefined && info.kind === 'worksheet' && info.part !== null;
+}
+
+function describeName(name: XlsxDefinedName, shown: string, sheet: string | null, whyNot: string): string {
     return sheet === null
-        ? `The defined name '${shown}' (${name.text}) is not carried; no Formula carried reads it.`
-        : `The defined name '${shown}' of the sheet '${sheet}' (${name.text}) is not carried; no Formula carried reads it.`;
+        ? `The defined name '${shown}' (${name.text}) is not carried: ${whyNot}. No Formula carried reads it.`
+        : `The defined name '${shown}' of the sheet '${sheet}' (${name.text}) is not carried: ${whyNot}. No Formula carried reads it.`;
 }
 
 /** The column ranges in the order of their first column, as LINQ's stable `OrderBy` gives them. */

@@ -10,8 +10,8 @@ namespace ExSheet.Engine;
 /// </summary>
 public sealed class ConditionalFormat : IEquatable<ConditionalFormat>, IRangedRule<ConditionalFormat>
 {
-    private readonly Dictionary<string, Node> _points = new(StringComparer.Ordinal);
-    private (string Formula, Node Node)? _judged;
+    private readonly Dictionary<string, Judging> _points = new(StringComparer.Ordinal);
+    private Judging? _judged;
 
     /// <summary>A rule over <paramref name="ranges"/>.</summary>
     /// <param name="ranges">The ranges it applies to, one at least; one given twice counts once.</param>
@@ -57,30 +57,28 @@ public sealed class ConditionalFormat : IEquatable<ConditionalFormat>, IRangedRu
     /// <c>=NOT(ISERROR(SEARCH("late",B2)))</c>, <c>=INT(B2)=TODAY()</c>; <see langword="null"/> for a condition that reads all
     /// its ranges, which no Formula of one cell judges.
     /// </summary>
-    public string? JudgedBy => Judging?.Formula;
+    public string? JudgedBy => Judged?.Formula;
 
     /// <summary><see cref="JudgedBy"/>, parsed.</summary>
-    internal Node? Judged => Judging?.Node;
-
-    private (string Formula, Node Node)? Judging =>
+    internal Judging? Judged =>
         _judged ??= Condition.JudgedBy(Corner.ToString()) is { } formula ? RuleFormula.Parsed(formula) : null;
 
     /// <summary>The Formula of one of its places among the numbers, parsed.</summary>
-    internal Node NodeOf(string formula)
+    internal Judging PointOf(string formula)
     {
-        if (!_points.TryGetValue(formula, out var node)) _points[formula] = node = RuleFormula.Parsed(formula).Node;
-        return node;
+        if (!_points.TryGetValue(formula, out var point)) _points[formula] = point = RuleFormula.Parsed(formula);
+        return point;
     }
 
     /// <summary>Every Formula it holds or is judged by, parsed: what its look waits on besides the cells it covers.</summary>
-    internal IEnumerable<Node> Formulas
+    internal IEnumerable<Judging> Formulas
     {
         get
         {
             if (Judged is { } judged) yield return judged;
             foreach (var place in Condition.Places ?? [])
             {
-                if (place.Formula is { } formula) yield return NodeOf(formula);
+                if (place.Formula is { } formula) yield return PointOf(formula);
             }
         }
     }
@@ -140,7 +138,9 @@ public sealed class ConditionalFormat : IEquatable<ConditionalFormat>, IRangedRu
     {
         get
         {
-            if (Look.Top is not null || Look.Bottom is not null || Judged is not { } judged) return true;
+            if (Look.Top is not null || Look.Bottom is not null || Judged is not { Node: var judged }) return true;
+            // What a Defined Name stands for is anywhere (ADR-0832), and it may be defined yet.
+            if (DefinedNames.Read(judged).Count > 0) return true;
             return judged.References.Any(r => r.SheetName is not null || r.Spilled || r.Shape is ReferenceShape.Columns or ReferenceShape.Rows
                     || r.Row1Absolute || r.Row2Absolute || r.Row1 != Corner.Row || r.Row2 != Corner.Row)
                 // A Custom Function answers another way when the application declares it, or says its data has come (ADR-0843).

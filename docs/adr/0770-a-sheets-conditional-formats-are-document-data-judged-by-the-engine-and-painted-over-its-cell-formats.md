@@ -165,7 +165,7 @@ cannot read, is left out and said in the Open Report as `conditionalFormatting`,
 |---|---|
 | `dataBar`, `iconSet` | a rule of that kind that cannot be read (ADR-0772 section 6) |
 | `stdDev` | an average rule by standard deviations |
-| `formula` | a rule whose Formula ExSheet cannot read, or that reads another workbook, an Excel Table, a defined name or a function ExSheet does not have |
+| `formula` | a rule whose Formula ExSheet cannot read, or that reads another workbook, an Excel Table, a defined name that is not carried (ADR-0832; any defined name, until 2026-12-25) or a function ExSheet does not have |
 | `rule` | any other rule it has no place for: an unknown type, a rank or a percent out of Excel's limits, a colour scale with a point of no colour |
 | `look` | a part of a look: a pattern or gradient fill, a diagonal border, a double or accounting underline (a single one is carried), an Automatic Font colour, a Number Format the engine cannot read. The rule is carried without it |
 

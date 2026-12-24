@@ -1130,6 +1130,17 @@ export class Run {
             case 'recalculationPasses':
                 actual = sheet.recalculationPasses;
                 break;
+            case 'names':
+                // The Defined Names, as {"name", "refersTo"} with "sheet" for a Sheet's own (ADR-0832).
+                actual = this.workbook.names.map(n => ({ name: n.name, ...(n.sheet === undefined ? {} : { sheet: n.sheet }), refersTo: n.refersTo, ...(n.hidden === true ? { hidden: true } : {}) }));
+                break;
+            case 'nameRanges':
+                // Per name, the place it stands for as this Sheet reads it, or null (ADR-0832).
+                actual = Object.fromEntries(Object.keys(object(expected, key)).map(name => {
+                    const place = this.workbook.rangeOfName(name, sheet.name);
+                    return [name, place === undefined ? null : `${place.sheet.name}!${place.range.toString()}`];
+                }));
+                break;
             case 'sheets':
                 actual = this.workbook.sheets.map(s => s.name);
                 break;

@@ -605,6 +605,50 @@ public abstract class SheetEdit
     }
 
     /// <summary>
+    /// The Defined Name <paramref name="name"/> standing for <paramref name="refersTo"/> (ADR-0832): the Workbook's, or
+    /// with <paramref name="ofSheet"/> the own name of the Sheet the edit is done on; one of the same name there, without
+    /// regard to case, is replaced. A Reference in it that names no Sheet names the Sheet the edit is done on. Refused
+    /// (<see cref="SheetRefusalReason.NameCannotBeDefined"/>) for a name Excel lets no workbook define, a Linked Table's, a
+    /// relative Reference, and a name that would stand for itself.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="refersTo">The Formula it stands for, beginning with <c>=</c>, such as <c>=$B$1</c>.</param>
+    /// <param name="ofSheet">Whether it is the Sheet's own name, rather than one every Sheet reads.</param>
+    /// <exception cref="FormulaSyntaxException"><paramref name="refersTo"/> cannot be read.</exception>
+    public static SheetEdit DefineName(string name, string refersTo, bool ofSheet = false)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(refersTo);
+        return Wired(new NameEdit(name, Entry.FromFormula(refersTo), ofSheet), json =>
+        {
+            json.WriteStartObject("defineName");
+            json.WriteString("name", name);
+            json.WriteString("refersTo", refersTo);
+            if (ofSheet) json.WriteBoolean("ofSheet", true);
+            json.WriteEndObject();
+        });
+    }
+
+    /// <summary>
+    /// The Defined Name <paramref name="name"/> deleted (ADR-0832), the Workbook's or with <paramref name="ofSheet"/> the
+    /// Sheet's own: a Formula that reads it is <c>#NAME?</c>. Refused (<see cref="SheetRefusalReason.NameNotDefined"/>) where
+    /// there is none.
+    /// </summary>
+    /// <param name="name">The name, without regard to case.</param>
+    /// <param name="ofSheet">Whether it is the Sheet's own name, rather than one every Sheet reads.</param>
+    public static SheetEdit DeleteName(string name, bool ofSheet = false)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return Wired(new NameEdit(name, null, ofSheet), json =>
+        {
+            json.WriteStartObject("deleteName");
+            json.WriteString("name", name);
+            if (ofSheet) json.WriteBoolean("ofSheet", true);
+            json.WriteEndObject();
+        });
+    }
+
+    /// <summary>
     /// The Sheet renamed (ADR-0046): every Reference qualified with the old name is rewritten to the
     /// new one, as Excel rewrites them, and a Formula whose qualifier now names or stops naming the
     /// Sheet is recalculated. A rename is a change, so <c>RAND</c>, <c>RANDBETWEEN</c> and <c>RANDARRAY</c> draw again,
@@ -945,16 +989,21 @@ public abstract class SheetEdit
         /// A new Sheet's step, an insertion's or a copy's: undone, the Sheet is taken out and the count of Sheets
         /// made put back (<see cref="Workbook.UncountSheetMade"/>); redone, it is put back and counted again.
         /// </summary>
-        private protected static Done Counted(Workbook workbook, Sheet made, int index, int? numbered, int counted, SheetChange change) =>
-            new(made, change, () =>
+        private protected static Done Counted(Workbook workbook, Sheet made, int index, int? numbered, int counted, SheetChange change, IReadOnlyList<NameOf<Sheet>> namesBefore)
+        {
+            var namesAfter = workbook.HeldNames;
+            return new(made, change, () =>
             {
+                workbook.HoldNames(namesBefore);
                 workbook.UncountSheetMade(counted);
                 return workbook.TakeOut(made, delete: false, new Workbook.RewrittenFormulas());
             }, () =>
             {
+                workbook.HoldNames(namesAfter);
                 workbook.CountSheetMade(numbered);
                 return workbook.Reinsert(made, index);
             });
+        }
 
         private protected static int CheckIndex(int index, int count)
         {
@@ -973,7 +1022,7 @@ public abstract class SheetEdit
             int? numbered = name is null ? workbook.NextSheetNumber() : null;
             var counted = workbook.CountSheetMade(numbered);
             var inserted = workbook.InsertSheet(index, name ?? Workbook.SheetName(numbered!.Value), out var change);
-            return Counted(workbook, inserted, index, numbered, counted, change);
+            return Counted(workbook, inserted, index, numbered, counted, change, workbook.HeldNames);
         }
     }
 
@@ -991,8 +1040,13 @@ public abstract class SheetEdit
             var index = workbook.IndexOf(sheet);
             var shown = workbook.Shown == sheet;
             var rewritten = new Workbook.RewrittenFormulas();
+            var names = workbook.HeldNames;
             var change = workbook.TakeOut(sheet, delete: true, rewritten);
-            return new Done(sheet, change, () => workbook.PutBack(sheet, index, rewritten, shown), () =>
+            return new Done(sheet, change, () =>
+            {
+                workbook.HoldNames(names);
+                return workbook.PutBack(sheet, index, rewritten, shown);
+            }, () =>
             {
                 rewritten.Clear();
                 return workbook.TakeOut(sheet, delete: true, rewritten);
@@ -1010,8 +1064,13 @@ public abstract class SheetEdit
             var from = workbook.IndexOf(sheet);
             if (from == to) return new Done(sheet, SheetChange.None, () => SheetChange.None, () => SheetChange.None);
             var rewritten = new Workbook.RewrittenFormulas();
+            var names = workbook.HeldNames;
             var change = workbook.Move(sheet, to, rewritten);
-            return new Done(sheet, change, () => workbook.MoveBack(sheet, from, rewritten), () =>
+            return new Done(sheet, change, () =>
+            {
+                workbook.HoldNames(names);
+                return workbook.MoveBack(sheet, from, rewritten);
+            }, () =>
             {
                 rewritten.Clear();
                 return workbook.Move(sheet, to, rewritten);
@@ -1027,8 +1086,40 @@ public abstract class SheetEdit
         {
             var at = index is { } given ? CheckIndex(given, workbook.Sheets.Count + 1) : workbook.IndexOf(sheet) + 1;
             var counted = workbook.CountSheetMade(null);
+            var names = workbook.HeldNames;
             var copy = workbook.Copy(sheet, at, workbook.CopyName(sheet.Name), out var change);
-            return Counted(workbook, copy, at, null, counted, change);
+            return Counted(workbook, copy, at, null, counted, change, names);
+        }
+    }
+
+    /// <summary>A Defined Name defined, given another meaning or deleted (ADR-0832).</summary>
+    internal sealed class NameEdit(string name, Entry? refersTo, bool ofSheet) : WorkbookEdit
+    {
+        internal override SheetRefusal? Check(Workbook workbook, Sheet sheet)
+        {
+            var scope = ofSheet ? sheet : null;
+            if (refersTo is null)
+            {
+                if (!workbook.HeldNames.Any(n => n.Scope == scope && string.Equals(n.Name, name, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return new SheetRefusal(SheetRefusalReason.NameNotDefined, $"{(ofSheet ? $"The Sheet '{sheet.Name}'" : "The Workbook")} defines no name '{name}'.");
+                }
+                return workbook.WhyNotWithout(name, scope) is { } whyNot ? new SheetRefusal(SheetRefusalReason.NameCannotBeDefined, whyNot) : null;
+            }
+            return workbook.WhyNotAName(name, scope, Workbook.Qualified(refersTo, sheet)) is { } why ? new SheetRefusal(SheetRefusalReason.NameCannotBeDefined, why) : null;
+        }
+
+        internal override Done Apply(Workbook workbook, Sheet sheet)
+        {
+            var before = workbook.HeldNames;
+            var after = workbook.NamesWith(name, ofSheet ? sheet : null, refersTo is null ? null : Workbook.Qualified(refersTo, sheet));
+            return new Done(sheet, Set(after), () => Set(before), () => Set(after));
+
+            SheetChange Set(IReadOnlyList<NameOf<Sheet>> names)
+            {
+                sheet.CountChange();
+                return workbook.SetNames(sheet, names);
+            }
         }
     }
 

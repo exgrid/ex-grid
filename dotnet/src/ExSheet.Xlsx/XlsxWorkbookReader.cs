@@ -94,8 +94,8 @@ public static class XlsxWorkbookReader
     {
         private readonly List<NotCarried> notCarried = [];
         private readonly List<UnsupportedFunctionCell> unsupported = [];
-        private readonly HashSet<string> definedNames = new(reader.DefinedNames.Select(n => n.Name), StringComparer.OrdinalIgnoreCase);
-        private readonly bool hasExcelTables = reader.Parts.Any(p => p.StartsWith("xl/tables/", StringComparison.OrdinalIgnoreCase));
+        private readonly bool hasExcelTables = HasExcelTables(reader);
+        private readonly FileNames fileNames = new(reader.DefinedNames, reader.Sheets, IsWorksheet, HasExcelTables(reader));
         private readonly Dictionary<int, bool> dateStyles = [];
         private readonly StyleReading styles = new(reader.Styles, reader.Theme);
         private bool namesTheme;
@@ -107,7 +107,7 @@ public static class XlsxWorkbookReader
             for (var i = 0; i < reader.Sheets.Count; i++)
             {
                 var info = reader.Sheets[i];
-                if (info.Kind != XlsxSheetKind.Worksheet || info.Part is null)
+                if (!IsWorksheet(info))
                 {
                     notCarried.Add(new(NotCarriedKind.ChartSheet, info.Name, null, $"The sheet '{info.Name}' is not a worksheet (a chart sheet, or another that holds no cells), and is not opened."));
                     continue;
@@ -126,13 +126,15 @@ public static class XlsxWorkbookReader
                 throw new XlsxOpenException(XlsxOpenRefusal.Sheets, "The workbook holds no worksheet, so it holds no cells to open.");
 
             WorkbookParts();
-            foreach (var name in reader.DefinedNames)
+            for (var i = 0; i < reader.DefinedNames.Count; i++)
             {
+                var name = reader.DefinedNames[i];
+                if (fileNames.WhyNotCarried(i) is not { } whyNot) continue;
                 // A name local to a worksheet is said with that Sheet's entries; one of the workbook's, or of a chart sheet, here.
                 if (name.LocalSheet is { } local && worksheets.Contains(local)) continue;
                 if (BuiltInName(name) is not { } shown) continue;
                 var sheet = name.LocalSheet is { } other && other >= 0 && other < reader.Sheets.Count ? reader.Sheets[other].Name : null;
-                notCarried.Add(new(NotCarriedKind.DefinedName, sheet, shown, DescribeName(name, shown, sheet)));
+                notCarried.Add(new(NotCarriedKind.DefinedName, sheet, shown, DescribeName(name, shown, sheet, whyNot)));
             }
             var workbookEntries = notCarried.Count;
             // The Sheet shown is the file's active one where it is a worksheet not hidden, else the first such; a Workbook shows
@@ -157,12 +159,14 @@ public static class XlsxWorkbookReader
                         $"The Sheet '{info.Name}' is very hidden in the file, which Excel's Unhide does not offer; it opens hidden, and Unhide offers it."));
                 }
                 var printNames = false;
-                foreach (var name in reader.DefinedNames.Where(n => n.LocalSheet == index))
+                for (var i = 0; i < reader.DefinedNames.Count; i++)
                 {
+                    var name = reader.DefinedNames[i];
+                    if (name.LocalSheet != index || fileNames.WhyNotCarried(i) is not { } whyNot) continue;
                     if (name.Name.Equals(PrintArea, StringComparison.OrdinalIgnoreCase) || name.Name.Equals(PrintTitles, StringComparison.OrdinalIgnoreCase))
                         printNames = true;
                     else if (BuiltInName(name) is { } shown)
-                        notCarried.Add(new(NotCarriedKind.DefinedName, info.Name, shown, DescribeName(name, shown, info.Name)));
+                        notCarried.Add(new(NotCarriedKind.DefinedName, info.Name, shown, DescribeName(name, shown, info.Name, whyNot)));
                 }
                 sheets.Add(await ReadSheetAsync(index, printNames, hidden).ConfigureAwait(false));
             }
@@ -172,9 +176,14 @@ public static class XlsxWorkbookReader
                 notCarried.Insert(workbookEntries, new(NotCarriedKind.ThemeColours, null, null,
                     "Colours of the workbook name its theme: each is carried as the RGB value the file's theme gives it, and the link to the theme is not, so another theme will not recolour them."));
             }
-            var document = new WorkbookDocument(culture, reader.Sheets[shownIndex].Name, sheets);
+            var document = new WorkbookDocument(culture, reader.Sheets[shownIndex].Name, sheets) { Names = fileNames.Carried };
             return new XlsxOpenResult(document, new OpenReport(notCarried, unsupported));
         }
+
+        private static bool HasExcelTables(XlsxReader reader) => reader.Parts.Any(p => p.StartsWith("xl/tables/", StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>Whether a sheet of the file is a worksheet, whose cells are opened.</summary>
+        private static bool IsWorksheet(XlsxSheetInfo info) => info.Kind == XlsxSheetKind.Worksheet && info.Part is not null;
 
         private const string FilterDatabase = "_xlnm._FilterDatabase";
         private const string PrintArea = "_xlnm.Print_Area";
@@ -186,9 +195,9 @@ public static class XlsxWorkbookReader
         /// </summary>
         private static string? BuiltInName(XlsxDefinedName name) => name.Name.Equals(FilterDatabase, StringComparison.OrdinalIgnoreCase) ? null : name.Name;
 
-        private static string DescribeName(XlsxDefinedName name, string shown, string? sheet) => sheet is null
-            ? $"The defined name '{shown}' ({name.Text}) is not carried; no Formula carried reads it."
-            : $"The defined name '{shown}' of the sheet '{sheet}' ({name.Text}) is not carried; no Formula carried reads it.";
+        private static string DescribeName(XlsxDefinedName name, string shown, string? sheet, string whyNot) => sheet is null
+            ? $"The defined name '{shown}' ({name.Text}) is not carried: {whyNot}. No Formula carried reads it."
+            : $"The defined name '{shown}' of the sheet '{sheet}' ({name.Text}) is not carried: {whyNot}. No Formula carried reads it.";
 
         /// <summary>What the workbook as a whole holds, beside its sheets, as its parts say.</summary>
         private void WorkbookParts()
@@ -259,9 +268,9 @@ public static class XlsxWorkbookReader
             columns ??= ReadColumns(name, sheet.Columns, formats);
             var hidden = HiddenOf(sheet.HiddenRowRuns, sheet.Columns);
             var autoFilter = AutoFilterFile.FromFile(sheet.AutoFilter, culture);
-            var conditional = ConditionalFormatFile.FromFile(sheet.ConditionalFormats, styles.Rgb, Reads);
+            var conditional = ConditionalFormatFile.FromFile(sheet.ConditionalFormats, styles.Rgb, entry => Reads(entry, name));
             namesTheme |= conditional.NamesTheme;
-            var validations = DataValidationFile.FromFile(sheet.DataValidations, reader.Date1904, Reads);
+            var validations = DataValidationFile.FromFile(sheet.DataValidations, reader.Date1904, entry => Reads(entry, name));
             var annotations = AnnotationFile.FromFile(reader.ReadComments(index));
             SheetElements(name, sheet, hidden, autoFilter, conditional, validations, annotations, richCells, firstRich, printNames, formats);
             var frozen = global::ExSheet.Xlsx.SheetElements.FrozenPanesOf(sheet.OtherElements);
@@ -467,25 +476,23 @@ public static class XlsxWorkbookReader
             {
                 throw new XlsxOpenException(XlsxOpenRefusal.UnreadableFormula, $"The engine cannot read the Formula: {e.Message}", sheet, at, text, e);
             }
+            if (fileNames.Refused(entry, sheet, out var functions) is { } refused)
+                throw new XlsxOpenException(XlsxOpenRefusal.DefinedName, $"The Formula reads the defined name '{refused.File.Name}', which is not carried: {refused.WhyNot}.", sheet, at, text);
             foreach (var name in entry.UnboundNames)
             {
-                if (definedNames.Contains(name))
-                    throw new XlsxOpenException(XlsxOpenRefusal.DefinedName, $"The Formula reads the defined name '{name}', which ExSheet does not define.", sheet, at, text);
-                if (hasExcelTables)
+                if (hasExcelTables && !fileNames.Defines(name))
                 {
                     throw new XlsxOpenException(XlsxOpenRefusal.ExcelTable,
                         $"The Formula reads the name '{name}', which the workbook does not define; it holds Excel Tables, which a name can read, and ExSheet does not read them.",
                         sheet, at, text);
                 }
             }
-            var functions = entry.UndeclaredFunctions;
-            if (functions.FirstOrDefault(definedNames.Contains) is { } lambda)
-                throw new XlsxOpenException(XlsxOpenRefusal.DefinedName, $"The Formula calls the defined name '{lambda}', which ExSheet does not define.", sheet, at, text);
             return (entry, functions);
         }
 
-        /// <summary>Whether a Formula of a Conditional Format or a Data Validation names nothing ExSheet does not have: no defined name, no Excel Table, no function that neither it nor the application declares (ADR-0843).</summary>
-        private bool Reads(Entry entry) => entry.UnboundNames.Count == 0 && entry.UndeclaredFunctions.All(customFunctions.Contains);
+        /// <summary>Whether a Formula of a Conditional Format or a Data Validation of <paramref name="sheet"/> names nothing ExSheet does not have: no defined name left out (ADR-0832), no Excel Table, no function that neither it nor the application declares (ADR-0843).</summary>
+        private bool Reads(Entry entry, string sheet) => fileNames.Refused(entry, sheet, out var functions) is null
+            && entry.UnboundNames.All(fileNames.Defines) && functions.All(customFunctions.Contains);
 
         private void Report(string sheet, string at, IReadOnlyList<string> named)
         {

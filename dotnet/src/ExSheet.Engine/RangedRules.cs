@@ -206,14 +206,17 @@ internal static class RangedRules
     }
 }
 
+/// <summary>A Formula a rule reads: as the engine writes it, and as it is computed before the Defined Names it reads are bound (ADR-0832).</summary>
+internal sealed record Judging(string Formula, Node Node);
+
 /// <summary>A Formula of a rule, as the engine writes and computes it.</summary>
 internal static class RuleFormula
 {
     /// <summary>A Formula as the engine writes it, and as it is computed.</summary>
-    public static (string Formula, Node Node) Parsed(string formula)
+    public static Judging Parsed(string formula)
     {
         var entry = Entry.FromFormula(formula);
-        return (entry.Formula!, entry.Parsed!);
+        return new Judging(entry.Formula!, entry.Parsed!);
     }
 
     /// <summary><paramref name="formula"/> with its References mapped as a cell's are.</summary>

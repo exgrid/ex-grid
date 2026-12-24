@@ -48,6 +48,7 @@ public sealed partial class Sheet
         ArgumentNullException.ThrowIfNull(columns);
         ArgumentNullException.ThrowIfNull(key);
         if (WhyNotALinkedTable(name, columns) is { } why) throw new ArgumentException(why, IsTableName(name) ? nameof(columns) : nameof(name));
+        if (Workbook.HeldNames.Any(n => string.Equals(n.Name, name, StringComparison.OrdinalIgnoreCase))) throw new ArgumentException($"'{name}' is a Defined Name of the Workbook.", nameof(name));
         if (WhyNotAKey(name, columns, key) is { } whyNotKey) throw new ArgumentException(whyNotKey, nameof(key));
         if (Tables.TryGetValue(name, out var held))
         {

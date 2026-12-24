@@ -41,6 +41,9 @@ internal sealed class BooleanNode(bool value) : Node
 
 internal sealed class ErrorNode(ErrorValue error) : Node
 {
+    /// <summary>A Formula the engine does not compute, whose Defined Names nest too deep: its Value is the refusal (ADR-0832).</summary>
+    public static ErrorNode Refusal { get; } = new(ErrorValue.Value);
+
     public ErrorValue Error { get; } = error;
 }
 
@@ -81,17 +84,20 @@ internal sealed class StructuredReferenceNode(string table, string column) : Nod
 }
 
 /// <summary>
-/// A name that is not a function call, a Reference or a boolean. ExSheet defines no names of its
-/// own, so it is <c>#NAME?</c> — unless a <c>LET</c> around it binds it (ADR-0181).
+/// A name that is not a function call, a Reference or a boolean: what a <c>LET</c> around it binds it to
+/// (ADR-0181), else what the Workbook's Defined Name of it stands for (ADR-0832), else <c>#NAME?</c>.
 /// </summary>
-internal sealed class NameNode(string name, int position, LetBinding? binding) : Node
+internal sealed class NameNode(string name, int position, LetBinding? binding, string? sheetName = null) : Node
 {
     public string Name { get; } = name;
 
     /// <summary>Where the name stands in the Formula's text.</summary>
     public int Position { get; } = position;
 
-    /// <summary>The binding of a <c>LET</c>, or the parameter of a <c>LAMBDA</c>, the name reads, as the text's scopes resolve it; <see langword="null"/> for none (<c>#NAME?</c>).</summary>
+    /// <summary>The Sheet's name written before it (<c>Sheet1!Rate</c>), unquoted.</summary>
+    public string? SheetName { get; } = sheetName;
+
+    /// <summary>What the name reads, a <c>LET</c>'s, a <c>LAMBDA</c>'s parameter or a Defined Name, as the text's scopes resolve it; <see langword="null"/> for none (<c>#NAME?</c>).</summary>
     public LetBinding? Binding { get; } = binding;
 
     /// <summary>Reading a bound name computes its value there, so it is one deeper than the value; the value is bound before any name can read it.</summary>
@@ -117,8 +123,11 @@ internal sealed class LetBinding(string name, bool isParameter = false)
 /// its text names, the bindings' whether they are read or not, so the dependency graph, a cycle and a
 /// waiting Linked Table follow the text.
 /// </summary>
-internal sealed class LetNode(IReadOnlyList<LetBinding> bindings, Node calculation) : Node
+internal sealed class LetNode(IReadOnlyList<LetBinding> bindings, Node calculation, bool definesNames = false) : Node
 {
+    /// <summary>Whether it is no <c>LET</c> of the text's, but the Defined Names a Formula reads bound around it (ADR-0832).</summary>
+    public bool DefinesNames { get; } = definesNames;
+
     public IReadOnlyList<LetBinding> Bindings { get; } = bindings;
 
     public Node Calculation { get; } = calculation;
@@ -180,8 +189,8 @@ internal sealed class InvokeNode(Node callee, IReadOnlyList<Node> arguments) : N
 
 /// <summary>
 /// The intersection of two operands written with whitespace between them, one of them a name
-/// (<c>item one</c>): ExSheet defines no names, so it is <c>#NAME?</c> (ADR-0047). The parser
-/// refuses an intersection of two References.
+/// (<c>item one</c>): <c>#NAME?</c> while a name in it is not defined (ADR-0047), and refused when every
+/// one is, since the engine does not intersect. The parser refuses an intersection of two References.
 /// </summary>
 internal sealed class IntersectionNode(Node left, Node right) : Node
 {
@@ -212,6 +221,9 @@ internal sealed class FunctionNode(string name, IReadOnlyList<Node> arguments, F
     /// <c>LET</c> binding is, is one.
     /// </summary>
     public int Place { get; init; }
+
+    /// <summary>Where a name outside the set stands in the Formula's text, since it may be a Defined Name's (ADR-0832); <see langword="null"/> for a declared function.</summary>
+    public int? Position { get; init; }
 
     public override IEnumerable<Reference> References => Arguments.SelectMany(a => a.References)
         .Concat(FunctionLibrary.CriteriaResultReferences(this));

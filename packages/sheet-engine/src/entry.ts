@@ -52,9 +52,9 @@ export class Entry {
 
     /**
      * The names the Formula reads that nothing in it binds — not a function's, not a `LET`'s, not a `LAMBDA`'s
-     * parameter, not `TRUE` or `FALSE` — in the text's order, each once without regard to case. ExSheet defines
-     * no names, so each gives `#NAME?`; in Excel each is a defined name, or an Excel Table's, where the workbook
-     * has one (ADR-0047, ADR-0330 §4). Empty for a constant.
+     * parameter, not `TRUE` or `FALSE` — in the text's order, each once without regard to case. Each is a
+     * Defined Name where the Workbook defines it, and gives `#NAME?` where it does not; in Excel one may be an Excel
+     * Table's too (ADR-0047, ADR-0330 §4, ADR-0832). Empty for a constant.
      */
     get unboundNames(): readonly string[] {
         return this.parsed === undefined ? [] : unboundNames(this.parsed);

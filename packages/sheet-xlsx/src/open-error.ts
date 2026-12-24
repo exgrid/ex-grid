@@ -14,7 +14,7 @@ export type XlsxOpenRefusal =
     /** A Formula the engine cannot read: a syntax it does not implement (an array constant, the union operator, `@`), or a
      * What-If data table. */
     | 'unreadableFormula'
-    /** A Formula reads a defined name, which ExSheet does not define, so it would show `#NAME?` where Excel shows a Value. */
+    /** A Formula reads a defined name that is not carried (ADR-0832), so it would show `#NAME?` where Excel shows a Value. */
     | 'definedName'
     /** A Formula reads another workbook, which ExSheet cannot reach. */
     | 'otherWorkbook'

@@ -40,7 +40,8 @@ internal static class FormulaText
     /// Reference, or <see langword="null"/> where the cells it named no longer exist, written
     /// <c>#REF!</c> as Excel writes it, after the Reference's Sheet qualifier when it had one
     /// (<c>Sheet1!#REF!</c>). <paramref name="requalify"/>, when given, maps the qualifier of a
-    /// <c>#REF!</c> already written so (a rename). The same string when nothing changed.
+    /// <c>#REF!</c> already written so (a rename), and that of a Sheet's own name (<c>Sheet1!Rate</c>;
+    /// ADR-0832). The same string when nothing changed.
     /// </summary>
     public static string RewriteReferences(string stored, Func<Reference, Reference?> map, Func<string, string?>? requalify = null)
     {
@@ -49,7 +50,7 @@ internal static class FormulaText
         var at = 0;
         foreach (var token in tokens)
         {
-            if (token is { Kind: TokenKind.Error, SheetName: { } qualifier } && requalify is not null)
+            if (token is { Kind: TokenKind.Error or TokenKind.Name, SheetName: { } qualifier } && requalify is not null)
             {
                 var renamed = requalify(qualifier);
                 if (string.Equals(renamed, qualifier, StringComparison.Ordinal)) continue;
@@ -57,7 +58,7 @@ internal static class FormulaText
                 text.Append(stored, at, token.Position - at);
                 // A qualifier requalified to none names a Sheet that is gone: what is left is #REF! (ADR-0331).
                 if (renamed is not null) text.Append(Reference.QuoteSheetName(renamed)).Append('!');
-                text.Append(ErrorValue.Ref.ToText());
+                text.Append(token.Kind == TokenKind.Name && renamed is not null ? token.Text : ErrorValue.Ref.ToText());
                 at = token.Position + token.Length;
                 continue;
             }
@@ -114,6 +115,25 @@ internal static class FormulaText
         return text.ToString();
     }
 
+    /// <summary>
+    /// The stored text with the names standing at <paramref name="spelled"/>'s positions written as it spells them:
+    /// the case each is defined in (ADR-0832). The same string when nothing changed.
+    /// </summary>
+    public static string RewriteNames(string stored, IReadOnlyDictionary<int, string> spelled)
+    {
+        StringBuilder? text = null;
+        var at = 0;
+        foreach (var token in Lexer.Tokenize(stored, 1))
+        {
+            if (token.Kind != TokenKind.Name || !spelled.TryGetValue(token.Position, out var name) || string.Equals(name, token.Text, StringComparison.Ordinal)) continue;
+            text ??= new StringBuilder(stored.Length);
+            var end = token.Position + token.Length;
+            text.Append(stored, at, end - token.Text.Length - at).Append(name);
+            at = end;
+        }
+        return text is null ? stored : text.Append(stored, at, stored.Length - at).ToString();
+    }
+
     private static void WriteToken(StringBuilder text, string formula, Token token, Token? next)
     {
         switch (token.Kind)
@@ -137,6 +157,11 @@ internal static class FormulaText
                 WriteStructuredReference(text, token.TableName!, token.Text);
                 break;
             case TokenKind.Name:
+                if (token.SheetName is { } owner)
+                {
+                    text.Append(Reference.QuoteSheetName(owner)).Append('!').Append(token.Text);
+                    break;
+                }
                 var call = next is { Kind: TokenKind.LeftParenthesis, AfterSpace: false };
                 if (call) text.Append(FunctionLibrary.Find(token.Text)?.Name ?? token.Text);
                 else if (token.Text.Equals("TRUE", StringComparison.OrdinalIgnoreCase)) text.Append("TRUE");

@@ -48,8 +48,12 @@ internal sealed partial class Parser
     /// <summary>How many calls the parser is inside, kept within <see cref="MostNestedFunctions"/>.</summary>
     private int _functions;
 
-    private Parser(string formula, List<Token> tokens)
+    /// <summary>The Defined Names the Formula is read with (ADR-0832); <see langword="null"/> where it is read by its text alone.</summary>
+    private readonly FormulaNames? _names;
+
+    private Parser(string formula, List<Token> tokens, FormulaNames? names = null)
     {
+        _names = names;
         _formula = formula;
         _tokens = tokens;
     }
@@ -63,11 +67,26 @@ internal sealed partial class Parser
         if (formula.Length == 0 || formula[0] != '=') throw new FormulaSyntaxException(formula, 0, "a Formula begins with '='.");
         var parser = new Parser(formula, Lexer.Tokenize(formula, 1));
         tokens = parser._tokens;
-        if (parser.Peek.Kind == TokenKind.End) throw new FormulaSyntaxException(formula, 1, "the Formula is empty.");
-        var node = parser.ParseComparison();
-        if (parser.Peek.Kind != TokenKind.End) throw parser.Unexpected();
-        parser.Bounded(node, parser.Peek);
-        return node;
+        return parser.ParseWhole();
+    }
+
+    /// <summary>Parses a Formula with the Defined Names it reads bound (ADR-0832). One the engine reads on its own is refused here only past <see cref="MostNesting"/>.</summary>
+    public static Node Parse(string formula, FormulaNames names) => new Parser(formula, Lexer.Tokenize(formula, 1), names).ParseWhole();
+
+    /// <summary>How many calls of <c>RAND</c>, <c>RANDBETWEEN</c> and <c>RANDARRAY</c> a Formula's text holds (ADR-0180).</summary>
+    public static int CountDraws(string formula)
+    {
+        if (!formula.Contains("rand", StringComparison.OrdinalIgnoreCase)) return 0;
+        var tokens = Lexer.Tokenize(formula, 1);
+        return Enumerable.Range(0, tokens.Count - 1).Count(i => IsDrawCall(tokens, i));
+    }
+
+    private Node ParseWhole()
+    {
+        if (Peek.Kind == TokenKind.End) throw new FormulaSyntaxException(_formula, 1, "the Formula is empty.");
+        var node = ParseComparison();
+        if (Peek.Kind != TokenKind.End) throw Unexpected();
+        return Bounded(node, Peek);
     }
 
     private Token Peek => _tokens[_at];
@@ -79,17 +98,20 @@ internal sealed partial class Parser
     private int DrawPlace(Token name)
     {
         if (!IsDraw(name.Text)) return 0;
-        var place = 0;
+        var place = _names?.FirstPlace ?? 0;
         for (var i = 0; _tokens[i].Position < name.Position; i++)
         {
-            if (_tokens[i].Kind == TokenKind.Name && IsDraw(_tokens[i].Text) && _tokens[i + 1] is { Kind: TokenKind.LeftParenthesis, AfterSpace: false }) place++;
+            if (IsDrawCall(_tokens, i)) place++;
         }
         return place;
-
-        static bool IsDraw(string text) =>
-            text.Equals("RAND", StringComparison.OrdinalIgnoreCase) || text.Equals("RANDBETWEEN", StringComparison.OrdinalIgnoreCase)
-            || text.Equals("RANDARRAY", StringComparison.OrdinalIgnoreCase);
     }
+
+    private static bool IsDrawCall(List<Token> tokens, int at) =>
+        tokens[at].Kind == TokenKind.Name && IsDraw(tokens[at].Text) && tokens[at + 1] is { Kind: TokenKind.LeftParenthesis, AfterSpace: false };
+
+    private static bool IsDraw(string text) =>
+        text.Equals("RAND", StringComparison.OrdinalIgnoreCase) || text.Equals("RANDBETWEEN", StringComparison.OrdinalIgnoreCase)
+        || text.Equals("RANDARRAY", StringComparison.OrdinalIgnoreCase);
 
     private Token Next() => _tokens[_at++];
 
@@ -181,7 +203,8 @@ internal sealed partial class Parser
             var at = Peek;
             var right = ParsePrimary();
             // A LET name stands for what it is bound to, which may be a range: Excel would intersect them (ADR-0181).
-            if (node is ReferenceNode or NameNode { Binding: not null } && right is ReferenceNode or NameNode { Binding: not null })
+            // With Defined Names bound it is computed, and refused there: its text was read before they were (ADR-0832).
+            if (_names is null && node is ReferenceNode or NameNode { Binding: not null } && right is ReferenceNode or NameNode { Binding: not null })
             {
                 throw new FormulaSyntaxException(_formula, at.Position, "the intersection operator (a space between two References) is not implemented.") { IsUnimplemented = true };
             }
@@ -243,10 +266,11 @@ internal sealed partial class Parser
                 return Bounded(new ParenthesesNode(inner), Next());
             case TokenKind.Name:
                 Next();
+                if (token.SheetName is { } sheet) return Bounded(new NameNode(token.Text, token.Position, _names?.Resolve(token.Text, sheet), sheet), token);
                 if (Peek.Kind == TokenKind.LeftParenthesis && !Peek.AfterSpace) return ParseCall(token);
                 if (token.Text.Equals("TRUE", StringComparison.OrdinalIgnoreCase)) return new BooleanNode(true);
                 if (token.Text.Equals("FALSE", StringComparison.OrdinalIgnoreCase)) return new BooleanNode(false);
-                return Bounded(new NameNode(token.Text, token.Position, Resolve(token.Text)), token);
+                return Bounded(new NameNode(token.Text, token.Position, Resolve(token.Text) ?? _names?.Resolve(token.Text, null)), token);
             default:
                 throw Unexpected();
         }
@@ -255,7 +279,7 @@ internal sealed partial class Parser
     private Node ParseCall(Token name)
     {
         var function = FunctionLibrary.Find(name.Text);
-        var binding = function is null ? Resolve(name.Text) : null;
+        var binding = function is null ? Resolve(name.Text) ?? _names?.Resolve(name.Text, null) : null;
         EnterFunction(name);
         Node call = binding is not null ? new InvokeNode(new NameNode(name.Text, name.Position, binding), ArgumentList())
             : function?.Name == "LET" ? ParseLet(name)
@@ -324,7 +348,7 @@ internal sealed partial class Parser
     private FunctionNode ParseCall(Token name, FunctionDefinition? function)
     {
         var arguments = ArgumentList();
-        if (function is null) return new FunctionNode(name.Text, arguments, null);
+        if (function is null) return new FunctionNode(name.Text, arguments, null) { Position = name.Position };
         // Excel refuses a call with too few or too many arguments when the Formula is entered.
         if (arguments.Count < function.MinimumArguments)
         {

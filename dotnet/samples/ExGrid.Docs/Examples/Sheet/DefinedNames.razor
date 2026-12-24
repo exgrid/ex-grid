@@ -1,0 +1,22 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+
+<div class="d-flex gap-2 mb-3">
+    <button type="button" @onclick="DefineUnits">Define Units from code</button>
+    <span>@Said</span>
+</div>
+
+<ExSheet @ref="_sheet" @bind-Workbook="_workbook" ViewportHeight="360" ViewportWidth="ViewportSize.Stretch" />
+
+@code {
+    private ExSheet? _sheet;
+
+    private WorkbookDocument? _workbook = InvoiceNames.Workbook();
+
+    // The names are the Workbook's, recorded in its document, so a save keeps them and an .xlsx carries them.
+    private string Said => _workbook is { } workbook ? InvoiceNames.Said(workbook) : "";
+
+    // One undo step, as a name typed into the Name Box is.
+    private Task DefineUnits() => _sheet!.DoAsync("Invoice", SheetEdit.DefineName("Units", "=$B$2:$B$4"));
+}

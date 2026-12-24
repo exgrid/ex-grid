@@ -68,7 +68,8 @@ public sealed partial class Sheet
         OutlineLevels OutlineBefore,
         AutoFilterState AutoFilterBefore,
         AutoFilterState AutoFilterAfter,
-        IReadOnlyList<(Sheet Sheet, SheetRules Rules)> RulesBefore);
+        IReadOnlyList<(Sheet Sheet, SheetRules Rules)> RulesBefore,
+        IReadOnlyList<NameOf<Sheet>> NamesBefore);
 
     /// <summary>Whether <paramref name="edit"/> would be refused, and why; nothing changes either way.</summary>
     internal SheetRefusal? CheckStructural(StructuralEdit edit)
@@ -156,7 +157,9 @@ public sealed partial class Sheet
             }
             var entry = cell.Entry;
             // ROW() and COLUMN() read their own cell's place, which a move changes without a word of the Formula's.
-            if (entry?.Parsed is { } own && to != cell.Address && ReadsOwnPlace(own)) dirty.Add(to);
+            if (entry?.Parsed is { } own && to != cell.Address && ReadsOwnPlace(Computed(cell.Address, own))) dirty.Add(to);
+            // What a Defined Name stands for may have moved underneath it (ADR-0832).
+            if (_nameReaders.Contains(cell.Address)) dirty.Add(to);
             if (entry?.Parsed is { } parsed)
             {
                 var mapped = ReferenceRewriter.Rewrite(entry, r => edit.Map(r, this));
@@ -179,7 +182,9 @@ public sealed partial class Sheet
             moved.Add(movedCell);
         }
 
+        var namesBefore = Workbook.HeldNames;
         var elsewhere = RewriteElsewhere(edit);
+        Workbook.HoldNames(Workbook.MapNames(r => r.SheetName is { } qualifier && IsThisSheet(qualifier) ? edit.Map(r, this) : r));
         var elsewhereBefore = elsewhere.Rewritten.Select(r => r.Sheet).Distinct().ToDictionary(o => o, o => o.Snapshot());
 
         _cells.Clear();
@@ -196,6 +201,7 @@ public sealed partial class Sheet
         SetAutoFilterState(autoFilterAfter);
         RebuildDependencies();
         foreach (var (other, address, entry, _) in elsewhere.Rewritten) other.Reregister(address, entry);
+        foreach (var other in Workbook.Sheets.Where(o => o != this)) elsewhere.Dirty.UnionWith(other.RebindNames());
         var changed = dirty.Select(a => new SheetCell(this, a)).ToHashSet();
         changed.UnionWith(elsewhere.Dirty);
         // A volatile Formula is recalculated whatever the change, an insertion's or a deletion's
@@ -207,7 +213,7 @@ public sealed partial class Sheet
         var change = SheetChange.Merge([Diff(before, recalculated, shownBefore), new SheetChange([], [], [], WidthsChangedSince(widthsBefore))])
             .ReformattingUnnamedRows();
         return new StructuralOutcome(change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore,
-            [.. elsewhere.Rewritten.Select(r => (r.Sheet, r.Address, r.Before))], frozenBefore, frozenAfter, hiddenBefore, hiddenAfter, outlineBefore, autoFilterBefore, autoFilterAfter, rulesBefore);
+            [.. elsewhere.Rewritten.Select(r => (r.Sheet, r.Address, r.Before))], frozenBefore, frozenAfter, hiddenBefore, hiddenAfter, outlineBefore, autoFilterBefore, autoFilterAfter, rulesBefore, namesBefore);
     }
 
     /// <summary>

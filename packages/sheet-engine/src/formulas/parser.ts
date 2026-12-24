@@ -4,7 +4,7 @@
 // that includes the union (,) operator, array constants, a range operator between anything but two addresses,
 // and the intersection (space) operator between two References; and, as Excel refuses it, a call that gives an
 // argument Excel takes only as a Reference something that can never be one. An intersection with a name in it is
-// read (ADR-0047, second run): ExSheet defines no names, so it is #NAME? whatever the other side is.
+// read (ADR-0047, second run): it is #NAME? while the name is not defined, whatever the other side is.
 //
 // LET's names (ADR-0181), as Excel's keyboard accepts them: a name is seen by the values bound after it and by
 // its own LET's calculation, and an inner LET may bind it again; the parser resolves each name to its binding
@@ -56,6 +56,26 @@ export function parseFormula(formula: string): Node {
     return parseFormulaWithTokens(formula).node;
 }
 
+/** What a Formula is read in beside its text: the Defined Names it can read (ADR-0832). */
+export interface FormulaNames {
+    /** How many draws are counted before the Formula's first (ADR-0180). */
+    readonly firstPlace: number;
+    /** What the name no `LET` binds stands for, `qualifier` being the Sheet's name before it; `undefined` for none. */
+    resolve(name: string, qualifier: string | undefined): LetBinding | undefined;
+}
+
+/** Parses a Formula with the Defined Names it reads bound. One the engine reads on its own is refused here only past `mostNesting`. */
+export function parseFormulaIn(formula: string, names: FormulaNames): Node {
+    return new Parser(formula, tokenize(formula, 1), names).parse();
+}
+
+/** How many calls of `RAND`, `RANDBETWEEN` and `RANDARRAY` a Formula's text holds (ADR-0180). */
+export function countDraws(formula: string): number {
+    if (!/rand/iu.test(formula)) return 0;
+    const tokens = tokenize(formula, 1);
+    return tokens.filter((t, i) => isDrawCall(t, tokens[i + 1])).length;
+}
+
 /** Parses a Formula, and gives the tokens it was read from. */
 export function parseFormulaWithTokens(formula: string): { node: Node; tokens: readonly Token[] } {
     if (formula.length === 0 || formula.charAt(0) !== '=') throw new FormulaSyntaxError(formula, 0, "a Formula begins with '='.");
@@ -74,9 +94,13 @@ class Parser {
     /** How many calls the parser is inside, kept within `mostNestedFunctions`. */
     #functions = 0;
 
-    constructor(formula: string, tokens: readonly Token[]) {
+    /** The Defined Names the Formula is read with; `undefined` where it is read by its text alone. */
+    readonly #names: FormulaNames | undefined;
+
+    constructor(formula: string, tokens: readonly Token[], names?: FormulaNames) {
         this.#formula = formula;
         this.tokens = tokens;
+        this.#names = names;
     }
 
     parse(): Node {
@@ -105,11 +129,9 @@ class Parser {
      */
     #drawPlace(name: Token): number {
         if (!isDraw(name.text)) return 0;
-        let place = 0;
+        let place = this.#names === undefined ? 0 : this.#names.firstPlace;
         for (let i = 0; elementAt(this.tokens, i).position < name.position; i++) {
-            const t = elementAt(this.tokens, i);
-            const after = elementAt(this.tokens, i + 1);
-            if (t.kind === 'name' && isDraw(t.text) && after.kind === 'leftParenthesis' && !after.afterSpace) place++;
+            if (isDrawCall(elementAt(this.tokens, i), this.tokens[i + 1])) place++;
         }
         return place;
     }
@@ -179,7 +201,8 @@ class Parser {
             const at = this.#peek();
             const right = this.#parsePrimary();
             // A LET name stands for what it is bound to, which may be a range: Excel would intersect them (ADR-0181).
-            if (rangeLike(node) && rangeLike(right)) {
+            // With Defined Names bound it is computed, and refused there: its text was read before they were.
+            if (this.#names === undefined && rangeLike(node) && rangeLike(right)) {
                 throw new FormulaSyntaxError(this.#formula, at.position, 'the intersection operator (a space between two References) is not implemented.',
                     { isUnimplemented: true });
             }
@@ -241,10 +264,11 @@ class Parser {
             }
             case 'name': {
                 this.#next();
+                if (t.sheetName !== undefined) return this.#bounded(new NameNode(t.text, t.position, this.#names?.resolve(t.text, t.sheetName), t.sheetName), t);
                 if (this.#peek().kind === 'leftParenthesis' && !this.#peek().afterSpace) return this.#parseCall(t);
                 if (equalsIgnoreCase(t.text, 'TRUE')) return new BooleanNode(true);
                 if (equalsIgnoreCase(t.text, 'FALSE')) return new BooleanNode(false);
-                return this.#bounded(new NameNode(t.text, t.position, this.#resolve(t.text)), t);
+                return this.#bounded(new NameNode(t.text, t.position, this.#resolve(t.text) ?? this.#names?.resolve(t.text, undefined)), t);
             }
             case 'operator':
             case 'optionalName':
@@ -259,7 +283,7 @@ class Parser {
 
     #parseCall(name: Token): Node {
         const definition = findFunction(name.text);
-        const binding = definition === undefined ? this.#resolve(name.text) : undefined;
+        const binding = definition === undefined ? this.#resolve(name.text) ?? this.#names?.resolve(name.text, undefined) : undefined;
         this.#enterFunction(name);
         const call = binding !== undefined ? new InvokeNode(new NameNode(name.text, name.position, binding), this.#argumentList())
             : definition?.name === 'LET' ? this.#parseLet(name)
@@ -318,7 +342,7 @@ class Parser {
 
     #parseArguments(name: Token, definition: FunctionDefinition | undefined): FunctionNode {
         const args = this.#argumentList();
-        if (definition === undefined) return new FunctionNode(name.text, args, undefined);
+        if (definition === undefined) return new FunctionNode(name.text, args, undefined, 0, name.position);
         // Excel refuses a call with too few or too many arguments when the Formula is entered.
         if (args.length < definition.minimumArguments) {
             throw new FormulaSyntaxError(this.#formula, name.position, `${definition.name} takes at least ${String(definition.minimumArguments)} argument(s).`);
@@ -442,10 +466,14 @@ class Parser {
                     : `a ${what} is expected here.`;
             throw new FormulaSyntaxError(this.#formula, start.position, refusal);
         }
-        const refusal = letNameRefusal(argument.name, what);
+        const refusal = argument.sheetName === undefined ? letNameRefusal(argument.name, what) : `a ${what} is no Sheet's.`;
         if (refusal !== undefined) throw new FormulaSyntaxError(this.#formula, start.position, refusal);
         return argument.name;
     }
+}
+
+function isDrawCall(t: Token, after: Token | undefined): boolean {
+    return t.kind === 'name' && isDraw(t.text) && after?.kind === 'leftParenthesis' && !after.afterSpace;
 }
 
 function isDraw(text: string): boolean {

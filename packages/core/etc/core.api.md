@@ -1041,7 +1041,7 @@ export function formulaBarHeight(density: GridDensity, rowHeight?: number): numb
 // @public
 export interface FormulaBarOptions<Row> {
     readonly formulaBarBorrowedText?: (row: Row, column: GridColumn<Row>) => string | undefined;
-    readonly nameBoxLabel?: (cell: CellPosition) => string;
+    readonly nameBoxLabel?: (cell: CellPosition, range?: SelectionRange) => string;
     readonly nameBoxSizeLabel?: (range: SelectionRange) => string | undefined;
     readonly onNameBoxEntered?: (typed: string) => void;
     readonly showFormulaBar?: boolean;

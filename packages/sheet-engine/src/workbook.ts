@@ -1,8 +1,8 @@
 // The Sheets ExSheet holds, in order, under one culture, with one dependency graph across them (C#'s Workbook.cs and
 // its partials, WorkbookChange and WorkbookStep; CONTEXT.md, ADR-0331).
-import type { CellAddress } from './cell-address';
+import { CellAddress } from './cell-address';
 import type { AnnotatedCell } from './annotation';
-import type { CellRange } from './cell-range';
+import { CellRange } from './cell-range';
 import type { Culture } from './culture';
 import { checkCustomFunctions, declareCustomFunctions, type CustomFunction, type CustomFunctionCall, type CustomFunctionFailure, type DeclaredCustomFunction } from './custom-function';
 import { DeclaredFunction } from './declared-function';
@@ -13,7 +13,10 @@ import { Entry } from './entry';
 import { elementAt } from './must';
 import type { SheetDay, SheetMoment } from './formulas/cell-reader';
 import type { CustomAnswer } from './formulas/functions/custom';
+import { readsItself, whyNotADefinedName, whyNotStoodFor, type HeldName } from './formulas/defined-name';
+import type { Node } from './formulas/nodes';
 import type { Reference } from './formulas/reference';
+import { FormulaSyntaxError } from './formula-syntax-error';
 import { sameInstances, Sheet, type AutoFilterState, type LinkedTable, type Rewritten, type SettledReaders, type SheetRules, type TableState } from './sheet';
 import { SheetAutoFilter, type AutoFilterCriterion } from './auto-filter';
 import { HiddenPositions } from './hidden-positions';
@@ -26,11 +29,27 @@ import { quoteSheetName } from './formulas/reference';
 import type { Value } from './value';
 import { WorkbookDocument } from './workbook-document';
 
+/** The Workbook's Defined Names, in Excel's order: by name, without regard to case. Never changed in place. @internal */
+export type HeldNames = readonly HeldName[];
+
+/** A Defined Name of a Workbook (CONTEXT.md, ADR-0832). */
+export interface DefinedName {
+    /** The name, in the case it is defined in. */
+    readonly name: string;
+    /** The name of the Sheet whose own name it is, or `undefined` for one every Sheet reads. */
+    readonly sheet: string | undefined;
+    /** The Formula it stands for, beginning with `=`: every Reference in it is absolute and names its Sheet. */
+    readonly refersTo: string;
+    /** Whether it is hidden, as Excel hides a name from Name Manager: Formulas read it, and nothing offers it. Not, where left out. */
+    readonly hidden?: boolean;
+}
+
 /** What a rename did, and the Formulas it rewrote on every Sheet, as they were, for undoing it. @internal */
 export interface SheetRename {
     readonly change: SheetChange;
     readonly oldName: string;
     readonly rewritten: Rewritten;
+    readonly namesBefore: HeldNames;
 }
 
 /** The largest seed: a seed is an unsigned 64-bit integer, as C#'s ulong holds it (ADR-0180). */
@@ -96,6 +115,10 @@ export class Workbook {
     #trying = false;
     #looksMoved = false;
     #settled: SettledReaders | undefined;
+    #names: HeldNames = [];
+
+    /** The names of `names` by their key without regard to case, made again when the names are others. */
+    #nameIndex: { readonly names: HeldNames; readonly index: ReadonlyMap<string, readonly HeldName[]> } | undefined;
 
     /** The Linked Tables' state, which every Sheet of the Workbook reads, by name read without regard to case (ADR-0331). @internal */
     readonly tables = new Map<string, TableState>();
@@ -153,6 +176,7 @@ export class Workbook {
             sheet.openFormats(document);
             // Its only Sheet is the one shown, though the document says it was hidden among others (ADR-0735 section 1).
             sheet.setSheetHidden(false);
+            workbook.#openNames(document.names);
             sheet.openEntries(document);
             workbook.opened();
             return workbook;
@@ -160,6 +184,7 @@ export class Workbook {
         const workbook = new Workbook(SheetDocument.resolveCulture(document.culture), document.sheets.map(s => s.name), size);
         for (const table of document.linkedTables) workbook.#first.declare(table.name, table.columns, table.keyColumns);
         document.sheets.forEach((sheet, i) => workbook.#sheetAt(i).openFormats(sheet));
+        workbook.#openNames(document.names);
         document.sheets.forEach((sheet, i) => workbook.#sheetAt(i).openEntries(sheet));
         const shown = workbook.find(document.shown);
         if (shown === undefined) throw new Error('Internal: a Workbook Document shows one of its Sheets.');
@@ -220,7 +245,8 @@ export class Workbook {
      * is named so.
      */
     toSheetDocument(sheet: string): SheetDocument {
-        return sheetDocumentOf(this.#named(sheet));
+        const named = this.#named(sheet);
+        return sheetDocumentOf(named, undefined, this.names.filter(n => n.sheet === undefined || n.sheet === named.name));
     }
 
     /**
@@ -228,7 +254,7 @@ export class Workbook {
      * as a Sheet Document records one, in order — never a Value, nor a table's rows (ADR-0331).
      */
     toDocument(): WorkbookDocument {
-        return new WorkbookDocument(this.culture.name, this.#shown.name, this.#first.tableDeclarations, this.#sheets.map(s => sheetDocumentOf(s, [])));
+        return new WorkbookDocument(this.culture.name, this.#shown.name, this.#first.tableDeclarations, this.#sheets.map(s => sheetDocumentOf(s, [])), this.names);
     }
 
     /**
@@ -269,6 +295,141 @@ export class Workbook {
         const table = this.tables.get(ignoreCaseKey(name));
         if (table === undefined) throw new Error(`No Linked Table named '${name}' is declared.`);
         return table.data;
+    }
+
+    // ---- Defined Names (Workbook.Names.cs; ADR-0832) ----
+
+    /** The Workbook's Defined Names, by name without regard to case, the Workbook's own before a Sheet's. Change them through `do`. */
+    get names(): DefinedName[] {
+        return this.#names.map(n => ({ name: n.name, sheet: n.scope?.name, refersTo: definedText(n), ...(n.hidden ? { hidden: true } : {}) }));
+    }
+
+    /**
+     * The place the Defined Name `name` stands for as a Formula on the Sheet named `sheet` reads it — the Sheet's own name
+     * before the Workbook's — or `undefined` where no such name is defined, or it stands for anything but one Reference to
+     * cells of one Sheet. `name` may be qualified (`Sheet1!Rate`).
+     */
+    rangeOfName(name: string, sheet: string): { readonly sheet: Sheet; readonly range: CellRange } | undefined {
+        const from = this.#named(sheet);
+        if (!name.includes('!') && whyNotADefinedName(name) !== undefined) return undefined;
+        let node: Node | undefined;
+        try {
+            node = Entry.fromFormula(`=${name}`).parsed;
+        } catch (e) { // oxlint-disable-line ex-grid/no-catch -- text that is no name is asked here, and names no place
+            if (e instanceof FormulaSyntaxError) return undefined;
+            throw e;
+        }
+        const refersTo = node?.kind !== 'name' ? undefined : this.findName(node.name, node.sheetName, from)?.refersTo.parsed;
+        if (refersTo?.kind !== 'reference' || refersTo.reference.isThreeD || refersTo.reference.spilled) return undefined;
+        const target = refersTo.reference.sheetName === undefined ? undefined : this.find(refersTo.reference.sheetName);
+        if (target === undefined) return undefined;
+        const { row1, column1, row2, column2 } = refersTo.reference.area;
+        return { sheet: target, range: new CellRange(new CellAddress(row1, column1), new CellAddress(row2, column2)) };
+    }
+
+    /** The names a Formula on `sheet` reads unqualified, those hidden left out: each that Sheet's own or the Workbook's. @internal */
+    namesOffered(sheet: Sheet): string[] {
+        return this.#names.filter(n => !n.hidden && this.findName(n.name, undefined, sheet) === n).map(n => n.name);
+    }
+
+    /** The names as the Workbook holds them. @internal */
+    get heldNames(): HeldNames {
+        return this.#names;
+    }
+
+    /** What a name reads on `from`: that Sheet's own, else the Workbook's; qualified, the named Sheet's own, else the Workbook's. @internal */
+    findName(name: string, qualifier: string | undefined, from: Sheet | undefined): HeldName | undefined {
+        if (this.#names.length === 0) return undefined;
+        if (this.#nameIndex?.names !== this.#names) this.#nameIndex = { names: this.#names, index: indexOfNames(this.#names) };
+        return this.#findAmong(this.#nameIndex.index, name, qualifier, from);
+    }
+
+    #findAmong(index: ReadonlyMap<string, readonly HeldName[]>, name: string, qualifier: string | undefined, from: Sheet | undefined): HeldName | undefined {
+        const same = index.get(ignoreCaseKey(name));
+        if (same === undefined) return undefined;
+        const scope = qualifier === undefined ? from : this.find(qualifier);
+        if (qualifier !== undefined && scope === undefined) return undefined;
+        return same.find(n => n.scope !== undefined && n.scope === scope) ?? same.find(n => n.scope === undefined);
+    }
+
+    /** Holds `names` without reading any Formula again, for an operation that then does. @internal */
+    holdNames(names: HeldNames): void {
+        if (names === this.#names) return;
+        this.#names = names;
+        // A rule's Formula may read one (ADR-0832).
+        this.forgetLooks();
+    }
+
+    /** The names with their Formulas' References mapped, as every Formula's are; the same list when nothing changes. @internal */
+    mapNames(map: (reference: Reference) => Reference | undefined, requalify?: (qualifier: string) => string | undefined): HeldNames {
+        const mapped = this.#names.map(n => {
+            const refersTo = Entry.rewrite(n.refersTo, map, requalify);
+            return refersTo === n.refersTo ? n : { ...n, refersTo };
+        });
+        return mapped.some((n, i) => n !== this.#names[i]) ? mapped : this.#names;
+    }
+
+    /** Holds `names`, and computes every Formula that reads a name again: what it changed on `initiator`. @internal */
+    setNames(initiator: Sheet, names: HeldNames): SheetChange {
+        if (names === this.#names) return SheetChange.none;
+        this.holdNames(names);
+        const readers = new SheetCellSet(this.#sheets.flatMap(sheet => sheet.rebindNames()));
+        return readers.size === 0 ? SheetChange.none : initiator.recalculateCells(readers);
+    }
+
+    /** The names with `name` standing for `refersTo` in `scope`, replacing one of the same name there; or without it (`undefined`). @internal */
+    namesWith(name: string, scope: Sheet | undefined, refersTo: Entry | undefined, hidden = false): HeldNames {
+        const others = this.#names.filter(n => n.scope !== scope || !equalsIgnoreCase(n.name, name));
+        return refersTo === undefined ? others : this.#inOrder([...others, { name, scope, refersTo, hidden }]);
+    }
+
+    #inOrder(names: readonly HeldName[]): HeldNames {
+        const rank = (n: HeldName): number => (n.scope === undefined ? -1 : this.#sheets.indexOf(n.scope));
+        return names.map(n => ({ n, key: ignoreCaseKey(n.name), rank: rank(n) }))
+            .toSorted((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : a.rank - b.rank)).map(({ n }) => n);
+    }
+
+    /**
+     * Why `name` cannot stand for `refersTo` in `scope`, or `undefined` when it can: it is no name a workbook can define,
+     * a Linked Table has it, a Reference in it is relative, or it reads itself, however far round. @internal
+     */
+    whyNotAName(name: string, scope: Sheet | undefined, refersTo: Entry): string | undefined {
+        const why = whyNotADefinedName(name);
+        if (why !== undefined) return why;
+        if (this.tables.has(ignoreCaseKey(name))) return `'${name}' is a Linked Table's name.`;
+        const whyNot = whyNotStoodFor(name, refersTo);
+        if (whyNot !== undefined) return whyNot;
+        return this.#readsItself(this.namesWith(name, scope, refersTo), name, scope) ? `'${name}' would stand for itself.` : undefined;
+    }
+
+    /** Why the name cannot be deleted: the Workbook's of the same name, read in its place, would stand for itself. @internal */
+    whyNotWithout(name: string, scope: Sheet | undefined): string | undefined {
+        return scope !== undefined && this.#readsItself(this.namesWith(name, scope, undefined), name, undefined)
+            ? `Without the Sheet's own '${name}', the Workbook's would stand for itself.` : undefined;
+    }
+
+    /** Whether `name` in `scope` reads itself, however far round, were the names to stand as `names`. */
+    #readsItself(names: HeldNames, name: string, scope: Sheet | undefined): boolean {
+        const own = names.find(n => n.scope === scope && equalsIgnoreCase(n.name, name));
+        if (own === undefined) return false;
+        const index = indexOfNames(names);
+        return readsItself<Sheet>(own, (read, qualifier, from) => this.#findAmong(index, read, qualifier, from));
+    }
+
+    /** `refersTo` as a name defined from `sheet` stands for it: every Reference that names no Sheet names that one, as Excel writes it. @internal */
+    qualified(refersTo: Entry, sheet: Sheet): Entry {
+        return Entry.rewrite(sheet.inOwnName(refersTo), r => (r.sheetName === undefined ? r.with({ sheetName: sheet.name }) : r), q => q);
+    }
+
+    #openNames(names: readonly DefinedName[]): void {
+        for (const { name, sheet, refersTo, hidden } of names) {
+            const scope = sheet === undefined ? undefined : this.#named(sheet);
+            if (this.#names.some(n => n.scope === scope && equalsIgnoreCase(n.name, name))) throw new RangeError(`The Defined Name '${name}' is defined twice.`);
+            const entry = Entry.fromFormula(refersTo);
+            const why = this.whyNotAName(name, scope, entry);
+            if (why !== undefined) throw new RangeError(why);
+            this.#names = this.namesWith(name, scope, entry, hidden === true);
+        }
     }
 
     /**
@@ -658,6 +819,7 @@ export class Workbook {
      */
     declareLinkedTable(name: string, columns: readonly string[], key: string | readonly string[] = []): WorkbookChange {
         const keyColumns = typeof key === 'string' ? [key] : key;
+        if (this.#names.some(n => equalsIgnoreCase(n.name, name))) throw new RangeError(`'${name}' is a Defined Name of the Workbook.`);
         const first = this.#first;
         return this.collectOn(first, () => first.declareLinkedTable(name, columns, keyColumns));
     }
@@ -921,7 +1083,7 @@ export class Workbook {
     /**
      * How many changes the Workbook has had since it was made or opened (ADR-0180): each draws again, on every Sheet. An
      * edit of an Entry, an insertion or a deletion, a Sheet added, deleted, renamed, moved or copied, the undo or redo of
-     * one of those, a Linked Table's snapshot, and a declaration that declares or replaces one, each count once.
+     * one of those, a Linked Table's snapshot, and a declaration that declares or replaces one, a Defined Name defined or deleted, each count once.
      */
     get changes(): number {
         return this.#changes;
@@ -997,10 +1159,11 @@ export class Workbook {
      */
     renameSheet(sheet: Sheet, name: string): SheetRename {
         const oldName = sheet.name;
-        if (oldName === name) return { change: SheetChange.none, oldName, rewritten: { entries: [], rules: [] } };
+        if (oldName === name) return { change: SheetChange.none, oldName, rewritten: { entries: [], rules: [] }, namesBefore: this.#names };
         const refusal = this.nameTaken(name, sheet);
         if (refusal !== undefined) throw new SheetRefusedError(refusal);
         const rewritten: Rewritten = { entries: [], rules: [] };
+        const namesBefore = this.#names;
         const change = this.#reshape(sheet, dirty => {
             const requalify = (qualifier: string): string => (Sheet.names(qualifier, oldName) ? name : qualifier);
             // Either end of a 3D Reference's span is renamed as a qualifier is (ADR-0331 §7).
@@ -1010,12 +1173,13 @@ export class Workbook {
             }), requalify, rewritten, dirty);
             sheet.setName(name);
         });
-        return { change, oldName, rewritten };
+        return { change, oldName, rewritten, namesBefore };
     }
 
     /** Undoes a rename: the old name back, and the Formulas it rewrote exactly as they were. @internal */
     undoRename(sheet: Sheet, rename: SheetRename): SheetChange {
         if (sheet.name === rename.oldName) return SheetChange.none;
+        this.holdNames(rename.namesBefore);
         return this.#reshape(sheet, () => {
             Workbook.#putBackRewritten(rename.rewritten);
             sheet.setName(rename.oldName);
@@ -1112,6 +1276,8 @@ export class Workbook {
             this.#sheets.splice(index, 1);
             if (deleting) {
                 const name = sheet.name;
+                // A Sheet's own names go with it, as in Excel (ADR-0832).
+                this.#names = this.#names.filter(n => n.scope !== sheet);
                 this.#rewrite(
                     r => (r.isThreeD ? deleted(r, before, name) : r.sheetName !== undefined && Sheet.names(r.sheetName, name) ? undefined : r),
                     q => (Sheet.names(q, name) ? undefined : q), rewritten, dirty);
@@ -1179,6 +1345,16 @@ export class Workbook {
                 copy.replaceEntry(cell.address, Entry.rewrite(entry, map, requalify));
                 dirty.add(new SheetCell(copy, cell.address));
             }
+            // As Excel's copy: the copy has its own of each name the source has, and of each of the Workbook's that names its cells (ADR-0832).
+            const copied: HeldName[] = [];
+            for (const held of this.#names) {
+                if (held.scope !== undefined && held.scope !== source) continue;
+                const refersTo = Entry.rewrite(held.refersTo,
+                    r => (!r.isThreeD && Sheet.names(r.sheetName, sourceName) ? r.with({ sheetName: name }) : r), q => (Sheet.names(q, sourceName) ? name : q));
+                if (held.scope === undefined && (refersTo === held.refersTo || this.#names.some(n => n.scope === source && equalsIgnoreCase(n.name, held.name)))) continue;
+                copied.push({ ...held, scope: copy, refersTo });
+            }
+            if (copied.length > 0) this.#names = this.#inOrder([...this.#names, ...copied]);
         });
         return { sheet: copy, change };
     }
@@ -1232,6 +1408,7 @@ export class Workbook {
      * the change recalculates.
      */
     #rewrite(map: (reference: Reference) => Reference | undefined, requalify: (qualifier: string) => string | undefined, rewritten: Rewritten, dirty: SheetCellSet): void {
+        this.holdNames(this.mapNames(map, requalify));
         for (const sheet of this.#sheets) {
             const { rules } = sheet;
             const after: SheetRules = {
@@ -1281,6 +1458,22 @@ export class Workbook {
         if (!reference.isThreeD || reference.sheetName === undefined || reference.lastSheetName === undefined) return false;
         return this.span(reference.sheetName, reference.lastSheetName)?.includes(sheet) === true;
     }
+}
+
+function definedText(held: HeldName): string {
+    if (held.refersTo.formula === undefined) throw new Error('Internal: a Defined Name stands for a Formula.');
+    return held.refersTo.formula;
+}
+
+function indexOfNames(names: HeldNames): ReadonlyMap<string, readonly HeldName[]> {
+    const index = new Map<string, HeldName[]>();
+    for (const held of names) {
+        const key = ignoreCaseKey(held.name);
+        const same = index.get(key);
+        if (same === undefined) index.set(key, [held]);
+        else same.push(held);
+    }
+    return index;
 }
 
 function checkDay(today: SheetDay): void {

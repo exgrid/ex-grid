@@ -80,6 +80,12 @@ public enum SheetRefusalReason
 
     /// <summary>A sort of a range that holds a cell of a Spill Range: part of an array cannot be changed (ADR-0732).</summary>
     SortCutsArray,
+
+    /// <summary>A Defined Name no Workbook can define, or that would stand for what it cannot (ADR-0832).</summary>
+    NameCannotBeDefined,
+
+    /// <summary>A Defined Name deleted that is not defined (ADR-0832).</summary>
+    NameNotDefined,
 }
 
 /// <summary>An operation a Sheet refused, and why. Nothing was changed.</summary>

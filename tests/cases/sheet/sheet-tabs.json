@@ -84,7 +84,7 @@
     {
       "name": "ADR-0735 §1 (SH-105): the Sheet Document of version 14 records the tab colour and the hiding, and a Sheet opened alone is shown",
       "steps": [
-        {"tabColour": "#4472C4", "expect": {"documentJson": "{\"version\":18,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tabColour\":\"#4472C4\",\"cells\":[]}"}},
+        {"tabColour": "#4472C4", "expect": {"documentJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tabColour\":\"#4472C4\",\"cells\":[]}"}},
         {"reopen": {"sheetJson": "{\"version\":16,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tabColour\":\"#4472C4\",\"sheetHidden\":true,\"cells\":[]}"}, "expect": {"tabColours": {"Sheet1": "#4472C4"}, "hiddenSheets": [], "shown": "Sheet1"}},
         {"reopen": {"sheetJson": "{\"version\":13,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tabColour\":\"#4472C4\",\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
         {"reopen": {"sheetJson": "{\"version\":16,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tabColour\":\"#4472c4\",\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},

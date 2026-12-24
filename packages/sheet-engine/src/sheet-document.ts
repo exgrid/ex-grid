@@ -15,6 +15,7 @@ import { equalsIgnoreCase } from './dotnet';
 import { Entry } from './entry';
 import { elementAt } from './must';
 import { FormulaSyntaxError } from './formula-syntax-error';
+import { readsItself, whyNotADefinedName, whyNotStoodFor, type NameOf } from './formulas/defined-name';
 import { JsonSyntaxError, JsonWriter, jsonDouble, jsonInt32, jsonText, parseJson, type JsonElement } from './json-element';
 import { NumberFormat } from './number-format';
 import { Sheet } from './sheet';
@@ -25,6 +26,7 @@ import { autoFilterOperators, SheetAutoFilter, type AutoFilterCondition, type Au
 import type { SheetColumnWidthKind } from './sheet-change';
 import { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetDocumentError, SheetDocumentTable } from './sheet-document-parts';
 import { parseTypedError, Value } from './value';
+import type { DefinedName } from './workbook';
 
 /** The parts of a Sheet Document besides its culture, name, Linked Tables and cells. */
 export interface SheetDocumentLayout {
@@ -62,6 +64,8 @@ export interface SheetDocumentLayout {
     readonly dataValidations?: readonly DataValidation[];
     /** The Notes and Comment Threads on its cells (ADR-0776); none unless given. Of two on one cell, the last stands. */
     readonly annotations?: readonly AnnotatedCell[];
+    /** The Workbook's Defined Names and the Sheet's own (ADR-0832), for a Sheet Document alone; a Workbook Document records its own. */
+    readonly names?: readonly DefinedName[];
 }
 
 /**
@@ -69,16 +73,17 @@ export interface SheetDocumentLayout {
  * on it — names, columns and keys, never rows (ADR-0049) — its Entries, the Cell Formats recorded on its columns, rows
  * and cells (ADR-0047, ADR-0071), the widths set on its columns (ADR-0046), whether it is protected (ADR-0650), its
  * Frozen Panes (ADR-0730), its hidden rows and columns (ADR-0731), the groups of its rows and columns (ADR-0820), its
- * AutoFilter (ADR-0733), its tab colour and whether
- * it is hidden (ADR-0735), its Conditional Formats (ADR-0770), its Data Validations (ADR-0773), its Annotations (ADR-0776), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
+ * AutoFilter (ADR-0733), its tab colour and whether it is hidden (ADR-0735), its Conditional Formats (ADR-0770), its Data
+ * Validations (ADR-0773), its Annotations (ADR-0776) and the Defined Names its Formulas read (ADR-0832), and never a Value:
+ * opening one computes every Value again. The Consumer persists it; ExSheet never does.
  *
  * The document is a format with a version. A reader meeting a version it does not know refuses the document rather
- * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 18
- * and reads versions 1 to 18, each as the C# engine's remarks on SheetDocument describe.
+ * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 19
+ * and reads versions 1 to 19, each as the C# engine's remarks on SheetDocument describe.
  */
 export class SheetDocument {
     /** The version this engine writes. */
-    static readonly currentVersion = 18;
+    static readonly currentVersion = 19;
 
     /** The oldest version this engine reads. */
     static readonly oldestReadableVersion = 1;
@@ -145,6 +150,8 @@ export class SheetDocument {
 
     /** The Annotations, by row and then by column (ADR-0776): none, and none for a document read from versions 1 to 17. */
     readonly annotations: readonly AnnotatedCell[];
+    /** The Workbook's Defined Names and the Sheet's own (ADR-0832), by name without regard to case: none for a document read from versions 1 to 18, and for a Sheet of a Workbook Document, which records them once. */
+    readonly names: readonly DefinedName[];
 
     /** @internal */
     constructor(
@@ -176,13 +183,14 @@ export class SheetDocument {
         this.conditionalFormats = layout.conditionalFormats ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- none recorded is none
         this.dataValidations = withoutOverlaps(layout.dataValidations ?? []); // oxlint-disable-line ex-grid/no-stand-in-default -- none recorded is none
         this.annotations = Annotations.of((layout.annotations ?? []).map(({ address, annotation }) => ({ address, annotation: checkedAnnotation(annotation) }))).list; // oxlint-disable-line ex-grid/no-stand-in-default -- none recorded is none
+        this.names = layout.names ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- none defined is none
     }
 
     /**
      * A Sheet Document built from its parts, as a reader of another format builds one (ADR-0330): a Sheet named `name`
      * holding `cells` under `culture`, declaring no Linked Table. The cells are recorded in row-major order whatever
      * order they come in. Throws a RangeError for a culture this engine does not know, a name a Sheet cannot have, or a
-     * cell that appears twice. Nothing is guessed.
+     * cell that appears twice, or a Defined Name no Workbook can define (ADR-0832). Nothing is guessed.
      */
     static of(culture: Culture, name: string, cells: Iterable<SheetDocumentCell>, layout: SheetDocumentLayout = {}): SheetDocument {
         Sheet.checkName(name);
@@ -194,6 +202,7 @@ export class SheetDocument {
             list.push(cell);
         }
         list.sort((a, b) => a.address.compareTo(b.address));
+        if (layout.names !== undefined) checkNames(layout.names, [name], [], message => new RangeError(message));
         return new SheetDocument(culture.name, name, [], list, layout);
     }
 
@@ -210,6 +219,7 @@ export class SheetDocument {
         json.string('culture', this.culture);
         json.string('name', this.name);
         SheetDocument.writeTables(json, this.linkedTables);
+        SheetDocument.writeNames(json, this.names);
         this.writeBody(json);
         json.endObject();
         return json.toString();
@@ -233,6 +243,21 @@ export class SheetDocument {
                 for (const column of table.keyColumns) json.string(undefined, column);
                 json.endArray();
             }
+            json.endObject();
+        }
+        json.endArray();
+    }
+
+    /** The Defined Names, as a Sheet Document and a Workbook Document both write them; nothing for none (version 19; ADR-0832). @internal */
+    static writeNames(json: JsonWriter, names: readonly DefinedName[]): void {
+        if (names.length === 0) return;
+        json.startArray('names');
+        for (const { name, sheet, refersTo, hidden } of names) {
+            json.startObject();
+            json.string('name', name);
+            if (sheet !== undefined) json.string('sheet', sheet);
+            json.string('refersTo', refersTo);
+            if (hidden === true) json.boolean('hidden', true);
             json.endObject();
         }
         json.endArray();
@@ -341,6 +366,30 @@ export class SheetDocument {
         return tables;
     }
 
+    /** The Defined Names, as a Sheet Document and a Workbook Document both read them, each on its own: `checkNames` judges them together. @internal */
+    static readNames(array: JsonElement): DefinedName[] {
+        if (array.kind !== 'array') throw new SheetDocumentError('The Defined Names are not an array.');
+        return array.items.map(element => {
+            if (element.kind !== 'object') throw new SheetDocumentError('A Defined Name is a JSON object.');
+            const texts = new Map<string, string>();
+            let hidden = false;
+            for (const [key, value] of element.properties) {
+                if (key === 'hidden') {
+                    if (value.kind !== 'true' && value.kind !== 'false') throw new SheetDocumentError(`'${jsonText(value)}' does not say whether a Defined Name is hidden.`);
+                    hidden = value.kind === 'true';
+                    continue;
+                }
+                if (key !== 'name' && key !== 'sheet' && key !== 'refersTo') throw new SheetDocumentError(`'${key}' is not part of a Defined Name.`);
+                if (value.kind !== 'string') throw new SheetDocumentError(`'${jsonText(value)}' is not a Defined Name's ${key}.`);
+                texts.set(key, value.value);
+            }
+            const name = texts.get('name');
+            const refersTo = texts.get('refersTo');
+            if (name === undefined || refersTo === undefined) throw new SheetDocumentError('A Defined Name records its name and what it stands for.');
+            return { name, sheet: texts.get('sheet'), refersTo, ...(hidden ? { hidden } : {}) };
+        });
+    }
+
     /** The culture a document names: `''` is the invariant culture, as .NET names it. Throws a SheetDocumentError for one this engine does not know. @internal */
     static resolveCulture(name: string): Culture {
         if (name === '') return Culture.invariant;
@@ -349,6 +398,44 @@ export class SheetDocument {
         } catch (e) {
             throw new SheetDocumentError(`The culture '${name}' is not known here.`, { cause: e });
         }
+    }
+}
+
+/**
+ * Refuses, with `refusal`, Defined Names no Workbook of `sheets` declaring `tables` can define (ADR-0832): one that is no
+ * name, one defined twice, a Linked Table's, one of a Sheet the document does not hold, one that stands for what cannot
+ * be read or for a relative Reference, and one that stands for itself. @internal
+ */
+export function checkNames(
+    names: readonly DefinedName[], sheets: readonly string[], tables: readonly SheetDocumentTable[], refusal: (message: string) => Error,
+): void {
+    const held: NameOf<string>[] = [];
+    const find = (name: string, scope: string | undefined): NameOf<string> | undefined => held.find(n => n.scope === scope && equalsIgnoreCase(n.name, name));
+    for (const { name, sheet, refersTo } of names) {
+        const why = whyNotADefinedName(name);
+        if (why !== undefined) throw refusal(why);
+        if (tables.some(t => equalsIgnoreCase(t.name, name))) throw refusal(`'${name}' is a Linked Table's name.`);
+        const scope = sheet === undefined ? undefined : sheets.find(s => equalsIgnoreCase(s, sheet));
+        if (sheet !== undefined && scope === undefined) throw refusal(`The Defined Name '${name}' is of the Sheet '${sheet}', which the document does not hold.`);
+        if (find(name, scope) !== undefined) throw refusal(`The Defined Name '${name}' is defined twice.`);
+        let entry: Entry;
+        try {
+            entry = Entry.fromFormula(refersTo);
+        } catch (e) {
+            if (e instanceof FormulaSyntaxError) throw refusal(`What the Defined Name '${name}' stands for cannot be read: ${e.message}`);
+            throw e;
+        }
+        const whyNot = whyNotStoodFor(name, entry);
+        if (whyNot !== undefined) throw refusal(whyNot);
+        held.push({ name, scope, refersTo: entry, hidden: false });
+    }
+    for (const own of held) {
+        const standsForItself = readsItself<string>(own, (name, qualifier, from) => {
+            const scope = qualifier === undefined ? from : sheets.find(s => equalsIgnoreCase(s, qualifier));
+            if (qualifier !== undefined && scope === undefined) return undefined;
+            return (scope === undefined ? undefined : find(name, scope)) ?? find(name, undefined);
+        });
+        if (standsForItself) throw refusal(`The Defined Name '${own.name}' stands for itself.`);
     }
 }
 
@@ -368,13 +455,13 @@ export function property(object: JsonElement & { kind: 'object' }, name: string)
 }
 
 /** The Sheet as a Sheet Document declaring `tables`: none for a Sheet of a Workbook Document, which records them once (ADR-0331). @internal */
-export function sheetDocumentOf(sheet: Sheet, tables: readonly SheetDocumentTable[] = sheet.tableDeclarations): SheetDocument {
+export function sheetDocumentOf(sheet: Sheet, tables: readonly SheetDocumentTable[] = sheet.tableDeclarations, names: readonly DefinedName[] = []): SheetDocument {
     const parts = sheet.toDocumentParts();
     return new SheetDocument(sheet.culture.name, sheet.name, tables, parts.cells,
         { ...parts, isProtected: sheet.isProtected, frozenRows: sheet.frozenRows, frozenColumns: sheet.frozenColumns,
           hiddenRows: sheet.hiddenRows, hiddenColumns: sheet.hiddenColumns, rowOutline: sheet.rowOutline, columnOutline: sheet.columnOutline,
           ...(sheet.autoFilter === undefined ? {} : { autoFilter: sheet.autoFilter, filteredRows: sheet.filteredRows }),
-          tabColour: sheet.tabColour, isHidden: sheet.isHidden, conditionalFormats: sheet.conditionalFormats, dataValidations: sheet.dataValidations, annotations: sheet.annotations });
+          tabColour: sheet.tabColour, isHidden: sheet.isHidden, conditionalFormats: sheet.conditionalFormats, dataValidations: sheet.dataValidations, annotations: sheet.annotations, names });
 }
 
 /** A cell as a Sheet Document records it, one object of its `"cells"`. */
@@ -451,6 +538,7 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     let culture = workbookCulture;
     let name: string | undefined;
     let tables: SheetDocumentTable[] = [];
+    let names: DefinedName[] = [];
     const cells: SheetDocumentCell[] = [];
     const seen = new Set<number>();
     let columns: SheetDocumentAxisFormat[] = [];
@@ -478,6 +566,8 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
             if (why !== undefined) throw new SheetDocumentError(`'${name}' is not a Sheet's name: ${why}`);
         } else if (key === 'linkedTables' && number >= 2 && workbookCulture === undefined) {
             tables = SheetDocument.readTables(value, number);
+        } else if (key === 'names' && number >= 19 && workbookCulture === undefined) {
+            names = SheetDocument.readNames(value);
         } else if (key === 'protected' && number >= 10) {
             if (value.kind !== 'true' && value.kind !== 'false') throw new SheetDocumentError(`'${jsonText(value)}' does not say whether the Sheet is protected.`);
             isProtected = value.kind === 'true';
@@ -534,11 +624,12 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     }
     SheetDocument.resolveCulture(culture);
     cells.sort((a, b) => a.address.compareTo(b.address));
+    checkNames(names, [name ?? Sheet.defaultName], tables, message => new SheetDocumentError(message));
     return new SheetDocument(culture, name ?? Sheet.defaultName, tables, cells,
         { columns, rows, columnWidths: widths, isProtected, frozenRows: frozen[0], frozenColumns: frozen[1],
           hiddenRows: hidden[0], hiddenColumns: hidden[1], rowOutline: outline[0], columnOutline: outline[1],
           ...(autoFilter === undefined ? {} : { autoFilter: autoFilter.filter, filteredRows: autoFilter.filtered }),
-          tabColour, isHidden, conditionalFormats, dataValidations, annotations });
+          tabColour, isHidden, conditionalFormats, dataValidations, annotations, names });
 }
 
 /** Whether `text` is a tab colour as a document records one: `#` and six hexadecimal digits, upper case (ADR-0735). @internal */

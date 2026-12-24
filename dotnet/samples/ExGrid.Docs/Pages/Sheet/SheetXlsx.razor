@@ -44,8 +44,14 @@
                 Values are shown, so you declare it, as you declare a CSV's encoding; it is never guessed from the file.
             </li>
             <li>
+                <b><a href="exsheet/workbook#defined-names">Defined Names</a> are carried</b>, the workbook's and each
+                Sheet's own. One that stands for what ExSheet does not read (another workbook, an Excel Table, a
+                relative Reference) is listed in the Open Report with the reason, and a Formula that reads it is
+                refused.
+            </li>
+            <li>
                 <b>Refused by name, and nothing opens</b>: anything that would change a Value or the number a cell
-                shows — a Formula the engine cannot read, a defined name, another workbook, an Excel Table, a legacy
+                shows — a Formula the engine cannot read, a defined name that is not carried, another workbook, an Excel Table, a legacy
                 array formula, a Number Format the engine does not read, a file that is not a plain
                 <code>.xlsx</code>. The <code>XlsxOpenException</code> names the Sheet, the cell and what it held. One refusal
                 is the runtime's: .NET 11 checks each zip entry's checksum as it is read, so a file with a part that
