@@ -1,8 +1,16 @@
 #nullable enable
 ExChart.Engine.AxisTicks.Angle.get -> int
 ExChart.Engine.AxisTicks.Angle.init -> void
+ExChart.Engine.BarRole
+ExChart.Engine.BarRole.Amount = 0 -> ExChart.Engine.BarRole
+ExChart.Engine.BarRole.Fall = 2 -> ExChart.Engine.BarRole
+ExChart.Engine.BarRole.Rise = 1 -> ExChart.Engine.BarRole
+ExChart.Engine.BarRole.Total = 4 -> ExChart.Engine.BarRole
+ExChart.Engine.BarRole.Unchanged = 3 -> ExChart.Engine.BarRole
 ExChart.Engine.ChartAxis.Down.get -> bool
 ExChart.Engine.ChartAxis.Down.init -> void
+ExChart.Engine.ChartPoint.Part.get -> ExChart.Engine.WalkPart
+ExChart.Engine.ChartPoint.Part.init -> void
 ExChart.Engine.ChartReading.Totals.get -> ExChart.Engine.EquatableList<ExChart.Engine.ReadingTotal!>!
 ExChart.Engine.ChartReading.Totals.init -> void
 ExChart.Engine.ChartScene.Down.get -> bool
@@ -18,14 +26,16 @@ ExChart.Engine.ChartSeries.Stack.init -> void
 ExChart.Engine.DrawnBar
 ExChart.Engine.DrawnBar.Base.get -> double
 ExChart.Engine.DrawnBar.Base.init -> void
-ExChart.Engine.DrawnBar.Deconstruct(out double X, out double Base, out double End, out int Point) -> void
+ExChart.Engine.DrawnBar.Deconstruct(out double X, out double Base, out double End, out int Point, out ExChart.Engine.BarRole Role) -> void
 ExChart.Engine.DrawnBar.DrawnBar() -> void
-ExChart.Engine.DrawnBar.DrawnBar(double X, double Base, double End, int Point) -> void
+ExChart.Engine.DrawnBar.DrawnBar(double X, double Base, double End, int Point, ExChart.Engine.BarRole Role) -> void
 ExChart.Engine.DrawnBar.End.get -> double
 ExChart.Engine.DrawnBar.End.init -> void
 ExChart.Engine.DrawnBar.Equals(ExChart.Engine.DrawnBar other) -> bool
 ExChart.Engine.DrawnBar.Point.get -> int
 ExChart.Engine.DrawnBar.Point.init -> void
+ExChart.Engine.DrawnBar.Role.get -> ExChart.Engine.BarRole
+ExChart.Engine.DrawnBar.Role.init -> void
 ExChart.Engine.DrawnBar.X.get -> double
 ExChart.Engine.DrawnBar.X.init -> void
 ExChart.Engine.LegendEntry.Kind.get -> ExChart.Engine.SeriesKind
@@ -35,7 +45,7 @@ ExChart.Engine.PanelScene.Totals.init -> void
 ExChart.Engine.PlacedBar
 ExChart.Engine.PlacedBar.BaseY.get -> double
 ExChart.Engine.PlacedBar.BaseY.init -> void
-ExChart.Engine.PlacedBar.Deconstruct(out double X, out double HalfWidth, out double BaseY, out double EndY, out int Point, out int Rows, out double From, out double To) -> void
+ExChart.Engine.PlacedBar.Deconstruct(out double X, out double HalfWidth, out double BaseY, out double EndY, out int Point, out int Rows, out double From, out double To, out ExChart.Engine.BarRole Role) -> void
 ExChart.Engine.PlacedBar.EndY.get -> double
 ExChart.Engine.PlacedBar.EndY.init -> void
 ExChart.Engine.PlacedBar.Equals(ExChart.Engine.PlacedBar other) -> bool
@@ -44,15 +54,28 @@ ExChart.Engine.PlacedBar.From.init -> void
 ExChart.Engine.PlacedBar.HalfWidth.get -> double
 ExChart.Engine.PlacedBar.HalfWidth.init -> void
 ExChart.Engine.PlacedBar.PlacedBar() -> void
-ExChart.Engine.PlacedBar.PlacedBar(double X, double HalfWidth, double BaseY, double EndY, int Point, int Rows, double From, double To) -> void
+ExChart.Engine.PlacedBar.PlacedBar(double X, double HalfWidth, double BaseY, double EndY, int Point, int Rows, double From, double To, ExChart.Engine.BarRole Role) -> void
 ExChart.Engine.PlacedBar.Point.get -> int
 ExChart.Engine.PlacedBar.Point.init -> void
+ExChart.Engine.PlacedBar.Role.get -> ExChart.Engine.BarRole
+ExChart.Engine.PlacedBar.Role.init -> void
 ExChart.Engine.PlacedBar.Rows.get -> int
 ExChart.Engine.PlacedBar.Rows.init -> void
 ExChart.Engine.PlacedBar.To.get -> double
 ExChart.Engine.PlacedBar.To.init -> void
 ExChart.Engine.PlacedBar.X.get -> double
 ExChart.Engine.PlacedBar.X.init -> void
+ExChart.Engine.PlacedJoin
+ExChart.Engine.PlacedJoin.Deconstruct(out double From, out double To, out double Y) -> void
+ExChart.Engine.PlacedJoin.Equals(ExChart.Engine.PlacedJoin other) -> bool
+ExChart.Engine.PlacedJoin.From.get -> double
+ExChart.Engine.PlacedJoin.From.init -> void
+ExChart.Engine.PlacedJoin.PlacedJoin() -> void
+ExChart.Engine.PlacedJoin.PlacedJoin(double From, double To, double Y) -> void
+ExChart.Engine.PlacedJoin.To.get -> double
+ExChart.Engine.PlacedJoin.To.init -> void
+ExChart.Engine.PlacedJoin.Y.get -> double
+ExChart.Engine.PlacedJoin.Y.init -> void
 ExChart.Engine.PlacedTotal
 ExChart.Engine.PlacedTotal.Deconstruct(out string! Stack, out double Position, out double X, out double HalfWidth, out double Y) -> void
 ExChart.Engine.PlacedTotal.Equals(ExChart.Engine.PlacedTotal other) -> bool
@@ -84,12 +107,20 @@ ExChart.Engine.ReadingTotal.Value.init -> void
 ExChart.Engine.SeriesDrawing.Bars.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.DrawnBar>!
 ExChart.Engine.SeriesDrawing.Bars.init -> void
 ExChart.Engine.SeriesKind.Amount = 6 -> ExChart.Engine.SeriesKind
+ExChart.Engine.SeriesKind.Change = 7 -> ExChart.Engine.SeriesKind
 ExChart.Engine.SeriesPiece.Bars.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedBar>!
 ExChart.Engine.SeriesPiece.Bars.init -> void
+ExChart.Engine.SeriesPiece.Joins.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedJoin>!
+ExChart.Engine.SeriesPiece.Joins.init -> void
 ExChart.Engine.VerticalAxis.Lies.get -> bool
 ExChart.Engine.VerticalAxis.Lies.init -> void
+ExChart.Engine.WalkPart
+ExChart.Engine.WalkPart.Change = 0 -> ExChart.Engine.WalkPart
+ExChart.Engine.WalkPart.Sum = 2 -> ExChart.Engine.WalkPart
+ExChart.Engine.WalkPart.Total = 1 -> ExChart.Engine.WalkPart
 override ExChart.Engine.DrawnBar.GetHashCode() -> int
 override ExChart.Engine.PlacedBar.GetHashCode() -> int
+override ExChart.Engine.PlacedJoin.GetHashCode() -> int
 override ExChart.Engine.PlacedTotal.GetHashCode() -> int
 override ExChart.Engine.ReadingTotal.Equals(object? obj) -> bool
 override ExChart.Engine.ReadingTotal.GetHashCode() -> int
@@ -98,6 +129,8 @@ static ExChart.Engine.DrawnBar.operator !=(ExChart.Engine.DrawnBar left, ExChart
 static ExChart.Engine.DrawnBar.operator ==(ExChart.Engine.DrawnBar left, ExChart.Engine.DrawnBar right) -> bool
 static ExChart.Engine.PlacedBar.operator !=(ExChart.Engine.PlacedBar left, ExChart.Engine.PlacedBar right) -> bool
 static ExChart.Engine.PlacedBar.operator ==(ExChart.Engine.PlacedBar left, ExChart.Engine.PlacedBar right) -> bool
+static ExChart.Engine.PlacedJoin.operator !=(ExChart.Engine.PlacedJoin left, ExChart.Engine.PlacedJoin right) -> bool
+static ExChart.Engine.PlacedJoin.operator ==(ExChart.Engine.PlacedJoin left, ExChart.Engine.PlacedJoin right) -> bool
 static ExChart.Engine.PlacedTotal.operator !=(ExChart.Engine.PlacedTotal left, ExChart.Engine.PlacedTotal right) -> bool
 static ExChart.Engine.PlacedTotal.operator ==(ExChart.Engine.PlacedTotal left, ExChart.Engine.PlacedTotal right) -> bool
 static ExChart.Engine.ReadingTotal.operator !=(ExChart.Engine.ReadingTotal? left, ExChart.Engine.ReadingTotal? right) -> bool
@@ -106,5 +139,7 @@ static ExChart.Engine.ReadingTotal.operator ==(ExChart.Engine.ReadingTotal? left
 ~override ExChart.Engine.DrawnBar.ToString() -> string
 ~override ExChart.Engine.PlacedBar.Equals(object obj) -> bool
 ~override ExChart.Engine.PlacedBar.ToString() -> string
+~override ExChart.Engine.PlacedJoin.Equals(object obj) -> bool
+~override ExChart.Engine.PlacedJoin.ToString() -> string
 ~override ExChart.Engine.PlacedTotal.Equals(object obj) -> bool
 ~override ExChart.Engine.PlacedTotal.ToString() -> string

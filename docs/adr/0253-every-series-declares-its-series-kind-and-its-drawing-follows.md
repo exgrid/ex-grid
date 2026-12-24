@@ -20,6 +20,8 @@ default:
 *2026-12-24:* a sixth kind, the **Amount** — a quantity that belongs whole to one position, drawn as a bar from zero —
 was added by [ADR-0750](./0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md). It is
 what "an amount at an instant … waits for bars" below waited for; an amount per period is still drawn per year.
+A seventh, the **Change** — what a position adds to the ones before it, drawn as a bar from where the last one ended —
+was added by [ADR-0751](./0751-a-change-is-a-step-of-a-walk-from-one-total-to-the-next.md) on the same day.
 
 *2026-10-19:* a fourth kind, **Observation** — one thing measured on two quantities, drawn as an
 unjoined marker on two value axes — was added for scatter (ADR-0290).

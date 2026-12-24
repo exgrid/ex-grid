@@ -33,6 +33,44 @@ public enum SeriesKind
     /// bar, never a zero (ADR-0750).
     /// </summary>
     Amount,
+
+    /// <summary>
+    /// What a position adds to the ones before it, such as what a risk factor added to a book's value: a bar from where
+    /// they had come to, between the totals its points are handed or ask for (<see cref="ChartPoint.Part"/>, ADR-0751).
+    /// </summary>
+    Change,
+}
+
+/// <summary>What a point of a Change is in its walk (ADR-0751).</summary>
+public enum WalkPart
+{
+    /// <summary>What the position adds to where the walk stood.</summary>
+    Change,
+
+    /// <summary>What the walk stands at, handed in: an opening, a subtotal or a closing value. The walk goes on from it.</summary>
+    Total,
+
+    /// <summary>What the walk has come to, added up by the chart; the point has no value.</summary>
+    Sum,
+}
+
+/// <summary>What a bar stands for: an Amount's value, or a step of a Change's walk (ADR-0751).</summary>
+public enum BarRole
+{
+    /// <summary>An Amount's value.</summary>
+    Amount,
+
+    /// <summary>A change above zero.</summary>
+    Rise,
+
+    /// <summary>A change below zero.</summary>
+    Fall,
+
+    /// <summary>A change of zero.</summary>
+    Unchanged,
+
+    /// <summary>A total, handed in or added up.</summary>
+    Total,
 }
 
 /// <summary>Which interval a step's point stands for.</summary>

@@ -77,7 +77,7 @@ public sealed record ChartDefinition
                 throw new ChartRefusedException($"Two series are named '{s.Id}'; each series needs an identity of its own.");
             ChartCodes.CheckSeries(s);
             if (s.Kind == SeriesKind.Undeclared)
-                throw new ChartRefusedException($"'{s.Name}' declares no Series Kind: say whether it is a Level, a Rate over an interval, an Amount per period or an Amount.");
+                throw new ChartRefusedException($"'{s.Name}' declares no Series Kind: say whether it is a Level, a Rate over an interval, an Amount per period, an Amount or a Change.");
             if (s.Kind == SeriesKind.AmountPerPeriod && s.FromZero == false)
                 throw new ChartRefusedException($"'{s.Name}' is an Amount per period, which is always drawn from zero.");
             if (s.Kind == SeriesKind.AmountPerPeriod && Axis.Values == AxisValues.Labels)
@@ -87,7 +87,7 @@ public sealed record ChartDefinition
             if (s.Sampler is not null && Axis.EffectiveScale == AxisScale.Categories)
                 throw new ChartRefusedException($"'{s.Name}' is a function, which has no values between categories to sample.");
             if (s.Sampler is not null && s.Kind != SeriesKind.Level)
-                throw new ChartRefusedException($"'{s.Name}' is a function, which is drawn as a Level; {(s.Kind == SeriesKind.Amount ? "an Amount" : "a step")} is handed in as its points.");
+                throw new ChartRefusedException($"'{s.Name}' is a function, which is drawn as a Level; {s.Kind switch { SeriesKind.Amount => "an Amount", SeriesKind.Change => "a Change", _ => "a step" }} is handed in as its points.");
             if (s.Kind == SeriesKind.AmountPerPeriod && EdgeWithoutInterval(s) is { } edge)
                 throw new ChartRefusedException($"'{s.Name}' has an amount at {edge.X} with no interval to draw it per year over: an Amount per period's {(s.Step == StepSide.Preceding ? "first" : "last")} point only bounds the interval next to it, and holds no amount.");
             if (s.Sampler is { } f && !(f.From < f.To))
@@ -101,11 +101,12 @@ public sealed record ChartDefinition
             if (logarithmic && s.Sampler is { } sampled && !(sampled.From > 0))
                 throw new ChartRefusedException($"'{s.Name}' is sampled from {sampled.From}, which a logarithmic axis cannot place: every position must be above zero.");
             if (Axis.Down && NotLying(s) is { } across)
-                throw new ChartRefusedException($"'{s.Name}' {across}: a down axis takes Amounts and Levels.");
-            if (Bars.Refusal(s, Axis) is { } unfit)
+                throw new ChartRefusedException($"'{s.Name}' {across}: a down axis takes Amounts, Changes and Levels.");
+            if ((Bars.Refusal(s, Axis) ?? Walks.Refusal(s, Axis)) is { } unfit)
                 throw new ChartRefusedException(unfit);
-            // An Observation's points are neither ordered nor unique in x (ADR-0290), and nothing joins an Amount's (ADR-0750).
-            for (var i = 1; i < s.Points.Count && s.Kind is not (SeriesKind.Observation or SeriesKind.Amount); i++)
+            // An Observation's points are neither ordered nor unique in x (ADR-0290), and nothing joins an Amount's (ADR-0750);
+            // a Change's walk takes them in the axis' order (ADR-0751).
+            for (var i = 1; i < s.Points.Count && s.Kind is not (SeriesKind.Observation or SeriesKind.Amount or SeriesKind.Change); i++)
                 if (!(s.Points[i - 1].X < s.Points[i].X))
                     throw new ChartRefusedException($"'{s.Name}' has its points out of order at position {s.Points[i].X}; a line joins only neighbours, so the order must be the data's.");
             if (s.Kind == SeriesKind.PriceRange)

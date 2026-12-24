@@ -12,6 +12,7 @@ import { hasOpen } from './price-ranges';
 import { frameOf, quotesOf } from './scene';
 import { sample, segmentAt } from './series-drawing';
 import { invariantText, writeObject } from './values';
+import { partOf, walkOf } from './walks';
 
 /** A table of what the chart shows: a header and rows of invariant text. */
 export interface ChartTable {
@@ -36,8 +37,8 @@ export interface ChartCsvOptions {
 
 /**
  * A row per point, after a byte-order mark: Series, the axis' title, Value, Kind (quoted, interpolated,
- * extrapolated; a Price Range's columns are "price range", an Interval's bounds "interval") and Method (the
- * Segment's). Its empty Value is only ever a missing one.
+ * extrapolated; a Price Range's columns are "price range", an Interval's bounds "interval"; a Change's are change,
+ * total and sum) and Method (the Segment's). Its empty Value is only ever a missing one.
  */
 export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView = {}, options: ChartCsvOptions = {}): string {
     const row = rowOf(options);
@@ -77,7 +78,7 @@ export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics,
             continue;
         }
         for (const p of points) {
-            const [kind, method] = kindOf(s, p.x);
+            const [kind, method] = s.kind === 'change' ? [partOf(p), ''] : kindOf(s, p.x);
             const tail = [position(axis, p.x), text(p.y), kind, method];
             csv += row(named ? [s.name, nameOf(p), ...tail] : [s.name, ...tail]);
         }
@@ -87,7 +88,8 @@ export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics,
 
 /**
  * A row per position, a column per series, after a byte-order mark — an Interpolated series' column says
- * so, and a series with extrapolated points has a column of its own for them. An empty cell cannot tell a
+ * so, a series with extrapolated points has a column of its own for them, and a Change has two: its changes, and
+ * where its walk stands after each position. An empty cell cannot tell a
  * missing value from a position the series has no point at; the long form can.
  */
 export function chartCsvWide(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView = {}, options: ChartCsvOptions = {}): string {
@@ -109,6 +111,10 @@ export function chartTable(definition: ChartDefinition, metrics: ChartMetrics, v
     for (const [s, points] of all) {
         if (s.kind === 'priceRange') {
             columns.push(...extra(s, points));
+            continue;
+        }
+        if (s.kind === 'change') {
+            columns.push(...walkColumns(s, points));
             continue;
         }
         const main = new Map<number, string>();
@@ -145,8 +151,10 @@ function frozenTable(header: readonly string[], rows: readonly (readonly string[
 // The visible series and the points each shows: those in range, or a sampled series' samples.
 function shown(d: ChartDefinition, metrics: ChartMetrics, view: ChartView): Shown[] {
     const { axis, visible, from, to, devicePixels } = frameOf(d, metrics, view);
-    return visible.map(s => [s, s.sampler === undefined
-        ? s.points.filter(p => p.x >= from && p.x <= to)
+    return visible.map(s => [s, s.kind === 'change'
+        // A sum is written as what it comes to (ADR-0751).
+        ? walkOf(s).filter(step => step.x >= from && step.x <= to).map(step => ({ x: step.x, y: step.value, part: step.part }))
+        : s.sampler === undefined ? s.points.filter(p => p.x >= from && p.x <= to)
         : sample(s.sampler, s.segments, from, to, devicePixels, quotesOf(s, visible), axis.effectiveScale === 'logarithmic')]);
 }
 
@@ -221,6 +229,16 @@ function observed(s: ChartSeries, points: readonly ChartPoint[]): (readonly [poi
     }
     const kept = new Set(points);
     return s.points.flatMap((p, i) => (kept.has(p) ? [[p, i] as const] : []));
+}
+
+// A walk's changes, and where it stands after each position (ADR-0751).
+function walkColumns(s: ChartSeries, points: readonly ChartPoint[]): Column[] {
+    const xs = new Set(points.map(p => p.x));
+    const steps = walkOf(s).filter(step => xs.has(step.x));
+    return [
+        [`${s.name} change`, new Map(steps.filter(step => step.part === 'change').map(step => [step.x, text(step.value)] as const))],
+        [s.name, new Map(steps.map(step => [step.x, text(step.stands)] as const))],
+    ];
 }
 
 // The columns a series carries beyond its points: a Price Range's open, high, low, close and volume, and an

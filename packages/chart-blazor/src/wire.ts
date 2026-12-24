@@ -15,7 +15,7 @@
 import { ChartDefinition, FittedCurve, interpolateLinear, interpolateNaturalCubicSpline, SurfaceAxis, SurfaceDefinition } from '@ex-grid/chart';
 import type {
     AppearanceKeys, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, IntervalBound, IntervalStyle,
-    NamedPosition, PixelSummary, PointColour, PointDetail, PointSize, PriceBar, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide,
+    NamedPosition, PixelSummary, PointColour, PointDetail, PointSize, PriceBar, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
     SeriesSampler, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
 } from '@ex-grid/chart';
 import { keyOf, noScripts, samplerBy, writerBy, type ScriptCalls, type WireScript } from './scripts';
@@ -75,7 +75,7 @@ export interface WireSampler {
     readonly madeFrom: WireMadeFrom;
 }
 
-/** One series. Its points are columns: `x` and `y` one entry a point, `names` and `rows` too where any point has one. */
+/** One series. Its points are columns: `x` and `y` one entry a point, `names`, `rows` and `parts` too where any point has one. */
 export interface WireSeries {
     readonly id: string;
     readonly name: string;
@@ -99,6 +99,8 @@ export interface WireSeries {
     readonly y: readonly WireValue[];
     readonly names: readonly (string | null)[] | null;
     readonly rows: readonly (WireRow | null)[] | null;
+    /** What each point of a Change is in its walk, `null` where every one is a change (ADR-0751). */
+    readonly parts: readonly WalkPart[] | null;
     readonly colourBy: { readonly title: string; readonly values: readonly WireValue[]; readonly centre: number | null } | null;
     readonly sizeBy: { readonly title: string; readonly values: readonly WireValue[] } | null;
     readonly details: readonly { readonly title: string; readonly values: readonly (string | null)[] }[];
@@ -242,7 +244,7 @@ function cell<T>(column: readonly T[], i: number): T {
 }
 
 function points(s: WireSeries): ChartPoint[] {
-    if (s.y.length !== s.x.length || (s.names !== null && s.names.length !== s.x.length) || (s.rows !== null && s.rows.length !== s.x.length)) {
+    if ([s.y, s.names, s.rows, s.parts].some(column => column !== null && column.length !== s.x.length)) {
         throw new Error(`Internal: .NET sent '${s.name}' with columns of different lengths.`);
     }
     return s.x.map((x, i) => {
@@ -253,6 +255,7 @@ function points(s: WireSeries): ChartPoint[] {
             y: wireValue(cell(s.y, i)),
             ...(name === null ? {} : { name }),
             ...(row === null ? {} : { row }),
+            ...(s.parts === null ? {} : { part: cell(s.parts, i) }),
         };
     });
 }

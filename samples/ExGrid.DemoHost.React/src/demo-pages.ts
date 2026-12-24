@@ -119,6 +119,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'Positions that run down the side, each name whole beside its bar: under a line at their average, stacked, in plots side by side and by strike (ADR-0753).',
     },
     {
+        route: 'chart-walk', title: 'Changes that walk between totals', group: 'ExChart',
+        description: 'What moved a value from one day to the next, each bar from where the last one ended: a closing value the steps do not come to, a firm\'s total the chart adds up, a step with no value, an axis away from zero and two books side by side (ADR-0751).',
+    },
+    {
         route: 'chart-bridge', title: 'Charting a selection', group: 'ExChart',
         description: 'A curve history charted from the grid\'s context menu: series in columns along the dates or in rows across the tenors, Add to chart, a refusal by name, a chart that keeps its rows through a recalculation and a deleted row, and a click that moves the grid\'s Focus (ADR-0258).',
     },

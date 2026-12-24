@@ -584,7 +584,7 @@ export class ChartCase {
             'details', 'edges', 'bars', 'mergeTo', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack',
         ]);
         const id = string(e['id'], 'a series\' id');
-        const kind = optional(e, 'kind', v => oneOf(v, ['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount'], 'SeriesKind'));
+        const kind = optional(e, 'kind', v => oneOf(v, ['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change'], 'SeriesKind'));
         return {
             id,
             name: string(e['name'], 'a series\' name'),
@@ -1062,11 +1062,12 @@ function points(given: Json): ChartPoint[] {
                 });
             }
         } else {
-            const p = allow(item, 'a point', ['x', 'y', 'name', 'row']);
+            const p = allow(item, 'a point', ['x', 'y', 'name', 'row', 'part']);
             result.push({
                 x: position(p['x']), y: chartValue(p['y']),
                 ...optionalPart('name', optional(p, 'name', v => string(v, 'name'))),
                 ...optionalPart('row', optional(p, 'row', rowKey)),
+                ...optionalPart('part', optional(p, 'part', v => oneOf(v, ['change', 'total', 'sum'], 'part of a walk'))),
             });
         }
     }

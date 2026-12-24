@@ -101,7 +101,7 @@ const surfaceKeys = ['data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScal
 const triangleKeys = ['data', 'a', 'b', 'c'];
 const axisKeys = ['values', 'title', 'scale', 'packed', 'down'];
 const seriesKeys = [
-    'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'label', 'panel', 'stack', 'axis', 'fromZero', 'step', 'colour',
+    'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'label', 'panel', 'stack', 'total', 'sum', 'axis', 'fromZero', 'step', 'colour',
     'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval',
 ];
 const edgeKeys = ['data', 'from', 'to'];
@@ -112,7 +112,7 @@ const priceColumns = ['open', 'high', 'low', 'close', 'volume'] as const;
 
 // The choices a key takes, in the order a refusal lists them.
 const kinds: ReadonlyMap<string, SeriesKind> = new Map([
-    ['level', 'level'], ['rateOverInterval', 'rateOverInterval'], ['amountPerPeriod', 'amountPerPeriod'], ['amount', 'amount'],
+    ['level', 'level'], ['rateOverInterval', 'rateOverInterval'], ['amountPerPeriod', 'amountPerPeriod'], ['amount', 'amount'], ['change', 'change'],
     ['observation', 'observation'], ['priceRange', 'priceRange'],
 ]);
 const axisValueChoices: ReadonlyMap<string, AxisValues> = new Map([['dates', 'dates'], ['numbers', 'numbers'], ['labels', 'labels']]);
@@ -283,6 +283,8 @@ class Reader {
     // A label axis' categories, in the order the data first shows them (ADR-0251).
     readonly #labels: string[] = [];
     readonly #labelIndex = new Map<string, number>();
+    // The bar each series asks to have added up after the last row, by the series' index (ADR-0751).
+    readonly #sums = new Map<number, string>();
 
     constructor(tables: (handle: string) => ChartData | undefined, answers?: readonly ChartSourceAnswer[]) {
         this.#tables = tables;
@@ -323,7 +325,9 @@ class Reader {
         if (!isJsonArray(seriesArray) || seriesArray.length === 0) {
             throw refuse('series', 'series is missing: a Chart Spec lists at least one series.');
         }
-        const series = seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values));
+        const read = seriesArray.map((s, i) => this.#series(s, i, values));
+        const rowLabels = new Set(this.#labels);
+        const series = read.map((own, i) => this.#summed(own, i, rowLabels));
         const notes = notesOf(root);
         const axisTitle = optionalString(axisElement, 'title', 'axis');
         const packed = optionalBool(axisElement, 'packed', 'axis');
@@ -477,11 +481,7 @@ class Reader {
                 elementAt(taken, j)[i] = true;
                 elementAt(grid, j)[i] = elementAt(zs, r);
                 if (interpolated !== undefined) {
-                    const mark = cell(table, interpolated, r, handle);
-                    if (mark !== null && typeof mark !== 'boolean') {
-                        throw refuse(`${path}.interpolated`, `${path}.interpolated: row ${String(r + 1)} of "${handle}" holds "${cellText(mark)}", which is not true or false.`);
-                    }
-                    elementAt(marked, j)[i] = mark === true;
+                    elementAt(marked, j)[i] = flagOf(cell(table, interpolated, r, handle), `${path}.interpolated`, handle, r);
                 }
             }
             // A row that alone holds its x, or its y, joins a surface only by interpolation, which is not the chart's.
@@ -509,7 +509,33 @@ class Reader {
         return surface;
     }
 
-    #series(s: JsonValue, path: string, values: AxisValues): ChartSeriesOptions {
+    // A walk with the bar it asks for after the last row, which holds no value: the chart adds it up (ADR-0751).
+    #summed(series: ChartSeriesOptions, index: number, rowLabels: ReadonlySet<string>): ChartSeriesOptions {
+        const sum = this.#sums.get(index);
+        if (sum === undefined || series.points === undefined) {
+            return series;
+        }
+        if (rowLabels.has(sum)) {
+            const at = `series[${String(index)}].sum`;
+            throw refuse(at, `${at} "${sum}" is a row's label already: the bar added after the last row needs a name of its own.`);
+        }
+        return { ...series, points: [...series.points, { x: this.#labelled(sum), y: null, part: 'sum' }] };
+    }
+
+    // A label's position, one of its own from the first time it is met.
+    #labelled(label: string): number {
+        const met = this.#labelIndex.get(label);
+        if (met !== undefined) {
+            return met;
+        }
+        const at = this.#labels.length;
+        this.#labels.push(label);
+        this.#labelIndex.set(label, at);
+        return at;
+    }
+
+    #series(s: JsonValue, number: number, values: AxisValues): ChartSeriesOptions {
+        const path = `series[${String(number)}]`;
         if (!isJsonObject(s)) {
             throw refuse(path, `${path} is a JSON object.`);
         }
@@ -562,6 +588,7 @@ class Reader {
                 }
             }
             const y = requiredColumn(s, 'y', path, handle, table);
+            const total = this.#walkOf(s, number, kindText, values, handle, table);
             const read: ChartPoint[] = [];
             for (let r = 0; r < rows; r++) {
                 const value = valueOf(cell(table, y, r, handle), `${path}.y`, handle, r);
@@ -569,6 +596,7 @@ class Reader {
                     x: elementAt(positions, r), y: value,
                     ...(label === undefined ? {} : { name: cellText(cell(table, label, r, handle)) }),
                     ...(key === undefined ? {} : { row: keyOf(cell(table, key, r, handle), `${path}.key`, handle, r) }),
+                    ...(total === undefined || !flagOf(cell(table, total, r, handle), `${path}.total`, handle, r) ? {} : { part: 'total' }),
                 });
             }
             points = read;
@@ -638,7 +666,8 @@ class Reader {
         const panel = optionalString(s, 'panel', path);
         const stack = optionalString(s, 'stack', path);
         if (stack !== undefined && kind !== 'amount') {
-            throw refuse(`${path}.stack`, `${path}.stack belongs to an amount: a ${kindText} added to another is no quantity.`);
+            throw refuse(`${path}.stack`, kind === 'change' ? `${path}.stack belongs to an amount: a change stands on the ones before it, not on another series.`
+                : `${path}.stack belongs to an amount: a ${kindText} added to another is no quantity.`);
         }
         const axis = jsonMember(s, 'axis') === undefined ? 'left' : choice(s, 'axis', path, sideChoices, 'the vertical axis it reads on');
         const fromZero = optionalBool(s, 'fromZero', path);
@@ -662,6 +691,28 @@ class Reader {
         };
     }
 
+    // What makes a series a walk (ADR-0751): the column that says which rows are totals, and the name of the bar the
+    // chart adds up after them.
+    #walkOf(s: JsonObject, number: number, kindText: string, values: AxisValues, handle: string, table: ChartData): string | undefined {
+        const path = `series[${String(number)}]`;
+        for (const key of ['total', 'sum']) {
+            if (kindText !== 'change' && jsonMember(s, key) !== undefined) {
+                throw refuse(`${path}.${key}`, `${path}.${key} belongs to a change, whose rows walk to one; a series of kind "${kindText}" has none.`);
+            }
+        }
+        const sum = optionalString(s, 'sum', path);
+        if (sum !== undefined) {
+            if (values !== 'labels') {
+                throw refuse(`${path}.sum`, `${path}.sum adds a bar after the last row, which only a labels axis has a place for: on ${values}, hand the total in as a row, and name its column in "total".`);
+            }
+            if (sum.trim() === '') {
+                throw refuse(`${path}.sum`, `${path}.sum is empty: it names the bar the chart adds after the last row, such as "Total".`);
+            }
+            this.#sums.set(number, sum);
+        }
+        return optionalColumn(s, 'total', path, handle, table);
+    }
+
     #table(handle: string, path: string): ChartData {
         const table = this.#tables(handle);
         if (table === undefined) {
@@ -683,13 +734,7 @@ class Reader {
             return toNumber(n);
         }
         if (values === 'labels' && typeof value === 'string') {
-            let at = this.#labelIndex.get(value);
-            if (at === undefined) {
-                at = this.#labels.length;
-                this.#labels.push(value);
-                this.#labelIndex.set(value, at);
-            }
-            return at;
+            return this.#labelled(value);
         }
         if (value === null) {
             throw refuse(path, `${path}: row ${String(row + 1)} of "${handle}" has no position; a point needs one across.`);
@@ -714,6 +759,14 @@ function notesOf(root: JsonObject): string[] {
         });
     }
     return notes;
+}
+
+// Whether a row is marked in a column of true and false, an empty cell being false.
+function flagOf(mark: unknown, path: string, handle: string, row: number): boolean {
+    if (mark !== null && typeof mark !== 'boolean') {
+        throw refuse(path, `${path}: row ${String(row + 1)} of "${handle}" holds "${cellText(mark)}", which is not true or false.`);
+    }
+    return mark === true;
 }
 
 // A grid axis' values, each row's value among them: numbers and dates in order, labels as the data first

@@ -14,6 +14,7 @@
 // whose own offsets the layer carries. A press taken against one drawing is refused when it is released
 // against another (spine rule 6).
 import { densityText, type DensityText, type GridDensity } from '@ex-grid/core';
+import { isBars } from '../bars';
 import { ChartDefinition } from '../definition';
 import type { ChartMetrics, ChartView } from '../metrics';
 import type { AxisScale } from '../model';
@@ -617,7 +618,7 @@ export class ChartElement {
         const reading = readingAt(this.#options.definition, scene, this.#metrics, elementAt(scene.positions, index)[0], panel, y);
         this.#reading = reading;
         // A bar's end is on the bar, not on the guide through the middle of its group (ADR-0750).
-        this.#dots = reading.lines.flatMap(l => (l.y === null || l.kind === 'amount' ? [] : [{ y: l.y, look: l.look }]));
+        this.#dots = reading.lines.flatMap(l => (l.y === null || isBars(l) ? [] : [{ y: l.y, look: l.look }]));
     }
 
     // On a scatter the pointer is over the nearest mark, if any (ADR-0290), or else the nearest edge,
@@ -896,7 +897,7 @@ export class ChartElement {
     // its box is, listed in the tooltip or not, so a click on a bar names it however far its end is. A line is drawn
     // over the bars, and is named within reach of its marker (ADR-0750).
     #clicked(reading: ChartReading, position: number, point: Pointer): string | undefined {
-        const lines = reading.lines.flatMap(l => (l.y === null || l.value === null || l.kind === 'amount' ? [] : [{ id: l.id, away: Math.abs(l.y - point.y) }]));
+        const lines = reading.lines.flatMap(l => (l.y === null || l.value === null || isBars(l) ? [] : [{ id: l.id, away: Math.abs(l.y - point.y) }]));
         const bars = elementAt(this.#scene.panels, this.#pointerPanel).series.flatMap(p => p.bars.filter(b => b.from <= position && position <= b.to).map(b => ({
             id: p.id,
             away: Math.hypot(Math.max(0, Math.abs(point.x - b.x) - b.halfWidth), Math.max(0, Math.min(b.baseY, b.endY) - point.y, point.y - Math.max(b.baseY, b.endY))),

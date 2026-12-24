@@ -179,6 +179,9 @@ function walk(key: string): string | null {
     return reached.getAttribute('data-ex-command');
 }
 
+/** How many strokes a path draws. */
+const strokesOf = (path: Element): number | undefined => path.getAttribute('d')?.match(/M/g)?.length;
+
 describe('createChart', () => {
     it('ADR-0370: the root, the toolbar, the stage and the drawing are the Razor component\'s DOM contract', () => {
         const { root } = mount({ definition: definition(), title: 'Exposure profile' });
@@ -291,6 +294,36 @@ describe('createChart', () => {
         pointer('pointermove', at(root, 0.5));
         expect(root.querySelector('.ex-chart-tooltip-total')).toBeNull();
         expect(root.querySelector('.ex-chart-total')).toBeNull();
+    });
+
+    it('ADR-0751, CH-3: a Change is one path for each way its bars are filled, over one path of the lines that join them, with the three side by side in its legend', () => {
+        const clicks: (string | undefined)[] = [];
+        const { root } = mount({
+            definition: new ChartDefinition({
+                axis: { values: 'labels', title: 'Step', labels: ['Opening', 'Delta', 'Theta', 'Vega', 'Closing'] },
+                series: [{ id: 'npv', name: 'NPV', kind: 'change', points: [
+                    { x: 0, y: 100, part: 'total' }, { x: 1, y: 12 }, { x: 2, y: -5 }, { x: 3, y: 3 }, { x: 4, y: 111, part: 'total' },
+                ] }],
+            }),
+            onPointClick: point => { clicks.push(point.seriesId); },
+        });
+        const npv = q(root, 'g.ex-chart-series[data-series="npv"]');
+        expect([...npv.querySelectorAll('.ex-chart-bars')].map(e => [e.getAttribute('class'), strokesOf(e)]))
+            .toEqual([['ex-chart-bars', 2], ['ex-chart-bars ex-chart-bars-rise', 2], ['ex-chart-bars ex-chart-bars-fall', 1]]);
+        const joins = q(root, '.ex-chart-joins[data-series="npv"]');
+        expect(strokesOf(joins)).toBe(4);
+        expect(joins.compareDocumentPosition(npv) & Node.DOCUMENT_POSITION_FOLLOWING, 'the bars are painted over the lines').toBeTruthy();
+        expect(q(root, '.ex-chart-legend-entry').querySelectorAll('.ex-chart-bars')).toHaveLength(3);
+        expect(q(root, '.ex-chart-notes').textContent).toBe('NPV: the changes bring it to 110 at Closing, and its total there is 111.');
+
+        pointer('pointermove', at(root, 0.5));
+        expect(q(root, '.ex-chart-tooltip-line[data-series="npv"] .ex-chart-tooltip-value').textContent).toBe('-5');
+        expect(q(root, '.ex-chart-tooltip-total').textContent).toBe('NPV so far107');
+        // A bar's end is on the bar, not on the guide.
+        expect(root.querySelectorAll('.ex-chart-dot')).toHaveLength(0);
+        pointer('pointerdown', at(root, 0.5));
+        pointer('pointerup', at(root, 0.5));
+        expect(clicks).toEqual(['npv']);
     });
 
     it('ADR-0270: past what fits the plot\'s height the tooltip lists the nearest and says how many more', () => {

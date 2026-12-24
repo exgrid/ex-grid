@@ -42,6 +42,9 @@ export interface AxisStyle {
 export type AxisValues = 'dates' | 'numbers' | 'labels';
 
 // @public
+export type BarRole = 'amount' | 'rise' | 'fall' | 'unchanged' | 'total';
+
+// @public
 export type Bounds = readonly [lower: number, upper: number];
 
 // @public
@@ -243,6 +246,7 @@ export type ChartOrientation = 'seriesInColumns' | 'seriesInRows';
 // @public
 export interface ChartPoint {
     readonly name?: string;
+    readonly part?: WalkPart;
     readonly row?: unknown;
     readonly x: number;
     readonly y: ChartValue | null;
@@ -863,6 +867,7 @@ export interface PlacedBar {
     readonly from: number;
     readonly halfWidth: number;
     readonly point: number;
+    readonly role: BarRole;
     readonly rows: number;
     readonly to: number;
     readonly x: number;
@@ -881,6 +886,13 @@ export interface PlacedCandle {
     readonly to: number;
     readonly unchanged: boolean;
     readonly x: number;
+}
+
+// @public
+export interface PlacedJoin {
+    readonly from: number;
+    readonly to: number;
+    readonly y: number;
 }
 
 // @public
@@ -1024,7 +1036,9 @@ export type SeriesKind =
 /** One period's open, high, low and close, and optionally its volume: a candle (ADR-0300). */
 | 'priceRange'
 /** A quantity that belongs whole to one position, a desk's P&L or a cash flow on its date: a bar from zero (ADR-0750). */
-| 'amount';
+| 'amount'
+/** What a position adds to the ones before it: a bar from where they had come to, between the totals (ADR-0751). */
+| 'change';
 
 // @public
 export interface SeriesLook {
@@ -1045,6 +1059,7 @@ export interface SeriesPiece {
     readonly id: string;
     readonly interpolated: boolean;
     readonly intervalMeaning: string | null;
+    readonly joins: readonly PlacedJoin[];
     readonly keys: AppearanceKeys;
     readonly kind: SeriesKind;
     readonly lines: readonly (readonly DrawnPoint[])[];
@@ -1397,6 +1412,9 @@ export interface VerticalAxis {
 
 // @public
 export type VerticalTick = readonly [value: number, y: number, label: string];
+
+// @public
+export type WalkPart = 'change' | 'total' | 'sum';
 
 // @public
 export function yOf(axis: VerticalAxis, value: number, plot: Box): number;

@@ -10,6 +10,7 @@
             <li><strong>Rate over an interval</strong>: a hazard rate, or an instantaneous forward. A step with a filled end where it takes the value and an open end where it does not, and no riser.</li>
             <li><strong>Amount per period</strong>: a total over its interval, as CVA by bucket. A step whose height is the amount per year, so buckets that widen from quarters to years do not read as a jump in risk. The tooltip gives both, the amount and the amount a year.</li>
             <li><strong>Amount</strong>: a quantity that belongs whole to one position, as a desk's P&amp;L, a counterparty's notional or a cash flow on its date. A bar from zero to its value. See <a href="exchart/series#amounts-as-bars">Amounts as bars</a> below.</li>
+            <li><strong>Change</strong>: what a position adds to the ones before it, as each step of a P&amp;L explain. A bar from where the last one ended. See <a href="exchart/series#waterfall">Waterfall</a> below.</li>
         </ul>
         <DocsExample Builtin="typeof(SeriesKinds)" Mud="typeof(SeriesKindsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
     </DocsSection>
@@ -72,6 +73,37 @@
             intervals run across.
         </p>
         <DocsExample Builtin="typeof(AmountsDown)" Mud="typeof(AmountsDownMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Waterfall">
+        <p>
+            What moved a value from one day to the next, or which desks make up the firm's P&amp;L, is a series declared
+            <code>SeriesKind.Change</code> (<code>kind: 'change'</code> in TypeScript and in a Chart Spec). Each bar starts
+            where the one before it ended, and a thin line joins the two. A rise is hollow and a fall half filled, in the
+            colours of a rising and a falling candle once your theme sets them, and a total is solid, so the three are told
+            apart without colour.
+        </p>
+        <p>
+            A point says what it is with its <code>Part</code> (<code>part</code>). A <code>WalkPart.Total</code> is a value
+            you hand in: an opening, a subtotal, a closing. A <code>WalkPart.Sum</code> has no value, and the chart adds up,
+            exactly, what came before it. Every other point is a change. The tooltip says the change, and under it where the
+            series stands so far.
+        </p>
+        <p>
+            A total is drawn as you handed it in. Where the changes before it do not come to it, the chart says both figures,
+            in a note, in the tooltip and in its summary: the first chart's steps leave 1.5 unexplained. After a missing
+            change nobody knows where the series stands, so the changes after it are not drawn until the next total, and a
+            note says from where to where.
+        </p>
+        <p>
+            The totals keep zero on the axis. Where the changes are small beside them, <code>FromZero = false</code> lets the
+            axis start higher: the changes are still drawn to scale, and a note says that the totals' bars are not. Changes
+            stand side by side with a panel's other bars and lie across on an axis that runs
+            <a href="exchart/series#horizontal-bars">down</a>; they are never in a <code>Stack</code>. In Blazor, write them
+            with a <code>FormatCode</code>, not a <code>Format</code>: where the series stands is a value your function was
+            never handed.
+        </p>
+        <DocsExample Builtin="typeof(Changes)" Mud="typeof(ChangesMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
     </DocsSection>
 
     <DocsSection Title="Gaps">

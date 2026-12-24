@@ -13,6 +13,7 @@ import type { ChartDefinition } from '../definition';
 import { roundToDigits } from '../numbers';
 import { defaultSurfaceView, SurfaceDefinition, type SurfaceSlice, type SurfaceView } from '../surface';
 import { surfaceMesh, surfaceSlicePath, surfaceSummary, type SurfaceMesh, type SurfaceMeshPoint } from '../surface-mesh';
+import { tooltipAt } from './chart-drawing';
 import { ChartElement } from './chart-element';
 import { fileName, mediaType, paintPng, save, type ChartFileFormat } from './chart-files';
 import { chartWord, chartWordIds, type ChartLabel } from './chart-words';
@@ -735,8 +736,8 @@ export class SurfaceElement {
             return;
         }
         const tooltip = document.createElement('div');
-        tooltip.className = `ex-chart-tooltip ex-chart-surface-tooltip${flip ? ' ex-chart-tooltip-flip' : ''}`;
-        tooltip.style.cssText = `left:${n(left)}px;top:${n(top)}px`;
+        tooltip.className = 'ex-chart-tooltip ex-chart-surface-tooltip';
+        tooltip.style.cssText = `${tooltipAt(left, flip)};top:${n(top)}px`;
         tooltip.setAttribute('role', 'status');
         for (const [cls, name, value] of lines) {
             const line = document.createElement('div');

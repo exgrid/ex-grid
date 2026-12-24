@@ -54,6 +54,7 @@ public static class ChartSummary
                 said += $" {s.Name}: size is {z.Title}, {Number(zr.Lo)} to {Number(zr.Hi)}.";
             return said;
         }
+        if (s.Kind == SeriesKind.Change) return Walk(s, axis, scene);
         IEnumerable<ChartPoint> points = s.Sampler is { } f
             ? scene.Positions.Where(p => p.Position >= f.From && p.Position <= f.To).Select(p => new ChartPoint(p.Position, f.ValueAt(p.Position)))
             : s.Points.Where(p => p.X >= scene.XFrom && p.X <= scene.XTo);
@@ -68,6 +69,29 @@ public static class ChartSummary
             return $"{s.Name}{(s.Stack is { } stack ? $" (stacked in {stack})" : "")}: maximum {s.Write(max.Y!.Value)} at {axis.Write(max.X)}{lowest}.";
         }
         return $"{s.Name}: maximum {s.Write(max.Y!.Value)} at {axis.Write(max.X)}.";
+    }
+
+    // A Change's walk (ADR-0751): where it starts and ends in range, its largest rise and its largest fall, and what it
+    // must say of itself.
+    private static string Walk(ChartSeries s, ChartAxis axis, ChartScene scene)
+    {
+        var steps = Walks.Of(s).Where(step => step.X >= scene.XFrom && step.X <= scene.XTo).ToList();
+        var changes = steps.Where(step => step.Part == WalkPart.Change && step.Value is not null).ToList();
+        string Said(string which, ChartValue value, double x) => $"{which} {s.Write(value)} at {axis.Write(x)}";
+        var ends = new List<string>();
+        if (steps is [{ Part: not WalkPart.Change, Stands: { } start } first, ..]) ends.Add(Said("from", start, first.X));
+        if (steps.LastOrDefault(step => step.Stands is not null) is { Stands: { } end } last && last != steps[0])
+            ends.Add(Said(ends.Count == 0 ? "comes to" : "to", end, last.X));
+        var words = new List<string>();
+        if (ends.Count > 0) words.Add(string.Join(" ", ends));
+        if (changes.Count > 0)
+        {
+            var rise = changes.MaxBy(step => step.Value!.Value.ToDouble())!;
+            var fall = changes.MinBy(step => step.Value!.Value.ToDouble())!;
+            if (rise.Value!.Value.ToDouble() > 0) words.Add(Said("largest rise", rise.Value.Value, rise.X));
+            if (fall.Value!.Value.ToDouble() < 0) words.Add(Said("largest fall", fall.Value.Value, fall.X));
+        }
+        return string.Join(" ", new[] { $"{s.Name}: {(words.Count == 0 ? "no value in range" : string.Join(", ", words))}." }.Concat(Walks.Notes(s, axis, scene.XFrom, scene.XTo)));
     }
 
     // What each Stack of two visible series or more adds up to: its highest total, its lowest where that is below zero,

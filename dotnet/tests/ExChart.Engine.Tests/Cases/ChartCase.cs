@@ -595,11 +595,12 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             }
             else
             {
-                Allow(item, "a point", "x", "y", "name", "row");
+                Allow(item, "a point", "x", "y", "name", "row", "part");
                 points.Add(new ChartPoint(Position(item.GetProperty("x")), Value(item.GetProperty("y")))
                 {
                     Name = Text(item, "name"),
                     Row = item.TryGetProperty("row", out var row) ? Key(row) : null,
+                    Part = item.TryGetProperty("part", out var part) ? Enum<WalkPart>(part) : WalkPart.Change,
                 });
             }
         }
@@ -900,6 +901,8 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         {
             if (p.GetIndexParameters().Length > 0 || typeof(Delegate).IsAssignableFrom(p.PropertyType))
                 continue;
+            // A point that says nothing of its part is a change, which the Script Core leaves out (ADR-0751).
+            if (p.GetValue(value) is WalkPart.Change && value is ChartPoint) continue;
             obj[Camel(p.Name)] = Serialise(p.GetValue(value));
         }
         return obj;

@@ -1,13 +1,21 @@
 // An Amount's bars (ADR-0750): where each stands in the vertical axis' units, from zero or on top of the others
-// of its Stack, the place each has beside the others at a position, and what a Stack adds up to. No pixel is read
+// of its Stack, the place each has beside the others at a position, a Change's among them (ADR-0751), and what a
+// Stack adds up to. No pixel is read
 // here; the scene places what this says. The port of the C# engine's `Bars`, held to it by the shared cases under
 // tests/cases/chart/.
 import { GridSummaryCells } from '@ex-grid/core';
-import type { ChartAxis, ChartSeries, ChartValue } from './model';
+import type { ChartAxis, ChartSeries, ChartValue, SeriesKind } from './model';
 import { elementAt } from './must';
 import { ChartRefusedError, toNumber, writePosition } from './values';
 
-/** An Amount's bar in the axes' units (ADR-0750): one value, from zero or from the values under it in its Stack. */
+/** What a bar stands for: an Amount's value, or a step of a Change's walk (ADR-0751). */
+export type BarRole = 'amount' | 'rise' | 'fall' | 'unchanged' | 'total';
+
+/** Whether a series is drawn as bars: an Amount or a Change. */
+export const isBars = (s: { readonly kind: SeriesKind }): boolean => s.kind === 'amount' || s.kind === 'change';
+
+/** An Amount's bar in the axes' units (ADR-0750), from zero or from the values under it in its Stack, or a step of a
+ * Change's walk (ADR-0751). */
 export interface DrawnBar {
     /** The position across. */
     readonly x: number;
@@ -17,6 +25,8 @@ export interface DrawnBar {
     readonly end: number;
     /** The index of the series' point it stands for. */
     readonly point: number;
+    /** What it stands for. */
+    readonly role: BarRole;
 }
 
 /** The Amounts of one panel that name one Stack, in the definition's order (ADR-0750). */
@@ -95,21 +105,21 @@ export function barsOf(members: readonly ChartSeries[]): ReadonlyMap<string, rea
             } else {
                 at.up = end;
             }
-            own.push(Object.freeze({ x: p.x, base, end, point }));
+            own.push(Object.freeze({ x: p.x, base, end, point, role: 'amount' }));
         }
         bars.set(s.id, Object.freeze(own));
     }
     return bars;
 }
 
-/** The place each Amount among `members` has at a position, by its identity, from 0, and how many places there
- * are (ADR-0750): one for each that stands alone, and one a Stack's series share, where the first of them stands. */
+/** The place each Amount and Change among `members` has at a position, by its identity, from 0, and how many places
+ * there are (ADR-0750): one for each that stands alone, and one a Stack's series share, where the first of them stands. */
 export function placesOf(members: readonly ChartSeries[]): { readonly places: ReadonlyMap<string, number>; readonly count: number } {
     const places = new Map<string, number>();
     const stacks = new Map<string, number>();
     let count = 0;
     for (const s of members) {
-        if (s.kind !== 'amount') {
+        if (!isBars(s)) {
             continue;
         }
         const shared = s.stack === undefined ? undefined : stacks.get(s.stack);
@@ -168,20 +178,40 @@ function holding(stack: Stack, x: number, held: ReadonlyMap<string, ChartValue>)
     });
 }
 
-/** The sum of `values` as a Selection Summary adds up the cells that hold them (ADR-0130): exactly, 0.1 and 0.2
- * being 0.3, and in Excel's double only where no decimal holds them. */
+/** A sum added to one value at a time, as a Selection Summary adds up the cells that hold them (ADR-0130): exactly, 0.1
+ * and 0.2 being 0.3, and in Excel's double only where no decimal holds them. */
+export class ExactTotal {
+    readonly #cells = new GridSummaryCells();
+    #none = true;
+
+    /** Adds a value. */
+    add(value: ChartValue): void {
+        this.#cells.add(value);
+        this.#none = false;
+    }
+
+    /** What the values added come to; zero where there are none. */
+    get value(): ChartValue {
+        if (this.#none) {
+            return 0;
+        }
+        const answer = this.#cells.answer(['sum']);
+        const sum = answer.kind === 'answered' ? answer.figures.sum : undefined;
+        if (sum?.kind !== 'number') {
+            throw new Error('Internal: the values of a chart have no sum, which the definition refuses.');
+        }
+        // A whole number past what a double holds exactly keeps its digits.
+        return sum.exact?.scale === 0 && !Number.isSafeInteger(sum.number) ? sum.exact.mantissa : sum.number;
+    }
+}
+
+/** The exact sum of `values`. */
 export function exactSum(values: readonly ChartValue[]): ChartValue {
-    const cells = new GridSummaryCells();
+    const total = new ExactTotal();
     for (const v of values) {
-        cells.add(v);
+        total.add(v);
     }
-    const answer = cells.answer(['sum']);
-    const sum = answer.kind === 'answered' ? answer.figures.sum : undefined;
-    if (sum?.kind !== 'number') {
-        throw new Error('Internal: the values of a stack have no sum, which the definition refuses.');
-    }
-    // A whole number past what a double holds exactly keeps its digits.
-    return sum.exact?.scale === 0 && !Number.isSafeInteger(sum.number) ? sum.exact.mantissa : sum.number;
+    return total.value;
 }
 
 /** The narrowest gap between two neighbours of `xs`, or `undefined` for fewer than two different ones. */

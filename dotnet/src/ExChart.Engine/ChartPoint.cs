@@ -10,6 +10,9 @@ public readonly record struct ChartPoint(double X, ChartValue? Y)
 
     /// <summary>The Row Key of the row the point was read from, raised when it is clicked (ADR-0290); null when it has none.</summary>
     public object? Row { get; init; }
+
+    /// <summary>What the point of a Change is in its walk; a change by default (ADR-0751).</summary>
+    public WalkPart Part { get; init; }
 }
 
 /// <summary>

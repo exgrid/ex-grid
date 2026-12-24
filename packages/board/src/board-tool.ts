@@ -524,7 +524,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
                 "type": "object",
                 "additionalProperties": false,
                 "required": ["version", "axis", "series"],
-                "description": "A Chart Spec of an axis across and series on it; where it says Data Handle, name a Board input. Each series says its kind, which decides how its rows are read: level, a quantity at an instant, a point a row joined by a line, never for categories with no order, such as desks; amount, a quantity that belongs whole to one position, such as a desk's P&L or a cash flow on its date, a bar a row from zero, which is how categories are compared; observation, one thing measured on two quantities, a marker a row, never joined; priceRange, one period's open, high, low and close a row; rateOverInterval, a rate constant over an interval, and amountPerPeriod, a total over an interval drawn as a step of its amount per year, whose rows bound their intervals: with step preceding (the default) a row's y holds from the previous row's x to its own, so the first row only opens the first interval and its y is null; with step following, from its own x to the next row's, so the last row's y is null. An amount has one row a position: rows of a longer table are added up before they are handed in, or drawn as a pivot. A panel's amounts stand side by side, and those naming one stack on top of one another.",
+                "description": "A Chart Spec of an axis across and series on it; where it says Data Handle, name a Board input. Each series says its kind, which decides how its rows are read: level, a quantity at an instant, a point a row joined by a line, never for categories with no order, such as desks; amount, a quantity that belongs whole to one position, such as a desk's P&L or a cash flow on its date, a bar a row from zero, which is how categories are compared; change, what a position adds to the ones before it, such as what each risk factor added to a book's value between two days, a bar a row from where the last one ended to where it takes the running value, a waterfall; observation, one thing measured on two quantities, a marker a row, never joined; priceRange, one period's open, high, low and close a row; rateOverInterval, a rate constant over an interval, and amountPerPeriod, a total over an interval drawn as a step of its amount per year, whose rows bound their intervals: with step preceding (the default) a row's y holds from the previous row's x to its own, so the first row only opens the first interval and its y is null; with step following, from its own x to the next row's, so the last row's y is null. An amount has one row a position: rows of a longer table are added up before they are handed in, or drawn as a pivot. A panel's amounts stand side by side, and those naming one stack on top of one another. A change's totals are the rows its total column marks, or the one bar it names in sum; where the rows between two totals come to another figure than the second, the chart says both.",
                 "properties": {
                   "version": { "const": 1, "description": "The version of the Chart Spec." },
                   "title": { "type": "string", "description": "The chart's title." },
@@ -614,7 +614,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
         },
         "down": {
           "type": "boolean",
-          "description": "Runs the positions down the left side, each name whole beside its row, so that amounts lie as horizontal bars: for long names, or for more than about ten. Takes amount and level series only."
+          "description": "Runs the positions down the left side, each name whole beside its row, so that amounts and changes lie as horizontal bars: for long names, or for more than about ten. Takes amount, change and level series only."
         }
       }
     },
@@ -625,7 +625,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
       "properties": {
         "id": { "type": "string", "description": "Its identity, unique in the chart." },
         "name": { "type": "string", "description": "Its name in the legend and the tooltip." },
-        "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "observation", "priceRange"] },
+        "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange"] },
         "data": { "type": "string", "description": "The Data Handle of the table its values are read from." },
         "x": { "type": "string", "description": "The column of its positions across." },
         "y": { "type": "string", "description": "The column of its values; every kind but priceRange." },
@@ -637,6 +637,8 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
         "label": { "type": "string", "description": "A column naming each point, for its tooltip." },
         "panel": { "type": "string", "description": "The panel it is drawn in; series naming the same panel share it." },
         "stack": { "type": "string", "description": "An amount's stack, for quantities that add up: a panel's amounts naming the same one stand on top of one another, and their total is said under this name." },
+        "total": { "type": "string", "description": "A change's column of true and false, true where the row is a total the running value stands at, such as an opening or a closing value: y holds that total, and its bar is drawn from zero." },
+        "sum": { "type": "string", "description": "On a labels axis, the name of a bar the chart adds after a change's last row for what its rows come to: name one instead of adding the rows up yourself." },
         "axis": { "enum": ["left", "right"], "description": "The vertical axis it reads on." },
         "fromZero": { "type": "boolean", "description": "Whether its axis reaches zero; false for a rate or a volatility." },
         "step": { "enum": ["preceding", "following"], "description": "Which interval a step's point stands for." },

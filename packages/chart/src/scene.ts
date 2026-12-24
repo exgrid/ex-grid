@@ -2,7 +2,7 @@
 // horizontal axis under the last, and the Notes. The port of the C# engine's `ChartScene.Build`, held to it
 // by the shared cases under tests/cases/chart/ (ADR-0370).
 import { appearanceOf } from './appearance';
-import { barsOf, narrowestGap, placesOf, stackedAt, stacksOf, type DrawnBar } from './bars';
+import { barsOf, isBars, narrowestGap, placesOf, stackedAt, stacksOf, type BarRole, type DrawnBar } from './bars';
 import type { ChartDefinition } from './definition';
 import { packedSessions } from './definition';
 import { edgePixels, type DrawnEdge } from './edges';
@@ -19,6 +19,7 @@ import { drawSeries, seriesDrawing, type Bounds, type DrawnMarker, type DrawnPoi
 import { thin, thinnedThrough } from './thinning';
 import { cut, decades, fitLabels, horizontalTicks, logSteps, nameTicks, nice, tenor, type AxisStyle, type AxisTicks } from './ticks';
 import { axisWrites, toNumber, writePosition, writeValue } from './values';
+import { walkBars, walkNotes, walkOf } from './walks';
 
 /** Where a panel's legend sits (ADR-0271). */
 export type LegendPosition =
@@ -133,7 +134,7 @@ export interface PlacedVolume {
     readonly to: number;
 }
 
-/** An Amount's bar in pixels (ADR-0750): a rectangle from its base to its end. */
+/** An Amount's or a Change's bar in pixels (ADR-0750, ADR-0751): a rectangle from its base to its end. */
 export interface PlacedBar {
     /** Its centre across. */
     readonly x: number;
@@ -151,6 +152,18 @@ export interface PlacedBar {
     readonly from: number;
     /** The last. */
     readonly to: number;
+    /** What it stands for. */
+    readonly role: BarRole;
+}
+
+/** The line that joins the end of a Change's bar to the start of the next, in pixels (ADR-0751). */
+export interface PlacedJoin {
+    /** Where it leaves the one, across. */
+    readonly from: number;
+    /** Where it meets the next, across. */
+    readonly to: number;
+    /** Its height, where the walk stands between the two. */
+    readonly y: number;
 }
 
 /** The line across a Stack that holds values of both signs, at the height of their total (ADR-0750). */
@@ -233,6 +246,8 @@ export interface SeriesPiece {
     readonly edges: readonly DrawnEdge[];
     /** An Amount's bars in pixels, drawn under every line and mark of the panel (ADR-0750). */
     readonly bars: readonly PlacedBar[];
+    /** The lines that join a Change's bars (ADR-0751). */
+    readonly joins: readonly PlacedJoin[];
 }
 
 /** A panel: its plot's box, its vertical axes and its series. */
@@ -575,6 +590,7 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
         const drawings = new Map(members.map(s => [s.id, s.kind === 'priceRange'
             ? seriesDrawing([], [], { candles: mergedOf(s).candles })
             : s.kind === 'amount' ? seriesDrawing([], [], { bars: defined(bars.get(s.id), `the bars of '${s.id}'`) })
+            : s.kind === 'change' ? seriesDrawing([], [], { bars: walkBars(s) })
             : drawSeries(s, axis, { from, to, pixels: devicePixels, quotes: quotesOf(s, visible) })] as const));
         const drawingOf = (s: ChartSeries): SeriesDrawing => defined(drawings.get(s.id), `the drawing of '${s.id}'`);
         const axes = (count: number): VerticalAxes => verticalAxes(members, drawingOf, from, to, plot, independentPanels.has(name), logY, view.yFrom, view.yTo,
@@ -590,10 +606,11 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
         const totals: PlacedTotal[] = [];
         if (laid !== undefined) {
             const where = panelNames.length > 1 && name.length > 0 ? `${name}: ` : '';
-            notes.push(...stackNotes(members, laid, from, to).map(note => `${where}${note}`));
+            notes.push(...[...stackNotes(members, laid, from, to), ...members.filter(s => s.kind === 'change').flatMap(s => changeNotes(s, axis, axisFor(s, left, right), from, to))]
+                .map(note => `${where}${note}`));
             totals.push(...totalsOf(members, laid, left, right, map, plot, from, to));
         }
-        const pieces = members.map(s => (s.kind === 'amount' && laid !== undefined ? amountPiece(s, lookOf(s), drawingOf(s), axisFor(s, left, right), map, plot, from, to, laid) : piece(s, lookOf(s), marked(s, visible), drawingOf(s),
+        const pieces = members.map(s => (isBars(s) && laid !== undefined ? barPiece(s, lookOf(s), drawingOf(s), axisFor(s, left, right), map, plot, from, to, laid) : piece(s, lookOf(s), marked(s, visible), drawingOf(s),
             axisFor(s, left, right), map, plot, from, to, m.devicePixelRatio, devicePixels, rowWidth,
             maxRadius(lh), s.kind === 'priceRange' ? mergedOf(s).period : 'row')));
         if (scatter) {
@@ -726,6 +743,9 @@ function logarithmicRefusal(visible: readonly ChartSeries[], axis: ChartAxis, fr
         }
         if (s.kind === 'amount') {
             return `${upright} stays proportional: '${s.name}' is an Amount, which is drawn from zero.`;
+        }
+        if (s.kind === 'change') {
+            return `${upright} stays proportional: '${s.name}' is a Change, whose bars' lengths add up.`;
         }
         // A function is judged by the samples it would be drawn from, such as a fitted line that crosses
         // zero inside its range.
@@ -1114,7 +1134,8 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
                 ...d.lines.flat().filter(p => inRange(p.x)).map(p => p.y),
                 ...d.markers.filter(mk => inRange(mk.x)).flatMap(mk => (mk.yBounds === undefined ? [mk.y] : [mk.y, mk.yBounds[0], mk.yBounds[1]])),
                 ...d.candles.flatMap(c => [c.low, c.high]),
-                ...d.bars.filter(b => inRange(b.x)).flatMap(b => [b.base, b.end]),
+                // A walk that may leave zero is not held to it by its totals (ADR-0751).
+                ...d.bars.filter(b => inRange(b.x)).flatMap(b => (b.role === 'total' && !s.reachesZero ? [b.end] : [b.base, b.end])),
                 ...[...d.whiskers, ...d.bands.flat()].filter(w => inRange(w.x)).flatMap(w => [w.lower, w.upper]),
             ];
         });
@@ -1138,7 +1159,12 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
             hi = Math.max(hi, 0);
         }
         const n = nice(lo, hi, count);
-        return { lo: n.min, hi: n.max, step: n.step, zero: n.min <= 0 && n.max >= 0 };
+        // Away from zero, a total that ends on the axis' foot, or its head where negative, would have no bar to
+        // see: the axis goes one step further (ADR-0751).
+        const ends = ss.flatMap(s => drawingOf(s).bars.filter(b => b.role === 'total' && inRange(b.x)).map(b => b.end));
+        const min = n.min > 0 && ends.some(end => end - n.min < n.step / 2) ? Math.max(0, n.min - n.step) : n.min;
+        const max = n.max < 0 && ends.some(end => n.max - end < n.step / 2) ? Math.min(0, n.max + n.step) : n.max;
+        return { lo: min, hi: max, step: n.step, zero: min <= 0 && max >= 0 };
     };
     let l = range('left');
     let r = range('right');
@@ -1233,18 +1259,19 @@ interface PieceParts {
     readonly colourDiverging?: boolean;
     readonly edges?: readonly DrawnEdge[];
     readonly bars?: readonly PlacedBar[];
+    readonly joins?: readonly PlacedJoin[];
 }
 
 function pieceOf(s: ChartSeries, look: SeriesLook, name: string, interpolated: boolean, parts: PieceParts): SeriesPiece {
     const {
         lines = [], markers = [], extrapolated = [], thinned = [], candles = [], period = 'row', volumes = [], whiskers = [], bands = [],
-        intervalMeaning = null, colourDiverging = false, edges = [], bars = [],
+        intervalMeaning = null, colourDiverging = false, edges = [], bars = [], joins = [],
     } = parts;
     return Object.freeze({
         id: s.id, name, keys: s.effectiveKeys, look, kind: s.kind, interpolated,
         lines: Object.freeze(lines), markers: Object.freeze(markers), extrapolated: Object.freeze(extrapolated), thinned: Object.freeze(thinned),
         candles: Object.freeze(candles), period, volumes: Object.freeze(volumes), whiskers: Object.freeze(whiskers), bands: Object.freeze(bands),
-        intervalMeaning, colourDiverging, edges: Object.freeze(edges), bars: Object.freeze(bars),
+        intervalMeaning, colourDiverging, edges: Object.freeze(edges), bars: Object.freeze(bars), joins: Object.freeze(joins),
     });
 }
 
@@ -1310,7 +1337,7 @@ function piece(s: ChartSeries, look: SeriesLook, isMarked: boolean, drawing: Ser
 }
 
 // The room the chart's bars have (ADR-0750): one width for all of them, from the narrowest gap between two
-// positions that hold an Amount and from the panel with the most bars side by side.
+// positions that hold a bar and from the panel with the most bars side by side.
 interface BarRoom {
     // One bar's width.
     readonly width: number;
@@ -1322,7 +1349,7 @@ interface BarRoom {
 
 function barRoom(visible: readonly ChartSeries[], categories: number | undefined, logarithmic: boolean, from: number, to: number, plotWidth: number,
     lineHeight: number, dpr: number): BarRoom | undefined {
-    const amounts = visible.filter(s => s.kind === 'amount');
+    const amounts = visible.filter(isBars);
     if (amounts.length === 0) {
         return undefined;
     }
@@ -1350,7 +1377,7 @@ interface BarLayout {
     readonly fits: boolean;
     readonly plotLeft: number;
     readonly dpr: number;
-    // Whether one series stands alone at each position, so that a pixel can stand for several of its bars.
+    // Whether one Amount stands alone at each position, so that a pixel can stand for several of its bars.
     readonly alone: boolean;
     readonly offset: (id: string) => number;
 }
@@ -1359,12 +1386,12 @@ function barLayout(members: readonly ChartSeries[], room: BarRoom, plotLeft: num
     const { places, count } = placesOf(members);
     return {
         down, width: room.width, fits: room.fits, plotLeft, dpr,
-        alone: places.size === 1,
+        alone: places.size === 1 && !members.some(s => s.kind === 'change'),
         offset: id => (defined(places.get(id), `the place of '${id}'`) - (count - 1) / 2) * room.width,
     };
 }
 
-function amountPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis: VerticalAxis, map: Map1, plot: Box, from: number, to: number,
+function barPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis: VerticalAxis, map: Map1, plot: Box, from: number, to: number,
     laid: BarLayout): SeriesPiece {
     // A bar is cut at the axis' edge where the range was narrowed (ADR-0290), and left out where it stands past it.
     const y = (v: number): number => yOf(axis, Math.min(Math.max(v, axis.min), axis.max), plot);
@@ -1377,9 +1404,11 @@ function amountPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, a
                 const baseY = y(b.base);
                 return Object.freeze({
                     x: map(b.x) + offset, halfWidth: laid.width / 2, baseY,
-                    endY: s.stack === undefined ? visibleEnd(baseY, y(b.end), b.end < 0, plot, axis.lies) : y(b.end), point: b.point, rows: 1, from: b.x, to: b.x,
+                    endY: s.stack === undefined ? visibleEnd(baseY, y(b.end), b.end < b.base, plot, axis.lies) : y(b.end), point: b.point, rows: 1, from: b.x, to: b.x,
+                    role: b.role,
                 });
             }),
+            joins: s.kind === 'change' ? joinsOf(s, bars, axis, x => map(x) + offset, laid.width / 2, plot) : [],
         });
     }
     if (!laid.alone) {
@@ -1410,7 +1439,7 @@ function amountPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, a
             const baseY = y(up ? lo : hi);
             placed.push(Object.freeze({
                 x: laid.plotLeft + (column + 0.5) / laid.dpr, halfWidth: 0.5 / laid.dpr, baseY, endY: visibleEnd(baseY, y(up ? hi : lo), !up, plot, axis.lies),
-                point: held.length === 1 ? first.point : -1, rows: held.length, from: first.x, to: last.x,
+                point: held.length === 1 ? first.point : -1, rows: held.length, from: first.x, to: last.x, role: 'amount',
             }));
         }
         if (held.length > 1) {
@@ -1418,6 +1447,36 @@ function amountPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, a
         }
     }
     return pieceOf(s, look, s.name, false, { bars: placed, thinned });
+}
+
+// The lines that join each bar of a walk to the next, where it stands between them; none over a change with no value,
+// after which nobody knows (ADR-0751).
+function joinsOf(s: ChartSeries, bars: readonly DrawnBar[], axis: VerticalAxis, across: Map1, half: number, plot: Box): PlacedJoin[] {
+    const drawn = new Map(bars.map(b => [b.point, b] as const));
+    const joins: PlacedJoin[] = [];
+    let before: DrawnBar | undefined;
+    for (const step of walkOf(s)) {
+        const bar = drawn.get(step.point);
+        if (step.part === 'change' && step.value === null) {
+            before = undefined;
+        }
+        if (bar === undefined) {
+            continue;
+        }
+        if (before !== undefined && before.end >= axis.min && before.end <= axis.max) {
+            const [from, to] = [across(before.x), across(bar.x)];
+            const way = to < from ? -half : half;
+            joins.push(Object.freeze({ from: from + way, to: to - way, y: yOf(axis, before.end, plot) }));
+        }
+        before = bar;
+    }
+    return joins;
+}
+
+// What a walk says of itself, and that its totals' bars do not show their size on an axis away from zero (ADR-0751).
+function changeNotes(s: ChartSeries, axis: ChartAxis, vertical: VerticalAxis, from: number, to: number): string[] {
+    const shortened = (vertical.min > 0 || vertical.max < 0) && walkBars(s).some(b => b.role === 'total' && b.x >= from && b.x <= to);
+    return [...walkNotes(s, axis, from, to), ...(shortened ? [`${s.name}: the axis does not reach zero, so its totals' bars do not show their size.`] : [])];
 }
 
 // A bar shorter than two pixels is drawn two long, so that zero stands out of the axis' line and is not taken for a
@@ -1437,7 +1496,7 @@ function visibleEnd(baseY: number, endY: number, negative: boolean, plot: Box, l
 function stackNotes(members: readonly ChartSeries[], laid: BarLayout, from: number, to: number): string[] {
     const inRange = (x: number): boolean => x >= from && x <= to;
     if (!laid.fits && !laid.alone) {
-        const positions = new Set(members.filter(s => s.kind === 'amount').flatMap(s => s.points.map(p => p.x)).filter(inRange));
+        const positions = new Set(members.filter(isBars).flatMap(s => s.points.map(p => p.x)).filter(inRange));
         return positions.size === 0 ? [] : [`The bars at ${grouped(positions.size)} positions do not fit; narrow the range or ${laid.down ? 'make the chart taller' : 'widen the chart'}.`];
     }
     return stacksOf(members).filter(stack => stack.members.length > 1).flatMap(stack => {
