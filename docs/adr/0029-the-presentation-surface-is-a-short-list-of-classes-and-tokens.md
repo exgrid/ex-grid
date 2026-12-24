@@ -625,3 +625,16 @@ hidden rows and columns). It adds two classes, **internal**, and one Visual Toke
 - **Visual Token:** `--ex-heading-gap-color`, that rule's colour. Without a theme it is the text's colour at 55%,
   darker than a heading rule, as Excel's double line is. No Wrapper maps it.
 
+## Added by ADR-0862
+
+The Group Panel, the band above the header that holds the columns the rows are grouped by
+([ADR-0862](./0862-the-columns-grouped-by-stand-in-a-band-above-the-header.md)). Its classes are **internal**, and it adds four
+Visual Tokens.
+
+- `ex-group-panel`, `ex-group-panel-empty` and `ex-group-panel-drop`: the band, its words while it holds none, and the band while a
+  column is held over it.
+- `ex-group-chip`, `ex-group-chip-label`, `ex-group-chip-remove`, `ex-group-chip-before` and `ex-group-chip-after`: a chip, its
+  parts, and the side of it a held column would go to.
+- **Visual Tokens:** `--ex-group-panel-background`, the header's unless set; `--ex-group-chip-background`,
+  `--ex-group-chip-border-color` and `--ex-group-chip-radius`. The MudBlazor and MUI Wrappers set the last three to their filled chip's look. The
+  mark of a drop takes `--ex-drop-indicator-color`.

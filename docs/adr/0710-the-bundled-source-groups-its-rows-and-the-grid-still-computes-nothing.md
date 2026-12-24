@@ -110,7 +110,9 @@ source, a fetching one or the Consumer's own.
 - **It is the Header Group's toggle in a cell**: the same icon tokens, the same words ("Expand {label}", "Collapse {label}"), so a Wrapper that draws
   one draws the other. The button carries `aria-expanded`, and so does its cell, since the cell is what a screen reader is told of
   while the Focus stands in it.
-- **No level and no indent reach the grid** (ADR-0024). A Consumer that wants an indent puts it in the value.
+- **No level and no indent reach the grid** (ADR-0024). A Consumer that wants an indent puts it in the value. *(Changed on 2026-12-24 by
+  [ADR-0860](./0860-a-row-says-how-deep-it-stands-and-the-grid-sets-it-in.md): spaces in the value travel with every copy and Find, so a row's
+  depth is declared by `rowDepth`, which `groups.depthOf` answers.)*
 
 ### 7. What it does not do
 
@@ -118,7 +120,10 @@ source, a fetching one or the Consumer's own.
   ADR-0024 always allowed.
 - **The Selection Summary sums what is selected**, group and subtotal rows among it (ADR-0130), so a whole column selected over open
   groups counts an amount more than once, as Excel's status bar does over a list with subtotals. The Docs Site says so.
-- No grouping by dragging a header, and no figures chosen by the user: that is ExPivot's.
+- **Rows that have parents in the data are not grouped but shown as a tree**, by [ADR-0861](./0861-the-bundled-source-shows-rows-as-a-tree-by-their-parents-keys.md) *(added on 2026-12-24)*.
+- No figures chosen by the user: that is ExPivot's. *(Grouping by dragging a header was left out here too, until 2026-12-24, when
+  [ADR-0862](./0862-the-columns-grouped-by-stand-in-a-band-above-the-header.md) added it: the grid says which columns were asked for,
+  and the source still groups.)*
 
 ## Consequences
 

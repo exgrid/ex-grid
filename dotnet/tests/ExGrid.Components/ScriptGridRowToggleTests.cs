@@ -51,6 +51,29 @@ public class ScriptGridRowToggleTests : BunitContext
         Assert.False(window[1].TryGetProperty("e", out _));
     }
 
+    [Fact] // ADR-0860 / ADR-0440: how deep a row stands crosses with it where it is not 0, and a depth under 0 is refused by name
+    public void ADR0860_how_deep_a_row_stands_crosses_with_it()
+    {
+        var source = Grouped(TestRows.Window());
+        Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => Toggled(ps, source).Add(g => g.RowDepth, source.Groups!.DepthOf));
+
+        var attached = Attached();
+        Assert.True(attached.GetProperty("options").GetProperty("rowDepths").GetBoolean());
+        var window = attached.GetProperty("state").GetProperty("window");
+        Assert.False(window[0].TryGetProperty("d", out _));
+        Assert.Equal(1, window[1].GetProperty("d").GetInt32());
+
+        Assert.Contains("ADR-0860", Assert.ThrowsAny<Exception>(() => Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => Toggled(ps, source).Add(g => g.RowDepth, _ => -1)))
+            .Message, StringComparison.Ordinal);
+        Assert.Contains("ADR-0860", Assert.Throws<InvalidOperationException>(() => Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => ps
+            .Add(g => g.Source, source).Add(g => g.Columns, Columns).Add(g => g.RowDepth, _ => 0))).Message, StringComparison.Ordinal);
+    }
+
+    private static ComponentParameterCollectionBuilder<global::ExGrid.Components.ExGrid<TestRow>> Toggled(
+        ComponentParameterCollectionBuilder<global::ExGrid.Components.ExGrid<TestRow>> ps, InMemoryGridSource<TestRow> source) => ps
+        .Add(g => g.Source, source).Add(g => g.Columns, Columns)
+        .Add(g => g.RowToggleColumn, "Book").Add(g => g.RowOpen, source.Groups!.IsOpen).Add(g => g.OnRowToggled, (RowToggled<TestRow> _) => { });
+
     [Fact] // ADR-0710: the toggle reaches the Consumer with the Consumer's own row, and the source closes that group
     public async Task ADR0710_the_toggle_the_core_notifies_reaches_OnRowToggled_and_the_groups()
     {
@@ -97,6 +120,48 @@ public class ScriptGridRowToggleTests : BunitContext
         var spans = groups.GetProperty("spans");
         Assert.Equal([(4, 40, true), (11, 12, false)], spans.EnumerateArray().Select(span =>
             (span.GetProperty("at").GetInt32(), span.GetProperty("through").GetInt32(), span.TryGetProperty("row", out _))));
+    }
+
+    [Fact] // ADR-0861: a closed row whose last child goes is sent again without its toggle, though it is the same instance
+    public async Task ADR0861_a_row_that_lost_its_children_crosses_without_its_toggle()
+    {
+        var parent = new TestRow { Book = "Desk" };
+        var child = new TestRow { Book = "Trade" };
+        var source = GridSource.From([parent, child], new GridRowTree<TestRow>(row => ReferenceEquals(row, child) ? "Desk" : null) { OpenLevels = 0 }, row => row.Book);
+        source.GatherInterval = TimeSpan.Zero;
+        var cut = Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => ps
+            .Add(g => g.Source, source).Add(g => g.Columns, Columns)
+            .Add(g => g.RowToggleColumn, "Book").Add(g => g.RowOpen, source.Tree!.IsOpen).Add(g => g.RowDepth, source.Tree.DepthOf)
+            .Add(g => g.OnRowToggled, (RowToggled<TestRow> toggle) => source.Tree.SetOpen(toggle.Row, toggle.Open)));
+        Assert.False(Attached().GetProperty("state").GetProperty("window")[0].GetProperty("e").GetBoolean());
+
+        await cut.InvokeAsync(() => source.Apply(new GridChangeBatch<TestRow>(removedKeys: ["Trade"])));
+        await cut.InvokeAsync(() => { });
+
+        var sent = Payload(Assert.IsType<string>(_grid.Invocations["state"][^1].Arguments[0]));
+        Assert.False(Assert.Single(sent.GetProperty("window").EnumerateArray()).TryGetProperty("e", out _));
+    }
+
+    [Fact] // ADR-0862: the columns grouped by cross with the panel, one that is not groupable says so, and what is asked reaches the Consumer
+    public async Task ADR0862_the_columns_grouped_by_cross_and_an_ask_reaches_OnGroupedByChanged()
+    {
+        IReadOnlyList<string>? asked = null;
+        GridColumn<TestRow>[] columns = [Columns[0], new("Amount", ColumnType.Number, r => r.Amount) { IsGroupable = false }];
+        var cut = Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => ps
+            .Add(g => g.Source, Grouped(TestRows.Window())).Add(g => g.Columns, columns)
+            .Add(g => g.ShowGroupPanel, true).Add(g => g.GroupedBy, ["Book"]).Add(g => g.OnGroupedByChanged, (IReadOnlyList<string> by) => asked = by));
+
+        var attached = Attached();
+        var options = attached.GetProperty("options");
+        Assert.True(options.GetProperty("showGroupPanel").GetBoolean());
+        Assert.Equal(["Book"], options.GetProperty("groupedBy").EnumerateArray().Select(name => name.GetString()));
+        Assert.Contains("\"groupable\":false", Assert.IsType<string>(Assert.Single(_module.Invocations["attach"]).Arguments[2]), StringComparison.Ordinal);
+
+        await cut.InvokeAsync(() => Bridge().Heard("groupedByChanged", Payload("""["Amount","Book"]""")));
+        Assert.Equal(["Amount", "Book"], asked);
+
+        Assert.Contains("ADR-0862", Assert.Throws<InvalidOperationException>(() => Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => ps
+            .Add(g => g.Rows, TestRows.Window()).Add(g => g.Columns, Columns).Add(g => g.ShowGroupPanel, true))).Message, StringComparison.Ordinal);
     }
 
     // A Consumer's own source, whose Window starts past the group rows that head it.

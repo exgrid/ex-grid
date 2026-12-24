@@ -1,9 +1,60 @@
 #nullable enable
+const ExGrid.Chrome.GridCommandIds.GroupBy = "group-by" -> string!
+const ExGrid.Chrome.GridCommandIds.Ungroup = "ungroup" -> string!
+const ExGrid.Chrome.GridLabelIds.GroupPanel = "group-panel" -> string!
+const ExGrid.Chrome.GridLabelIds.GroupPanelEmpty = "group-panel-empty" -> string!
+const ExGrid.Chrome.GridLabelIds.GroupPanelRemove = "group-panel-remove" -> string!
+ExGrid.Components.ExGrid<TRow>.GroupedBy.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExGrid.Components.ExGrid<TRow>.GroupedBy.set -> void
+ExGrid.Components.ExGrid<TRow>.OnGroupedByChanged.get -> Microsoft.AspNetCore.Components.EventCallback<System.Collections.Generic.IReadOnlyList<string!>!>
+ExGrid.Components.ExGrid<TRow>.OnGroupedByChanged.set -> void
+ExGrid.Components.ExGrid<TRow>.RowDepth.get -> System.Func<TRow!, int>?
+ExGrid.Components.ExGrid<TRow>.RowDepth.set -> void
+ExGrid.Components.ExGrid<TRow>.ShowGroupPanel.get -> bool
+ExGrid.Components.ExGrid<TRow>.ShowGroupPanel.set -> void
+ExGrid.GridColumn<TRow>.IsGroupable.get -> bool
+ExGrid.GridColumn<TRow>.IsGroupable.init -> void
+ExGrid.InMemoryGridSource<TRow>.Tree.get -> ExGrid.Rows.RowTree<TRow>?
+ExGrid.Rows.GridRowTree<TRow>
+ExGrid.Rows.GridRowTree<TRow>.FilterKeeps.get -> ExGrid.Rows.GridTreeFilter
+ExGrid.Rows.GridRowTree<TRow>.FilterKeeps.init -> void
+ExGrid.Rows.GridRowTree<TRow>.GridRowTree(System.Func<TRow, object?>! parentKey) -> void
+ExGrid.Rows.GridRowTree<TRow>.HasChildren.get -> System.Func<TRow, bool>?
+ExGrid.Rows.GridRowTree<TRow>.HasChildren.init -> void
+ExGrid.Rows.GridRowTree<TRow>.HoldParentRows.get -> bool
+ExGrid.Rows.GridRowTree<TRow>.HoldParentRows.init -> void
+ExGrid.Rows.GridRowTree<TRow>.OpenLevels.get -> int?
+ExGrid.Rows.GridRowTree<TRow>.OpenLevels.init -> void
+ExGrid.Rows.GridRowTree<TRow>.ParentKey.get -> System.Func<TRow, object?>!
+ExGrid.Rows.GridRowTree<TRow>.ParentRow.get -> System.Func<ExGrid.Rows.GridTreeNode<TRow>!, TRow>?
+ExGrid.Rows.GridRowTree<TRow>.ParentRow.init -> void
+ExGrid.Rows.GridTreeFilter
+ExGrid.Rows.GridTreeFilter.Branches = 1 -> ExGrid.Rows.GridTreeFilter
+ExGrid.Rows.GridTreeFilter.Parents = 0 -> ExGrid.Rows.GridTreeFilter
+ExGrid.Rows.GridTreeNode<TRow>
+ExGrid.Rows.GridTreeNode<TRow>.Aggregate(ExGrid.Data.Aggregation aggregation, System.Func<TRow, object?>! value, ExGrid.Rows.GridTreeRows over = ExGrid.Rows.GridTreeRows.Leaves) -> ExGrid.Data.AggregateResult
+ExGrid.Rows.GridTreeNode<TRow>.Depth.get -> int
+ExGrid.Rows.GridTreeNode<TRow>.IsOpen.get -> bool
+ExGrid.Rows.GridTreeNode<TRow>.Leaves.get -> System.Collections.Generic.IReadOnlyList<TRow>!
+ExGrid.Rows.GridTreeNode<TRow>.Row.get -> TRow
+ExGrid.Rows.GridTreeNode<TRow>.Rows.get -> System.Collections.Generic.IReadOnlyList<TRow>!
+ExGrid.Rows.GridTreeRows
+ExGrid.Rows.GridTreeRows.All = 1 -> ExGrid.Rows.GridTreeRows
+ExGrid.Rows.GridTreeRows.Leaves = 0 -> ExGrid.Rows.GridTreeRows
+ExGrid.Rows.RowGroups<TRow>.DepthOf.get -> System.Func<TRow, int>!
+ExGrid.Rows.RowTree<TRow>
+ExGrid.Rows.RowTree<TRow>.DepthOf.get -> System.Func<TRow, int>!
+ExGrid.Rows.RowTree<TRow>.IsOpen.get -> System.Func<TRow, bool?>!
+ExGrid.Rows.RowTree<TRow>.NodeOf(TRow row) -> ExGrid.Rows.GridTreeNode<TRow>?
+ExGrid.Rows.RowTree<TRow>.OpenLevels(int count) -> void
+ExGrid.Rows.RowTree<TRow>.OpenTo(object! key) -> void
+ExGrid.Rows.RowTree<TRow>.SetOpen(TRow row, bool open) -> void
 ExGrid.ShapedColumn.Tone.get -> ExGrid.ShapedTone?
 ExGrid.ShapedColumn.Tone.init -> void
 ExGrid.ShapedTone
 ExGrid.ShapedTone.Negative = 1 -> ExGrid.ShapedTone
 ExGrid.ShapedTone.Sign = 0 -> ExGrid.ShapedTone
+static ExGrid.GridSource.From<TRow>(System.Collections.Generic.IReadOnlyList<TRow>! rows, ExGrid.Rows.GridRowTree<TRow>! tree, System.Func<TRow, object!>! rowKey, System.Func<System.Collections.Generic.IReadOnlyList<TRow>!, System.Collections.Generic.IReadOnlyList<TRow>!>? trailingRows = null, System.TimeProvider? clock = null) -> ExGrid.InMemoryGridSource<TRow>!
 static ExGrid.GridViewStateJson.Read<TRow>(string! json, System.Collections.Generic.IEnumerable<ExGrid.GridColumn<TRow>!>! columns) -> ExGrid.GridViewState!
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.Rows.RowToggled<TRow!>!>
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.set -> void

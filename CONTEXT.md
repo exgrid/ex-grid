@@ -1147,7 +1147,26 @@ grid's: `GridSource.from` makes Row Groups, orders them and holds which are open
 Window in which some rows play the Group or the Total role (**Row Kind**), draws a row's toggle where it is
 told whether the row is open, and notifies a press. A closed Row Group's rows are not in the result
 ([ADR-0710](./docs/adr/0710-the-bundled-source-groups-its-rows-and-the-grid-still-computes-nothing.md)).
-_Avoid_: outline, tree, parent and child (the grid is told no depth), Header Group (columns), pivot group
+_Avoid_: outline, tree, parent and child (a group row is made, not one of the data), Header Group (columns), pivot group
+
+**Row Tree**:
+The rows of a result shown each under its **parent row**, which it names by Row Key. A parent is one of the data's own rows,
+unlike a **Row Group**'s group row, and may show figures of the rows under it in place of its own. Like Row Groups it is the
+**source's**: `GridSource.from` arranges the rows and holds which are open, and the grid is told of no parent and no child
+([ADR-0861](./docs/adr/0861-the-bundled-source-shows-rows-as-a-tree-by-their-parents-keys.md)).
+_Avoid_: tree data, nested rows, master-detail (a panel under a row), Row Group (rows that share a value)
+
+**Group Panel**:
+The band above the header that holds the columns the rows are grouped by, outermost first, each as a chip. A header dropped on it asks
+to group by that column. The **Consumer** holds the list and groups the source by it; the grid only says what was asked
+([ADR-0862](./docs/adr/0862-the-columns-grouped-by-stand-in-a-band-above-the-header.md)).
+_Avoid_: group bar, drop zone, pivot area (**ExPivot**'s Areas make a report)
+
+**Row Depth**:
+How many rows a row stands under, 0 for the outermost, as the Consumer or the source declares it (`rowDepth`). The grid sets the
+row's toggle and text in by it and tells assistive technology the level; it learns no parent and no children, and computes
+nothing from it ([ADR-0860](./docs/adr/0860-a-row-says-how-deep-it-stands-and-the-grid-sets-it-in.md)).
+_Avoid_: level (a group's place among the columns grouped by), indent (what is painted), hierarchy
 
 **Held Group Row**:
 The group row of an open **Row Group** kept under the header while the group's rows scroll by. It is the row itself at its

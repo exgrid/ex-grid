@@ -96,7 +96,9 @@ ADR-0063s. So **a branch takes numbers only from a block reserved for it here.**
 | 0740–0749 | other threads of the same project | Reserved by the project's coordinator on 2026-12-22 (.NET 11); that branch writes its own row |
 | 0750–0759 | `claude/project-thread-cop3fu` | ExChart's bars (ADR-0750, asked for by the user 2026-12-24), the same bars lying across (ADR-0753), its waterfall (ADR-0751), the names of every labels axis (ADR-0754), ExPivot's pivot chart (ADR-0752) and the groups those names stand in (ADR-0755), one pull request each. Given by the project's coordinator on 2026-12-24, with 0760–0819 to other threads of the same project, which write their own rows. Reserved in the branch's own pull request: a session cannot push to `main` |
 | 0760–0819 | other threads of the same project | Reserved by the project's coordinator on 2026-12-24, a block of ten each (key figures and a figure view, a Sheet's conditional formats, ExPivot's Later rows, undo in ExGrid, an AI's charts and sheets, ExChart's features); each branch writes its own row |
-| 0820– | free | reserve a block of ten |
+| 0820–0859 | other threads of the same project | Given by the project's coordinator on 2026-12-24; each branch writes its own row |
+| 0860–0869 | `claude/project-thread-4hpy5s` | ExGrid's tree: a row says how deep it stands (ADR-0860), the bundled source shows rows as a tree by their parents' keys (ADR-0861), and the Group Panel above the header (ADR-0862). Reserved in the branch's own pull request: a session cannot push to `main` |
+| 0870– | free | reserve a block of ten |
 
 ## ExSheet tickets (`docs/specs/exsheet/issues/`)
 

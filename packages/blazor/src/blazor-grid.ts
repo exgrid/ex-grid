@@ -25,7 +25,7 @@ import { WriteGate } from './write-gate';
 /** The events .NET listens to: each one the component has a handler for, and no other, since a grid given a
  * handler can behave otherwise than one without (a grid without `onEdit` edits nothing). */
 export type HeardKind =
-    | 'selectionChanged' | 'edit' | 'paste' | 'fill' | 'clear' | 'undo' | 'redo' | 'refused' | 'columnWidthChanged' | 'columnOrderChanged'
+    | 'selectionChanged' | 'edit' | 'paste' | 'fill' | 'clear' | 'undo' | 'redo' | 'refused' | 'columnWidthChanged' | 'columnOrderChanged' | 'groupedByChanged'
     | 'columnHidden' | 'pinnedCountChanged' | 'headerGroupToggled' | 'rowToggled' | 'editingChanged' | 'editDiscarded' | 'editNotOpened' | 'cellDoubleClick' | 'leave' | 'overwriteNotice'
     | 'action' | 'nameBoxEntered' | 'referenceKeyColoursChanged' | 'declaredKey' | 'selectionSummaryChanged' | 'summaryFiguresChanged'
     | 'replace' | 'mark' | 'parentWithoutHeight' | 'fontProblem';
@@ -75,6 +75,8 @@ export interface WireOptions extends Partial<Pick<GridOptions<BlazorRow>, Passed
     readonly rowKinds?: true;
     /** The column whose cells draw a row's toggle (ADR-0710): whether a row is open comes with it. */
     readonly rowToggleColumn?: string;
+    /** Whether the Consumer answers how deep each row stands, which comes with the row (ADR-0860). */
+    readonly rowDepths?: true;
     /** Whether the Consumer answers cells' Font, Fill and Borders, which come with each row (ADR-0050 item 15). */
     readonly appearances?: true;
     /** Whether the Consumer answers when cells changed, which comes with each row (ADR-0068). */
@@ -115,13 +117,13 @@ export interface WirePointedAt {
 type PassedOption =
     | 'density' | 'rowHeight' | 'headerHeight' | 'viewportHeight' | 'viewportWidth' | 'pinnedColumnCount' | 'pinnedRowCount' | 'pinnedTrailingRowCount' | 'virtualiseColumns' | 'stripeRows'
     | 'highlightFocusRow' | 'highlightFocusColumn' | 'highlightHoverRow' | 'hideColumnMenu' | 'headerDisplay' | 'hideCopyWithHeaders' | 'ariaLabel' | 'headerClickSelects' | 'pasteMaySpill' | 'findsHeaders'
-    | 'showSelectionSummary' | 'copyCellCap' | 'pasteByteCap' | 'headerGroups' | 'showFillHandle' | 'showFormulaBar' | 'outlinedColumns'
+    | 'showSelectionSummary' | 'copyCellCap' | 'pasteByteCap' | 'headerGroups' | 'showFillHandle' | 'showFormulaBar' | 'showGroupPanel' | 'groupedBy' | 'outlinedColumns'
     | 'pageSize' | 'rangeRequestMargin' | 'rowHeadingWidth' | 'hideHeader' | 'summaryFigures' | 'declaredKeys' | 'changeHighlightDuration' | 'font';
 
 const passedOptions: readonly PassedOption[] = Object.freeze([
     'density', 'rowHeight', 'headerHeight', 'viewportHeight', 'viewportWidth', 'pinnedColumnCount', 'pinnedRowCount', 'pinnedTrailingRowCount', 'virtualiseColumns', 'stripeRows',
     'highlightFocusRow', 'highlightFocusColumn', 'highlightHoverRow', 'hideColumnMenu', 'headerDisplay', 'hideCopyWithHeaders', 'ariaLabel', 'headerClickSelects', 'pasteMaySpill', 'findsHeaders',
-    'showSelectionSummary', 'copyCellCap', 'pasteByteCap', 'headerGroups', 'showFillHandle', 'showFormulaBar', 'outlinedColumns',
+    'showSelectionSummary', 'copyCellCap', 'pasteByteCap', 'headerGroups', 'showFillHandle', 'showFormulaBar', 'showGroupPanel', 'groupedBy', 'outlinedColumns',
     'pageSize', 'rangeRequestMargin', 'rowHeadingWidth', 'hideHeader', 'summaryFigures', 'declaredKeys', 'changeHighlightDuration', 'font',
 ]);
 
@@ -704,7 +706,7 @@ export function parsed<T>(json: string): T {
 }
 
 type Handlers = Required<Pick<GridOptions<BlazorRow>,
-    | 'onSelectionChanged' | 'onEdit' | 'onPaste' | 'onFill' | 'onClear' | 'onUndo' | 'onRedo' | 'onRefused' | 'onColumnWidthChanged' | 'onColumnOrderChanged'
+    | 'onSelectionChanged' | 'onEdit' | 'onPaste' | 'onFill' | 'onClear' | 'onUndo' | 'onRedo' | 'onRefused' | 'onColumnWidthChanged' | 'onColumnOrderChanged' | 'onGroupedByChanged'
     | 'onColumnHidden' | 'onPinnedCountChanged' | 'onHeaderGroupToggled' | 'onRowToggled' | 'onEditingChanged' | 'onEditDiscarded' | 'onEditNotOpened' | 'onCellDoubleClick' | 'onLeave'
     | 'onOverwriteNotice' | 'onAction' | 'onNameBoxEntered' | 'onReferenceKeyColoursChanged' | 'onParentWithoutHeight' | 'onFontProblem'>>;
 
@@ -784,6 +786,7 @@ function handlers(dotnet: DotNetHandle, numbers: InputNumbers, write: Write, ask
         onRefused: (refusal: GridRefusal<BlazorRow>) => { send('refused', wireRefusal(refusal)); },
         onColumnWidthChanged: change => { send('columnWidthChanged', change); },
         onColumnOrderChanged: order => { send('columnOrderChanged', order); },
+        onGroupedByChanged: groupedBy => { send('groupedByChanged', groupedBy); },
         onColumnHidden: column => { send('columnHidden', column); },
         onPinnedCountChanged: count => { send('pinnedCountChanged', count); },
         onHeaderGroupToggled: toggle => { send('headerGroupToggled', toggle); },
@@ -987,6 +990,7 @@ interface Paint {
     readonly cellState: NonNullable<GridOptions<BlazorRow>['cellState']>;
     readonly rowKind: (row: BlazorRow) => RowKind;
     readonly rowOpen: (row: BlazorRow) => boolean | undefined;
+    readonly rowDepth: (row: BlazorRow) => number | undefined;
     readonly cellAppearance: (row: BlazorRow, column: GridColumn<BlazorRow>) => CellAppearance;
     readonly cellChangedAt: (row: BlazorRow, column: string) => number | undefined;
     /** The message function for the Consumer's judgement numbered `judgement`: the same while the number is, and
@@ -1018,6 +1022,7 @@ function cellPaint(dotnet: DotNetHandle, columns: ColumnSet): Paint {
         // Each comes with its row, as a state does: a row whose kind, appearance or change times change is another object.
         rowKind: (row: BlazorRow): RowKind => row.kind ?? 'detail', // oxlint-disable-line ex-grid/no-stand-in-default -- a Detail row crosses with no kind (RowPaint.WriteRow)
         rowOpen: (row: BlazorRow): boolean | undefined => row.open,
+        rowDepth: (row: BlazorRow): number | undefined => row.depth,
         cellAppearance: (row: BlazorRow, column: GridColumn<BlazorRow>): CellAppearance => {
             if (row.appearances === undefined) return noAppearance;
             const appearance = row.appearances[columns.indexOf(column)];
@@ -1067,6 +1072,7 @@ function gridOptions(
         ...(wire.cellStates === true ? { cellState: paint.cellState } : {}),
         ...(wire.rowKinds === true ? { rowKind: paint.rowKind } : {}),
         ...(wire.rowToggleColumn === undefined ? {} : { rowToggleColumn: wire.rowToggleColumn, rowOpen: paint.rowOpen, onRowToggled: heard.onRowToggled }),
+        ...(wire.rowDepths === true ? { rowDepth: paint.rowDepth } : {}),
         ...(wire.appearances === true ? { cellAppearance: paint.cellAppearance } : {}),
         ...(wire.changeTimes === true ? { cellChangedAt: paint.cellChangedAt } : {}),
         ...(wire.marks === true ? { marks: asked.marks } : {}),
@@ -1097,6 +1103,7 @@ function gridOptions(
         ...(hears.has('refused') ? { onRefused: heard.onRefused } : {}),
         ...(hears.has('columnWidthChanged') ? { onColumnWidthChanged: heard.onColumnWidthChanged } : {}),
         ...(hears.has('columnOrderChanged') ? { onColumnOrderChanged: heard.onColumnOrderChanged } : {}),
+        ...(hears.has('groupedByChanged') ? { onGroupedByChanged: heard.onGroupedByChanged } : {}),
         ...(hears.has('columnHidden') ? { onColumnHidden: heard.onColumnHidden } : {}),
         ...(hears.has('pinnedCountChanged') ? { onPinnedCountChanged: heard.onPinnedCountChanged } : {}),
         ...(hears.has('headerGroupToggled') ? { onHeaderGroupToggled: heard.onHeaderGroupToggled } : {}),

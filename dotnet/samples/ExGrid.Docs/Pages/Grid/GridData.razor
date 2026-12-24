@@ -299,11 +299,27 @@
             Selection is dropped, since the rows under it have moved.
         </p>
         <p>
+            A fourth, <code>RowDepth</code>, says how deep a row stands, and the grid sets its toggle and its text in by
+            one toggle's width for each level: hand it <code>Groups.DepthOf</code>. The value is as it was, so a copy and
+            a search see the name without an indent, and a screen reader is told the level.
+        </p>
+        <p>
             While an open group's rows scroll by, its row stays under the header, one row for each level, so you can see
             whose rows you are reading. It is the row itself: press its toggle there and the group closes, and the page
             goes to it. The rows held take at most half the height, and none is held under a pager. Set
             <code>HoldGroupRows</code> to false on the grouping to let them scroll away. A source of your own has the
             same by being an <code>IGroupSpansSource</code>, which says how far each open group reaches.
+        </p>
+        <p>
+            To let the user choose the columns, set <code>ShowGroupPanel</code>. A band above the header, as high as the
+            header row and taken off <code>ViewportHeight</code>, shows the columns in <code>GroupedBy</code>, outermost
+            first. Drop a header on it to group by that column, drag a chip onto another to take its place, and press a
+            chip's &times; to stop. The grid only asks: <code>OnGroupedByChanged</code> hands you the whole new list of
+            names, for you to pass to <code>Groups.SetBy</code> and set as <code>GroupedBy</code>. The column menu has the
+            same as <em>Group by this column</em> and <em>Stop grouping by this column</em>, for the keyboard and for a
+            finger, and it has them without the band too. Set <code>IsGroupable</code> to false on a column that makes no
+            sense as a group, such as an amount. While the band is shown, dragging along the headers no longer selects
+            columns.
         </p>
         <p>Three things to know:</p>
         <ul>
@@ -322,15 +338,73 @@
         </ul>
         <p>
             In ExGrid for React it is <code>GridSource.from(rows, { grouping: { by, groupRow, subtotalRow } })</code>, and
-            <code>rowToggleColumn</code>, <code>rowOpen</code> and <code>onRowToggled</code> on the grid; the option is
-            <code>holdGroupRows</code>, and a source of your own hands <code>groupSpans</code> in its state. To turn rows into
+            <code>rowToggleColumn</code>, <code>rowOpen</code>, <code>rowDepth</code> and <code>onRowToggled</code> on the
+            grid, with <code>source.groups.depthOf</code> for the depth; the option is
+            <code>holdGroupRows</code>, and a source of your own hands <code>groupSpans</code> in its state. The band is
+            <code>showGroupPanel</code>, <code>groupedBy</code> and <code>onGroupedByChanged</code>, and a column's option is
+            <code>groupable</code>. To turn rows into
             columns as well, or to let the user choose the figures, use <a href="expivot">ExPivot</a>.
         </p>
         <DocsExample Title="Positions grouped by desk and instrument" Builtin="typeof(GroupedRows)" Mud="typeof(GroupedRowsMud)"
                      Files="@(["Examples/Grid/GroupedLine.cs"])">
             Open a desk with its toggle, or put the Focus on its name and press Space. Sort by P&amp;L from its header: the
             desks change places by their subtotals, and the lines inside each are sorted too. Filter Instrument: the
-            figures follow, and a desk with nothing left goes. Open a desk and scroll: its row stays at the top.
+            figures follow, and a desk with nothing left goes. Open a desk and scroll: its row stays at the top. Drag
+            Instrument in the band onto Desk, and the instruments are outermost; press a chip's &times; to stop grouping by it.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Rows as a tree">
+        <p>
+            Where your rows already name the row they are part of, an account in an account or a person under a manager, give
+            <code>GridSource.From</code> a <code>GridRowTree</code> with the parent's Row Key, and a <code>rowKey</code>.
+            Each row stands under its parent, siblings in the order you gave them or by the Sort. The grid's
+            <code>RowToggleColumn</code>, <code>RowOpen</code>, <code>RowDepth</code> and <code>OnRowToggled</code> are
+            those of row groups above, answered by the source's <code>Tree</code>.
+        </p>
+        <p>
+            Set <code>ParentRow</code> and a parent shows figures from the rows under it. You are handed the parent and
+            answer the row to show in its place: a copy of it with the sums put in. <code>Aggregate</code> adds up the rows
+            that have none under them, so nothing is counted twice; pass <code>GridTreeRows.All</code> where a parent has an amount
+            of its own as well. The row you hold is not changed, so build an edit on
+            <code>Tree.NodeOf(row).Row</code>: one built on the row shown would write a sum into your data, and is refused.
+        </p>
+        <p>
+            A Filter leaves the rows that match and every parent over them, and the sums are of the rows that match. It
+            opens nothing: a match under a closed row shows when you open that row. Set <code>FilterKeeps</code> to <code>GridTreeFilter.Branches</code> to keep everything under
+            a match as well.
+        </p>
+        <p>Four things to know:</p>
+        <ul>
+            <li>
+                As with groups, the rows under a closed row are not in the result: they are not selected, copied, found or
+                marked. <code>Tree.OpenTo</code> opens the parents over a row you want to show.
+            </li>
+            <li>
+                A row under a key that no row has, or under itself, is refused by name, and so is a Change Batch that would
+                leave one. Remove a parent with the rows under it, or move them first.
+            </li>
+            <li>
+                To load children when they are asked for, answer <code>HasChildren</code>. The row then shows a closed
+                toggle; when it is pressed, open it with <code>Tree.SetOpen</code> and add the rows with <code>Apply</code>.
+            </li>
+            <li>
+                A parent is one of your rows, so it is edited, selected and marked like any other. Marking it does not
+                mark the rows under it.
+            </li>
+        </ul>
+        <p>
+            In ExGrid for React it is
+            <code>GridSource.from(rows, { rowKey, tree: { parentKey, parentRow, openLevels } })</code>, with
+            <code>source.tree.isOpen</code>, <code>depthOf</code>, <code>setOpen</code> and <code>nodeOf</code>;
+            <code>filterKeeps</code> is <code>'parents'</code> or <code>'branches'</code>, and an aggregate over a parent as
+            well takes <code>'rows'</code>.
+        </p>
+        <DocsExample Title="A budget by account" Builtin="typeof(AccountTree)" Mud="typeof(AccountTreeMud)"
+                     Files="@(["Examples/Grid/BudgetLine.cs"])">
+            Open Rent and type another budget for London: Rent, Places and Running costs follow. Their own budgets are sums and
+            take no edit. Open all and filter Account for Compute: it stays under its parents, and their sums are of it
+            alone. Sort by Left: accounts change places within the one they are part of.
         </DocsExample>
     </DocsSection>
 
@@ -339,6 +413,9 @@
         <ApiTable Type="typeof(GridRowGrouping<>)" />
         <ApiTable Type="typeof(GridRowGroup<>)" />
         <ApiTable Type="typeof(RowGroups<>)" />
+        <ApiTable Type="typeof(GridRowTree<>)" />
+        <ApiTable Type="typeof(GridTreeNode<>)" />
+        <ApiTable Type="typeof(RowTree<>)" />
         <ApiTable Type="typeof(FetchingGridSource<>)" />
         <ApiTable Type="typeof(GridQuery)" />
         <ApiTable Type="typeof(GridPage<>)" />

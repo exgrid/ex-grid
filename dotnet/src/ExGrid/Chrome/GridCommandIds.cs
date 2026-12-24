@@ -41,6 +41,14 @@ public static class GridCommandIds
     /// where a width change is heard. Its words are <see cref="ColumnWidthLabelIds"/>.</summary>
     public const string ColumnWidth = "column-width";
 
+    /// <summary>Groups the rows by the column, inside those they are grouped by already; shown on a grid that hears a
+    /// grouping (ADR-0862).</summary>
+    public const string GroupBy = "group-by";
+
+    /// <summary>Takes the column out of those the rows are grouped by; shown in place of <see cref="GroupBy"/> on one of them
+    /// (ADR-0862).</summary>
+    public const string Ungroup = "ungroup";
+
     /// <summary>Selects the whole column: ExGrid's explicit column selection, for an input with no Shift+click
     /// (ADR-0700 section 10).</summary>
     public const string SelectColumn = "select-column";

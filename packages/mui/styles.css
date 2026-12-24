@@ -57,6 +57,10 @@
     --ex-placeholder-background: var(--mui-palette-action-hover);
     --ex-resize-guide-color: var(--mui-palette-primary-main);
     --ex-drop-indicator-color: var(--mui-palette-primary-main);
+    /* A Group Panel's chip is a filled one (ADR-0862). */
+    --ex-group-chip-background: var(--mui-palette-action-selected);
+    --ex-group-chip-border-color: transparent;
+    --ex-group-chip-radius: 16px;
     /* The Size Tip (ADR-0052): the colours MUI gives its own Tooltip. */
     --ex-size-tip-background: var(--mui-palette-Tooltip-bg);
     --ex-size-tip-color: var(--mui-palette-common-white);

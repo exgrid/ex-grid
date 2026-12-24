@@ -36,7 +36,7 @@ internal sealed record MadeRow(RowGroupId Id, bool Heads);
 /// them, and sibling groups are ordered by the same Sort, read from the group rows the Consumer made, and then by
 /// their own values.
 /// </summary>
-internal sealed class RowGroupArranger<TRow>
+internal sealed class RowGroupArranger<TRow> : IRowArranger<TRow>
 {
     private sealed class Kept(GridRowGroup<TRow> group, TRow groupRow)
     {
@@ -86,7 +86,7 @@ internal sealed class RowGroupArranger<TRow>
     }
 
     /// <summary>What is grouped by, what is open and what is kept, as it stands: the answer puts it back.</summary>
-    internal Action Held()
+    public Action Held()
     {
         var (by, levels, set, kept) = (_by, _openLevels, _set, _kept);
         return () => (_by, _openLevels, _set, _kept) = (by, levels, set, kept);
@@ -95,6 +95,10 @@ internal sealed class RowGroupArranger<TRow>
     internal GridRowGroup<TRow>? GroupOf(TRow row) => StandingOf(row)?.Group;
 
     internal bool? IsOpen(TRow row) => StandingOf(row) is { Heads: true } standing ? standing.Group.IsOpen : null;
+
+    /// <summary>How deep a row stands that this grouping shows; a trailing row, which stands under no group, is the source's
+    /// to say (ADR-0860).</summary>
+    internal int DepthOf(TRow row) => StandingOf(row)?.Group.Level ?? _by.Count;
 
     internal void SetOpen(TRow row, bool open)
     {
@@ -107,8 +111,8 @@ internal sealed class RowGroupArranger<TRow>
     /// <summary>The Window over <paramref name="result"/>, which <paramref name="sorts"/> put in order reading
     /// <paramref name="columns"/>, and beside each row what a row the grouping made stands for, null for a row of the
     /// result; and how far each open group reaches, null where none is to be held (ADR-0711).</summary>
-    internal (List<TRow> Rows, List<MadeRow?> MadeFor, GridGroupSpans<TRow>? Spans) Arrange(
-        IReadOnlyList<TRow> result, IReadOnlyList<ColumnInfo<TRow>> columns, IReadOnlyList<SortSpec> sorts)
+    public Arrangement<TRow> Arrange(
+        IReadOnlyList<TRow> result, TRow[]? held, IReadOnlyList<ColumnInfo<TRow>> columns, IReadOnlyList<SortSpec> sorts)
     {
         var rows = new List<TRow>(result.Count);
         var madeFor = new List<MadeRow?>(result.Count);
@@ -117,7 +121,7 @@ internal sealed class RowGroupArranger<TRow>
         Walk(result, 0, [], null);
         // Taken in only once every row was made: a function that throws leaves what was kept as it was.
         _kept = kept;
-        return (rows, madeFor, _holds && _by.Count > 0 ? new(_by.Count, spans.AsReadOnly()) : null);
+        return new(rows, madeFor, _holds && _by.Count > 0 ? new(_by.Count, spans.AsReadOnly()) : null, result, Signs: null);
 
         void Walk(IReadOnlyList<TRow> within, int level, IReadOnlyList<object?> path, RowGroupId? above)
         {

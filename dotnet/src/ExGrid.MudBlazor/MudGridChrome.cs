@@ -219,6 +219,8 @@ public sealed class MudGridChrome : IGridChrome
         GridCommandIds.MoveLeft => Icons.Material.Filled.KeyboardArrowLeft,
         GridCommandIds.MoveRight => Icons.Material.Filled.KeyboardArrowRight,
         GridCommandIds.ColumnWidth => Icons.Material.Filled.SettingsEthernet,
+        GridCommandIds.GroupBy => Icons.Material.Filled.PlaylistAdd,
+        GridCommandIds.Ungroup => Icons.Material.Filled.PlaylistRemove,
         GridCommandIds.Copy => Icons.Material.Filled.ContentCopy,
         GridCommandIds.CopyWithHeaders => Icons.Material.Filled.CopyAll,
         GridCommandIds.Paste => Icons.Material.Filled.ContentPaste,

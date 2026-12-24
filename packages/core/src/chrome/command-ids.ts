@@ -24,6 +24,12 @@ export const gridCommandIds = Object.freeze({
     moveRight: 'move-right',
     /** Opens the Column width form, where a width is typed (ADR-0581). */
     columnWidth: 'column-width',
+    /** Groups the rows by the column, inside those they are grouped by already; shown on a grid that hears a grouping
+     * (ADR-0862). */
+    groupBy: 'group-by',
+    /** Takes the column out of those the rows are grouped by; shown in place of {@link gridCommandIds.groupBy} on one of them
+     * (ADR-0862). */
+    ungroup: 'ungroup',
     /** Selects the whole column: ExGrid's explicit column selection, for an input with no Shift+click (ADR-0700
      * section 10). */
     selectColumn: 'select-column',
@@ -71,6 +77,12 @@ export const gridLabelIds = Object.freeze({
     nameBox: 'name-box',
     /** The Formula Bar's text field. */
     formulaBar: 'formula-bar',
+    /** The Group Panel, the band that holds the columns the rows are grouped by (ADR-0862). */
+    groupPanel: 'group-panel',
+    /** What the Group Panel says while it holds none (ADR-0862). */
+    groupPanelEmpty: 'group-panel-empty',
+    /** A Group Panel's button that takes a column out; `{label}` is the column's header (ADR-0862). */
+    groupPanelRemove: 'group-panel-remove',
     /** A header's ▾, which opens the column menu (ADR-0044). */
     columnMenu: 'column-menu',
     /** A header's ▾ on a column the Filter holds a spec for, which shows the filter's mark under either Header

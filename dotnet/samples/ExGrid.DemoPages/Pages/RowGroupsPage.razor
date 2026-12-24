@@ -8,6 +8,7 @@
 <p>
     Twenty-four trades the source gathers by desk and book, with a subtotal after each desk (ADR-0710). A press on a row's
     toggle, or Space on its cell, is said below and answered by the page, which opens or closes the group in its source.
+    The Group Panel above the header holds the columns grouped by (ADR-0862).
 </p>
 
 <p><span id="row-toggled" role="status">Toggled: @(_heard.Count == 0 ? "none" : string.Join("; ", _heard))</span></p>
@@ -16,8 +17,12 @@
         Source="_source"
         Columns="Columns"
         RowKind="KindOf"
+        ShowGroupPanel="true"
+        GroupedBy="_by"
+        OnGroupedByChanged="OnGroupedByChanged"
         RowToggleColumn="Name"
         RowOpen="_groups.IsOpen"
+        RowDepth="_groups.DepthOf"
         OnRowToggled="OnRowToggled"
         RowHeight="28"
         ViewportHeight="400"
@@ -47,12 +52,19 @@
         OpenLevels = 1,
     }, rowKey: line => line.Key);
     private RowGroups<Line> _groups = default!;
+    private IReadOnlyList<string> _by = ["Desk", "Book"];
 
     protected override void OnInitialized() => _groups = _source.Groups!;
 
+    private void OnGroupedByChanged(IReadOnlyList<string> names)
+    {
+        _groups.SetBy([.. names.Select(name => Columns.Single(column => column.Name == name))]);
+        _by = names;
+    }
+
     private void OnRowToggled(RowToggled<Line> toggle)
     {
-        _heard.Add($"{toggle.Row.Name.Trim()} {(toggle.Open ? "open" : "closed")}");
+        _heard.Add($"{toggle.Row.Name} {(toggle.Open ? "open" : "closed")}");
         _groups.SetOpen(toggle.Row, toggle.Open);
     }
 
@@ -61,7 +73,7 @@
         [.. Enumerable.Range(0, 24).Select(i => new Line($"t{i + 1}", RowKind.Detail, $"Trade {i + 1}", Desks[i % 3], i % 2 == 0 ? "London" : "Tokyo", (i + 1) * 1000))];
 
     private static Line HeadOf(GridRowGroup<Line> group) =>
-        new($"g:{Path(group)}", RowKind.Group, $"{new string('\u2003', group.Level)}{group.Value}", "", "", Sum(group));
+        new($"g:{Path(group)}", RowKind.Group, $"{group.Value}", "", "", Sum(group));
 
     private static string Path(GridRowGroup<Line> group) => string.Join('/', group.Path);
     private static int Sum(GridRowGroup<Line> group) => group.Rows.Sum(l => l.Notional);

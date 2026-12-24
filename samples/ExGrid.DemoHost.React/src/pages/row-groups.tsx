@@ -40,7 +40,7 @@ export function RowGroupsPage(): ReactElement {
         grouping: {
             by: [deskColumn, bookColumn],
             groupRow: group => ({
-                key: `g:${group.path.join('/')}`, kind: 'group', name: `${'\u2003'.repeat(group.level)}${String(group.value)}`, desk: '', book: '', notional: sum(group.rows),
+                key: `g:${group.path.join('/')}`, kind: 'group', name: String(group.value), desk: '', book: '', notional: sum(group.rows),
             }),
             subtotalRow: group => (group.level > 0 ? undefined : {
                 key: `s:${group.path.join('/')}`, kind: 'total', name: `Total ${String(group.value)}`, desk: '', book: '', notional: sum(group.rows),
@@ -48,9 +48,14 @@ export function RowGroupsPage(): ReactElement {
             openLevels: 1,
         },
     }));
+    const [by, setBy] = useState<readonly string[]>(['Desk', 'Book']);
+    const onGroupedByChanged = useCallback((names: readonly string[]) => {
+        source.groups.setBy(columns.filter(column => names.includes(column.name)).sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name)));
+        setBy(names);
+    }, [source]);
     const [heard, setHeard] = useState<readonly string[]>([]);
     const onRowToggled = useCallback(({ row, open }: GridRowToggled<Line>) => {
-        setHeard(before => [...before, `${row.name.trim()} ${open ? 'open' : 'closed'}`]);
+        setHeard(before => [...before, `${row.name} ${open ? 'open' : 'closed'}`]);
         source.groups.setOpen(row, open);
     }, [source]);
 
@@ -61,9 +66,10 @@ export function RowGroupsPage(): ReactElement {
             <p>
                 Twenty-four trades the source gathers by desk and book, with a subtotal after each desk (ADR-0710). A press on a row&apos;s
                 toggle, or Space on its cell, is said below and answered by the page, which opens or closes the group in its source.
+                The Group Panel above the header holds the columns grouped by (ADR-0862).
             </p>
             <p><span id="row-toggled" role="status">Toggled: {heard.length === 0 ? 'none' : heard.join('; ')}</span></p>
-            <ExGrid source={source} columns={columns} rowKind={kindOf} rowToggleColumn="Name" rowOpen={source.groups.isOpen} onRowToggled={onRowToggled}
+            <ExGrid source={source} columns={columns} showGroupPanel groupedBy={by} onGroupedByChanged={onGroupedByChanged} rowKind={kindOf} rowToggleColumn="Name" rowOpen={source.groups.isOpen} rowDepth={source.groups.depthOf} onRowToggled={onRowToggled}
                 rowHeight={28} viewportHeight={400} viewportWidth={600} />
         </>
     );

@@ -1,0 +1,33 @@
+@using ExGrid.Rows
+@* A budget whose lines name the line they are part of. The source shows them as a tree and holds which are open; the grid
+   draws the toggle and says when it is pressed (ADR-0861). *@
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ToolBarContent>
+        <MudSpacer />
+        <MudButton Size="Size.Small" OnClick="() => _tree.OpenLevels(9)">Open all</MudButton>
+        <MudButton Size="Size.Small" OnClick="() => _tree.OpenLevels(2)">Open two levels</MudButton>
+        <MudButton Size="Size.Small" OnClick="() => _tree.OpenLevels(0)">Close all</MudButton>
+    </ToolBarContent>
+    <ChildContent>
+        <ExGrid TRow="BudgetLine" Source="_source" Columns="_columns" Chrome="_chrome"
+                RowToggleColumn="Account" RowOpen="_tree.IsOpen" RowDepth="_tree.DepthOf"
+                OnRowToggled="t => _tree.SetOpen(t.Row, t.Open)" OnEdit="edit => BudgetLine.Write(_source, edit)"
+                ViewportHeight="400" ViewportWidth="ViewportSize.Stretch" />
+    </ChildContent>
+</MudExGridPaper>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+
+    private readonly InMemoryGridSource<BudgetLine> _source;
+    private readonly RowTree<BudgetLine> _tree;
+    // Held once: a new array on every render would paint every row again.
+    private readonly GridColumn<BudgetLine>[] _columns;
+
+    public AccountTreeMud()
+    {
+        _source = BudgetLine.Source();
+        _tree = _source.Tree!;
+        _columns = BudgetLine.ColumnsOver(_source);
+    }
+}
