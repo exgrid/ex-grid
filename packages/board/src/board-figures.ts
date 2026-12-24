@@ -62,8 +62,8 @@ function figure(view: BoundFigureView): string {
     return `: ${parts.join('; ')}.`;
 }
 
-function over(rows: number | undefined): string {
-    return rows === undefined || rows === 0 ? '' : `, over ${count(rows, 'row')}`;
+function over(rows: number): string {
+    return rows === 0 ? '' : `, over ${count(rows, 'row')}`;
 }
 
 // A trend as a chart's series is told: how many values, the first, the last, the least and the greatest.

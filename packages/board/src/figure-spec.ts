@@ -4,10 +4,11 @@
 
 import { FormatCode } from '@ex-grid/core';
 import {
-    aggregations, BoardInput, BoardRefusedError, decimalCompare, decimalText, isJsonArray, isJsonObject, jsonDoubleText, jsonMember, jsonMemberNames,
-    jsonRawText, jsonStringText, shapeColumn, type Aggregation, type DataShape, type JsonObject, type JsonValue, type SnapshotKind,
+    aggregations, BoardInput, BoardRefusedError, decimalText, isJsonArray, isJsonObject, jsonDoubleText, jsonMember, jsonMemberNames,
+    jsonRawText, jsonStringText, shapeColumn, ticksFromText, type Aggregation, type DataShape, type JsonObject, type JsonValue, type SnapshotKind,
 } from '@ex-grid/data';
 import { aggregationTitle } from '@ex-grid/pivot-engine';
+import { BoardRange, type BoardRangeEnd } from './board-range';
 import { dayText } from './describe-data';
 import type { ShapedTone } from './grid-view-spec';
 import { members } from './json-members';
@@ -78,21 +79,24 @@ export type FigureCondition =
         /** The values kept, `null` a Blank, each as the column's kind holds it. */
         readonly values: readonly BoardValue[];
     }
-    | {
-        /** The column. */
-        readonly column: string;
-        /** The column's kind, as its input declares it. */
-        readonly kind: SnapshotKind;
-        /** The least value kept, or undefined for no least. */
-        readonly from: FigureBound | undefined;
-        /** The greatest value kept, or undefined for no greatest; a date written without a time keeps its whole day. */
-        readonly to: FigureBound | undefined;
-    };
+    | FigureRange;
+
+/** A range of a column's values kept, both its ends included. */
+export interface FigureRange {
+    /** The column. */
+    readonly column: string;
+    /** The column's kind, as its input declares it. */
+    readonly kind: SnapshotKind;
+    /** The least value kept, or undefined for no least. */
+    readonly from: FigureBound | undefined;
+    /** The greatest value kept, or undefined for no greatest; a date written without a time keeps its whole day. */
+    readonly to: FigureBound | undefined;
+}
 
 /** An end of a range, kept itself. */
 export interface FigureBound {
     /** The value, as the column's kind holds it. */
-    readonly value: Exclude<BoardValue, string | boolean | null>;
+    readonly value: BoardRangeEnd;
     /** Whether it is a date written without a time, which stands for its whole day. */
     readonly day: boolean;
 }
@@ -398,10 +402,11 @@ function whereOf(spec: JsonObject, at: string, data: string, shape: DataShape, l
         members(written, rangeKeys, `${path}.${name}`, `The range of column '${name}'`);
         const [from, to] = [endOf(written, 'from', name, kind, path), endOf(written, 'to', name, kind, path)];
         if (from === undefined && to === undefined) throw new BoardRefusedError(`${path}.${name}`, `The range of column '${name}' has a 'from', a 'to' or both.`);
-        if (from !== undefined && to !== undefined && compareValues(from.value, lastOf(to)) > 0) {
+        const range: FigureRange = Object.freeze({ column: name, kind, from, to });
+        if (from !== undefined && to !== undefined && !rangeOf(range).keeps(from.value)) {
             throw new BoardRefusedError(`${path}.${name}`, `No value lies from ${valueText(from.value, kind)} to ${valueText(to.value, kind)}.`);
         }
-        return [Object.freeze({ column: name, kind, from, to })];
+        return [range];
     });
     return Object.freeze({ kept: Object.freeze(kept), lifted: Object.freeze(lifted) });
 }
@@ -421,16 +426,15 @@ function endOf(range: JsonObject, end: 'from' | 'to', column: string, kind: Snap
 /** The ticks of a day, 100 ns each. */
 const dayTicks = 864_000_000_000n;
 
-/** The greatest value a range's end keeps: itself, or the last tick of a day written without a time. */
-export function lastOf(bound: FigureBound): FigureBound['value'] {
-    return bound.day && typeof bound.value === 'bigint' ? bound.value + dayTicks - 1n : bound.value;
-}
+/** The ticks of the last day a date can be. */
+const lastDay = ticksFromText('9999-12-31');
 
-/** The order of two values of one kind, neither a Blank: negative where `a` is the lesser. */
-export function compareValues(a: FigureBound['value'], b: FigureBound['value']): number {
-    if (typeof a === 'object' && typeof b === 'object') return decimalCompare(a, b);
-    if (typeof a === 'object' || typeof b === 'object' || typeof a !== typeof b) throw new Error('Internal: two values of one column are of two kinds.');
-    return a < b ? -1 : a > b ? 1 : 0;
+/** The range a condition keeps: a date its end writes without a time keeps its whole day, up to the next one's midnight. */
+export function rangeOf({ column, from, to }: FigureRange): BoardRange {
+    const wholeDay = to?.day === true && typeof to.value === 'bigint' ? to.value : undefined;
+    const end = to === undefined ? {} : wholeDay === undefined ? { to: to.value }
+        : wholeDay < lastDay ? { before: wholeDay + dayTicks } : { to: wholeDay + dayTicks - 1n };
+    return new BoardRange(column, { from: from?.value, ...end });
 }
 
 // A value written for a column, read by its declared kind as data written in JSON is (ADR-0341): through the reader of

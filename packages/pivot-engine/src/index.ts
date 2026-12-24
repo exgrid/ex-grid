@@ -59,7 +59,7 @@ export {
     pivotQuery, queryForLayout,
 } from './cube/query';
 export type { PivotAnswerRest, PivotAnswerWindow, PivotNumber, PivotRestSide, PivotSourceRefusal, PivotSourceRefusalKind } from './cube/answer';
-export { PivotAnswer, PivotAnswerAxis, PivotAnswerBuilder, PivotAnswerValues, PivotRefusals, pivotNumberAverage, pivotNumberCanonical, pivotNumberValue } from './cube/answer';
+export { PivotAnswer, PivotAnswerAxis, PivotAnswerBuilder, PivotAnswerValues, PivotLeafTotal, PivotRefusals, pivotNumberAverage, pivotNumberCanonical, pivotNumberValue } from './cube/answer';
 export { PivotCube } from './cube/cube';
 export type {
     PivotDetailRecord, PivotDetailValue, PivotFetchers, PivotServerChangeBatch, PivotServerChanged, PivotServerNotice, PivotSource, PivotSourceChanged,

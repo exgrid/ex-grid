@@ -4,6 +4,7 @@
 
 ```ts
 
+import type { AggregateResult } from '@ex-grid/data';
 import { Aggregation } from '@ex-grid/data';
 import { ChangeBatch } from '@ex-grid/data';
 import type { HeldNumberConventions } from '@ex-grid/data';
@@ -181,6 +182,7 @@ export class PivotAnswer {
     readonly isLevels: boolean;
     get isRefused(): boolean;
     readonly leafCount: number;
+    merged(query: PivotQuery, leaves: Iterable<number>): PivotLeafTotal;
     mismatch(query: PivotQuery): string | undefined;
     recordsAt(leaf: number): number;
     readonly refusal: PivotSourceRefusal | undefined;
@@ -621,6 +623,12 @@ export function pivotLeafBound(layout: PivotLayout, counts: PivotItemCounts): nu
 
 // @public
 export const pivotLeafBoundMost: number;
+
+// @public
+export class PivotLeafTotal {
+    read(value: number, aggregation: PivotAggregation): AggregateResult;
+    readonly recordCount: number;
+}
 
 // @public
 export interface PivotLevelOrder {

@@ -12,11 +12,13 @@ export { boardDefaultRowHeight, boardInput, boardVersion, boardView, readBoard }
 export type { GridViewSpecReading, ShapedColumn, ShapedTone } from './grid-view-spec';
 export { readGridViewSpec } from './grid-view-spec';
 export type {
-    DifferenceTone, FigureBound, FigureComparison, FigureCondition, FigureMeasure, FigurePart, FigureSpecReading, FigureTrend, TrendPeriod,
+    DifferenceTone, FigureBound, FigureComparison, FigureCondition, FigureMeasure, FigurePart, FigureRange, FigureSpecReading, FigureTrend, TrendPeriod,
 } from './figure-spec';
 export type { FigureCompared, FigureShown, FigureText, FigureTrendPoint, FigureTrendShown } from './figure';
 export type { ShapedGrid, ShapedRow } from './shaped-grid';
 export { checkShapedPage, dateFormat, dateTimeFormat, fetchedColumns, integerFormat, shapedColumns, shapedGrid, shapedRows } from './shaped-grid';
+export type { BoardRangeEnd, BoardRangeEnds } from './board-range';
+export { BoardRange } from './board-range';
 export type { BoardValue } from './link-condition';
 export { LinkCondition, narrowedPositions, narrowedSnapshot } from './link-condition';
 export { BoardOutput } from './board-output';

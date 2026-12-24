@@ -12,7 +12,7 @@
 // passing the question's window limit is answered as a window: its siblings from where the window starts, a
 // margin on either side, and rest cells merging the siblings beyond each margin, one a shown column group.
 
-import type { SnapshotDecimal } from '@ex-grid/data';
+import type { AggregateResult, SnapshotDecimal } from '@ex-grid/data';
 import { decimalCanonical, decimalDivide, decimalEquals, decimalToNumber } from '../aggregates/exact-decimal';
 import { PartColumns, partsText } from '../aggregates/parts';
 import { itemKeyText, pivotItemKey, publicKeyId, type PivotItemKey } from '../items/item-key';
@@ -342,6 +342,32 @@ function checkDepth(axes: readonly PivotAnswerAxis[], cell: number): void {
     }
 }
 
+let makeTotal: (recordCount: number, values: readonly PartColumns[]) => PivotLeafTotal;
+
+/** Some leaves of an answer merged into one set of records ({@link PivotAnswer.merged}). */
+export class PivotLeafTotal {
+    /** How many records the leaves hold, whatever their values. */
+    readonly recordCount: number;
+    readonly #values: readonly PartColumns[];
+
+    private constructor(recordCount: number, values: readonly PartColumns[]) {
+        this.recordCount = recordCount;
+        this.#values = values;
+        Object.freeze(this);
+    }
+
+    static {
+        makeTotal = (recordCount, values) => new PivotLeafTotal(recordCount, values);
+    }
+
+    /** An Aggregation of a field in Values over the leaves' records, the field by its place in the question. An
+     * Aggregation that reads a part the question did not ask for throws. */
+    read(value: number, aggregation: PivotAggregation): AggregateResult {
+        if (!Number.isInteger(value) || value < 0 || value >= this.#values.length) throw new RangeError(`The question has ${this.#values.length} fields in Values.`);
+        return elementAt(this.#values, value).result(0, aggregation);
+    }
+}
+
 /** A Pivot Source's answer: the Leaf Aggregates under a Source Version, or a refusal. */
 export class PivotAnswer {
     /** The refusal, when the source refused. */
@@ -432,6 +458,27 @@ export class PivotAnswer {
         if (this.#windowing.windows.length === 0) return undefined;
         const code = elementAt(this.#windowing.rests, cell);
         return code < 0 ? undefined : { window: Math.floor(code / 2), side: code % 2 === 0 ? 'before' : 'after' };
+    }
+
+    /**
+     * The leaves given merged into one set of records, as a total of a report merges the leaves beneath it (ADR-0066):
+     * the sum of their sums and their variances merged, never a total of totals, so what is read of it is what the records
+     * themselves would give (ADR-0762). A leaf given twice is counted twice. An answer to another question than `query` is
+     * refused by name, and so is one of Level Aggregates, whose cells overlap.
+     */
+    merged(query: PivotQuery, leaves: Iterable<number>): PivotLeafTotal {
+        const mismatch = this.isLevels ? 'it holds Level Aggregates, whose cells overlap' : this.mismatch(query);
+        if (mismatch !== undefined) throw new Error(`The answer does not answer the question: ${mismatch} (ADR-0066).`);
+        const from = this.values.map(columnsOfValues);
+        const into = from.map(columns => new PartColumns(columns.parts));
+        for (const columns of into) columns.addCell();
+        let records = 0;
+        for (const leaf of leaves) {
+            records += this.recordsAt(leaf);
+            into.forEach((columns, value) => { columns.merge(0, elementAt(from, value), leaf); });
+        }
+        for (const columns of into) columns.canonicalize();
+        return makeTotal(records, into);
     }
 
     /** What does not answer the question, in words, or `undefined` when the answer answers it. */

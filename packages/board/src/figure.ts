@@ -7,23 +7,19 @@ import {
     ticksText, type AggregateResult, type Snapshot, type SnapshotDecimal, type SnapshotKind,
 } from '@ex-grid/data';
 import {
-    createPivotLayout, createPivotValueField, pivotCube, pivotReport, queryForLayout, type PivotSource,
-} from '@ex-grid/pivot-engine';
-import {
-    compareValues, lastOf, type DifferenceTone, type FigureComparison, type FigureCondition, type FigureMeasure, type FigurePart, type FigureSpecReading,
+    rangeOf, type DifferenceTone, type FigureComparison, type FigureCondition, type FigureMeasure, type FigurePart, type FigureSpecReading,
     type FigureTrend, type TrendPeriod,
 } from './figure-spec';
 import { LinkCondition, narrowedPositions } from './link-condition';
 import { defined, elementAt } from './must';
 import { grouped } from './words';
 
-/** A figure as computed: the Aggregation's answer, or two divided, and how many rows it is over, undefined where a server
- * counted none. */
+/** A figure as computed: the Aggregation's answer, or two divided, and how many rows it is over. */
 export interface FigureAnswer {
     /** The answer. */
     readonly result: AggregateResult;
     /** How many rows it is over. */
-    readonly rows: number | undefined;
+    readonly rows: number;
 }
 
 /** A Figure View's figure as it is shown: its text, and those of what stands under it (ADR-0760). */
@@ -42,8 +38,8 @@ export interface FigureText {
     readonly isNumber: boolean;
     /** Its tone, or undefined for none. */
     readonly tone: 'positive' | 'negative' | undefined;
-    /** How many rows it is over; undefined over a server, which is not asked how many. */
-    readonly rowCount: number | undefined;
+    /** How many rows it is over, those the figure below it, where it is divided by one, does not count. */
+    readonly rowCount: number;
 }
 
 /** A figure another is compared with, as shown. */
@@ -53,7 +49,7 @@ export interface FigureCompared {
     /** The figure it is compared with, written as the figure is. */
     readonly text: string;
     /** How many rows it is over, as {@link FigureText.rowCount} counts the figure's. */
-    readonly rowCount: number | undefined;
+    readonly rowCount: number;
     /** The difference with its sign, and its share of the compared figure where that is above zero,
      * `-265,500 (-17.7%)`; undefined where either figure is no number. */
     readonly difference: string | undefined;
@@ -121,7 +117,7 @@ class Folded {
     }
 
     get answer(): FigureAnswer {
-        return Object.freeze({ result: counted(this.#measure, this.#sum.read(this.#measure.aggregation)), rows: this.#rows });
+        return answered(this.#measure, this.#sum.read(this.#measure.aggregation), this.#rows);
     }
 }
 
@@ -153,54 +149,65 @@ export function divided(above: FigureAnswer, below: FigureAnswer): FigureAnswer 
 /** The figure at each position of its history, or undefined past {@link trendPositions}. */
 export type TrendAnswer = readonly { readonly at: string; readonly position: number; readonly answer: FigureAnswer }[] | undefined;
 
-/** The figure `trend` says for each value of the column it is drawn along, over the rows kept: a date's by its period, a
- * number's in order, a text's in the order the data first shows it, and a Blank's nowhere. */
-export function trendOver(data: (input: string) => Snapshot, trend: FigureTrend, narrowing: readonly LinkCondition[]): TrendAnswer {
-    const above = folds(data(trend.data), trend, trend, narrowing);
-    const below = trend.per === undefined ? undefined : folds(data(trend.per.data), trend.per, trend, narrowing);
-    if (above === undefined || (trend.per !== undefined && below === undefined)) return undefined;
-    const met = [...above.values()];
-    if (trend.kind !== 'text') met.sort((a, b) => a.position - b.position);
-    return Object.freeze(met.map(({ key, at, position, folded }, i) => {
-        const { answer } = folded;
-        const under = trend.per === undefined ? undefined : below?.get(key)?.folded.answer ?? new Folded(trend.per).answer;
-        return Object.freeze({ at, position: trend.kind === 'text' ? i : position, answer: under === undefined ? answer : divided(answer, under) });
-    }));
-}
-
-interface Fold {
+/** Where a value stands along a trend: what tells it from another, how it is written, and where across. */
+export interface TrendPlace {
     readonly key: string | number | bigint;
     readonly at: string;
     readonly position: number;
-    readonly folded: Folded;
 }
 
-function folds(snapshot: Snapshot, measure: FigureMeasure, trend: FigureTrend, narrowing: readonly LinkCondition[]): ReadonlyMap<Fold['key'], Fold> | undefined {
+/** A measure at each place of a trend that has rows, in the order met; undefined past {@link trendPositions}. */
+export type TrendMeasured = readonly (TrendPlace & { readonly answer: FigureAnswer })[] | undefined;
+
+/** The figure `trend` says for each value of the column it is drawn along, over the rows kept: a date's by its period, a
+ * number's in order, a text's in the order the data first shows it, and a Blank's nowhere. */
+export function trendOver(data: (input: string) => Snapshot, trend: FigureTrend, narrowing: readonly LinkCondition[]): TrendAnswer {
+    return trendOf(trend, trendMeasured(data(trend.data), trend, trend, narrowing),
+        trend.per === undefined ? undefined : trendMeasured(data(trend.per.data), trend.per, trend, narrowing));
+}
+
+/** The figure at each place `above` has, divided there by `below`'s where the trend's figure is. */
+export function trendOf(trend: FigureTrend, above: TrendMeasured, below: TrendMeasured): TrendAnswer {
+    const { per, kind } = trend;
+    if (above === undefined || (per !== undefined && below === undefined)) return undefined;
+    const met = kind === 'text' ? above : above.toSorted((a, b) => a.position - b.position);
+    const under = new Map(below?.map(one => [one.key, one.answer]));
+    return Object.freeze(met.map(({ key, at, position, answer }, i) => Object.freeze({
+        at, position: kind === 'text' ? i : position,
+        answer: per === undefined ? answer : divided(answer, under.get(key) ?? new Folded(per).answer),
+    })));
+}
+
+/** `measure` at each place of `trend` that a row of `snapshot` kept stands at. */
+export function trendMeasured(snapshot: Snapshot, measure: FigureMeasure, trend: FigureTrend, narrowing: readonly LinkCondition[]): TrendMeasured {
     const [column, by] = [snapshot.column(measure.column), snapshot.column(trend.by)];
-    const met = new Map<Fold['key'], Fold>();
+    const met = new Map<TrendPlace['key'], { readonly place: TrendPlace; readonly folded: Folded }>();
     const period = periods(trend.every);
     const whole = eachKept(snapshot, measure, narrowing, row => {
-        const stands = placeOf(by.valueAt(row), by.kind, period);
-        if (stands === undefined) return true;
-        let fold = met.get(stands.key);
+        const place = placeOf(by.valueAt(row), by.kind, period);
+        if (place === undefined) return true;
+        let fold = met.get(place.key);
         if (fold === undefined) {
             if (met.size === trendPositions) return false;
-            fold = { ...stands, folded: new Folded(measure) };
-            met.set(stands.key, fold);
+            fold = { place, folded: new Folded(measure) };
+            met.set(place.key, fold);
         }
         fold.folded.add(column.valueAt(row), column.kind);
         return true;
     });
-    return whole ? met : undefined;
+    return whole ? [...met.values()].map(({ place, folded }) => ({ ...place, answer: folded.answer })) : undefined;
 }
 
-function placeOf(value: Value, kind: SnapshotKind, period: (ticks: bigint) => Omit<Fold, 'folded'>): Omit<Fold, 'folded'> | undefined {
+/** Where `value`, of a column of `kind`, stands along a trend, a date by its `period`; undefined where it stands nowhere. */
+export function placeOf(value: Value, kind: SnapshotKind, period: (ticks: bigint) => TrendPlace): TrendPlace | undefined {
     if (value === null) return undefined;
     switch (typeof value) {
         case 'string': return { key: value, at: value, position: 0 };
+        // A decimal and an integer stand by the double nearest them, as a pivot tells its numbers apart (ADR-0060), so that
+        // a figure and the one it is divided by meet at one place wherever each is held.
         case 'number': return Number.isFinite(value) ? { key: value, at: jsonDoubleText(value), position: value } : undefined;
-        case 'bigint': return kind === 'date' ? period(value) : { key: value, at: value.toString(), position: Number(value) };
-        case 'object': { const text = decimalText(decimalCanonical(value)); return { key: text, at: text, position: decimalToNumber(value) }; }
+        case 'bigint': return kind === 'date' ? period(value) : { key: Number(value), at: value.toString(), position: Number(value) };
+        case 'object': return { key: decimalToNumber(value), at: decimalText(decimalCanonical(value)), position: decimalToNumber(value) };
         case 'boolean': case 'undefined': case 'function': case 'symbol': default: throw new Error(`Internal: a trend is drawn along a ${typeof value}.`);
     }
 }
@@ -208,9 +215,9 @@ function placeOf(value: Value, kind: SnapshotKind, period: (ticks: bigint) => Om
 /** The ticks of a day, 100 ns each. */
 const dayTicks = 864_000_000_000n;
 
-// The period a date lies in: its first day, and how it is written. A day met before is not read again.
-function periods(every: TrendPeriod | undefined): (ticks: bigint) => Omit<Fold, 'folded'> {
-    const met = new Map<bigint, Omit<Fold, 'folded'>>();
+/** The period a date lies in: its first day, and how it is written. A day met before is not read again. */
+export function periods(every: TrendPeriod | undefined): (ticks: bigint) => TrendPlace {
+    const met = new Map<bigint, TrendPlace>();
     return ticks => {
         const day = ticks / dayTicks;
         const seen = met.get(day);
@@ -221,7 +228,7 @@ function periods(every: TrendPeriod | undefined): (ticks: bigint) => Omit<Fold, 
     };
 }
 
-function periodOf(ticks: bigint, every: TrendPeriod): Omit<Fold, 'folded'> {
+function periodOf(ticks: bigint, every: TrendPeriod): TrendPlace {
     const date = ticksText(ticks).slice(0, 'yyyy-MM-dd'.length);
     const [year, month] = [date.slice(0, 4), date.slice(5, 7)];
     const quarter = Math.ceil(Number(month) / 3);
@@ -233,35 +240,15 @@ function periodOf(ticks: bigint, every: TrendPeriod): Omit<Fold, 'folded'> {
     return { key: day, at, position: Number(day) };
 }
 
-/** What a server's Pivot Source over `measure`'s input is narrowed by beside the links' conditions: a list of values is
- * what a link's selection is, and a range is refused when the Board binds, which no source is handed (ADR-0760). */
-export function listsOf(measure: FigureMeasure): readonly LinkCondition[] {
-    return measure.where.map(condition => {
-        if (!('values' in condition)) throw new Error(`Internal: a range of column '${condition.column}' was bound to a source held on a server.`);
-        return new LinkCondition([condition.column], condition.values.map(value => [value]));
-    });
-}
-
-/** What `measure` says over what `source` holds, asked as a report of one value and no fields; a source that refuses the
- * question throws what it said. */
-export async function measureThrough(source: PivotSource, measure: FigureMeasure, signal: AbortSignal | undefined): Promise<FigureAnswer> {
-    const layout = createPivotLayout({ values: [createPivotValueField({ field: measure.column, aggregation: measure.aggregation })] });
-    const query = queryForLayout(layout);
-    const answer = await source.aggregate(query, signal);
-    if (answer.refusal !== undefined) throw new Error(answer.refusal.message);
-    const report = pivotReport(pivotCube(query, answer, source.fields), layout);
-    const row = report.rows.at(-1);
-    const value = row === undefined || report.valueColumns.length === 0 ? undefined : report.valueAt(row, 0);
-    const result: AggregateResult = value === undefined ? { kind: 'empty' }
-        : value.error !== undefined ? { kind: 'error', error: value.error === '#DIV/0!' ? 'divideByZero' : 'notANumber' }
-            : { kind: 'number', number: value.number, exact: value.exact };
-    return Object.freeze({ result: counted(measure, result), rows: undefined });
-}
-
 // A count of nothing is 0, a true count, where a pivot leaves its cell empty (ADR-0760, section 7).
 function counted(measure: FigureMeasure, result: AggregateResult): AggregateResult {
     if (result.kind !== 'empty' || (measure.aggregation !== 'count' && measure.aggregation !== 'countNumbers')) return result;
     return { kind: 'number', number: 0, exact: decimalZero };
+}
+
+/** What `measure` is over `rows` rows whose Aggregation answered `result`. */
+export function answered(measure: FigureMeasure, result: AggregateResult, rows: number): FigureAnswer {
+    return Object.freeze({ result: counted(measure, result), rows });
 }
 
 function keeper(condition: FigureCondition): (value: Value) => boolean {
@@ -269,22 +256,16 @@ function keeper(condition: FigureCondition): (value: Value) => boolean {
         const list = new LinkCondition([condition.column], condition.values.map(value => [value]));
         return value => list.matches([value]);
     }
-    const { from, to } = condition;
-    const last = to === undefined ? undefined : lastOf(to);
-    return value => {
-        // A Blank lies in no range, nor does a NaN.
-        if (value === null || typeof value === 'string' || typeof value === 'boolean') return false;
-        if (typeof value === 'number' && Number.isNaN(value)) return false;
-        return (from === undefined || compareValues(value, from.value) >= 0) && (last === undefined || compareValues(value, last) <= 0);
-    };
+    const range = rangeOf(condition);
+    return value => range.keeps(value);
 }
 
 /** What a Figure View was answered: its figure, each it is compared with, and its history. */
 export interface FigureAnswers {
     readonly figure: FigureAnswer;
     readonly compared: readonly FigureAnswer[];
-    /** Undefined where the spec draws none. */
-    readonly trend: { readonly points: TrendAnswer } | undefined;
+    /** Undefined where the spec draws none; why its source did not answer it, where it did not. */
+    readonly trend: { readonly points: TrendAnswer } | { readonly failure: string } | undefined;
 }
 
 /** The figure as shown, written through the spec's format in `locale`. */
@@ -292,7 +273,8 @@ export function figureShown(spec: FigureSpecReading, { figure, compared, trend }
     return Object.freeze({
         text: textOf(figure, spec.format, locale), isNumber: figure.result.kind === 'number', tone: toneOf(figure.result, spec.tone), rowCount: figure.rows,
         compared: Object.freeze(spec.compare.map((compare, i) => against(spec.format, compare, figure.result, elementAt(compared, i), locale))),
-        trend: trend === undefined ? undefined : trendShown(spec, trend.points, locale),
+        trend: trend === undefined ? undefined
+            : 'failure' in trend ? Object.freeze({ points: Object.freeze([]), scale: trend.failure }) : trendShown(spec, trend.points, locale),
     });
 }
 
