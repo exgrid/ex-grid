@@ -88,9 +88,10 @@ export interface ExGridChrome<Row> {
 }
 
 // @public
-export type ExGridProps<Row> = Omit<GridOptions<Row>, 'chrome'> & {
+export type ExGridProps<Row> = Omit<GridOptions<Row>, 'chrome' | 'rowPanel'> & {
     readonly ref?: Ref<ExGridApi<Row>>;
     readonly chrome?: ExGridChrome<Row>;
+    readonly rowPanel?: (row: Row) => ReactNode;
 };
 
 // @public
@@ -122,6 +123,7 @@ export class GridPortals {
     elements(): ReactElement[];
     end(): void;
     mount(slot: HTMLElement, show: () => ReactNode, takesKeyboard?: boolean): () => void;
+    rendered(): Promise<void> | undefined;
     set(id: string, slot: HTMLElement, show: () => ReactNode): void;
 }
 

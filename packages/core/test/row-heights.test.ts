@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { defined, elementAt } from '../src/must';
 import { PageGeometry } from '../src/viewport/page-geometry';
-import { RowHeights } from '../src/viewport/row-heights';
+import { EvenRows, RowHeights } from '../src/viewport/row-heights';
 import { ViewportGeometry } from '../src/viewport/viewport-geometry';
 
 function random(seed: number): () => number {
@@ -91,5 +91,55 @@ describe('The arithmetic over them, against the sum of every height (ADR-0870)',
         expect([page.rowAt(0), page.rowAt(41), page.rowAt(90)]).toEqual([10, 12, 13]);
         expect(page.rows.spanPx(12, 14)).toBe(70);
         expect(page.pageRowsFrom(10, 'down')).toBe(1);
+    });
+});
+
+describe('Row Panels under the rows (ADR-0876)', () => {
+    it.each([1, 2, 3, 4, 5, 6])('seed %i: a row\'s room is its cells\' height and its panel\'s, and only the first is its height', seed => {
+        const next = random(seed * 7919);
+        const total = 30 + Math.floor(next() * 60);
+        const base = elementAt([20, 24, 28.5], seed % 3);
+        const heights = (share: number): (number | undefined)[] => Array.from({ length: total }, () => (next() < share ? 1 + (Math.floor(next() * 9000) / 64) : undefined));
+        const own = seed === 6 ? [] : heights(0.3);
+        const panels = heights(0.25);
+        const cells = (row: number): number => {
+            const px = own[row];
+            return px === undefined ? base : px;
+        };
+        const room = (row: number): number => {
+            const px = panels[row];
+            return px === undefined ? cells(row) : cells(row) + px;
+        };
+        const tops = [0];
+        for (let row = 0; row < total; row++) tops.push(elementAt(tops, row) + room(row));
+        const top = (row: number): number => elementAt(tops, row);
+        const first = seed === 5 ? 7 : 0;
+        const named = (of: readonly (number | undefined)[]): RowHeights => RowHeights.ofRows(first + total, row => (row < first ? 33 : of[row - first]));
+        const geometry = new ViewportGeometry({
+            rowHeightPx: base, viewportHeightPx: 200, totalRowCount: total, heightsFrom: first,
+            rowHeights: own.length === 0 ? undefined : named(own), panelHeights: named(panels),
+        });
+        expect(geometry.contentHeightPx).toBe(top(total));
+        for (let row = 0; row < total; row++) {
+            expect([geometry.offsetPxOf(row), geometry.heightPxOf(row), geometry.roomPxOf(row)]).toEqual([top(row), cells(row), room(row)]);
+            // A point in a panel is on the row it is open under.
+            expect(geometry.rowAt(top(row + 1) - 0.01)).toBe(row);
+            const from = Math.floor(next() * total);
+            expect(geometry.rows.throughPx(from, row)).toBeCloseTo(top(row) + cells(row) - top(from), 9);
+            expect(geometry.rows.spanPx(from, row)).toBe(top(row) - top(from));
+            // Revealing a row reveals its cells, whatever stands under them.
+            const scroll = next() * Math.max(0, top(total) - 200);
+            const shown = geometry.scrollTopToReveal(row, scroll);
+            if (cells(row) <= 200) {
+                expect(top(row)).toBeGreaterThanOrEqual(shown - 1e-9);
+                expect(top(row) + cells(row)).toBeLessThanOrEqual(shown + 200 + 1e-9);
+            }
+        }
+    });
+
+    it('ADR-0876: a grid with none open has the arithmetic of one that was told of none', () => {
+        const none = new ViewportGeometry({ rowHeightPx: 24, viewportHeightPx: 240, totalRowCount: 100, panelHeights: RowHeights.none });
+        expect(none.rows).toBeInstanceOf(EvenRows);
+        expect(none.rows.throughPx(3, 5)).toBe(72);
     });
 });

@@ -69,7 +69,7 @@ import { defined, elementAt, itemAt, unreachable } from '../must';
 import { isThenable } from '../thenable';
 import { editingKeysByMode } from '../keys/editing-keys';
 import {
-    canonicalKey, copiesWithHeaders, copyWithHeadersKeys, declareKeys, errorStepOf, headerGroupKeyOf, headerGroupKeys, insertRowsKeys, deleteRowsKeys, resolveKey, rowEditKeyOf, type GridKeyAction,
+    canonicalKey, copiesWithHeaders, copyWithHeadersKeys, declareKeys, errorStepOf, headerGroupKeyOf, headerGroupKeys, insertRowsKeys, deleteRowsKeys, resolveKey, rowEditKeyOf, rowPanelKeyOf, rowPanelKeys, type GridKeyAction,
     type KeyPress,
 } from '../keys/grid-keys';
 import type { GridErrorCount, GridErrorCountRequest, GridErrorStepRequest } from '../cells/grid-ruleset';
@@ -120,6 +120,7 @@ import { type EditorField, fieldLines, fieldText, handOver, hasLines, oneLine, w
 import { ColumnPlaces, overhangsOf, type OverhangPiece } from './overhang';
 import { CellWidths, type TextWidths } from './cell-widths';
 import { edgePx, LineMetrics, RowFitting, textShiftPx } from './row-fitting';
+import { RowPanelSlots, type GridRowPanel, type RoomEdges, type RowPanelPass } from './row-panel-slots';
 import { lineCount } from '../columns/wrapped-text';
 import { draggedRowHeightPx, leastRowHeightPx, rowsResizedWith, type GridRowHeightChange, type RowResizeGesture } from './row-gestures';
 import { CopiedRange } from './copied-range';
@@ -420,6 +421,10 @@ function checkedState<Row>(source: GridSource<Row>, previous: GridSourceState<Ro
         refuseRepeatedRows(state.window, state.windowStart, source.rowKey);
     }
     return state;
+}
+
+function sameHeights(before: RowHeights | undefined, now: RowHeights | undefined): boolean {
+    return now === before || (now !== undefined && before?.equals(now) === true);
 }
 
 // The key a painted row is kept by, its Row Key or without one the row itself. The painted rows are checked whether
@@ -927,6 +932,14 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
      * changes paints its row again and no other.
      */
     readonly rowToggleLabel?: (row: Row) => string | undefined;
+    /**
+     * Fills the Row Panel open under a row (ADR-0876): room between a row and the next one, as tall as the source says
+     * (`GridSource.from`'s `rowPanels`), for whatever belongs to the row, another grid, say. It is no row: the count, the
+     * Selection, a copy, a paste and Find know nothing of it. F6 puts the keyboard in the panel of the Focus's row, and
+     * Shift+F6 brings it back. A source that opens one in a grid given no `rowPanel` is refused. Hold the function, as a
+     * column's `template` is held.
+     */
+    readonly rowPanel?: GridRowPanel<Row>;
     /** Hears the Pinned Columns' count the column menu asks for (ADR-0004, ADR-0010): "Pin up to this column"
      * and "Unpin all columns". The grid changes nothing until the Consumer hands back `pinnedColumnCount`.
      * Without it both commands are shown disabled. */
@@ -1566,6 +1579,7 @@ interface Taken<Row> {
     readonly onParentWithoutHeight: (() => void) | undefined;
     readonly onHeaderGroupToggled: ((toggle: HeaderGroupToggle) => void) | undefined;
     readonly rowToggle: RowToggles<Row> | undefined;
+    readonly rowPanel: GridRowPanel<Row> | undefined;
     /** The font the grid was given, resolved (ADR-0630), or none. */
     readonly fontKey: FontKey | undefined;
     /** The font a cell that names none is painted in, given or not. */
@@ -2097,6 +2111,12 @@ interface PlacedWork {
     ended: 'landed' | 'cancelled' | 'failed' | undefined;
 }
 
+// F6 taken and its panel not entered yet (ADR-0876 section 6): the row, and what lets go of the inputs made since.
+interface RowPanelEntry {
+    readonly row: number;
+    readonly entered: () => void;
+}
+
 // What the Formula Bar last read of the Focus, and what it was read through (ADR-0051).
 interface BarReading<Row> {
     readonly focus: CellPosition | undefined;
@@ -2445,6 +2465,7 @@ export class GridView<Row> {
     // The source's spans as the geometry reads them, for the state they came with.
     // The heights the geometry was resolved from: other ones keep the row at the top edge where it is (ADR-0870).
     #geometryHeights: RowHeights | undefined;
+    #geometryPanels: RowHeights | undefined;
     #groupSpans: { readonly state: GridSourceState<Row>; readonly index: GroupSpanIndex } | undefined;
     readonly #stamp: HTMLElement;
     // The stylesheet's notice (ADR-0123), worded through `commandLabel`.
@@ -2875,6 +2896,9 @@ export class GridView<Row> {
     // The rows' toggles (ADR-0710): where they stand and who answers and hears them, and the Focus one remembers for the
     // rows that answer it.
     #rowToggle: RowToggles<Row> | undefined;
+    readonly #rowPanels: RowPanelSlots<Row>;
+    // The row whose panel F6 asked the keyboard into, until the pass that paints the panel (ADR-0876).
+    #rowPanelFocusOwed: RowPanelEntry | undefined;
     #rowToggleFocus: RowToggleFocus<Row> | undefined;
     #onPinnedCountChanged: ((count: number) => void) | undefined;
     #onPinnedTrailingCountChanged: ((count: number) => void) | undefined;
@@ -2952,7 +2976,7 @@ export class GridView<Row> {
     #overhangHidden: ReadonlySet<HTMLElement> = new Set();
     // The font they are measured in, where the grid was given none.
     #lineKey: FontKey | undefined;
-    #cappedHeights: { readonly named: RowHeights; readonly fitting: RowFitting<Row>; readonly total: number; readonly bandPx: number; readonly heights: RowHeights } | undefined;
+    #cappedHeights: { readonly named: RowHeights; readonly fitting: RowFitting<Row>; readonly total: number; readonly bandPx: number; readonly panels: RowHeights | undefined; readonly heights: RowHeights } | undefined;
     #appearanceStyle: OwnStyleSheet | undefined;
     #appearanceVersion = -1;
     #headerClickSelects = false;
@@ -3206,6 +3230,7 @@ export class GridView<Row> {
         // The completion list and hint, beneath the surface typed in, outside the scroller as the message is (ADR-0051).
         this.#completionBox = new CompletionBox(doc, this.#ids, (index, answer) => { this.#acceptCandidate(index, answer); });
         this.#calendarBox = new CalendarBox(doc, this.#ids, day => { this.#chooseDay(day); }, months => { this.#turnCalendar(months); });
+        this.#rowPanels = new RowPanelSlots(doc);
         this.#rowMarks = new GridMarks(doc, () => {
             this.#marksStamp += 1;
             this.#invalidate();
@@ -3776,6 +3801,7 @@ export class GridView<Row> {
             for (const mounted of byColumn.values()) this.#unmount(mounted);
         }
         this.#templates.clear();
+        this.#rowPanels.destroy();
         this.#root.replaceChildren();
         for (const name of ['tabindex', 'dir', 'id', 'role', 'aria-multiselectable', 'data-ex-reveal', 'data-ex-follow',
             'data-ex-follow-focus', 'aria-activedescendant', 'data-ex-settled', 'class', 'style', 'aria-rowcount', 'aria-colcount',
@@ -3991,6 +4017,13 @@ export class GridView<Row> {
             if (twice !== undefined) {
                 throw new TypeError(`declaredKeys names ${twice}, which is the grid's own on a grid given ${name}: the key would mean two things (ADR-0858, ADR-0050 item 14).`);
             }
+        }
+        const { rowPanel }: { readonly rowPanel?: unknown } = options;
+        if (rowPanel !== undefined && typeof rowPanel !== 'function') throw new TypeError('rowPanel is a function that fills a panel\'s slot for a row (ADR-0876).');
+        const panelKey = rowPanel === undefined ? undefined : rowPanelKeys.find(key => declaredKeys.has(key));
+        if (panelKey !== undefined) {
+            throw new TypeError(`declaredKeys names ${panelKey}, which goes into a Row Panel or comes back from one on a grid given rowPanel: the key `
+                + 'would mean two things (ADR-0876 section 6, ADR-0050 item 14).');
         }
         const groupKey = onHeaderGroupToggled === undefined ? undefined : headerGroupKeys.find(key => declaredKeys.has(key));
         if (groupKey !== undefined) {
@@ -4208,7 +4241,7 @@ export class GridView<Row> {
             onColumnWidthChanged: options.onColumnWidthChanged, onComputedColumnChanged: options.onComputedColumnChanged, onRowHeightChanged: options.onRowHeightChanged, onColumnOrderChanged: options.onColumnOrderChanged,
             contextCommands: options.contextCommands, commandLabel: options.commandLabel, ariaLabel: options.ariaLabel, hideCopyWithHeaders: options.hideCopyWithHeaders === true,
             chrome: checkedChrome<Row>(options.chrome), hideColumnMenu: options.hideColumnMenu === true, headerDisplay, onColumnHidden: options.onColumnHidden,
-            onPinnedCountChanged: options.onPinnedCountChanged, onPinnedTrailingCountChanged: options.onPinnedTrailingCountChanged, onParentWithoutHeight: options.onParentWithoutHeight, onHeaderGroupToggled: options.onHeaderGroupToggled, rowToggle, culture, temporal,
+            onPinnedCountChanged: options.onPinnedCountChanged, onPinnedTrailingCountChanged: options.onPinnedTrailingCountChanged, onParentWithoutHeight: options.onParentWithoutHeight, onHeaderGroupToggled: options.onHeaderGroupToggled, rowToggle, rowPanel: options.rowPanel, culture, temporal,
             fontKey, paintedFont: fontKey ?? gridFontKey(undefined, density, defaults), measuredFont, lineFont, onFontProblem: options.onFontProblem,
             onReplace: options.onReplace, findMatch: options.findMatch, findError: options.findError, countErrors: options.countErrors, findsHeaders: options.findsHeaders !== false,
             cellPaint: CellPaint.take(options, this.#cellPaint), headerClickSelects: headerClickSelects === true, formulaBar, grouping, showSearchBox: showSearchBox === true, hideFullText: hideFullText === true, showEmptyMessage: showEmptyMessage === true, showFilterBuilder: showFilterBuilder === true, columnPanel: columnPanelDeclaration(options, columns.map(({ column: { name } }) => name)), showFilterRow: filterPx > 0,
@@ -4392,6 +4425,7 @@ export class GridView<Row> {
             this.#measuredWindow = undefined;
         }
         this.#rowToggle = taken.rowToggle;
+        this.#rowPanels.panel = taken.rowPanel;
         this.#metrics = taken.metrics;
         this.#width = taken.width;
         this.#height = taken.height;
@@ -4648,12 +4682,23 @@ export class GridView<Row> {
         if (named === undefined || fitting === undefined || total === 0 || this.#pageSize !== undefined) return named;
         const bandPx = this.#bandHeightPx;
         const held = this.#cappedHeights;
-        if (held?.named === named && held.fitting === fitting && held.total === total && held.bandPx === bandPx) return held.heights;
+        const panels = this.#rowPanelHeightsNow();
+        if (held?.named === named && held.fitting === fitting && held.total === total && held.bandPx === bandPx && held.panels === panels) return held.heights;
         const { rowHeightPx } = this.#metrics;
-        const roomPx = ViewportGeometry.maxVariedHeightPx - bandPx;
+        const panelsPx = panels === undefined ? 0 : panels.runs().reduce((sum, { count = 1, heightPx }) => sum + (count * heightPx), 0);
+        const roomPx = Math.max(total, ViewportGeometry.maxVariedHeightPx - bandPx - panelsPx);
         const offsets = rowOffsetsOf(named, 0, total, rowHeightPx);
         const heights = offsets === undefined || offsets.contentHeightPx <= roomPx ? named : named.atMost(fitting.heightPxWithin(roomPx / total));
-        this.#cappedHeights = { named, fitting, total, bandPx, heights };
+        this.#cappedHeights = { named, fitting, total, bandPx, panels, heights };
+        return heights;
+    }
+
+    // The heights of the Row Panels open now (ADR-0876). Their room is painted only where something fills it: a grid given
+    // no `rowPanel` would show the reader a gap that says nothing.
+    #rowPanelHeightsNow(): RowHeights | undefined {
+        const heights = this.#state.rowPanelHeights;
+        const [first] = heights === undefined || this.#rowPanels.panel !== undefined ? [] : heights.runs();
+        if (first !== undefined) throw new Error(`The source has a Row Panel open under row ${first.row}, and this grid was given no rowPanel to fill it (ADR-0876).`);
         return heights;
     }
 
@@ -4960,14 +5005,16 @@ export class GridView<Row> {
             // Under a pager nothing is held, as no row is pinned there (ADR-0600 section 9, ADR-0711).
             groupSpans: size === undefined ? this.#groupSpansNow() : undefined,
             rowHeights: this.#rowHeightsNow(),
+            panelHeights: this.#rowPanelHeightsNow(),
         };
         const geometry = size === undefined ? new ViewportGeometry(rows) : new PageGeometry(firstRow, rows);
         const top = this.#topRowOwed === undefined ? this.#topKeptUnderHeights(firstRow) : { row: this.#topRowOwed, intoPx: 0 };
         this.#geometry = geometry;
         this.#geometryHeights = rows.rowHeights;
+        this.#geometryPanels = rows.panelHeights;
         this.#topRowOwed = undefined;
         if (top !== undefined && top.row >= firstRow && top.row < firstRow + rows.totalRowCount) {
-            const offset = Math.min(Math.max(geometry.scrollTopAt(geometry.offsetPxOf(top.row) + Math.min(top.intoPx, geometry.heightPxOf(top.row))), 0), geometry.maxScrollTopPx);
+            const offset = Math.min(Math.max(geometry.scrollTopAt(geometry.offsetPxOf(top.row) + Math.min(top.intoPx, geometry.roomPxOf(top.row))), 0), geometry.maxScrollTopPx);
             if (offset !== this.#scrollTopPx || top.intoPx === 0) {
                 this.#scrollTopPx = offset;
                 this.#scrollOwed = true;
@@ -4986,14 +5033,13 @@ export class GridView<Row> {
         this.#scrollable = this.#styles.geometry.scrollableSliceAt(this.#scrollLeftPx, this.#virtualiseColumns);
     }
 
-    // The row at the top edge and how far into it the edge is, where the source has named other heights since the last
-    // pass (ADR-0870): rows that grow or shrink above the Viewport move nothing in it, as another row height does not
+    // The row at the top edge and how far into it the edge is, where the source has named other heights, or opened or closed
+    // a Row Panel, since the last pass (ADR-0870, ADR-0876): rows that grow or shrink above the Viewport move nothing in it, as another row height does not
     // (ADR-0028). None at the top of the result, where nothing is above.
     #topKeptUnderHeights(firstRow: number): { readonly row: number; readonly intoPx: number } | undefined {
         const was = this.#geometry;
-        const now = this.#rowHeightsNow();
-        if (was === undefined || now === this.#geometryHeights || this.#scrollTopPx <= 0) return undefined;
-        if (now !== undefined && this.#geometryHeights?.equals(now) === true) return undefined;
+        if (was === undefined || this.#scrollTopPx <= 0) return undefined;
+        if (sameHeights(this.#geometryHeights, this.#rowHeightsNow()) && sameHeights(this.#geometryPanels, this.#rowPanelHeightsNow())) return undefined;
         // Another page is another set of rows, shown from where the turn put it (ADR-0015).
         if (was instanceof PageGeometry && was.firstRow !== firstRow) return undefined;
         const offset = was.contentOffsetAt(Math.min(this.#scrollTopPx, was.maxScrollTopPx));
@@ -5703,9 +5749,23 @@ export class GridView<Row> {
         if (!event.repeat && isA(target, 'Element') && target !== this.#keyField && this.#viewport.contains(target)
             && target.closest('.ex-grid') === this.#root && resolveKey(press).kind === 'leave') {
             this.#taken(event);
-            this.#interactive = undefined;
-            this.#takeKeyboard();
+            const panel = this.#rowPanels.holding(target);
+            if (panel === undefined) {
+                this.#interactive = undefined;
+                this.#takeKeyboard();
+            } else {
+                this.#leaveRowPanel(panel);
+            }
             return;
+        }
+        // Shift+F6 in a Row Panel comes back to the grid whose panel it is, from a grid inside it too (ADR-0876 section 6).
+        if (isA(target, 'Element') && rowPanelKeyOf(press) === 'leave') {
+            const panel = this.#rowPanels.holding(target);
+            if (panel !== undefined) {
+                this.#taken(event);
+                this.#leaveRowPanel(panel);
+                return;
+            }
         }
         // A key typed in a control inside the root is that control's: only the root and this grid's own
         // Keyboard Field are the grid's (ADR-0010, ADR-0080).
@@ -5872,6 +5932,12 @@ export class GridView<Row> {
         if (errorStep !== undefined) {
             this.#taken(event);
             this.#stepToError(errorStep === 'previous');
+            return;
+        }
+        // F6 goes into the Row Panel open under the Focus's row (ADR-0876 section 6); with none open there the key is the
+        // page's. Not past an edit left open (ED-26).
+        if (this.#rowPanels.panel !== undefined && this.#edit === undefined && rowPanelKeyOf(press) === 'enter') {
+            if (this.#enterRowPanel()) this.#taken(event);
             return;
         }
         // Alt+Shift+↓ and ↑ open and close the lowest Header Group over the Focus's column that answers, on a grid
@@ -6748,10 +6814,10 @@ export class GridView<Row> {
     // The hover band (ADR-0029): the pointer moving onto another row moves it, by the same arithmetic a press
     // goes through; a move within the row it stands on paints nothing. Cells take no pointer events, so a move
     // over the rows lands on the Viewport. Inside it but on an element of its own, the editor or a Consumer's
-    // control, the band stands; on the header or a scrollbar no row is under the pointer, and it goes.
+    // control, the band stands; on the header, a scrollbar or a Row Panel no row is under the pointer, and it goes.
     readonly #onHover = (event: MouseEvent): void => {
         if (event.target !== this.#viewport) {
-            if (!(isA(event.target, 'Node') && this.#viewport.contains(event.target))) this.#dropHover();
+            if (!(isA(event.target, 'Node') && this.#viewport.contains(event.target)) || this.#rowPanels.contains(event.target)) this.#dropHover();
             return;
         }
         const row = this.#cellUnder(event)?.row;
@@ -11423,6 +11489,8 @@ export class GridView<Row> {
     // action's button or a row's checkbox, is that control's, and makes no candidate here.
     readonly #onTouchDown = (event: PointerEvent): void => {
         if (event.pointerType !== 'touch') return;
+        // A finger in a Row Panel is its contents' (ADR-0876 section 7).
+        if (this.#rowPanels.contains(event.target)) return;
         // A first touch on the mouse's fill handle has done its one thing, and its lift is stopped (Q9).
         if (this.#swallowedTouch === event.pointerId) {
             this.#swallowedTouch = undefined;
@@ -14362,6 +14430,8 @@ export class GridView<Row> {
         }
         if (dragging === this.#dragging) return;
         this.#dragging = dragging;
+        // A drag over a Row Panel is over the row it is open under, not over what is in it (ADR-0876 section 1).
+        this.#spacer.toggleAttribute('data-ex-dragging', dragging);
         // A cell settled on is not asked mid-drag: read again meanwhile, it is asked in the pass the release brings.
         if (!dragging && this.#settledMessage !== undefined) this.#invalidate();
         if (dragging) {
@@ -15764,7 +15834,7 @@ export class GridView<Row> {
         const button = this.#buttonBesideFocus();
         return {
             selection: this.#held.selection, copied: this.#copied, start: visible?.start, count: visible?.count, styles: this.#styles,
-            rowHeightPx: this.#metrics.rowHeightPx, rowHeights: this.#rowHeightsNow(), scrollLeftPx: this.#scrollLeftPx, firstOpenRow, underHeader,
+            rowHeightPx: this.#metrics.rowHeightPx, rowHeights: this.#rowHeightsNow(), panelHeights: this.#rowPanelHeightsNow(), scrollLeftPx: this.#scrollLeftPx, firstOpenRow, underHeader,
             handleRange: handle?.range, handleCorner: handle?.corner, handleSizePx: this.#metrics.fillHandleSizePx,
             readableTopPx: readable?.topPx, readableLeftPx: readable?.leftPx, fillOutline: this.#handleOutline ?? this.#touchFill?.outline,
             // The Selection Handle's presentation, and an edit that takes it away (ADR-0700).
@@ -15875,11 +15945,30 @@ export class GridView<Row> {
         return band.shadeHolds ? [band.shadeLayer, band.pinnedLayer, band.selectionLayer] : [band.pinnedLayer, band.selectionLayer];
     }
 
+    // The runs of marked rows cut after each painted row a panel is open under: the mark is the Row Headings', and none stands
+    // beside a panel (ADR-0876).
+    #withoutPanels(runs: readonly RowRange[], painted: RowRange): readonly RowRange[] {
+        const panels = this.#rowPanelHeightsNow();
+        if (panels === undefined) return runs;
+        const open: number[] = [];
+        for (let row = painted.start; row < painted.start + painted.count; row++) if (panels.heightOf(row) !== undefined) open.push(row);
+        return runs.flatMap(run => {
+            const cut: RowRange[] = [];
+            let { start } = run;
+            for (const row of open) {
+                if (row < start || row >= run.start + run.count - 1) continue;
+                cut.push(rowRange(start, row + 1 - start));
+                start = row + 1;
+            }
+            return [...cut, rowRange(start, run.start + run.count - start)];
+        });
+    }
+
     // A band's Heading Mark over its Row Headings, as #paintRowMarks paints the scrolling rows' (ADR-0600).
     #paintBandRowMarks(band: RowBand, held: RowRange): readonly HTMLElement[] {
         const runs = this.#rowHeadingMarks();
         const styles = runs === undefined ? []
-            : runs.rows.flatMap(run => present(rowMark(run, held, this.#placement, this.#styles.geometry.leadWidthPx)));
+            : this.#withoutPanels(runs.rows, held).flatMap(run => present(rowMark(run, held, this.#placement, this.#styles.geometry.leadWidthPx)));
         if (!sameItems(band.paintedRowMarks, styles)) {
             band.paintedRowMarks = styles;
             const doc = this.#root.ownerDocument;
@@ -15992,7 +16081,7 @@ export class GridView<Row> {
         let heldPx = 0;
         for (const [place, { element: held }] of heldNow.entries()) {
             const row = itemAt(this.#heldRows, place);
-            const rowPx = placement.spanPx(row, row + 1);
+            const rowPx = placement.throughPx(row, row);
             const after = place === 0 ? (top === undefined ? undefined : topBand) : itemAt(heldNow, place - 1).element;
             if (held.parentNode !== spacer || (after !== undefined && after.nextSibling !== held)) spacer.insertBefore(held, viewport);
             setAttribute(held, 'class', place === heldNow.length - 1 ? 'ex-pinned-rows ex-group-row-held ex-pinned-rows-top' : 'ex-pinned-rows ex-group-row-held');
@@ -16023,7 +16112,7 @@ export class GridView<Row> {
         const runs = this.#rowHeadingMarks();
         const visible = this.#visible;
         const styles = runs === undefined || visible === undefined ? []
-            : runs.rows.flatMap(run => present(rowMark(run, visible, this.#placement, this.#styles.geometry.leadWidthPx)));
+            : this.#withoutPanels(runs.rows, visible).flatMap(run => present(rowMark(run, visible, this.#placement, this.#styles.geometry.leadWidthPx)));
         if (!sameItems(this.#paintedRowMarks, styles)) {
             this.#paintedRowMarks = styles;
             const doc = this.#root.ownerDocument;
@@ -17166,7 +17255,7 @@ export class GridView<Row> {
             // a Pinned Row painted before keeps its paint through one, and one not yet painted waits as the rows do.
             const paintAt = (index: number, into: HTMLElement[], held: boolean): void => {
                 const handed = this.#rowAt(index);
-                const heightPx = placement.spanPx(index, index + 1);
+                const heightPx = placement.throughPx(index, index);
                 if (handed === undefined) {
                     let placeholder = this.#placeholders.get(index);
                     if (placeholder === undefined) {
@@ -17256,7 +17345,24 @@ export class GridView<Row> {
                 into.push(element);
                 headingState(index, into);
             };
-            if (topRows !== undefined) for (let index = topRows.start; index < topRows.start + topRows.count; index++) paintAt(index, topHeld, true);
+            // The panel open under a row, after it (ADR-0876): with its content once its row is in hand and the rows are not flung
+            // past, unless it has it already or F6 asked the keyboard into it.
+            const panels = this.#rowPanelHeightsNow();
+            const panelPass = panels === undefined ? undefined : this.#rowPanelPass();
+            const panelAt = (index: number, into: HTMLElement[], held: boolean): void => {
+                const heightPx = panels?.heightOf(index);
+                if (panelPass === undefined || heightPx === undefined) return;
+                const row = this.#rowAt(index)?.row;
+                const key: unknown = row === undefined ? undefined : distinctKeyOf(row, index, rowKey);
+                into.push(row === undefined || (this.#placeholderMode && !held && index !== this.#rowPanelFocusOwed?.row && !this.#rowPanels.isFilled(key))
+                    ? this.#rowPanels.room(index, heightPx, panelPass) : this.#rowPanels.paint(key, row, index, heightPx, panelPass));
+            };
+            if (topRows !== undefined) {
+                for (let index = topRows.start; index < topRows.start + topRows.count; index++) {
+                    paintAt(index, topHeld, true);
+                    panelAt(index, topHeld, true);
+                }
+            }
             for (const held of heldBands) paintAt(held.row, held.rows, true);
             if (visible !== undefined) {
                 for (let index = visible.start; index < sliceEnd; index++) {
@@ -17264,14 +17370,22 @@ export class GridView<Row> {
                     // where they were (ADR-0711).
                     const place = this.#heldRows.indexOf(index);
                     if (place !== -1) {
-                        rows.push(this.#rowRoom(place, placement.spanPx(index, index + 1)));
+                        rows.push(this.#rowRoom(place, placement.throughPx(index, index)));
+                        panelAt(index, rows, false);
                         continue;
                     }
                     if (index < (topRows?.count ?? 0) || (bottomRows !== undefined && index >= bottomRows.start)) continue; // oxlint-disable-line ex-grid/no-stand-in-default -- no top band holds no row
                     paintAt(index, rows, false);
+                    panelAt(index, rows, false);
                 }
             }
-            if (bottomRows !== undefined) for (let index = bottomRows.start; index < bottomRows.start + bottomRows.count; index++) paintAt(index, bottomHeld, true);
+            if (bottomRows !== undefined) {
+                for (let index = bottomRows.start; index < bottomRows.start + bottomRows.count; index++) {
+                    paintAt(index, bottomHeld, true);
+                    panelAt(index, bottomHeld, true);
+                }
+            }
+            if (visible !== undefined) this.#keepRowPanel(doc.activeElement, visible, panels, rows);
         }
         this.#painted = next;
         this.#hideEditedOverhang();
@@ -17330,7 +17444,8 @@ export class GridView<Row> {
             const stays = (node: ChildNode): boolean => children.some(child => child === node);
             for (const row of children) {
                 // What leaves goes before a row is put in front of it: a row that stays would be moved past it instead,
-                // and the browser drops the click of a press that began on a row since moved.
+                // the browser drops the click of a press that began on a row since moved, and what is scrolled inside a
+                // Row Panel would lose its place (ADR-0876).
                 while (at !== null && at !== row && !stays(at)) at = takeOut(at);
                 if (at === row) {
                     at = at.nextSibling;
@@ -17361,12 +17476,113 @@ export class GridView<Row> {
         this.#write(viewport, 'viewport', 'data-ex-paint', String(this.#paintId));
         this.#paintedUnder = { sequence: this.#sequence(), source: this.#source };
         this.#mountTemplates(used);
+        this.#rowPanels.settle();
+        this.#enterRowPanelOwed();
         // Given back once the content stands: a control mounted again in its place is a new one, and the keyboard
         // it held comes back to the grid rather than falling to the page.
         if (slotHeld !== undefined && doc.activeElement !== slotHeld) {
             if (slotHeld.isConnected) slotHeld.focus({ preventScroll: true });
             else if (!this.#root.contains(doc.activeElement)) this.#takeKeyboard();
         }
+    }
+
+    // What this pass paints its Row Panels by (ADR-0876).
+    #rowPanelPass(): RowPanelPass<Row> {
+        const named = (this.#rowToggle === undefined ? undefined : this.#columns.find(({ column }) => column.name === this.#rowToggle?.column))
+            ?? this.#columns.find(({ paintsValue }) => paintsValue);
+        return {
+            ...this.#rowPanelEdges(), columnCount: this.#columns.length, headerRowCount: this.#headerRowCount,
+            labelOf: row => filledWords(this.#labelOf(gridLabelIds.rowPanel), { label: named === undefined ? '' : textFor(named.column, named.column.value(row)) }),
+        };
+    }
+
+    #rowPanelEdges(): RoomEdges {
+        const { geometry } = this.#styles;
+        return { widthPx: geometry.viewportWidthPx, heldPx: geometry.pinnedWidthPx, heldEndPx: geometry.pinnedTrailingWidthPx };
+    }
+
+    // The panel the keyboard is in stays, wherever its row has been scrolled to, at its own place among the rows: what is
+    // typed in it would otherwise be thrown away by a turn of the wheel, and nobody told (ADR-0876 section 4).
+    #keepRowPanel(active: Element | null, visible: RowRange, panels: RowHeights | undefined, rows: HTMLElement[]): void {
+        const placement = this.#placement;
+        const { rowKey } = this.#source;
+        const kept = this.#rowPanels.keep(active, this.#rowPanelEdges(), (key, was) => {
+            const held = this.#rowAt(was)?.row;
+            const index = held !== undefined && distinctKeyOf(held, was, rowKey) === key ? was
+                : rowKey === undefined ? undefined : this.#positionOfKey(key as RowKey, was); // oxlint-disable-line typescript/no-unsafe-type-assertion -- what a source with a Row Key keeps its rows by is that key
+            const heightPx = index === undefined ? undefined : panels?.heightOf(index);
+            if (index === undefined || heightPx === undefined) return undefined;
+            const above = index < visible.start;
+            const topPx = placement.throughPx(visible.start, index);
+            // Under a compressed scroll the rows' places are the painted ones' alone (ADR-0053), so one below them stands
+            // above instead, where nothing it does makes the content longer.
+            return { index, above, heightPx, topPx: this.#geometry?.isCompressed === true && !above ? -heightPx : topPx };
+        });
+        if (kept === undefined) return;
+        if (kept.above) rows.unshift(kept.element);
+        else rows.push(kept.element);
+    }
+
+    // F6 with the Focus on a row whose panel is open (ADR-0876 section 6): the row is brought into view, and the pass that
+    // paints its panel puts the keyboard there, the inputs made meanwhile waiting for it (ADR-0240). A row not yet in hand is
+    // brought into view and no more: what a key typed after this one does would otherwise hang on when the row comes. Answers
+    // whether the key was the grid's.
+    #enterRowPanel(): boolean {
+        this.#reconcileSelection();
+        const focus = this.#held.selection.focus;
+        if (focus === undefined || this.#rowPanelHeightsNow()?.heightOf(focus.row) === undefined) return false;
+        this.#rowPanelFocusOwed?.entered();
+        this.#rowPanelFocusOwed = undefined;
+        if (this.#rowAt(focus.row) !== undefined) {
+            void this.inOrder(() => new Promise<void>(resolve => { this.#rowPanelFocusOwed = { row: focus.row, entered: resolve }; }));
+        }
+        this.#revealOwed = { target: focus, extending: undefined, rowStart: false, stepRows: 0 };
+        this.#revealHeaderOwed = undefined;
+        return true;
+    }
+
+    // The pass that F6 asked for has painted the panel: its first control takes the keyboard, or the panel itself where it has
+    // none, and the arrows then scroll it. The browser brings what takes it into view, below the row, which was. Content a
+    // framework still renders is waited for, the panel holding the keyboard. Rows that moved before the pass take the request
+    // with them. Whatever came of it, the inputs held since F6 are taken then.
+    #enterRowPanelOwed(): void {
+        const owed = this.#rowPanelFocusOwed;
+        if (owed === undefined) return;
+        this.#rowPanelFocusOwed = undefined;
+        const panel = this.#held.selection.focus?.row === owed.row ? this.#rowPanels.at(owed.row) : undefined;
+        if (panel === undefined || !this.#keyboardHere()) {
+            owed.entered();
+            return;
+        }
+        const { slot, rendered } = panel;
+        if (rendered === undefined) {
+            enterPanel(slot);
+            owed.entered();
+            return;
+        }
+        slot.focus();
+        const enter = async (): Promise<void> => {
+            try {
+                await rendered;
+                if (slot.ownerDocument.activeElement === slot) enterPanel(slot);
+            } finally {
+                owed.entered();
+            }
+        };
+        void enter();
+    }
+
+    // The keyboard comes back from the panel under a row: to the Focus on that row, in the column it was in (ADR-0876).
+    #leaveRowPanel(row: number): void {
+        this.#reconcileSelection();
+        const focus = this.#held.selection.focus;
+        if (focus?.row !== row && this.#columns.length > 0) {
+            this.#apply(Selection.empty.click(cellPosition(row, focus === undefined ? 0 : focus.column), this.#extent));
+        }
+        this.#interactive = undefined;
+        const target = this.#held.selection.focus;
+        if (target !== undefined) this.#revealOwed = { target, extending: undefined, rowStart: false, stepRows: 0 };
+        this.#takeKeyboard();
     }
 
     // The room a held group row leaves among the scrolling rows, a row's height of nothing (ADR-0711).
@@ -17487,7 +17703,7 @@ export class GridView<Row> {
         // It is in the grid's font whatever its cell's is: what an IME composes in it is the editor's at once.
         const row = over === undefined ? undefined : this.#rowAt(over.row)?.row;
         const style = over === undefined || row === undefined ? box.style : box.style
-            + this.#textPlaceStyle(row, itemAt(this.#columns, over.column).column, this.#placement.spanPx(over.row, over.row + 1), this.#metrics.rowHeightPx);
+            + this.#textPlaceStyle(row, itemAt(this.#columns, over.column).column, this.#placement.throughPx(over.row, over.row), this.#metrics.rowHeightPx);
         this.#write(this.#keyField, 'keyField', 'style', this.#edit === undefined ? `${style}; scroll-margin: ${this.#scrollClearance(over, box.pinned)}` : style);
         this.#write(this.#keyField, 'keyField', 'readonly', focus !== undefined && !(this.#isEditableCell(focus) && this.#typesInto(focus)) ? '' : undefined);
         return this.#keyFieldLayer;
@@ -17621,7 +17837,7 @@ export class GridView<Row> {
     // below and, past the Viewport's bottom edge, up. It is counted, as a row's height is, never measured. In a band of
     // Pinned Rows, which clips, it keeps its cell's height.
     #editorHeight(edit: OpenEdit<Row>, neededPx: number, grows: boolean): { readonly heightPx: number; readonly style: string } {
-        const cellPx = this.#placement.spanPx(edit.cell.row, edit.cell.row + 1);
+        const cellPx = this.#placement.throughPx(edit.cell.row, edit.cell.row);
         const geometry = this.#geometry;
         if (!grows || geometry === undefined) return { heightPx: cellPx, style: '' };
         const cellTopPx = geometry.viewportTopPxOf(edit.cell.row, this.#scrollTopPx);
@@ -18547,6 +18763,15 @@ const textFields = 'input:not([disabled]):not([readonly]):not([role="combobox"])
     + '[type="url"], [type="tel"], [type="password"]), textarea:not([disabled]):not([readonly]):not([role="combobox"])';
 const otherControls = 'input[readonly]:not([disabled]):not([type="hidden"]), button:not([disabled]), select:not([disabled]), a[href], '
     + '[tabindex]:not([tabindex="-1"])';
+
+// The keyboard to a Row Panel: its first control, or the panel itself where it has none (ADR-0876 section 6).
+function enterPanel(slot: HTMLElement): void {
+    const control = [...slot.querySelectorAll<HTMLElement>(tabStops)].find(each => each.tabIndex >= 0);
+    (control ?? slot).focus();
+}
+
+/** What Tab may stop at in a Row Panel's contents, whose `tabIndex` then says whether it does (ADR-0876). */
+const tabStops = 'input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), a[href], [tabindex]';
 
 /** The element inside `control` that takes the keyboard for it, by the rule above: a text field found inside it
  * has its text selected. One that holds none is refused, naming `asker`. */

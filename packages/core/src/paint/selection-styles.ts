@@ -119,7 +119,7 @@ export function tint(
         const holeLeftPx = columns.offsetPxOf(focus.column) - leftPx;
         const holeRightPx = columns.offsetPxOf(focus.column + 1) - leftPx;
         const holeTopPx = placement.spanPx(rows.top, focus.row);
-        const holeBottomPx = holeTopPx + placement.spanPx(focus.row, focus.row + 1);
+        const holeBottomPx = holeTopPx + placement.throughPx(focus.row, focus.row);
         // evenodd: the box, then the Focus's cell inside it, is the box less the cell.
         style += `; --ex-range-hole: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${holeLeftPx}px ${holeTopPx}px, `
             + `${holeRightPx}px ${holeTopPx}px, ${holeRightPx}px ${holeBottomPx}px, ${holeLeftPx}px ${holeBottomPx}px, ${holeLeftPx}px ${holeTopPx}px)`;
@@ -244,11 +244,11 @@ export function referenceGrips(
     const leftX = columns.offsetPxOf(range.leftColumn) + originPx;
     const rightX = columns.offsetPxOf(rightColumn(range) + 1) + originPx;
     const topY = placement.spanPx(painted.start, range.topRow);
-    const bottomY = placement.spanPx(painted.start, bottomRow(range) + 1);
+    const bottomY = placement.throughPx(painted.start, bottomRow(range));
     const spanLeft = Math.max(columns.offsetPxOf(side.first) + originPx, readableLeftPx);
     const spanRight = columns.offsetPxOf(side.last + 1) + originPx;
     const spanTop = placement.spanPx(painted.start, rows.top);
-    const spanBottom = spanTop + placement.spanPx(rows.top, rows.top + rows.count);
+    const spanBottom = spanTop + placement.throughPx(rows.top, rows.top + rows.count - 1);
     const half = gripPx / 2;
     const grips: ReferenceGripBox[] = [];
     const strip = (kind: ReferenceGripKind, leftPx: number, topPx: number, widthPx: number, heightPx: number): void => {
@@ -310,7 +310,8 @@ export function handleCell(range: SelectionRange, corner: FillHandleCorner): Cel
  * content's (or the pinned layer's) left. At the bottom-right it is centred on the range's corner, the
  * outline's outer corner (ADR-0008). At the top-right of whole columns and the bottom-left of whole rows it is
  * centred on the edge that runs along the range and lies wholly inside the range across the other, so the
- * header and the Row Headings, which stand above the selection layer, cover none of it. Held at the readable
+ * header and the Row Headings, which stand above the selection layer, cover none of it; and wholly inside the
+ * range's last row where a Row Panel is open under it, which covers the half below (ADR-0876). Held at the readable
  * area's edge: a whole column's top never lies above the readable area's top, and a whole row's left in the
  * scrollable layer never lies left of the Row Headings' and the pinned block's edge.
  */
@@ -326,13 +327,23 @@ export function handleCentrePx(
         case 'bottomLeft':
             return [
                 leftEdgePx + half,
-                placement.spanPx(firstPaintedRow, bottomRow(range) + 1),
+                bottomEdgePx(range, placement, firstPaintedRow, half),
             ];
         case 'bottomRight':
-            return [rightEdgePx, placement.spanPx(firstPaintedRow, bottomRow(range) + 1)];
+            return [rightEdgePx, bottomEdgePx(range, placement, firstPaintedRow, half)];
         default:
             return unreachable(corner);
     }
+}
+
+// Whether a Row Panel is open under a row (ADR-0876): what stands on that row's lower edge would lie half under it.
+function panelUnder(row: number, placement: RowPlacement): boolean {
+    return row >= 0 && placement.spanPx(row, row + 1) > placement.throughPx(row, row);
+}
+
+// Where a mark centred on a range's lower edge has its centre: on it, or `halfPx` inside where a Row Panel covers what is below.
+function bottomEdgePx(range: SelectionRange, placement: RowPlacement, firstPaintedRow: number, halfPx: number): number {
+    return placement.throughPx(firstPaintedRow, bottomRow(range)) - (panelUnder(bottomRow(range), placement) ? halfPx : 0);
 }
 
 /**
@@ -364,7 +375,8 @@ export function selectionHandle(
  * The Selection's actions button's box (ADR-0045 Q5, ADR-0700 section 14): a square of `grabPx` that opens the Context
  * Menu on a tap, standing off the range at the Focus's corner, across from the Selection Handle, so the two never meet.
  * Across, it stands outside the range beside its Focus's edge, held at the readable area's left where that edge is the
- * grid's first; down, it stands above the range where the readable area has room, and below it otherwise. In the layer
+ * grid's first; down, it stands above the range where the readable area has room, and below it otherwise, or, where a Row
+ * Panel lies there and would cover it (ADR-0876), beside the range's last row. In the layer
  * of the column it stands against; `undefined` for the other layer, while the row it stands against is not painted,
  * and for whole columns or whole rows, whose header or Row Heading opens their own menu. Its box's top-left comes with
  * the style, as the handle's does.
@@ -378,14 +390,14 @@ export function selectionActions(
     const column = onLeft ? range.leftColumn : rightColumn(range);
     if (sideOf(cellRange({ row: range.topRow, column }), columns, band) === undefined) return undefined;
     const aboveTopPx = placement.spanPx(painted.start, range.topRow) - grabPx;
-    const above = corner.vertical === 'bottom' && aboveTopPx >= readable.topPx;
+    const above = corner.vertical === 'bottom' && aboveTopPx >= readable.topPx && !panelUnder(range.topRow - 1, placement);
     const row = above ? range.topRow : bottomRow(range);
     if (row < painted.start - 1 || row > painted.start + painted.count) return undefined;
     const firstLeftPx = band === 'scrollable' ? readable.leftPx : columns.offsetPxOf(0);
     const originPx = columns.heldOriginPx(band);
     const leftPx = onLeft ? Math.max(columns.offsetPxOf(range.leftColumn) + originPx - grabPx, firstLeftPx)
         : columns.offsetPxOf(rightColumn(range) + 1) + originPx;
-    const topPx = above ? aboveTopPx : placement.spanPx(painted.start, bottomRow(range) + 1);
+    const topPx = above ? aboveTopPx : bottomEdgePx(range, placement, painted.start, grabPx);
     return Object.freeze({
         style: `left: ${String(leftPx)}px; top: ${String(topPx)}px; width: ${String(grabPx)}px; height: ${String(grabPx)}px`,
         leftPx, topPx,
@@ -407,7 +419,7 @@ export function buttonBesideCell(
     const besidePx = columns.offsetPxOf(cell.column + 1) + originPx;
     const endPx = cell.column === columns.count - 1 || cell.column === columns.firstTrailing - 1 ? besidePx : rightPx;
     const leftPx = Math.max(Math.min(besidePx, endPx - sizePx), columns.offsetPxOf(cell.column) + originPx);
-    const topPx = placement.spanPx(painted.start, cell.row) + ((placement.spanPx(cell.row, cell.row + 1) - sizePx) / 2);
+    const topPx = placement.spanPx(painted.start, cell.row) + ((placement.throughPx(cell.row, cell.row) - sizePx) / 2);
     return `left: ${String(leftPx)}px; top: ${String(topPx)}px`;
 }
 
@@ -423,7 +435,8 @@ export function selectionHandleCentrePx(
     const left = corner.wholeRows ? leftEdgePx + half : cornerPx;
     const top = corner.wholeColumns
         ? Math.max(placement.spanPx(firstPaintedRow, range.topRow), readable.topPx) + half
-        : placement.spanPx(firstPaintedRow, corner.vertical === 'top' ? range.topRow : bottomRow(range) + 1);
+        : corner.vertical === 'top' ? placement.spanPx(firstPaintedRow, range.topRow) + (panelUnder(range.topRow - 1, placement) ? half : 0)
+            : bottomEdgePx(range, placement, firstPaintedRow, half);
     return [left, top];
 }
 
@@ -494,5 +507,5 @@ function clip(range: SelectionRange, painted: RowRange): ClippedRows | undefined
 
 function rect(leftPx: number, widthPx: number, rows: ClippedRows, placement: RowPlacement, firstPaintedRow: number): string {
     const topPx = placement.spanPx(firstPaintedRow, rows.top);
-    return `left: ${leftPx}px; top: ${topPx}px; width: ${widthPx}px; height: ${placement.spanPx(rows.top, rows.top + rows.count)}px`;
+    return `left: ${leftPx}px; top: ${topPx}px; width: ${widthPx}px; height: ${placement.throughPx(rows.top, rows.top + rows.count - 1)}px`;
 }

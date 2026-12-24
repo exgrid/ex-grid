@@ -47,6 +47,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'Rows the source gathers by desk and book, with a subtotal after each desk. The grid draws a row\'s toggle and says what was asked; the page\'s source opens and closes (ADR-0710).',
     },
     {
+        route: 'row-panels', title: 'Row Panels', group: 'Rows and data',
+        description: 'Ten thousand orders with room under each row for what belongs to it: a form, or its fills in a grid of their own. The source says which are open and how tall (ADR-0876).',
+    },
+    {
         route: 'features', title: 'Features', group: 'Interaction',
         description: 'Sorting, the Selection, copying and Header Groups on one page; editing, paste and filtering, with the status lines that report them, join as the Script Core comes to them.',
     },

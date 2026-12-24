@@ -1696,6 +1696,7 @@ export const gridLabelIds: Readonly<{
     readonly columnFiltered: 'column-filtered';
     readonly headerGroupExpand: 'header-group-expand';
     readonly headerGroupCollapse: 'header-group-collapse';
+    readonly rowPanel: 'row-panel';
     readonly cellEditor: 'cell-editor';
     readonly editorModeEnter: 'editor-mode-enter';
     readonly editorModeEdit: 'editor-mode-edit';
@@ -1898,6 +1899,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly rowKind?: (row: Row) => RowKind;
     readonly rowNumber?: (row: number) => number;
     readonly rowOpen?: (row: Row) => boolean | undefined;
+    readonly rowPanel?: GridRowPanel<Row>;
     readonly rows?: readonly Row[];
     readonly rowToggleColumn?: string;
     readonly rowToggleLabel?: (row: Row) => string | undefined;
@@ -1931,6 +1933,7 @@ export interface GridOverwriteNotice {
 export interface GridPage<Row> {
     readonly orderToken?: string | undefined;
     readonly rowHeights?: RowHeights | undefined;
+    readonly rowPanelHeights?: RowHeights | undefined;
     readonly rows: readonly Row[];
     readonly start: number;
     readonly totalCount: number;
@@ -2294,6 +2297,27 @@ export interface GridRowHeightChange {
 }
 
 // @public
+export type GridRowPanel<Row> = (slot: HTMLElement, panel: GridRowPanelContext<Row>) => (() => void) | GridRowPanelContent<Row>;
+
+// @public
+export interface GridRowPanelContent<Row> {
+    readonly rendered?: () => PromiseLike<unknown> | undefined;
+    readonly unmount: () => void;
+    readonly update: (panel: GridRowPanelContext<Row>) => void;
+}
+
+// @public
+export interface GridRowPanelContext<Row> {
+    readonly row: Row;
+}
+
+// @public
+export interface GridRowPanels<Row> {
+    readonly heightOf: (row: Row) => number | undefined;
+    readonly openKeys?: Iterable<RowKey>;
+}
+
+// @public
 export interface GridRowPlace<Row> {
     readonly after?: Row | undefined;
     readonly before?: Row | undefined;
@@ -2384,6 +2408,18 @@ export interface GridSource<Row> {
 // @public
 export const GridSource: Readonly<{
     from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & {
+        readonly grouping: GridRowGrouping<Row>;
+        readonly rowPanels: GridRowPanels<Row>;
+    }): GroupedGridSource<Row> & RowPanelsGridSource<Row>;
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & {
+        readonly rowKey: RowKeyOf<Row>;
+        readonly tree: GridRowTree<Row>;
+        readonly rowPanels: GridRowPanels<Row>;
+    }): TreeGridSource<Row> & RowPanelsGridSource<Row>;
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & {
+        readonly rowPanels: GridRowPanels<Row>;
+    }): RowPanelsGridSource<Row>;
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & {
         readonly trackUnsaved: true | {
             readonly rebase: RebaseRow<Row>;
         };
@@ -2424,6 +2460,7 @@ export interface GridSourceState<Row> {
     readonly pinned?: readonly BeyondRow<Row>[];
     readonly restored?: GridRestored<Row>;
     readonly rowHeights?: RowHeights;
+    readonly rowPanelHeights?: RowHeights;
     readonly rowSequenceVersion: number;
     readonly sorts: readonly SortSpec[];
     readonly totalCount: number | undefined;
@@ -2688,6 +2725,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     replaceRows(changes: readonly GridReplacedRow<Row>[]): void;
     rowHeightsChanged(): void;
     get rowKey(): RowKeyOf<Row> | undefined;
+    get rowPanels(): RowPanels<Row> | undefined;
     rows(range: RowRange, signal: AbortSignal): Promise<readonly Row[]>;
     setColumns(columns: readonly QueryColumn<Row>[]): void;
     setFilter(filter: GridFilter | undefined): void;
@@ -2730,6 +2768,7 @@ export interface InMemorySourceOptions<Row> {
     readonly restoreRow?: (now: Row, from: Row, to: Row) => Row | undefined;
     readonly rowHeightOf?: (row: Row) => number | undefined;
     readonly rowKey?: RowKeyOf<Row>;
+    readonly rowPanels?: GridRowPanels<Row>;
     readonly trackUnsaved?: boolean | {
         readonly rebase: RebaseRow<Row>;
     };
@@ -3081,6 +3120,22 @@ export type RowMarkStep = {
     readonly snapshot: RowMarkSnapshot;
     readonly marked: boolean;
 };
+
+// @public
+export interface RowPanels<Row> {
+    closeAll(): void;
+    heightsChanged(): void;
+    isOpen(row: Row): boolean | undefined;
+    openAll(): void;
+    readonly openKeys: readonly RowKey[];
+    setOpen(row: Row, open: boolean): void;
+    setOpenKeys(keys: Iterable<RowKey>): void;
+}
+
+// @public
+export interface RowPanelsGridSource<Row> extends InMemoryGridSource<Row> {
+    readonly rowPanels: RowPanels<Row>;
+}
 
 // @public
 export interface RowRange {

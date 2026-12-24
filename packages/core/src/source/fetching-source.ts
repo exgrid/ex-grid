@@ -80,6 +80,9 @@ export interface GridPage<Row> {
      * leaves them out stands by the ones held while the order and the total stand; a page that moves either names them
      * again, or every row is at the grid's height. */
     readonly rowHeights?: RowHeights | undefined;
+    /** The rows of the whole filtered result a Row Panel is open under, each with its panel's height, by position (ADR-0876),
+     * held and dropped as `rowHeights` are. Which are open is the page's to tell the server, and to fetch again for. */
+    readonly rowPanelHeights?: RowHeights | undefined;
 }
 
 /** One answer to a Query asked after an undo or a redo the server took (`readRestored`, ADR-0790): the page, and where
@@ -861,12 +864,14 @@ export class FetchingGridSource<Row> implements GridSource<Row> {
         // The Pinned Rows held stand while the order, the total and the data stand; otherwise they are read again.
         const pinnedStand = !moved && !carries && this.#state.totalCount === page.totalCount;
         if (!pinnedStand) this.#startPinnedEpoch();
-        const heldHeights = this.#state.rowHeights;
-        const rowHeights = page.rowHeights === undefined ? (!moved && !totalMoved ? heldHeights : undefined)
-            : heldHeights?.equals(page.rowHeights) === true ? heldHeights : page.rowHeights;
+        const heightsNow = (held: RowHeights | undefined, named: RowHeights | undefined): RowHeights | undefined =>
+            named === undefined ? (!moved && !totalMoved ? held : undefined) : held?.equals(named) === true ? held : named;
+        const rowHeights = heightsNow(this.#state.rowHeights, page.rowHeights);
+        const rowPanelHeights = heightsNow(this.#state.rowPanelHeights, page.rowPanelHeights);
         this.#state = Object.freeze({
             ...withoutHeights(pinnedStand ? this.#state : withoutPinned(this.#state)),
             ...(rowHeights === undefined ? {} : { rowHeights }),
+            ...(rowPanelHeights === undefined ? {} : { rowPanelHeights }),
             window: Object.freeze([...page.rows]),
             windowStart: page.start,
             totalCount: page.totalCount,
@@ -1036,10 +1041,10 @@ function withoutPinned<Row>(state: FetchingSourceState<Row>): FetchingSourceStat
     return Object.freeze(rest);
 }
 
-/** The state with every row at the grid's height (ADR-0870): what stands until an answer names other heights. */
+/** The state with every row at the grid's height and no panel open (ADR-0870, ADR-0876): what stands until an answer names other heights. */
 function withoutHeights<Row>(state: FetchingSourceState<Row>): FetchingSourceState<Row> {
-    if (state.rowHeights === undefined) return state;
-    const { rowHeights: _dropped, ...rest } = state;
+    if (state.rowHeights === undefined && state.rowPanelHeights === undefined) return state;
+    const { rowHeights: _heights, rowPanelHeights: _panels, ...rest } = state;
     return Object.freeze(rest);
 }
 
@@ -1048,7 +1053,7 @@ function withoutHeights<Row>(state: FetchingSourceState<Row>): FetchingSourceSta
 function checkedPage<Row>(page: GridPage<Row>): GridPage<Row> {
     const answer: unknown = page;
     if (typeof answer !== 'object' || answer === null) throw new TypeError('A fetch answers with a page: its rows, their start and the total.');
-    const { rows, start, totalCount, orderToken, rowHeights } = page;
+    const { rows, start, totalCount, orderToken } = page;
     if (!Array.isArray(rows)) throw new TypeError('A page\'s rows are an array.');
     if (!Number.isSafeInteger(start) || start < 0) throw new RangeError(`A page starts at a whole number of at least 0, not ${String(start)}.`);
     if (!Number.isSafeInteger(totalCount) || totalCount < 0) throw new RangeError(`A page's total is a whole number of at least 0, not ${String(totalCount)}.`);
@@ -1057,12 +1062,15 @@ function checkedPage<Row>(page: GridPage<Row>): GridPage<Row> {
     }
     const token: unknown = orderToken;
     if (token !== undefined && typeof token !== 'string') throw new TypeError('A page\'s order token is a string.');
-    const heights: unknown = rowHeights;
-    if (heights !== undefined && !(heights instanceof RowHeights)) {
-        throw new TypeError('A page\'s rowHeights are a RowHeights, made with RowHeights.of from the runs the server names (ADR-0870).');
-    }
-    if (rowHeights !== undefined && rowHeights.end > totalCount) {
-        throw new RangeError(`A page names a height for row ${rowHeights.end - 1}, past a total of ${totalCount} (ADR-0870).`);
+    for (const name of ['rowHeights', 'rowPanelHeights'] as const) {
+        const heights: unknown = page[name];
+        if (heights === undefined) continue;
+        if (!(heights instanceof RowHeights)) {
+            throw new TypeError(`A page's ${name} are a RowHeights, made with RowHeights.of from the runs the server names (ADR-0870, ADR-0876).`);
+        }
+        if (heights.end > totalCount) {
+            throw new RangeError(`A page names a height for row ${heights.end - 1}, past a total of ${totalCount} (ADR-0870).`);
+        }
     }
     return page;
 }

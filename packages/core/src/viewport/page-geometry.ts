@@ -25,6 +25,7 @@ export class PageGeometry extends ViewportGeometry {
         this.#placement = {
             baseRowHeightPx: local.baseRowHeightPx,
             spanPx: (from, to) => local.spanPx(from - firstRow, to - firstRow),
+            throughPx: (from, last) => local.throughPx(from - firstRow, last - firstRow),
         };
     }
 
@@ -34,6 +35,10 @@ export class PageGeometry extends ViewportGeometry {
 
     override heightPxOf(rowIndex: number): number {
         return super.heightPxOf(this.#local(rowIndex));
+    }
+
+    override roomPxOf(rowIndex: number): number {
+        return super.roomPxOf(this.#local(rowIndex));
     }
 
     override pageRowsFrom(rowIndex: number, direction: 'up' | 'down'): number {

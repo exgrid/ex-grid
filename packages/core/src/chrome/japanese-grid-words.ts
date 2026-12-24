@@ -129,6 +129,7 @@ export const japaneseGridWordTable: ReadonlyMap<string, string> = new Map([
     ['column-filtered', 'フィルター適用中'],
     ['header-group-expand', '{label} を展開'],
     ['header-group-collapse', '{label} を折りたたむ'],
+    ['row-panel', '{label} の詳細'],
     ['cell-editor', '{column}、{row} 行目'],
     ['editor-mode-enter', '入力モード'],
     ['editor-mode-edit', '編集モード'],

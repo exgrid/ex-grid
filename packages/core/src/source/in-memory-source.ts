@@ -41,6 +41,7 @@ import type { GridRowFit } from './row-fit';
 import { checkedKey, quoted, type RowKey, type RowKeyOf } from './row-key';
 import { RowGroupArranger, type GridRowGrouping, type RowGroups } from './row-groups';
 import { RowTreeArranger, type GridRowTree, type RowTree } from './row-tree';
+import { RowPanelKeeper, type GridRowPanels, type RowPanels } from './row-panels';
 import { distinctKeyOf, refuseRepeatedRow, refuseRepeatedRows } from './distinct-rows';
 import type { GridStepDirection, GridStepRefusal } from '../history/grid-history';
 import { restoredProperties, type GridRestored } from '../history/restored';
@@ -119,6 +120,12 @@ export interface InMemorySourceOptions<Row> {
      * kept beside the rows, one the user dragged, say, are asked again by `rowHeightsChanged`.
      */
     readonly rowHeightOf?: (row: Row) => number | undefined;
+    /**
+     * Room that opens under a row for the content the grid's `rowPanel` paints (ADR-0876): how tall it is for each row, and
+     * the source's `rowPanels` says which are open. It is no row: the count, the Selection, a copy and a Find know nothing of
+     * it. Needs a `rowKey`, which is what keeps one open through a Sort, a Filter and live data.
+     */
+    readonly rowPanels?: GridRowPanels<Row>;
 }
 
 /** The version of a row the result was last computed from, if one was held then. */
@@ -212,6 +219,11 @@ export interface TreeGridSource<Row> extends InMemoryGridSource<Row> {
     /** The tree of this source's rows, and which are open. */
     readonly tree: RowTree<Row>;
 }
+/** An in-memory source made with Row Panels (ADR-0876): one whose `rowPanels` are there. */
+export interface RowPanelsGridSource<Row> extends InMemoryGridSource<Row> {
+    /** Which panels are open. */
+    readonly rowPanels: RowPanels<Row>;
+}
 
 /** A Grid Source over rows held in memory: the counterpart of C#'s `InMemoryGridSource`. */
 export class InMemoryGridSource<Row> implements GridSource<Row> {
@@ -232,6 +244,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     readonly #trailed = new WeakSet<object>();
     readonly #unsaved: UnsavedChanges<Row> | undefined;
     readonly #rowHeightOf: ((row: Row) => number | undefined) | undefined;
+    readonly #panels: RowPanelKeeper<Row> | undefined;
     // The fit the grid asks for, and what it answered for each row (ADR-0872): a row's text is broken over lines once, not
     // again for every Sort, Filter and change of another row.
     #rowFit: { readonly fit: GridRowFit<Row>; readonly heights: WeakMap<object, number | undefined> } | undefined;
@@ -247,7 +260,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
 
     private constructor(rows: readonly Row[], {
         rowKey, clock = systemClock, findAllRowLabel, trailingRows, grouping, tree, trackUnsaved = false,
-        history, restoreRow = restoredProperties, onRestored, rowHeightOf,
+        history, restoreRow = restoredProperties, onRestored, rowHeightOf, rowPanels,
     }: InMemorySourceOptions<Row>) {
         if (history !== undefined && !(history instanceof GridUndoStack)) {
             throw new TypeError('A source records in a GridUndoStack. A history of your own, a store\'s, is the grid\'s to be given, and the '
@@ -287,6 +300,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             window = frozenList(held.rows);
         }
         this.#unsaved = trackUnsaved === false ? undefined : this.#tracking(trackUnsaved === true ? undefined : trackUnsaved.rebase);
+        this.#panels = rowPanels === undefined ? undefined : this.#panelKeeper(rowPanels);
         this.#marks = new InMemoryRowMarks({
             current: () => this.#state,
             shown: key => this.#shownUnder(key),
@@ -298,6 +312,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             window: shown,
             ...this.#spansOf(shown),
             ...this.#heightsOf(shown, undefined),
+            ...this.#panelsOf(shown, undefined),
             windowStart: 0,
             totalCount: shown.length,
             loading: false,
@@ -355,6 +370,11 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
      * `trackUnsaved`. */
     get unsaved(): UnsavedChanges<Row> | undefined {
         return this.#unsaved;
+    }
+
+    /** Which Row Panels of this source are open (ADR-0876); `undefined` for a source made without `rowPanels`. */
+    get rowPanels(): RowPanels<Row> | undefined {
+        return this.#panels?.panels;
     }
 
     /** The Row Marks of this source (ADR-0043): kept per row it holds, by identity, or under a Row Key by
@@ -1570,6 +1590,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
                 window: shown,
                 ...this.#spansOf(shown),
                 ...heights,
+                ...this.#panelsOf(shown, before.rowPanelHeights),
                 windowStart: 0,
                 totalCount: window.length,
                 loading: false,
@@ -1589,6 +1610,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         this.#state = Object.freeze({
             window,
             ...heights,
+            ...this.#panelsOf(window, this.#state.rowPanelHeights),
             windowStart: 0,
             totalCount: window.length,
             loading: false,
@@ -1721,6 +1743,33 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             return own?.(row) ?? (fitted === undefined ? undefined : fittedHeight(fitted, row));
         });
         return { rowHeights: before?.equals(heights) === true ? before : heights };
+    }
+
+    // The heights of the panels open under a Window's rows (ADR-0876), the ones held before where none of them changed.
+    #panelsOf(window: readonly Row[], before: RowHeights | undefined): Pick<GridSourceState<Row>, 'rowPanelHeights'> {
+        const heights = this.#panels?.heightsOver(window);
+        return heights === undefined ? {} : { rowPanelHeights: before?.equals(heights) === true ? before : heights };
+    }
+
+    #panelKeeper(rowPanels: GridRowPanels<Row>): RowPanelKeeper<Row> {
+        const { rowKey } = this;
+        if (rowKey === undefined) {
+            throw new TypeError('A source with rowPanels has a rowKey: what is open is kept by it, and without one a row\'s next version is another row, whose panel is closed (ADR-0876, ADR-0140).');
+        }
+        return new RowPanelKeeper(rowPanels, {
+            rowKey,
+            holds: key => this.#requireLive('rowPanels').keyed.holds(key),
+            rows: () => this.#baseRows(),
+            // Nothing gathered is put out by opening a panel, and no row moves (ADR-0141, ADR-0011).
+            show: () => {
+                const { rowPanelHeights: before, ...state } = this.#state;
+                const panels = this.#panelsOf(state.window, before);
+                if (panels.rowPanelHeights === before) return false;
+                this.#state = Object.freeze({ ...state, ...panels });
+                return true;
+            },
+            notify: () => { this.#notify(); },
+        });
     }
 
     // The Window over `result`: the result, then the rows `trailingRows` puts after it, each checked to be a row of its

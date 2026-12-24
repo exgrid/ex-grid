@@ -30,6 +30,8 @@ public static class DemoPageList
             "A column a user computes from the others by a formula, added, changed and removed from the column menu; the grid reports it and the page holds it (ADR-0894)."),
         new("row-groups", "Row groups", "Rows and data",
             "Rows the source gathers by desk and book, with a subtotal after each desk. The grid draws a row's toggle and says what was asked; the page's source opens and closes (ADR-0710)."),
+        new("row-panels", "Row Panels", "Rows and data",
+            "Ten thousand orders with room under each row for what belongs to it: a form, or its fills in a grid of their own. The source says which are open and how tall (ADR-0876)."),
         new("fetch", "Fetching source", "Rows and data",
             "GridSource.Fetch over a slow server: only the range you land on is painted, stale answers are discarded (ADR-0025)."),
         new("shared", "Shared data", "Rows and data",

@@ -123,6 +123,8 @@ export const gridLabelIds = Object.freeze({
     headerGroupExpand: 'header-group-expand',
     /** An expanded Header Group's toggle, its group's label at `{label}` (ADR-0400 section 8). */
     headerGroupCollapse: 'header-group-collapse',
+    /** What the Row Panel under a row is, the row's own text at `{label}` (ADR-0876 section 8). */
+    rowPanel: 'row-panel',
     /** The Cell Editor's field, the edited column's header at `{column}` and the row's number in the result at `{row}`
      * (ADR-0580). */
     cellEditor: 'cell-editor',

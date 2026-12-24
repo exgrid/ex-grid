@@ -1,0 +1,16 @@
+@* What an even order's Row Panel holds on /row-panels: a field of its own state and a button. *@
+<div>
+    <p style="margin: 0 0 8px">Order @Order.Id in @Order.Book</p>
+    <input aria-label="Note" @bind="_note" @bind:event="oninput" />
+    <button type="button" @onclick="@(() => OnConfirm.InvokeAsync($"Order {Order.Id}: {_note}"))">Confirm</button>
+</div>
+
+@code {
+    private string _note = "";
+
+    /// <summary>The order whose panel this is.</summary>
+    [Parameter, EditorRequired] public Pages.RowPanelsPage.Order Order { get; set; } = default!;
+
+    /// <summary>Hears what was confirmed.</summary>
+    [Parameter] public EventCallback<string> OnConfirm { get; set; }
+}

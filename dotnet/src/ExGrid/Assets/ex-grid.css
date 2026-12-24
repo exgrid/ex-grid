@@ -134,6 +134,59 @@
 /* The room it leaves among the scrolling rows until it has scrolled out of them. */
 .ex-row-room { height: var(--ex-row-height); pointer-events: none; }
 .ex-pinned-rows-top::after { bottom: 0; }
+/* A Row Panel (ADR-0876): the room under a row, which the Consumer fills. As tall as the source says, written inline, and as
+   wide as the rows, for the rule along its lower edge, which is the row's own and takes none of the room. It stacks nothing itself: what the
+   Selection paints lies over that rule, as over a row's. Beside the Row Headings and the Pinned Columns, at either edge, it covers what
+   has scrolled under them, as a row's own cells there do. */
+.ex-row-panel { position: relative; display: grid; grid-template: 100% / 100%; box-sizing: border-box; }
+.ex-row-panel::before {
+    content: "";
+    grid-area: 1 / 1;
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    width: var(--ex-row-panel-view-width, var(--ex-row-panel-held-width, 0));
+    background:
+        linear-gradient(var(--ex-background, Canvas), var(--ex-background, Canvas)) left / var(--ex-row-panel-held-width, 0) 100% no-repeat,
+        linear-gradient(var(--ex-background, Canvas), var(--ex-background, Canvas)) right / var(--ex-row-panel-held-end-width, 0) 100% no-repeat;
+    pointer-events: none;
+}
+.ex-row-panel::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: var(--ex-rule-dp, 1px);
+    background: var(--ex-row-panel-rule-color, var(--ex-row-rule-color, transparent));
+    pointer-events: none;
+}
+/* What fills it, as wide as the Viewport, written inline, and held at its left edge while the columns scroll under it. It is over
+   the Selection, in the Pinned Columns too (3, which is before it in the tree), because a range passes under it, and beneath the editor,
+   which may grow down over it. Its first and last lines are left clear, an outline's width each: the outline of a range that ends on the
+   row above, or starts on the row below, lies there. */
+.ex-row-panel-slot, .ex-row-panel-empty {
+    grid-area: 1 / 1;
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    box-sizing: border-box;
+    height: 100%;
+    background-color: var(--ex-row-panel-background, var(--ex-background, Canvas));
+    clip-path: inset(var(--ex-outline-width, calc(2 * var(--ex-dp, 1px))) 0);
+}
+/* What is in it is the page's, so the pointer, its text and its lines are given back to it; what is larger than its room scrolls in it. */
+.ex-row-panel-slot {
+    overflow: auto;
+    padding: var(--ex-row-panel-padding, 8px);
+    line-height: normal;
+    white-space: normal;
+    pointer-events: auto;
+    user-select: text;
+    -webkit-user-select: text;
+    outline: none;
+}
+/* A drag of the Selection passes over a panel as over the row it is open under. */
+.ex-spacer[data-ex-dragging] :is(.ex-row-panel-slot, .ex-row-panel-slot *) { pointer-events: none !important; }
+.ex-row-panel-slot:focus-visible { outline: var(--ex-editor-outline, 2px solid Highlight); outline-offset: -4px; }
 .ex-pinned-rows-bottom::after { top: 0; }
 /* A row the source names a height for (ADR-0870) carries it as its own inline height; its line stays the
    grid's row height, so its text stands where every other row's does. */
@@ -1505,7 +1558,7 @@ select.ex-filter-field { padding: 0; }
    Template's control — let the press through to the rows or the header, which hand it on as the
    cell or the column it landed on. Nothing else marks the grid. */
 .ex-pointed-at > .ex-scroller > .ex-spacer > :is(.ex-viewport, .ex-header) { cursor: cell; }
-.ex-pointed-at > .ex-scroller > .ex-spacer > :is(.ex-viewport, .ex-header, .ex-pinned-rows) :is(.ex-menu-button, .ex-resize-grip, .ex-row-resize-grip, .ex-mark, .ex-action, .ex-interactive, .ex-row-toggle, .ex-cell-button, .ex-header-group-toggle, .ex-hidden-mark, .ex-reference-grip, .ex-selection-handle, .ex-selection-actions) { pointer-events: none; }
+.ex-pointed-at > .ex-scroller > .ex-spacer > :is(.ex-viewport, .ex-header, .ex-pinned-rows) :is(.ex-menu-button, .ex-resize-grip, .ex-row-resize-grip, .ex-mark, .ex-action, .ex-interactive, .ex-row-toggle, .ex-row-panel-slot, .ex-cell-button, .ex-header-group-toggle, .ex-hidden-mark, .ex-reference-grip, .ex-selection-handle, .ex-selection-actions) { pointer-events: none; }
 .ex-reference-1 { color: var(--ex-reference-1, light-dark(#326ac7, color-mix(in srgb, #326ac7 67%, white))); }
 .ex-reference-2 { color: var(--ex-reference-2, light-dark(#c0353e, color-mix(in srgb, #c0353e 67%, white))); }
 .ex-reference-3 { color: var(--ex-reference-3, light-dark(#8157b7, color-mix(in srgb, #8157b7 67%, white))); }
@@ -1947,7 +2000,7 @@ select.ex-filter-field { padding: 0; }
 .ex-editor,
 .ex-reference-text.ex-reference-text-cell {
     position: absolute;
-    z-index: 3;
+    z-index: 4;
     box-sizing: border-box;
     margin: 0;
     padding: 0 var(--ex-cell-padding-x, 8px);
@@ -2009,7 +2062,7 @@ textarea.ex-editor, .ex-editor textarea {
 .ex-grid[data-ex-pending-commit] { cursor: progress; }
 :is(.ex-viewport, .ex-pinned-rows) .ex-editor[aria-busy="true"] { outline-style: dashed; }
 /* The pinned editor's zero-size sticky anchor — the pinned selection layer's trick. */
-.ex-editor-pinned { position: sticky; left: 0; width: 0; height: 0; z-index: 3; }
+.ex-editor-pinned { position: sticky; left: 0; width: 0; height: 0; z-index: 4; }
 /* The Keyboard Field (ADR-0080), which holds the keyboard on a grid that edits while no edit is
    open, so that an IME has a text field to start in. Its box is the Cell Editor's, written inline
    from the same arithmetic, in a zero-size layer that rides the pinned editor's sticky anchor over
@@ -2018,7 +2071,7 @@ textarea.ex-editor, .ex-editor textarea {
    Focus cell, with the composition in it. The script marks it composing, and keeps the mark until
    the keyboard leaves it for the editor the composition opened. Its own focus ring is never drawn:
    the root's says the grid holds the keyboard (above). */
-.ex-key-field-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 3; pointer-events: none; }
+.ex-key-field-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 4; pointer-events: none; }
 /* Held at the Viewport's left edge alone: with a `top` it would stick downwards too, and in a grid scrolled down
    it stood a Viewport's height below its cell (ADR-0080's note of 2026-12-25). */
 .ex-key-field-layer.ex-key-field-held { position: sticky; top: auto; }

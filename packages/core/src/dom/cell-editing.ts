@@ -34,7 +34,7 @@ export function opensAnEdit(key: string, ctrl: boolean, alt: boolean, meta: bool
 export function cellBox(at: CellPosition, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange): CellBox | undefined {
     const style = part(cellRange(at), columns, placement, painted, columns.bandOf(at.column));
     if (style === undefined) return undefined;
-    const beneathPx = placement.spanPx(at.row, at.row + 1) - placement.baseRowHeightPx;
+    const beneathPx = placement.throughPx(at.row, at.row) - placement.baseRowHeightPx;
     return { style: beneathPx > 0 ? `${style}; padding-bottom: ${beneathPx}px` : style, pinned: columns.isHeld(at.column) };
 }
 

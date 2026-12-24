@@ -142,3 +142,6 @@ source, a fetching one or the Consumer's own.
 - Built twice, in `@ex-grid/core` and in `ExGrid`, since each platform has its own in-memory source.
 - The Definition of Done gains criteria for the order of groups, the figures under a Filter, the Row Sequence Version under
   live data, the rows a closed group keeps out, and the toggle.
+
+*(2026-12-24, [ADR-0876](./0876-a-row-panel-is-room-under-its-row-that-the-consumer-fills-and-the-source-opens.md).)* The toggle of section 6 opens a Row Panel as well,
+the source's `rowPanels` answering `rowOpen` and hearing `onRowToggled` in the groups' place. Nothing in the section changed for it.

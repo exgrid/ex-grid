@@ -67,6 +67,7 @@ const words: ReadonlyMap<string, string> = new Map([
     [gridLabelIds.columnFiltered, 'Filtered'],
     [gridLabelIds.headerGroupExpand, 'Expand {label}'],
     [gridLabelIds.headerGroupCollapse, 'Collapse {label}'],
+    [gridLabelIds.rowPanel, 'Details of {label}'],
     [gridLabelIds.cellEditor, '{column}, row {row}'],
     [gridLabelIds.editorModeEnter, 'Enter mode'],
     [gridLabelIds.editorModeEdit, 'Edit mode'],

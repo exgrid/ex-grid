@@ -546,6 +546,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     {
         TemplateCellSlot.Name => TemplateCellSlot.Of(context),
         PopoverSlot.Name => PopoverSlot.Of(context),
+        RowPanelSlot.Name => RowPanelSlot.Of(context),
         _ => RazorSlot.ViewOf(name, context),
     });
     private IGridChrome? _renderedChrome;
@@ -656,6 +657,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         TakePointedAt();
         // The Consumer's popover is drawn from the page's state, which this render of the page may have changed.
         RedrawPopover();
+        RedrawRowPanels();
         if (!ReferenceEquals(Chrome, _renderedChrome))
         {
             // Another Chrome draws the slots standing, and the script wires what it drew.
@@ -854,6 +856,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         {
             TemplateCellSlot cell => TemplateFragment(cell),
             PopoverSlot popover => PopoverFragment(popover),
+            RowPanelSlot panel => RowPanelFragment(panel),
             _ => RazorSlot.Fragment(Chrome, name, view),
         });
     }
@@ -1160,6 +1163,53 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         return null;
     }
 
+    // The Row Panels open in the browser (ADR-0876), which read the page's state and are drawn again with it.
+    private readonly HashSet<RowPanelContents<TRow>> _rowPanels = [];
+    private Action<RowPanelContents<TRow>, bool>? _rowPanelStanding;
+
+    private void RowPanelStanding(RowPanelContents<TRow> contents, bool standing)
+    {
+        if (standing)
+            _rowPanels.Add(contents);
+        else
+            _rowPanels.Remove(contents);
+    }
+
+    // A panel whose RowPanel the page took away goes with the slot the core takes away.
+    private void RedrawRowPanels()
+    {
+        if (RowPanel is not { } draw)
+            return;
+        foreach (var contents in _rowPanels)
+            contents.Redraw(draw);
+    }
+
+    private RenderFragment? RowPanelFragment(RowPanelSlot panel)
+    {
+        if (RowPanel is not { } draw)
+            return null;
+        return builder =>
+        {
+            builder.OpenComponent<RowPanelContents<TRow>>(0);
+            builder.AddComponentParameter(1, nameof(RowPanelContents<TRow>.Row), _rows.RowOf(panel.Row));
+            builder.AddComponentParameter(2, nameof(RowPanelContents<TRow>.Draw), draw);
+            builder.AddComponentParameter(3, nameof(RowPanelContents<TRow>.Standing), _rowPanelStanding ??= RowPanelStanding);
+            builder.CloseComponent();
+        };
+    }
+
+    // The panels the source has open, refused by name where nothing fills them: the reader would meet an empty room.
+    private RowHeights? RowPanelHeightsOf(IGridSource<TRow> source)
+    {
+        var heights = (source as IRowPanelsSource)?.RowPanelHeights;
+        if (heights is { End: > 0 } && RowPanel is null)
+        {
+            throw new InvalidOperationException($"{source.GetType().Name} has a Row Panel open under row {heights.Runs().First().Row}, and this grid was given no "
+                + "RowPanel to fill it (ADR-0876).");
+        }
+        return heights;
+    }
+
     private void RenderSlots()
     {
         _renderOwed = true;
@@ -1283,6 +1333,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     {
         // A grid attached has been sent no heights, whatever one before it was.
         _heightsSent = default;
+        _panelHeightsSent = default;
         json.WriteStartObject();
         json.WritePropertyName("options");
         json.WriteRawValue(options);
@@ -1329,7 +1380,8 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             WriteBeyond(json, source, window, from, to);
             WritePinned(json, source, window, from, to);
             WriteGroupSpans(json, source, window, from, to);
-            WriteRowHeights(json, source);
+            WriteRowHeights(json, (source as IRowHeightsSource)?.RowHeights, ref _heightsSent, "heights", "rowHeights");
+            WriteRowHeights(json, RowPanelHeightsOf(source), ref _panelHeightsSent, "panels", "panelHeights");
             json.WriteNumber("windowStart", to > from ? from : source.WindowStart);
             if (source.TotalCount is { } total)
                 json.WriteNumber("totalCount", total);
@@ -1951,24 +2003,28 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
 
     private string WordsOf(string id) => CommandLabel?.Invoke(id) ?? BuiltInCommandLabels.For(id);
 
-    // The heights the browser was last sent, and the source numbered so that they are of; the version names them to it.
+    // The heights the browser was last sent, of rows and of Row Panels, and the source numbered so that they are of; the
+    // version names them to it.
     private (int Generation, RowHeights? Heights, int Version) _heightsSent;
+    private (int Generation, RowHeights? Heights, int Version) _panelHeightsSent;
     private int _heightsVersion;
 
-    // The heights of the result's rows (ADR-0870). They are the whole result's, so they cross once: a state says which it
-    // was read under by their version, and carries them only where the browser has not been sent those.
-    private void WriteRowHeights(Utf8JsonWriter json, IGridSource<TRow> source)
+    // The heights of the result's rows (ADR-0870), or of the panels under them (ADR-0876). They are the whole result's, so
+    // they cross once: a state says which it was read under by their version, and carries them only where the browser has not
+    // been sent those.
+    private void WriteRowHeights(
+        Utf8JsonWriter json, RowHeights? named, ref (int Generation, RowHeights? Heights, int Version) sent, string version, string runs)
     {
-        if ((source as IRowHeightsSource)?.RowHeights is not { } heights)
+        if (named is not { } heights)
             return;
-        if (_heightsSent.Generation == _generation && ReferenceEquals(_heightsSent.Heights, heights))
+        if (sent.Generation == _generation && ReferenceEquals(sent.Heights, heights))
         {
-            json.WriteNumber("heights", _heightsSent.Version);
+            json.WriteNumber(version, sent.Version);
             return;
         }
-        _heightsSent = (_generation, heights, ++_heightsVersion);
-        json.WriteNumber("heights", _heightsVersion);
-        json.WriteStartArray("rowHeights");
+        sent = (_generation, heights, ++_heightsVersion);
+        json.WriteNumber(version, _heightsVersion);
+        json.WriteStartArray(runs);
         // Three numbers a run: the rows between it and the one before, its rows, and their height.
         var end = 0;
         foreach (var run in heights.Runs())

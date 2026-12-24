@@ -43,6 +43,10 @@ internal static class KeyboardByHand
         new("Moving and selecting", "[Ctrl] + [.]", "Move the Focus to the next corner of its range.", Selection, ["ADR-0052"], Canonical: ["Control+."]),
         new("Moving and selecting", "[Ctrl] + [Backspace]", "Scroll the Focus into view, and change nothing else.", Selection, ["ADR-0052"], Canonical: ["Control+Backspace"]),
         new("Moving and selecting", "[Shift] + [Backspace]", "Collapse the selection to the Focus.", Selection, ["ADR-0052"], Canonical: ["Shift+Backspace"]),
+        // Outside ExGrid's key table, and answered only on a grid given a RowPanel (ADR-0876).
+        new("Moving and selecting", "[F6] / [Shift] + [F6]",
+            "On a row whose panel is open, go into the panel. [Shift] + [F6] comes back to the row. Only on a grid that opens panels under its rows.",
+            "exgrid/data#a-panel-under-a-row", ["ADR-0876"]),
         new("Menus, and leaving the grid", "[Alt] + [↓]", "Open the Focus column's menu: sorting, the filter, and moving or sizing the column without a drag. On a cell that carries a Cell Button, press that button instead. Where the column menu is hidden, do nothing.", Selection, ["ADR-0039", "ADR-0044", "ADR-0581", "ADR-0734"], Canonical: ["Alt+ArrowDown"]),
         new("Menus, and leaving the grid", "[Shift] + [F10] or the menu key", "Open the Context Menu over the selection.", Selection, ["ADR-0036"], Canonical: ["Shift+F10", "ContextMenu"]),
         new("Menus, and leaving the grid", "In a menu: [↑] / [↓], [Home] / [End]",

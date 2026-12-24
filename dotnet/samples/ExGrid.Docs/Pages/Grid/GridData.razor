@@ -420,6 +420,57 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="A panel under a row">
+        <p>
+            A row can open a panel under it, for what belongs to that row and has no place in a column: an order's fills
+            in a grid of their own, a chart, a form. It is room between the row and the next one, and not a row. The count,
+            the Selection, a copy, a paste, Find, a sort and a filter know nothing of it.
+        </p>
+        <p>
+            Give a source with a Row Key a <code>RowPanelHeightOf</code>, which says how tall the panel of a row is, or
+            <code>null</code> for a row with none. Its <code>RowPanels</code> then holds which are open, by Row Key, so a
+            panel stays open through a sort, a filter and a new version of its row. Put what a panel shows in the grid's
+            <code>RowPanel</code>. The toggle is the one a group has: hand <code>RowOpen</code> the source's
+            <code>RowPanels.IsOpen</code>, and <code>OnRowToggled</code> its <code>RowPanels.SetOpen</code>. A page that
+            keeps what was open reads <code>OpenKeys</code> and gives them back to <code>SetOpenKeys</code>.
+        </p>
+        <p>
+            The height is yours to say. The grid measures no content: where a row stands in a million depends on every panel
+            open above it. Contents taller than their panel scroll in it. When a height you answered from something beside
+            the rows changes, call <code>RowPanels.HeightsChanged</code>.
+        </p>
+        <ul>
+            <li>
+                <kbd>F6</kbd> on an open row puts the keyboard on the first control in its panel, and
+                <kbd>Shift</kbd>+<kbd>F6</kbd> brings it back to the row. <kbd>Esc</kbd> comes back too, unless what you are in
+                has a use for it. Everything else you type or press in a panel is its contents' own.
+            </li>
+            <li>
+                A panel is as wide as the part of the grid in view, and stays there while the columns scroll sideways.
+            </li>
+            <li>
+                What scrolls out of view is taken away and drawn again when it comes back, so ten thousand open panels cost
+                as much as those on screen. Keep what a user typed on your page, not in the panel. The panel that has the
+                keyboard is kept while it has it.
+            </li>
+            <li>
+                A server names the panels open in a page of rows, with their heights, as <code>GridPage.RowPanelHeights</code>;
+                a source of your own is an <code>IRowPanelsSource</code>.
+            </li>
+        </ul>
+        <p>
+            In ExGrid for React the source is <code>GridSource.from(rows, { rowKey, rowPanels: { heightOf } })</code>, and the
+            grid's <code>rowPanel</code> is a function of the row that answers what to render. In the Script Core it is a
+            function of the element to fill and the row, and answers how to take the content away.
+        </p>
+        <DocsExample Title="Positions with their fills under them" Builtin="typeof(OpenPositions)" Mud="typeof(OpenPositionsMud)"
+                     Files="@(["Examples/Grid/PositionFillsPanel.razor", "Examples/Grid/PositionFill.cs", "Examples/Grid/Position.cs"])">
+            Open a position with its toggle, or put the Focus on its name and press <kbd>Space</kbd>. Press <kbd>F6</kbd> to go
+            to its fills and <kbd>Shift</kbd>+<kbd>F6</kbd> to come back. Drag a selection across an open row and copy it:
+            the panel is not in what you copied. Sort by P&amp;L: what was open is open still.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="API">
         <ApiTable Type="typeof(GridSource)" />
         <ApiTable Type="typeof(GridRowGrouping<>)" />

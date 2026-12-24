@@ -1,6 +1,6 @@
 import { clamp, finite, finitePositive, wholeAtLeast } from './checks';
 import type { GroupSpanIndex } from './group-spans';
-import { EvenRows, RowHeights, rowOffsetsOf, type RowOffsets, type RowPlacement } from './row-heights';
+import { EvenRows, RowHeights, rowOffsetsOf, rowOffsetsWithPanels, type RowOffsets, type RowPlacement } from './row-heights';
 import { rowRange, type RowRange } from './row-range';
 
 /**
@@ -95,11 +95,12 @@ export class ViewportGeometry {
      * past {@link ViewportGeometry.maxScrollHeightPx} is refused whatever the room, counted with `headerBandPx`,
      * the header band that stands in the same scroll content above the rows (VZ-8).
      * `rowHeights` names the heights of the rows that have one of their own (ADR-0870), by position in the result, the
-     * first of these rows being the one at `heightsFrom` (a page's first row under a pager).
+     * first of these rows being the one at `heightsFrom` (a page's first row under a pager). `panelHeights` names the rows
+     * a Row Panel is open under, and how tall each is (ADR-0876), by the same positions.
      */
     constructor({
         rowHeightPx, viewportHeightPx, totalRowCount, scrollRoomPx = Number.POSITIVE_INFINITY, headerBandPx = 0,
-        leadingPinnedCount = 0, trailingPinnedCount = 0, groupSpans, rowHeights, heightsFrom = 0,
+        leadingPinnedCount = 0, trailingPinnedCount = 0, groupSpans, rowHeights, panelHeights, heightsFrom = 0,
     }: {
         readonly rowHeightPx: number;
         readonly viewportHeightPx: number;
@@ -110,6 +111,7 @@ export class ViewportGeometry {
         readonly trailingPinnedCount?: number;
         readonly groupSpans?: GroupSpanIndex | undefined;
         readonly rowHeights?: RowHeights | undefined;
+        readonly panelHeights?: RowHeights | undefined;
         readonly heightsFrom?: number;
     }) {
         finitePositive(rowHeightPx, 'rowHeightPx', 'RowHeight is a finite, positive number of pixels (ADR-0013).');
@@ -126,7 +128,8 @@ export class ViewportGeometry {
         wholeAtLeast(trailingPinnedCount, 0, 'trailingPinnedCount');
         wholeAtLeast(heightsFrom, 0, 'heightsFrom');
         // Heights named for no row of these leave ADR-0013's arithmetic as it is, bit for bit.
-        const offsets = rowHeights === undefined ? undefined : rowOffsetsOf(rowHeights, heightsFrom, totalRowCount, rowHeightPx);
+        const offsets = panelHeights !== undefined ? rowOffsetsWithPanels(rowHeights, panelHeights, heightsFrom, totalRowCount, rowHeightPx)
+            : rowHeights === undefined ? undefined : rowOffsetsOf(rowHeights, heightsFrom, totalRowCount, rowHeightPx);
         this.#offsets = offsets;
         this.#rows = offsets ?? new EvenRows(rowHeightPx);
         const contentHeightPx = offsets === undefined ? totalRowCount * rowHeightPx : offsets.contentHeightPx;
@@ -135,7 +138,7 @@ export class ViewportGeometry {
                 `${totalRowCount} rows at the heights their source names need ${contentHeightPx}px`
                 + `${headerBandPx === 0 ? '' : ` under a ${headerBandPx}px header band`}, past the `
                 + `${ViewportGeometry.maxVariedHeightPx}px a grid of rows with heights of their own can scroll (ADR-0870). `
-                + 'Use shorter rows, or page the result (ADR-0015).');
+                + 'Use shorter rows, close the panels under them, or page the result (ADR-0015).');
         }
         if (offsets === undefined && contentHeightPx + headerBandPx > ViewportGeometry.maxScrollHeightPx) {
             throw new Error(
@@ -197,13 +200,19 @@ export class ViewportGeometry {
         return this.#rows;
     }
 
-    /** The height of a row: its own where the source names one (ADR-0870), the grid's otherwise. */
+    /** The height of a row's cells: its own where the source names one (ADR-0870), the grid's otherwise. */
     heightPxOf(rowIndex: number): number {
         wholeAtLeast(rowIndex, 0, 'rowIndex');
         return this.#heightOf(rowIndex);
     }
 
-    // The height of a row counted from the first of these, and where it starts: what every member below is written in.
+    /** The room a row takes: its cells' height, and its Row Panel's under them where one is open (ADR-0876). */
+    roomPxOf(rowIndex: number): number {
+        wholeAtLeast(rowIndex, 0, 'rowIndex');
+        return this.#offsets === undefined ? this.rowHeightPx : this.#offsets.roomOf(rowIndex);
+    }
+
+    // The height of a row's cells counted from the first of these, and where it starts: what every member below is written in.
     #heightOf(row: number): number {
         return this.#offsets === undefined ? this.rowHeightPx : this.#offsets.heightOf(row);
     }

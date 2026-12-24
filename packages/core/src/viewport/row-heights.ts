@@ -19,6 +19,10 @@ const unitsPerPx = 64;
  * `baseRowHeightPx`; `undefined` where none of them has one. */
 export let rowOffsetsOf: (heights: RowHeights, first: number, total: number, baseRowHeightPx: number) => RowOffsets | undefined;
 
+/** The same where Row Panels stand open under some of the rows (ADR-0876), each of the height `panels` names, a row's own
+ * height being as `heights` says: a row's room is its cells' and its panel's together. */
+export let rowOffsetsWithPanels: (heights: RowHeights | undefined, panels: RowHeights, first: number, total: number, baseRowHeightPx: number) => RowOffsets | undefined;
+
 /**
  * The heights of a result's rows, where some of them are not the grid's row height (ADR-0870): by position in the
  * result as it is sorted and filtered now, named by the source, which knows every row. A row not named stands at the
@@ -30,7 +34,11 @@ export let rowOffsetsOf: (heights: RowHeights, first: number, total: number, bas
  */
 export class RowHeights {
     static {
-        rowOffsetsOf = (heights, first, total, baseRowHeightPx) => heights.#resolve(first, total, baseRowHeightPx);
+        rowOffsetsOf = (heights, first, total, baseRowHeightPx) => heights.#resolve(first, total, baseRowHeightPx, undefined);
+        rowOffsetsWithPanels = (heights, panels, first, total, baseRowHeightPx) => {
+            if (panels.end === 0) return heights === undefined ? undefined : heights.#resolve(first, total, baseRowHeightPx, undefined);
+            return panels.#under(heights, baseRowHeightPx).#resolve(first, total, baseRowHeightPx, { heights, panels, first });
+        };
     }
 
     /** The most the rows of one result may add up to, in CSS pixels, for a grid to scroll them (ADR-0870), its header
@@ -133,16 +141,46 @@ export class RowHeights {
             && this.#heights.every((height, at) => other.#heights[at] === height));
     }
 
+    // The room of each row whose panels these are, under rows of the heights given: its cells' and its panel's. Kept for the
+    // rows last asked for, whose offsets it then keeps in turn.
+    #under(rows: RowHeights | undefined, baseRowHeightPx: number): RowHeights {
+        const kept = this.#rooms;
+        if (kept !== undefined && kept.rows === rows && kept.baseRowHeightPx === baseRowHeightPx) return kept.rooms;
+        const own = rows ?? RowHeights.none;
+        const starts: number[] = [];
+        const heights: number[] = [];
+        const end = Math.max(own.end, this.end);
+        let ownAt = 0;
+        let panelAt = 0;
+        for (let row = 0; row < end;) {
+            while (ownAt + 1 < own.#starts.length && numberAt(own.#starts, ownAt + 1) <= row) ownAt += 1;
+            while (panelAt + 1 < this.#starts.length && numberAt(this.#starts, panelAt + 1) <= row) panelAt += 1;
+            const cells = row < own.end ? numberAt(own.#heights, ownAt) : 0;
+            const panel = row < this.end ? numberAt(this.#heights, panelAt) : 0;
+            append(starts, heights, row, panel === 0 ? cells : (cells === 0 ? baseRowHeightPx : cells) + panel);
+            row = Math.min(own.#nextAfter(row, ownAt, end), this.#nextAfter(row, panelAt, end));
+        }
+        const rooms = new RowHeights(Uint32Array.from(starts), Float64Array.from(heights), end);
+        this.#rooms = { rows, baseRowHeightPx, rooms };
+        return rooms;
+    }
+
+    // The first row past `row` at which another run starts, of which the one at `at` is the one `row` stands in.
+    #nextAfter(row: number, at: number, end: number): number {
+        if (at + 1 < this.#starts.length) return numberAt(this.#starts, at + 1);
+        return row < this.end ? this.end : end;
+    }
+
     // The last answer is kept, because every pass of a grid asks the same question.
-    #resolve(first: number, total: number, baseRowHeightPx: number): RowOffsets | undefined {
+    #resolve(first: number, total: number, baseRowHeightPx: number, panels: PanelsUnderRows | undefined): RowOffsets | undefined {
         const kept = this.#resolved;
         if (kept !== undefined && kept.first === first && kept.total === total && kept.baseRowHeightPx === baseRowHeightPx) return kept.offsets;
-        const offsets = this.#offsetsOf(first, total, baseRowHeightPx);
+        const offsets = this.#offsetsOf(first, total, baseRowHeightPx, panels);
         this.#resolved = { first, total, baseRowHeightPx, offsets };
         return offsets;
     }
 
-    #offsetsOf(first: number, total: number, baseRowHeightPx: number): RowOffsets | undefined {
+    #offsetsOf(first: number, total: number, baseRowHeightPx: number, panels: PanelsUnderRows | undefined): RowOffsets | undefined {
         // The runs that reach the rows asked for, the one the first of them stands in first.
         const from = first >= this.end ? this.#starts.length : lastAtOrBelow(this.#starts, this.#starts.length, first);
         let to = from;
@@ -162,10 +200,19 @@ export class RowHeights {
             starts[count - 1] = Math.max(0, this.end - first);
             heights[count - 1] = baseRowHeightPx;
         }
-        return named ? new RowOffsets(total, baseRowHeightPx, starts, heights) : undefined;
+        return named ? new RowOffsets(total, baseRowHeightPx, starts, heights, panels) : undefined;
     }
 
+    #rooms: { readonly rows: RowHeights | undefined; readonly baseRowHeightPx: number; readonly rooms: RowHeights } | undefined;
     #resolved: { readonly first: number; readonly total: number; readonly baseRowHeightPx: number; readonly offsets: RowOffsets | undefined } | undefined;
+}
+
+/** What a row's room is made of, where Row Panels stand open: the rows' own heights and the panels', both by position in the
+ * whole result, and the position of the first row the offsets count from. */
+interface PanelsUnderRows {
+    readonly heights: RowHeights | undefined;
+    readonly panels: RowHeights;
+    readonly first: number;
 }
 
 // One more run, or the last one longer where it stands at the same height.
@@ -205,6 +252,9 @@ export interface RowPlacement {
     readonly baseRowHeightPx: number;
     /** From the top of row `from` down to the top of row `to`: negative where `to` is the row above. */
     spanPx(from: number, to: number): number;
+    /** From the top of row `from` down to the bottom of the cells of row `last`: a Row Panel open under that one is not
+     * counted (ADR-0876), and without one it is where the next row starts. */
+    throughPx(from: number, last: number): number;
 }
 
 /** Rows that all stand at the grid's height: one multiplication, as ADR-0013 has it.
@@ -218,6 +268,10 @@ export class EvenRows implements RowPlacement {
 
     spanPx(from: number, to: number): number {
         return (to - from) * this.baseRowHeightPx;
+    }
+
+    throughPx(from: number, last: number): number {
+        return (last + 1 - from) * this.baseRowHeightPx;
     }
 }
 
@@ -235,8 +289,9 @@ export class RowOffsets implements RowPlacement {
     readonly #starts: Uint32Array;
     readonly #heights: Float64Array;
     readonly #tops: Float64Array;
+    readonly #panels: PanelsUnderRows | undefined;
 
-    constructor(total: number, baseRowHeightPx: number, starts: Uint32Array, heights: Float64Array) {
+    constructor(total: number, baseRowHeightPx: number, starts: Uint32Array, heights: Float64Array, panels: PanelsUnderRows | undefined) {
         const tops = new Float64Array(starts.length);
         let top = 0;
         for (let at = 0; at < starts.length; at++) {
@@ -250,6 +305,7 @@ export class RowOffsets implements RowPlacement {
         this.#starts = starts;
         this.#heights = heights;
         this.#tops = tops;
+        this.#panels = panels;
     }
 
     /** Where a row starts. One before the first or past the last stands as if more rows of the grid's height did. */
@@ -260,8 +316,16 @@ export class RowOffsets implements RowPlacement {
         return numberAt(this.#tops, run) + ((row - numberAt(this.#starts, run)) * numberAt(this.#heights, run));
     }
 
-    /** The height of a row: the grid's for one outside the result. */
+    /** The height of a row's cells: the grid's for one outside the result. */
     heightOf(row: number): number {
+        const panels = this.#panels;
+        if (panels === undefined || row < 0 || row >= this.total) return this.roomOf(row);
+        const own = panels.heights?.heightOf(panels.first + row);
+        return own === undefined ? this.baseRowHeightPx : own;
+    }
+
+    /** The room a row takes: its cells' height, and its panel's under them where one is open (ADR-0876). */
+    roomOf(row: number): number {
         return row < 0 || row >= this.total ? this.baseRowHeightPx : numberAt(this.#heights, lastAtOrBelow(this.#starts, this.#starts.length, row));
     }
 
@@ -277,5 +341,9 @@ export class RowOffsets implements RowPlacement {
 
     spanPx(from: number, to: number): number {
         return this.topOf(to) - this.topOf(from);
+    }
+
+    throughPx(from: number, last: number): number {
+        return this.#panels === undefined ? this.spanPx(from, last + 1) : this.spanPx(from, last) + this.heightOf(last);
     }
 }
