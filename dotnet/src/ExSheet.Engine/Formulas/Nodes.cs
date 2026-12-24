@@ -22,6 +22,15 @@ internal abstract class Node
     /// the stack.
     /// </summary>
     public virtual int Depth => 1;
+
+    /// <summary>The nodes directly inside this one, in the text's order: a chain of operators gives its operands, a <c>LET</c> its values and its calculation.</summary>
+    public virtual IEnumerable<Node> Children => [];
+
+    /// <summary>Whether a Formula computes where a range of it ends (<c>A1:INDEX(A:A,5)</c>), so its cells are not all named in its text (ADR-0834).</summary>
+    public static bool ComputesARange(Node node) => node is RangeNode || node.Children.Any(ComputesARange);
+
+    /// <summary>Whether a Formula holds <c>@</c>, which takes the row or column of the Formula's own cell (ADR-0834).</summary>
+    public static bool TakesOneByPlace(Node node) => node is SingleNode || node.Children.Any(TakesOneByPlace);
 }
 
 internal sealed class NumberNode(double number) : Node
@@ -45,6 +54,12 @@ internal sealed class ErrorNode(ErrorValue error) : Node
     public static ErrorNode Refusal { get; } = new(ErrorValue.Value);
 
     public ErrorValue Error { get; } = error;
+}
+
+/// <summary>An array constant, <c>{1,2;3,4}</c> (ADR-0834).</summary>
+internal sealed class ArrayNode(ValueArray array) : Node
+{
+    public ValueArray Array { get; } = array;
 }
 
 /// <summary>An argument left empty, as in <c>IF(A1,,1)</c>.</summary>
@@ -132,6 +147,8 @@ internal sealed class LetNode(IReadOnlyList<LetBinding> bindings, Node calculati
 
     private IEnumerable<Node> Parts => Bindings.Select(b => b.Value).Append(Calculation);
 
+    public override IEnumerable<Node> Children => Parts;
+
     public override IEnumerable<Reference> References => Parts.SelectMany(p => p.References);
 
     public override IEnumerable<StructuredReferenceNode> StructuredReferences => Parts.SelectMany(p => p.StructuredReferences);
@@ -155,6 +172,8 @@ internal sealed class LambdaNode(IReadOnlyList<LetBinding> parameters, int requi
 
     public Node Calculation { get; } = calculation;
 
+    public override IEnumerable<Node> Children => [Calculation];
+
     public override IEnumerable<Reference> References => Calculation.References;
 
     public override IEnumerable<StructuredReferenceNode> StructuredReferences => Calculation.StructuredReferences;
@@ -174,21 +193,21 @@ internal sealed class InvokeNode(Node callee, IReadOnlyList<Node> arguments) : N
 
     public IReadOnlyList<Node> Arguments { get; } = arguments;
 
-    public IEnumerable<Node> Parts => Arguments.Prepend(Callee);
+    public override IEnumerable<Node> Children => Arguments.Prepend(Callee);
 
-    public override IEnumerable<Reference> References => Parts.SelectMany(p => p.References);
+    public override IEnumerable<Reference> References => Children.SelectMany(p => p.References);
 
-    public override IEnumerable<StructuredReferenceNode> StructuredReferences => Parts.SelectMany(p => p.StructuredReferences);
+    public override IEnumerable<StructuredReferenceNode> StructuredReferences => Children.SelectMany(p => p.StructuredReferences);
 
-    public override IEnumerable<FunctionNode> Calls => Parts.SelectMany(p => p.Calls);
+    public override IEnumerable<FunctionNode> Calls => Children.SelectMany(p => p.Calls);
 
     public override int Depth { get; } = arguments.Select(a => a.Depth).Append(callee.Depth).Max() + 1;
 }
 
 /// <summary>
-/// The intersection of two operands written with whitespace between them, one of them a name
-/// (<c>item one</c>): <c>#NAME?</c> while a name in it is not defined (ADR-0047), and refused when every
-/// one is, since the engine does not intersect. The parser refuses an intersection of two References.
+/// The intersection of two operands written with whitespace between them (<c>Revenue March</c>,
+/// <c>A1:C3 B:B</c>; ADR-0834): the cells both hold, <c>#NULL!</c> where they share none, and <c>#NAME?</c>
+/// while a name in it is not defined (ADR-0047).
 /// </summary>
 internal sealed class IntersectionNode(Node left, Node right) : Node
 {
@@ -196,11 +215,83 @@ internal sealed class IntersectionNode(Node left, Node right) : Node
 
     public Node Right { get; } = right;
 
-    public override IEnumerable<Reference> References => Left.References.Concat(Right.References);
+    public override IEnumerable<Node> Children => [Left, Right];
+
+    // Of two References written there, only the cells they share are read: =B2:B9 3:3 in E3 reads B3, not itself.
+    public override IEnumerable<Reference> References => WrittenOnOneSheet(Left, Right) is var (a, b)
+        ? Shared(a.Area, b.Area) is { } area ? [Reference.Rectangle(a.SheetName, area.Row1, area.Column1, area.Row2, area.Column2, true, true, true, true)] : []
+        : Left.References.Concat(Right.References);
+
+    public override IEnumerable<StructuredReferenceNode> StructuredReferences => Left.StructuredReferences.Concat(Right.StructuredReferences);
 
     public override IEnumerable<FunctionNode> Calls => Left.Calls.Concat(Right.Calls);
 
     public override int Depth { get; } = Math.Max(left.Depth, right.Depth) + 1;
+
+    /// <summary>The cells two rectangles share; <see langword="null"/> for none.</summary>
+    public static Area? Shared(Area a, Area b)
+    {
+        var (row1, row2) = (Math.Max(a.Row1, b.Row1), Math.Min(a.Row2, b.Row2));
+        var (column1, column2) = (Math.Max(a.Column1, b.Column1), Math.Min(a.Column2, b.Column2));
+        return row1 > row2 || column1 > column2 ? null : new Area(row1, column1, row2, column2);
+    }
+
+    private static (Reference, Reference)? WrittenOnOneSheet(Node left, Node right) =>
+        left is ReferenceNode { Reference: { IsThreeD: false, Spilled: false } a } && right is ReferenceNode { Reference: { IsThreeD: false, Spilled: false } b }
+            && string.Equals(a.SheetName, b.SheetName, StringComparison.Ordinal) ? (a, b) : null;
+}
+
+/// <summary>
+/// The range operator between two operands that are not both written as one Reference
+/// (<c>A1:INDEX(A:A,5)</c>; ADR-0834): the smallest rectangle that holds both.
+/// </summary>
+internal sealed class RangeNode(Node left, Node right) : Node
+{
+    public Node Left { get; } = left;
+
+    public Node Right { get; } = right;
+
+    public override IEnumerable<Node> Children => [Left, Right];
+
+    public override IEnumerable<Reference> References => Children.SelectMany(c => c.References);
+
+    public override IEnumerable<StructuredReferenceNode> StructuredReferences => Children.SelectMany(c => c.StructuredReferences);
+
+    public override IEnumerable<FunctionNode> Calls => Children.SelectMany(c => c.Calls);
+
+    public override int Depth { get; } = Math.Max(left.Depth, right.Depth) + 1;
+}
+
+/// <summary>The union operator, in parentheses (<c>(A1:A3,C1:C3)</c>; ADR-0834): several ranges given as one argument.</summary>
+internal sealed class UnionNode(IReadOnlyList<Node> parts) : Node
+{
+    public IReadOnlyList<Node> Parts { get; } = parts;
+
+    public override IEnumerable<Node> Children => Parts;
+
+    public override IEnumerable<Reference> References => Parts.SelectMany(p => p.References);
+
+    public override IEnumerable<StructuredReferenceNode> StructuredReferences => Parts.SelectMany(p => p.StructuredReferences);
+
+    public override IEnumerable<FunctionNode> Calls => Parts.SelectMany(p => p.Calls);
+
+    public override int Depth { get; } = parts.Max(p => p.Depth) + 1;
+}
+
+/// <summary>The implicit intersection operator (<c>@A1:A9</c>; ADR-0834): the one cell of a range on the Formula's row or column, or an array's first Value.</summary>
+internal sealed class SingleNode(Node operand) : Node
+{
+    public Node Operand { get; } = operand;
+
+    public override IEnumerable<Node> Children => [Operand];
+
+    public override IEnumerable<Reference> References => Operand.References;
+
+    public override IEnumerable<StructuredReferenceNode> StructuredReferences => Operand.StructuredReferences;
+
+    public override IEnumerable<FunctionNode> Calls => Operand.Calls;
+
+    public override int Depth { get; } = operand.Depth + 1;
 }
 
 internal sealed class FunctionNode(string name, IReadOnlyList<Node> arguments, FunctionDefinition? function) : Node
@@ -209,6 +300,8 @@ internal sealed class FunctionNode(string name, IReadOnlyList<Node> arguments, F
     public string Name { get; } = name;
 
     public IReadOnlyList<Node> Arguments { get; } = arguments;
+
+    public override IEnumerable<Node> Children => Arguments;
 
     /// <summary>The declared function, or <see langword="null"/> for a name outside the set (<c>#NAME?</c>).</summary>
     public FunctionDefinition? Function { get; } = function;
@@ -237,6 +330,8 @@ internal sealed class ParenthesesNode(Node inner) : Node
 {
     public Node Inner { get; } = inner;
 
+    public override IEnumerable<Node> Children => [Inner];
+
     public override IEnumerable<Reference> References => Inner.References;
 
     public override IEnumerable<StructuredReferenceNode> StructuredReferences => Inner.StructuredReferences;
@@ -252,6 +347,8 @@ internal sealed class UnaryNode(char op, Node operand) : Node
 
     public Node Operand { get; } = operand;
 
+    public override IEnumerable<Node> Children => [Operand];
+
     public override IEnumerable<Reference> References => Operand.References;
 
     public override IEnumerable<StructuredReferenceNode> StructuredReferences => Operand.StructuredReferences;
@@ -264,6 +361,8 @@ internal sealed class UnaryNode(char op, Node operand) : Node
 internal sealed class PercentNode(Node operand) : Node
 {
     public Node Operand { get; } = operand;
+
+    public override IEnumerable<Node> Children => [Operand];
 
     public override IEnumerable<Reference> References => Operand.References;
 
@@ -287,6 +386,8 @@ internal sealed class BinaryNode(string op, Node left, Node right) : Node
     public Node Left { get; } = left;
 
     public Node Right { get; } = right;
+
+    public override IEnumerable<Node> Children => Operands;
 
     /// <summary>The left operand stands at this operator's depth: a walk loops along it.</summary>
     public override int Depth { get; } = Math.Max(left.Depth, right.Depth + 1);

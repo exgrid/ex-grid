@@ -1100,3 +1100,6 @@ override ExSheet.Engine.TableReference.GetHashCode() -> int
 override ExSheet.Engine.TableReference.ToString() -> string!
 static ExSheet.Engine.TableReference.operator !=(ExSheet.Engine.TableReference? left, ExSheet.Engine.TableReference? right) -> bool
 static ExSheet.Engine.TableReference.operator ==(ExSheet.Engine.TableReference? left, ExSheet.Engine.TableReference? right) -> bool
+ExSheet.Engine.Entry.AsEnteredOver(int rows, int columns, System.Func<string!, string?, ExSheet.Engine.Entry?>! nameOf) -> ExSheet.Engine.Entry?
+ExSheet.Engine.Entry.WithImplicitIntersection(System.Func<string!, string?, ExSheet.Engine.Entry?>! nameOf) -> ExSheet.Engine.Entry!
+ExSheet.Engine.Entry.WithoutImplicitIntersection(System.Func<string!, string?, ExSheet.Engine.Entry?>! nameOf) -> ExSheet.Engine.Entry?

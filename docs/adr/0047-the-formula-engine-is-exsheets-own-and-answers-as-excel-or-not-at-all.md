@@ -390,7 +390,8 @@ Each disagreement goes to Excel's answer, except where a refusal is named.
   - `5-Oct` under en-GB shows `05-Oct`: the built-in `d-mmm` is shown in the culture's own form.
   - `-B2 C2` is **refused by name**, as a Formula using the intersection operator, which the
     engine does not implement. Excel makes it the Formula `=-B2 C2` (`#NULL!`). Taking it as text
-    would show a plausible entry where Excel shows an error.
+    would show a plausible entry where Excel shows an error. *(2026-12-24: the engine reads the operator
+    now, and `-B2 C2` is `=-B2 C2`, as in Excel: [ADR-0834](./0834-a-formula-reads-excels-array-constants-reference-operators-and-at-and-a-files-older-formula-is-given-its-at.md).)*
 - **A Formula's result format follows every observed case** (FF-023..029, with FF-011, 013, 020,
   027 and ARITH-006, 064): a date referred to gives a date for `/` and inside `SUM` as for `+`
   (`=A1/2`, `=SUM(A1,5)`); a percent constant alone or multiplied gives General (`=50%`,

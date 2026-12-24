@@ -11,7 +11,7 @@ import { XlsxError, type XlsxRefusal } from '@ex-grid/data-xlsx';
 export type XlsxOpenRefusal =
     /** The file layer refused the file: not a plain .xlsx, damaged, or past a limit. `XlsxOpenError.fileRefusal` says why. */
     | 'file'
-    /** A Formula the engine cannot read: a syntax it does not implement (an array constant, the union operator, `@`), or a
+    /** A Formula the engine cannot read: a syntax it does not implement, or a
      * What-If data table. */
     | 'unreadableFormula'
     /** A Formula reads a defined name that is not carried (ADR-0832), so it would show `#NAME?` where Excel shows a Value. */
@@ -20,7 +20,7 @@ export type XlsxOpenRefusal =
     | 'otherWorkbook'
     /** A Formula reads an Excel Table the file does not hold, or one that is not carried, and the refusal says why (ADR-0833). */
     | 'excelTable'
-    /** A legacy array formula (Ctrl+Shift+Enter), whose cells Excel computes as one, and ExSheet would spill otherwise. */
+    /** An array formula (Ctrl+Shift+Enter) whose text does not show that ExSheet's spilling Formula fills just its cells (ADR-0834). */
     | 'legacyArrayFormula'
     /** A constant a cell cannot hold in ExSheet, such as an Error Value the engine does not read. */
     | 'unreadableConstant'

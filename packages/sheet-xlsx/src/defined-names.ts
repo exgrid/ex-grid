@@ -23,7 +23,6 @@ export interface FileName {
 
 const problems: Readonly<Record<Exclude<StoredFormulaProblem, 'none'>, string>> = {
     otherWorkbook: 'it stands for a place in another workbook, which ExSheet cannot reach',
-    implicitIntersection: 'it uses the implicit intersection operator (@), which the engine does not read',
     spillRange: 'it reads a Spill Range in a form the engine does not read',
 };
 
@@ -100,6 +99,13 @@ export class FileNames {
         return { functions };
     }
 
+    /** What a name read from `sheet` stands for, as the engine reads it: that Sheet's own before the workbook's, or that of the Sheet written before it. */
+    standsFor(name: string, sheetName: string | undefined, sheet: string): Entry | undefined {
+        const same = this.#named(name);
+        const own = same.find(n => n.scope === foldCase(sheetName ?? sheet));
+        return (own === undefined ? same.find(n => n.scope === undefined) : own)?.entry;
+    }
+
     #named(name: string): readonly FileName[] {
         const same = this.#byName.get(foldCase(name));
         return same === undefined ? [] : same;
@@ -138,6 +144,16 @@ export class FileNames {
     }
 }
 
+/** What a name's text reads as: several ranges with commas between them, which a Formula takes in parentheses, are given them (ADR-0834). */
+function parsedName(text: string): Entry | undefined {
+    try {
+        return Entry.parse(text, Culture.invariant);
+    } catch (e) { // oxlint-disable-line ex-grid/no-catch -- a text with a comma may read once it is in parentheses; any other error is thrown on
+        if (!(e instanceof FormulaSyntaxError) || !text.includes(',')) throw e;
+        return Entry.parse(`=(${text.slice(1)})`, Culture.invariant);
+    }
+}
+
 /** What a name of the file stands for, and why it is not carried, judged by itself. */
 function read(file: XlsxDefinedName): { readonly entry: Entry | undefined; whyNot: string | undefined } {
     const why = whyNotADefinedName(file.name);
@@ -146,7 +162,7 @@ function read(file: XlsxDefinedName): { readonly entry: Entry | undefined; whyNo
     if (problem !== 'none') return { entry: undefined, whyNot: problems[problem] };
     let entry: Entry | undefined;
     try {
-        entry = Entry.parse(text, Culture.invariant);
+        entry = parsedName(text);
     } catch (e) { // oxlint-disable-line ex-grid/no-catch -- why the engine cannot read it is the reason the name is left out with; anything else is rethrown
         if (e instanceof FormulaSyntaxError) return { entry: undefined, whyNot: `the engine cannot read what it stands for: ${e.message.replace(/\.$/u, '')}` };
         throw e;

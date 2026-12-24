@@ -60,7 +60,7 @@ that reads a defined name, since the Value shown would not be Excel's. Names are
 
 - **The Name Box takes a name** (ADR-0051), as Excel's does. A defined one goes to its cells, on another Sheet too; one
   that stands for no cells is said. **A new one is defined for the Selection**, the Workbook's, and one of several ranges is
-  refused and said, since ExSheet reads no union yet.
+  refused and said, since ExSheet reads no union yet. *(2026-12-24: it does, [ADR-0834](./0834-a-formula-reads-excels-array-constants-reference-operators-and-at-and-a-files-older-formula-is-given-its-at.md).)*
 - **While exactly a name's cells are selected, the Name Box shows the name.** ExGrid hands `nameBoxLabel` the Selection's
   range beside the Focus for it.
 - **Completion lists the names a Formula on the Sheet reads unqualified**, with the functions and the Linked Tables.

@@ -4,6 +4,7 @@
 // each one here, as the Script Core spells it.
 import { CellAddress } from '../src/cell-address';
 import { CellRange } from '../src/cell-range';
+import { Culture } from '../src/culture';
 import { serialFromDate } from '../src/date-serial';
 import { DeclaredFunction } from '../src/declared-function';
 import { Entry } from '../src/entry';
@@ -70,6 +71,12 @@ function argument(node: Json): unknown {
                 return [name.toUpperCase(), columns] as const;
             }));
             return (name: string) => map.get(name.toUpperCase());
+        }
+        case 'names': {
+            // What each Defined Name stands for, by its name, or by its Sheet's and its own: `Data!Rates`.
+            const map = new Map(Object.entries(object(given, 'names')).map(([name, held]) =>
+                [name.toUpperCase(), Entry.parse(text(held, `the name '${name}'`), Culture.invariant)] as const));
+            return (name: string, sheetName: string | undefined) => map.get((sheetName === undefined ? name : `${sheetName}!${name}`).toUpperCase());
         }
         default:
             throw new CaseError(`'${tag}' is no tag an argument takes.`);

@@ -92,7 +92,7 @@ internal static partial class WrittenFormula
         "NUMBERVALUE", "PDURATION", "PERCENTILE.EXC", "PERCENTILE.INC", "PERCENTOF", "PERCENTRANK.EXC", "PERCENTRANK.INC",
         "PERMUTATIONA", "PHI", "PIVOTBY", "POISSON.DIST", "QUARTILE.EXC", "QUARTILE.INC", "RANDARRAY", "RANK.AVG",
         "RANK.EQ", "REDUCE", "REGEXEXTRACT", "REGEXREPLACE", "REGEXTEST", "RRI", "SCAN", "SEC", "SECH", "SEQUENCE",
-        "SHEET", "SHEETS", "SKEW.P", "SORT", "SORTBY", "STDEV.P", "STDEV.S", "STOCKHISTORY", "SWITCH", "T.DIST",
+        "SHEET", "SHEETS", "SINGLE", "SKEW.P", "SORT", "SORTBY", "STDEV.P", "STDEV.S", "STOCKHISTORY", "SWITCH", "T.DIST",
         "T.DIST.2T", "T.DIST.RT", "T.INV", "T.INV.2T", "T.TEST", "TAKE", "TEXTAFTER", "TEXTBEFORE", "TEXTJOIN",
         "TEXTSPLIT", "TOCOL", "TOROW", "TRANSLATE", "TRIMRANGE", "UNICHAR", "UNICODE", "UNIQUE", "VALUETOTEXT", "VAR.P",
         "VAR.S", "VSTACK", "WEBSERVICE", "WEIBULL.DIST", "WRAPCOLS", "WRAPROWS", "XLOOKUP", "XMATCH",
@@ -108,6 +108,7 @@ internal static partial class WrittenFormula
     {
         Space,
         Text,
+        Array,
         Error,
         Reference,
         Number,
@@ -170,7 +171,7 @@ internal static partial class WrittenFormula
             problem = WrittenFormulaProblem.TableName;
             return formula[1..];
         }
-        if (tokens.Any(t => t.Kind == Kind.Text && t.Text.Length - 2 - Count(t.Text, "\"\"") > MaxText))
+        if (tokens.Any(t => TextsOf(t).Any(text => text.Length - 2 - Count(text, "\"\"") > MaxText)))
         {
             problem = WrittenFormulaProblem.LongText;
             return formula[1..];
@@ -263,6 +264,13 @@ internal static partial class WrittenFormula
                 i += error.Length;
                 continue;
             }
+            if (c == '{')
+            {
+                if (ArrayEnd(formula, i) is not { } end) return Unreadable(out problem);
+                tokens.Add(new Token(Kind.Array, formula[i..end]));
+                i = end;
+                continue;
+            }
             if (c is '(' or ')' or ',')
             {
                 tokens.Add(new Token(c == '(' ? Kind.Open : c == ')' ? Kind.Close : Kind.Comma, c.ToString()));
@@ -283,7 +291,7 @@ internal static partial class WrittenFormula
                 continue;
             }
             if (SheetSpanPattern().Match(formula, i) is { Success: true } span
-                && ReferencePattern().Match(formula, i + span.Length) is { Success: true } place && !place.Groups["sheet"].Success && IsReference(place))
+                && ReferenceAt(formula, i + span.Length) is { Success: true } place && !place.Groups["sheet"].Success && IsReference(place))
             {
                 // Sheet1:Sheet3!B2#, which the engine reads as #REF!, is stored as Excel stored it: SUM(_xlfn.ANCHORARRAY(Sheet2:Sheet4!B2)) (verification/2026-10-24-windows-workbook-12/records/spill-xml.txt).
                 var spannedSpill = place.Groups["c1"].Success && !place.Groups["c2"].Success && i + span.Length + place.Length < formula.Length && formula[i + span.Length + place.Length] == '#';
@@ -296,7 +304,7 @@ internal static partial class WrittenFormula
                 i += span.Length + place.Length + (spannedSpill ? 1 : 0);
                 continue;
             }
-            if (ReferencePattern().Match(formula, i) is { Success: true } reference && IsReference(reference))
+            if (ReferenceAt(formula, i) is { Success: true } reference && IsReference(reference))
             {
                 var spilled = reference.Groups["c1"].Success && !reference.Groups["c2"].Success && i + reference.Length < formula.Length && formula[i + reference.Length] == '#';
                 tokens.Add(new Token(Kind.Reference, reference.Value) { Spilled = spilled, Sheet = SheetOf(reference) });
@@ -366,6 +374,29 @@ internal static partial class WrittenFormula
         }
         return tokens;
     }
+
+    /// <summary>Where the array constant that opens at <paramref name="open"/> ends, past its <c>}</c>; null where it does not.</summary>
+    private static int? ArrayEnd(string formula, int open)
+    {
+        var quoted = false;
+        for (var i = open + 1; i < formula.Length; i++)
+        {
+            if (formula[i] == '"') quoted = !quoted;
+            else if (formula[i] == '}' && !quoted) return i + 1;
+        }
+        return null;
+    }
+
+    /// <summary>The text constants a token holds, in their quotes: an array constant's too.</summary>
+    private static IEnumerable<string> TextsOf(Token token) => token.Kind switch
+    {
+        Kind.Text => [token.Text],
+        Kind.Array => QuotedText().Matches(token.Text).Select(m => m.Value),
+        _ => [],
+    };
+
+    [GeneratedRegex("\"(?:[^\"]|\"\")*\"")]
+    private static partial Regex QuotedText();
 
     /// <summary>Where the brackets that open at <paramref name="open"/> end, past the <c>]</c> that closes them, <c>'</c> taking the next character as it is; null where none does.</summary>
     private static int? BracketsEnd(string formula, int open)
@@ -464,7 +495,11 @@ internal static partial class WrittenFormula
         return raw[0] == '\'' ? raw[1..^1].Replace("''", "'", StringComparison.Ordinal) : raw;
     }
 
-    private static readonly string[] Operators = ["<>", "<=", ">=", "=", "<", ">", "+", "-", "*", "/", "^", "&", "%"];
+    /// <summary>A Reference at a place, or a cell before a range operator whose other side is no address (ADR-0834).</summary>
+    private static Match ReferenceAt(string formula, int at) =>
+        ReferencePattern().Match(formula, at) is { Success: true } reference ? reference : RangeStartPattern().Match(formula, at);
+
+    private static readonly string[] Operators = ["<>", "<=", ">=", "=", "<", ">", "+", "-", "*", "/", "^", "&", "%", ":"];
 
     private static List<Token> Unreadable(out WrittenFormulaProblem problem)
     {
@@ -622,6 +657,15 @@ internal static partial class WrittenFormula
         """,
         RegexOptions.IgnorePatternWhitespace | RegexOptions.CultureInvariant)]
     private static partial Regex ReferencePattern();
+
+    /// <summary>A cell before a range operator whose other side is no address: <c>A1</c> in <c>A1:INDEX(A:A,5)</c> (ADR-0834).</summary>
+    [GeneratedRegex(
+        """
+        \G(?:(?<sheet>'(?:[^']|'')+'|[\p{L}_][\p{L}0-9_.]*)!)?
+        (?<c1>\$?[A-Za-z]{1,3})(?<r1>\$?[0-9]{1,7})(?::(?<c2>\$?[A-Za-z]{1,3})(?<r2>\$?[0-9]{1,7}))?(?=:)
+        """,
+        RegexOptions.IgnorePatternWhitespace | RegexOptions.CultureInvariant)]
+    private static partial Regex RangeStartPattern();
 
     [GeneratedRegex(@"\G(?<sheet>'(?:[^']|'')+'|[\p{L}_][\p{L}0-9_.]*)!#REF!", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex QualifiedRefError();

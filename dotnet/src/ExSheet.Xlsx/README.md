@@ -15,8 +15,10 @@ is read and written by `ExGrid.Data.Xlsx`.
   date.
 - **Anything that would change a Value is refused by name**, naming the Sheet, the cell and what it
   held, and nothing opens: a Formula the engine cannot read, a reference to a defined name that is not carried, to
-  another workbook or to an Excel Table that is not carried, a legacy array formula, and every file the file layer
-  refuses.
+  another workbook or to an Excel Table that is not carried, an array formula (Ctrl+Shift+Enter) that a spilling Formula
+  would not fill the same cells as, and every file the file layer refuses.
+- **A Formula the file does not mark as a dynamic array** takes one Value of a range, and opens with the `@` Excel 365
+  shows: `=A1:A3*2` as `=@A1:A3*2`.
 - **An Excel Table opens as a Sheet Table**, and a Formula reads it in every form a file stores
   (`Sales[@Cost]`, `Sales[[#Totals],[Cost]]`). Its style is kept, not drawn. One that cannot be a
   Sheet Table is listed in the Open Report with why. It is saved as an Excel Table again.

@@ -412,11 +412,6 @@ class Mapping {
                 throw new XlsxOpenError('unreadableFormula', 'The cell is part of a What-If data table, which the engine does not compute.',
                     { sheet, cell: at, held: held(formula.text) });
             case 'array':
-                if (!formula.isDynamicArray) {
-                    throw new XlsxOpenError('legacyArrayFormula',
-                        'The cell holds a legacy array formula (entered with Ctrl+Shift+Enter), which Excel computes as one over its cells and ExSheet would spill instead.',
-                        { sheet, cell: at, held: `{${held(formula.text)}}` });
-                }
                 break;
             case 'shared':
                 if (formula.text.length === 0) {
@@ -433,7 +428,8 @@ class Mapping {
             case 'normal':
                 break;
         }
-        const { entry, unsupported } = this.#readFormula(sheet, at, formula.text, cell);
+        const { entry: read, unsupported } = this.#readFormula(sheet, at, formula.text, cell);
+        const entry = this.#answering(sheet, at, read, formula);
         this.#report(sheet, at, unsupported);
         if (formula.kind === 'shared' && formula.sharedIndex !== null) {
             shared.set(formula.sharedIndex, { entry, row: cell.row, column: cell.column, unsupported });
@@ -445,6 +441,21 @@ class Mapping {
         return entry;
     }
 
+    /** The Entry that answers in ExSheet, where every Formula spills, what the file's answers in Excel (ADR-0834). */
+    #answering(sheet: string, at: string, entry: Entry, formula: XlsxFormula): Entry {
+        if (formula.isDynamicArray) return entry;
+        const nameOf = (name: string, sheetName: string | undefined): Entry | undefined => this.#names.standsFor(name, sheetName, sheet);
+        if (formula.kind !== 'array') return entry.withImplicitIntersection(nameOf);
+        const over = formula.reference === null ? undefined : rangeOf(formula.reference);
+        const spilling = over === undefined ? undefined : entry.asEnteredOver(over.rowCount, over.columnCount, nameOf);
+        if (spilling === undefined) {
+            throw new XlsxOpenError('legacyArrayFormula',
+                'The cell holds an array formula (entered with Ctrl+Shift+Enter) whose text does not show that it fills just its cells, and ExSheet would spill it over others.',
+                { sheet, cell: at, held: `{${held(formula.text)}}` });
+        }
+        return spilling;
+    }
+
     /** Reads a Formula's stored text into its Entry, refusing what would read wrongly, with the functions it names that ExSheet does not support. */
     #readFormula(sheet: string, at: string, stored: string, cell: XlsxCell): { readonly entry: Entry; readonly unsupported: readonly string[] } {
         const { read: text, problem } = readStoredFormula(stored);
@@ -452,8 +463,6 @@ class Mapping {
         switch (problem) {
             case 'otherWorkbook':
                 throw new XlsxOpenError('otherWorkbook', 'The Formula reads another workbook, which ExSheet cannot reach.', where);
-            case 'implicitIntersection':
-                throw new XlsxOpenError('unreadableFormula', 'The Formula uses the implicit intersection operator (@), which the engine does not read.', where);
             case 'spillRange':
                 throw new XlsxOpenError('unreadableFormula', 'The Formula reads a Spill Range in a form the engine does not read.', where);
             case 'none':

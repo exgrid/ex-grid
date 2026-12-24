@@ -28,17 +28,10 @@ public sealed class FormulaSyntaxException : FormatException
     public string Reason { get; }
 
     /// <summary>
-    /// Whether the Formula is one Excel reads, using syntax the engine does not implement (the
-    /// intersection of two References): typed without <c>=</c>, such text is refused by name
-    /// rather than kept as text, since Excel makes it a Formula (ADR-0047, third run).
-    /// </summary>
-    internal bool IsUnimplemented { get; init; }
-
-    /// <summary>
     /// Whether the Formula is refused for its size alone: functions nested past Excel's 64 levels, a
     /// Formula nested past the engine's 256 levels, or one the host's stack cannot hold (ADR-0047).
     /// Such text is still a Formula: typed without <c>=</c> after a sign, it is refused by name, not
-    /// kept as text, as <see cref="IsUnimplemented"/> is.
+    /// kept as text.
     /// </summary>
     internal bool IsBeyondLimit { get; init; }
 }

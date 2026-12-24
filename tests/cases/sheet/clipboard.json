@@ -117,10 +117,10 @@
       ]
     },
     {
-      "name": "ADR-0047 (third run, TYPED-054), ADR-0048: text Excel reads as a Formula using the intersection operator is refused by name when typed, and pasted it is text",
+      "name": "ADR-0047 (third run, TYPED-054), ADR-0048: text Excel reads as a Formula using the intersection operator is that Formula, typed or pasted",
       "steps": [
-        {"do": {"enter": {"A1": "-B2 C2"}}, "expect": {"throws": {"refusal": "formulaSyntax", "saying": "The Formula '=-B2 C2' cannot be read at position 5: the intersection operator (a space between two References) is not implemented."}, "entries": {"A1": null}}},
-        {"do": {"pasteFields": {"typed": {"A1": "-B2 C2"}}}, "expect": {"values": {"A1": "-B2 C2"}, "entryTexts": {"A1": "'-B2 C2"}}},
+        {"do": {"enter": {"A1": "-B2 C2"}}, "expect": {"formulas": {"A1": "=-B2 C2"}, "values": {"A1": {"error": "#NULL!"}}}},
+        {"do": {"pasteFields": {"typed": {"A1": "-B2 C2"}}}, "expect": {"values": {"A1": {"error": "#NULL!"}}, "entryTexts": {"A1": "=-B2 C2"}}},
         {"enter": {"B1": "'-B2 C2"}, "expect": {"values": {"B1": "-B2 C2"}}}
       ]
     },

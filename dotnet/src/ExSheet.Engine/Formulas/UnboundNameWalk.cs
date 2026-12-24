@@ -22,16 +22,6 @@ internal static class UnboundNameWalk
             case NameNode name:
                 if (name.Binding is null) found.Add(name.Name);
                 break;
-            case LetNode let:
-                foreach (var binding in let.Bindings) Walk(binding.Value, found);
-                Walk(let.Calculation, found);
-                break;
-            case LambdaNode lambda:
-                Walk(lambda.Calculation, found);
-                break;
-            case InvokeNode invoke:
-                foreach (var part in invoke.Parts) Walk(part, found);
-                break;
             case FunctionNode call:
                 for (var i = 0; i < call.Arguments.Count; i++)
                 {
@@ -39,22 +29,8 @@ internal static class UnboundNameWalk
                     if (!Lambda.MayNameFunction(call, i) || call.Arguments[i] is not NameNode { Binding: null } function || Lambda.NamedFunction(function.Name) is null) Walk(call.Arguments[i], found);
                 }
                 break;
-            case IntersectionNode intersection:
-                Walk(intersection.Left, found);
-                Walk(intersection.Right, found);
-                break;
-            case BinaryNode binary:
-                // Along the chain of left operands in a loop: a chain of thousands of operators does not deepen the stack.
-                foreach (var operand in binary.Operands) Walk(operand, found);
-                break;
-            case ParenthesesNode parentheses:
-                Walk(parentheses.Inner, found);
-                break;
-            case UnaryNode unary:
-                Walk(unary.Operand, found);
-                break;
-            case PercentNode percent:
-                Walk(percent.Operand, found);
+            default:
+                foreach (var child in node.Children) Walk(child, found);
                 break;
         }
     }

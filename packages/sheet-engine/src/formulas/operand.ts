@@ -7,9 +7,9 @@ import { ValueArray } from './value-array';
 /**
  * What an operand is: a Value (or a blank read from one cell); a rectangle of cells not yet read; an argument
  * left empty; a Linked Table's column (ADR-0049); an array a Formula computed (ADR-0125); a 3D Reference,
- * one rectangle on each Sheet of a span (ADR-0331 §7); or a function a `LAMBDA` wrote (ADR-0845).
+ * one rectangle on each Sheet of a span (ADR-0331 §7); a union of rectangles (ADR-0834); or a function a `LAMBDA` wrote (ADR-0845).
  */
-export type OperandKind = 'scalar' | 'area' | 'missing' | 'column' | 'array' | 'threeD' | 'lambda';
+export type OperandKind = 'scalar' | 'area' | 'missing' | 'column' | 'array' | 'threeD' | 'union' | 'lambda';
 
 interface OperandParts {
     readonly kind: OperandKind;
@@ -22,6 +22,7 @@ interface OperandParts {
     readonly cells?: CellReader | undefined;
     readonly sheets?: readonly CellReader[] | undefined;
     readonly handedOn?: boolean;
+    readonly parts?: readonly Operand[] | undefined;
     readonly lambda?: Lambda;
 }
 
@@ -62,6 +63,9 @@ export class Operand {
      */
     readonly keptBlank: boolean;
 
+    /** For `union`: its rectangles, in the text's order, cells two of them hold given twice, as Excel reads them. */
+    readonly parts: readonly Operand[] | undefined;
+
     private constructor(parts: OperandParts) {
         this.kind = parts.kind;
         this.scalar = parts.scalar;
@@ -69,6 +73,7 @@ export class Operand {
         this.cells = parts.cells;
         this.sheets = parts.sheets;
         this.handedOn = parts.handedOn === true;
+        this.parts = parts.parts;
         this.lambda = parts.lambda;
         this.column = parts.column;
         this.array = parts.array;
@@ -81,9 +86,9 @@ export class Operand {
         return this.kind === 'area' || this.isSpillRange;
     }
 
-    /** Whether this is a range a function reads cell by cell: a rectangle of cells, a Linked Table's column, an array or a 3D Reference. */
+    /** Whether this is a range a function reads cell by cell: a rectangle of cells, a Linked Table's column, an array, a 3D Reference or a union. */
     get isRange(): boolean {
-        return this.kind === 'area' || this.kind === 'column' || this.kind === 'array' || this.kind === 'threeD';
+        return this.kind === 'area' || this.kind === 'column' || this.kind === 'array' || this.kind === 'threeD' || this.kind === 'union';
     }
 
     static readonly missing = new Operand({ kind: 'missing' });
@@ -120,6 +125,11 @@ export class Operand {
         return new Operand({ kind: 'threeD', area, sheets });
     }
 
+    /** A union of rectangles (ADR-0834). */
+    static ofUnion(parts: readonly Operand[]): Operand {
+        return new Operand({ kind: 'union', parts });
+    }
+
     /** This operand as a function hands it on (`handedOn`): a 3D Reference marked so, anything else as it is. */
     handOn(): Operand {
         return this.kind === 'threeD' ? new Operand({ kind: 'threeD', area: this.area, sheets: this.sheets, handedOn: true }) : this;
@@ -139,6 +149,11 @@ export class Operand {
     /** A computed array; one of a single Value is that Value. */
     static ofArray(array: ValueArray): Operand {
         return array.isSingle ? new Operand({ kind: 'scalar', scalar: array.at(0, 0) }) : new Operand({ kind: 'array', array });
+    }
+
+    /** An array constant (ADR-0834), one of a single Value too: a function reads its text and booleans as an array's, not as typed ones. */
+    static ofConstant(array: ValueArray): Operand {
+        return new Operand({ kind: 'array', array });
     }
 
     /** A Spill Range's Values, read through `A1#`: an array that is a Reference (`isSpillRange`). */
@@ -164,6 +179,7 @@ export class Operand {
             case 'missing':
             case 'column':
             case 'threeD':
+            case 'union':
             case 'lambda':
                 return false;
             default: throw new Error(`Internal: ${String(this.kind)} is no kind of operand.`);
@@ -196,6 +212,12 @@ export class Operand {
     cellsOf(): CellReader {
         if (this.cells === undefined) throw new Error(`Internal: a ${this.kind} operand is on no Sheet.`);
         return this.cells;
+    }
+
+    /** The rectangles of a `union` operand. */
+    partsOf(): readonly Operand[] {
+        if (this.parts === undefined) throw new Error(`Internal: a ${this.kind} operand holds no parts.`);
+        return this.parts;
     }
 
     /** The Sheets of a `threeD` operand. */

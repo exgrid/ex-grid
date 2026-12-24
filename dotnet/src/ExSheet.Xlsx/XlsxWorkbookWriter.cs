@@ -20,7 +20,8 @@ namespace ExSheet.Xlsx;
 /// one), over the cells it spills into or its own cell alone. The engine computes every Formula as Excel 365 does
 /// (ADR-0125), and a Formula written plainly is read by Excel as one of an earlier version, where a range an operator or a
 /// function's argument takes is implicitly intersected (<c>=SUM(A1:A3*2)</c> would read as <c>=SUM(@A1:A3*2)</c>) and its
-/// Value would change.
+/// Value would change. A Formula with <c>@</c> that Excel shows so without one written is stored without it, plainly, as
+/// Excel stores it (ADR-0834).
 /// </para>
 /// <para>
 /// Text is written into the shared strings, as Excel writes it; a Formula's text result is written in its cell
@@ -212,7 +213,7 @@ public static partial class XlsxWorkbookWriter
         pacer.Sheet = 0;
         var declared = snapshot.Tables.ToDictionary(t => t.Table.Name, t => t.Table.Columns, StringComparer.OrdinalIgnoreCase);
         var sheetTables = snapshot.Sheets.SelectMany(s => s.Document.Tables).ToDictionary(t => t.Name, StringComparer.OrdinalIgnoreCase);
-        var written = new WrittenTables(declared.GetValueOrDefault, sheetTables.GetValueOrDefault);
+        var written = new WrittenTables(declared.GetValueOrDefault, sheetTables.GetValueOrDefault, NameReading(snapshot.Names));
         var writer = XlsxWriter.Create(stream, new XlsxWriteOptions
         {
             Styles = styles.Build(),
@@ -357,7 +358,16 @@ public static partial class XlsxWorkbookWriter
     /// <summary>The tables the Workbook's Formulas read, without regard to case.</summary>
     /// <param name="ColumnsOf">The columns of the Linked Table of a name; null for none.</param>
     /// <param name="SheetTable">The Sheet Table of a name; null for none.</param>
-    private sealed record WrittenTables(Func<string, IReadOnlyList<string>?> ColumnsOf, Func<string, SheetTable?> SheetTable);
+    /// <param name="StandsFor">What a Defined Name read from a Sheet, the last argument, stands for: that Sheet's own before the Workbook's, or that of the Sheet written before it.</param>
+    private sealed record WrittenTables(Func<string, IReadOnlyList<string>?> ColumnsOf, Func<string, SheetTable?> SheetTable, Func<string, string?, string, Entry?> StandsFor);
+
+    private static Func<string, string?, string, Entry?> NameReading(IReadOnlyList<DefinedName> names)
+    {
+        // A name's key: its Sheet's and its own, ! between them, which no name holds.
+        static string Key(string name, string? sheet) => $"{sheet}!{name}";
+        var byName = names.ToDictionary(n => Key(n.Name, n.Sheet), n => Entry.Parse(n.RefersTo, CultureInfo.InvariantCulture), StringComparer.OrdinalIgnoreCase);
+        return (name, written, sheet) => byName.GetValueOrDefault(Key(name, written ?? sheet)) ?? byName.GetValueOrDefault(Key(name, null));
+    }
 
     /// <summary>The longest name Excel gives a Table's column, a cell's text of a Table's header.</summary>
     private const int MaxColumnName = 255;
@@ -404,6 +414,7 @@ public static partial class XlsxWorkbookWriter
                 {
                     if (!entry.Equals(entries.GetValueOrDefault(new CellAddress(row, at.Column)))) return null;
                 }
+                if (entry.WithoutImplicitIntersection((name, on) => tables.StandsFor(name, on, sheet.Name)) is { } plain) return new XlsxTableFormula(TextOf(at, plain), false);
                 return new XlsxTableFormula(TextOf(at, entry),
                     !entry.TableReferences.All(r => r.IsOwnRow && r.Columns.Count == 1) || entry.UnboundNames.Count > 0 || spills.ContainsKey(at));
             }).ToList();
@@ -602,9 +613,10 @@ public static partial class XlsxWorkbookWriter
         var value = sheet.ValueAt(at);
         if (cell.Entry is { Formula: { } formula } entry)
         {
-            var stored = Stored(entry, snapshot, tables, "The Formula", sheet.Name, at.ToString(), out _);
+            var plain = entry.WithoutImplicitIntersection((name, on) => tables.StandsFor(name, on, sheet.Name));
+            var stored = Stored(plain ?? entry, snapshot, tables, "The Formula", sheet.Name, at.ToString(), out _);
             var range = spills.TryGetValue(at, out var last) ? $"{at}:{last}" : at.ToString();
-            var written = new XlsxFormula(stored, XlsxFormulaKind.Array, range, IsDynamicArray: true);
+            var written = plain is null ? new XlsxFormula(stored, XlsxFormulaKind.Array, range, IsDynamicArray: true) : new XlsxFormula(stored);
             writer.Write(value is { } v ? Valued(sheet, at, v, empty, formula) with { Formula = written } : empty with { Formula = written });
             return;
         }
@@ -676,7 +688,7 @@ public static partial class XlsxWorkbookWriter
     private static XlsxDefinedName Named(DefinedName name, Snapshot snapshot, WrittenTables tables)
     {
         var entry = Entry.Parse(name.RefersTo, CultureInfo.InvariantCulture)!;
-        var stored = Stored(entry, snapshot, tables, $"The Defined Name '{name.Name}'", name.Sheet, null, out _);
+        var stored = StoredFormula.NameText(Stored(entry, snapshot, tables, $"The Defined Name '{name.Name}'", name.Sheet, null, out _));
         int? local = name.Sheet is null ? null : snapshot.Sheets.ToList().FindIndex(s => s.Name.Equals(name.Sheet, StringComparison.OrdinalIgnoreCase));
         return new XlsxDefinedName(name.Name, stored, local, name.IsHidden);
     }

@@ -18,17 +18,6 @@ public class ThreeDExcelReadingsTests
 
     private static readonly string[] SheetNames = ["Out", "Sheet1", "Sheet2", "Sheet3", "Sheet4", "Sheet5"];
 
-    /// <summary>
-    /// The forms ExSheet does not read for any Reference, a 3D one's or another's, and refuses on entry: the
-    /// intersection operator, and the range operator between a Reference and anything but its own cells.
-    /// </summary>
-    private static readonly string[] NotRead =
-    [
-        "=SUM(Sheet2:Sheet4!B2:C3 Sheet2:Sheet4!B2)",
-        "=SUM(Sheet2:Sheet4!B2:Sheet2:Sheet4!C3)",
-        "=SUM(Sheet2:Sheet4!A1:INDEX(Sheet2!A:A,2))",
-    ];
-
     public static TheoryData<string, string, string> Formulas()
     {
         var data = new TheoryData<string, string, string>();
@@ -121,12 +110,6 @@ public class ThreeDExcelReadingsTests
             c.GetProperty("formula").GetString() == formula && c.GetProperty("setup").GetString() == setup && c.GetProperty("cell").GetString() == at);
         var workbook = Run(more: setup == "more");
         var cell = CellAddress.Parse(at);
-        if (NotRead.Contains(formula))
-        {
-            Assert.Throws<FormulaSyntaxException>(() => workbook.Do("Out", SheetEdit.Enter(cell, formula)));
-            return;
-        }
-
         workbook.Do("Out", SheetEdit.Enter(cell, formula));
 
         var written = excel.GetProperty("written").GetString()!;

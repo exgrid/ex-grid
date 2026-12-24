@@ -559,9 +559,9 @@
       ]
     },
     {
-      "name": "ADR-0181: two bound ranges with a space between them would be Excel's intersection, which the engine does not implement: refused by name",
+      "name": "ADR-0181: two bound ranges with a space between them are the cells both hold (ADR-0834)",
       "steps": [
-        {"enter": {"A1": "=LET(x,B1:C2,y,C1:D2,x y)"}, "expect": {"throws": {"refusal": "formulaSyntax", "reason": "the intersection operator (a space between two References) is not implemented."}}}
+        {"enter": {"C1": "1", "C2": "2", "A1": "=SUM(LET(x,B1:C2,y,C1:D2,x y))"}, "expect": {"values": {"A1": 3}}}
       ]
     },
     {

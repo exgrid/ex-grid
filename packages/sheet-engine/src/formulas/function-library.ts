@@ -48,7 +48,7 @@ const acrossFirst = (index: number): ThreeDArgument => index === 0 ? 'range' : '
 const acrossSecond = (index: number): ThreeDArgument => index === 1 ? 'range' : 'value';
 
 // TEXTJOIN reads its delimiters across a span, and its texts; ignore_empty is one Value.
-const acrossTexts = (index: number): ThreeDArgument => index === 1 ? 'value' : 'range';
+const acrossTexts = (index: number): ThreeDArgument => index === 1 ? 'value' : 'textRange';
 
 // IF's and CHOOSE's values, and IFERROR's and IFNA's fallback.
 const handedOnAfterFirst = (index: number): ThreeDArgument => index === 0 ? 'value' : 'handOn';
@@ -168,7 +168,7 @@ function declare(): FunctionDefinition[] {
         new FunctionDefinition('LEN', 1, 1, 'text', 'Returns the number of characters in a text string.', text.len),
         new FunctionDefinition('TRIM', 1, 1, 'text', 'Removes spaces from text, leaving single spaces between words.', text.trim),
         new FunctionDefinition('TEXT', 2, 2, 'value, format_text', 'Formats a number and converts it to text.', text.formatAsText),
-        new FunctionDefinition('CONCAT', 1, 253, 'text1, [text2], ...', 'Combines the text from multiple ranges and strings.', text.concat, { threeD: across }),
+        new FunctionDefinition('CONCAT', 1, 253, 'text1, [text2], ...', 'Combines the text from multiple ranges and strings.', text.concat, { threeD: () => 'textRange' }),
         new FunctionDefinition('VLOOKUP', 3, 4, 'lookup_value, table_array, col_index_num, [range_lookup]',
             'Searches the first column of a table and returns the value in the specified column of the matching row.',
             lookup.vLookup, {

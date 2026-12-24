@@ -469,6 +469,36 @@
       "call": "FormulaEntry.hintAt",
       "args": ["=A1", -1],
       "throws": {"refusal": "argument"}
+    },
+    {
+      "name": "ADR-0834: an array constant is one argument, whatever commas it holds: '=SUM({1,2;3,4},|'",
+      "call": "FormulaEntry.hintAt",
+      "args": ["=SUM({1,2;3,4},", 15],
+      "is": {"function": {"name": "SUM"}, "argumentIndex": 1, "currentArgument": "[number2]"}
+    },
+    {
+      "name": "ADR-0834: an array constant is one argument, whatever commas it holds: '=SUMIF(A1:A3,{\"a,(\",\"b\"}|,B1:B3)'",
+      "call": "FormulaEntry.hintAt",
+      "args": ["=SUMIF(A1:A3,{\"a,(\",\"b\"},B1:B3)", 24],
+      "is": {"function": {"name": "SUMIF"}, "argumentIndex": 1, "currentArgument": "criteria"}
+    },
+    {
+      "name": "ADR-0834: a Reference can go after @, and none inside an array constant: '=@|'",
+      "call": "FormulaEntry.pointAt",
+      "args": ["=@", 2],
+      "is": {"start": 2, "length": 0}
+    },
+    {
+      "name": "ADR-0834: a Reference can go after @, and none inside an array constant: '=SUM({1,|'",
+      "call": "FormulaEntry.pointAt",
+      "args": ["=SUM({1,", 8],
+      "is": null
+    },
+    {
+      "name": "ADR-0834: a computed range's own References are read: '=SUM(A1:INDEX(B1:B9,C1))'",
+      "call": "FormulaEntry.references",
+      "args": ["=SUM(A1:INDEX(B1:B9,C1))", "Sheet1"],
+      "is": [{"start": 5, "length": 2, "cells": "A1", "linkedColumn": null}, {"start": 14, "length": 5, "cells": "B1:B9", "linkedColumn": null}, {"start": 20, "length": 2, "cells": "C1", "linkedColumn": null}]
     }
   ]
 }

@@ -125,11 +125,11 @@
                     },
                     {
                       "at": "C2",
-                      "formula": "=MYADDIN(A1)"
+                      "formula": "=@MYADDIN(A1)"
                     },
                     {
                       "at": "C3",
-                      "formula": "=MYADDIN(A2)"
+                      "formula": "=@MYADDIN(A2)"
                     }
                   ]
                 }
@@ -169,7 +169,7 @@
           "read": true,
           "expect": {
             "formulas": {
-              "C3": "=MYADDIN(A2)"
+              "C3": "=@MYADDIN(A2)"
             },
             "values": {
               "C2": {

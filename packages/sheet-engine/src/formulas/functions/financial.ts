@@ -291,6 +291,7 @@ export function cellCount(operand: Operand): number {
         case 'scalar':
         case 'missing':
         case 'threeD':
+        case 'union':
             return 1;
         case 'lambda':
             throw new Error('Internal: a LAMBDA is refused before a function reads it.');
@@ -308,6 +309,7 @@ export function cellsOf(call: FunctionCall, index: number): (Value | undefined)[
         case 'area': return areaCells(operand.area, operand.cellsOf());
         case 'missing':
         case 'threeD':
+        case 'union':
             return [undefined];
         case 'lambda':
             throw new Error('Internal: a LAMBDA is refused before a function reads it.');

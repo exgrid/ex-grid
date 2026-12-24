@@ -91,6 +91,7 @@ internal static partial class DefinedNames
                 return $"'{name}' stands for {Written(reference)}, a relative Reference, which would name other cells in each cell that reads it: write it with $.";
             }
         }
+        if (Node.TakesOneByPlace(refersTo.Parsed)) return $"'{name}' stands for {refersTo.Formula}, whose @ takes the row or column of the cell that reads it, which would be another in each cell.";
         foreach (var node in refersTo.Parsed.StructuredReferences)
         {
             if (node.Structured.Table.Length == 0) return $"'{name}' stands for {node.Structured.Write()}, which does not name its table.";
@@ -138,44 +139,9 @@ internal static partial class DefinedNames
 
     private static void Walk(Node node, List<NameRead> found)
     {
-        switch (node)
-        {
-            case NameNode { Binding: null } name:
-                found.Add(new NameRead(name.Name, name.SheetName, name.Position, IsCalled: false));
-                break;
-            case IntersectionNode intersection:
-                Walk(intersection.Left, found);
-                Walk(intersection.Right, found);
-                break;
-            case ParenthesesNode parentheses:
-                Walk(parentheses.Inner, found);
-                break;
-            case UnaryNode unary:
-                Walk(unary.Operand, found);
-                break;
-            case PercentNode percent:
-                Walk(percent.Operand, found);
-                break;
-            case BinaryNode binary:
-                // Along the chain of left operands in a loop: a chain of thousands of operators does not deepen the stack.
-                foreach (var operand in binary.Operands) Walk(operand, found);
-                break;
-            case LambdaNode lambda:
-                Walk(lambda.Calculation, found);
-                break;
-            case InvokeNode invoke:
-                Walk(invoke.Callee, found);
-                foreach (var argument in invoke.Arguments) Walk(argument, found);
-                break;
-            case FunctionNode call:
-                if (call.Position is { } position) found.Add(new NameRead(call.Name, null, position, IsCalled: true));
-                foreach (var argument in call.Arguments) Walk(argument, found);
-                break;
-            case LetNode let:
-                foreach (var binding in let.Bindings) Walk(binding.Value, found);
-                Walk(let.Calculation, found);
-                break;
-        }
+        if (node is NameNode { Binding: null } name) found.Add(new NameRead(name.Name, name.SheetName, name.Position, IsCalled: false));
+        else if (node is FunctionNode { Position: { } position } call) found.Add(new NameRead(call.Name, null, position, IsCalled: true));
+        foreach (var child in node.Children) Walk(child, found);
     }
 
     /// <summary>

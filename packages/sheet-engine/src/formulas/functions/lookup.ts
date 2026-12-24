@@ -405,6 +405,7 @@ function pick(call: FunctionCall, source: Operand): Operand {
             case 'scalar':
             case 'missing':
             case 'threeD':
+            case 'union':
                 break;
             case 'lambda':
                 throw new Error('Internal: a LAMBDA is refused before a function reads it.');
@@ -420,6 +421,7 @@ function pick(call: FunctionCall, source: Operand): Operand {
         case 'scalar':
         case 'missing':
         case 'threeD':
+        case 'union':
             return source;
         case 'lambda':
             throw new Error('Internal: a LAMBDA is refused before a function reads it.');

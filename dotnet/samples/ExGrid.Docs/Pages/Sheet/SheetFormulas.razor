@@ -65,9 +65,39 @@
             Range follows it as it is blocked and freed, through a Reference that <code>INDIRECT</code> or
             <code>OFFSET</code> computes as well as a typed one. <code>A1#</code> names the Spill Range of
             the Formula in A1. Selecting a spilled cell shows its Anchor's Formula in the Formula Bar, dimmed, because
-            it is edited at the Anchor. The <code>@@</code> operator is refused when a Formula is typed: no Formula
-            silently takes one Value of a range.
+            it is edited at the Anchor. No Formula
+            silently takes one Value of a range: <code>@@</code>, below, says so where one should.
         </p>
+    </DocsSection>
+
+    <DocsSection Title="Array constants and reference operators">
+        <p>
+            <code>{1,2;3,4}</code> is an array written in the Formula, <code>,</code> between columns and <code>;</code>
+            between rows in every culture. It holds numbers, text in quotes, <code>TRUE</code>, <code>FALSE</code> and
+            Error Values, and spills by itself.
+        </p>
+        <ul>
+            <li>
+                <b><code>:</code> joins computed cells too.</b> <code>=SUM(B2:INDEX(B2:B7,3))</code> sums the first three.
+                Such a Formula is recalculated at every change, because its text does not say which cells it reads.
+            </li>
+            <li>
+                <b>A space takes the cells two ranges share</b>: <code>=B4:D4 C2:C7</code> is C4, and
+                <code>#NULL!</code> where they share none.
+            </li>
+            <li>
+                <b>A comma inside parentheses joins ranges</b>, for the functions that read many of them:
+                <code>=LARGE((B2:B7,D2:D7),1)</code>. Any other function given one is refused with <code>#VALUE!</code>.
+            </li>
+            <li>
+                <b><code>@@</code> takes one Value</b>: of a range, the cell on the Formula's own row or in its own column,
+                and <code>#VALUE!</code> where there is none; of a computed array, the first.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(ReferenceOperators)" Mud="typeof(ReferenceOperatorsMud)" Files="@(["Examples/Sheet/HalfYear.cs"])">
+            Change the month in G1 and the total to date follows. Select the Formulas in column G to read them, or press F2 on one
+            to see the cells it reads outlined.
+        </DocsExample>
     </DocsSection>
 
     <DocsSection Title="Supported functions">

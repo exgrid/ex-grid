@@ -35,7 +35,9 @@ public sealed partial class Sheet
 
     private void RegisterVolatile(CellAddress formulaCell, Node formula)
     {
-        if (formula.Calls.Any(call => call.Function is not null && VolatileFunctions.Contains(call.Name))) _volatileFormulas.Add(formulaCell);
+        if (formula.Calls.Any(call => call.Function is not null && VolatileFunctions.Contains(call.Name))
+            // What a range computed in the Formula covers is known as it is computed, as OFFSET's is (ADR-0834).
+            || Formulas.Node.ComputesARange(formula)) _volatileFormulas.Add(formulaCell);
     }
 
     /// <summary>Whether a Formula calls <c>NOW</c> while the moment is not known: it waits, whichever branch it takes.</summary>

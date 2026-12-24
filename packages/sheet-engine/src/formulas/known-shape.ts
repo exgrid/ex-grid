@@ -40,6 +40,10 @@ export function knownShape(node: Node, isLocal: (reference: Reference) => boolea
         case 'error':
         case 'missing':
             return one;
+        case 'array':
+            return { rows: node.array.rows, columns: node.array.columns };
+        case 'single':
+            return one;
         case 'reference': {
             const reference = node.reference;
             if (reference.spilled || reference.isThreeD || !isLocal(reference)) return undefined;
@@ -83,6 +87,8 @@ export function knownShape(node: Node, isLocal: (reference: Reference) => boolea
         case 'lambda':
         case 'invoke':
         case 'intersection':
+        case 'range':
+        case 'union':
         case 'structuredReference':
             return undefined;
         default:

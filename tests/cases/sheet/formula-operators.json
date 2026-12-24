@@ -1,0 +1,300 @@
+{
+  "about": "The rest of the Formula syntax Excel writes (ADR-0834): array constants, the intersection, range and union operators, and @. What each does is documented by Microsoft (Guidelines and examples of array formulas; Calculation operators and precedence in Excel; Implicit intersection operator: @); a refusal is ExSheet's own choice, said in the ADR.",
+  "kind": "sheet",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0834 (SH-158): @, an array constant, an intersection and a computed range in a rule are read for each cell the rule covers",
+      "steps": [
+        {"do": {"enter": {"A1": "5", "A2": "15", "A3": "25", "C1": "2"}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["B1:B3"], "when": {"kind": "formula", "formula": "=@$A$1:$A$3>10"}, "look": {"fill": "#FFC7CE"}}]}, "expect": {"looked": {"B1:B3": ["B2", "B3"]}}},
+        {"do": {"enter": {"A3": "1"}}, "expect": {"looked": {"B1:B3": ["B2"]}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["A1:A3"], "when": {"kind": "formula", "formula": "=OR(A1={5,1})"}, "look": {"fill": "#FFC7CE"}}]}, "expect": {"looked": {"A1:A3": ["A1", "A3"]}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["A1:A3"], "when": {"kind": "formula", "formula": "=($A$1:$C$3 A1)=15"}, "look": {"fill": "#FFC7CE"}}]}, "expect": {"looked": {"A1:A3": ["A2"]}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["A1:A3"], "when": {"kind": "formula", "formula": "=SUM($A$1:INDEX($A$1:$A$3,$C$1))=20"}, "look": {"fill": "#FFC7CE"}}]}, "expect": {"looked": {"A1:A3": ["A1", "A2", "A3"]}}},
+        {"do": {"enter": {"C1": "1"}}, "expect": {"looked": {"A1:A3": []}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §1 (SH-154): an array constant spills, a comma between its columns and a semicolon between its rows",
+      "steps": [
+        {"do": {"enter": {"A1": "={1,2;3,4}"}}, "expect": {"values": {"A1": 1, "B1": 2, "A2": 3, "B2": 4}}},
+        {"do": {"enter": {"D1": "={\"a\",TRUE;#N/A,-1.5}"}}, "expect": {"values": {"D1": "a", "E1": true, "D2": {"error": "#N/A"}, "E2": -1.5}}},
+        {"do": {"enter": {"G1": "={5}"}}, "expect": {"values": {"G1": 5}}},
+        {"do": {"enter": {"G3": "={1,2}*{10;20}"}}, "expect": {"values": {"G3": 10, "H3": 20, "G4": 20, "H4": 40}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §1 (SH-154): functions read an array constant as an array",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "B1": "2", "C1": "3", "A2": "4", "B2": "5", "C2": "6", "A3": "7", "B3": "8", "C3": "9"}}},
+        {"do": {"enter": {"H10": "=SUM({1,2,3})", "H11": "=SUM({\"5\",TRUE,1})", "H12": "=LARGE({4,9,7},2)", "H13": "=INDEX({1,2;3,4},2,1)", "H14": "=VLOOKUP(2,{1,\"a\";2,\"b\"},2,FALSE)", "H15": "=MATCH(3,{1,3,5},0)", "H16": "=SUMPRODUCT({1,2},{3,4})", "H17": "=COUNT({1,2;3,4})", "H18": "=LEN({\"abc\"})", "H19": "=SUM(A1:C1*{1,10,100})"}}, "expect": {"values": {"H10": 6, "H11": 1, "H12": 7, "H13": 3, "H14": "b", "H15": 2, "H16": 11, "H17": 4, "H18": 3, "H19": 321}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §1 (SH-154): it is written without whitespace, its words in capitals and its numbers as Excel writes them",
+      "steps": [
+        {"do": {"enter": {"A1": "={ 1 , .5 ;true, \"a \"\"b\"\", c\" }"}}, "expect": {"formulas": {"A1": "={1,0.5;TRUE,\"a \"\"b\"\", c\"}"}}},
+        {"do": {"enter": {"D1": "=SUM( {1, 2} , 3)"}}, "expect": {"formulas": {"D1": "=SUM( {1,2}, 3)"}, "values": {"D1": 6}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §1 (SH-154): an array constant holds only values, and every row as many of them: ={1,2;3}",
+      "steps": [
+        {"do": {"enter": {"A1": "={1,2;3}"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §1 (SH-154): an array constant holds only values, and every row as many of them: ={}",
+      "steps": [
+        {"do": {"enter": {"A1": "={}"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §1 (SH-154): an array constant holds only values, and every row as many of them: ={A1}",
+      "steps": [
+        {"do": {"enter": {"A1": "={A1}"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §1 (SH-154): an array constant holds only values, and every row as many of them: ={1+1}",
+      "steps": [
+        {"do": {"enter": {"A1": "={1+1}"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §1 (SH-154): an array constant holds only values, and every row as many of them: ={+1}",
+      "steps": [
+        {"do": {"enter": {"A1": "={+1}"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §1 (SH-154): an array constant holds only values, and every row as many of them: ={50%}",
+      "steps": [
+        {"do": {"enter": {"A1": "={50%}"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §1 (SH-154): an array constant holds only values, and every row as many of them: ={1,,2}",
+      "steps": [
+        {"do": {"enter": {"A1": "={1,,2}"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §1 (SH-154): an array constant holds only values, and every row as many of them: ={1,2",
+      "steps": [
+        {"do": {"enter": {"A1": "={1,2"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §1 (SH-154): an array constant holds only values, and every row as many of them: ={1,{2}}",
+      "steps": [
+        {"do": {"enter": {"A1": "={1,{2}}"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §1 (SH-154): an array constant holds only values, and every row as many of them: ={TRUEST}",
+      "steps": [
+        {"do": {"enter": {"A1": "={TRUEST}"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §1 (SH-154): an array constant holds only values, and every row as many of them: ={-TRUE}",
+      "steps": [
+        {"do": {"enter": {"A1": "={-TRUE}"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §1 (SH-154): an array constant holds only values, and every row as many of them: ={1E308}",
+      "steps": [
+        {"do": {"enter": {"A1": "={1E308}"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §1 (SH-154): an array constant holds only values, and every row as many of them: ={#SPILL!}",
+      "steps": [
+        {"do": {"enter": {"A1": "={#SPILL!}"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §1 (SH-154): an array constant is no Reference, and is refused where a function takes only one",
+      "steps": [
+        {"do": {"enter": {"A1": "=RANK.EQ(1,{1,2})"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §2 (SH-155): whitespace between two ranges reads the cells they share",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "B1": "2", "C1": "3", "A2": "4", "B2": "5", "C2": "6", "A3": "7", "B3": "8", "C3": "9"}}},
+        {"do": {"enter": {"H10": "=SUM(A1:C2 B1:B3)", "H11": "=A1:C1 B:B", "H12": "=A1:B2 C3", "H13": "=SUM(A:A 2:2)", "H14": "=SUM(A1:C3 A2:C3 B:B)", "H15": "=IFERROR(A1 B1,0)", "H16": "=-A1:C1 B1", "H17": "=SUM((A1:B2) B1:C3)", "H18": "=SUM(OFFSET(A1,0,0,2,2) B:B)", "H19": "=SUM(A1:C2 INDEX(A:C,2,0))"}}, "expect": {"values": {"H10": 7, "H11": 2, "H12": {"error": "#NULL!"}, "H13": 4, "H14": 13, "H15": 0, "H16": -2, "H17": 7, "H18": 7, "H19": 15}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §2 (SH-155): only the cells two ranges share are read: a Formula among the rest is in no cycle",
+      "steps": [
+        {"do": {"enter": {"B2": "5", "C3": "=B2:B9 2:2"}}, "expect": {"values": {"C3": 5}}},
+        {"do": {"enter": {"B2": "6"}}, "expect": {"values": {"C3": 6}}},
+        {"do": {"enter": {"E5": "=SUM(E1:E9 1:1)", "E1": "4"}}, "expect": {"values": {"E5": 4}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §2 (SH-155): Defined Names intersect, and one not defined is #NAME?",
+      "steps": [
+        {"do": {"enter": {"B1": "Mar", "A2": "Tea", "B2": "10", "C2": "20", "A3": "Milk", "B3": "30", "C3": "40"}}},
+        {"do": {"defineName": {"name": "March", "refersTo": "=Sheet1!$B$2:$B$3"}}},
+        {"do": {"defineName": {"name": "Milk", "refersTo": "=Sheet1!$B$3:$C$3"}}},
+        {"do": {"enter": {"E1": "=March Milk", "E2": "=March Nope", "E3": "=March C2"}}, "expect": {"values": {"E1": 30, "E2": {"error": "#NAME?"}, "E3": {"error": "#NULL!"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §2 (SH-155): ranges of two Sheets share nothing one can name: refused",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"do": {"enter": {"A1": "=SUM(A2:B2 Two!A2:B2)"}}, "on": "One", "expect": {"values": {"A1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §2 (SH-155): text typed with a sign that reads as an intersection is the Formula Excel makes it (TYPED-054)",
+      "steps": [
+        {"do": {"enter": {"A1": "-B2 C2"}}, "expect": {"formulas": {"A1": "=-B2 C2"}, "values": {"A1": {"error": "#NULL!"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §3 (SH-156): a range runs between what two sides name, computed or written",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "B1": "2", "C1": "3", "A2": "4", "B2": "5", "C2": "6", "A3": "7", "B3": "8", "C3": "9"}}},
+        {"do": {"enter": {"H10": "=SUM(A1:INDEX(A:A,2))", "H11": "=SUM(INDEX(A1:C3,1,2):INDEX(A1:C3,2,3))", "H12": "=SUM(A1:B2:C3)", "H13": "=SUM(C3:OFFSET(A1,1,1))", "H14": "=ROWS(A2:INDEX(C:C,3))", "H15": "=SUM(A1:INDEX(A:A,0))", "H16": "=SUM(A1:INDEX(A1:A3,9))", "H17": "=SUM(A1:Nope)", "H18": "=SUM(A1:IF(TRUE,B2))"}}, "expect": {"values": {"H10": 5, "H11": 16, "H12": 45, "H13": 28, "H14": 2, "H15": 12, "H16": {"error": "#REF!"}, "H17": {"error": "#NAME?"}, "H18": 12}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §3 (SH-156): it is computed again when a cell inside it changes, or what says where it ends does",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "A2": "2", "A3": "3", "C1": "2", "E1": "=SUM(A1:INDEX(A1:A3,C1))"}}, "expect": {"values": {"E1": 3}}},
+        {"do": {"enter": {"A2": "20"}}, "expect": {"values": {"E1": 21}}},
+        {"do": {"enter": {"C1": "3"}}, "expect": {"values": {"E1": 24}}},
+        {"do": {"insertRows": [1, 1]}, "expect": {"formulas": {"E1": "=SUM(A1:INDEX(A1:A4,C1))"}, "values": {"E1": 21}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §3 (SH-156): a range from one Sheet to another is refused",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"do": {"enter": {"A1": "=SUM(B1:INDEX(Two!A:A,2))"}}, "on": "One", "expect": {"values": {"A1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §3 (SH-156): a range ends at a Reference: =A1:5",
+      "steps": [
+        {"do": {"enter": {"D1": "=A1:5"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §3 (SH-156): a range ends at a Reference: =A1:SUM(B1)",
+      "steps": [
+        {"do": {"enter": {"D1": "=A1:SUM(B1)"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §3 (SH-156): a range ends at a Reference: =A1:",
+      "steps": [
+        {"do": {"enter": {"D1": "=A1:"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §4 (SH-157): several ranges in parentheses are one argument, a cell two of them hold read twice",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "B1": "2", "C1": "3", "A2": "4", "B2": "5", "C2": "6", "A3": "7", "B3": "8", "C3": "9"}}},
+        {"do": {"enter": {"H10": "=SUM((A1:A3,C1))", "H11": "=SUM((A1:B1,B1:C1))", "H12": "=COUNT((A1:A3,B:B),1)", "H13": "=LARGE((A1,C1:C3),2)", "H14": "=RANK.EQ(9,(A1:A3,C3))", "H15": "=AVERAGE((A1,A3))", "H16": "=SUM(IF(TRUE,(A1,A2)))", "H17": "=AND((A1,B1))", "H18": "=SUM(((A1,B1),C1))", "H19": "=MAX((A1,INDEX(C:C,3)))"}}, "expect": {"values": {"H10": 15, "H11": 8, "H12": 7, "H13": 6, "H14": 1, "H15": 4, "H16": 5, "H17": true, "H18": 6, "H19": 9}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §4 (SH-157): anything else given a union is refused, and nothing catches it: =(A1,B1)",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "B1": "2", "C1": "3", "A2": "4", "B2": "5", "C2": "6", "A3": "7", "B3": "8", "C3": "9"}}},
+        {"do": {"enter": {"H1": "=(A1,B1)"}}, "expect": {"values": {"H1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §4 (SH-157): anything else given a union is refused, and nothing catches it: =CONCAT((A1,B1))",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "B1": "2", "C1": "3", "A2": "4", "B2": "5", "C2": "6", "A3": "7", "B3": "8", "C3": "9"}}},
+        {"do": {"enter": {"H1": "=CONCAT((A1,B1))"}}, "expect": {"values": {"H1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §4 (SH-157): anything else given a union is refused, and nothing catches it: =(A1,B1)+1",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "B1": "2", "C1": "3", "A2": "4", "B2": "5", "C2": "6", "A3": "7", "B3": "8", "C3": "9"}}},
+        {"do": {"enter": {"H1": "=(A1,B1)+1"}}, "expect": {"values": {"H1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §4 (SH-157): anything else given a union is refused, and nothing catches it: =SUMIF((A1,B1),1)",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "B1": "2", "C1": "3", "A2": "4", "B2": "5", "C2": "6", "A3": "7", "B3": "8", "C3": "9"}}},
+        {"do": {"enter": {"H1": "=SUMIF((A1,B1),1)"}}, "expect": {"values": {"H1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §4 (SH-157): anything else given a union is refused, and nothing catches it: =ROWS((A1,B1))",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "B1": "2", "C1": "3", "A2": "4", "B2": "5", "C2": "6", "A3": "7", "B3": "8", "C3": "9"}}},
+        {"do": {"enter": {"H1": "=ROWS((A1,B1))"}}, "expect": {"values": {"H1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §4 (SH-157): INDEX takes no area_num: =INDEX((A1:A3,C1:C3),1,1,2)",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "B1": "2", "C1": "3", "A2": "4", "B2": "5", "C2": "6", "A3": "7", "B3": "8", "C3": "9"}}},
+        {"do": {"enter": {"H1": "=INDEX((A1:A3,C1:C3),1,1,2)"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §4 (SH-157): anything else given a union is refused, and nothing catches it: =IFERROR(LEN((A1,B1)),0)",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "B1": "2", "C1": "3", "A2": "4", "B2": "5", "C2": "6", "A3": "7", "B3": "8", "C3": "9"}}},
+        {"do": {"enter": {"H1": "=IFERROR(LEN((A1,B1)),0)"}}, "expect": {"values": {"H1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §4 (SH-157): a union holds only References: =(A1,1)",
+      "steps": [
+        {"do": {"enter": {"H1": "=(A1,1)"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §4 (SH-157): a union holds only References: =(1,A1)",
+      "steps": [
+        {"do": {"enter": {"H1": "=(1,A1)"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §4 (SH-157): a union holds only References: =(A1,)",
+      "steps": [
+        {"do": {"enter": {"H1": "=(A1,)"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §5 (SH-158): @ takes the cell of a column on the Formula's row, and of a row on its column",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "B1": "2", "C1": "3", "A2": "4", "B2": "5", "C2": "6", "A3": "7", "B3": "8", "C3": "9"}}},
+        {"do": {"enter": {"E2": "=@A1:A3", "B5": "=@A1:C1", "E3": "=@A:A*10", "E9": "=@A1:A3", "E8": "=@A1:B3", "E7": "=@C3"}}, "expect": {"values": {"E2": 4, "B5": 2, "E3": 70, "E9": {"error": "#VALUE!"}, "E8": {"error": "#VALUE!"}, "E7": 9}, "formulas": {"E2": "=@A1:A3"}}},
+        {"do": {"enter": {"A2": "40"}}, "expect": {"values": {"E2": 40}}},
+        {"do": {"insertRows": [0, 1]}, "expect": {"formulas": {"E3": "=@A2:A4"}, "values": {"E3": 40}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §5 (SH-158): it takes an array's first value, and leaves one value as it is",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "B1": "2", "C1": "3", "A2": "4", "B2": "5", "C2": "6", "A3": "7", "B3": "8", "C3": "9"}}},
+        {"do": {"enter": {"H10": "=@{7,8}", "H11": "=@SEQUENCE(3)", "H12": "=@INDEX(A1:C3,2,2)", "H13": "=@Nope", "H14": "=SUM(@A1:C1,1)", "H15": "=-@{2,3}"}}, "expect": {"values": {"H10": 7, "H11": 1, "H12": 5, "H13": {"error": "#NAME?"}, "H14": {"error": "#VALUE!"}, "H15": -2}}}
+      ]
+    },
+    {
+      "name": "ADR-0834 §5 (SH-158): a Defined Name cannot stand for what follows the cell that reads it",
+      "steps": [
+        {"do": {"defineName": {"name": "Here", "refersTo": "=@Sheet1!$A$1:$A$3"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}}
+      ]
+    }
+  ]
+}

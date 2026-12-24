@@ -41,8 +41,12 @@ function walk(node: Node, found: string[]): void {
             });
             return;
         case 'intersection':
+        case 'range':
             walk(node.left, found);
             walk(node.right, found);
+            return;
+        case 'union':
+            for (const part of node.parts) walk(part, found);
             return;
         case 'binary':
             // Along the chain of left operands in a loop: a chain of thousands of operators does not deepen the stack.
@@ -51,6 +55,7 @@ function walk(node: Node, found: string[]): void {
         case 'parentheses':
             walk(node.inner, found);
             return;
+        case 'single':
         case 'unary':
         case 'percent':
             walk(node.operand, found);
@@ -59,6 +64,7 @@ function walk(node: Node, found: string[]): void {
         case 'text':
         case 'boolean':
         case 'error':
+        case 'array':
         case 'missing':
         case 'reference':
         case 'structuredReference':

@@ -30,6 +30,10 @@ internal static class KnownShape
         {
             case NumberNode or TextNode or BooleanNode or ErrorNode or MissingNode:
                 return one;
+            case SingleNode:
+                return one;
+            case ArrayNode { Array: var constant }:
+                return (constant.Rows, constant.Columns);
             case ReferenceNode { Reference: var reference }:
                 if (reference.Spilled || reference.IsThreeD || !isLocal(reference)) return null;
                 var area = reference.Area;

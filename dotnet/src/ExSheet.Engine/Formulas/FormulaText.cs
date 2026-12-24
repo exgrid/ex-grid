@@ -131,6 +131,29 @@ internal static class FormulaText
         return text is null ? stored : text.Append(stored, at, stored.Length - at).ToString();
     }
 
+    /// <summary>An array constant as Excel writes it: no whitespace, its numbers as a Formula's constants are written (ADR-0834).</summary>
+    private static void WriteArray(StringBuilder text, ValueArray array)
+    {
+        text.Append('{');
+        for (var r = 0; r < array.Rows; r++)
+        {
+            if (r > 0) text.Append(';');
+            for (var c = 0; c < array.Columns; c++)
+            {
+                if (c > 0) text.Append(',');
+                var value = array[r, c]!.Value;
+                text.Append(value.Kind switch
+                {
+                    ValueKind.Number => NumberText.Written(value.Number, CultureInfo.InvariantCulture, NumberText.FormulaConstantLongest),
+                    ValueKind.Text => "\"" + value.Text.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"",
+                    ValueKind.Boolean => value.Boolean ? "TRUE" : "FALSE",
+                    _ => value.Error.ToText(),
+                });
+            }
+        }
+        text.Append('}');
+    }
+
     private static void WriteToken(StringBuilder text, string formula, Token token, Token? next)
     {
         switch (token.Kind)
@@ -146,6 +169,9 @@ internal static class FormulaText
             case TokenKind.Error:
                 if (token.SheetName is { } sheet) text.Append(Reference.QuoteSheetName(sheet)).Append('!');
                 text.Append(token.Error.ToText());
+                break;
+            case TokenKind.Array:
+                WriteArray(text, token.Array!);
                 break;
             case TokenKind.Reference:
                 token.Reference!.WriteTo(text);

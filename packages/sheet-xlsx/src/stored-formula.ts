@@ -3,9 +3,9 @@ import { startsWithIgnoreCase, trimWhiteSpace } from './text-casing';
 // A Formula's text as an .xlsx stores it, read into the text ExSheet's engine reads (ADR-0330 §4), as ExSheet.Xlsx's
 // StoredFormula reads it: Excel's stored prefixes taken off — `_xlfn.` before a function newer than Excel 2007, `_xlws.`
 // before a worksheet-only one, `_xlpm.` before a name a `LET` binds or a `LAMBDA` takes, and `_xleta.` before a function named
-// where a `LAMBDA` is asked for (ADR-0845) — a parameter a call may leave out, `_xlop.y`, written `[y]`, and `_xlfn.ANCHORARRAY(A1)` written as the Spill
-// Range reference `A1#` it stands for (ADR-0125). What the engine cannot reach is refused here, by name, before it would read
-// as a plausible `#REF!` or `#NAME?`: another workbook, and the implicit intersection operator. Text in quotes, a Sheet's name in
+// where a `LAMBDA` is asked for (ADR-0845) — a parameter a call may leave out, `_xlop.y`, written `[y]`, `_xlfn.ANCHORARRAY(A1)`
+// written as the Spill Range reference `A1#` it stands for (ADR-0125), and `_xlfn.SINGLE(A1:A9)` as `@A1:A9` (ADR-0834). What the
+// engine cannot reach is refused here, by name, before it would read as a plausible `#REF!` or `#NAME?`: another workbook. Text in quotes, a Sheet's name in
 // quotes, and a structured reference's brackets (ADR-0833) are never touched.
 
 /** Why a Formula as the file stores it is refused before the engine reads it. */
@@ -13,8 +13,6 @@ export type StoredFormulaProblem =
     | 'none'
     /** A Reference into another workbook: `[1]Sheet1!A1`, `'[1]Sheet 1'!A1`, `[1]!Rate`. */
     | 'otherWorkbook'
-    /** Excel's implicit intersection operator, `@`, stored as `_xlfn.SINGLE`. */
-    | 'implicitIntersection'
     /** A Spill Range reference (`_xlfn.ANCHORARRAY`) whose argument is not one cell. */
     | 'spillRange';
 
@@ -26,7 +24,7 @@ const optionalPrefix = '_xlop.';
 export function readStoredFormula(stored: string): { readonly read: string; readonly problem: StoredFormulaProblem } {
     const refusal = refusalOf(stored);
     if (refusal !== 'none') return { read: `=${stored}`, problem: refusal };
-    const anchored = anchorArrays(stripPrefixes(stored));
+    const anchored = anchorArrays(stripPrefixes(singles(stored)));
     return { read: `=${anchored.text}`, problem: anchored.read ? 'none' : 'spillRange' };
 }
 
@@ -83,10 +81,67 @@ function refusalOf(stored: string): StoredFormulaProblem {
             i = skipBrackets(stored, i) - 1;
             continue;
         }
-        if (c === '@') return 'implicitIntersection';
-        if (c === '_' && (i === 0 || !isNameChar(stored.charAt(i - 1))) && startsWithIgnoreCase(stored, i, '_xlfn.SINGLE(')) return 'implicitIntersection';
     }
     return 'none';
+}
+
+const single = '_xlfn.SINGLE(';
+
+/** Each `_xlfn.SINGLE(x)` written as `@x`, or `@(x)` where an operator in `x` binds looser than `@` (ADR-0834). */
+function singles(text: string): string {
+    let written = '';
+    for (let i = 0; i < text.length;) {
+        const c = text.charAt(i);
+        if (c === '"' || c === "'" || c === '[') {
+            const end = c === '[' ? skipBrackets(text, i) : skipQuoted(text, i);
+            written += text.slice(i, end);
+            i = end;
+            continue;
+        }
+        if (c !== '_' || (i > 0 && isNameChar(text.charAt(i - 1))) || !startsWithIgnoreCase(text, i, single)) {
+            written += c;
+            i++;
+            continue;
+        }
+        const open = i + single.length;
+        const { close, loose } = closeOf(text, open);
+        const inner = singles(trimWhiteSpace(text.slice(open, close)));
+        written += loose ? `@(${inner})` : `@${inner}`;
+        i = close + 1;
+    }
+    return written;
+}
+
+/** A Defined Name's stored text as Excel writes one: a union's parentheses, which only a Formula needs, taken off (ADR-0834). */
+export function nameText(stored: string): string {
+    if (!stored.startsWith('(')) return stored;
+    const { close, union } = closeOf(stored, 1);
+    return union && close === stored.length - 1 ? stored.slice(1, close) : stored;
+}
+
+/**
+ * Where the parenthesis open before `at` closes, or the text's end, and whether an operator other than `:`, and a comma, stands
+ * in it outside any other.
+ */
+function closeOf(text: string, at: number): { readonly close: number; readonly loose: boolean; readonly union: boolean } {
+    let depth = 0;
+    let loose = false;
+    let union = false;
+    let i = at;
+    while (i < text.length) {
+        const c = text.charAt(i);
+        if (c === '"' || c === "'" || c === '[') {
+            i = c === '[' ? skipBrackets(text, i) : skipQuoted(text, i);
+            continue;
+        }
+        if (c === ')' && depth === 0) break;
+        if (c === '(' || c === '{') depth++;
+        else if (c === ')' || c === '}') depth--;
+        else if (depth === 0 && ' ,+-*/^&=<>%'.includes(c)) loose = true;
+        if (depth === 0 && c === ',') union = true;
+        i++;
+    }
+    return { close: i, loose, union };
 }
 
 /** One cell, as a Spill Range reference names its anchor: `A1`, `$B$2`, `Sheet2!A1`, `'My Sheet'!A1`. */

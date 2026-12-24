@@ -10,7 +10,6 @@ import { CellAddress } from '../src/cell-address';
 import { Culture } from '../src/culture';
 import { roundHalfToEven } from '../src/dotnet';
 import { Entry } from '../src/entry';
-import { FormulaSyntaxError } from '../src/formula-syntax-error';
 import { SheetEdit } from '../src/sheet-edit';
 import { Value } from '../src/value';
 import { Workbook, type WorkbookStep } from '../src/workbook';
@@ -46,13 +45,6 @@ const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const readings = JSON.parse(fs.readFileSync(file, 'utf8')) as Readings;
 
 const sheetNames = ['Out', 'Sheet1', 'Sheet2', 'Sheet3', 'Sheet4', 'Sheet5'];
-
-/** The forms ExSheet does not read for any Reference, and refuses on entry: the intersection operator, and the range operator between a Reference and anything but its own cells. */
-const notRead = [
-    '=SUM(Sheet2:Sheet4!B2:C3 Sheet2:Sheet4!B2)',
-    '=SUM(Sheet2:Sheet4!B2:Sheet2:Sheet4!C3)',
-    '=SUM(Sheet2:Sheet4!A1:INDEX(Sheet2!A:A,2))',
-];
 
 function enter(workbook: Workbook, sheet: string, address: string, typed: string): WorkbookStep {
     return workbook.do(sheet, SheetEdit.enter(CellAddress.parse(address), typed));
@@ -167,10 +159,6 @@ describe('3D References against Excel (ADR-0331 §7)', () => {
     it.each(readings.formulas.map(c => [`${c.formula} (${c.setup}, ${c.cell})`, c] as const))('%s', (_, excel) => {
         const workbook = run(excel.setup === 'more');
         const cell = CellAddress.parse(excel.cell);
-        if (notRead.includes(excel.formula)) {
-            expect(() => workbook.do('Out', SheetEdit.enter(cell, excel.formula))).toThrow(FormulaSyntaxError);
-            return;
-        }
         workbook.do('Out', SheetEdit.enter(cell, excel.formula));
         const out = sheetOf(workbook, 'Out');
         expect(out.getEntry(cell)?.formula).toBe(excel.written);

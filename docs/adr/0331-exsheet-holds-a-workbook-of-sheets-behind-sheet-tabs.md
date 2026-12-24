@@ -170,7 +170,8 @@ holds unchanged:
   - Typed, the ends are written in tab order and in their Sheets' own names, and a 3D Reference gives a General
     cell no format, typed as one Sheet's or not.
   - Two forms ExSheet does not read for any Reference stay refused on entry: the intersection operator, and the
-    range operator between a Reference and anything but its own cells. `TEXTJOIN`'s delimiter of several cells on
+    range operator between a Reference and anything but its own cells. *(2026-12-24: both are read,
+    [ADR-0834](./0834-a-formula-reads-excels-array-constants-reference-operators-and-at-and-a-files-older-formula-is-given-its-at.md).)* `TEXTJOIN`'s delimiter of several cells on
     one Sheet stays refused (ADR-0047), where Excel cycles through it as through a 3D Reference's.
 
 ### 8. Find and Replace search the Sheet or the Workbook (W8)
