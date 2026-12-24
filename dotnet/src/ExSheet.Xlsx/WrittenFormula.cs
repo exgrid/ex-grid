@@ -150,11 +150,13 @@ internal static partial class WrittenFormula
     /// The columns of the Linked Table of a name, without regard to case, as declared, or null where none is; null to declare
     /// none, so that every structured reference is refused.
     /// </param>
-    public static string Write(Entry entry, Func<string, bool>? hasSheet, out WrittenFormulaProblem problem, out bool namesSheet, Func<string, IReadOnlyList<string>?>? columnsOf = null)
+    /// <param name="sheetTableOf">The name of the Sheet Table a name names, without regard to case, as it is defined, or null for none.</param>
+    public static string Write(Entry entry, Func<string, bool>? hasSheet, out WrittenFormulaProblem problem, out bool namesSheet, Func<string, IReadOnlyList<string>?>? columnsOf = null,
+        Func<string, string?>? sheetTableOf = null)
     {
         namesSheet = false;
-        var formula = entry.Formula!;
-        var tokens = Split(formula, columnsOf, out problem);
+        var formula = entry.FormulaInFull!;
+        var tokens = Split(formula, columnsOf, sheetTableOf, out problem);
         if (problem != WrittenFormulaProblem.None) return formula[1..];
         if (hasSheet is not null && tokens.Any(t => (t.Sheet is { } sheet && !hasSheet(sheet)) || (t.LastSheet is { } last && !hasSheet(last))))
         {
@@ -198,6 +200,10 @@ internal static partial class WrittenFormula
                 case { Kind: Kind.Name, Called: true } when Newer.Contains(token.Text):
                     text.Append(WorksheetOnly.Contains(token.Text) ? "_xlfn._xlws." : "_xlfn.").Append(token.Text);
                     break;
+                // A Sheet Table's name alone is its data, which Excel stores with empty brackets (ADR-0833).
+                case { Kind: Kind.Name, Sheet: null, Called: false } when sheetTableOf?.Invoke(token.Text) is not null:
+                    text.Append(token.Text).Append("[]");
+                    break;
                 default:
                     text.Append(token.Text);
                     break;
@@ -224,7 +230,7 @@ internal static partial class WrittenFormula
     }
 
     /// <summary>The Formula's tokens after its <c>=</c>, split as the engine's lexer splits them.</summary>
-    private static List<Token> Split(string formula, Func<string, IReadOnlyList<string>?>? columnsOf, out WrittenFormulaProblem problem)
+    private static List<Token> Split(string formula, Func<string, IReadOnlyList<string>?>? columnsOf, Func<string, string?>? sheetTableOf, out WrittenFormulaProblem problem)
     {
         problem = WrittenFormulaProblem.None;
         var tokens = new List<Token>();
@@ -318,6 +324,13 @@ internal static partial class WrittenFormula
                 var end = i + name.Length;
                 if (end < formula.Length && formula[end] == '[')
                 {
+                    if (sheetTableOf?.Invoke(name.Value) is { } sheetTable)
+                    {
+                        if (BracketsEnd(formula, end) is not { } close) return Unreadable(out problem);
+                        tokens.Add(new Token(Kind.StructuredReference, sheetTable + SheetTableColumns(formula[end..close])));
+                        i = close;
+                        continue;
+                    }
                     if (StructuredColumn(formula, end, out var after, out var at) is not { } column)
                     {
                         if (!at) return Unreadable(out problem);
@@ -352,6 +365,31 @@ internal static partial class WrittenFormula
             return Unreadable(out problem);
         }
         return tokens;
+    }
+
+    /// <summary>Where the brackets that open at <paramref name="open"/> end, past the <c>]</c> that closes them, <c>'</c> taking the next character as it is; null where none does.</summary>
+    private static int? BracketsEnd(string formula, int open)
+    {
+        var depth = 0;
+        for (var i = open; i < formula.Length; i++)
+        {
+            if (formula[i] == '\'') i++;
+            else if (formula[i] == '[') depth++;
+            else if (formula[i] == ']' && --depth == 0) return i + 1;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// A Sheet Table's brackets as a file holds them (ADR-0833): as the engine spells them in full, but that one column whose
+    /// name holds a space at either end, or a character Microsoft lists as needing it, stands in brackets of its own, the form
+    /// its documentation gives (Excel has not been seen to write one).
+    /// </summary>
+    private static string SheetTableColumns(string brackets)
+    {
+        var inside = brackets.AsSpan(1, brackets.Length - 2);
+        if (inside.Length == 0 || inside[0] is '[' or '#') return brackets;
+        return inside[0] == ' ' || inside[^1] == ' ' || inside.IndexOfAny(UnseenInColumns) >= 0 ? $"[{brackets}]" : brackets;
     }
 
     /// <summary>

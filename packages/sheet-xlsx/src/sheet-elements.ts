@@ -192,7 +192,7 @@ export function elementNotCarried(element: XlsxElement): ElementNotCarried[] {
         case 'protectedRanges': add('protection', 'ranges'); break;
         // The AutoFilter is the file layer's to read whole (ADR-0733 §1); a sort state kept beside it is not carried.
         case 'sortState': add('autoFilter', 'sortState'); break;
-        case 'tableParts': add('excelTable'); break;
+        case 'tableParts': break; // The Tables are read by their own parts (ADR-0833).
         case 'slicerList':
         case 'timelineRefs': add('slicers'); break;
         default: add('other', element.name); break;

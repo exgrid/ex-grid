@@ -65,7 +65,8 @@ against the Sheet as it was before would let through the very entry that breaks 
 - **A Formula entered** is judged by its Value.
 - A rule that cannot be judged yet, because it or the entry waits for data, breaks nothing: a feed that is down does not
   stop the typing. A rule the engine refuses to compute, or that meets a cycle, is the same.
-- A rule's Formula may read another Sheet. It may not read a Linked Table by name, as a Conditional Format's may not.
+- A rule's Formula may read another Sheet. It may not read a Linked Table or a Sheet Table by name, as a Conditional Format's may not; a Defined Name may stand for
+  one's column (ADR-0833).
 - A rule's Formula calls the application's Custom Functions
   ([ADR-0843](0843-an-application-declares-functions-of-its-own-which-a-formula-calls-as-it-calls-excels.md)), as a check digit asks:
   `=DESK.ISIN(B2)`. One that throws or waits for its data lets the entry in, and what it threw is told with the cell judged. While

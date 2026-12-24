@@ -86,6 +86,7 @@ public sealed partial class Workbook
         foreach (var table in document.LinkedTables) workbook._sheets[0].Declare(table.Name, table.Columns, table.KeyColumns);
         for (var i = 0; i < document.Sheets.Count; i++) workbook._sheets[i].OpenFormats(document.Sheets[i]);
         workbook.OpenNames(document.Names);
+        for (var i = 0; i < document.Sheets.Count; i++) workbook.OpenTables(workbook._sheets[i], document.Sheets[i]);
         for (var i = 0; i < document.Sheets.Count; i++) workbook._sheets[i].OpenEntries(document.Sheets[i]);
         workbook._shown = workbook.Find(document.Shown)!;
         workbook.Opened();
@@ -171,12 +172,12 @@ public sealed partial class Workbook
     public IReadOnlyList<IReadOnlyList<Value?>>? LinkedTableColumns(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        if (!Tables.TryGetValue(name, out var table)) throw new InvalidOperationException($"No Linked Table named '{name}' is declared.");
+        if (!LinkedStates.TryGetValue(name, out var table)) throw new InvalidOperationException($"No Linked Table named '{name}' is declared.");
         return table.Data is { } data ? Array.AsReadOnly(data) : null;
     }
 
     /// <summary>The Linked Tables' state, which every Sheet of the Workbook reads (ADR-0331).</summary>
-    internal Dictionary<string, Sheet.TableState> Tables { get; } = new(StringComparer.OrdinalIgnoreCase);
+    internal Dictionary<string, Sheet.TableState> LinkedStates { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Does <paramref name="edit"/> on the Sheet named <paramref name="sheet"/> as one operation, and
@@ -197,8 +198,25 @@ public sealed partial class Workbook
             SheetEdit.WorkbookEdit.Done? done = null;
             var change = Collecting(() =>
             {
-                done = sheetsEdit.Apply(this, target);
-                return (done.Sheet, done.Change);
+                var (result, followed) = FollowingTables(target, edit, () => sheetsEdit.Apply(this, target));
+                done = result;
+                if (followed is null) return (result.Sheet, result.Change);
+                done = result with
+                {
+                    Undo = () => AsOneChange(() =>
+                    {
+                        Collect(target, followed.Undo());
+                        return result.Undo();
+                    }),
+                    Redo = () => AsOneChange(() =>
+                    {
+                        var again = result.Redo();
+                        Collect(target, followed.Redo());
+                        return again;
+                    }),
+                };
+                Collect(target, followed.Change);
+                return (result.Sheet, result.Change);
             });
             return new WorkbookStep(done!.Sheet, change, () => Collecting(done.Sheet, done.Undo), () => Collecting(done.Sheet, done.Redo), []);
         }

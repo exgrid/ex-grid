@@ -18,23 +18,23 @@ public sealed partial class Sheet
     private Node BindNames(CellAddress formulaCell, Node formula)
     {
         _bound.Remove(formulaCell);
-        if (DefinedNames.Read(formula).Count == 0)
+        if (DefinedNames.Read(formula).Count == 0 && formula.StructuredReferences.All(r => LinkedStates.ContainsKey(r.Structured.Table)))
         {
             _nameReaders.Remove(formulaCell);
             return formula;
         }
         _nameReaders.Add(formulaCell);
-        if (WithNames(_cells[formulaCell].Entry!.Formula!) is not { } bound) return formula;
+        if (WithNames(_cells[formulaCell].Entry!.Formula!, formulaCell) is not { } bound) return formula;
         _bound[formulaCell] = bound;
         return bound;
     }
 
-    /// <summary>A Formula's text read with the Defined Names it reads bound, or <see langword="null"/> where it reads none that is defined.</summary>
-    private Node? WithNames(string text)
+    /// <summary>The text of the Formula of <paramref name="at"/>, or of a rule, read with the Defined Names it reads bound, or <see langword="null"/> where it reads none that is defined.</summary>
+    private Node? WithNames(string text, CellAddress at, bool isRule = false)
     {
         try
         {
-            return DefinedNames.Bind(text, this, Workbook.FindName);
+            return DefinedNames.Bind(text, new NamesAt(this, at.Row, Workbook.FindName, name => Workbook.TableRead(name, this, at), isRule));
         }
         catch (FormulaSyntaxException)
         {
@@ -59,6 +59,7 @@ public sealed partial class Sheet
         foreach (var name in DefinedNames.Read(parsed))
         {
             if (Workbook.FindName(name.Name, name.SheetName, this) is { } held) spelled[name.Position] = held.Name;
+            else if (name is { SheetName: null, IsCalled: false } && Workbook.TableNamed(name.Name) is { } table) spelled[name.Position] = table.Name;
         }
         var rewritten = spelled.Count == 0 ? entry.Formula! : FormulaText.RewriteNames(entry.Formula!, spelled);
         return ReferenceEquals(rewritten, entry.Formula) ? entry : Entry.FromFormula(rewritten);

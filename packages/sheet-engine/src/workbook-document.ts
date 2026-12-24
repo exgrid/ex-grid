@@ -3,7 +3,7 @@
 import type { Culture } from './culture';
 import { equalsIgnoreCase } from './dotnet';
 import { JsonWriter, jsonInt32, type JsonElement } from './json-element';
-import { checkNames, parseDocument, property, SheetDocument, type SheetDocumentLayout } from './sheet-document';
+import { checkNames, checkTables, parseDocument, property, SheetDocument, type SheetDocumentLayout } from './sheet-document';
 import { SheetDocumentError, type SheetDocumentTable } from './sheet-document-parts';
 import type { DefinedName } from './workbook';
 
@@ -80,6 +80,7 @@ export class WorkbookDocument {
         // A Workbook shows one Sheet, never a hidden one (ADR-0735).
         if (shownSheet.isHidden) throw new RangeError(`The Sheet shown, '${shownSheet.name}', is hidden; a Workbook shows a Sheet that is not.`);
         const defined = [...names];
+        checkTables(list, defined, [], message => new RangeError(message));
         checkNames(defined, list.map(s => s.name), [], message => new RangeError(message));
         return new WorkbookDocument(culture.name, shownSheet.name, [], list, defined);
     }
@@ -180,6 +181,7 @@ export class WorkbookDocument {
         const shownSheet = sheets.find(s => equalsIgnoreCase(s.name, wanted));
         if (shownSheet === undefined) throw new SheetDocumentError(`The Sheet shown, '${shown}', is not a Sheet of the Workbook Document.`);
         if (shownSheet.isHidden) throw new SheetDocumentError(`The Sheet shown, '${shownSheet.name}', is hidden; a Workbook shows a Sheet that is not.`);
+        checkTables(sheets, names, tables, message => new SheetDocumentError(message));
         checkNames(names, sheets.map(s => s.name), tables, message => new SheetDocumentError(message));
         return new WorkbookDocument(culture, shownSheet.name, tables, sheets, names);
     }
@@ -187,6 +189,6 @@ export class WorkbookDocument {
 
 /** What a Sheet Document records besides what the Workbook records once: its culture, its Linked Tables and the Defined Names. */
 function layoutOf(sheet: SheetDocument): SheetDocumentLayout {
-    const { columns, rows, columnWidths, isProtected, frozenRows, frozenColumns, hiddenRows, hiddenColumns, autoFilter, filteredRows, tabColour, isHidden } = sheet;
-    return { columns, rows, columnWidths, isProtected, frozenRows, frozenColumns, hiddenRows, hiddenColumns, autoFilter, filteredRows, tabColour, isHidden };
+    const { columns, rows, columnWidths, isProtected, frozenRows, frozenColumns, hiddenRows, hiddenColumns, autoFilter, filteredRows, tabColour, isHidden, tables } = sheet;
+    return { columns, rows, columnWidths, isProtected, frozenRows, frozenColumns, hiddenRows, hiddenColumns, autoFilter, filteredRows, tabColour, isHidden, tables };
 }

@@ -133,10 +133,14 @@ export function distinctNumbers(numbers: Iterable<number>): number[] {
  * - `sortCutsArray`: a sort of a range that holds a cell of a Spill Range (ADR-0732).
  * - `nameCannotBeDefined`: a Defined Name no Workbook can define, or that would stand for what it cannot (ADR-0832).
  * - `nameNotDefined`: a Defined Name deleted that is not defined (ADR-0832).
+ * - `tableCannotBeDefined`: a Sheet Table no Workbook can hold (ADR-0833).
+ * - `tableNotDefined`: a Sheet Table renamed or made a range again that is not defined (ADR-0833).
+ * - `tableKeepsRows`: rows deleted that would leave a Sheet Table without its header row or a row of data (ADR-0833).
  */
 export type SheetRefusalReason = 'entriesWouldLeaveSheet' | 'blockWouldLeaveSheet' | 'waitingForData' | 'fillPatternNotSupported'
     | 'fillShapeNotSupported' | 'editIsOpen' | 'sheetNameTaken' | 'lastSheet' | 'sheetNotNamed' | 'selectionMoved' | 'focusFormatChanged'
-    | 'cellLocked' | 'sheetProtected' | 'sortRangeEmpty' | 'sortCutsArray' | 'nameCannotBeDefined' | 'nameNotDefined';
+    | 'cellLocked' | 'sheetProtected' | 'sortRangeEmpty' | 'sortCutsArray' | 'nameCannotBeDefined' | 'nameNotDefined'
+    | 'tableCannotBeDefined' | 'tableNotDefined' | 'tableKeepsRows';
 
 /** An operation a Sheet refused, and why, with the refusal in words naming what caused it. Nothing was changed. */
 export class SheetRefusal {

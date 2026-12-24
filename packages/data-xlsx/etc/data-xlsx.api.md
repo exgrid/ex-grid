@@ -652,6 +652,7 @@ export interface XlsxReader {
     readonly parts: readonly string[];
     readComments(index: number): Promise<XlsxCommentsRead>;
     readSheet(index: number): Promise<XlsxWorksheet>;
+    readTables(index: number): Promise<readonly XlsxTableRead[]>;
     readonly sharedStrings: XlsxSharedStrings;
     readonly sheetBytes: number;
     readonly sheets: readonly XlsxSheetInfo[];
@@ -790,12 +791,58 @@ export interface XlsxStyles {
 // @public
 export interface XlsxTable {
     readonly autoFilter?: boolean;
+    readonly calculated?: readonly (XlsxTableFormula | null)[];
     readonly columns: readonly string[];
     readonly dataRows: number;
+    readonly filterColumns?: readonly XlsxFilterColumn[];
     readonly firstColumn: number;
+    readonly hasHeaders?: boolean;
     readonly headerRow: number;
     readonly name: string;
+    readonly style?: XlsxTableStyle | null;
+    readonly totals?: readonly (XlsxTableTotal | null)[];
 }
+
+// @public
+export interface XlsxTableFormula {
+    readonly isArray: boolean;
+    readonly text: string;
+}
+
+// @public
+export interface XlsxTableRead {
+    readonly autoFilter: XlsxAutoFilterRead | null;
+    readonly columns: readonly string[];
+    readonly firstColumn: number;
+    readonly firstRow: number;
+    readonly hasHeaders: boolean;
+    readonly hasTotals: boolean;
+    readonly lastColumn: number;
+    readonly lastRow: number;
+    readonly name: string;
+    readonly style: XlsxTableStyle | null;
+}
+
+// @public
+export interface XlsxTableStyle {
+    readonly columnStripes: boolean;
+    readonly firstColumn: boolean;
+    readonly lastColumn: boolean;
+    readonly name: string | null;
+    readonly rowStripes: boolean;
+}
+
+// @public
+export type XlsxTableTotal = {
+    readonly kind: 'label';
+    readonly text: string;
+} | {
+    readonly kind: 'function';
+    readonly function: XlsxTotalFunction;
+} | {
+    readonly kind: 'formula';
+    readonly text: string;
+};
 
 // @public
 export class XlsxTheme {
@@ -808,6 +855,9 @@ export class XlsxTheme {
 
 // @public
 export type XlsxTimePeriod = 'today' | 'yesterday' | 'tomorrow' | 'last7Days' | 'thisMonth' | 'lastMonth' | 'nextMonth' | 'thisWeek' | 'lastWeek' | 'nextWeek';
+
+// @public
+export type XlsxTotalFunction = 'sum' | 'min' | 'max' | 'average' | 'count' | 'countNums' | 'stdDev' | 'var';
 
 // @public
 export type XlsxUnderline = 'none' | 'single' | 'double' | 'singleAccounting' | 'doubleAccounting';

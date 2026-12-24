@@ -431,7 +431,7 @@
                   "kind": "definedName",
                   "sheet": null,
                   "detail": "Table",
-                  "description": "The defined name 'Table' (Positions[PV]) is not carried: it reads an Excel Table, which ExSheet does not read. No Formula carried reads it."
+                  "description": "The defined name 'Table' (Positions[PV]) is not carried: it reads the Excel Table 'Positions', which is not carried. No Formula carried reads it."
                 },
                 {
                   "kind": "definedName",

@@ -2082,7 +2082,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4, §6: a reference to an Excel Table is refused, in every structured form: SUM(Positions[PV])",
+      "name": "ADR-0330 §4, ADR-0833 (SH-151): a reference to an Excel Table the file does not hold is refused, in every structured form: SUM(Positions[PV])",
       "steps": [
         {
           "open": {
@@ -2113,7 +2113,7 @@
               "sheet": "Trades",
               "cell": "B7",
               "held": "=SUM(Positions[PV])",
-              "message": "Sheet 'Trades', cell B7 (=SUM(Positions[PV])): The Formula reads an Excel Table, which ExSheet does not read.",
+              "message": "Sheet 'Trades', cell B7 (=SUM(Positions[PV])): The Formula reads the Excel Table 'Positions', which is not carried: the file holds no such Table.",
               "fileRefusal": null
             }
           }
@@ -2121,7 +2121,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4, §6: a reference to an Excel Table is refused, in every structured form: Positions[[#This Row],[PV]]*2",
+      "name": "ADR-0330 §4, ADR-0833 (SH-151): a reference to an Excel Table the file does not hold is refused, in every structured form: Positions[[#This Row],[PV]]*2",
       "steps": [
         {
           "open": {
@@ -2152,7 +2152,7 @@
               "sheet": "Trades",
               "cell": "B7",
               "held": "=Positions[[#This Row],[PV]]*2",
-              "message": "Sheet 'Trades', cell B7 (=Positions[[#This Row],[PV]]*2): The Formula reads an Excel Table, which ExSheet does not read.",
+              "message": "Sheet 'Trades', cell B7 (=Positions[[#This Row],[PV]]*2): The Formula reads the Excel Table 'Positions', which is not carried: the file holds no such Table.",
               "fileRefusal": null
             }
           }
@@ -2160,7 +2160,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4, §6: a reference to an Excel Table is refused, in every structured form: SUM(Positions[[PV]:[Delta]])",
+      "name": "ADR-0330 §4, ADR-0833 (SH-151): a reference to an Excel Table the file does not hold is refused, in every structured form: SUM(Positions[[PV]:[Delta]])",
       "steps": [
         {
           "open": {
@@ -2191,7 +2191,7 @@
               "sheet": "Trades",
               "cell": "B7",
               "held": "=SUM(Positions[[PV]:[Delta]])",
-              "message": "Sheet 'Trades', cell B7 (=SUM(Positions[[PV]:[Delta]])): The Formula reads an Excel Table, which ExSheet does not read.",
+              "message": "Sheet 'Trades', cell B7 (=SUM(Positions[[PV]:[Delta]])): The Formula reads the Excel Table 'Positions', which is not carried: the file holds no such Table.",
               "fileRefusal": null
             }
           }
@@ -2199,7 +2199,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: a name the workbook does not define is refused where it holds Excel Tables, which a bare name can read",
+      "name": "ADR-0330 §4, ADR-0833 (SH-151): a name neither the workbook nor an Excel Table of it defines is #NAME? in Excel too, and is carried",
       "steps": [
         {
           "open": {
@@ -2227,61 +2227,32 @@
                     "formula": {
                       "text": "SUM(Positions)"
                     }
+                  },
+                  {
+                    "at": "D1",
+                    "type": "sharedString",
+                    "text": "Rate"
+                  },
+                  {
+                    "at": "D2",
+                    "type": "number",
+                    "value": "1.5"
                   }
-                ]
-              }
-            ],
-            "edits": [
-              {
-                "add": "xl/tables/table1.xml",
-                "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><table xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" id=\"1\" name=\"Positions\" displayName=\"Positions\" ref=\"A1:A2\"/>"
-              }
-            ]
-          },
-          "note": "A2's LET binds its own names, which are no table's: only B7 is refused.",
-          "expect": {
-            "refused": {
-              "reason": "excelTable",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "=SUM(Positions)",
-              "message": "Sheet 'Trades', cell B7 (=SUM(Positions)): The Formula reads the name 'Positions', which the workbook does not define; it holds Excel Tables, which a name can read, and ExSheet does not read them.",
-              "fileRefusal": null
-            }
-          }
-        },
-        {
-          "open": {
-            "pages": [
-              {
-                "name": "Trades",
-                "cells": [
+                ],
+                "tables": [
                   {
-                    "at": "A1",
-                    "type": "number",
-                    "value": "1"
-                  },
-                  {
-                    "at": "A2",
-                    "type": "number",
-                    "value": "999",
-                    "formula": {
-                      "text": "_xlfn.LET(_xlpm.x,A1,_xlpm.x*2)"
-                    }
-                  },
-                  {
-                    "at": "B7",
-                    "type": "number",
-                    "value": "999",
-                    "formula": {
-                      "text": "SUM(Positions)"
-                    }
+                    "name": "Rates",
+                    "at": "D1",
+                    "columns": [
+                      "Rate"
+                    ],
+                    "dataRows": 1,
+                    "style": null
                   }
                 ]
               }
             ]
           },
-          "note": "With no Excel Table and no defined name, the name is #NAME? in Excel too, and is carried.",
           "expect": {
             "document": {
               "workbookVersion": 1,
@@ -2290,14 +2261,34 @@
               "sheets": [
                 {
                   "name": "Trades",
+                  "autoFilter": {
+                    "range": "D1:D2"
+                  },
+                  "tables": [
+                    {
+                      "name": "Rates",
+                      "range": "D1:D2",
+                      "columns": [
+                        "Rate"
+                      ]
+                    }
+                  ],
                   "cells": [
                     {
                       "at": "A1",
                       "number": 1
                     },
                     {
+                      "at": "D1",
+                      "text": "Rate"
+                    },
+                    {
                       "at": "A2",
                       "formula": "=LET(x,A1,x*2)"
+                    },
+                    {
+                      "at": "D2",
+                      "number": 1.5
                     },
                     {
                       "at": "B7",
@@ -2317,8 +2308,11 @@
         {
           "read": true,
           "expect": {
-            "formulas": {
-              "B7": "=SUM(Positions)"
+            "values": {
+              "B7": {
+                "error": "#NAME?"
+              },
+              "A2": 2
             }
           }
         }
@@ -2530,7 +2524,7 @@
               "sheet": "Trades",
               "cell": "C2",
               "held": "=Positions[PV]",
-              "message": "Sheet 'Trades', cell C2 (=Positions[PV]): The Formula reads an Excel Table, which ExSheet does not read.",
+              "message": "Sheet 'Trades', cell C2 (=Positions[PV]): The Formula reads the Excel Table 'Positions', which is not carried: the file holds no such Table.",
               "fileRefusal": null
             }
           }

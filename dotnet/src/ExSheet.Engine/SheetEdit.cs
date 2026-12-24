@@ -605,6 +605,60 @@ public abstract class SheetEdit
     }
 
     /// <summary>
+    /// A Sheet Table named <paramref name="name"/> over <paramref name="range"/> (ADR-0833), its header's texts naming its
+    /// columns: a blank one is named <c>Column1</c>, a repeated one numbered, and any other Value made its text, as Excel
+    /// leaves a header. Refused (<see cref="SheetRefusalReason.TableCannotBeDefined"/>) for a name no table can have or
+    /// something else has, a range with no row of data, one that shares cells with another table and one that holds an array.
+    /// </summary>
+    /// <param name="name">The name Formulas read it by.</param>
+    /// <param name="range">Every cell of it, its header row and its totals row included.</param>
+    /// <param name="hasHeaders">Whether the range's first row is the header; without one its columns are <c>Column1</c> and on.</param>
+    /// <param name="hasTotals">Whether the range's last row is the totals row.</param>
+    public static SheetEdit DefineTable(string name, CellRange range, bool hasHeaders = true, bool hasTotals = false)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return Wired(new TableEdit(name, range, hasHeaders, hasTotals, null), json =>
+        {
+            json.WriteStartObject("defineTable");
+            json.WriteString("name", name);
+            json.WriteString("range", SheetWire.RangeText(range));
+            if (!hasHeaders) json.WriteBoolean("hasHeaders", false);
+            if (hasTotals) json.WriteBoolean("hasTotals", true);
+            json.WriteEndObject();
+        });
+    }
+
+    /// <summary>
+    /// The table <paramref name="name"/> named <paramref name="newName"/>, with every Formula that reads it (ADR-0833). Refused
+    /// (<see cref="SheetRefusalReason.TableNotDefined"/>, <see cref="SheetRefusalReason.TableCannotBeDefined"/>).
+    /// </summary>
+    /// <param name="name">The table's name, without regard to case.</param>
+    /// <param name="newName">The name it takes.</param>
+    public static SheetEdit RenameTable(string name, string newName)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(newName);
+        return Wired(new TableEdit(name, null, false, false, newName), json =>
+        {
+            json.WriteStartObject("renameTable");
+            json.WriteString("name", name);
+            json.WriteString("newName", newName);
+            json.WriteEndObject();
+        });
+    }
+
+    /// <summary>
+    /// The table <paramref name="name"/> made a range again, as Excel's Convert to Range: its cells stay, and what read it reads
+    /// them by Reference (ADR-0833). Refused (<see cref="SheetRefusalReason.TableNotDefined"/>).
+    /// </summary>
+    /// <param name="name">The table's name, without regard to case.</param>
+    public static SheetEdit DeleteTable(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return Wired(new TableEdit(name, null, false, false, null), json => json.WriteString("deleteTable", name));
+    }
+
+    /// <summary>
     /// The Defined Name <paramref name="name"/> standing for <paramref name="refersTo"/> (ADR-0832): the Workbook's, or
     /// with <paramref name="ofSheet"/> the own name of the Sheet the edit is done on; one of the same name there, without
     /// regard to case, is replaced. A Reference in it that names no Sheet names the Sheet the edit is done on. Refused
@@ -730,6 +784,12 @@ public abstract class SheetEdit
     /// </summary>
     internal virtual IReadOnlyList<CellRange> Ranges => [];
 
+    /// <summary>Whether it writes Entries where they were not, which a table beside them takes in (ADR-0833).</summary>
+    internal virtual bool TypesEntries => false;
+
+    /// <summary>The rows it inserts, the first and the last; <see langword="null"/> for any other operation.</summary>
+    internal virtual (int First, int Last)? InsertedRows => null;
+
     /// <summary>The smallest range holding every one of <paramref name="cells"/>; none for no cells.</summary>
     internal static IReadOnlyList<CellRange> Bounding(IEnumerable<CellAddress> cells)
     {
@@ -764,6 +824,8 @@ public abstract class SheetEdit
         // The cells it names, unless it was given the ranges they were named from.
         internal override IReadOnlyList<CellRange> Ranges => ranges ??= Bounding(touched);
 
+        internal override bool TypesEntries => !formats;
+
         // An Entry is judged on the cells it is written into; a format is refused whatever cells it names (ADR-0650).
         internal override SheetRefusal? CheckProtected(Sheet sheet) => formats ? sheet.ProtectedRefusal() : sheet.LockedRefusalOf(touched);
 
@@ -787,6 +849,8 @@ public abstract class SheetEdit
         internal override SheetRefusal? Check(Sheet sheet) => refusal;
 
         internal override SheetRefusal? CheckProtected(Sheet sheet) => sheet.LockedRefusal(ranges);
+
+        internal override bool TypesEntries => true;
 
         internal override IReadOnlyList<CellRange> Ranges => ranges;
 
@@ -989,9 +1053,9 @@ public abstract class SheetEdit
         /// A new Sheet's step, an insertion's or a copy's: undone, the Sheet is taken out and the count of Sheets
         /// made put back (<see cref="Workbook.UncountSheetMade"/>); redone, it is put back and counted again.
         /// </summary>
-        private protected static Done Counted(Workbook workbook, Sheet made, int index, int? numbered, int counted, SheetChange change, IReadOnlyList<NameOf<Sheet>> namesBefore)
+        private protected static Done Counted(Workbook workbook, Sheet made, int index, int? numbered, int counted, SheetChange change, HeldNames namesBefore)
         {
-            var namesAfter = workbook.HeldNames;
+            var namesAfter = workbook.Held;
             return new(made, change, () =>
             {
                 workbook.HoldNames(namesBefore);
@@ -1022,7 +1086,7 @@ public abstract class SheetEdit
             int? numbered = name is null ? workbook.NextSheetNumber() : null;
             var counted = workbook.CountSheetMade(numbered);
             var inserted = workbook.InsertSheet(index, name ?? Workbook.SheetName(numbered!.Value), out var change);
-            return Counted(workbook, inserted, index, numbered, counted, change, workbook.HeldNames);
+            return Counted(workbook, inserted, index, numbered, counted, change, workbook.Held);
         }
     }
 
@@ -1040,7 +1104,7 @@ public abstract class SheetEdit
             var index = workbook.IndexOf(sheet);
             var shown = workbook.Shown == sheet;
             var rewritten = new Workbook.RewrittenFormulas();
-            var names = workbook.HeldNames;
+            var names = workbook.Held;
             var change = workbook.TakeOut(sheet, delete: true, rewritten);
             return new Done(sheet, change, () =>
             {
@@ -1064,7 +1128,7 @@ public abstract class SheetEdit
             var from = workbook.IndexOf(sheet);
             if (from == to) return new Done(sheet, SheetChange.None, () => SheetChange.None, () => SheetChange.None);
             var rewritten = new Workbook.RewrittenFormulas();
-            var names = workbook.HeldNames;
+            var names = workbook.Held;
             var change = workbook.Move(sheet, to, rewritten);
             return new Done(sheet, change, () =>
             {
@@ -1086,7 +1150,7 @@ public abstract class SheetEdit
         {
             var at = index is { } given ? CheckIndex(given, workbook.Sheets.Count + 1) : workbook.IndexOf(sheet) + 1;
             var counted = workbook.CountSheetMade(null);
-            var names = workbook.HeldNames;
+            var names = workbook.Held;
             var copy = workbook.Copy(sheet, at, workbook.CopyName(sheet.Name), out var change);
             return Counted(workbook, copy, at, null, counted, change, names);
         }
@@ -1100,7 +1164,7 @@ public abstract class SheetEdit
             var scope = ofSheet ? sheet : null;
             if (refersTo is null)
             {
-                if (!workbook.HeldNames.Any(n => n.Scope == scope && string.Equals(n.Name, name, StringComparison.OrdinalIgnoreCase)))
+                if (!workbook.Held.Names.Any(n => n.Scope == scope && string.Equals(n.Name, name, StringComparison.OrdinalIgnoreCase)))
                 {
                     return new SheetRefusal(SheetRefusalReason.NameNotDefined, $"{(ofSheet ? $"The Sheet '{sheet.Name}'" : "The Workbook")} defines no name '{name}'.");
                 }
@@ -1111,15 +1175,43 @@ public abstract class SheetEdit
 
         internal override Done Apply(Workbook workbook, Sheet sheet)
         {
-            var before = workbook.HeldNames;
+            var before = workbook.Held;
             var after = workbook.NamesWith(name, ofSheet ? sheet : null, refersTo is null ? null : Workbook.Qualified(refersTo, sheet));
             return new Done(sheet, Set(after), () => Set(before), () => Set(after));
 
-            SheetChange Set(IReadOnlyList<NameOf<Sheet>> names)
+            SheetChange Set(HeldNames names)
             {
                 sheet.CountChange();
                 return workbook.SetNames(sheet, names);
             }
+        }
+    }
+
+    /// <summary>A Sheet Table defined over <paramref name="range"/>, or for none named <paramref name="newName"/>, or for neither made a range again (ADR-0833).</summary>
+    internal sealed class TableEdit(string name, CellRange? range, bool hasHeaders, bool hasTotals, string? newName) : WorkbookEdit
+    {
+        internal override SheetRefusal? Check(Workbook workbook, Sheet sheet)
+        {
+            var was = workbook.TableNamed(name);
+            if (range is null && was is null) return new SheetRefusal(SheetRefusalReason.TableNotDefined, $"The Workbook has no table named '{name}'.");
+            return TableOf(sheet, was) is { } table && workbook.WhyNotTable(table, range is null ? was : null) is { } why ? new SheetRefusal(SheetRefusalReason.TableCannotBeDefined, why) : null;
+        }
+
+        internal override SheetRefusal? CheckProtected(Sheet sheet) => sheet.ProtectedRefusal();
+
+        internal override Done Apply(Workbook workbook, Sheet sheet)
+        {
+            var was = range is null ? workbook.TableNamed(name) : null;
+            var set = workbook.SetTable(sheet, was, TableOf(sheet, was));
+            return new Done(sheet, set.Change, set.Undo, set.Redo);
+        }
+
+        private HeldTable? TableOf(Sheet sheet, HeldTable? was)
+        {
+            if (range is not { } cells) return newName is null ? null : was! with { Table = was.Table with { Name = newName } };
+            var columns = cells.IsWholeRows ? [] : Enumerable.Range(cells.First.Column, cells.ColumnCount)
+                .Select(column => hasHeaders ? sheet.HeaderText(new CellAddress(cells.First.Row, column)) : null).ToList();
+            return new HeldTable(new object(), sheet, new SheetTable(name, cells, SheetTables.NamedByHeader(columns, [])) { HasHeaders = hasHeaders, HasTotals = hasTotals });
         }
     }
 
@@ -1141,6 +1233,8 @@ public abstract class SheetEdit
         internal override SheetRefusal? Check(Sheet sheet) => sheet.CheckStructural(edit);
 
         internal override SheetRefusal? CheckProtected(Sheet sheet) => sheet.ProtectedRefusal();
+
+        internal override (int First, int Last)? InsertedRows => edit.IsInsert && edit.Axis == SheetAxis.Rows ? (edit.Start, edit.Start + edit.Count - 1) : null;
 
         // The whole rows or columns inserted, or deleted.
         internal override IReadOnlyList<CellRange> Ranges => edit.Axis == SheetAxis.Rows

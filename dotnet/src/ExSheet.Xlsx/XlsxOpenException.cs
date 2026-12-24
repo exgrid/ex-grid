@@ -20,7 +20,7 @@ public enum XlsxOpenRefusal
     /// <summary>A Formula reads another workbook, which ExSheet cannot reach.</summary>
     OtherWorkbook,
 
-    /// <summary>A Formula reads an Excel Table, which ExSheet does not read yet (ADR-0330 §6).</summary>
+    /// <summary>A Formula reads an Excel Table the file does not hold, or one that is not carried, and the refusal says why (ADR-0833).</summary>
     ExcelTable,
 
     /// <summary>A legacy array formula (Ctrl+Shift+Enter), whose cells Excel computes as one, and ExSheet would spill otherwise.</summary>

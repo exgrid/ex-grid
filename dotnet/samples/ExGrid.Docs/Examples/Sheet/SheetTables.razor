@@ -1,0 +1,22 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+
+<div class="d-flex gap-2 mb-3">
+    <button type="button" disabled="@(!Said.StartsWith("Sales is"))" @onclick="RenameTable">Rename the table to Orders</button>
+    <span>@Said</span>
+</div>
+
+<ExSheet @ref="_sheet" @bind-Workbook="_workbook" ViewportHeight="360" ViewportWidth="ViewportSize.Stretch" />
+
+@code {
+    private ExSheet? _sheet;
+
+    private WorkbookDocument? _workbook = SalesTable.Workbook();
+
+    // The table is the Sheet's, recorded in its document, so a save keeps it and an .xlsx carries it.
+    private string Said => _workbook is { } workbook ? SalesTable.Said(workbook) : "";
+
+    // One undo step: every Formula that reads the table is rewritten.
+    private Task RenameTable() => _sheet!.DoAsync("Fruit", SheetEdit.RenameTable("Sales", "Orders"));
+}

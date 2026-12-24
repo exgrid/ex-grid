@@ -58,6 +58,7 @@ formatting and `DataValidations` its data validation once every cell is read, an
 (merged cells, hyperlinks, print settings, extensions and the rest), none of which
 is read: each comes as an `XlsxElement` with its attributes, its text and its first children, enough
 for the program reading the file to judge whether it holds anything that matters to it.
+`ReadTables` answers a worksheet's Excel Tables: each one's name, range, columns, totals row and style.
 `ReadComments` reads what a worksheet says about its cells: its notes, and its threads of comments with who
 wrote each and when. `AddNote` and `AddCommentThread` write them, in the parts Excel has for them.
 

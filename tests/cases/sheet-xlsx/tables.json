@@ -1,0 +1,2273 @@
+{
+  "kind": "sheetXlsx",
+  "note": "Sheet Tables through a file (ADR-0833): how an Excel Table is read, when one is left out or refuses the file, and how a Sheet Table is written. The forms are those openpyxl, XlsxWriter and ECMA-376 give; the column names in double brackets are Microsoft's documented form, not yet seen from Excel.",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0833 §6 (SH-150): an Excel Table opens as a Sheet Table with its totals row, its style's name and its filter, and every form a file stores is read",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "sharedString",
+                    "text": "Item"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "sharedString",
+                    "text": "Revenue"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "sharedString",
+                    "text": "Cost"
+                  },
+                  {
+                    "at": "D1",
+                    "type": "sharedString",
+                    "text": "Profit"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "sharedString",
+                    "text": "Tea"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "4"
+                  },
+                  {
+                    "at": "D2",
+                    "type": "number",
+                    "value": "6",
+                    "formula": {
+                      "text": "Sales[[#This Row],[Revenue]]-Sales[[#This Row],[Cost]]"
+                    }
+                  },
+                  {
+                    "at": "A3",
+                    "type": "sharedString",
+                    "text": "Coffee"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "20"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "5"
+                  },
+                  {
+                    "at": "D3",
+                    "type": "number",
+                    "value": "15",
+                    "formula": {
+                      "text": "Sales[[#This Row],[Revenue]]-Sales[[#This Row],[Cost]]"
+                    }
+                  },
+                  {
+                    "at": "A4",
+                    "type": "sharedString",
+                    "text": "Total"
+                  },
+                  {
+                    "at": "B4",
+                    "type": "number",
+                    "value": "30",
+                    "formula": {
+                      "text": "SUBTOTAL(109,Sales[Revenue])"
+                    }
+                  },
+                  {
+                    "at": "C4",
+                    "type": "number",
+                    "value": "9"
+                  }
+                ],
+                "tables": [
+                  {
+                    "name": "Sales",
+                    "at": "A1",
+                    "columns": [
+                      "Item",
+                      "Revenue",
+                      "Cost",
+                      "Profit"
+                    ],
+                    "dataRows": 2,
+                    "totals": [
+                      {
+                        "label": "Total"
+                      },
+                      {
+                        "function": "sum"
+                      },
+                      null,
+                      null
+                    ],
+                    "calculated": [
+                      null,
+                      null,
+                      null,
+                      "Sales[[#This Row],[Revenue]]-Sales[[#This Row],[Cost]]"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "Use",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "30",
+                    "formula": {
+                      "text": "SUM(Sales[Revenue])"
+                    }
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2",
+                    "formula": {
+                      "text": "ROWS(Sales[])"
+                    }
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "39",
+                    "formula": {
+                      "text": "SUM(Sales[[#Totals],[Revenue]:[Cost]])"
+                    }
+                  },
+                  {
+                    "at": "A4",
+                    "type": "number",
+                    "value": "4",
+                    "formula": {
+                      "text": "COUNTA(Sales[#Headers])"
+                    }
+                  },
+                  {
+                    "at": "A5",
+                    "type": "number",
+                    "value": "3",
+                    "formula": {
+                      "text": "ROWS(Sales[[#Headers],[#Data],[Cost]])"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "autoFilter": {
+                    "range": "A1:D3"
+                  },
+                  "tables": [
+                    {
+                      "name": "Sales",
+                      "range": "A1:D4",
+                      "columns": [
+                        "Item",
+                        "Revenue",
+                        "Cost",
+                        "Profit"
+                      ],
+                      "totals": true,
+                      "style": {
+                        "name": "TableStyleMedium2",
+                        "rowStripes": true
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Item"
+                    },
+                    {
+                      "at": "B1",
+                      "text": "Revenue"
+                    },
+                    {
+                      "at": "C1",
+                      "text": "Cost"
+                    },
+                    {
+                      "at": "D1",
+                      "text": "Profit"
+                    },
+                    {
+                      "at": "A2",
+                      "text": "Tea"
+                    },
+                    {
+                      "at": "B2",
+                      "number": 10
+                    },
+                    {
+                      "at": "C2",
+                      "number": 4
+                    },
+                    {
+                      "at": "D2",
+                      "formula": "=Sales[@Revenue]-Sales[@Cost]"
+                    },
+                    {
+                      "at": "A3",
+                      "text": "Coffee"
+                    },
+                    {
+                      "at": "B3",
+                      "number": 20
+                    },
+                    {
+                      "at": "C3",
+                      "number": 5
+                    },
+                    {
+                      "at": "D3",
+                      "formula": "=Sales[@Revenue]-Sales[@Cost]"
+                    },
+                    {
+                      "at": "A4",
+                      "text": "Total"
+                    },
+                    {
+                      "at": "B4",
+                      "formula": "=SUBTOTAL(109,Sales[Revenue])"
+                    },
+                    {
+                      "at": "C4",
+                      "number": 9
+                    }
+                  ]
+                },
+                {
+                  "name": "Use",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "formula": "=SUM(Sales[Revenue])"
+                    },
+                    {
+                      "at": "A2",
+                      "formula": "=ROWS(Sales)"
+                    },
+                    {
+                      "at": "A3",
+                      "formula": "=SUM(Sales[[#Totals],[Revenue]:[Cost]])"
+                    },
+                    {
+                      "at": "A4",
+                      "formula": "=COUNTA(Sales[#Headers])"
+                    },
+                    {
+                      "at": "A5",
+                      "formula": "=ROWS(Sales[[#Headers],[#Data],[Cost]])"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "tableStyles",
+                  "sheet": "Data",
+                  "detail": null,
+                  "description": "The Excel Tables of 'Data' have a style (header colours, banded rows), which is kept and not drawn."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "on": "Data",
+          "expect": {
+            "formulas": {
+              "D2": "=Sales[@Revenue]-Sales[@Cost]"
+            },
+            "values": {
+              "D3": 15,
+              "B4": 30
+            }
+          }
+        },
+        {
+          "read": true,
+          "on": "Use",
+          "expect": {
+            "formulas": {
+              "A2": "=ROWS(Sales)"
+            },
+            "values": {
+              "A1": 30,
+              "A2": 2,
+              "A3": 39,
+              "A4": 4,
+              "A5": 3
+            }
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/tables/table1.xml",
+            "xl/worksheets/sheet1.xml",
+            "xl/worksheets/sheet2.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/worksheets/sheet2.xml",
+              "xl/sharedStrings.xml",
+              "xl/styles.xml",
+              "xl/metadata.xml",
+              "xl/tables/table1.xml",
+              "xl/worksheets/_rels/sheet1.xml.rels",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/tables/table1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><table id=\"1\" name=\"Sales\" displayName=\"Sales\" ref=\"A1:D4\" totalsRowCount=\"1\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><autoFilter ref=\"A1:D3\" /><tableColumns count=\"4\"><tableColumn id=\"1\" name=\"Item\" totalsRowLabel=\"Total\" /><tableColumn id=\"2\" name=\"Revenue\" totalsRowFunction=\"sum\" /><tableColumn id=\"3\" name=\"Cost\" totalsRowFunction=\"custom\"><totalsRowFormula>9</totalsRowFormula></tableColumn><tableColumn id=\"4\" name=\"Profit\"><calculatedColumnFormula>Sales[[#This Row],[Revenue]]-Sales[[#This Row],[Cost]]</calculatedColumnFormula></tableColumn></tableColumns><tableStyleInfo name=\"TableStyleMedium2\" showFirstColumn=\"0\" showLastColumn=\"0\" showRowStripes=\"1\" showColumnStripes=\"0\" /></table>"
+              ],
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"s\"><v>1</v></c><c r=\"C1\" t=\"s\"><v>2</v></c><c r=\"D1\" t=\"s\"><v>3</v></c></row><row r=\"2\"><c r=\"A2\" t=\"s\"><v>4</v></c><c r=\"B2\"><v>10</v></c><c r=\"C2\"><v>4</v></c><c r=\"D2\" cm=\"1\"><f t=\"array\" ref=\"D2\">Sales[[#This Row],[Revenue]]-Sales[[#This Row],[Cost]]</f><v>6</v></c></row><row r=\"3\"><c r=\"A3\" t=\"s\"><v>5</v></c><c r=\"B3\"><v>20</v></c><c r=\"C3\"><v>5</v></c><c r=\"D3\" cm=\"1\"><f t=\"array\" ref=\"D3\">Sales[[#This Row],[Revenue]]-Sales[[#This Row],[Cost]]</f><v>15</v></c></row><row r=\"4\"><c r=\"A4\" t=\"s\"><v>6</v></c><c r=\"B4\" cm=\"1\"><f t=\"array\" ref=\"B4\">SUBTOTAL(109,Sales[Revenue])</f><v>30</v></c><c r=\"C4\"><v>9</v></c></row></sheetData><tableParts count=\"1\"><tablePart r:id=\"rId1\" /></tableParts></worksheet>"
+              ],
+              [
+                "xl/worksheets/sheet2.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\" cm=\"1\"><f t=\"array\" ref=\"A1\">SUM(Sales[Revenue])</f><v>30</v></c></row><row r=\"2\"><c r=\"A2\" cm=\"1\"><f t=\"array\" ref=\"A2\">ROWS(Sales[])</f><v>2</v></c></row><row r=\"3\"><c r=\"A3\" cm=\"1\"><f t=\"array\" ref=\"A3\">SUM(Sales[[#Totals],[Revenue]:[Cost]])</f><v>39</v></c></row><row r=\"4\"><c r=\"A4\" cm=\"1\"><f t=\"array\" ref=\"A4\">COUNTA(Sales[#Headers])</f><v>4</v></c></row><row r=\"5\"><c r=\"A5\" cm=\"1\"><f t=\"array\" ref=\"A5\">ROWS(Sales[[#Headers],[#Data],[Cost]])</f><v>3</v></c></row></sheetData></worksheet>"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0833 §6 (SH-150): a Formula that names no table reads the one its cell stands in, its column in brackets or not, and is given its name",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "sharedString",
+                    "text": "Item"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "sharedString",
+                    "text": "Revenue"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "sharedString",
+                    "text": "Cost"
+                  },
+                  {
+                    "at": "D1",
+                    "type": "sharedString",
+                    "text": "Profit"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "sharedString",
+                    "text": "Tea"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "4"
+                  },
+                  {
+                    "at": "D2",
+                    "type": "number",
+                    "value": "6",
+                    "formula": {
+                      "text": "[[#This Row],Revenue]-[[#This Row],Cost]"
+                    }
+                  },
+                  {
+                    "at": "A3",
+                    "type": "sharedString",
+                    "text": "Milk"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "30"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "6"
+                  },
+                  {
+                    "at": "D3",
+                    "type": "number",
+                    "value": "24",
+                    "formula": {
+                      "text": "[[#This Row],[Revenue]]-[[#This Row],[Cost]]"
+                    }
+                  }
+                ],
+                "tables": [
+                  {
+                    "name": "Sales",
+                    "at": "A1",
+                    "columns": [
+                      "Item",
+                      "Revenue",
+                      "Cost",
+                      "Profit"
+                    ],
+                    "dataRows": 2,
+                    "style": null
+                  }
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "autoFilter": {
+                    "range": "A1:D3"
+                  },
+                  "tables": [
+                    {
+                      "name": "Sales",
+                      "range": "A1:D3",
+                      "columns": [
+                        "Item",
+                        "Revenue",
+                        "Cost",
+                        "Profit"
+                      ]
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Item"
+                    },
+                    {
+                      "at": "B1",
+                      "text": "Revenue"
+                    },
+                    {
+                      "at": "C1",
+                      "text": "Cost"
+                    },
+                    {
+                      "at": "D1",
+                      "text": "Profit"
+                    },
+                    {
+                      "at": "A2",
+                      "text": "Tea"
+                    },
+                    {
+                      "at": "B2",
+                      "number": 10
+                    },
+                    {
+                      "at": "C2",
+                      "number": 4
+                    },
+                    {
+                      "at": "D2",
+                      "formula": "=Sales[@Revenue]-Sales[@Cost]"
+                    },
+                    {
+                      "at": "A3",
+                      "text": "Milk"
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 6
+                    },
+                    {
+                      "at": "D3",
+                      "formula": "=Sales[@Revenue]-Sales[@Cost]"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "formulas": {
+              "D2": "=Sales[@Revenue]-Sales[@Cost]",
+              "D3": "=Sales[@Revenue]-Sales[@Cost]"
+            },
+            "values": {
+              "D2": 6,
+              "D3": 24
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0833 §6 (SH-151): a Formula that names no table and stands in none is refused",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "sharedString",
+                    "text": "Item"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "sharedString",
+                    "text": "Revenue"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "sharedString",
+                    "text": "Cost"
+                  },
+                  {
+                    "at": "D1",
+                    "type": "sharedString",
+                    "text": "Profit"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "sharedString",
+                    "text": "Tea"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "4"
+                  },
+                  {
+                    "at": "D2",
+                    "type": "number",
+                    "value": "6",
+                    "formula": {
+                      "text": "[[#This Row],Revenue]-[[#This Row],Cost]"
+                    }
+                  },
+                  {
+                    "at": "A3",
+                    "type": "sharedString",
+                    "text": "Milk"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "30"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "6"
+                  },
+                  {
+                    "at": "D3",
+                    "type": "number",
+                    "value": "24",
+                    "formula": {
+                      "text": "[[#This Row],[Revenue]]-[[#This Row],[Cost]]"
+                    }
+                  },
+                  {
+                    "at": "F9",
+                    "type": "number",
+                    "value": "1",
+                    "formula": {
+                      "text": "SUM([Revenue])"
+                    }
+                  }
+                ],
+                "tables": [
+                  {
+                    "name": "Sales",
+                    "at": "A1",
+                    "columns": [
+                      "Item",
+                      "Revenue",
+                      "Cost",
+                      "Profit"
+                    ],
+                    "dataRows": 2,
+                    "style": null
+                  }
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "refused": {
+              "reason": "unreadableFormula",
+              "sheet": "Data",
+              "cell": "F9",
+              "held": "=SUM([Revenue])",
+              "message": "Sheet 'Data', cell F9 (=SUM([Revenue])): The Formula reads the Excel Table its cell stands in, and it stands in none.",
+              "fileRefusal": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0833 §6 (SH-150): a table without a header row, and one filtered, open as they are; a Sheet has one AutoFilter, and the other table's is listed",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "sharedString",
+                    "text": "Tea"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "sharedString",
+                    "text": "Milk"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "D1",
+                    "type": "sharedString",
+                    "text": "Desk"
+                  },
+                  {
+                    "at": "E1",
+                    "type": "sharedString",
+                    "text": "PV"
+                  },
+                  {
+                    "at": "D2",
+                    "type": "sharedString",
+                    "text": "EMEA"
+                  },
+                  {
+                    "at": "E2",
+                    "type": "number",
+                    "value": "5"
+                  },
+                  {
+                    "at": "D3",
+                    "type": "sharedString",
+                    "text": "APAC"
+                  },
+                  {
+                    "at": "E3",
+                    "type": "number",
+                    "value": "7"
+                  },
+                  {
+                    "at": "G1",
+                    "type": "sharedString",
+                    "text": "K"
+                  },
+                  {
+                    "at": "G2",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ],
+                "tables": [
+                  {
+                    "name": "Raw",
+                    "at": "A1",
+                    "columns": [
+                      "Column1",
+                      "Column2"
+                    ],
+                    "dataRows": 2,
+                    "headers": false,
+                    "style": null
+                  },
+                  {
+                    "name": "Rates",
+                    "at": "G1",
+                    "columns": [
+                      "K"
+                    ],
+                    "dataRows": 1,
+                    "style": "TableStyleLight1"
+                  },
+                  {
+                    "name": "Pos",
+                    "at": "D1",
+                    "columns": [
+                      "Desk",
+                      "PV"
+                    ],
+                    "dataRows": 2
+                  }
+                ]
+              },
+              {
+                "name": "Use",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "3",
+                    "formula": {
+                      "text": "SUM(Raw[Column2])"
+                    }
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "12",
+                    "formula": {
+                      "text": "SUM(Pos[PV])"
+                    }
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/tables/table3.xml",
+                "replace": [
+                  [
+                    "<autoFilter ref=\"D1:E3\" />",
+                    "<autoFilter ref=\"D1:E3\"><filterColumn colId=\"0\"><filters><filter val=\"APAC\"/></filters></filterColumn></autoFilter>"
+                  ]
+                ]
+              },
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "<row r=\"2\"",
+                    "<row r=\"2\" hidden=\"1\""
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "autoFilter": {
+                    "range": "D1:E3",
+                    "columns": [
+                      {
+                        "column": "D",
+                        "values": [
+                          "APAC"
+                        ],
+                        "blanks": false
+                      }
+                    ],
+                    "filtered": [
+                      "2:2"
+                    ]
+                  },
+                  "tables": [
+                    {
+                      "name": "Raw",
+                      "range": "A1:B2",
+                      "columns": [
+                        "Column1",
+                        "Column2"
+                      ],
+                      "headers": false
+                    },
+                    {
+                      "name": "Rates",
+                      "range": "G1:G2",
+                      "columns": [
+                        "K"
+                      ],
+                      "style": {
+                        "name": "TableStyleLight1",
+                        "rowStripes": true
+                      }
+                    },
+                    {
+                      "name": "Pos",
+                      "range": "D1:E3",
+                      "columns": [
+                        "Desk",
+                        "PV"
+                      ],
+                      "style": {
+                        "name": "TableStyleMedium2",
+                        "rowStripes": true
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Tea"
+                    },
+                    {
+                      "at": "B1",
+                      "number": 1
+                    },
+                    {
+                      "at": "D1",
+                      "text": "Desk"
+                    },
+                    {
+                      "at": "E1",
+                      "text": "PV"
+                    },
+                    {
+                      "at": "G1",
+                      "text": "K"
+                    },
+                    {
+                      "at": "A2",
+                      "text": "Milk"
+                    },
+                    {
+                      "at": "B2",
+                      "number": 2
+                    },
+                    {
+                      "at": "D2",
+                      "text": "EMEA"
+                    },
+                    {
+                      "at": "E2",
+                      "number": 5
+                    },
+                    {
+                      "at": "G2",
+                      "number": 1
+                    },
+                    {
+                      "at": "D3",
+                      "text": "APAC"
+                    },
+                    {
+                      "at": "E3",
+                      "number": 7
+                    }
+                  ]
+                },
+                {
+                  "name": "Use",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "formula": "=SUM(Raw[Column2])"
+                    },
+                    {
+                      "at": "A2",
+                      "formula": "=SUM(Pos[PV])"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "autoFilter",
+                  "sheet": "Data",
+                  "detail": "Rates",
+                  "description": "The Excel Table 'Rates' of 'Data' has an AutoFilter of its own, and a Sheet has one; it is not carried, and the rows it hides open hidden."
+                },
+                {
+                  "kind": "tableStyles",
+                  "sheet": "Data",
+                  "detail": null,
+                  "description": "The Excel Tables of 'Data' have a style (header colours, banded rows), which is kept and not drawn."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "on": "Use",
+          "expect": {
+            "values": {
+              "A1": 3,
+              "A2": 12
+            }
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/tables/table1.xml",
+            "xl/tables/table2.xml",
+            "xl/tables/table3.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/worksheets/sheet2.xml",
+              "xl/sharedStrings.xml",
+              "xl/styles.xml",
+              "xl/metadata.xml",
+              "xl/tables/table1.xml",
+              "xl/tables/table2.xml",
+              "xl/tables/table3.xml",
+              "xl/worksheets/_rels/sheet1.xml.rels",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/tables/table1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><table id=\"1\" name=\"Raw\" displayName=\"Raw\" ref=\"A1:B2\" headerRowCount=\"0\" totalsRowShown=\"0\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><tableColumns count=\"2\"><tableColumn id=\"1\" name=\"Column1\" /><tableColumn id=\"2\" name=\"Column2\" /></tableColumns></table>"
+              ],
+              [
+                "xl/tables/table2.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><table id=\"2\" name=\"Rates\" displayName=\"Rates\" ref=\"G1:G2\" totalsRowShown=\"0\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><tableColumns count=\"1\"><tableColumn id=\"1\" name=\"K\" /></tableColumns><tableStyleInfo name=\"TableStyleLight1\" showFirstColumn=\"0\" showLastColumn=\"0\" showRowStripes=\"1\" showColumnStripes=\"0\" /></table>"
+              ],
+              [
+                "xl/tables/table3.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><table id=\"3\" name=\"Pos\" displayName=\"Pos\" ref=\"D1:E3\" totalsRowShown=\"0\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><autoFilter ref=\"D1:E3\"><filterColumn colId=\"0\"><filters><filter val=\"APAC\" /></filters></filterColumn></autoFilter><tableColumns count=\"2\"><tableColumn id=\"1\" name=\"Desk\" /><tableColumn id=\"2\" name=\"PV\" /></tableColumns><tableStyleInfo name=\"TableStyleMedium2\" showFirstColumn=\"0\" showLastColumn=\"0\" showRowStripes=\"1\" showColumnStripes=\"0\" /></table>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "autoFilter": {
+                    "range": "D1:E3",
+                    "columns": [
+                      {
+                        "column": "D",
+                        "values": [
+                          "APAC"
+                        ],
+                        "blanks": false
+                      }
+                    ],
+                    "filtered": [
+                      "2:2"
+                    ]
+                  },
+                  "tables": [
+                    {
+                      "name": "Raw",
+                      "range": "A1:B2",
+                      "columns": [
+                        "Column1",
+                        "Column2"
+                      ],
+                      "headers": false
+                    },
+                    {
+                      "name": "Rates",
+                      "range": "G1:G2",
+                      "columns": [
+                        "K"
+                      ],
+                      "style": {
+                        "name": "TableStyleLight1",
+                        "rowStripes": true
+                      }
+                    },
+                    {
+                      "name": "Pos",
+                      "range": "D1:E3",
+                      "columns": [
+                        "Desk",
+                        "PV"
+                      ],
+                      "style": {
+                        "name": "TableStyleMedium2",
+                        "rowStripes": true
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Tea"
+                    },
+                    {
+                      "at": "B1",
+                      "number": 1
+                    },
+                    {
+                      "at": "D1",
+                      "text": "Desk"
+                    },
+                    {
+                      "at": "E1",
+                      "text": "PV"
+                    },
+                    {
+                      "at": "G1",
+                      "text": "K"
+                    },
+                    {
+                      "at": "A2",
+                      "text": "Milk"
+                    },
+                    {
+                      "at": "B2",
+                      "number": 2
+                    },
+                    {
+                      "at": "D2",
+                      "text": "EMEA"
+                    },
+                    {
+                      "at": "E2",
+                      "number": 5
+                    },
+                    {
+                      "at": "G2",
+                      "number": 1
+                    },
+                    {
+                      "at": "D3",
+                      "text": "APAC"
+                    },
+                    {
+                      "at": "E3",
+                      "number": 7
+                    }
+                  ]
+                },
+                {
+                  "name": "Use",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "formula": "=SUM(Raw[Column2])"
+                    },
+                    {
+                      "at": "A2",
+                      "formula": "=SUM(Pos[PV])"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "tableStyles",
+                  "sheet": "Data",
+                  "detail": null,
+                  "description": "The Excel Tables of 'Data' have a style (header colours, banded rows), which is kept and not drawn."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0833 §6 (SH-151): an Excel Table that cannot be a Sheet Table is left out and listed with why, its cells carried",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "sharedString",
+                    "text": "Desk"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "sharedString",
+                    "text": "PV"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "sharedString",
+                    "text": "EMEA"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "5"
+                  },
+                  {
+                    "at": "D1",
+                    "type": "sharedString",
+                    "text": "A"
+                  },
+                  {
+                    "at": "D2",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "F1",
+                    "type": "sharedString",
+                    "text": "B"
+                  },
+                  {
+                    "at": "F2",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ],
+                "tables": [
+                  {
+                    "name": "Pos",
+                    "at": "A1",
+                    "columns": [
+                      "Desk",
+                      "PV"
+                    ],
+                    "dataRows": 1
+                  },
+                  {
+                    "name": "Rate",
+                    "at": "D1",
+                    "columns": [
+                      "A"
+                    ],
+                    "dataRows": 1
+                  },
+                  {
+                    "name": "Third",
+                    "at": "F1",
+                    "columns": [
+                      "B"
+                    ],
+                    "dataRows": 1
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/workbook.xml",
+                "replace": [
+                  [
+                    "</sheets>",
+                    "</sheets><definedNames><definedName name=\"rate\">1</definedName></definedNames>"
+                  ]
+                ]
+              },
+              {
+                "part": "xl/sharedStrings.xml",
+                "replace": [
+                  [
+                    "<t>PV</t>",
+                    "<t>P&amp;L</t>"
+                  ]
+                ]
+              },
+              {
+                "part": "xl/tables/table3.xml",
+                "replace": [
+                  [
+                    "ref=\"F1:F2\"",
+                    "ref=\"D1:F2\""
+                  ],
+                  [
+                    "<tableColumns count=\"1\">",
+                    "<tableColumns count=\"3\"><tableColumn id=\"7\" name=\"X\"/><tableColumn id=\"8\" name=\"Y\"/>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "names": [
+                {
+                  "name": "rate",
+                  "refersTo": "=1"
+                }
+              ],
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Desk"
+                    },
+                    {
+                      "at": "B1",
+                      "text": "P&L"
+                    },
+                    {
+                      "at": "D1",
+                      "text": "A"
+                    },
+                    {
+                      "at": "F1",
+                      "text": "B"
+                    },
+                    {
+                      "at": "A2",
+                      "text": "EMEA"
+                    },
+                    {
+                      "at": "B2",
+                      "number": 5
+                    },
+                    {
+                      "at": "D2",
+                      "number": 1
+                    },
+                    {
+                      "at": "F2",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "excelTable",
+                  "sheet": "Data",
+                  "detail": "Pos",
+                  "description": "'Data' has an Excel Table, 'Pos', that is not carried: its header cell B1 does not hold the name of its column 'PV'. Its cells are carried."
+                },
+                {
+                  "kind": "excelTable",
+                  "sheet": "Data",
+                  "detail": "Rate",
+                  "description": "'Data' has an Excel Table, 'Rate', that is not carried: a defined name of the workbook has its name. Its cells are carried."
+                },
+                {
+                  "kind": "excelTable",
+                  "sheet": "Data",
+                  "detail": "Third",
+                  "description": "'Data' has an Excel Table, 'Third', that is not carried: its header cell D1 does not hold the name of its column 'X'. Its cells are carried."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0833 §6 (SH-151): a Formula that reads a table left out refuses the file by the table's name and why, also where its header is read after the Formula",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Use",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "5",
+                    "formula": {
+                      "text": "SUM(Pos[PV])"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "sharedString",
+                    "text": "Desk"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "sharedString",
+                    "text": "PV"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "sharedString",
+                    "text": "EMEA"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "5"
+                  }
+                ],
+                "tables": [
+                  {
+                    "name": "Pos",
+                    "at": "A1",
+                    "columns": [
+                      "Desk",
+                      "PV"
+                    ],
+                    "dataRows": 1
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/sharedStrings.xml",
+                "replace": [
+                  [
+                    "<t>PV</t>",
+                    "<t>P&amp;L</t>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "refused": {
+              "reason": "excelTable",
+              "sheet": "Use",
+              "cell": "A1",
+              "held": "=SUM(Pos[PV])",
+              "message": "Sheet 'Use', cell A1 (=SUM(Pos[PV])): The Formula reads the Excel Table 'Pos', which is not carried: its header cell B1 does not hold the name of its column 'PV'.",
+              "fileRefusal": null
+            }
+          }
+        },
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "sharedString",
+                    "text": "Desk"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "sharedString",
+                    "text": "PV"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "sharedString",
+                    "text": "EMEA"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "5"
+                  }
+                ],
+                "tables": [
+                  {
+                    "name": "Pos",
+                    "at": "A1",
+                    "columns": [
+                      "Desk",
+                      "PV"
+                    ],
+                    "dataRows": 1
+                  }
+                ]
+              },
+              {
+                "name": "Use",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "5",
+                    "formula": {
+                      "text": "SUM(Pos)"
+                    }
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/workbook.xml",
+                "replace": [
+                  [
+                    "</sheets>",
+                    "</sheets><definedNames><definedName name=\"pos\">1</definedName></definedNames>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "refused": {
+              "reason": "excelTable",
+              "sheet": "Use",
+              "cell": "A1",
+              "held": "=SUM(Pos)",
+              "message": "Sheet 'Use', cell A1 (=SUM(Pos)): The Formula reads the Excel Table 'Pos', which is not carried: a defined name of the workbook has its name.",
+              "fileRefusal": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0833 §6 (SH-150): a Defined Name that stands for a table's column is carried",
+      "steps": [
+        {
+          "open": {
+            "options": {
+              "definedNames": [
+                {
+                  "name": "Money",
+                  "text": "Pos[PV]"
+                }
+              ]
+            },
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "sharedString",
+                    "text": "Desk"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "sharedString",
+                    "text": "PV"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "sharedString",
+                    "text": "EMEA"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "5"
+                  },
+                  {
+                    "at": "E1",
+                    "type": "number",
+                    "value": "5",
+                    "formula": {
+                      "text": "SUM(Money)"
+                    }
+                  }
+                ],
+                "tables": [
+                  {
+                    "name": "Pos",
+                    "at": "A1",
+                    "columns": [
+                      "Desk",
+                      "PV"
+                    ],
+                    "dataRows": 1,
+                    "style": null
+                  }
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "names": [
+                {
+                  "name": "Money",
+                  "refersTo": "=Pos[PV]"
+                }
+              ],
+              "sheets": [
+                {
+                  "name": "Data",
+                  "autoFilter": {
+                    "range": "A1:B2"
+                  },
+                  "tables": [
+                    {
+                      "name": "Pos",
+                      "range": "A1:B2",
+                      "columns": [
+                        "Desk",
+                        "PV"
+                      ]
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Desk"
+                    },
+                    {
+                      "at": "B1",
+                      "text": "PV"
+                    },
+                    {
+                      "at": "E1",
+                      "formula": "=SUM(Money)"
+                    },
+                    {
+                      "at": "A2",
+                      "text": "EMEA"
+                    },
+                    {
+                      "at": "B2",
+                      "number": 5
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "values": {
+              "E1": 5
+            }
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/workbook.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/sharedStrings.xml",
+              "xl/styles.xml",
+              "xl/metadata.xml",
+              "xl/tables/table1.xml",
+              "xl/worksheets/_rels/sheet1.xml.rels",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/workbook.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><bookViews><workbookView /></bookViews><sheets><sheet name=\"Data\" sheetId=\"1\" r:id=\"rId1\" /></sheets><definedNames><definedName name=\"Money\">Pos[PV]</definedName></definedNames><calcPr calcId=\"191029\" fullCalcOnLoad=\"1\" /></workbook>"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0833 §2, §6 (SH-245): a rule that reads a table's column through a Defined Name is saved and opened again reading it",
+      "sheets": [
+        "Trades",
+        "Lists"
+      ],
+      "steps": [
+        {
+          "do": {
+            "enter": {
+              "A1": "City",
+              "A2": "Tokyo",
+              "A3": "London"
+            }
+          },
+          "on": "Lists"
+        },
+        {
+          "do": {
+            "defineTable": {
+              "name": "Cities",
+              "range": "A1:A3"
+            }
+          },
+          "on": "Lists"
+        },
+        {
+          "do": {
+            "defineName": {
+              "name": "CityList",
+              "refersTo": "=Cities[City]"
+            }
+          }
+        },
+        {
+          "do": {
+            "setDataValidations": [
+              {
+                "ranges": [
+                  "A2:A9"
+                ],
+                "allow": {
+                  "kind": "listFrom",
+                  "source": "=CityList"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "do": {
+            "setConditionalFormats": [
+              {
+                "ranges": [
+                  "B2:B9"
+                ],
+                "when": {
+                  "kind": "formula",
+                  "formula": "=COUNTIF(CityList,B2)>0"
+                },
+                "look": {
+                  "fill": "#FFC7CE"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml",
+            "xl/workbook.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/worksheets/sheet2.xml",
+              "xl/sharedStrings.xml",
+              "xl/styles.xml",
+              "xl/tables/table1.xml",
+              "xl/worksheets/_rels/sheet2.xml.rels",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData /><conditionalFormatting sqref=\"B2:B9\"><cfRule type=\"expression\" dxfId=\"0\" priority=\"1\"><formula>COUNTIF(CityList,B2)&gt;0</formula></cfRule></conditionalFormatting><dataValidations count=\"1\"><dataValidation type=\"list\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A2:A9\"><formula1>CityList</formula1></dataValidation></dataValidations></worksheet>"
+              ],
+              [
+                "xl/workbook.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><bookViews><workbookView /></bookViews><sheets><sheet name=\"Trades\" sheetId=\"1\" r:id=\"rId1\" /><sheet name=\"Lists\" sheetId=\"2\" r:id=\"rId2\" /></sheets><definedNames><definedName name=\"CityList\">Cities[City]</definedName></definedNames><calcPr calcId=\"191029\" fullCalcOnLoad=\"1\" /></workbook>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "names": [
+                {
+                  "name": "CityList",
+                  "refersTo": "=Cities[City]"
+                }
+              ],
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "conditionalFormats": [
+                    {
+                      "ranges": [
+                        "B2:B9"
+                      ],
+                      "when": {
+                        "kind": "formula",
+                        "formula": "=COUNTIF(CityList,B2)>0"
+                      },
+                      "look": {
+                        "fill": "#FFC7CE"
+                      }
+                    }
+                  ],
+                  "dataValidations": [
+                    {
+                      "ranges": [
+                        "A2:A9"
+                      ],
+                      "allow": {
+                        "kind": "listFrom",
+                        "source": "=CityList"
+                      }
+                    }
+                  ],
+                  "cells": []
+                },
+                {
+                  "name": "Lists",
+                  "tables": [
+                    {
+                      "name": "Cities",
+                      "range": "A1:A3",
+                      "columns": [
+                        "City"
+                      ]
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "City"
+                    },
+                    {
+                      "at": "A2",
+                      "text": "Tokyo"
+                    },
+                    {
+                      "at": "A3",
+                      "text": "London"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0833 §6 (SH-152): a Sheet Table is written as an Excel Table: what its columns are calculated by, its totals row and its AutoFilter, and each reference as Excel stores one",
+      "sheets": [
+        "Data",
+        "Use"
+      ],
+      "steps": [
+        {
+          "do": {
+            "enter": {
+              "A1": "Item",
+              "B1": "Cost ($)",
+              "C1": "Rate%",
+              "D1": " x",
+              "A2": "Tea",
+              "B2": "10",
+              "C2": "4",
+              "A3": "Milk",
+              "B3": "30",
+              "C3": "6",
+              "D2": "1",
+              "D3": "2"
+            }
+          },
+          "on": "Data"
+        },
+        {
+          "do": {
+            "enter": {
+              "A4": "Total"
+            }
+          },
+          "on": "Data"
+        },
+        {
+          "do": {
+            "defineTable": {
+              "name": "Sales",
+              "range": "A1:E4",
+              "hasTotals": true
+            }
+          },
+          "on": "Data"
+        },
+        {
+          "do": {
+            "enter": {
+              "E1": "Net",
+              "E2": "=[@[Cost ($)]]-[@[Rate%]]",
+              "E3": "=[@[Cost ($)]]-[@[Rate%]]",
+              "B4": "=SUBTOTAL(109,Sales[Cost ($)])",
+              "C4": "=SUM(Sales[Rate%])/2",
+              "E4": "=SUBTOTAL(101,[Net])"
+            }
+          },
+          "on": "Data"
+        },
+        {
+          "autoFilter": "A1:E3",
+          "on": "Data"
+        },
+        {
+          "filterColumn": {
+            "column": "A",
+            "criterion": {
+              "kind": "values",
+              "values": [
+                "Tea"
+              ],
+              "blanks": false
+            }
+          },
+          "on": "Data"
+        },
+        {
+          "do": {
+            "enter": {
+              "A1": "=SUM(Sales)",
+              "A2": "=SUM(Sales[ x])",
+              "A3": "=ROWS(Sales[[#All],[Item]:[Rate%]])",
+              "A4": "=SUM(Sales[Cost ($)])"
+            }
+          },
+          "on": "Use"
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/tables/table1.xml",
+            "xl/worksheets/sheet1.xml",
+            "xl/worksheets/sheet2.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/worksheets/sheet2.xml",
+              "xl/sharedStrings.xml",
+              "xl/styles.xml",
+              "xl/metadata.xml",
+              "xl/tables/table1.xml",
+              "xl/worksheets/_rels/sheet1.xml.rels",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/tables/table1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><table id=\"1\" name=\"Sales\" displayName=\"Sales\" ref=\"A1:E4\" totalsRowCount=\"1\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><autoFilter ref=\"A1:E3\"><filterColumn colId=\"0\"><filters><filter val=\"Tea\" /></filters></filterColumn></autoFilter><tableColumns count=\"5\"><tableColumn id=\"1\" name=\"Item\" totalsRowLabel=\"Total\" /><tableColumn id=\"2\" name=\"Cost ($)\" totalsRowFunction=\"sum\" /><tableColumn id=\"3\" name=\"Rate%\" totalsRowFunction=\"custom\"><totalsRowFormula>SUM(Sales[Rate%])/2</totalsRowFormula></tableColumn><tableColumn id=\"4\" name=\" x\" /><tableColumn id=\"5\" name=\"Net\" totalsRowFunction=\"average\"><calculatedColumnFormula>Sales[[#This Row],[Cost ($)]]-Sales[[#This Row],[Rate%]]</calculatedColumnFormula></tableColumn></tableColumns></table>"
+              ],
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"s\"><v>1</v></c><c r=\"C1\" t=\"s\"><v>2</v></c><c r=\"D1\" t=\"s\"><v>3</v></c><c r=\"E1\" t=\"s\"><v>4</v></c></row><row r=\"2\"><c r=\"A2\" t=\"s\"><v>5</v></c><c r=\"B2\"><v>10</v></c><c r=\"C2\"><v>4</v></c><c r=\"D2\"><v>1</v></c><c r=\"E2\" cm=\"1\"><f t=\"array\" ref=\"E2\">Sales[[#This Row],[Cost ($)]]-Sales[[#This Row],[Rate%]]</f><v>6</v></c></row><row r=\"3\" hidden=\"1\"><c r=\"A3\" t=\"s\"><v>6</v></c><c r=\"B3\"><v>30</v></c><c r=\"C3\"><v>6</v></c><c r=\"D3\"><v>2</v></c><c r=\"E3\" cm=\"1\"><f t=\"array\" ref=\"E3\">Sales[[#This Row],[Cost ($)]]-Sales[[#This Row],[Rate%]]</f><v>24</v></c></row><row r=\"4\"><c r=\"A4\" t=\"s\"><v>7</v></c><c r=\"B4\" cm=\"1\"><f t=\"array\" ref=\"B4\">SUBTOTAL(109,Sales[[Cost ($)]])</f><v>10</v></c><c r=\"C4\" cm=\"1\"><f t=\"array\" ref=\"C4\">SUM(Sales[Rate%])/2</f><v>5</v></c><c r=\"E4\" cm=\"1\"><f t=\"array\" ref=\"E4\">SUBTOTAL(101,Sales[Net])</f><v>6</v></c></row></sheetData><tableParts count=\"1\"><tablePart r:id=\"rId1\" /></tableParts></worksheet>"
+              ],
+              [
+                "xl/worksheets/sheet2.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\" cm=\"1\"><f t=\"array\" ref=\"A1\">SUM(Sales[])</f><v>83</v></c></row><row r=\"2\"><c r=\"A2\" cm=\"1\"><f t=\"array\" ref=\"A2\">SUM(Sales[[ x]])</f><v>3</v></c></row><row r=\"3\"><c r=\"A3\" cm=\"1\"><f t=\"array\" ref=\"A3\">ROWS(Sales[[#All],[Item]:[Rate%]])</f><v>4</v></c></row><row r=\"4\"><c r=\"A4\" cm=\"1\"><f t=\"array\" ref=\"A4\">SUM(Sales[[Cost ($)]])</f><v>40</v></c></row></sheetData></worksheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "autoFilter": {
+                    "range": "A1:E3",
+                    "columns": [
+                      {
+                        "column": "A",
+                        "values": [
+                          "Tea"
+                        ],
+                        "blanks": false
+                      }
+                    ],
+                    "filtered": [
+                      "3:3"
+                    ]
+                  },
+                  "tables": [
+                    {
+                      "name": "Sales",
+                      "range": "A1:E4",
+                      "columns": [
+                        "Item",
+                        "Cost ($)",
+                        "Rate%",
+                        " x",
+                        "Net"
+                      ],
+                      "totals": true
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Item"
+                    },
+                    {
+                      "at": "B1",
+                      "text": "Cost ($)"
+                    },
+                    {
+                      "at": "C1",
+                      "text": "Rate%"
+                    },
+                    {
+                      "at": "D1",
+                      "text": " x"
+                    },
+                    {
+                      "at": "E1",
+                      "text": "Net"
+                    },
+                    {
+                      "at": "A2",
+                      "text": "Tea"
+                    },
+                    {
+                      "at": "B2",
+                      "number": 10
+                    },
+                    {
+                      "at": "C2",
+                      "number": 4
+                    },
+                    {
+                      "at": "D2",
+                      "number": 1
+                    },
+                    {
+                      "at": "E2",
+                      "formula": "=Sales[@[Cost ($)]]-Sales[@[Rate%]]"
+                    },
+                    {
+                      "at": "A3",
+                      "text": "Milk"
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 6
+                    },
+                    {
+                      "at": "D3",
+                      "number": 2
+                    },
+                    {
+                      "at": "E3",
+                      "formula": "=Sales[@[Cost ($)]]-Sales[@[Rate%]]"
+                    },
+                    {
+                      "at": "A4",
+                      "text": "Total"
+                    },
+                    {
+                      "at": "B4",
+                      "formula": "=SUBTOTAL(109,Sales[Cost ($)])"
+                    },
+                    {
+                      "at": "C4",
+                      "formula": "=SUM(Sales[Rate%])/2"
+                    },
+                    {
+                      "at": "E4",
+                      "formula": "=SUBTOTAL(101,Sales[Net])"
+                    }
+                  ]
+                },
+                {
+                  "name": "Use",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "formula": "=SUM(Sales)"
+                    },
+                    {
+                      "at": "A2",
+                      "formula": "=SUM(Sales[ x])"
+                    },
+                    {
+                      "at": "A3",
+                      "formula": "=ROWS(Sales[[#All],[Item]:[Rate%]])"
+                    },
+                    {
+                      "at": "A4",
+                      "formula": "=SUM(Sales[Cost ($)])"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0833 §6 (SH-152): what Excel gives no Table is refused by the Sheet and the table: its name, a column's name, an AutoFilter over part of it",
+      "sheets": [
+        "Data"
+      ],
+      "steps": [
+        {
+          "do": {
+            "enter": {
+              "A1": "Item",
+              "B1": "Cost ($)",
+              "C1": "Rate%",
+              "D1": " x",
+              "A2": "Tea",
+              "B2": "10",
+              "C2": "4",
+              "A3": "Milk",
+              "B3": "30",
+              "C3": "6",
+              "D2": "1",
+              "D3": "2"
+            }
+          },
+          "on": "Data"
+        },
+        {
+          "do": {
+            "defineTable": {
+              "name": "A01",
+              "range": "A1:C3"
+            }
+          },
+          "on": "Data"
+        },
+        {
+          "save": {},
+          "expect": {
+            "refused": {
+              "reason": "sheetTable",
+              "sheet": "Data",
+              "cell": null,
+              "held": null,
+              "message": "Sheet 'Data': Excel gives a Table no name such as 'A01': it reads as a cell's address, or holds a character a Table's name does not."
+            }
+          }
+        },
+        {
+          "do": {
+            "renameTable": {
+              "name": "A01",
+              "newName": "Sales"
+            }
+          },
+          "on": "Data"
+        },
+        {
+          "do": {
+            "enter": {
+              "C1": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            }
+          },
+          "on": "Data"
+        },
+        {
+          "save": {},
+          "expect": {
+            "refused": {
+              "reason": "sheetTable",
+              "sheet": "Data",
+              "cell": null,
+              "held": null,
+              "message": "Sheet 'Data': The table 'Sales' has a column whose name is longer than the 255 characters Excel gives one."
+            }
+          }
+        },
+        {
+          "do": {
+            "enter": {
+              "C1": "Units"
+            }
+          },
+          "on": "Data"
+        },
+        {
+          "autoFilter": "B1:C3",
+          "on": "Data"
+        },
+        {
+          "save": {},
+          "expect": {
+            "refused": {
+              "reason": "sheetTable",
+              "sheet": "Data",
+              "cell": null,
+              "held": null,
+              "message": "Sheet 'Data': The Sheet's AutoFilter, over B1:C3, covers cells of the table 'Sales' (A1:C3), and Excel filters a Table over its header and its data alone."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0833 §6 (SH-152): a Formula that reads a column its table does not have is refused",
+      "sheets": [
+        "Data"
+      ],
+      "steps": [
+        {
+          "do": {
+            "enter": {
+              "A1": "Item",
+              "B1": "Cost ($)",
+              "C1": "Rate%",
+              "D1": " x",
+              "A2": "Tea",
+              "B2": "10",
+              "C2": "4",
+              "A3": "Milk",
+              "B3": "30",
+              "C3": "6",
+              "D2": "1",
+              "D3": "2"
+            }
+          },
+          "on": "Data"
+        },
+        {
+          "do": {
+            "defineTable": {
+              "name": "Sales",
+              "range": "A1:C3"
+            }
+          },
+          "on": "Data"
+        },
+        {
+          "do": {
+            "enter": {
+              "F1": "=SUM(Sales[Nope])"
+            }
+          },
+          "on": "Data"
+        },
+        {
+          "save": {},
+          "expect": {
+            "refused": {
+              "reason": "formula",
+              "sheet": "Data",
+              "cell": "F1",
+              "held": "=SUM(Sales[Nope])",
+              "message": "Sheet 'Data', cell F1 (=SUM(Sales[Nope])): The Formula reads a column 'Nope' the table 'Sales' does not have, which ExSheet shows as #REF! and Excel would not read."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

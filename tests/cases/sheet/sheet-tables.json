@@ -1,0 +1,407 @@
+{
+  "about": "Sheet Tables (ADR-0833): a named rectangle whose columns Formulas read by name, defined, renamed, made a range again, followed as its Sheet changes, and recorded in a document. What Excel does is documented by Microsoft (Using structured references with Excel tables; Overview of Excel tables); each case that holds ExSheet's own choice says so in its section of the ADR.",
+  "kind": "sheet",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0833 §1 (SH-143): a table is defined over a range, and a Formula reads its columns by name",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:C4", "columns": ["Item", "Revenue", "Cost"]}]}},
+        {"do": {"enter": {"E1": "=SUM(sales[revenue])", "E2": "=SUM(Sales[[Revenue]:[Cost]])", "E3": "=SUM(Sales)", "E4": "=COUNTA(Sales[Item])"}}, "expect": {"values": {"E1": 60, "E2": 75, "E3": 75, "E4": 3}, "formulas": {"E1": "=SUM(Sales[Revenue])"}}},
+        {"do": {"enter": {"B3": "100"}}, "expect": {"values": {"E1": 140, "E2": 155}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §2 (SH-143): each part of a table is read: all of it, its header, its data, and the row of the Formula",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}},
+        {"do": {"enter": {"E1": "=ROWS(Sales[#All])", "E2": "=INDEX(Sales[#Headers],2)", "E3": "=ROWS(Sales[#Data])", "E4": "=ROWS(Sales[])", "E5": "=INDEX(Sales[[#Headers],[Cost]],1)", "E6": "=ROWS(Sales[[#Headers],[#Data],[Cost]])", "E7": "=ROWS(Sales[[#All],[Item]:[Revenue]])*COLUMNS(Sales[[#All],[Item]:[Revenue]])"}}, "expect": {"values": {"E1": 4, "E2": "Revenue", "E3": 3, "E4": 3, "E5": "Cost", "E6": 4, "E7": 8}}},
+        {"do": {"enter": {"F2": "=Sales[@Revenue]-Sales[@Cost]", "F3": "=SUM(Sales[@])", "F4": "=SUM(Sales[@[Revenue]:[Cost]])"}}, "expect": {"values": {"F2": 6, "F3": 25, "F4": 36}}},
+        {"do": {"enter": {"F6": "=Sales[@Revenue]", "F1": "=Sales[@Revenue]", "E8": "=Sales[#Totals]", "E9": "=Sales[Nope]"}}, "expect": {"values": {"F6": {"error": "#VALUE!"}, "F1": {"error": "#VALUE!"}, "E8": {"error": "#REF!"}, "E9": {"error": "#REF!"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §2 (SH-143): inside a table a Formula leaves the table's name out, and the name is written for it; outside any table it is refused",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}},
+        {"do": {"enter": {"D1": "Profit"}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:D4", "columns": ["Item", "Revenue", "Cost", "Profit"]}]}},
+        {"do": {"enter": {"D2": "=[@Revenue]-[@Cost]"}}},
+        {"read": true, "expect": {"formulas": {"D2": "=Sales[@Revenue]-Sales[@Cost]"}, "values": {"D2": 6}}},
+        {"do": {"enter": {"D3": "=SUM([Revenue])"}}, "expect": {"values": {"D3": 60}, "formulas": {"D3": "=SUM(Sales[Revenue])"}}},
+        {"do": {"enter": {"H9": "=[@Revenue]"}}, "expect": {"throws": {"refusal": "formulaSyntax"}, "entries": {"H9": null}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §2 (SH-143): the forms are written the shortest way that reads the same, a column that needs it in brackets of its own",
+      "steps": [
+        {"do": {"enter": {"A1": "Unit Price", "B1": "a]b", "C1": "#1", "A2": "2", "B2": "3", "C2": "4"}}},
+        {"do": {"defineTable": {"name": "T_1", "range": "A1:C2"}}},
+        {"do": {"enter": {"I3": "=T_1[[#This Row],Unit Price]"}}},
+        {"read": true, "expect": {"formulas": {"I3": "=T_1[@[Unit Price]]"}}},
+        {"do": {"enter": {"E2": "=T_1[[#This Row],[Unit Price]]", "F2": "=t_1[[#Data],[unit price]]", "G2": "=T_1[@a']b]", "H2": "=T_1['#1]", "I2": "=SUM(T_1[ [Unit Price]:['#1] ])"}}, "expect": {"values": {"E2": 2, "F2": 2, "G2": 3, "H2": 4, "I2": 9}, "formulas": {"E2": "=T_1[@[Unit Price]]", "F2": "=T_1[[#Data],[Unit Price]]", "G2": "=T_1[@[a']b]]", "H2": "=T_1['#1]", "I2": "=SUM(T_1[[Unit Price]:['#1]])"}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §2 (SH-143): a table and its columns are named in the letters of any script",
+      "steps": [
+        {"do": {"enter": {"A1": "品目", "B1": "金額", "A2": "茶", "B2": "3", "A3": "豆", "B3": "5"}}},
+        {"do": {"defineTable": {"name": "売上表", "range": "A1:B3"}}},
+        {"do": {"enter": {"D1": "=SUM(売上表[金額])", "D2": "=売上表[@金額]*2"}}, "expect": {"values": {"D1": 8, "D2": 6}, "formulas": {"D1": "=SUM(売上表[金額])", "D2": "=売上表[@金額]*2"}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §2 (SH-143): a Formula of another Sheet reads a table, and its row, which Excel's answer to is not known, is not computed",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}, "on": "One"},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}, "on": "One"},
+        {"do": {"enter": {"A1": "=SUM(Sales[Revenue])", "A2": "=Sales[@Revenue]"}}, "on": "Two", "expect": {"values": {"A1": 60}}},
+        {"do": {"enter": {"B2": "11"}}, "on": "One"},
+        {"read": true, "on": "Two", "expect": {"values": {"A1": 61}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §2 (SH-143): a Defined Name stands for a table's column, follows a new row, and cannot stand for the row of its reader",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}},
+        {"do": {"defineName": {"name": "Money", "refersTo": "=Sales[Revenue]"}}},
+        {"do": {"enter": {"E1": "=SUM(Money)"}}, "expect": {"values": {"E1": 60}}},
+        {"do": {"enter": {"A5": "Rice", "B5": "40"}}, "expect": {"values": {"E1": 100}}},
+        {"do": {"defineName": {"name": "Mine", "refersTo": "=Sales[@Revenue]"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §2 (SH-245): a rule reads a table through a name for its column, which a new row reaches, or through INDIRECT; its own text names no table",
+      "steps": [
+        {"do": {"enter": {"A1": "City", "A2": "Tokyo", "A3": "London", "E1": "Tokyo", "E2": "Oslo"}}},
+        {"do": {"defineTable": {"name": "Cities", "range": "A1:A3"}}},
+        {"do": {"defineName": {"name": "CityList", "refersTo": "=Cities[City]"}}},
+        {"do": {"setDataValidation": {"ranges": ["D1:D3"], "allow": {"kind": "listFrom", "source": "=CityList"}}}, "expect": {"entryBreaks": {"D2": {"tokyo": false, "Oslo": true}}, "choices": {"D3": [["Tokyo", "Tokyo", "General"], ["London", "London", "General"]]}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["E1:E2"], "when": {"kind": "formula", "formula": "=COUNTIF(CityList,E1)>0"}, "look": {"fill": "#FFC7CE"}}]}, "expect": {"looked": {"E1:E2": ["E1"]}}},
+        {"do": {"enter": {"A4": "Oslo"}}, "expect": {"entryBreaks": {"D2": {"Oslo": false}}, "looked": {"E1:E2": ["E1", "E2"]}}},
+        {"undo": "last", "expect": {"entryBreaks": {"D2": {"Oslo": true}}, "looked": {"E1:E2": ["E1"]}}},
+        {"do": {"setDataValidation": {"ranges": ["D1:D3"], "allow": {"kind": "listFrom", "source": "=INDIRECT(\"Cities[City]\")"}}}, "expect": {"entryBreaks": {"D2": {"tokyo": false, "Oslo": true}}}},
+        {"do": {"setDataValidation": {"ranges": ["D1:D3"], "allow": {"kind": "listFrom", "source": "=Cities"}}}, "expect": {"entryBreaks": {"D2": {"tokyo": true}}}},
+        {"do": {"setDataValidation": {"ranges": ["D1:D3"], "allow": {"kind": "listFrom", "source": "=Cities[City]"}}}, "expect": {"throws": {"refusal": "format"}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §2 (SH-143): a name that is called is no table",
+      "steps": [
+        {"do": {"enter": {"A1": "City", "A2": "Tokyo"}}},
+        {"do": {"defineTable": {"name": "Cities", "range": "A1:A2"}}},
+        {"do": {"enter": {"C1": "=cities(1)", "C2": "=cities"}}, "expect": {"values": {"C1": {"error": "#NAME?"}, "C2": "Tokyo"}, "formulas": {"C1": "=cities(1)", "C2": "=Cities"}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §2 (SH-143): INDIRECT reads the text of a table's column",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}},
+        {"do": {"enter": {"E1": "=SUM(INDIRECT(\"Sales[Revenue]\"))", "E2": "=ROWS(INDIRECT(\"sales\"))", "E3": "=ROWS(INDIRECT(\"Sales[#All]\"))", "E4": "=INDIRECT(\"Sales[Nope]\")"}}, "expect": {"values": {"E1": 60, "E2": 3, "E3": 4, "E4": {"error": "#REF!"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §2 (SH-143): a Linked Table is read by a column alone, and another form of it is not computed",
+      "steps": [
+        {"declareTable": {"name": "Positions", "columns": ["PV"]}},
+        {"pushTable": {"name": "Positions", "rows": [[1]]}},
+        {"do": {"enter": {"A1": "=Positions[@PV]", "A2": "=Positions[#All]", "A3": "=Positions", "A4": "=SUM(Positions[PV])"}}, "expect": {"values": {"A1": {"error": "#NAME?", "refused": true}, "A2": {"error": "#NAME?", "refused": true}, "A3": {"error": "#NAME?", "refused": true}, "A4": 1}}},
+        {"do": {"defineTable": {"name": "Positions", "range": "F1:G4"}}, "expect": {"throws": {"refusal": "refused", "reason": "tableCannotBeDefined"}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §3 (SH-144): what no table can be is refused, and changes nothing",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}},
+        {"do": {"defineTable": {"name": "sales", "range": "F1:G4"}}, "expect": {"throws": {"refusal": "refused", "reason": "tableCannotBeDefined"}}},
+        {"do": {"defineTable": {"name": "A1", "range": "F1:G4"}}, "expect": {"throws": {"refusal": "refused", "reason": "tableCannotBeDefined"}}},
+        {"do": {"defineTable": {"name": "Two Words", "range": "F1:G4"}}, "expect": {"throws": {"refusal": "refused", "reason": "tableCannotBeDefined"}}},
+        {"do": {"defineTable": {"name": "Why?", "range": "F1:G4"}}, "expect": {"throws": {"refusal": "refused", "reason": "tableCannotBeDefined"}}},
+        {"do": {"defineTable": {"name": "Other", "range": "C4:D9"}}, "expect": {"throws": {"refusal": "refused", "reason": "tableCannotBeDefined"}}},
+        {"do": {"defineTable": {"name": "Other", "range": "F1:G1"}}, "expect": {"throws": {"refusal": "refused", "reason": "tableCannotBeDefined"}}},
+        {"do": {"defineTable": {"name": "Other", "range": "F:G"}}, "expect": {"throws": {"refusal": "refused", "reason": "tableCannotBeDefined"}}},
+        {"do": {"defineTable": {"name": "Other", "range": "1:3"}}, "expect": {"throws": {"refusal": "refused", "reason": "tableCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "Rate", "refersTo": "=1"}}},
+        {"do": {"defineTable": {"name": "rate", "range": "F1:G4"}}, "expect": {"throws": {"refusal": "refused", "reason": "tableCannotBeDefined"}}},
+        {"do": {"enter": {"F1": "=SEQUENCE(3)"}}},
+        {"do": {"defineTable": {"name": "Other", "range": "F1:G4"}}, "expect": {"throws": {"refusal": "refused", "reason": "tableCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "Sales", "refersTo": "=1"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"read": true, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:C4", "columns": ["Item", "Revenue", "Cost"]}]}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §3 (SH-144): a blank header, one repeated and one that is a number get the names Excel gives them, in the cells too",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "item", "D1": "2024", "A2": "1"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:D2"}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:D2", "columns": ["Item", "item2", "Column1", "2024"]}], "entries": {"B1": {"constant": "item2"}, "C1": {"constant": "Column1"}, "D1": {"constant": "2024"}}}},
+        {"undo": 1, "expect": {"tables": [], "entries": {"B1": {"constant": "item"}, "C1": null, "D1": {"constant": 2024}}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §3 (SH-144): a table with no header row names its columns, and one with a totals row reads it",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "B1": "2", "A2": "3", "B2": "4", "A3": "10", "B3": "20"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:B3", "hasHeaders": false, "hasTotals": true}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:B3", "columns": ["Column1", "Column2"], "headers": false, "totals": true}]}},
+        {"do": {"enter": {"D1": "=SUM(Sales[Column2])", "D2": "=Sales[[#Totals],[Column2]]", "D3": "=Sales[#Headers]", "D4": "=SUM(Sales[[#Data],[#Totals],[Column1]])"}}, "expect": {"values": {"D1": 6, "D2": 20, "D3": {"error": "#REF!"}, "D4": 14}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §4 (SH-145): typing over a header names its column anew, in every Formula and name that reads it, and undoing brings both back",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}},
+        {"do": {"defineName": {"name": "Money", "refersTo": "=Sales[Revenue]"}}},
+        {"do": {"enter": {"E1": "=SUM(Sales[Revenue])", "E2": "=Sales[@Revenue]", "E3": "=SUM(Sales[[Item]:[Revenue]])"}}},
+        {"do": {"enter": {"B1": "Net Sales"}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:C4", "columns": ["Item", "Net Sales", "Cost"]}], "formulas": {"E1": "=SUM(Sales[Net Sales])", "E2": "=Sales[@[Net Sales]]", "E3": "=SUM(Sales[[Item]:[Net Sales]])"}, "names": [{"name": "Money", "refersTo": "=Sales[Net Sales]"}], "values": {"E1": 60, "E2": 10}}},
+        {"undo": 4, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:C4", "columns": ["Item", "Revenue", "Cost"]}], "formulas": {"E1": "=SUM(Sales[Revenue])"}, "names": [{"name": "Money", "refersTo": "=Sales[Revenue]"}]}},
+        {"redo": 4, "expect": {"formulas": {"E1": "=SUM(Sales[Net Sales])"}, "values": {"E1": 60}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §4 (SH-145): a header cleared or made another's name is named again as Excel names it",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}},
+        {"do": {"enter": {"B1": ""}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:C4", "columns": ["Item", "Column1", "Cost"]}], "entries": {"B1": {"constant": "Column1"}}}},
+        {"do": {"enter": {"C1": "item"}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:C4", "columns": ["Item", "Column1", "item2"]}], "entries": {"C1": {"constant": "item2"}}}},
+        {"do": {"enter": {"A1": "=1+1"}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:C4", "columns": ["2", "Column1", "item2"]}], "entries": {"A1": {"constant": "2"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §4 (SH-146): a row typed below the table joins it, with the Formula its column holds in every row, as one step",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}},
+        {"do": {"enter": {"D1": "Profit"}}},
+        {"do": {"enter": {"D2": "=[@Revenue]-[@Cost]", "D3": "=[@Revenue]-[@Cost]", "D4": "=[@Revenue]-[@Cost]", "F1": "=SUM(Sales[Profit])"}}, "expect": {"values": {"F1": 45}}},
+        {"do": {"enter": {"A5": "Rice"}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:D5", "columns": ["Item", "Revenue", "Cost", "Profit"]}], "formulas": {"D5": "=Sales[@Revenue]-Sales[@Cost]"}, "values": {"D5": 0}}},
+        {"do": {"enter": {"B5": "7"}}, "expect": {"values": {"D5": 7, "F1": 52}}},
+        {"undo": 5},
+        {"undo": 4, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:D4", "columns": ["Item", "Revenue", "Cost", "Profit"]}], "entries": {"A5": null, "D5": null}, "values": {"F1": 45}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §4 (SH-146): only a constant typed right below or beside joins: not a Formula, not one a row away, not under a totals row",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}},
+        {"do": {"enter": {"B5": "=SUM(B2:B4)"}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:C4", "columns": ["Item", "Revenue", "Cost"]}], "values": {"B5": 60}}},
+        {"do": {"enter": {"A7": "x"}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:C4", "columns": ["Item", "Revenue", "Cost"]}]}},
+        {"do": {"enter": {"E1": "Far"}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:C4", "columns": ["Item", "Revenue", "Cost"]}]}},
+        {"do": {"enter": {"A10": "H", "A11": "1", "A12": "9"}}},
+        {"do": {"defineTable": {"name": "Two", "range": "A10:A12", "hasTotals": true}}},
+        {"do": {"enter": {"A13": "4"}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:C4", "columns": ["Item", "Revenue", "Cost"]}, {"sheet": "Sheet1", "name": "Two", "range": "A10:A12", "columns": ["H"], "totals": true}]}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §4 (SH-146): on a Protected Sheet nothing joins a table",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}},
+        {"setCellFormat": {"ranges": ["A5:C5"], "change": {"locked": false}}},
+        {"protect": true},
+        {"do": {"enter": {"A5": "Rice"}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:C4", "columns": ["Item", "Revenue", "Cost"]}]}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §4 (SH-146): several rows entered at once join, and a header typed beside the table adds a column",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}},
+        {"do": {"enter": {"A5": "Rice", "B5": "1", "A6": "Oats", "B6": "2", "A8": "Not"}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:C6", "columns": ["Item", "Revenue", "Cost"]}]}},
+        {"do": {"enter": {"D1": "Note"}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:D6", "columns": ["Item", "Revenue", "Cost", "Note"]}]}},
+        {"do": {"enter": {"E3": "x"}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:D6", "columns": ["Item", "Revenue", "Cost", "Note"]}]}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §4 (SH-146): an AutoFilter over the table takes in what the table takes in",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}},
+        {"autoFilter": "A1:C4"},
+        {"do": {"enter": {"A5": "Rice"}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:C5", "columns": ["Item", "Revenue", "Cost"]}]}},
+        {"read": true, "expect": {"autoFilter": {"range": "A1:C5"}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §5 (SH-147): rows inserted inside a table are its own, with its column's Formula, and rows deleted leave it",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}},
+        {"do": {"enter": {"D1": "Profit"}}},
+        {"do": {"enter": {"D2": "=[@Revenue]-[@Cost]", "D3": "=[@Revenue]-[@Cost]", "D4": "=[@Revenue]-[@Cost]", "F1": "=SUM(Sales[Revenue])"}}},
+        {"do": {"insertRows": [2, 2]}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:D6", "columns": ["Item", "Revenue", "Cost", "Profit"]}], "formulas": {"D3": "=Sales[@Revenue]-Sales[@Cost]", "D4": "=Sales[@Revenue]-Sales[@Cost]"}, "values": {"F1": 60}}},
+        {"do": {"deleteRows": [1, 3]}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:D3", "columns": ["Item", "Revenue", "Cost", "Profit"]}], "values": {"F1": 50}}},
+        {"undo": 5},
+        {"undo": 4, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:D4", "columns": ["Item", "Revenue", "Cost", "Profit"]}], "entries": {}, "values": {"F1": 60}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §5 (SH-147): a column inserted in a table is named, one deleted takes its name with it, and its readers are #REF!",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}},
+        {"do": {"enter": {"F1": "=SUM(Sales[Revenue])", "F2": "=SUM(Sales[Cost])"}}},
+        {"do": {"insertColumns": [1, 1]}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:D4", "columns": ["Item", "Column1", "Revenue", "Cost"]}], "entries": {"B1": {"constant": "Column1"}}, "values": {"G1": 60, "G2": 15}}},
+        {"do": {"deleteColumns": [2, 1]}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:C4", "columns": ["Item", "Column1", "Cost"]}], "values": {"F1": {"error": "#REF!"}, "F2": 15}}},
+        {"undo": 4, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:D4", "columns": ["Item", "Column1", "Revenue", "Cost"]}], "values": {"G1": 60}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §5 (SH-147): a table keeps its header and a row of data, and goes whole with its rows, its readers #REF!",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}},
+        {"do": {"enter": {"F9": "=SUM(Sales[Revenue])", "F10": "=ROWS(Sales)"}}},
+        {"do": {"deleteRows": [0, 1]}, "expect": {"throws": {"refusal": "refused", "reason": "tableKeepsRows"}}},
+        {"do": {"deleteRows": [1, 3]}, "expect": {"throws": {"refusal": "refused", "reason": "tableKeepsRows"}}},
+        {"do": {"deleteRows": [0, 4]}, "expect": {"tables": [], "values": {"F5": {"error": "#REF!"}, "F6": {"error": "#REF!"}}, "formulas": {"F5": "=SUM(#REF!)", "F6": "=ROWS(#REF!)"}}},
+        {"undo": 3, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:C4", "columns": ["Item", "Revenue", "Cost"]}], "values": {"F9": 60, "F10": 3}, "formulas": {"F9": "=SUM(Sales[Revenue])"}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §5 (SH-147): the totals row deleted alone leaves the table without one",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4", "hasTotals": true}}},
+        {"do": {"deleteRows": [3, 1]}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:C3", "columns": ["Item", "Revenue", "Cost"]}]}},
+        {"undo": 2, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:C4", "columns": ["Item", "Revenue", "Cost"], "totals": true}]}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §5 (SH-147): a table renamed is renamed in every Formula and name, and made a range again leaves its readers the cells",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}, "on": "One"},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}, "on": "One"},
+        {"do": {"enter": {"D2": "=1", "E1": "=SUM(Sales[Revenue])", "E3": "=Sales[@Revenue]"}}, "on": "One"},
+        {"do": {"enter": {"A1": "=SUM(Sales[Revenue])", "A2": "=ROWS(sales)"}}, "on": "Two"},
+        {"do": {"renameTable": {"name": "sales", "newName": "Orders"}}, "on": "One", "expect": {"formulas": {"E1": "=SUM(Orders[Revenue])", "E3": "=Orders[@Revenue]"}, "values": {"E1": 60}}},
+        {"read": true, "on": "Two", "expect": {"formulas": {"A1": "=SUM(Orders[Revenue])", "A2": "=ROWS(Orders)"}, "values": {"A1": 60, "A2": 3}}},
+        {"do": {"deleteTable": "Orders"}, "on": "One", "expect": {"tables": [], "formulas": {"E1": "=SUM($B$2:$B$4)", "E3": "=$B3"}, "values": {"E1": 60, "E3": 20}}},
+        {"read": true, "on": "Two", "expect": {"formulas": {"A1": "=SUM(One!$B$2:$B$4)", "A2": "=ROWS(One!$A$2:$C$4)"}, "values": {"A1": 60, "A2": 3}}},
+        {"undo": 5, "on": "One", "expect": {"formulas": {"E1": "=SUM(Orders[Revenue])"}}},
+        {"do": {"deleteTable": "Nope"}, "on": "One", "expect": {"throws": {"refusal": "refused", "reason": "tableNotDefined"}}},
+        {"do": {"renameTable": {"name": "Nope", "newName": "X_1"}}, "on": "One", "expect": {"throws": {"refusal": "refused", "reason": "tableNotDefined"}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §5 (SH-147): a copy of a Sheet has tables of its own, which its Formulas read; deleting a Sheet takes its tables",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}, "on": "One"},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}, "on": "One"},
+        {"do": {"enter": {"E1": "=SUM(Sales[Revenue])"}}, "on": "One"},
+        {"do": {"enter": {"A1": "=SUM(Sales[Revenue])"}}, "on": "Two"},
+        {"do": {"copySheet": {}}, "on": "One", "expect": {"tables": [{"sheet": "One", "name": "Sales", "range": "A1:C4", "columns": ["Item", "Revenue", "Cost"]}, {"sheet": "One (2)", "name": "Sales2", "range": "A1:C4", "columns": ["Item", "Revenue", "Cost"]}]}},
+        {"read": true, "on": "One (2)", "expect": {"formulas": {"E1": "=SUM(Sales2[Revenue])"}, "values": {"E1": 60}}},
+        {"do": {"deleteSheet": {}}, "on": "One"},
+        {"read": true, "on": "Two", "expect": {"formulas": {"A1": "=SUM(#REF!)"}, "values": {"A1": {"error": "#REF!"}}, "tables": [{"sheet": "One (2)", "name": "Sales2", "range": "A1:C4", "columns": ["Item", "Revenue", "Cost"]}]}},
+        {"read": true, "on": "Two", "expect": {"values": {"A1": {"error": "#REF!"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §5 (SH-147): an array never spills into a table",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}},
+        {"do": {"enter": {"C6": "=1"}}},
+        {"do": {"enter": {"A6": "=SEQUENCE(2)"}}, "expect": {"values": {"A6": 1, "A7": 2}}},
+        {"do": {"enter": {"E2": "=SEQUENCE(1,2)"}}, "expect": {"values": {"E2": 1}}},
+        {"do": {"enter": {"D2": "=SEQUENCE(2)"}}, "expect": {"values": {"D2": 1}}},
+        {"do": {"enter": {"D1": "Note"}}, "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:C4", "columns": ["Item", "Revenue", "Cost"]}]}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §5 (SH-147): a Formula whose array would cover a table's cells, or stands in one, is #SPILL!",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}},
+        {"do": {"enter": {"D1": "Note"}}},
+        {"do": {"enter": {"D2": "=SEQUENCE(2)"}}, "expect": {"values": {"D2": {"error": "#SPILL!"}}}},
+        {"do": {"defineTable": {"name": "Other", "range": "G2:H3"}}},
+        {"do": {"enter": {"F2": "=SEQUENCE(1,3)"}}, "expect": {"values": {"F2": {"error": "#SPILL!"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §5 (SH-147): a sort of a table's data keeps the Formulas of its rows",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}},
+        {"do": {"enter": {"D1": "Profit"}}},
+        {"do": {"enter": {"D2": "=[@Revenue]-[@Cost]", "D3": "=[@Revenue]-[@Cost]", "D4": "=[@Revenue]-[@Cost]"}}},
+        {"do": {"sort": {"range": "A2:D4", "levels": [{"column": "B", "descending": true}]}}, "expect": {"values": {"D2": 24, "D4": 6}, "tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:D4", "columns": ["Item", "Revenue", "Cost", "Profit"]}]}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §6 (SH-148): a document of version 19 records a Sheet's tables, and opens with them",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Cost", "A2": "1", "B2": "2", "D1": "=SUM(T_1[Cost])"}}},
+        {"do": {"defineTable": {"name": "T_1", "range": "A1:B2"}}},
+        {"read": true, "expect": {"documentJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tables\":[{\"name\":\"T_1\",\"range\":\"A1:B2\",\"columns\":[\"Item\",\"Cost\"]}],\"cells\":[{\"at\":\"A1\",\"text\":\"Item\"},{\"at\":\"B1\",\"text\":\"Cost\"},{\"at\":\"D1\",\"formula\":\"=SUM(T_1[Cost])\"},{\"at\":\"A2\",\"number\":1},{\"at\":\"B2\",\"number\":2}]}"}},
+        {"reopen": "json", "expect": {"values": {"D1": 2}, "tables": [{"sheet": "Sheet1", "name": "T_1", "range": "A1:B2", "columns": ["Item", "Cost"]}]}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §6 (SH-148): a document whose tables no Workbook can hold is refused, and one of version 14 that holds any",
+      "steps": [
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tables\":[{\"name\":\"T_1\",\"range\":\"A1:A2\",\"columns\":[\"Item\"]}],\"cells\":[{\"at\":\"A1\",\"text\":\"Other\"}]}"}, "expect": {"throws": {"refusal": "argument"}}},
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tables\":[{\"name\":\"T_1\",\"range\":\"A1:A2\",\"columns\":[\"Item\"]}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "argument"}}},
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tables\":[{\"name\":\"A1\",\"range\":\"A1:A2\",\"columns\":[\"Item\"]}],\"cells\":[{\"at\":\"A1\",\"text\":\"Item\"}]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tables\":[{\"name\":\"T_1\",\"range\":\"A1:B2\",\"columns\":[\"Item\"]}],\"cells\":[{\"at\":\"A1\",\"text\":\"Item\"}]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tables\":[{\"name\":\"T_1\",\"range\":\"A1:A2\",\"columns\":[\"Item\"]},{\"name\":\"t_1\",\"range\":\"C1:C2\",\"columns\":[\"Item\"]}],\"cells\":[{\"at\":\"A1\",\"text\":\"Item\"},{\"at\":\"C1\",\"text\":\"Item\"}]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tables\":[{\"name\":\"T_1\",\"range\":\"A1:A2\",\"columns\":[\"Item\"]},{\"name\":\"T_2\",\"range\":\"A2:A3\",\"columns\":[\"Item\"]}],\"cells\":[{\"at\":\"A1\",\"text\":\"Item\"},{\"at\":\"A2\",\"text\":\"Item\"}]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":14,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tables\":[{\"name\":\"T_1\",\"range\":\"A1:A2\",\"columns\":[\"Item\"]}],\"cells\":[{\"at\":\"A1\",\"text\":\"Item\"}]}"}, "expect": {"throws": {"refusal": "document"}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §6 (SH-148): a table's look is carried as the file named it",
+      "steps": [
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tables\":[{\"name\":\"T_1\",\"range\":\"A1:A3\",\"columns\":[\"Item\"],\"totals\":true,\"style\":{\"name\":\"TableStyleMedium2\",\"rowStripes\":true}}],\"cells\":[{\"at\":\"A1\",\"text\":\"Item\"}]}"}, "expect": {"tables": [{"sheet": "Sheet1", "name": "T_1", "range": "A1:A3", "columns": ["Item"], "totals": true, "style": "TableStyleMedium2"}], "documentJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"tables\":[{\"name\":\"T_1\",\"range\":\"A1:A3\",\"columns\":[\"Item\"],\"totals\":true,\"style\":{\"name\":\"TableStyleMedium2\",\"rowStripes\":true}}],\"cells\":[{\"at\":\"A1\",\"text\":\"Item\"}]}"}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §6 (SH-148): a Workbook Document records each Sheet's tables with it",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}, "on": "Two"},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}, "on": "Two"},
+        {"do": {"enter": {"A1": "=SUM(Sales[Cost])"}}, "on": "One"},
+        {"reopen": "json", "on": "One"},
+        {"read": true, "on": "One", "expect": {"values": {"A1": 15}, "tables": [{"sheet": "Two", "name": "Sales", "range": "A1:C4", "columns": ["Item", "Revenue", "Cost"]}]}}
+      ]
+    },
+    {
+      "name": "ADR-0833 (SH-143): a table defined, renamed and made a range again, as .NET sends each edit",
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}},
+        {"doWire": "{\"defineTable\":{\"name\":\"Sales\",\"range\":\"A1:C4\",\"hasTotals\":true}}", "expect": {"tables": [{"sheet": "Sheet1", "name": "Sales", "range": "A1:C4", "columns": ["Item", "Revenue", "Cost"], "totals": true}]}},
+        {"doWire": "{\"renameTable\":{\"name\":\"Sales\",\"newName\":\"Orders\"}}", "expect": {"tables": [{"sheet": "Sheet1", "name": "Orders", "range": "A1:C4", "columns": ["Item", "Revenue", "Cost"], "totals": true}]}},
+        {"doWire": "{\"deleteTable\":\"Orders\"}", "expect": {"tables": []}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §7 (SH-149): completion offers the tables, and a table's columns in its brackets",
+      "steps": [
+        {"do": {"enter": {"A1": "Unit Price", "B1": "Units", "C1": "a]b", "A2": "2", "B2": "3", "C2": "1"}}},
+        {"do": {"defineTable": {"name": "Orders", "range": "A1:C2"}}},
+        {"read": true, "expect": {"completions": {"=ord|": {"start": 1, "length": 3, "candidates": [{"name": "Orders", "kind": "sheetTable", "insertText": "Orders", "description": null}]}, "=SUM(orders[un|": {"start": 12, "length": 2, "candidates": [{"name": "Unit Price", "kind": "sheetTableColumn", "insertText": "Unit Price", "description": null}, {"name": "Units", "kind": "sheetTableColumn", "insertText": "Units", "description": null}]}, "=Orders[@u|]": {"start": 9, "length": 1, "candidates": [{"name": "Unit Price", "kind": "sheetTableColumn", "insertText": "[Unit Price]", "description": null}, {"name": "Units", "kind": "sheetTableColumn", "insertText": "Units", "description": null}]}, "=Orders[[a|]]": {"start": 9, "length": 1, "candidates": [{"name": "a]b", "kind": "sheetTableColumn", "insertText": "a']b", "description": null}]}, "=Orders[#|": null, "=Orders[Units]|": null, "=[@u|": null}, "completionsAt": {"B2": {"=[@units|": {"start": 3, "length": 5, "candidates": [{"name": "Units", "kind": "sheetTableColumn", "insertText": "Units", "description": null}]}, "=[a|": {"start": 2, "length": 1, "candidates": [{"name": "a]b", "kind": "sheetTableColumn", "insertText": "a']b", "description": null}]}}}}}
+      ]
+    },
+    {
+      "name": "ADR-0833 §7 (SH-149): the cells a Formula reads of a table on its Sheet are told while it is typed",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"do": {"enter": {"A1": "Item", "B1": "Revenue", "C1": "Cost", "A2": "Tea", "B2": "10", "C2": "4", "A3": "Coffee", "B3": "20", "C3": "5", "A4": "Milk", "B4": "30", "C4": "6"}}, "on": "One"},
+        {"do": {"defineTable": {"name": "Sales", "range": "A1:C4"}}, "on": "One"},
+        {"read": true, "on": "One", "expect": {"references": {"=SUM(Sales[Revenue])+B9": [{"start": 5, "length": 14, "cells": "B2:B4", "linkedColumn": null}, {"start": 21, "length": 2, "cells": "B9", "linkedColumn": null}]}, "referencesAt": {"C3": {"=[@Cost]*Sales[@Revenue]": [{"start": 1, "length": 7, "cells": "C3", "linkedColumn": null}, {"start": 9, "length": 15, "cells": "B3", "linkedColumn": null}]}, "F3": {"=Sales[@Cost]": [{"start": 1, "length": 12, "cells": "C3", "linkedColumn": null}]}}}}
+      ]
+    }
+  ]
+}

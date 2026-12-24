@@ -17,20 +17,30 @@ import { readsItself, whyNotADefinedName, whyNotStoodFor, type HeldName } from '
 import type { Node } from './formulas/nodes';
 import type { Reference } from './formulas/reference';
 import { FormulaSyntaxError } from './formula-syntax-error';
-import { sameInstances, Sheet, type AutoFilterState, type LinkedTable, type Rewritten, type SettledReaders, type SheetRules, type TableState } from './sheet';
+import { sameInstances, Sheet, type AddressedState, type AutoFilterState, type LinkedTable, type Rewritten, type SettledReaders, type SheetRules, type TableState } from './sheet';
 import { SheetAutoFilter, type AutoFilterCriterion } from './auto-filter';
 import { HiddenPositions } from './hidden-positions';
 import { SheetCell, SheetCellSet } from './sheet-cell';
 import { SheetChange, SheetRefusal, SheetRefusedError } from './sheet-change';
 import { isTabColour, SheetDocument, sheetDocumentOf } from './sheet-document';
 import { SheetEdit, WorkbookEdit, type WorkbookEditDone } from './sheet-edit';
+import type { CellState } from './cell-format-change';
 import { checkFrozenPanes, SheetSize } from './sheet-size';
 import { quoteSheetName } from './formulas/reference';
-import type { Value } from './value';
+import { Value } from './value';
+import { StructuredReference } from './formulas/structured-reference';
+import {
+    absoluteReference, cellsOf, dataRows, grown, namedByHeader, overlaps, whyNotASheetTableName, whyNotATable, withoutHolder, type HeldTable, type SheetTable,
+} from './sheet-table';
 import { WorkbookDocument } from './workbook-document';
 
-/** The Workbook's Defined Names, in Excel's order: by name, without regard to case. Never changed in place. @internal */
-export type HeldNames = readonly HeldName[];
+/** What a Workbook defines for its Formulas to read by name. Never changed in place. @internal */
+export interface HeldNames {
+    /** The Defined Names, in Excel's order: by name, without regard to case. */
+    readonly names: readonly HeldName[];
+    /** The Sheet Tables, in the order they were defined. */
+    readonly tables: readonly HeldTable[];
+}
 
 /** A Defined Name of a Workbook (CONTEXT.md, ADR-0832). */
 export interface DefinedName {
@@ -115,10 +125,10 @@ export class Workbook {
     #trying = false;
     #looksMoved = false;
     #settled: SettledReaders | undefined;
-    #names: HeldNames = [];
+    #held: HeldNames = { names: [], tables: [] };
 
     /** The names of `names` by their key without regard to case, made again when the names are others. */
-    #nameIndex: { readonly names: HeldNames; readonly index: ReadonlyMap<string, readonly HeldName[]> } | undefined;
+    #nameIndex: { readonly names: readonly HeldName[]; readonly index: ReadonlyMap<string, readonly HeldName[]> } | undefined;
 
     /** The Linked Tables' state, which every Sheet of the Workbook reads, by name read without regard to case (ADR-0331). @internal */
     readonly tables = new Map<string, TableState>();
@@ -176,6 +186,7 @@ export class Workbook {
             sheet.openFormats(document);
             // Its only Sheet is the one shown, though the document says it was hidden among others (ADR-0735 section 1).
             sheet.setSheetHidden(false);
+            workbook.#openTables(sheet, document);
             workbook.#openNames(document.names);
             sheet.openEntries(document);
             workbook.opened();
@@ -184,6 +195,7 @@ export class Workbook {
         const workbook = new Workbook(SheetDocument.resolveCulture(document.culture), document.sheets.map(s => s.name), size);
         for (const table of document.linkedTables) workbook.#first.declare(table.name, table.columns, table.keyColumns);
         document.sheets.forEach((sheet, i) => workbook.#sheetAt(i).openFormats(sheet));
+        document.sheets.forEach((sheet, i) => { workbook.#openTables(workbook.#sheetAt(i), sheet); });
         workbook.#openNames(document.names);
         document.sheets.forEach((sheet, i) => workbook.#sheetAt(i).openEntries(sheet));
         const shown = workbook.find(document.shown);
@@ -301,7 +313,7 @@ export class Workbook {
 
     /** The Workbook's Defined Names, by name without regard to case, the Workbook's own before a Sheet's. Change them through `do`. */
     get names(): DefinedName[] {
-        return this.#names.map(n => ({ name: n.name, sheet: n.scope?.name, refersTo: definedText(n), ...(n.hidden ? { hidden: true } : {}) }));
+        return this.#held.names.map(n => ({ name: n.name, sheet: n.scope?.name, refersTo: definedText(n), ...(n.hidden ? { hidden: true } : {}) }));
     }
 
     /**
@@ -329,18 +341,18 @@ export class Workbook {
 
     /** The names a Formula on `sheet` reads unqualified, those hidden left out: each that Sheet's own or the Workbook's. @internal */
     namesOffered(sheet: Sheet): string[] {
-        return this.#names.filter(n => !n.hidden && this.findName(n.name, undefined, sheet) === n).map(n => n.name);
+        return this.#held.names.filter(n => !n.hidden && this.findName(n.name, undefined, sheet) === n).map(n => n.name);
     }
 
     /** The names as the Workbook holds them. @internal */
     get heldNames(): HeldNames {
-        return this.#names;
+        return this.#held;
     }
 
     /** What a name reads on `from`: that Sheet's own, else the Workbook's; qualified, the named Sheet's own, else the Workbook's. @internal */
     findName(name: string, qualifier: string | undefined, from: Sheet | undefined): HeldName | undefined {
-        if (this.#names.length === 0) return undefined;
-        if (this.#nameIndex?.names !== this.#names) this.#nameIndex = { names: this.#names, index: indexOfNames(this.#names) };
+        if (this.#held.names.length === 0) return undefined;
+        if (this.#nameIndex?.names !== this.#held.names) this.#nameIndex = { names: this.#held.names, index: indexOfNames(this.#held.names) };
         return this.#findAmong(this.#nameIndex.index, name, qualifier, from);
     }
 
@@ -352,26 +364,277 @@ export class Workbook {
         return same.find(n => n.scope !== undefined && n.scope === scope) ?? same.find(n => n.scope === undefined);
     }
 
+    // ---- Sheet Tables (Workbook.Tables.cs; ADR-0833) ----
+
+    /**
+     * The Sheet Table named `name`, without regard to case, and the Sheet it is on; `undefined` where none is named so.
+     * Define and change one through `do`.
+     */
+    findTable(name: string): { readonly sheet: Sheet; readonly table: SheetTable } | undefined {
+        const held = this.#tableNamed(name);
+        return held === undefined ? undefined : { sheet: held.sheet, table: withoutHolder(held) };
+    }
+
+    /** `name` with the first number from 2 after it that no table, Defined Name or Linked Table has. */
+    #freeTableName(name: string): string {
+        for (let n = 2; ; n++) {
+            const free = `${name}${String(n)}`;
+            if (this.#tableNamed(free) === undefined && !this.tables.has(ignoreCaseKey(free)) && !this.#held.names.some(h => equalsIgnoreCase(h.name, free))) return free;
+        }
+    }
+
+    #tableNamed(name: string): HeldTable | undefined {
+        return this.#held.tables.find(t => equalsIgnoreCase(t.name, name));
+    }
+
+    /** The table named `name`, or for no name the one that holds `at` on `sheet`. @internal */
+    tableRead(name: string, sheet: Sheet, at: CellAddress): HeldTable | undefined {
+        if (this.#held.tables.length === 0) return undefined;
+        return name.length > 0 ? this.#tableNamed(name) : this.#held.tables.find(t => t.sheet === sheet && t.range.contains(at));
+    }
+
+    /**
+     * Why no table can be named `name` over `range` of `sheet`, or `undefined` when one can: it is no name, another table,
+     * a Defined Name or a Linked Table has it, the range is no table's, or it shares cells with another table or an array's.
+     * `replacing` is the table whose place it takes. @internal
+     */
+    whyNotTable(table: Omit<HeldTable, 'id'>, replacing?: HeldTable): string | undefined {
+        const { name, sheet, range } = table;
+        const others = this.#held.tables.filter(t => t !== replacing);
+        const why = whyNotASheetTableName(name);
+        if (why !== undefined) return why;
+        if (others.some(t => equalsIgnoreCase(t.name, name))) return `A table of the Workbook is already named '${name}'.`;
+        if (this.#held.names.some(n => equalsIgnoreCase(n.name, name))) return `'${name}' is a Defined Name of the Workbook.`;
+        if (this.tables.has(ignoreCaseKey(name))) return `'${name}' is a Linked Table's name.`;
+        const whyNot = whyNotATable(range, table.columns, table.hasHeaders, table.hasTotals);
+        if (whyNot !== undefined) return whyNot;
+        const other = others.find(t => t.sheet === sheet && overlaps(t.range, range));
+        if (other !== undefined) return `${range.toString()} shares cells with the table '${other.name}'.`;
+        return sheet.holdsSpill(range) ? `${range.toString()} holds a Formula's array, which a table does not.` : undefined;
+    }
+
+    /**
+     * Does `operation`, an edit on `sheet`, and what the Sheet Tables then do of their own: a column named again by its
+     * header cell, the Formulas that read a column or a table that has gone rewritten, and a row or a column typed beside a
+     * table taken into it. @internal
+     */
+    followingTables<T>(sheet: Sheet, edit: SheetEdit, operation: () => T): { readonly done: T; readonly followed: TablesFollowed | undefined } {
+        const before = this.#held;
+        const room = new Map(before.tables.filter(t => t.sheet === sheet && edit.typesEntries && !sheet.isProtected).map(t => [t.id, sheet.roomBeside(t, edit.ranges)] as const));
+        const done = operation();
+        if (before.tables.length === 0 && this.#held.tables.length === 0) return { done, followed: undefined };
+        return { done, followed: this.#follow(sheet, before, room, edit.insertedRows) };
+    }
+
+    #follow(sheet: Sheet, before: HeldNames, room: ReadonlyMap<symbol, TableRoom>, insertedRows: readonly [number, number] | undefined): TablesFollowed | undefined {
+        const from = this.#sheets.includes(sheet) ? sheet : this.#first;
+        const now = this.#held;
+        const writes = new Map<Sheet, Map<number, AddressedState>>();
+        const write = (on: Sheet, address: CellAddress, state: CellState): void => {
+            let list = writes.get(on);
+            if (list === undefined) writes.set(on, list = new Map<number, AddressedState>());
+            list.set(address.key, { address, state });
+        };
+        const stateAt = (on: Sheet, address: CellAddress): CellState => writes.get(on)?.get(address.key)?.state ?? on.recordedAt(address);
+        const filters: { readonly sheet: Sheet; readonly before: AutoFilterState; readonly after: AutoFilterState }[] = [];
+        const renamed = new Map<symbol, ReadonlyMap<string, string>>();
+        const tables = now.tables.map(table => {
+            if (table.sheet !== sheet) return table;
+            let next = table;
+            const beside = room.get(table.id);
+            if (beside !== undefined) next = this.#grownInto(next, beside);
+            if (next.hasHeaders) {
+                const header = next.range.first;
+                const texts = next.columns.map((_, i) => sheet.headerText(new CellAddress(header.row, header.column + i)));
+                const columns = namedByHeader(texts, next.columns);
+                const names = new Map<string, string>();
+                columns.forEach((column, i) => {
+                    const was = elementAt(next.columns, i);
+                    if (was !== '' && was !== column) names.set(ignoreCaseKey(was), column);
+                    const address = new CellAddress(header.row, header.column + i);
+                    const entry = Entry.fromValue(Value.fromText(column));
+                    if (!Entry.same(sheet.getEntry(address), entry)) write(sheet, address, sheet.recordedAt(address).withEntry(entry));
+                });
+                if (names.size > 0) renamed.set(next.id, names);
+                if (columns.some((column, i) => column !== next.columns[i])) next = { ...next, columns };
+            } else if (next.columns.includes('')) {
+                next = { ...next, columns: namedByHeader(next.columns, next.columns) };
+            }
+            // The rows it took in, and the rows inserted inside it, hold each column's own Formula.
+            const [, last] = dataRows(next);
+            const [, lastBefore] = dataRows(table);
+            const [firstNew, lastNew] = last > lastBefore ? [lastBefore + 1, last] : insertedRows ?? [0, -1];
+            this.#fillColumns(next, firstNew, lastNew, last > lastBefore, write);
+            const filter = sheet.autoFilterState;
+            if (next !== table && filter.filter !== undefined && !next.range.equals(table.range) && filter.filter.range.equals(filterRange(table))) {
+                filters.push({ sheet, before: filter, after: { filter: SheetAutoFilter.of(filterRange(next), filter.filter.criteria), filtered: filter.filtered } });
+            }
+            return next;
+        });
+        const held: HeldNames = tables.some((t, i) => t !== now.tables[i]) ? { ...now, tables } : now;
+        const gone = new Set(before.tables.filter(t => !held.tables.some(h => h.id === t.id)).map(t => ignoreCaseKey(t.name)));
+        for (const t of held.tables) gone.delete(ignoreCaseKey(t.name));
+        const spelled = this.#respelled(held, gone, renamed, (on, address) => stateAt(on, address).entry, (on, address, entry) => { write(on, address, stateAt(on, address).withEntry(entry)); });
+        if (spelled === now && writes.size === 0 && filters.length === 0) return undefined;
+        const cells = [...writes].map(([on, list]) => ({ sheet: on, before: on.record([...list.values()].map(s => s.address)), after: [...list.values()] }));
+        const put = (names: HeldNames, which: 'before' | 'after'): SheetChange => {
+            for (const f of filters) f.sheet.setAutoFilterState(f[which]);
+            const changes = [this.setNames(from, names)];
+            for (const each of cells) {
+                const change = each.sheet.restore(each[which]);
+                if (each.sheet === from) changes.push(change);
+                else this.collect(each.sheet, change);
+            }
+            const change = SheetChange.merge(changes);
+            if (from === sheet) return change;
+            this.collect(from, change);
+            return SheetChange.none;
+        };
+        return { change: put(spelled, 'after'), undo: () => put(now, 'before'), redo: () => put(spelled, 'after') };
+    }
+
+    /** The table with the rows typed below it and the columns typed beside its header taken in, as Excel takes them (ADR-0833). */
+    #grownInto(table: HeldTable, room: TableRoom): HeldTable {
+        const { sheet } = table;
+        const free = (range: CellRange): boolean => !this.#held.tables.some(t => t !== table && t.sheet === sheet && overlaps(t.range, range)) && !sheet.holdsSpill(range);
+        const { first, last } = table.range;
+        let rows = 0;
+        const row = (at: number): CellRange => new CellRange(new CellAddress(at, first.column), new CellAddress(at, last.column));
+        // A row of Formulas alone is a total typed under the table: taken in, it would be counted in itself.
+        while (rows < room.rows && sheet.holdsConstant(row(last.row + rows + 1)) && free(row(last.row + rows + 1))) rows++;
+        if (rows > 0) return grown(table, rows, []);
+        let columns = 0;
+        const column = (at: number): CellRange => new CellRange(new CellAddress(first.row, at), new CellAddress(last.row, at));
+        while (columns < room.columns && sheet.holdsConstant(new CellRange(new CellAddress(first.row, last.column + columns + 1))) && free(column(last.column + columns + 1))) columns++;
+        return columns === 0 ? table : grown(table, 0, Array.from({ length: columns }, () => ''));
+    }
+
+    /** Fills rows new to a table with the Formula every other row of a column holds, moved as a copy moves it, and with its row's format where they came from below. */
+    #fillColumns(table: HeldTable, firstNew: number, lastNew: number, formats: boolean, write: (sheet: Sheet, address: CellAddress, state: CellState) => void): void {
+        const [from, to] = dataRows(table);
+        const { sheet } = table;
+        if (lastNew < firstNew || firstNew < from || lastNew > to || to - from === lastNew - firstNew) return;
+        const model = firstNew > from ? from : lastNew + 1;
+        const beside = firstNew > from ? firstNew - 1 : lastNew + 1;
+        for (let i = 0; i < table.columns.length; i++) {
+            const column = table.range.first.column + i;
+            const formula = sheet.getEntry(new CellAddress(model, column));
+            let calculated = formula?.isFormula === true;
+            for (let row = from; row <= to && calculated; row++) {
+                if (row < firstNew || row > lastNew) calculated = Entry.same(sheet.getEntry(new CellAddress(row, column)), formula?.movedBy(row - model, 0));
+            }
+            for (let row = firstNew; row <= lastNew; row++) {
+                const address = new CellAddress(row, column);
+                let state = sheet.recordedAt(address);
+                if (formats && !sheet.isFormatted(address)) state = sheet.recordedAt(new CellAddress(beside, column)).withEntry(state.entry);
+                if (calculated && state.entry === undefined) state = state.withEntry(formula?.movedBy(row - model, 0));
+                if (!state.sameRecord(sheet.recordedAt(address))) write(sheet, address, state);
+            }
+        }
+    }
+
+    /**
+     * The names of `held`, and every Formula, with the columns of `renamed` tables spelled anew and what reads a table of
+     * `gone` written `#REF!`; each Formula that changes is given to `write`.
+     */
+    #respelled(held: HeldNames, gone: ReadonlySet<string>, renamed: ReadonlyMap<symbol, ReadonlyMap<string, string>>,
+        entryAt: (sheet: Sheet, address: CellAddress) => Entry | undefined, write: (sheet: Sheet, address: CellAddress, entry: Entry) => void): HeldNames {
+        if (gone.size === 0 && renamed.size === 0) return held;
+        const spell = (sheet: Sheet | undefined, address: CellAddress | undefined) => (reference: StructuredReference): string | undefined => {
+            if (gone.has(ignoreCaseKey(reference.table))) return '#REF!';
+            const table = held.tables.find(t => (reference.table.length > 0 ? equalsIgnoreCase(t.name, reference.table) : t.sheet === sheet && address !== undefined && t.range.contains(address)));
+            const names = table === undefined ? undefined : renamed.get(table.id);
+            return names === undefined ? undefined : reference.of(reference.table, column => names.get(ignoreCaseKey(column)) ?? column).write();
+        };
+        const bare = () => (name: string): string | undefined => (gone.has(ignoreCaseKey(name)) ? '#REF!' : undefined);
+        return this.#spellTables(held, spell, bare, entryAt, write);
+    }
+
+    #spellTables(held: HeldNames, spell: (sheet: Sheet | undefined, address: CellAddress | undefined) => (reference: StructuredReference) => string | undefined,
+        bare: (sheet: Sheet | undefined) => (name: string) => string | undefined, entryAt: (sheet: Sheet, address: CellAddress) => Entry | undefined,
+        write: (sheet: Sheet, address: CellAddress, entry: Entry) => void): HeldNames {
+        for (const sheet of this.#sheets) {
+            for (const { address } of sheet.formulaEntries()) {
+                const entry = entryAt(sheet, address);
+                if (entry === undefined) continue;
+                const spelled = Entry.respelled(entry, spell(sheet, address), bare(sheet));
+                if (spelled !== entry) write(sheet, address, spelled);
+            }
+        }
+        const names = held.names.map(n => {
+            const refersTo = Entry.respelled(n.refersTo, spell(undefined, undefined), bare(undefined));
+            return refersTo === n.refersTo ? n : { ...n, refersTo };
+        });
+        return names.some((n, i) => n !== held.names[i]) ? { ...held, names } : held;
+    }
+
+    /**
+     * Holds `table` in the place of `was` — a table defined, named or shaped anew, or, `undefined`, made a range again — with
+     * the Formulas that read it by name spelled for it: what changed on its Sheet. @internal
+     */
+    setTable(sheet: Sheet, was: HeldTable | undefined, table: HeldTable | undefined): { change: SheetChange; undo: () => SheetChange; redo: () => SheetChange } {
+        const before = this.#held;
+        const tables = was === undefined ? [...before.tables, ...(table === undefined ? [] : [table])] : before.tables.flatMap(t => (t !== was ? [t] : table === undefined ? [] : [table]));
+        let after: HeldNames = { ...before, tables };
+        const writes = new Map<Sheet, AddressedState[]>();
+        if (was !== undefined && (table === undefined || table.name !== was.name)) {
+            const reads = (name: string, on: Sheet | undefined, address: CellAddress | undefined): boolean =>
+                (name.length > 0 ? equalsIgnoreCase(name, was.name) : on === was.sheet && address !== undefined && was.range.contains(address));
+            // Made a range again, what read it reads its cells, as Excel's Convert to Range leaves them.
+            const asCells = (reference: StructuredReference, on: Sheet | undefined, address: CellAddress | undefined): string => {
+                const cells = cellsOf(was, reference, on, address?.row);
+                if (cells === 'refused') return '#REF!';
+                if (!(cells instanceof CellRange)) return cells;
+                const written = absoluteReference(cells, on === was.sheet ? undefined : was.sheet.name);
+                return (reference.rows === 'thisRow' ? written.with({ row1Absolute: false, row2Absolute: false }) : written).write();
+            };
+            after = this.#spellTables(after,
+                (on, address) => reference => (!reads(reference.table, on, address) ? undefined
+                    : table === undefined ? asCells(reference, on, address) : reference.of(reference.table.length === 0 ? '' : table.name).write()),
+                on => name => (!equalsIgnoreCase(name, was.name) ? undefined
+                    : table === undefined ? asCells(new StructuredReference(name, undefined, undefined, undefined), on, undefined) : table.name),
+                (on, address) => on.getEntry(address),
+                (on, address, entry) => {
+                    const state = { address, state: on.recordedAt(address).withEntry(entry) };
+                    const list = writes.get(on);
+                    if (list === undefined) writes.set(on, [state]);
+                    else list.push(state);
+                });
+        }
+        const cells = [...writes].map(([on, list]) => ({ sheet: on, before: on.record(list.map(s => s.address)), after: list }));
+        const put = (names: HeldNames, which: 'before' | 'after'): SheetChange => {
+            sheet.countChange();
+            const changes = [this.setNames(sheet, names)];
+            for (const each of cells) {
+                const change = each.sheet.restore(each[which]);
+                if (each.sheet === sheet) changes.push(change);
+                else this.collect(each.sheet, change);
+            }
+            return SheetChange.merge(changes);
+        };
+        return { change: put(after, 'after'), undo: () => put(before, 'before'), redo: () => put(after, 'after') };
+    }
+
     /** Holds `names` without reading any Formula again, for an operation that then does. @internal */
     holdNames(names: HeldNames): void {
-        if (names === this.#names) return;
-        this.#names = names;
+        if (names === this.#held) return;
+        this.#held = names;
         // A rule's Formula may read one (ADR-0832).
         this.forgetLooks();
     }
 
     /** The names with their Formulas' References mapped, as every Formula's are; the same list when nothing changes. @internal */
     mapNames(map: (reference: Reference) => Reference | undefined, requalify?: (qualifier: string) => string | undefined): HeldNames {
-        const mapped = this.#names.map(n => {
+        const mapped = this.#held.names.map(n => {
             const refersTo = Entry.rewrite(n.refersTo, map, requalify);
             return refersTo === n.refersTo ? n : { ...n, refersTo };
         });
-        return mapped.some((n, i) => n !== this.#names[i]) ? mapped : this.#names;
+        return mapped.some((n, i) => n !== this.#held.names[i]) ? { ...this.#held, names: mapped } : this.#held;
     }
 
     /** Holds `names`, and computes every Formula that reads a name again: what it changed on `initiator`. @internal */
     setNames(initiator: Sheet, names: HeldNames): SheetChange {
-        if (names === this.#names) return SheetChange.none;
+        if (names === this.#held) return SheetChange.none;
         this.holdNames(names);
         const readers = new SheetCellSet(this.#sheets.flatMap(sheet => sheet.rebindNames()));
         return readers.size === 0 ? SheetChange.none : initiator.recalculateCells(readers);
@@ -379,11 +642,11 @@ export class Workbook {
 
     /** The names with `name` standing for `refersTo` in `scope`, replacing one of the same name there; or without it (`undefined`). @internal */
     namesWith(name: string, scope: Sheet | undefined, refersTo: Entry | undefined, hidden = false): HeldNames {
-        const others = this.#names.filter(n => n.scope !== scope || !equalsIgnoreCase(n.name, name));
-        return refersTo === undefined ? others : this.#inOrder([...others, { name, scope, refersTo, hidden }]);
+        const others = this.#held.names.filter(n => n.scope !== scope || !equalsIgnoreCase(n.name, name));
+        return { ...this.#held, names: refersTo === undefined ? others : this.#inOrder([...others, { name, scope, refersTo, hidden }]) };
     }
 
-    #inOrder(names: readonly HeldName[]): HeldNames {
+    #inOrder(names: readonly HeldName[]): readonly HeldName[] {
         const rank = (n: HeldName): number => (n.scope === undefined ? -1 : this.#sheets.indexOf(n.scope));
         return names.map(n => ({ n, key: ignoreCaseKey(n.name), rank: rank(n) }))
             .toSorted((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : a.rank - b.rank)).map(({ n }) => n);
@@ -397,6 +660,7 @@ export class Workbook {
         const why = whyNotADefinedName(name);
         if (why !== undefined) return why;
         if (this.tables.has(ignoreCaseKey(name))) return `'${name}' is a Linked Table's name.`;
+        if (this.#tableNamed(name) !== undefined) return `'${name}' is a table's name.`;
         const whyNot = whyNotStoodFor(name, refersTo);
         if (whyNot !== undefined) return whyNot;
         return this.#readsItself(this.namesWith(name, scope, refersTo), name, scope) ? `'${name}' would stand for itself.` : undefined;
@@ -409,7 +673,7 @@ export class Workbook {
     }
 
     /** Whether `name` in `scope` reads itself, however far round, were the names to stand as `names`. */
-    #readsItself(names: HeldNames, name: string, scope: Sheet | undefined): boolean {
+    #readsItself({ names }: HeldNames, name: string, scope: Sheet | undefined): boolean {
         const own = names.find(n => n.scope === scope && equalsIgnoreCase(n.name, name));
         if (own === undefined) return false;
         const index = indexOfNames(names);
@@ -421,14 +685,27 @@ export class Workbook {
         return Entry.rewrite(sheet.inOwnName(refersTo), r => (r.sheetName === undefined ? r.with({ sheetName: sheet.name }) : r), q => q);
     }
 
+    #openTables(sheet: Sheet, { tables, cells }: SheetDocument): void {
+        if (tables.length === 0) return;
+        const headers = new Map(cells.map(cell => [cell.address.key, cell.entry] as const));
+        for (const table of tables) {
+            const why = this.whyNotTable({ ...table, sheet });
+            if (why !== undefined) throw new RangeError(why);
+            const { first } = table.range;
+            const misnamed = table.hasHeaders ? table.columns.findIndex((column, i) => headers.get(new CellAddress(first.row, first.column + i).key)?.constant?.text !== column) : -1;
+            if (misnamed >= 0) throw new RangeError(`The table '${table.name}' names a column '${elementAt(table.columns, misnamed)}', which its header cell does not hold.`);
+            this.#held = { ...this.#held, tables: [...this.#held.tables, { ...table, sheet, id: Symbol(table.name) }] };
+        }
+    }
+
     #openNames(names: readonly DefinedName[]): void {
         for (const { name, sheet, refersTo, hidden } of names) {
             const scope = sheet === undefined ? undefined : this.#named(sheet);
-            if (this.#names.some(n => n.scope === scope && equalsIgnoreCase(n.name, name))) throw new RangeError(`The Defined Name '${name}' is defined twice.`);
+            if (this.#held.names.some(n => n.scope === scope && equalsIgnoreCase(n.name, name))) throw new RangeError(`The Defined Name '${name}' is defined twice.`);
             const entry = Entry.fromFormula(refersTo);
             const why = this.whyNotAName(name, scope, entry);
             if (why !== undefined) throw new RangeError(why);
-            this.#names = this.namesWith(name, scope, entry, hidden === true);
+            this.#held = this.namesWith(name, scope, entry, hidden === true);
         }
     }
 
@@ -445,8 +722,25 @@ export class Workbook {
             if (refusal !== undefined) throw new SheetRefusedError(refusal);
             let done: WorkbookEditDone | undefined;
             const change = this.collecting(() => {
-                const result = edit.applyIn(this, target);
-                done = result;
+                const { done: result, followed } = this.followingTables(target, edit, () => edit.applyIn(this, target));
+                if (followed === undefined) {
+                    done = result;
+                    return { sheet: result.sheet, change: result.change };
+                }
+                done = {
+                    sheet: result.sheet,
+                    change: result.change,
+                    undo: () => this.asOneChange(() => {
+                        this.collect(target, followed.undo());
+                        return result.undo();
+                    }),
+                    redo: () => this.asOneChange(() => {
+                        const again = result.redo();
+                        this.collect(target, followed.redo());
+                        return again;
+                    }),
+                };
+                this.collect(target, followed.change);
                 return { sheet: result.sheet, change: result.change };
             });
             if (done === undefined) throw new Error('Internal: a Sheet operation done says what it did.');
@@ -819,7 +1113,8 @@ export class Workbook {
      */
     declareLinkedTable(name: string, columns: readonly string[], key: string | readonly string[] = []): WorkbookChange {
         const keyColumns = typeof key === 'string' ? [key] : key;
-        if (this.#names.some(n => equalsIgnoreCase(n.name, name))) throw new RangeError(`'${name}' is a Defined Name of the Workbook.`);
+        if (this.#held.names.some(n => equalsIgnoreCase(n.name, name))) throw new RangeError(`'${name}' is a Defined Name of the Workbook.`);
+        if (this.#tableNamed(name) !== undefined) throw new RangeError(`'${name}' is a table of the Workbook.`);
         const first = this.#first;
         return this.collectOn(first, () => first.declareLinkedTable(name, columns, keyColumns));
     }
@@ -1159,11 +1454,11 @@ export class Workbook {
      */
     renameSheet(sheet: Sheet, name: string): SheetRename {
         const oldName = sheet.name;
-        if (oldName === name) return { change: SheetChange.none, oldName, rewritten: { entries: [], rules: [] }, namesBefore: this.#names };
+        if (oldName === name) return { change: SheetChange.none, oldName, rewritten: { entries: [], rules: [] }, namesBefore: this.#held };
         const refusal = this.nameTaken(name, sheet);
         if (refusal !== undefined) throw new SheetRefusedError(refusal);
         const rewritten: Rewritten = { entries: [], rules: [] };
-        const namesBefore = this.#names;
+        const namesBefore = this.#held;
         const change = this.#reshape(sheet, dirty => {
             const requalify = (qualifier: string): string => (Sheet.names(qualifier, oldName) ? name : qualifier);
             // Either end of a 3D Reference's span is renamed as a qualifier is (ADR-0331 §7).
@@ -1276,8 +1571,8 @@ export class Workbook {
             this.#sheets.splice(index, 1);
             if (deleting) {
                 const name = sheet.name;
-                // A Sheet's own names go with it, as in Excel (ADR-0832).
-                this.#names = this.#names.filter(n => n.scope !== sheet);
+                // A Sheet's own names and its tables go with it, as in Excel (ADR-0832, ADR-0833).
+                this.holdNames({ names: this.#held.names.filter(n => n.scope !== sheet), tables: this.#held.tables.filter(t => t.sheet !== sheet) });
                 this.#rewrite(
                     r => (r.isThreeD ? deleted(r, before, name) : r.sheetName !== undefined && Sheet.names(r.sheetName, name) ? undefined : r),
                     q => (Sheet.names(q, name) ? undefined : q), rewritten, dirty);
@@ -1345,16 +1640,32 @@ export class Workbook {
                 copy.replaceEntry(cell.address, Entry.rewrite(entry, map, requalify));
                 dirty.add(new SheetCell(copy, cell.address));
             }
+            // The copy has tables of its own, each named as Excel names one, which its Formulas read (ADR-0833).
+            const own = new Map<string, string>();
+            for (const table of this.#held.tables.filter(t => t.sheet === source)) {
+                const named = this.#freeTableName(table.name);
+                own.set(ignoreCaseKey(table.name), named);
+                this.holdNames({ ...this.#held, tables: [...this.#held.tables, { ...table, name: named, sheet: copy, id: Symbol(named) }] });
+            }
+            if (own.size > 0) {
+                const ownOf = (table: string): string | undefined => own.get(ignoreCaseKey(table));
+                for (const { address, entry } of copy.formulaEntries()) {
+                    copy.replaceEntry(address, Entry.respelled(entry, r => {
+                        const ownName = ownOf(r.table);
+                        return ownName === undefined ? undefined : r.of(ownName).write();
+                    }, ownOf));
+                }
+            }
             // As Excel's copy: the copy has its own of each name the source has, and of each of the Workbook's that names its cells (ADR-0832).
             const copied: HeldName[] = [];
-            for (const held of this.#names) {
+            for (const held of this.#held.names) {
                 if (held.scope !== undefined && held.scope !== source) continue;
                 const refersTo = Entry.rewrite(held.refersTo,
                     r => (!r.isThreeD && Sheet.names(r.sheetName, sourceName) ? r.with({ sheetName: name }) : r), q => (Sheet.names(q, sourceName) ? name : q));
-                if (held.scope === undefined && (refersTo === held.refersTo || this.#names.some(n => n.scope === source && equalsIgnoreCase(n.name, held.name)))) continue;
+                if (held.scope === undefined && (refersTo === held.refersTo || this.#held.names.some(n => n.scope === source && equalsIgnoreCase(n.name, held.name)))) continue;
                 copied.push({ ...held, scope: copy, refersTo });
             }
-            if (copied.length > 0) this.#names = this.#inOrder([...this.#names, ...copied]);
+            if (copied.length > 0) this.holdNames({ ...this.#held, names: this.#inOrder([...this.#held.names, ...copied]) });
         });
         return { sheet: copy, change };
     }
@@ -1460,12 +1771,31 @@ export class Workbook {
     }
 }
 
+/** What the Sheet Tables did of their own after an operation (ADR-0833). @internal */
+export interface TablesFollowed {
+    readonly change: SheetChange;
+    readonly undo: () => SheetChange;
+    readonly redo: () => SheetChange;
+}
+
+/** How many blank rows below a table, and blank columns beside it, an edit may type into. @internal */
+export interface TableRoom {
+    readonly rows: number;
+    readonly columns: number;
+}
+
+/** The cells an AutoFilter over the table filters: all but its totals row. */
+function filterRange(table: SheetTable): CellRange {
+    const { first, last } = table.range;
+    return new CellRange(first, new CellAddress(last.row - Number(table.hasTotals), last.column));
+}
+
 function definedText(held: HeldName): string {
     if (held.refersTo.formula === undefined) throw new Error('Internal: a Defined Name stands for a Formula.');
     return held.refersTo.formula;
 }
 
-function indexOfNames(names: HeldNames): ReadonlyMap<string, readonly HeldName[]> {
+function indexOfNames(names: readonly HeldName[]): ReadonlyMap<string, readonly HeldName[]> {
     const index = new Map<string, HeldName[]>();
     for (const held of names) {
         const key = ignoreCaseKey(held.name);

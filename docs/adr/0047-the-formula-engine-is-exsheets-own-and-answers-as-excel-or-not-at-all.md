@@ -15,6 +15,9 @@ a correctly rounded ln and e^x. See "The platform's math library is not used", a
 *(2026-12-24: a name that nothing in the Formula binds is a Defined Name's where the Workbook defines one, and `#NAME?`
 otherwise, [ADR-0832](./0832-a-defined-name-stands-for-an-absolute-formula-and-is-the-workbooks-or-one-sheets-own.md).)*
 
+*(2026-12-24: a structured reference reads a Sheet Table too, in every form Excel documents,
+[ADR-0833](./0833-a-sheet-table-names-a-range-of-a-sheet-and-its-columns.md).)*
+
 *(Decided with the user, 2026-09-27, in the design grilling that started ExSheet —
 [ADR-0046](./0046-exsheet-is-a-general-purpose-sheet-drawn-by-exgrid-as-its-consumer.md).)*
 

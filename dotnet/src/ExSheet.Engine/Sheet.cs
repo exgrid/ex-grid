@@ -82,6 +82,7 @@ public sealed partial class Sheet
         // Its Workbook's only Sheet is the one shown, though the document says it was hidden among others (ADR-0735 section 1).
         sheet.SetSheetHidden(false);
         sheet.Workbook.OpenNames(document.Names);
+        sheet.Workbook.OpenTables(sheet, document);
         sheet.OpenEntries(document);
         sheet.Workbook.Opened();
         return sheet;
@@ -167,6 +168,7 @@ public sealed partial class Sheet
             ConditionalFormats = _conditionalFormats,
             DataValidations = _dataValidations, Annotations = _annotations.List,
             Names = names ?? [],
+            Tables = Tables,
             Columns = Runs(_columnFormats),
             Rows = Runs(_rowFormats),
             ColumnWidths = WidthRuns(),
@@ -332,7 +334,7 @@ public sealed partial class Sheet
             {
                 entry = Entry.FromValue(Value.FromText(text));
             }
-            return (entry is null ? null : InDeclaredCase(InOwnName(entry)), null);
+            return (entry is null ? null : InDeclaredCase(InOwnName(entry), address), null);
         }
         // A date or a percentage typed into a General cell gives the cell its format, as in Excel.
         var (value, format) = ConstantParser.ParseWithFormat(text, Culture);
@@ -347,7 +349,7 @@ public sealed partial class Sheet
             // as a pasted Formula that cannot be read is (ADR-0048); typed, it is refused.
             signed = null;
         }
-        if (signed is not null) return (InDeclaredCase(InOwnName(signed)), null);
+        if (signed is not null) return (InDeclaredCase(InOwnName(signed), address), null);
         // A plain number typed into a cell that shows percentages is read as a percentage,
         // Excel's automatic percent entry (on by default): 0.5 into a 0% cell is 0.005
         // (LVL-015, ADR-0047 second run). Only typed; a paste is taken as it is.

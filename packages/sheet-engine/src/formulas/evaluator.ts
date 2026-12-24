@@ -368,7 +368,12 @@ export class Evaluator {
                 if (reference.spilled) return sheet.spill(new CellAddress(reference.row1, reference.column1));
                 return Operand.ofArea(reference.area, sheet);
             }
-            case 'structuredReference': return this.cells.tableColumn(node.table, node.column);
+            case 'structuredReference': {
+                // A Linked Table is read by its columns alone (ADR-0049); a Sheet Table's cells stand in a structured reference's place (ADR-0833).
+                const { table, columnAlone } = node.structured;
+                if (columnAlone !== undefined) return this.cells.tableColumn(table, columnAlone);
+                return this.cells.isLinkedTable(table) ? this.refuseName() : Operand.ofError('#NAME?');
+            }
             case 'name':
                 return this.#namesLinkedTable(node) ? this.refuseName() : Operand.ofError('#NAME?');
             case 'intersection':

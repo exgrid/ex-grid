@@ -21,6 +21,7 @@ import {
     BinaryNode, BooleanNode, ErrorNode, FunctionNode, IntersectionNode, InvokeNode, LambdaNode, LetBinding, LetNode, MissingNode, NameNode, NumberNode,
     ParenthesesNode, PercentNode, ReferenceNode, StructuredReferenceNode, TextNode, UnaryNode, type Node,
 } from './nodes';
+import type { StructuredReference } from './structured-reference';
 
 /**
  * The most levels of nested functions a Formula holds, a `LET` counted as one: 64, Excel's own limit, past which
@@ -61,7 +62,9 @@ export interface FormulaNames {
     /** How many draws are counted before the Formula's first (ADR-0180). */
     readonly firstPlace: number;
     /** What the name no `LET` binds stands for, `qualifier` being the Sheet's name before it; `undefined` for none. */
-    resolve(name: string, qualifier: string | undefined): LetBinding | undefined;
+    resolve(name: string, qualifier: string | undefined, called: boolean): LetBinding | undefined;
+    /** What is computed in a structured reference's place, where it reads a Sheet Table (ADR-0833); `undefined` for any other. */
+    table(reference: StructuredReference): Node | undefined;
 }
 
 /** Parses a Formula with the Defined Names it reads bound. One the engine reads on its own is refused here only past `mostNesting`. */
@@ -253,8 +256,8 @@ class Parser {
                 return new ReferenceNode(t.reference);
             case 'structuredReference':
                 this.#next();
-                if (t.tableName === undefined) throw new Error('Internal: a structured reference token holds its table.');
-                return new StructuredReferenceNode(t.tableName, t.text);
+                if (t.structured === undefined) throw new Error('Internal: a structured reference token holds what it names.');
+                return this.#names?.table(t.structured) ?? new StructuredReferenceNode(t.structured);
             case 'leftParenthesis': {
                 this.#enter(this.#next());
                 const inner = this.#parseComparison();
@@ -264,11 +267,11 @@ class Parser {
             }
             case 'name': {
                 this.#next();
-                if (t.sheetName !== undefined) return this.#bounded(new NameNode(t.text, t.position, this.#names?.resolve(t.text, t.sheetName), t.sheetName), t);
+                if (t.sheetName !== undefined) return this.#bounded(new NameNode(t.text, t.position, this.#names?.resolve(t.text, t.sheetName, false), t.sheetName), t);
                 if (this.#peek().kind === 'leftParenthesis' && !this.#peek().afterSpace) return this.#parseCall(t);
                 if (equalsIgnoreCase(t.text, 'TRUE')) return new BooleanNode(true);
                 if (equalsIgnoreCase(t.text, 'FALSE')) return new BooleanNode(false);
-                return this.#bounded(new NameNode(t.text, t.position, this.#resolve(t.text) ?? this.#names?.resolve(t.text, undefined)), t);
+                return this.#bounded(new NameNode(t.text, t.position, this.#resolve(t.text) ?? this.#names?.resolve(t.text, undefined, false)), t);
             }
             case 'operator':
             case 'optionalName':
@@ -283,7 +286,7 @@ class Parser {
 
     #parseCall(name: Token): Node {
         const definition = findFunction(name.text);
-        const binding = definition === undefined ? this.#resolve(name.text) ?? this.#names?.resolve(name.text, undefined) : undefined;
+        const binding = definition === undefined ? this.#resolve(name.text) ?? this.#names?.resolve(name.text, undefined, true) : undefined;
         this.#enterFunction(name);
         const call = binding !== undefined ? new InvokeNode(new NameNode(name.text, name.position, binding), this.#argumentList())
             : definition?.name === 'LET' ? this.#parseLet(name)

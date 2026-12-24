@@ -7,9 +7,9 @@ import { grouped, parseHex32 } from './invariant';
 import { formatCell } from './cell-reference';
 import type { XlsxCommentsRead } from './comments';
 import { readComments } from './comments-read';
-import type { XlsxCell, XlsxColumn, XlsxDefinedName, XlsxElement, XlsxOutlineRun, XlsxRow, XlsxRowRun, XlsxSheetInfo, XlsxSheetVisibility } from './model';
+import type { XlsxCell, XlsxColumn, XlsxDefinedName, XlsxElement, XlsxOutlineRun, XlsxRow, XlsxRowRun, XlsxSheetInfo, XlsxSheetVisibility, XlsxTableRead } from './model';
 import {
-    binaryContent, drawingNamespace, relationshipsNamespace, sharedStringsType, sheetMetadataType, strictPrefix, stylesType, templateContent,
+    binaryContent, drawingNamespace, relationshipsNamespace, sharedStringsType, sheetMetadataType, strictPrefix, stylesType, tableType, templateContent,
     themeType, vbaProjectContent, workbookContent, worksheetType,
 } from './names';
 import { classifyOle, isOle, isZip, Package } from './package';
@@ -20,6 +20,8 @@ import { SheetReader, type SheetOwner, type XlsxSheetReader } from './sheet-read
 import { low, runSteps, type StepEnd } from './steps';
 import type { XlsxStyles } from './styles';
 import { noStyles, readStyles, type StylesRead } from './styles-reader';
+import { tableRead } from './table-read';
+import { readWhole } from './whole-element';
 import { XlsxTheme } from './theme';
 import { foldCase } from './text-casing';
 import { decodeXString } from './x-string';
@@ -95,6 +97,9 @@ export interface XlsxReader {
     readonly cellsRead: number;
     /** The worksheets' uncompressed bytes, as the zip declares them. */
     readonly sheetBytes: number;
+    /** The Excel Tables on the worksheet at `index`, in the order its relationships list them; none for a sheet that is not
+     * a worksheet. Read apart from its cells, and at any time. */
+    readTables(index: number): Promise<readonly XlsxTableRead[]>;
     /** Opens the worksheet at `index` for reading its cells as a stream. One worksheet is read at a time: close the reader
      * before opening the next. */
     openSheet(index: number): Promise<XlsxSheetReader>;
@@ -211,6 +216,30 @@ class WorkbookReader implements XlsxReader {
     /** The cells read so far, every worksheet counted. */
     get cellsRead(): number {
         return this.#cells;
+    }
+
+    /** The Excel Tables on the worksheet at `index`, in the order its relationships list them. */
+    async readTables(index: number): Promise<readonly XlsxTableRead[]> {
+        if (!Number.isInteger(index) || index < 0 || index >= this.sheets.length) {
+            throw new RangeError(`The workbook has ${String(this.sheets.length)} sheets; ${String(index)} is not the index of one.`);
+        }
+        const sheet = elementAt(this.sheets, index);
+        if (sheet.part === null) return [];
+        const tables: XlsxTableRead[] = [];
+        for (const { type, target } of (await relationships(this.#package, sheet.part)).values()) {
+            if (type !== tableType) continue;
+            const where = { part: target, sheet: sheet.name };
+            const opened = await this.#package.readXml(target);
+            if (opened === undefined) throw new XlsxError('malformed', 'The worksheet names a table part the package does not hold.', where);
+            try {
+                opened.xml.moveToContent();
+                tables.push(tableRead(readWhole(opened.xml), where));
+            } catch (error) {
+                if (error instanceof XmlError) throw Package.refuse(error, opened, target);
+                throw error;
+            }
+        }
+        return Object.freeze(tables);
     }
 
     /**

@@ -2,13 +2,27 @@ import { parseConstant } from './constant-parser';
 import type { Culture } from './culture';
 import { formatRoundTrip } from './dotnet';
 import { FormulaSyntaxError } from './formula-syntax-error';
-import { normalizeFormula, rewriteReferences } from './formulas/formula-text';
+import { namesRead } from './formulas/defined-name';
+import { normalizeFormula, rewriteNames, rewriteReferences, rewriteStructuredReferences } from './formulas/formula-text';
 import type { Node } from './formulas/nodes';
 import { parseFormulaWithTokens } from './formulas/parser';
 import type { Reference } from './formulas/reference';
 import { shiftReference } from './formulas/reference-shift';
+import type { StructuredReference } from './formulas/structured-reference';
 import { distinctIgnoringCase, unboundNames } from './formulas/unbound-name-walk';
 import { parseWrittenError, Value } from './value';
+
+/** What one structured reference of a Formula names (`Entry.tableReferences`, ADR-0833). */
+export interface TableReference {
+    /** The table's name as written; empty for one that names none and reads the table its cell stands in. */
+    readonly table: string;
+    /** Its column, or the first and the last of a range of them; empty for every column. */
+    readonly columns: readonly string[];
+    /** Whether it reads the row its cell stands in (`[@Revenue]`). */
+    readonly isOwnRow: boolean;
+    /** Whether it is `Table[Column]`, the only form that reads a Linked Table (ADR-0049). */
+    readonly isColumnAlone: boolean;
+}
 
 /**
  * What a user put into a cell: a constant or a Formula (CONTEXT.md). An Entry is what a Sheet Document records,
@@ -72,6 +86,42 @@ export class Entry {
     }
 
     /**
+     * What each structured reference of the Formula reads (`Sales[Revenue]`, `[@Revenue]`), in the text's order. Empty for a
+     * constant. A reader or writer of an `.xlsx` file asks whether the file's Excel Tables hold them (ADR-0330 §4, ADR-0833).
+     */
+    get tableReferences(): readonly TableReference[] {
+        const found: TableReference[] = [];
+        if (this.formula !== undefined && this.formula.includes('[')) {
+            rewriteStructuredReferences(this.formula, r => {
+                found.push({
+                    table: r.table, columns: [r.column, r.lastColumn].filter(c => c !== undefined),
+                    isOwnRow: r.rows === 'thisRow', isColumnAlone: r.columnAlone !== undefined,
+                });
+                return undefined;
+            });
+        }
+        return found;
+    }
+
+    /**
+     * The Entry with each structured reference in the form Excel's Formula Bar shows — `Sales[@Revenue]` for the
+     * `Sales[[#This Row],[Revenue]]` an `.xlsx` file holds, `Sales` for its `Sales[]` — and one that names no table naming `table`, which its cell stands
+     * in; `undefined` leaves those as they are (ADR-0833).
+     */
+    withTable(table: string | undefined): Entry {
+        return Entry.respelled(this, r => {
+            if (r.columnAlone !== undefined) return undefined;
+            return r.rows === undefined && r.column === undefined ? r.table : r.of(r.table === '' && table !== undefined ? table : r.table).write();
+        }, () => undefined);
+    }
+
+    /** The Formula's text with the row it stands in spelled out in each structured reference, as an `.xlsx` file holds it (ADR-0833); `undefined` for a constant. */
+    get formulaInFull(): string | undefined {
+        return this.formula === undefined || !this.formula.includes('[') ? this.formula
+            : rewriteStructuredReferences(this.formula, r => r.columnAlone === undefined ? r.writeInFull() : undefined);
+    }
+
+    /**
      * The Entry as a copy writes it `rows` down and `columns` across from where it stands, as Excel writes a
      * copied Formula and a shared formula's cells (ADR-0048, ADR-0330 §4): each relative part of a Reference
      * moves by that distance, each absolute part (`$`) stays, a whole column or row spans every row or column
@@ -90,6 +140,23 @@ export class Entry {
         const formula = entry.formula;
         if (formula === undefined) return entry;
         const rewritten = rewriteReferences(formula, map, requalify);
+        return rewritten === formula ? entry : Entry.fromFormula(rewritten);
+    }
+
+    /**
+     * The Entry with its structured references written as `spell` writes them, and the names nothing in it binds as `bare`
+     * does; the same instance when nothing changed. @internal
+     */
+    static respelled(entry: Entry, spell: (reference: StructuredReference) => string | undefined, bare: (name: string) => string | undefined): Entry {
+        const { formula, parsed } = entry;
+        if (formula === undefined || parsed === undefined) return entry;
+        const spelled = new Map<number, string>();
+        for (const name of namesRead(parsed)) {
+            const text = name.sheetName === undefined && !name.called ? bare(name.name) : undefined;
+            if (text !== undefined) spelled.set(name.position, text);
+        }
+        const named = spelled.size === 0 ? formula : rewriteNames(formula, spelled);
+        const rewritten = rewriteStructuredReferences(named, spell);
         return rewritten === formula ? entry : Entry.fromFormula(rewritten);
     }
 

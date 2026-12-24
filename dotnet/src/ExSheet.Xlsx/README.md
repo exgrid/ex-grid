@@ -15,8 +15,11 @@ is read and written by `ExGrid.Data.Xlsx`.
   date.
 - **Anything that would change a Value is refused by name**, naming the Sheet, the cell and what it
   held, and nothing opens: a Formula the engine cannot read, a reference to a defined name that is not carried, to
-  another workbook or to an Excel Table, a legacy array formula, and every file the file layer
+  another workbook or to an Excel Table that is not carried, a legacy array formula, and every file the file layer
   refuses.
+- **An Excel Table opens as a Sheet Table**, and a Formula reads it in every form a file stores
+  (`Sales[@Cost]`, `Sales[[#Totals],[Cost]]`). Its style is kept, not drawn. One that cannot be a
+  Sheet Table is listed in the Open Report with why. It is saved as an Excel Table again.
 - **The Open Report** lists what was not carried — merged cells, hyperlinks, row heights, defined names that stand for
   what ExSheet does not read, and the rest — and
   the cells whose Formulas name a function ExSheet does not support, which open as `#NAME?`. The
@@ -122,9 +125,8 @@ an ASP.NET response body accepts.
 - **Each Linked Table is written as an Excel Table** of its name, on a worksheet of its name after
   the Sheets: its columns' names in a header at A1, its rows below as they stand when the call is
   made. A Formula that reads it is written as it is (`SUM(Positions[PV])`), so it reads the table in
-  Excel. **The file opens in Excel, and opens in ExSheet only once ExSheet reads Excel Tables**:
-  nothing in a file can say that a table is the application's data, so the worksheet is not read
-  back as a Linked Table, and a Formula that reads an Excel Table is refused on opening. Its columns are as
+  Excel. Opened in ExSheet again, the worksheet holds a **Sheet Table** and the Formulas read that:
+  nothing in a file can say that a table is the application's data, so it is not a Linked Table. Its columns are as
   wide as what they hold, up to 60 characters. A Linked Table holds a date as its serial:
   `XlsxSaveOptions.LinkedTableFormat` names a column's Number Format, by the table's name and the column's, and
   without it such a column is written as numbers such as `46380`.

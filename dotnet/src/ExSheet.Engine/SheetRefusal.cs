@@ -86,6 +86,15 @@ public enum SheetRefusalReason
 
     /// <summary>A Defined Name deleted that is not defined (ADR-0832).</summary>
     NameNotDefined,
+
+    /// <summary>A Sheet Table no Workbook can hold (ADR-0833).</summary>
+    TableCannotBeDefined,
+
+    /// <summary>A Sheet Table renamed or made a range again that is not defined (ADR-0833).</summary>
+    TableNotDefined,
+
+    /// <summary>Rows deleted that would leave a Sheet Table without its header row or a row of data (ADR-0833).</summary>
+    TableKeepsRows,
 }
 
 /// <summary>An operation a Sheet refused, and why. Nothing was changed.</summary>

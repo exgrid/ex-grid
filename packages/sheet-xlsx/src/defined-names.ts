@@ -1,6 +1,7 @@
 import { Culture, Entry, FormulaSyntaxError, whyNotADefinedName, whyNotStoodFor, type DefinedName } from '@ex-grid/sheet-engine';
 import type { XlsxDefinedName, XlsxSheetInfo } from '@ex-grid/data-xlsx';
 import { equalsIgnoreCase, foldCase } from './text-casing';
+import type { FileTables } from './excel-tables';
 import { elementAt } from './must';
 import { readStoredFormula, type StoredFormulaProblem } from './stored-formula';
 
@@ -22,7 +23,6 @@ export interface FileName {
 
 const problems: Readonly<Record<Exclude<StoredFormulaProblem, 'none'>, string>> = {
     otherWorkbook: 'it stands for a place in another workbook, which ExSheet cannot reach',
-    excelTable: 'it reads an Excel Table, which ExSheet does not read',
     implicitIntersection: 'it uses the implicit intersection operator (@), which the engine does not read',
     spillRange: 'it reads a Spill Range in a form the engine does not read',
 };
@@ -31,16 +31,16 @@ const problems: Readonly<Record<Exclude<StoredFormulaProblem, 'none'>, string>> 
 export class FileNames {
     readonly #byName = new Map<string, FileName[]>();
     readonly #all: readonly FileName[];
-    readonly #hasExcelTables: boolean;
+    readonly #tables: FileTables;
 
     /**
      * @param names - The file's defined names.
      * @param sheets - Its sheets, which a name's `localSheet` counts.
      * @param opened - Whether the sheet at an index is one the Workbook holds.
-     * @param hasExcelTables - Whether the file holds Excel Tables, which a bare name can read.
+     * @param tables - Its Excel Tables, which a name can read.
      */
-    constructor(names: readonly XlsxDefinedName[], sheets: readonly XlsxSheetInfo[], opened: (index: number) => boolean, hasExcelTables: boolean) {
-        this.#hasExcelTables = hasExcelTables;
+    constructor(names: readonly XlsxDefinedName[], sheets: readonly XlsxSheetInfo[], opened: (index: number) => boolean, tables: FileTables) {
+        this.#tables = tables;
         this.#all = names.map(file => {
             const local = file.localSheet;
             const own = local === null ? undefined : sheets[local];
@@ -116,8 +116,12 @@ export class FileNames {
         });
     }
 
-    /** Leaves out the names that read one left out, themselves, or a name that an Excel Table may have. */
+    /** Leaves out the names that read one left out, or themselves, or an Excel Table left out. */
     #judgeTogether(): void {
+        for (const name of this.#all) {
+            const table = name.whyNot !== undefined || name.entry === undefined ? undefined : this.#tables.refusedIn(name.entry, { sheet: name.sheet, held: name.entry.formula });
+            if (table !== undefined) name.whyNot = `it reads the Excel Table '${table.name}', which is not carried`;
+        }
         const settled = new Set<FileName>();
         const open = new Set(this.#all.filter(n => n.whyNot === undefined));
         for (let settling = true; settling;) {
@@ -125,7 +129,6 @@ export class FileNames {
             for (const name of open) {
                 const entry = name.entry;
                 if (entry === undefined || !this.#reads(entry, name.scope).every(n => settled.has(n))) continue;
-                if (this.#hasExcelTables && entry.unboundNames.some(n => !this.defines(n))) continue;
                 settled.add(name);
                 open.delete(name);
                 settling = true;
@@ -151,7 +154,7 @@ function read(file: XlsxDefinedName): { readonly entry: Entry | undefined; whyNo
     if (entry === undefined || whyNotStoodFor(file.name, entry) !== undefined) {
         return { entry: undefined, whyNot: 'it stands for a relative Reference, which names other cells in each cell that reads it' };
     }
-    return { entry, whyNot: undefined };
+    return { entry: entry.withTable(undefined), whyNot: undefined };
 }
 
 /** Whether a name of the file is the range its AutoFilter keeps. */

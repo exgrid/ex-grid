@@ -13,7 +13,12 @@ public sealed partial class Sheet
         ArgumentNullException.ThrowIfNull(edit);
         if (Check(edit) is { } refusal) throw new SheetRefusedException(refusal);
         // However many steps the edit takes, it is one change (ADR-0180).
-        return AsOneChange(() => edit.Apply(this));
+        return AsOneChange(() =>
+        {
+            var (step, followed) = Workbook.FollowingTables(this, edit, () => edit.Apply(this));
+            return followed is null ? step : new SheetStep(step.Sheet, SheetChange.Merge([step.Change, followed.Change]),
+                _ => SheetChange.Merge([followed.Undo(), step.Undo()]), _ => SheetChange.Merge([step.Redo(), followed.Redo()]));
+        });
     }
 
     /// <summary>Whether <see cref="Do"/> would refuse <paramref name="edit"/> as the Sheet stands, and why; <see langword="null"/> when it would not.</summary>

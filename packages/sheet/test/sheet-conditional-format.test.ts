@@ -185,7 +185,7 @@ describe('the Conditional Formatting item (ADR-0770 section 5)', () => {
         type(element, 'From', '=1+');
         expect(refusal()).toMatch(/^This Formula cannot be read/u);
         type(element, 'From', '=Prices[PV]');
-        expect(refusal()).toBe('A rule cannot read the Linked Table Prices. Read a cell that does.');
+        expect(refusal()).toBe('A rule cannot read a table by name, as Prices[PV] does. Read its cells, or a name defined for them.');
         type(element, 'From', '1');
         expect(refusal()).toBe('Type a value for To.');
         expect(document.activeElement).toBe(labelled(element, 'To'));

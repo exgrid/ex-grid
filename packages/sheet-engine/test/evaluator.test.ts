@@ -17,6 +17,7 @@ const noCells: CellReader = {
     isRowFiltered: () => false,
     tableColumn: () => Operand.ofError('#NAME?'),
     isLinkedTable: () => false,
+    sheetTableCells: () => undefined,
     today: undefined,
     now: undefined,
     resolve: name => (name === undefined ? noCells : undefined),

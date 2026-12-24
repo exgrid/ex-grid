@@ -11,7 +11,7 @@ import { readAnnotations, writeAnnotations } from './annotation-json';
 import { withoutOverlaps, type DataValidation } from './data-validation';
 import { readDataValidations, writeDataValidations } from './data-validation-json';
 import { Culture } from './culture';
-import { equalsIgnoreCase } from './dotnet';
+import { equalsIgnoreCase, ignoreCaseKey } from './dotnet';
 import { Entry } from './entry';
 import { elementAt } from './must';
 import { FormulaSyntaxError } from './formula-syntax-error';
@@ -26,6 +26,7 @@ import { autoFilterOperators, SheetAutoFilter, type AutoFilterCondition, type Au
 import type { SheetColumnWidthKind } from './sheet-change';
 import { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetDocumentError, SheetDocumentTable } from './sheet-document-parts';
 import { parseTypedError, Value } from './value';
+import { overlaps, whyNotASheetTableName, whyNotATable, type SheetTable, type SheetTableStyle } from './sheet-table';
 import type { DefinedName } from './workbook';
 
 /** The parts of a Sheet Document besides its culture, name, Linked Tables and cells. */
@@ -66,6 +67,8 @@ export interface SheetDocumentLayout {
     readonly annotations?: readonly AnnotatedCell[];
     /** The Workbook's Defined Names and the Sheet's own (ADR-0832), for a Sheet Document alone; a Workbook Document records its own. */
     readonly names?: readonly DefinedName[];
+    /** The Sheet's tables (ADR-0833); none unless given. */
+    readonly tables?: readonly SheetTable[];
 }
 
 /**
@@ -153,6 +156,9 @@ export class SheetDocument {
     /** The Workbook's Defined Names and the Sheet's own (ADR-0832), by name without regard to case: none for a document read from versions 1 to 18, and for a Sheet of a Workbook Document, which records them once. */
     readonly names: readonly DefinedName[];
 
+    /** The Sheet's tables (ADR-0833), in the order they were defined: none for a document read from versions 1 to 18. */
+    readonly tables: readonly SheetTable[];
+
     /** @internal */
     constructor(
         culture: string,
@@ -184,13 +190,14 @@ export class SheetDocument {
         this.dataValidations = withoutOverlaps(layout.dataValidations ?? []); // oxlint-disable-line ex-grid/no-stand-in-default -- none recorded is none
         this.annotations = Annotations.of((layout.annotations ?? []).map(({ address, annotation }) => ({ address, annotation: checkedAnnotation(annotation) }))).list; // oxlint-disable-line ex-grid/no-stand-in-default -- none recorded is none
         this.names = layout.names ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- none defined is none
+        this.tables = layout.tables ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- none defined is none
     }
 
     /**
      * A Sheet Document built from its parts, as a reader of another format builds one (ADR-0330): a Sheet named `name`
      * holding `cells` under `culture`, declaring no Linked Table. The cells are recorded in row-major order whatever
      * order they come in. Throws a RangeError for a culture this engine does not know, a name a Sheet cannot have, or a
-     * cell that appears twice, or a Defined Name no Workbook can define (ADR-0832). Nothing is guessed.
+     * cell that appears twice, or a Defined Name or a table no Workbook can define (ADR-0832, ADR-0833). Nothing is guessed.
      */
     static of(culture: Culture, name: string, cells: Iterable<SheetDocumentCell>, layout: SheetDocumentLayout = {}): SheetDocument {
         Sheet.checkName(name);
@@ -202,8 +209,10 @@ export class SheetDocument {
             list.push(cell);
         }
         list.sort((a, b) => a.address.compareTo(b.address));
-        if (layout.names !== undefined) checkNames(layout.names, [name], [], message => new RangeError(message));
-        return new SheetDocument(culture.name, name, [], list, layout);
+        const document = new SheetDocument(culture.name, name, [], list, layout);
+        checkTables([document], document.names, [], message => new RangeError(message));
+        checkNames(document.names, [name], [], message => new RangeError(message));
+        return document;
     }
 
     /** The format version the document is written in: `currentVersion`, whatever version it was read from. */
@@ -299,6 +308,8 @@ export class SheetDocument {
         if (this.dataValidations.length > 0) writeDataValidations(json, 'dataValidations', this.dataValidations);
         // Written only where the Sheet has one (version 18; ADR-0776).
         if (this.annotations.length > 0) writeAnnotations(json, 'annotations', this.annotations);
+        // Written only where the Sheet has a table (version 19; ADR-0833).
+        if (this.tables.length > 0) writeSheetTables(json, this.tables);
         writeAxis(json, 'columns', this.columns, run => `${CellAddress.columnName(run.first)}:${CellAddress.columnName(run.last)}`);
         writeAxis(json, 'rows', this.rows, run => `${String(run.first + 1)}:${String(run.last + 1)}`);
         if (this.columnWidths.length > 0) {
@@ -461,7 +472,7 @@ export function sheetDocumentOf(sheet: Sheet, tables: readonly SheetDocumentTabl
         { ...parts, isProtected: sheet.isProtected, frozenRows: sheet.frozenRows, frozenColumns: sheet.frozenColumns,
           hiddenRows: sheet.hiddenRows, hiddenColumns: sheet.hiddenColumns, rowOutline: sheet.rowOutline, columnOutline: sheet.columnOutline,
           ...(sheet.autoFilter === undefined ? {} : { autoFilter: sheet.autoFilter, filteredRows: sheet.filteredRows }),
-          tabColour: sheet.tabColour, isHidden: sheet.isHidden, conditionalFormats: sheet.conditionalFormats, dataValidations: sheet.dataValidations, annotations: sheet.annotations, names });
+          tabColour: sheet.tabColour, isHidden: sheet.isHidden, conditionalFormats: sheet.conditionalFormats, dataValidations: sheet.dataValidations, annotations: sheet.annotations, names, tables: sheet.tables });
 }
 
 /** A cell as a Sheet Document records it, one object of its `"cells"`. */
@@ -554,6 +565,7 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     let conditionalFormats: readonly ConditionalFormat[] = [];
     let dataValidations: readonly DataValidation[] = [];
     let annotations: readonly AnnotatedCell[] = [];
+    let sheetTables: SheetTable[] = [];
     for (const [key, value] of root.properties) {
         if (key === 'version' && workbookCulture === undefined) continue;
         if (key === 'culture' && workbookCulture === undefined) {
@@ -591,6 +603,8 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
             dataValidations = readDataValidations(value);
         } else if (key === 'annotations' && number >= 18) {
             annotations = readAnnotations(value);
+        } else if (key === 'tables' && number >= 19) {
+            sheetTables = readSheetTables(value);
         } else if (key === 'columns' && number >= 3) {
             // The whole Sheet is recorded as whole columns (A:XFD), so a column run may span every row and every column.
             columns = readAxis(value, 'column', number, text => {
@@ -625,11 +639,107 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     SheetDocument.resolveCulture(culture);
     cells.sort((a, b) => a.address.compareTo(b.address));
     checkNames(names, [name ?? Sheet.defaultName], tables, message => new SheetDocumentError(message));
-    return new SheetDocument(culture, name ?? Sheet.defaultName, tables, cells,
+    const document = new SheetDocument(culture, name ?? Sheet.defaultName, tables, cells,
         { columns, rows, columnWidths: widths, isProtected, frozenRows: frozen[0], frozenColumns: frozen[1],
           hiddenRows: hidden[0], hiddenColumns: hidden[1], rowOutline: outline[0], columnOutline: outline[1],
           ...(autoFilter === undefined ? {} : { autoFilter: autoFilter.filter, filteredRows: autoFilter.filtered }),
-          tabColour, isHidden, conditionalFormats, dataValidations, annotations, names });
+          tabColour, isHidden, conditionalFormats, dataValidations, annotations, names, tables: sheetTables });
+    checkTables([document], names, tables, message => new SheetDocumentError(message));
+    return document;
+}
+
+/** The Sheet's tables as `writeBody` writes them: no header row, a totals row and each part of a style only where the table has it. */
+function writeSheetTables(json: JsonWriter, tables: readonly SheetTable[]): void {
+    json.startArray('tables');
+    for (const { name, range, columns, hasHeaders, hasTotals, style } of tables) {
+        json.startObject();
+        json.string('name', name);
+        json.string('range', range.toString());
+        json.startArray('columns');
+        for (const column of columns) json.string(undefined, column);
+        json.endArray();
+        if (!hasHeaders) json.boolean('headers', false);
+        if (hasTotals) json.boolean('totals', true);
+        if (style !== undefined) {
+            json.startObject('style');
+            if (style.name !== undefined) json.string('name', style.name);
+            for (const part of styleParts) if (style[part]) json.boolean(part, true);
+            json.endObject();
+        }
+        json.endObject();
+    }
+    json.endArray();
+}
+
+const styleParts = ['firstColumn', 'lastColumn', 'rowStripes', 'columnStripes'] as const;
+
+function readSheetTables(array: JsonElement): SheetTable[] {
+    if (array.kind !== 'array') throw new SheetDocumentError('The tables are not an array.');
+    return array.items.map(element => {
+        if (element.kind !== 'object') throw new SheetDocumentError('A table is a JSON object.');
+        let name: string | undefined;
+        let range: CellRange | undefined;
+        let columns: string[] | undefined;
+        let hasHeaders = true;
+        let hasTotals = false;
+        let style: SheetTableStyle | undefined;
+        for (const [key, value] of element.properties) {
+            if (key === 'name' && value.kind === 'string') {
+                name = value.value;
+            } else if (key === 'range' && value.kind === 'string') {
+                range = CellRange.tryParse(value.value);
+                if (range === undefined) throw new SheetDocumentError(`'${value.value}' is not a table's range.`);
+            } else if (key === 'columns' && value.kind === 'array') {
+                columns = value.items.map(c => {
+                    if (c.kind !== 'string') throw new SheetDocumentError(`'${jsonText(c)}' is not a column name.`);
+                    return c.value;
+                });
+            } else if (key === 'headers' && (value.kind === 'true' || value.kind === 'false')) {
+                hasHeaders = value.kind === 'true';
+            } else if (key === 'totals' && (value.kind === 'true' || value.kind === 'false')) {
+                hasTotals = value.kind === 'true';
+            } else if (key === 'style' && value.kind === 'object') {
+                style = readTableStyle(value);
+            } else {
+                throw new SheetDocumentError(`'${key}' of ${jsonText(value)} is not part of a table.`);
+            }
+        }
+        if (name === undefined || range === undefined || columns === undefined) throw new SheetDocumentError('A table records its name, its range and its columns.');
+        return { name, range, columns, hasHeaders, hasTotals, ...(style === undefined ? {} : { style }) };
+    });
+}
+
+function readTableStyle(element: JsonElement & { kind: 'object' }): SheetTableStyle {
+    let name: string | undefined;
+    const parts = { firstColumn: false, lastColumn: false, rowStripes: false, columnStripes: false };
+    for (const [key, value] of element.properties) {
+        const part = styleParts.find(p => p === key);
+        if (key === 'name' && value.kind === 'string') name = value.value;
+        else if (part !== undefined && (value.kind === 'true' || value.kind === 'false')) parts[part] = value.kind === 'true';
+        else throw new SheetDocumentError(`'${key}' of ${jsonText(value)} is not part of a table's style.`);
+    }
+    return { name, ...parts };
+}
+
+/**
+ * Refuses, with `refusal`, tables no Workbook of `sheets` with those names can hold (ADR-0833): one that is no table, one
+ * whose name something else has, and two that share cells. That a header's cells hold the columns' names is judged as the
+ * Workbook opens, since a document of changes holds the cells changed alone. @internal
+ */
+export function checkTables(sheets: readonly SheetDocument[], names: readonly DefinedName[], linked: readonly SheetDocumentTable[], refusal: (message: string) => Error): void {
+    const seen = new Set<string>();
+    for (const sheet of sheets) {
+        sheet.tables.forEach((table, i) => {
+            const why = whyNotASheetTableName(table.name) ?? whyNotATable(table.range, table.columns, table.hasHeaders, table.hasTotals);
+            if (why !== undefined) throw refusal(why);
+            if (seen.has(ignoreCaseKey(table.name))) throw refusal(`Two tables are named '${table.name}'.`);
+            seen.add(ignoreCaseKey(table.name));
+            if (names.some(n => equalsIgnoreCase(n.name, table.name))) throw refusal(`'${table.name}' is a Defined Name and a table.`);
+            if (linked.some(t => equalsIgnoreCase(t.name, table.name))) throw refusal(`'${table.name}' is a Linked Table's name.`);
+            const other = sheet.tables.slice(0, i).find(t => overlaps(t.range, table.range));
+            if (other !== undefined) throw refusal(`The tables '${other.name}' and '${table.name}' share cells.`);
+        });
+    }
 }
 
 /** Whether `text` is a tab colour as a document records one: `#` and six hexadecimal digits, upper case (ADR-0735). @internal */

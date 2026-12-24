@@ -1021,3 +1021,82 @@ static ExSheet.Engine.OutlineRun.operator ==(ExSheet.Engine.OutlineRun left, ExS
 ~override ExSheet.Engine.SetIcon.ToString() -> string
 ~override ExSheet.Engine.NumberFormatFill.Equals(object obj) -> bool
 ~override ExSheet.Engine.NumberFormatFill.ToString() -> string
+ExSheet.Engine.CompletionKind.SheetTable = 5 -> ExSheet.Engine.CompletionKind
+ExSheet.Engine.CompletionKind.SheetTableColumn = 6 -> ExSheet.Engine.CompletionKind
+ExSheet.Engine.Sheet.Complete(string! text, int caret, ExSheet.Engine.CellAddress? at) -> ExSheet.Engine.FormulaCompletion?
+ExSheet.Engine.Sheet.References(string! text, ExSheet.Engine.CellAddress? at) -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.FormulaReference>!
+ExSheet.Engine.Sheet.Tables.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.SheetTable!>!
+ExSheet.Engine.SheetDocument.Tables.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.SheetTable!>!
+ExSheet.Engine.SheetDocument.Tables.init -> void
+ExSheet.Engine.SheetRefusalReason.TableCannotBeDefined = 17 -> ExSheet.Engine.SheetRefusalReason
+ExSheet.Engine.SheetRefusalReason.TableKeepsRows = 19 -> ExSheet.Engine.SheetRefusalReason
+ExSheet.Engine.SheetRefusalReason.TableNotDefined = 18 -> ExSheet.Engine.SheetRefusalReason
+ExSheet.Engine.SheetTable
+ExSheet.Engine.SheetTable.<Clone>$() -> ExSheet.Engine.SheetTable!
+ExSheet.Engine.SheetTable.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExSheet.Engine.SheetTable.Columns.init -> void
+ExSheet.Engine.SheetTable.Deconstruct(out string! Name, out ExSheet.Engine.CellRange Range, out System.Collections.Generic.IReadOnlyList<string!>! Columns) -> void
+ExSheet.Engine.SheetTable.Equals(ExSheet.Engine.SheetTable? other) -> bool
+ExSheet.Engine.SheetTable.HasHeaders.get -> bool
+ExSheet.Engine.SheetTable.HasHeaders.init -> void
+ExSheet.Engine.SheetTable.HasTotals.get -> bool
+ExSheet.Engine.SheetTable.HasTotals.init -> void
+ExSheet.Engine.SheetTable.Name.get -> string!
+ExSheet.Engine.SheetTable.Name.init -> void
+ExSheet.Engine.SheetTable.Range.get -> ExSheet.Engine.CellRange
+ExSheet.Engine.SheetTable.Range.init -> void
+ExSheet.Engine.SheetTable.SheetTable(string! Name, ExSheet.Engine.CellRange Range, System.Collections.Generic.IReadOnlyList<string!>! Columns) -> void
+ExSheet.Engine.SheetTable.Style.get -> ExSheet.Engine.SheetTableStyle?
+ExSheet.Engine.SheetTable.Style.init -> void
+ExSheet.Engine.SheetTableStyle
+ExSheet.Engine.SheetTableStyle.<Clone>$() -> ExSheet.Engine.SheetTableStyle!
+ExSheet.Engine.SheetTableStyle.ColumnStripes.get -> bool
+ExSheet.Engine.SheetTableStyle.ColumnStripes.init -> void
+ExSheet.Engine.SheetTableStyle.Deconstruct(out string? Name) -> void
+ExSheet.Engine.SheetTableStyle.Equals(ExSheet.Engine.SheetTableStyle? other) -> bool
+ExSheet.Engine.SheetTableStyle.FirstColumn.get -> bool
+ExSheet.Engine.SheetTableStyle.FirstColumn.init -> void
+ExSheet.Engine.SheetTableStyle.LastColumn.get -> bool
+ExSheet.Engine.SheetTableStyle.LastColumn.init -> void
+ExSheet.Engine.SheetTableStyle.Name.get -> string?
+ExSheet.Engine.SheetTableStyle.Name.init -> void
+ExSheet.Engine.SheetTableStyle.RowStripes.get -> bool
+ExSheet.Engine.SheetTableStyle.RowStripes.init -> void
+ExSheet.Engine.SheetTableStyle.SheetTableStyle(string? Name) -> void
+ExSheet.Engine.Workbook.FindTable(string! name) -> (ExSheet.Engine.Sheet! Sheet, ExSheet.Engine.SheetTable! Table)?
+override ExSheet.Engine.SheetTable.Equals(object? obj) -> bool
+override ExSheet.Engine.SheetTable.GetHashCode() -> int
+override ExSheet.Engine.SheetTable.ToString() -> string!
+override ExSheet.Engine.SheetTableStyle.Equals(object? obj) -> bool
+override ExSheet.Engine.SheetTableStyle.GetHashCode() -> int
+override ExSheet.Engine.SheetTableStyle.ToString() -> string!
+static ExSheet.Engine.SheetEdit.DefineTable(string! name, ExSheet.Engine.CellRange range, bool hasHeaders = true, bool hasTotals = false) -> ExSheet.Engine.SheetEdit!
+static ExSheet.Engine.SheetEdit.DeleteTable(string! name) -> ExSheet.Engine.SheetEdit!
+static ExSheet.Engine.SheetEdit.RenameTable(string! name, string! newName) -> ExSheet.Engine.SheetEdit!
+static ExSheet.Engine.SheetTable.WhyNotAName(string! name) -> string?
+static ExSheet.Engine.SheetTable.WhyNotATable(ExSheet.Engine.CellRange range, System.Collections.Generic.IReadOnlyList<string!>! columns, bool hasHeaders, bool hasTotals) -> string?
+static ExSheet.Engine.SheetTable.operator !=(ExSheet.Engine.SheetTable? left, ExSheet.Engine.SheetTable? right) -> bool
+static ExSheet.Engine.SheetTable.operator ==(ExSheet.Engine.SheetTable? left, ExSheet.Engine.SheetTable? right) -> bool
+static ExSheet.Engine.SheetTableStyle.operator !=(ExSheet.Engine.SheetTableStyle? left, ExSheet.Engine.SheetTableStyle? right) -> bool
+static ExSheet.Engine.SheetTableStyle.operator ==(ExSheet.Engine.SheetTableStyle? left, ExSheet.Engine.SheetTableStyle? right) -> bool
+ExSheet.Engine.Entry.FormulaInFull.get -> string?
+ExSheet.Engine.Entry.TableReferences.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.TableReference!>!
+ExSheet.Engine.Entry.WithTable(string? table) -> ExSheet.Engine.Entry!
+ExSheet.Engine.TableReference
+ExSheet.Engine.TableReference.<Clone>$() -> ExSheet.Engine.TableReference!
+ExSheet.Engine.TableReference.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExSheet.Engine.TableReference.Columns.init -> void
+ExSheet.Engine.TableReference.Deconstruct(out string! Table, out System.Collections.Generic.IReadOnlyList<string!>! Columns, out bool IsOwnRow, out bool IsColumnAlone) -> void
+ExSheet.Engine.TableReference.Equals(ExSheet.Engine.TableReference? other) -> bool
+ExSheet.Engine.TableReference.IsColumnAlone.get -> bool
+ExSheet.Engine.TableReference.IsColumnAlone.init -> void
+ExSheet.Engine.TableReference.IsOwnRow.get -> bool
+ExSheet.Engine.TableReference.IsOwnRow.init -> void
+ExSheet.Engine.TableReference.Table.get -> string!
+ExSheet.Engine.TableReference.Table.init -> void
+ExSheet.Engine.TableReference.TableReference(string! Table, System.Collections.Generic.IReadOnlyList<string!>! Columns, bool IsOwnRow, bool IsColumnAlone) -> void
+override ExSheet.Engine.TableReference.Equals(object? obj) -> bool
+override ExSheet.Engine.TableReference.GetHashCode() -> int
+override ExSheet.Engine.TableReference.ToString() -> string!
+static ExSheet.Engine.TableReference.operator !=(ExSheet.Engine.TableReference? left, ExSheet.Engine.TableReference? right) -> bool
+static ExSheet.Engine.TableReference.operator ==(ExSheet.Engine.TableReference? left, ExSheet.Engine.TableReference? right) -> bool

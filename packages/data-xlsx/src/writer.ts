@@ -14,8 +14,8 @@ import {
 import { checkedDataValidation, writeDataValidations, writeExtensionDataValidations, type XlsxDataValidation } from './data-validation';
 import { equalsIgnoreCase, grouped, roundTrip } from './invariant';
 import {
-    autoFilterReference, isValidTableName, tableReference,
-    type XlsxAutoFilter, type XlsxCellInput, type XlsxColumnInput, type XlsxFormulaInput, type XlsxFrozenPanes, type XlsxOutline, type XlsxOutlineRun, type XlsxPivotTable, type XlsxRow, type XlsxRowRun, type XlsxSheetVisibility, type XlsxTable,
+    autoFilterReference, isValidTableName, tableLastDataRow, tableLastRow, tableReference,
+    type XlsxAutoFilter, type XlsxCellInput, type XlsxColumnInput, type XlsxFormulaInput, type XlsxFrozenPanes, type XlsxOutline, type XlsxOutlineRun, type XlsxPivotTable, type XlsxRow, type XlsxRowRun, type XlsxSheetVisibility, type XlsxTable, type XlsxTableStyle,
 } from './model';
 import {
     commentsContent, commentsType, contentTypesNamespace, dynamicArrayExtension, mainNamespace, officeDocumentType, packageRelationshipsNamespace,
@@ -663,7 +663,7 @@ export function createXlsxWriter(options?: XlsxWriteOptions): XlsxWriter {
 }
 
 function overlaps(a: XlsxTable, b: XlsxTable): boolean {
-    return a.headerRow <= b.headerRow + b.dataRows && b.headerRow <= a.headerRow + a.dataRows
+    return a.headerRow <= tableLastRow(b) && b.headerRow <= tableLastRow(a)
         && a.firstColumn < b.firstColumn + b.columns.length && b.firstColumn < a.firstColumn + a.columns.length;
 }
 
@@ -743,29 +743,51 @@ function writeTable(w: XmlTextWriter, table: XlsxTable, id: number): void {
     w.attribute('name', table.name);
     w.attribute('displayName', table.name);
     w.attribute('ref', reference);
-    w.attribute('totalsRowShown', '0');
-    if (table.autoFilter !== false) {
-        w.start('autoFilter');
-        w.attribute('ref', reference);
-        w.end();
-    }
+    if (table.hasHeaders === false) w.attribute('headerRowCount', '0');
+    if (table.totals === undefined) w.attribute('totalsRowShown', '0');
+    else w.attribute('totalsRowCount', '1');
+    if (table.autoFilter !== false && table.hasHeaders !== false) writeAutoFilter(w, filterOf(table));
     w.start('tableColumns');
     w.attribute('count', String(table.columns.length));
     table.columns.forEach((column, i) => {
         w.start('tableColumn');
         w.attribute('id', String(i + 1));
         w.attribute('name', encodeXString(column));
+        const total = table.totals?.[i];
+        if (total?.kind === 'label') w.attribute('totalsRowLabel', encodeXString(total.text));
+        else if (total !== undefined && total !== null) w.attribute('totalsRowFunction', total.kind === 'function' ? total.function : 'custom');
+        const calculated = table.calculated?.[i];
+        if (calculated !== undefined && calculated !== null) {
+            w.start('calculatedColumnFormula');
+            if (calculated.isArray) w.attribute('array', '1');
+            w.text(encodeXString(calculated.text));
+            w.end();
+        }
+        if (total?.kind === 'formula') w.element('totalsRowFormula', encodeXString(total.text));
         w.end();
     });
     w.end();
-    w.start('tableStyleInfo');
-    w.attribute('name', 'TableStyleMedium2');
-    w.attribute('showFirstColumn', '0');
-    w.attribute('showLastColumn', '0');
-    w.attribute('showRowStripes', '1');
-    w.attribute('showColumnStripes', '0');
+    const style = table.style === undefined ? defaultTableStyle : table.style;
+    if (style !== null) {
+        w.start('tableStyleInfo');
+        if (style.name !== null) w.attribute('name', style.name);
+        w.attribute('showFirstColumn', style.firstColumn ? '1' : '0');
+        w.attribute('showLastColumn', style.lastColumn ? '1' : '0');
+        w.attribute('showRowStripes', style.rowStripes ? '1' : '0');
+        w.attribute('showColumnStripes', style.columnStripes ? '1' : '0');
+        w.end();
+    }
     w.end();
-    w.end();
+}
+
+const defaultTableStyle: XlsxTableStyle = { name: 'TableStyleMedium2', firstColumn: false, lastColumn: false, rowStripes: true, columnStripes: false };
+
+/** The table's own AutoFilter: its header and its rows of data, never its totals row. */
+function filterOf(table: XlsxTable): XlsxAutoFilter {
+    return {
+        headerRow: table.headerRow, firstColumn: table.firstColumn, lastRow: tableLastDataRow(table), lastColumn: table.firstColumn + table.columns.length - 1,
+        columns: table.filterColumns === undefined ? [] : table.filterColumns,
+    };
 }
 
 /** An AutoFilter as Excel writes one: its range, then each filtered column, a value list or a Custom AutoFilter. */
@@ -857,8 +879,19 @@ function checkTable(table: XlsxTable): void {
         throw new TypeError(`The table '${name}' has at least one row of data; Excel holds a table of none as one empty row.`);
     }
     if (!Number.isInteger(table.headerRow) || !Number.isInteger(table.firstColumn) || table.headerRow < 0 || table.firstColumn < 0
-        || table.headerRow + table.dataRows >= maxRows || table.firstColumn + table.columns.length > maxColumns) {
+        || tableLastRow(table) >= maxRows || table.firstColumn + table.columns.length > maxColumns) {
         throw new TypeError(`The table '${name}' lies outside the sheet.`);
+    }
+    for (const list of [table.totals, table.calculated]) {
+        if (list !== undefined && list.length !== table.columns.length) throw new TypeError(`The table '${name}' says what its totals row, or its columns, are calculated by once for each column.`);
+    }
+    const texts = [...(table.totals === undefined ? [] : table.totals).map(t => t === null || t.kind === 'function' ? undefined : t.text), ...(table.calculated === undefined ? [] : table.calculated).map(c => c?.text)];
+    if (!texts.every(text => text === undefined || carries(text, true)) || (table.style?.name !== undefined && table.style.name !== null && !carries(table.style.name, false))) {
+        throw new TypeError(`The table '${name}' holds text XML cannot carry.`);
+    }
+    if (table.filterColumns !== undefined && table.filterColumns.length > 0) {
+        if (table.hasHeaders === false || table.autoFilter === false) throw new TypeError(`The table '${name}' filters a column and has no AutoFilter: it has no header row, or shows no buttons.`);
+        checkAutoFilter(filterOf(table));
     }
 }
 
@@ -1112,7 +1145,12 @@ class SheetWriter implements XlsxSheetWriter {
     addTable(table: XlsxTable): void {
         this.#checkOpen();
         // A copy, so that a list the caller changes afterwards cannot make the table part's names differ from the header written.
-        const copy: XlsxTable = Object.freeze({ ...table, columns: Object.freeze([...table.columns]) });
+        const copy: XlsxTable = Object.freeze({
+            ...table, columns: Object.freeze([...table.columns]),
+            ...(table.totals === undefined ? {} : { totals: Object.freeze([...table.totals]) }),
+            ...(table.calculated === undefined ? {} : { calculated: Object.freeze([...table.calculated]) }),
+            ...(table.filterColumns === undefined ? {} : { filterColumns: Object.freeze([...table.filterColumns]) }),
+        });
         if (copy.headerRow <= this.#row) {
             throw new TypeError(`The table '${copy.name}' is added after row ${String(this.#row + 1)} was begun: a table is added before its header's row.`);
         }
@@ -1266,7 +1304,7 @@ class SheetWriter implements XlsxSheetWriter {
     #headerOf(cell: XlsxCellInput, reference: string, text: string | null, formula: XlsxFormulaInput | null): { written: number } | undefined {
         for (const t of this.#tables) {
             const { table } = t;
-            if (cell.row !== table.headerRow || cell.column < table.firstColumn || cell.column >= table.firstColumn + table.columns.length) continue;
+            if (table.hasHeaders === false || cell.row !== table.headerRow || cell.column < table.firstColumn || cell.column >= table.firstColumn + table.columns.length) continue;
             const name = elementAt(table.columns, cell.column - table.firstColumn);
             if ((cell.type !== 'sharedString' && cell.type !== 'inlineString') || formula !== null || text !== name) {
                 throw new TypeError(
@@ -1344,12 +1382,12 @@ class SheetWriter implements XlsxSheetWriter {
         // A table whose header was not written whole would be repaired by Excel: the sheet is not ended, and the caller
         // abandons the workbook.
         for (const { table, written } of this.#tables) {
-            if (written !== table.columns.length) {
+            if (table.hasHeaders !== false && written !== table.columns.length) {
                 throw new Error(`The sheet '${this.name}' ends with ${String(written)} of the ${String(table.columns.length)} cells of the header of the table '${table.name}' written; each holds its column's name.`);
             }
         }
         const filter = this.#autoFilter;
-        const covered = filter === undefined ? undefined : this.#tables.find(({ table }) => filter.headerRow <= table.headerRow + table.dataRows
+        const covered = filter === undefined ? undefined : this.#tables.find(({ table }) => filter.headerRow <= tableLastRow(table)
             && table.headerRow <= filter.lastRow && filter.firstColumn < table.firstColumn + table.columns.length && table.firstColumn <= filter.lastColumn);
         if (filter !== undefined && covered !== undefined) {
             throw new Error(`The AutoFilter of the sheet '${this.name}' (${autoFilterReference(filter)}) covers the table '${covered.table.name}' (${tableReference(covered.table)}), which has its own.`);

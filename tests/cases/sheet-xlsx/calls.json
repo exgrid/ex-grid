@@ -102,30 +102,30 @@
       }
     },
     {
-      "name": "ADR-0330 §4: what the engine cannot reach is told apart before it reads: Table1[Amount]",
+      "name": "ADR-0833: a structured reference is the engine's to read, whatever its brackets hold: Table1[Amount]",
       "call": "storedFormula",
       "argument": "Table1[Amount]",
       "expect": {
         "read": "=Table1[Amount]",
-        "problem": "excelTable"
+        "problem": "none"
       }
     },
     {
-      "name": "ADR-0330 §4: what the engine cannot reach is told apart before it reads: SUM(Table1[[#Totals],[Amount]])",
+      "name": "ADR-0833: a structured reference is the engine's to read, whatever its brackets hold: SUM(Table1[[#Totals],[Amount]])",
       "call": "storedFormula",
       "argument": "SUM(Table1[[#Totals],[Amount]])",
       "expect": {
         "read": "=SUM(Table1[[#Totals],[Amount]])",
-        "problem": "excelTable"
+        "problem": "none"
       }
     },
     {
-      "name": "ADR-0330 §4: what the engine cannot reach is told apart before it reads: [@Amount]*2",
+      "name": "ADR-0833: a structured reference is the engine's to read, whatever its brackets hold: [@Amount]*2",
       "call": "storedFormula",
       "argument": "[@Amount]*2",
       "expect": {
         "read": "=[@Amount]*2",
-        "problem": "excelTable"
+        "problem": "none"
       }
     },
     {

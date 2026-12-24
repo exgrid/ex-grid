@@ -278,13 +278,13 @@ export function rewrittenFormula(formula: string, map: (reference: Reference) =>
 
 /**
  * A rule's Formula as an untyped caller may hand it, as the engine writes it. Throws a TypeError for what is no Formula, a
- * FormulaSyntaxError for one that cannot be read, and a RangeError for one that names a Linked Table. @internal
+ * FormulaSyntaxError for one that cannot be read, and a RangeError for one that reads a table by name, as Excel refuses there. @internal
  */
 export function checkedRuleFormula(formula: unknown, rule: string, adr: string): string {
     if (typeof formula !== 'string' || !formula.startsWith('=')) throw new TypeError(`${JSON.stringify(formula)} is not a Formula: it begins with '='.`);
     const read = parsedFormula(formula);
-    for (const column of read.node.structuredReferences()) {
-        throw new RangeError(`${rule}'s Formula cannot read the Linked Table '${column.table}'; it can read a cell that does (${adr}).`);
+    for (const { structured } of read.node.structuredReferences()) {
+        throw new RangeError(`${rule}'s Formula cannot read a table by name, as ${structured.write()} does; it can read the cells, or a Defined Name for them (${adr}).`);
     }
     return read.formula;
 }

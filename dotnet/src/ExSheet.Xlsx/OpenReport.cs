@@ -117,7 +117,7 @@ public enum NotCarriedKind
     /// </summary>
     AutoFilter,
 
-    /// <summary>The structure of an Excel Table that no Formula reads: its cells are carried.</summary>
+    /// <summary>An Excel Table left out, with why: its cells are carried. <see cref="NotCarried.Detail"/> names it (ADR-0833).</summary>
     ExcelTable,
 
     /// <summary>
@@ -187,6 +187,12 @@ public enum NotCarriedKind
     /// kind) or <c>filterColumn</c> (a column outside the range, or named twice).
     /// </summary>
     AutoFilterCriterion,
+
+    /// <summary>
+    /// The look of a Sheet's Excel Tables (header colours, banded rows): the Tables open as Sheet Tables, drawn as their cells
+    /// are formatted (ADR-0833).
+    /// </summary>
+    TableStyles,
 }
 
 /// <summary>One thing the file held that was not carried (ADR-0330 §4).</summary>

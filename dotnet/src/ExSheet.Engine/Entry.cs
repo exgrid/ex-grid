@@ -71,6 +71,46 @@ public sealed class Entry : IEquatable<Entry>
             : Parsed.References.SelectMany(r => new[] { r.SheetName, r.LastSheetName }).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
     /// <summary>
+    /// What each structured reference of the Formula reads (<c>Sales[Revenue]</c>, <c>[@Revenue]</c>), in the text's order.
+    /// Empty for a constant. A reader or writer of an <c>.xlsx</c> file asks whether the file's Excel Tables hold them
+    /// (ADR-0330 §4, ADR-0833).
+    /// </summary>
+    public IReadOnlyList<TableReference> TableReferences
+    {
+        get
+        {
+            var found = new List<TableReference>();
+            if (Formula is { } formula && formula.Contains('[', StringComparison.Ordinal))
+            {
+                FormulaText.RewriteStructuredReferences(formula, r =>
+                {
+                    found.Add(new TableReference(r.Table, r.ColumnNames, r.Rows == TableRows.ThisRow, r.ColumnAlone is not null));
+                    return null;
+                });
+            }
+            return found;
+        }
+    }
+
+    /// <summary>
+    /// The Entry with each structured reference in the form Excel's Formula Bar shows — <c>Sales[@Revenue]</c> for the
+    /// <c>Sales[[#This Row],[Revenue]]</c> an <c>.xlsx</c> file holds, <c>Sales</c> for its <c>Sales[]</c> — and one that names no table naming
+    /// <paramref name="table"/>, which its cell stands in; <see langword="null"/> leaves those as they are (ADR-0833).
+    /// </summary>
+    public Entry WithTable(string? table) =>
+        Respelled(r => r.ColumnAlone is not null ? null
+            : r is { Rows: null, Column: null } ? r.Table
+            : r.Of(r.Table.Length == 0 && table is not null ? table : r.Table).Write(), _ => null);
+
+    /// <summary>
+    /// The Formula's text with the row it stands in spelled out in each structured reference, as an <c>.xlsx</c> file holds it
+    /// (ADR-0833); <see langword="null"/> for a constant.
+    /// </summary>
+    public string? FormulaInFull => Formula is not { } formula || !formula.Contains('[', StringComparison.Ordinal)
+        ? Formula
+        : FormulaText.RewriteStructuredReferences(formula, r => r.ColumnAlone is null ? r.WriteInFull() : null);
+
+    /// <summary>
     /// The Entry as a copy writes it <paramref name="rows"/> down and <paramref name="columns"/>
     /// across from where it stands, as Excel writes a copied Formula and a shared formula's cells
     /// (ADR-0048, ADR-0330 §4): each relative part of a Reference moves by that distance, each
@@ -79,6 +119,22 @@ public sealed class Entry : IEquatable<Entry>
     /// this Entry. Negative distances move up and left.
     /// </summary>
     public Entry MovedBy(int rows, int columns) => ReferenceShift.Shift(this, rows, columns);
+
+    /// <summary>
+    /// The Entry with its structured references written as <paramref name="spell"/> writes them, and the names nothing in
+    /// it binds as <paramref name="bare"/> does; the same instance when nothing changed (ADR-0833).
+    /// </summary>
+    internal Entry Respelled(Func<StructuredReference, string?> spell, Func<string, string?> bare)
+    {
+        if (Formula is not { } formula || Parsed is not { } parsed) return this;
+        var spelled = new Dictionary<int, string>();
+        foreach (var name in DefinedNames.Read(parsed))
+        {
+            if (name is { SheetName: null, IsCalled: false } && bare(name.Name) is { } text) spelled[name.Position] = text;
+        }
+        var rewritten = FormulaText.RewriteStructuredReferences(spelled.Count == 0 ? formula : FormulaText.RewriteNames(formula, spelled), spell);
+        return ReferenceEquals(rewritten, formula) ? this : FromFormula(rewritten);
+    }
 
     /// <summary>
     /// The constant Entry of an Error Value written exactly as Excel writes one in a file, case and all

@@ -929,26 +929,24 @@ export class Run {
                 actual = perCell(a => orNull(sheet.spilledFrom(a)?.toString()));
                 break;
             case 'completions':
-                // Per text being typed, its caret marked |, the Sheet's completion there: what it replaces and each candidate.
-                actual = Object.fromEntries(Object.keys(object(expected, key)).map(marked => {
-                    const caret = marked.indexOf('|');
-                    if (caret < 0 || marked.includes('|', caret + 1)) throw new CaseError(`'${marked}' marks no caret: one | is the caret.`);
-                    const completion = sheet.complete(marked.slice(0, caret) + marked.slice(caret + 1), caret);
-                    return [marked, completion === undefined ? null : {
-                        start: completion.start,
-                        length: completion.length,
-                        candidates: completion.candidates.map(c => ({ name: c.name, kind: c.kind, insertText: c.insertText, description: orNull(c.description) })),
-                    }];
-                }));
+                actual = completionsOf(sheet, object(expected, key), undefined);
+                break;
+            case 'completionsAt':
+                // As completions, per cell the Formula is typed in, whose table it may read with no name (ADR-0833).
+                actual = perCell(a => completionsOf(sheet, object(orNull(object(expected, key)[a.toString()]), key), a));
                 break;
             case 'references':
-                // Per text being edited, the References the Sheet answers in it: each span, and its cells or its Linked Table's column.
-                actual = Object.fromEntries(Object.keys(object(expected, key)).map(t => [t, sheet.references(t).map(r => ({
-                    start: r.start,
-                    length: r.length,
-                    cells: orNull(r.cells?.toString()),
-                    linkedColumn: r.linkedColumn === undefined ? null : { table: r.linkedColumn.table, column: r.linkedColumn.column },
-                }))]));
+                actual = referencesOf(sheet, object(expected, key), undefined);
+                break;
+            case 'referencesAt':
+                actual = perCell(a => referencesOf(sheet, object(orNull(object(expected, key)[a.toString()]), key), a));
+                break;
+            case 'tables':
+                // The Sheet Tables, Sheet by Sheet (ADR-0833); "headers" and "totals" where they are not what most tables have.
+                actual = this.workbook.sheets.flatMap(s => s.tables.map(t => ({
+                    sheet: s.name, name: t.name, range: t.range.toString(), columns: [...t.columns], ...(t.hasHeaders ? {} : { headers: false }), ...(t.hasTotals ? { totals: true } : {}),
+                    ...(t.style === undefined ? {} : { style: orNull(t.style.name) }),
+                })));
                 break;
             case 'columnWidths':
                 actual = Object.fromEntries(Object.keys(object(expected, key)).map(column => {
@@ -1256,4 +1254,28 @@ export function runSheetCase(file: JsonObject, entry: JsonObject): string[] {
         run.take(object(step, 'a step'), `step ${String(i + 1)}`);
     });
     return run.differences;
+}
+
+/** Per text being typed, its caret marked |, the Sheet's completion there: what it replaces and each candidate. */
+function completionsOf(sheet: Sheet, expected: JsonObject, at: CellAddress | undefined): Json {
+    return Object.fromEntries(Object.keys(expected).map(marked => {
+        const caret = marked.indexOf('|');
+        if (caret < 0 || marked.includes('|', caret + 1)) throw new CaseError(`'${marked}' marks no caret: one | is the caret.`);
+        const completion = sheet.complete(marked.slice(0, caret) + marked.slice(caret + 1), caret, at);
+        return [marked, completion === undefined ? null : {
+            start: completion.start,
+            length: completion.length,
+            candidates: completion.candidates.map(c => ({ name: c.name, kind: c.kind, insertText: c.insertText, description: orNull(c.description) })),
+        }];
+    }));
+}
+
+/** Per text being edited, the References the Sheet answers in it: each span, and its cells or its Linked Table's column. */
+function referencesOf(sheet: Sheet, expected: JsonObject, at: CellAddress | undefined): Json {
+    return Object.fromEntries(Object.keys(expected).map(t => [t, sheet.references(t, at).map(r => ({
+        start: r.start,
+        length: r.length,
+        cells: orNull(r.cells?.toString()),
+        linkedColumn: r.linkedColumn === undefined ? null : { table: r.linkedColumn.table, column: r.linkedColumn.column },
+    }))]));
 }

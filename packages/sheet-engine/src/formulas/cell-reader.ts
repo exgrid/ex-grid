@@ -1,10 +1,11 @@
 import type { CellAddress } from '../cell-address';
 import type { CustomFunctionCall, DeclaredCustomFunction } from '../custom-function';
-import type { Value } from '../value';
+import type { ErrorValue, Value } from '../value';
 import type { CustomAnswer } from './functions/custom';
 import type { Node } from './nodes';
 import type { Operand } from './operand';
 import type { Area } from './reference';
+import type { StructuredReference } from './structured-reference';
 
 /** A calendar day: the Sheet Day `TODAY` answers (ADR-0121). */
 export interface SheetDay {
@@ -50,6 +51,8 @@ export interface CellReader {
 
     /** Whether a Linked Table of this name is declared, the name read without regard to case (ADR-0049). */
     isLinkedTable(name: string): boolean;
+    /** The cells a structured reference reads of a Sheet Table (ADR-0833), the Error Value it reads, or that it is refused; `undefined` where no Sheet Table has its name. */
+    sheetTableCells(reference: StructuredReference): { readonly sheet: string; readonly area: Area } | ErrorValue | 'refused' | undefined;
 
     /** The Sheet Day `TODAY` answers (ADR-0121), or `undefined` while it is not known. */
     readonly today: SheetDay | undefined;

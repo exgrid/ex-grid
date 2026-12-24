@@ -439,7 +439,7 @@ public sealed class XlsxWriter : IAsyncDisposable
         "$" + XlsxCellReference.ColumnName(column) + "$" + (row + 1).ToString(CultureInfo.InvariantCulture);
 
     private static bool Overlaps(XlsxTable a, XlsxTable b) =>
-        a.HeaderRow <= b.HeaderRow + b.DataRows && b.HeaderRow <= a.HeaderRow + a.DataRows
+        a.HeaderRow <= b.LastRow && b.HeaderRow <= a.LastRow
         && a.FirstColumn < b.FirstColumn + b.Columns.Count && b.FirstColumn < a.FirstColumn + a.Columns.Count;
 
     /// <summary>The uncompressed bytes the parts hold so far.</summary>
@@ -581,7 +581,7 @@ public sealed class XlsxWriter : IAsyncDisposable
         w.WriteEndElement();
     }
 
-    /// <summary>A table part (CT_Table): its range, an AutoFilter over it, its columns and Excel's default style.</summary>
+    /// <summary>A table part (CT_Table): its range, its AutoFilter, its columns with what each is calculated and totalled by, and its style.</summary>
     private static void WriteTable(XmlWriter w, XlsxTable table, int id)
     {
         w.WriteStartElement("table", Names.Main);
@@ -589,13 +589,10 @@ public sealed class XlsxWriter : IAsyncDisposable
         w.WriteAttributeString("name", table.Name);
         w.WriteAttributeString("displayName", table.Name);
         w.WriteAttributeString("ref", table.Reference);
-        w.WriteAttributeString("totalsRowShown", "0");
-        if (table.AutoFilter)
-        {
-            w.WriteStartElement("autoFilter");
-            w.WriteAttributeString("ref", table.Reference);
-            w.WriteEndElement();
-        }
+        if (!table.HasHeaders) w.WriteAttributeString("headerRowCount", "0");
+        w.WriteAttributeString(table.Totals is null ? "totalsRowShown" : "totalsRowCount", table.Totals is null ? "0" : "1");
+        if (table.AutoFilter && table.HasHeaders)
+            XlsxSheetWriter.WriteAutoFilter(w, FilterOf(table));
         w.WriteStartElement("tableColumns");
         w.WriteAttributeString("count", table.Columns.Count.ToString(CultureInfo.InvariantCulture));
         for (var i = 0; i < table.Columns.Count; i++)
@@ -603,18 +600,50 @@ public sealed class XlsxWriter : IAsyncDisposable
             w.WriteStartElement("tableColumn");
             w.WriteAttributeString("id", (i + 1).ToString(CultureInfo.InvariantCulture));
             w.WriteAttributeString("name", XString.Encode(table.Columns[i]));
+            var total = table.Totals?[i];
+            if (total is XlsxTableTotal.Label label) w.WriteAttributeString("totalsRowLabel", XString.Encode(label.Text));
+            else if (total is not null) w.WriteAttributeString("totalsRowFunction", total is XlsxTableTotal.Function { Name: var function } ? FunctionName(function) : "custom");
+            if (table.Calculated?[i] is { } calculated)
+            {
+                w.WriteStartElement("calculatedColumnFormula");
+                if (calculated.IsArray) w.WriteAttributeString("array", "1");
+                w.WriteString(XString.Encode(calculated.Text));
+                w.WriteEndElement();
+            }
+            if (total is XlsxTableTotal.Formula formula) w.WriteElementString("totalsRowFormula", XString.Encode(formula.Text));
             w.WriteEndElement();
         }
         w.WriteEndElement();
-        w.WriteStartElement("tableStyleInfo");
-        w.WriteAttributeString("name", "TableStyleMedium2");
-        w.WriteAttributeString("showFirstColumn", "0");
-        w.WriteAttributeString("showLastColumn", "0");
-        w.WriteAttributeString("showRowStripes", "1");
-        w.WriteAttributeString("showColumnStripes", "0");
-        w.WriteEndElement();
+        if (table.Style is { } style)
+        {
+            w.WriteStartElement("tableStyleInfo");
+            if (style.Name is not null) w.WriteAttributeString("name", style.Name);
+            w.WriteAttributeString("showFirstColumn", style.FirstColumn ? "1" : "0");
+            w.WriteAttributeString("showLastColumn", style.LastColumn ? "1" : "0");
+            w.WriteAttributeString("showRowStripes", style.RowStripes ? "1" : "0");
+            w.WriteAttributeString("showColumnStripes", style.ColumnStripes ? "1" : "0");
+            w.WriteEndElement();
+        }
         w.WriteEndElement();
     }
+
+    /// <summary>A totals row's function as a file names it (ST_TotalsRowFunction).</summary>
+    private static string FunctionName(XlsxTotalFunction function) => function switch
+    {
+        XlsxTotalFunction.Sum => "sum",
+        XlsxTotalFunction.Min => "min",
+        XlsxTotalFunction.Max => "max",
+        XlsxTotalFunction.Average => "average",
+        XlsxTotalFunction.Count => "count",
+        XlsxTotalFunction.CountNums => "countNums",
+        XlsxTotalFunction.StdDev => "stdDev",
+        XlsxTotalFunction.Var => "var",
+        _ => throw new ArgumentOutOfRangeException(nameof(function), function, "This is no function of a totals row."),
+    };
+
+    /// <summary>The table's own AutoFilter: its header and its rows of data, never its totals row.</summary>
+    private static XlsxAutoFilter FilterOf(XlsxTable table) =>
+        new(table.HeaderRow, table.FirstColumn, table.LastDataRow, table.FirstColumn + table.Columns.Count - 1, table.FilterColumns);
 
     /// <summary>A worksheet's relationships: one to each of its tables, in the order they were added, then to the parts of its Notes
     /// and threads, the drawing first, which the worksheet names by the id after its tables', and then one to each of its
@@ -839,9 +868,21 @@ public sealed class XlsxWriter : IAsyncDisposable
         if (table.DataRows < 1)
             throw new ArgumentException($"The table '{name}' has at least one row of data; Excel holds a table of none as one empty row.", nameof(table));
         if (table.HeaderRow < 0 || table.FirstColumn < 0
-            || (long)table.HeaderRow + table.DataRows >= XlsxCellReference.MaxRows
+            || (long)table.HeaderRow + table.DataRows + (table.Totals is null ? 0 : 1) - (table.HasHeaders ? 0 : 1) >= XlsxCellReference.MaxRows
             || (long)table.FirstColumn + columns.Count > XlsxCellReference.MaxColumns)
             throw new ArgumentException($"The table '{name}' lies outside the sheet.", nameof(table));
+        if ((table.Totals?.Count ?? columns.Count) != columns.Count || (table.Calculated?.Count ?? columns.Count) != columns.Count)
+            throw new ArgumentException($"The table '{name}' says what its totals row, or its columns, are calculated by once for each column.", nameof(table));
+        var texts = (table.Totals ?? []).Select(t => t switch { XlsxTableTotal.Label l => l.Text, XlsxTableTotal.Formula f => f.Text, _ => null })
+            .Concat((table.Calculated ?? []).Select(c => c?.Text));
+        if (!texts.All(text => text is null || XString.Carries(text, encoded: true)) || (table.Style?.Name is { } look && !XString.Carries(look, encoded: false)))
+            throw new ArgumentException($"The table '{name}' holds text XML cannot carry.", nameof(table));
+        if (table.FilterColumns.Count > 0)
+        {
+            if (!table.HasHeaders || !table.AutoFilter)
+                throw new ArgumentException($"The table '{name}' filters a column and has no AutoFilter: it has no header row, or shows no buttons.", nameof(table));
+            XlsxSheetWriter.CheckAutoFilter(FilterOf(table));
+        }
     }
 
     private static void Validate(XlsxStyles styles)
@@ -1048,7 +1089,11 @@ public sealed class XlsxSheetWriter
         ArgumentNullException.ThrowIfNull(table.Columns, nameof(table));
         // A copy of the columns, so that a list the caller changes afterwards cannot make the table part's names differ from
         // the header written.
-        table = table with { Columns = [.. table.Columns] };
+        table = table with
+        {
+            Columns = [.. table.Columns], Totals = table.Totals is { } totals ? [.. totals] : null, Calculated = table.Calculated is { } calculated ? [.. calculated] : null,
+            FilterColumns = [.. table.FilterColumns],
+        };
         if (table.HeaderRow <= row)
         {
             throw new ArgumentException(
@@ -1190,7 +1235,7 @@ public sealed class XlsxSheetWriter
         comments.Add(placed);
     }
 
-    private static void CheckAutoFilter(XlsxAutoFilter filter)
+    internal static void CheckAutoFilter(XlsxAutoFilter filter)
     {
         if (filter.HeaderRow < 0 || filter.FirstColumn < 0 || filter.LastRow >= XlsxCellReference.MaxRows || filter.LastColumn >= XlsxCellReference.MaxColumns
             || filter.LastRow <= filter.HeaderRow || filter.LastColumn < filter.FirstColumn)
@@ -1222,7 +1267,7 @@ public sealed class XlsxSheetWriter
     }
 
     /// <summary>An AutoFilter as Excel writes one: its range, then each filtered column, a value list or a Custom AutoFilter.</summary>
-    private static void WriteAutoFilter(XmlWriter xml, XlsxAutoFilter filter)
+    internal static void WriteAutoFilter(XmlWriter xml, XlsxAutoFilter filter)
     {
         xml.WriteStartElement("autoFilter");
         xml.WriteAttributeString("ref", filter.Reference);
@@ -1459,7 +1504,7 @@ public sealed class XlsxSheetWriter
     {
         foreach (var (table, _, written) in tables)
         {
-            if (cell.Row != table.HeaderRow || cell.Column < table.FirstColumn || cell.Column >= table.FirstColumn + table.Columns.Count)
+            if (!table.HasHeaders || cell.Row != table.HeaderRow || cell.Column < table.FirstColumn || cell.Column >= table.FirstColumn + table.Columns.Count)
                 continue;
             var name = table.Columns[cell.Column - table.FirstColumn];
             if (cell.Type is not (XlsxCellType.SharedString or XlsxCellType.InlineString) || cell.Formula is not null
@@ -1549,13 +1594,13 @@ public sealed class XlsxSheetWriter
         // abandons the workbook (DisposeAsync).
         foreach (var (table, _, written) in tables)
         {
-            if (written[0] != table.Columns.Count)
+            if (table.HasHeaders && written[0] != table.Columns.Count)
             {
                 throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture,
                     $"The sheet '{Name}' ends with {written[0]} of the {table.Columns.Count} cells of the header of the table '{table.Name}' written; each holds its column's name."));
             }
         }
-        if (autoFilter is { } filter && tables.FirstOrDefault(each => filter.HeaderRow <= each.Table.HeaderRow + each.Table.DataRows
+        if (autoFilter is { } filter && tables.FirstOrDefault(each => filter.HeaderRow <= each.Table.LastRow
             && each.Table.HeaderRow <= filter.LastRow && filter.FirstColumn < each.Table.FirstColumn + each.Table.Columns.Count
             && each.Table.FirstColumn <= filter.LastColumn).Table is { } covered)
         {

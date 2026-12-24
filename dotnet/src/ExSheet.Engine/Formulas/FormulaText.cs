@@ -92,27 +92,24 @@ internal static class FormulaText
     }
 
     /// <summary>
-    /// The stored text with every structured reference written as <paramref name="spell"/> spells its
-    /// table and column — the Linked Table's declared case (ADR-0047, ADR-0049) — or left as it is where
-    /// it gives <see langword="null"/>. The same string when nothing changed.
+    /// The stored text with every structured reference written as <paramref name="spell"/> writes it, or left as it is
+    /// where it gives <see langword="null"/>. The same string when nothing changed.
     /// </summary>
-    public static string RewriteStructuredReferences(string stored, Func<string, string, (string Table, string Column)?> spell)
+    public static string RewriteStructuredReferences(string stored, Func<StructuredReference, string?> spell)
     {
-        var tokens = Lexer.Tokenize(stored, 1);
+        if (!stored.Contains('[', StringComparison.Ordinal)) return stored;
         StringBuilder? text = null;
         var at = 0;
-        foreach (var token in tokens)
+        foreach (var token in Lexer.Tokenize(stored, 1))
         {
-            if (token.Kind != TokenKind.StructuredReference || spell(token.TableName!, token.Text) is not { } spelled) continue;
-            if (string.Equals(spelled.Table, token.TableName, StringComparison.Ordinal) && string.Equals(spelled.Column, token.Text, StringComparison.Ordinal)) continue;
+            if (token.Structured is not { } structured || spell(structured) is not { } spelled) continue;
+            var end = token.Position + token.Length;
+            if (stored.AsSpan(token.Position, token.Length).SequenceEqual(spelled)) continue;
             text ??= new StringBuilder(stored.Length);
-            text.Append(stored, at, token.Position - at);
-            WriteStructuredReference(text, spelled.Table, spelled.Column);
-            at = token.Position + token.Length;
+            text.Append(stored, at, token.Position - at).Append(spelled);
+            at = end;
         }
-        if (text is null) return stored;
-        text.Append(stored, at, stored.Length - at);
-        return text.ToString();
+        return text is null ? stored : text.Append(stored, at, stored.Length - at).ToString();
     }
 
     /// <summary>
@@ -154,7 +151,7 @@ internal static class FormulaText
                 token.Reference!.WriteTo(text);
                 break;
             case TokenKind.StructuredReference:
-                WriteStructuredReference(text, token.TableName!, token.Text);
+                text.Append(token.Structured!.Write());
                 break;
             case TokenKind.Name:
                 if (token.SheetName is { } owner)
@@ -174,25 +171,5 @@ internal static class FormulaText
                 text.Append(formula, token.Position, token.Length);
                 break;
         }
-    }
-
-    /// <summary>
-    /// A structured reference into a Linked Table, <c>Table[Column]</c> (ADR-0049), in single
-    /// brackets whatever the column's name holds, with <c>'</c> before each of <c>[ ] # ' @</c>:
-    /// Excel writes <c>Positions[[Market Value]]</c> back as <c>Positions[Market Value]</c> and
-    /// <c>Positions[[Rate'#]]</c> as <c>Positions[Rate'#]</c> (observed,
-    /// verification/2026-09-27-windows-excel). Double brackets are still read. An <c>@</c> is
-    /// escaped too, as Excel's own form escapes it: unescaped, the lexer refuses it, and Excel reads
-    /// <c>[@Column]</c> as the row the Formula stands in.
-    /// </summary>
-    internal static void WriteStructuredReference(StringBuilder text, string table, string column)
-    {
-        text.Append(table).Append('[');
-        foreach (var c in column)
-        {
-            if (c is '[' or ']' or '#' or '\'' or '@') text.Append('\'');
-            text.Append(c);
-        }
-        text.Append(']');
     }
 }

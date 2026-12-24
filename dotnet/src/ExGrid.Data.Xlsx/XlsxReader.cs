@@ -165,6 +165,38 @@ public sealed class XlsxReader : IDisposable
     }
 
     /// <summary>
+    /// The Excel Tables on the worksheet at <paramref name="index"/>, in the order its relationships list them; none for a
+    /// sheet that is not a worksheet. Read apart from its cells, and at any time.
+    /// </summary>
+    /// <param name="index">The sheet's index into <see cref="Sheets"/>.</param>
+    public IReadOnlyList<XlsxTableRead> ReadTables(int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Sheets.Count);
+        var sheet = Sheets[index];
+        if (sheet.Part is null)
+            return [];
+        var tables = new List<XlsxTableRead>();
+        foreach (var (type, target) in Relationships(package, sheet.Part).Values)
+        {
+            if (type != Names.TableType)
+                continue;
+            using var xml = package.OpenXml(target)
+                ?? throw new XlsxException(XlsxRefusal.Malformed, "The worksheet names a table part the package does not hold.", target, sheet.Name);
+            try
+            {
+                xml.MoveToContent();
+                tables.Add(TableRead.Of(WholeElement.Read(xml), target, sheet.Name));
+            }
+            catch (XmlException e)
+            {
+                throw package.Refuse(e, target);
+            }
+        }
+        return tables;
+    }
+
+    /// <summary>
     /// Reads the worksheet at <paramref name="index"/> whole: its columns, its cells and what else it holds. For a sheet
     /// that is small, or a test; a large one is read a batch at a time through <see cref="OpenSheet"/>.
     /// </summary>

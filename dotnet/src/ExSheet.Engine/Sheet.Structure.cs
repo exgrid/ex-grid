@@ -69,12 +69,16 @@ public sealed partial class Sheet
         AutoFilterState AutoFilterBefore,
         AutoFilterState AutoFilterAfter,
         IReadOnlyList<(Sheet Sheet, SheetRules Rules)> RulesBefore,
-        IReadOnlyList<NameOf<Sheet>> NamesBefore);
+        HeldNames NamesBefore);
 
     /// <summary>Whether <paramref name="edit"/> would be refused, and why; nothing changes either way.</summary>
     internal SheetRefusal? CheckStructural(StructuralEdit edit)
     {
         edit.Validate();
+        foreach (var table in Workbook.Held.Tables)
+        {
+            if (table.Sheet == this && SheetTables.WhyNotRestructured(table, edit) is { } why) return new SheetRefusal(SheetRefusalReason.TableKeepsRows, why);
+        }
         if (!edit.IsInsert) return null;
         foreach (var cell in _cells.Values)
         {
@@ -182,9 +186,11 @@ public sealed partial class Sheet
             moved.Add(movedCell);
         }
 
-        var namesBefore = Workbook.HeldNames;
+        var namesBefore = Workbook.Held;
         var elsewhere = RewriteElsewhere(edit);
-        Workbook.HoldNames(Workbook.MapNames(r => r.SheetName is { } qualifier && IsThisSheet(qualifier) ? edit.Map(r, this) : r));
+        var names = Workbook.MapNames(r => r.SheetName is { } qualifier && IsThisSheet(qualifier) ? edit.Map(r, this) : r);
+        Workbook.HoldNames(names.Tables.Any(t => t.Sheet == this)
+            ? names with { Tables = [.. names.Tables.Select(t => t.Sheet == this ? SheetTables.Restructured(t, edit) : t).OfType<HeldTable>()] } : names);
         var elsewhereBefore = elsewhere.Rewritten.Select(r => r.Sheet).Distinct().ToDictionary(o => o, o => o.Snapshot());
 
         _cells.Clear();

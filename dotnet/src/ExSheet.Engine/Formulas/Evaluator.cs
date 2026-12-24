@@ -27,6 +27,9 @@ internal interface ICellReader
     /// <summary>Whether a Linked Table of this name is declared, the name read without regard to case (ADR-0049).</summary>
     bool IsLinkedTable(string name);
 
+    /// <summary>What a structured reference in text reads of a Sheet Table (ADR-0833), and on which Sheet; <see langword="null"/> where no Sheet Table has its name.</summary>
+    (string Sheet, SheetTables.Cells Cells)? SheetTableCells(StructuredReference reference);
+
     /// <summary>The Sheet Day <c>TODAY</c> answers (ADR-0121), or <see langword="null"/> while it is not known.</summary>
     DateOnly? Today { get; }
 
@@ -331,7 +334,9 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
         ErrorNode e => ReferenceEquals(e, ErrorNode.Refusal) ? Refuse() : Formulas.Operand.Of(e.Error),
         MissingNode => Formulas.Operand.Missing,
         ReferenceNode r => Read(ReferenceShift.Wrap(r.Reference, Offset.Rows, Offset.Columns)),
-        StructuredReferenceNode s => Cells.TableColumn(s.Table, s.Column),
+        // A Linked Table is read by its columns alone (ADR-0049); a Sheet Table's cells stand in a structured reference's place (ADR-0833).
+        StructuredReferenceNode { Structured: { ColumnAlone: { } column } structured } => Cells.TableColumn(structured.Table, column),
+        StructuredReferenceNode s => Cells.IsLinkedTable(s.Structured.Table) ? RefuseName() : Formulas.Operand.Of(ErrorValue.Name),
         NameNode or IntersectionNode when NamesLinkedTable(node) => RefuseName(),
         // Of ranges that names stand for: Excel answers it, and the engine does not (ADR-0832).
         IntersectionNode i when DefinedNames.Read(i).Count == 0 => Refuse(),

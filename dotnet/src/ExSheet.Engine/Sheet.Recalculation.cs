@@ -452,7 +452,10 @@ public sealed partial class Sheet
             return read;
         }
 
-        public bool IsLinkedTable(string name) => sheet.Tables.ContainsKey(name);
+        public bool IsLinkedTable(string name) => sheet.LinkedStates.ContainsKey(name);
+
+        public (string Sheet, SheetTables.Cells Cells)? SheetTableCells(StructuredReference reference) =>
+            sheet.Workbook.TableNamed(reference.Table) is { } table ? (table.Sheet.Name, SheetTables.CellsOf(table, reference, null, null)) : null;
 
         public Node? FormulaAt(CellAddress address)
         {

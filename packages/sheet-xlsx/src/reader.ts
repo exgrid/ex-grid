@@ -12,6 +12,7 @@ import { autoFilterFromFile, splitHidden, type FileAutoFilter } from './auto-fil
 import { conditionalFormatsFromFile, type FileConditionalFormats } from './conditional-format-file';
 import { annotationsFromFile, type AnnotationNotCarried } from './annotation-file';
 import { dataValidationsFromFile, type DataValidationNotCarried } from './data-validation-file';
+import { chosenFilter, FileTables, type FileTable, type FormulaPlace, type TableLeftOut } from './excel-tables';
 import { readWidth } from './column-width-unit';
 import { days1904, showsDate } from './date-formats';
 import { defaultFormat, FormatParts } from './format-parts';
@@ -70,7 +71,7 @@ export async function openXlsxWorkbook(file: Uint8Array | ArrayBuffer | Blob, cu
         throw e;
     }
     try {
-        return await new Mapping(reader, workbookCulture, options?.signal, options?.customFunctions).read();
+        return await new Mapping(reader, await FileTables.of(reader, reader.sheets.flatMap((s, i) => (isWorksheet(s) ? [i] : []))), workbookCulture, options?.signal, options?.customFunctions).read();
     } catch (e) {
         if (e instanceof XlsxError) throw XlsxOpenError.fromFile(e);
         throw e;
@@ -112,20 +113,22 @@ class Mapping {
     readonly #signal: AbortSignal | undefined;
     readonly #notCarried: NotCarried[] = [];
     readonly #unsupported: UnsupportedFunctionCell[] = [];
+    readonly #tables: FileTables;
     readonly #names: FileNames;
     readonly #customFunctions: ReadonlySet<string>;
-    readonly #hasExcelTables: boolean;
     readonly #dateStyles = new Map<number, boolean>();
     readonly #styles: StyleReading;
     #namesTheme = false;
+    /** The index of the sheet being read. */
+    #sheet = -1;
 
-    constructor(reader: XlsxReader, culture: Culture, signal: AbortSignal | undefined, customFunctions: readonly string[] | undefined) {
+    constructor(reader: XlsxReader, tables: FileTables, culture: Culture, signal: AbortSignal | undefined, customFunctions: readonly string[] | undefined) {
         this.#customFunctions = new Set(customFunctions?.map(foldCase));
         this.#reader = reader;
         this.#culture = culture;
         this.#signal = signal;
-        this.#hasExcelTables = reader.parts.some(p => startsWithIgnoreCase(p, 0, 'xl/tables/'));
-        this.#names = new FileNames(reader.definedNames, reader.sheets, i => isWorksheet(reader.sheets[i]), this.#hasExcelTables);
+        this.#tables = tables;
+        this.#names = new FileNames(reader.definedNames, reader.sheets, i => isWorksheet(reader.sheets[i]), tables);
         this.#styles = new StyleReading(reader.styles, reader.theme);
     }
 
@@ -200,6 +203,9 @@ class Mapping {
             }
             sheets.push(await this.#readSheet(index, printNames, hidden));
         }
+        // A table a Formula read before its header was, and that its header then left out.
+        const gone = this.#tables.readAndLeftOut;
+        if (gone !== undefined) throw tableRefused(gone, gone.place);
         if (this.#namesTheme) {
             // Said of the whole workbook, with what else it holds, before each Sheet's entries.
             this.#notCarried.splice(workbookEntries, 0, {
@@ -229,6 +235,7 @@ class Mapping {
     }
 
     async #readSheet(index: number, printNames: boolean, hidden: boolean): Promise<SheetDocument> {
+        this.#sheet = index;
         const sheet = await this.#reader.openSheet(index);
         try {
             const name = sheet.sheet.name;
@@ -280,12 +287,17 @@ class Mapping {
             }
             columns ??= this.#readColumns(name, sheet.columns, formats);
             const hiddenLines = hiddenOf(sheet.hiddenRowRuns, sheet.columns);
-            const autoFilter = autoFilterFromFile(sheet.autoFilter, this.#culture);
+            this.#tables.judgeHeaders(index, cells);
+            const tables = this.#tables.on(index);
+            const carried = tables.filter(t => t.whyNot === undefined);
+            const chosen = chosenFilter(sheet.autoFilter, carried);
+            const autoFilter = autoFilterFromFile(chosen.filter, this.#culture);
             const conditional = conditionalFormatsFromFile(sheet.conditionalFormats, color => this.#styles.rgb(color), entry => this.#reads(entry, name));
             this.#namesTheme ||= conditional.namesTheme;
             const validations = dataValidationsFromFile(sheet.dataValidations, this.#reader.date1904, entry => this.#reads(entry, name));
             const { annotations, notCarried: comments } = annotationsFromFile(await this.#reader.readComments(index));
             this.#sheetElements(name, sheet, hiddenLines, autoFilter, conditional, validations.notCarried, comments, richCells, firstRich, printNames, formats);
+            this.#tablesNotCarried(name, tables, chosen.others);
             const frozen = frozenPanesOf(sheet.otherElements);
             const rows = splitHidden(hiddenLines.rows, autoFilter.filter);
             const tab = this.#tabColour(name, sheet.otherElements);
@@ -294,11 +306,27 @@ class Mapping {
                 columns: columns.runs, rows: rowRuns, columnWidths: widths(sheet.columns), isProtected: protectsSheet(sheet.otherElements),
                 frozenRows: frozen.rows, frozenColumns: frozen.columns, hiddenRows: rows.hidden, hiddenColumns: hiddenLines.columns,
                 rowOutline: outlineOfRows(sheet.rowOutlineRuns, summaries.above), columnOutline: outlineOfColumns(sheet.columns, summaries.left),
-                autoFilter: autoFilter.filter, filteredRows: rows.filtered, tabColour: tab, isHidden: hidden,
+                autoFilter: autoFilter.filter, filteredRows: rows.filtered, tabColour: tab, isHidden: hidden, tables: carried.map(t => t.table),
                 conditionalFormats: conditional.formats, dataValidations: validations.validations, annotations,
             });
         } finally {
             await sheet.close();
+        }
+    }
+
+    /** What of a worksheet's Excel Tables is not carried (ADR-0833): a table, an AutoFilter beside the one a Sheet has, and their look. */
+    #tablesNotCarried(sheet: string, tables: readonly FileTable[], unfiltered: readonly FileTable[]): void {
+        const add = (kind: NotCarriedKind, detail: string | null, description: string): void => {
+            this.#notCarried.push({ kind, sheet, detail, description });
+        };
+        for (const { table, whyNot } of tables) {
+            if (whyNot !== undefined) add('excelTable', table.name, `'${sheet}' has an Excel Table, '${table.name}', that is not carried: ${whyNot}. Its cells are carried.`);
+        }
+        for (const { table } of unfiltered) {
+            add('autoFilter', table.name, `The Excel Table '${table.name}' of '${sheet}' has an AutoFilter of its own, and a Sheet has one; it is not carried, and the rows it hides open hidden.`);
+        }
+        if (tables.some(t => t.whyNot === undefined && t.table.style?.name !== undefined)) {
+            add('tableStyles', null, `The Excel Tables of '${sheet}' have a style (header colours, banded rows), which is kept and not drawn.`);
         }
     }
 
@@ -405,7 +433,7 @@ class Mapping {
             case 'normal':
                 break;
         }
-        const { entry, unsupported } = this.#readFormula(sheet, at, formula.text);
+        const { entry, unsupported } = this.#readFormula(sheet, at, formula.text, cell);
         this.#report(sheet, at, unsupported);
         if (formula.kind === 'shared' && formula.sharedIndex !== null) {
             shared.set(formula.sharedIndex, { entry, row: cell.row, column: cell.column, unsupported });
@@ -418,14 +446,12 @@ class Mapping {
     }
 
     /** Reads a Formula's stored text into its Entry, refusing what would read wrongly, with the functions it names that ExSheet does not support. */
-    #readFormula(sheet: string, at: string, stored: string): { readonly entry: Entry; readonly unsupported: readonly string[] } {
+    #readFormula(sheet: string, at: string, stored: string, cell: XlsxCell): { readonly entry: Entry; readonly unsupported: readonly string[] } {
         const { read: text, problem } = readStoredFormula(stored);
         const where = { sheet, cell: at, held: text };
         switch (problem) {
             case 'otherWorkbook':
                 throw new XlsxOpenError('otherWorkbook', 'The Formula reads another workbook, which ExSheet cannot reach.', where);
-            case 'excelTable':
-                throw new XlsxOpenError('excelTable', 'The Formula reads an Excel Table, which ExSheet does not read.', where);
             case 'implicitIntersection':
                 throw new XlsxOpenError('unreadableFormula', 'The Formula uses the implicit intersection operator (@), which the engine does not read.', where);
             case 'spillRange':
@@ -440,24 +466,25 @@ class Mapping {
             if (e instanceof FormulaSyntaxError) throw new XlsxOpenError('unreadableFormula', `The engine cannot read the Formula: ${e.message}`, where, { cause: e });
             throw e;
         }
+        // One that names no table reads the table its cell stands in, which the Workbook Document names (ADR-0833).
+        const own = this.#tables.find('', { sheet: this.#sheet, row: cell.row, column: cell.column });
+        if (own === undefined && entry.tableReferences.some(r => r.table === '')) {
+            throw new XlsxOpenError('unreadableFormula', 'The Formula reads the Excel Table its cell stands in, and it stands in none.', where);
+        }
+        entry = entry.withTable(own?.table.name);
+        const table = this.#tables.refusedIn(entry, where);
+        if (table !== undefined) throw tableRefused(table, where);
         const names = this.#names.readBy(entry, sheet);
         if (names.refused !== undefined) {
             throw new XlsxOpenError('definedName', `The Formula reads the defined name '${names.refused.file.name}', which is not carried: ${String(names.refused.whyNot)}.`, where);
         }
-        for (const name of entry.unboundNames) {
-            if (this.#hasExcelTables && !this.#names.defines(name)) {
-                throw new XlsxOpenError('excelTable',
-                    `The Formula reads the name '${name}', which the workbook does not define; it holds Excel Tables, which a name can read, and ExSheet does not read them.`,
-                    where);
-            }
-        }
         return { entry, unsupported: names.functions };
     }
 
-    /** Whether a Formula of a Conditional Format or a Data Validation of `sheet` names nothing ExSheet does not have: no defined name left out (ADR-0832), no Excel Table, no function that neither it nor the application declares (ADR-0843). */
+    /** Whether a Formula of a Conditional Format or a Data Validation of `sheet` names nothing ExSheet does not have: no defined name left out (ADR-0832), no table, which a rule reads only through a defined name (ADR-0833), no function that neither it nor the application declares (ADR-0843). */
     #reads(entry: Entry, sheet: string): boolean {
         const names = this.#names.readBy(entry, sheet);
-        return names.refused === undefined && entry.unboundNames.every(name => this.#names.defines(name))
+        return names.refused === undefined && entry.tableReferences.length === 0 && entry.unboundNames.every(name => this.#names.defines(name))
             && names.functions.every(name => this.#customFunctions.has(foldCase(name)));
     }
 
@@ -557,6 +584,11 @@ class Mapping {
             this.#notCarried.push({ kind, sheet, detail: detail === undefined ? null : detail, description: describe(kind, sheet, detail, richCells) });
         }
     }
+}
+
+/** The refusal of a Formula that reads an Excel Table left out. */
+function tableRefused({ name, whyNot }: TableLeftOut, where: FormulaPlace): XlsxOpenError {
+    return new XlsxOpenError('excelTable', `The Formula reads the Excel Table '${name}', which is not carried: ${whyNot}.`, where);
 }
 
 /**
@@ -754,7 +786,6 @@ function describe(kind: NotCarriedKind, sheet: string, detail: string | undefine
             return `The AutoFilter of '${sheet}' holds ${detail} ExSheet has no place for, which is not carried.`;
         case 'autoFilterCriterion':
             return `A column of the AutoFilter of '${sheet}' filters by ${criterionName(detail)}, which is not carried; the column opens with no criterion.`;
-        case 'excelTable': return `'${sheet}' has Excel Tables; their cells are carried, the Tables are not.`;
         case 'slicers': return `'${sheet}' has slicers or timelines, which are not carried.`;
         case 'richText':
             return `${String(richCells)} cell(s) of '${sheet}', the first ${at}, hold rich text: the text is carried, the runs' own formatting is not.`;
@@ -780,6 +811,8 @@ function describe(kind: NotCarriedKind, sheet: string, detail: string | undefine
         case 'other':
         case 'pivotTables':
         case 'themeColours':
+        case 'excelTable':
+        case 'tableStyles':
         default:
             return `'${sheet}' holds <${at}>, which is not carried.`;
     }

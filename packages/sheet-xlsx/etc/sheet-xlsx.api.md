@@ -85,7 +85,7 @@ export type NotCarriedKind =
 * listed by year, month or day), `customFilters` (conditions of another kind) or `filterColumn` (a column outside the
 * range, or named twice). */
 | 'autoFilterCriterion'
-/** The structure of an Excel Table that no Formula reads: its cells are carried. */
+/** An Excel Table left out, with why: its cells are carried. `detail` names it (ADR-0833). */
 | 'excelTable'
 /** A tab colour that names no colour the file holds (`auto`, or a theme slot or palette index it does not have): the tab
 * opens with none. A tab colour itself is carried (ADR-0735). */
@@ -126,7 +126,10 @@ export type NotCarriedKind =
 /** A default column width of the Sheet's own: its columns without a width of their own open at the default width. */
 | 'defaultColumnWidth'
 /** Formulas hidden while the Sheet is protected: the cells open showing them (ADR-0650). */
-| 'hiddenFormulas';
+| 'hiddenFormulas'
+/** The look of a Sheet's Excel Tables (header colours, banded rows): the Tables open as Sheet Tables, drawn as their cells are
+* formatted (ADR-0833). */
+| 'tableStyles';
 
 // @public
 export class OpenReport {
@@ -185,7 +188,7 @@ export type XlsxOpenRefusal =
 | 'definedName'
 /** A Formula reads another workbook, which ExSheet cannot reach. */
 | 'otherWorkbook'
-/** A Formula reads an Excel Table, which ExSheet does not read yet (ADR-0330 §6). */
+/** A Formula reads an Excel Table the file does not hold, or one that is not carried, and the refusal says why (ADR-0833). */
 | 'excelTable'
 /** A legacy array formula (Ctrl+Shift+Enter), whose cells Excel computes as one, and ExSheet would spill otherwise. */
 | 'legacyArrayFormula'
@@ -253,6 +256,12 @@ export type XlsxSaveRefusal =
 * the table, and a cell's refusal the Sheet and the cell.
 */
 'linkedTable'
+/**
+* A Sheet Table cannot be written as an Excel Table (ADR-0833): Excel gives no Table its name, a column of it has a name
+* longer than 255 characters, or the Sheet's AutoFilter covers cells of it and is not over its header and its data, which
+* Excel's own cannot be. The refusal names the Sheet and the table.
+*/
+| 'sheetTable'
 /**
 * A cell shows `#CIRC!`: it is part of a circular reference, or depends on one. A file holds only Excel's Error Values, and
 * Excel shows 0 there, which ExSheet refuses to show (ADR-0047); no Value the file can hold is the one the user saw.

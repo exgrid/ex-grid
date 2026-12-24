@@ -174,6 +174,62 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Sheet Tables">
+        <p>
+            A <b>Sheet Table</b> is Excel's Table: a named range with a header, whose columns Formulas read by name.
+            <code>=SUM(Sales[Revenue])</code> adds a column, and <code>=Sales[@@Revenue]-Sales[@@Cost]</code> reads the row it
+            stands in. Its rows are the Sheet's own cells; rows your application supplies are a
+            <a href="exsheet/linked-tables">Linked Table</a>, read by the same syntax.
+        </p>
+        <ul>
+            <li>
+                <b>A table grows.</b> Type in the row right below one without a totals row, or a header right beside it, and
+                it takes the row or the column in. A new row gets each column's Formula, where every other row of the
+                column holds it, and an AutoFilter over the table takes it in too. One <kbd>Ctrl</kbd> + <kbd>Z</kbd> takes
+                all of it back.
+            </li>
+            <li>
+                <b>The header names the column.</b> Type over it and every Formula that reads the column is rewritten. A blank
+                header is named <code>Column1</code>, and a repeated one gets a number, as in Excel.
+            </li>
+            <li>
+                <b>The forms Excel has</b>: <code>Sales[[Cost]:[Net]]</code>, <code>Sales[#All]</code>,
+                <code>Sales[[#Totals],[Net]]</code>, <code>Sales[@@]</code> and the rest. Inside the table the name may be left
+                out: <code>[@@Cost]</code> is kept as <code>Sales[@@Cost]</code>. A column the table does not have is
+                <code>#REF!</code>.
+            </li>
+            <li>
+                <b>While you type</b>, completion lists the tables, and their columns after <code>[</code>, and the cells a
+                Formula reads are outlined. The Name Box goes to a table's data by its name.
+            </li>
+            <li>
+                <b>A drop-down list or a Conditional Format</b> reads a table through a Defined Name for its column, as in
+                Excel: <code>Cities</code> for <code>=Offices[City]</code>. A row the table gains is a choice at once.
+            </li>
+            <li>
+                <b>A table keeps its header and one row of data</b>: deleting only those rows is refused and said. An array
+                never spills into a table (<code>#SPILL!</code>).
+            </li>
+            <li>
+                <b>From your code</b>: <code>SheetEdit.DefineTable(name, range, hasHeaders, hasTotals)</code>,
+                <code>RenameTable</code> and <code>DeleteTable</code>, which leaves the cells, each one undo step, and
+                <code>Sheet.Tables</code> lists them. ExSheet has no Insert Table command yet, and draws no header colours
+                or banded rows of its own; a cell's formats are drawn as anywhere else.
+            </li>
+            <li>
+                <b>Kept in a Workbook Document, and carried both ways by an <a href="exsheet/xlsx">.xlsx</a></b> as an Excel
+                Table.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(SheetTables)" Mud="typeof(SheetTablesMud)" CodeOpen="true"
+                     Files="@(["Examples/Sheet/SalesTable.cs"])">
+            Sales, a table of four rows, and totals that read it. Type <code>Grapes</code> in A6 and figures beside it: the
+            table takes the row in, Profit fills itself, and the totals follow. Type over the header <code>Cost</code>: the
+            Formulas are rewritten. Type <code>=SUM(Sales[</code> in an empty cell: completion offers the columns. The line above
+            the Sheet says what the table is, from the document the Sheet raises.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Commands name their Sheet">
         <p>
             A command from your code says which Sheet it acts on: <code>DoAsync("Claim", edit)</code> does the edit on

@@ -257,7 +257,7 @@ internal sealed partial class Parser
                 return new ReferenceNode(token.Reference!);
             case TokenKind.StructuredReference:
                 Next();
-                return new StructuredReferenceNode(token.TableName!, token.Text);
+                return _names?.Table(token.Structured!) ?? new StructuredReferenceNode(token.Structured!);
             case TokenKind.LeftParenthesis:
                 Enter(Next());
                 var inner = ParseComparison();
@@ -266,11 +266,11 @@ internal sealed partial class Parser
                 return Bounded(new ParenthesesNode(inner), Next());
             case TokenKind.Name:
                 Next();
-                if (token.SheetName is { } sheet) return Bounded(new NameNode(token.Text, token.Position, _names?.Resolve(token.Text, sheet), sheet), token);
+                if (token.SheetName is { } sheet) return Bounded(new NameNode(token.Text, token.Position, _names?.Resolve(token.Text, sheet, false), sheet), token);
                 if (Peek.Kind == TokenKind.LeftParenthesis && !Peek.AfterSpace) return ParseCall(token);
                 if (token.Text.Equals("TRUE", StringComparison.OrdinalIgnoreCase)) return new BooleanNode(true);
                 if (token.Text.Equals("FALSE", StringComparison.OrdinalIgnoreCase)) return new BooleanNode(false);
-                return Bounded(new NameNode(token.Text, token.Position, Resolve(token.Text) ?? _names?.Resolve(token.Text, null)), token);
+                return Bounded(new NameNode(token.Text, token.Position, Resolve(token.Text) ?? _names?.Resolve(token.Text, null, false)), token);
             default:
                 throw Unexpected();
         }
@@ -279,7 +279,7 @@ internal sealed partial class Parser
     private Node ParseCall(Token name)
     {
         var function = FunctionLibrary.Find(name.Text);
-        var binding = function is null ? Resolve(name.Text) ?? _names?.Resolve(name.Text, null) : null;
+        var binding = function is null ? Resolve(name.Text) ?? _names?.Resolve(name.Text, null, true) : null;
         EnterFunction(name);
         Node call = binding is not null ? new InvokeNode(new NameNode(name.Text, name.Position, binding), ArgumentList())
             : function?.Name == "LET" ? ParseLet(name)

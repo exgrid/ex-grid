@@ -145,16 +145,18 @@ export interface WrittenFormula {
  * `undefined` to take every name.
  * @param columnsOf - The columns of the Linked Table of a name, without regard to case, as declared, or `undefined` where none
  * is; `undefined` itself to declare none, so that every structured reference is refused.
+ * @param sheetTableOf - The name of the Sheet Table a name names, without regard to case, as it is defined, or `undefined` for none.
  */
 export function writeFormula(
     entry: Entry,
     hasSheet: ((name: string) => boolean) | undefined,
     columnsOf?: (name: string) => readonly string[] | undefined,
+    sheetTableOf: (name: string) => string | undefined = () => undefined,
 ): WrittenFormula {
-    const formula = entry.formula;
+    const formula = entry.formulaInFull;
     if (formula === undefined) throw new Error('Internal: only a Formula Entry is written as a Formula.');
     const refused = (problem: WrittenFormulaProblem): WrittenFormula => ({ text: formula.slice(1), problem, namesSheet: false });
-    const split = splitFormula(formula, columnsOf);
+    const split = splitFormula(formula, columnsOf, sheetTableOf);
     if (split.problem !== 'none') return refused(split.problem);
     const tokens = split.tokens;
     if (hasSheet !== undefined && tokens.some(t => (t.sheet !== undefined && !hasSheet(t.sheet)) || (t.lastSheet !== undefined && !hasSheet(t.lastSheet)))) {
@@ -172,6 +174,8 @@ export function writeFormula(
         else if (token.kind === 'name' && token.function) text += `_xleta.${token.text}`;
         else if (token.kind === 'optionalName') text += `_xlop.${token.text}`;
         else if (token.kind === 'name' && token.called && isNewerFunction(token.text)) text += (worksheetOnly.has(foldCase(token.text)) ? '_xlfn._xlws.' : '_xlfn.') + token.text;
+        // A Sheet Table's name alone is its data, which Excel stores with empty brackets (ADR-0833).
+        else if (token.kind === 'name' && token.sheet === undefined && !token.called && sheetTableOf(token.text) !== undefined) text += `${token.text}[]`;
         else text += token.text;
     }
     return { text, problem: 'none', namesSheet: tokens.some(t => t.sheet !== undefined) };
@@ -218,7 +222,7 @@ function matchAt(pattern: RegExp, text: string, at: number): RegExpExecArray | n
 const operators = ['<>', '<=', '>=', '=', '<', '>', '+', '-', '*', '/', '^', '&', '%'];
 
 /** The Formula's tokens after its `=`, split as the engine's lexer splits them. */
-function splitFormula(formula: string, columnsOf: ((name: string) => readonly string[] | undefined) | undefined): { readonly tokens: readonly Token[]; readonly problem: WrittenFormulaProblem } {
+function splitFormula(formula: string, columnsOf: ((name: string) => readonly string[] | undefined) | undefined, sheetTableOf: (name: string) => string | undefined): { readonly tokens: readonly Token[]; readonly problem: WrittenFormulaProblem } {
     const tokens: Token[] = [];
     const unreadable = { tokens: [], problem: 'unreadable' } as const;
     let i = 1;
@@ -308,6 +312,14 @@ function splitFormula(formula: string, columnsOf: ((name: string) => readonly st
         if (name !== null) {
             const end = i + name[0].length;
             if (end < formula.length && formula.charAt(end) === '[') {
+                const sheetTable = sheetTableOf(name[0]);
+                if (sheetTable !== undefined) {
+                    const after = bracketsEnd(formula, end);
+                    if (after === undefined) return unreadable;
+                    tokens.push(new Token('structuredReference', sheetTable + sheetTableColumns(formula.slice(end, after))));
+                    i = after;
+                    continue;
+                }
                 const column = structuredColumn(formula, end);
                 if (column.name === undefined) {
                     if (!column.at) return unreadable;
@@ -336,6 +348,29 @@ function splitFormula(formula: string, columnsOf: ((name: string) => readonly st
         return unreadable;
     }
     return { tokens, problem: 'none' };
+}
+
+/** Where the brackets that open at `open` end, past the `]` that closes them, `'` taking the next character as it is; `undefined` where none does. */
+function bracketsEnd(formula: string, open: number): number | undefined {
+    let depth = 0;
+    for (let i = open; i < formula.length; i++) {
+        const c = formula.charAt(i);
+        if (c === "'") i++;
+        else if (c === '[') depth++;
+        else if (c === ']' && --depth === 0) return i + 1;
+    }
+    return undefined;
+}
+
+/**
+ * A Sheet Table's brackets as a file holds them (ADR-0833): as the engine spells them in full, but that one column whose name
+ * holds a space at either end, or a character Microsoft lists as needing it, stands in brackets of its own, the form its
+ * documentation gives (Excel has not been seen to write one).
+ */
+function sheetTableColumns(brackets: string): string {
+    const inside = brackets.slice(1, -1);
+    if (inside === '' || inside.startsWith('[') || inside.startsWith('#')) return brackets;
+    return inside.startsWith(' ') || inside.endsWith(' ') || unseenInColumns.test(inside) ? `[${brackets}]` : brackets;
 }
 
 /**

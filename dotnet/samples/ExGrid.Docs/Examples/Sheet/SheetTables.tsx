@@ -1,0 +1,28 @@
+import { useMemo, useRef, useState, type ReactElement } from 'react';
+import { SheetEdit } from '@ex-grid/sheet-engine';
+import { ExSheet, type ExSheetApi } from '@ex-grid/sheet-react';
+import { salesTable, tableSaid } from './SalesTable';
+
+export default function SheetTables(): ReactElement {
+    const opened = useMemo(salesTable, []);
+    const sheet = useRef<ExSheetApi>(null);
+    // The table is the Sheet's, recorded in its document, so a save keeps it and an .xlsx carries it.
+    const [said, setSaid] = useState(() => tableSaid(opened));
+
+    // One undo step: every Formula that reads the table is rewritten.
+    const renameTable = (): void => {
+        if (sheet.current === null) throw new Error('The Sheet is not mounted.');
+        sheet.current.do('Fruit', SheetEdit.renameTable('Sales', 'Orders'));
+    };
+
+    return (
+        <>
+            <div className="bar">
+                <button type="button" disabled={!said.startsWith('Sales is')} onClick={renameTable}>Rename the table to Orders</button>
+                <span>{said}</span>
+            </div>
+            <ExSheet ref={sheet} document={opened} onWorkbookChanged={document => { setSaid(tableSaid(document)); }}
+                viewportHeight={360} viewportWidth="stretch" />
+        </>
+    );
+}

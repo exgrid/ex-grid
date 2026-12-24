@@ -25,7 +25,7 @@ public sealed partial class Workbook
     }
 
     /// <summary>What a rename did, and the Formulas it rewrote on every Sheet, as they were, for undoing it.</summary>
-    internal sealed record SheetRename(SheetChange Change, string OldName, RewrittenFormulas Rewritten, IReadOnlyList<NameOf<Sheet>> NamesBefore);
+    internal sealed record SheetRename(SheetChange Change, string OldName, RewrittenFormulas Rewritten, HeldNames NamesBefore);
 
     /// <summary>What an operation on the Workbook's Sheets rewrote, as it was: Formulas, and the rules of its Sheets (ADR-0770 section 4, ADR-0773 section 6).</summary>
     internal sealed class RewrittenFormulas
@@ -57,10 +57,10 @@ public sealed partial class Workbook
     internal SheetRename Rename(Sheet sheet, string name)
     {
         var oldName = sheet.Name;
-        if (string.Equals(oldName, name, StringComparison.Ordinal)) return new SheetRename(SheetChange.None, oldName, new RewrittenFormulas(), _names);
+        if (string.Equals(oldName, name, StringComparison.Ordinal)) return new SheetRename(SheetChange.None, oldName, new RewrittenFormulas(), _held);
         if (NameTaken(name, sheet) is { } refusal) throw new SheetRefusedException(refusal);
         var rewritten = new RewrittenFormulas();
-        var namesBefore = _names;
+        var namesBefore = _held;
         var change = Reshape(sheet, dirty =>
         {
             string? Requalify(string qualifier) => Sheet.Names(qualifier, oldName) ? name : qualifier;
@@ -183,8 +183,8 @@ public sealed partial class Workbook
             if (delete)
             {
                 var name = sheet.Name;
-                // A Sheet's own names go with it, as in Excel (ADR-0832).
-                _names = [.. _names.Where(n => n.Scope != sheet)];
+                // A Sheet's own names and its tables go with it, as in Excel (ADR-0832, ADR-0833).
+                _held = new HeldNames([.. _held.Names.Where(n => n.Scope != sheet)], [.. _held.Tables.Where(t => t.Sheet != sheet)]);
                 Rewrite(r => r.IsThreeD ? Deleted(r, before, name) : r.SheetName is { } qualifier && Sheet.Names(qualifier, name) ? null : r,
                     q => Sheet.Names(q, name) ? null : q, rewritten, dirty);
             }
@@ -252,7 +252,8 @@ public sealed partial class Workbook
                 copy.ReplaceEntry(cell.Address, requalified);
                 dirty.Add(new SheetCell(copy, cell.Address));
             }
-            _names = NamesCopied(source, copy);
+            CopyTables(source, copy);
+            _held = NamesCopied(source, copy);
         });
         return copy;
     }

@@ -1,5 +1,8 @@
 # Linked Tables: the Consumer's data, pushed whole and read by key
 
+*(2026-12-24: a table whose rows are a Sheet's own cells is a Sheet Table, [ADR-0833](./0833-a-sheet-table-names-a-range-of-a-sheet-and-its-columns.md),
+read by the same syntax. What a Linked Table is, and that it is read by one column at a time, is unchanged.)*
+
 *(Decided with the user, 2026-09-27, in the design grilling that started ExSheet. It began as "it
 would be good if a Formula could read cells of another grid outside the Sheet". This ADR is what
 that became.)*

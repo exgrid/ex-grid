@@ -13,7 +13,7 @@ import {
     CellAddress, CellFormat, CellRange, Culture, Entry, FormulaSyntaxError, NumberFormat, Sheet, SheetEdit, Value, Workbook, WorkbookDocument,
     type BorderLineStyle, type CellDisplay, type SheetColumnWidth,
 } from '@ex-grid/sheet-engine';
-import { createXlsxWriter, type XlsxCellInput, type XlsxRow, type XlsxSheetVisibility } from '@ex-grid/data-xlsx';
+import { createXlsxWriter, type XlsxCellInput, type XlsxRow, type XlsxSheetVisibility, type XlsxTable, type XlsxTableTotal, type XlsxTotalFunction } from '@ex-grid/data-xlsx';
 import { type Json, type JsonObject, flag, isObject, key, known, list, number, object, string, text } from '../../data-xlsx/test/case-json';
 import { fileOf as xlsxFileOf, zipOf } from '../../data-xlsx/test/files';
 import { cellInput, columnInput, holdsOf, partsOf, read, textsOf, writeOptions } from '../../data-xlsx/test/xlsx-case-io';
@@ -189,10 +189,11 @@ async function pages(options: JsonObject, given: readonly Json[]): Promise<Uint8
     const writer = createXlsxWriter(writeOptions(options));
     for (const node of given) {
         const page = object(node);
-        known(page, 'name', 'cells', 'columns', 'rows', 'visibility');
+        known(page, 'name', 'cells', 'columns', 'rows', 'visibility', 'tables');
         const columns = page['columns'] === undefined ? undefined : list(page['columns']).map(columnInput);
         const visibility = page['visibility'] === undefined ? 'visible' : string(page['visibility']) as XlsxSheetVisibility;
         const sheet = writer.addSheet(text(key(page, 'name')), columns, visibility);
+        for (const table of page['tables'] === undefined ? [] : list(page['tables'])) sheet.addTable(tableInput(object(table)));
         const byRow = new Map<number, XlsxCellInput[]>();
         for (const cell of (page['cells'] === undefined ? [] : list(page['cells'])).flatMap(c => cellsOf(object(c)))) {
             const row = byRow.get(cell.row);
@@ -213,6 +214,31 @@ async function pages(options: JsonObject, given: readonly Json[]): Promise<Uint8
         }
     }
     return new Uint8Array(await (await writer.complete()).arrayBuffer());
+}
+
+/**
+ * An Excel Table of a page: `{"name", "at", "columns", "dataRows"}`, and where they are not a new table's, `"headers": false`,
+ * `"autoFilter": false`, `"style"` (null for none, or the style's name), `"totals"` and `"calculated"`, one for each column.
+ */
+function tableInput(table: JsonObject): XlsxTable {
+    known(table, 'name', 'at', 'columns', 'dataRows', 'headers', 'autoFilter', 'style', 'totals', 'calculated');
+    const at = CellAddress.parse(string(key(table, 'at')));
+    const style = table['style'];
+    return {
+        name: string(key(table, 'name')), headerRow: at.row, firstColumn: at.column, columns: list(key(table, 'columns')).map(string), dataRows: number(key(table, 'dataRows')),
+        hasHeaders: table['headers'] === undefined || flag(table['headers']), autoFilter: table['autoFilter'] === undefined || flag(table['autoFilter']),
+        ...(style === undefined ? {} : { style: style === null ? null : { name: string(style), firstColumn: false, lastColumn: false, rowStripes: true, columnStripes: false } }),
+        ...(table['totals'] === undefined ? {} : {
+            totals: list(table['totals']).map((t): XlsxTableTotal | null => {
+                if (t === null) return null;
+                const total = object(t);
+                known(total, 'label', 'function', 'formula');
+                if (total['label'] !== undefined) return { kind: 'label', text: string(total['label']) };
+                return total['function'] === undefined ? { kind: 'formula', text: string(key(total, 'formula')) } : { kind: 'function', function: string(total['function']) as XlsxTotalFunction };
+            }),
+        }),
+        ...(table['calculated'] === undefined ? {} : { calculated: list(table['calculated']).map(c => (c === null ? null : { text: string(c), isArray: false })) }),
+    };
 }
 
 /** A cell as the .xlsx cases write one, or `{"run": "A3:GR3", …}`, the same cell in each place of a range. */
