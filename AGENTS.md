@@ -321,7 +321,10 @@ nix develop .#browser -c bash -c 'npm ci && npm test'           # layers 1 and 2
     cut is still queued alone. A session queues a pull request, only on the user's word,
     by adding the label `merge-queue` (`.github/workflows/queue.yml`); a pull request green on its head may
     also be merged directly, squashed, through the bypass the ruleset gives a Repository admin for pull
-    requests, which is for one ready alone.
+    requests, which is for one ready alone, with nothing standing on it.
+  - **A stack's layer 3 is judged once, at its top** (ADR-0920 section 8). A pull request that another stands on
+    runs layers 1 and 2 and the packages, and its green says no more than that. Push the whole stack, then read
+    the top's run: a red there is the stack's, and the fix goes into the pull request it belongs to.
   - **A background agent's brief carries the same scope.** An agent that writes or rewrites a spec
     runs it as above before it reports, under the one-at-a-time rule of "Working in parallel"; when
     agents work at once, the orchestrator runs their specs in turn before the push.

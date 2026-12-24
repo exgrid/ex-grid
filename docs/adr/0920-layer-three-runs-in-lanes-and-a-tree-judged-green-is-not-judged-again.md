@@ -153,6 +153,32 @@ Server host, so a run that has its runners is done in about ten minutes.
 - [ADR-0017](./0017-target-chromium-browsers-only.md)'s requirement stands: passing in one browser does not satisfy a
   criterion of the Definition of Done, and the sign-off reads both browsers' runs.
 
+### 8. A stack's layer 3 is judged once, at its top
+
+*(Put to the user on 2026-12-24 with the figures below; merging this section is their decision.)*
+
+**A pull request bound for `main` that another stands on runs layers 1 and 2 and the packages, and leaves layer 3 to the
+one above it**, whose tree holds both. The top is judged for every pull request under it: what it changes is counted
+from `main`, so the MudBlazor floor, the desktop rows and the repeats of changed specs see what the lower ones changed.
+A stack of seven costs one layer 3, where every pull request in it cost one, on its own run and again in the queue.
+
+- **`main` still takes nothing that nobody judged.** In the queue, the group of a lower pull request waits for the run of
+  the group above, which GitHub builds on its very commit. It is green only when that one is, and red when that one is
+  red, called off or gone. Where the one above is not in the queue, the group is judged whole. What the queue merges
+  therefore ends, each time, on a tree judged whole.
+- **What it gives up.** A commit of `main` from inside a stack has passed layers 1 and 2 and the packages, not layer 3, and
+  a red at the top does not say which pull request of the stack caused it. The train had this rule (ADR-0690: ready pull
+  requests merge together, and CI judges them once).
+- **A green check on a lower pull request says less than one at the top.** Its run's summary names the pull request that
+  carries layer 3. The bypass, which merges a pull request green on its head, is for one that nothing stands on.
+- **It is for stacks of this repository's branches bound for `main`**, because the queue stands behind it. A pull request
+  into a release branch, or one that a fork's stands on, is judged whole.
+
+On 2026-12-24 ten stacks of 37 pull requests were waiting. As sections 1 to 6 leave it, they ask for 3,700 runner
+minutes, three hours of the organization's twenty runners, if one stack goes in after another; and for 5,200 in four
+waves of stacks that do not conflict, since the queue judges again every stack of a wave but its first. With this
+section it is 1,600 and 2,400, and with section 7 as well 1,200 and 1,800, an hour and a half.
+
 ## What it came to
 
 Measured on this decision's own pull request ([run 51648252069](https://github.com/exgrid/ex-grid/actions/runs/51648252069)),
@@ -174,8 +200,11 @@ That run still gave WebAssembly one runner a browser, whose 11.1 and 12.6 minute
 - **Every test dealt out singly (`fullyParallel`).** Each worker would boot the app of nearly every file, four
   boots a file for one.
 - **Fewer tests.** Nothing here needs it.
-- **The merge queue's runs replaced by one for a stack.** The queue starts them itself. Judging only the top of a
-  stack would let a lower pull request into `main` unjudged whenever the top falls out of the queue.
+- **A lower pull request's group green at once in the queue.** It would let that pull request into `main` unjudged
+  whenever the top falls out of the queue, so the group waits (section 8). The wait holds a runner, four at most, since
+  the queue builds five groups at a time.
+- **A lower pull request's own check waiting for the top's as well.** A push to a stack starts all of its runs at once, and
+  a few stacks pushed together would hold every runner the organization has, waiting for runs that then find none.
 
 ## Consequences
 

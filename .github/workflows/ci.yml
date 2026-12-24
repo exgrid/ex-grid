@@ -61,19 +61,26 @@ env:
 
 jobs:
   # What this run has to judge. Everything, unless a run has judged this very tree green already (ADR-0920),
-  # or a pull request changes only documents (ADR-0041).
+  # a pull request changes only documents (ADR-0041), or layer 3 is left to the pull request that stands on this
+  # one (ADR-0920 section 8).
   changes:
     name: What the change touches
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    # The artifacts' names, which `judged` below reads. release.yml's call grants it too.
+    # The artifacts' names, which `judged` below reads, and the pull requests of a stack. release.yml's call grants
+    # both too.
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     outputs:
       tree: ${{ steps.judged.outputs.tree }}
-      judged: ${{ steps.judged.outputs.judged }}
+      # Layers 1 and 2 and the packages, and layer 3: 'true' where this run judges it.
+      rest: ${{ steps.which.outputs.rest }}
       layer3: ${{ steps.which.outputs.layer3 }}
+      # The pull request that carries layer 3 for this one, and in the merge queue the commit its group is judged at.
+      above: ${{ steps.above.outputs.above }}
+      above-sha: ${{ steps.above.outputs.above-sha }}
       desktops: ${{ steps.which.outputs.desktops }}
       floor: ${{ steps.which.outputs.floor }}
       browsers: ${{ steps.browsers.outputs.browsers }}
@@ -105,12 +112,58 @@ jobs:
           if [ "${MAY_SKIP}" != true ]; then
             exit 0
           fi
-          run=$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=judged-${tree}&per_page=100" --jq \
-            '[.artifacts[] | select(.expired | not) | .workflow_run | select(.head_repository_id == .repository_id) | .id] | first // empty') || run=
+          # The run that left the artifact of a name, or nothing.
+          left_by() {
+            local run
+            run=$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=$1&per_page=100" --jq \
+              '[.artifacts[] | select(.expired | not) | .workflow_run | select(.head_repository_id == .repository_id) | .id] | first // empty') || run=
+            echo "${run}"
+          }
+          run=$(left_by "judged-${tree}")
           if [ -n "${run}" ]; then
             echo "judged=${run}" >> "$GITHUB_OUTPUT"
             echo "Judged already: every job passed on this very tree, ${tree}, in [run ${run}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${run})." >> "$GITHUB_STEP_SUMMARY"
+          else
+            # All but layer 3, by a run that left that to the pull request above (next step).
+            echo "judged-below=$(left_by "judged-below-${tree}")" >> "$GITHUB_OUTPUT"
           fi
+
+      # A stack bound for main has its layer 3 judged once, at its top (ADR-0920 section 8): a pull request with
+      # another standing on it leaves layer 3 to that one, whose tree holds both. In the merge queue the group of the
+      # one above is built on this group's commit and its branch is named for that commit; where there is no such
+      # branch, because the one above was not queued or is not built yet, this group is judged whole. A fork's pull
+      # request is in no stack here, and a lookup that fails judges everything.
+      - name: Whether a pull request stands on this one
+        id: above
+        if: steps.judged.outputs.judged == '' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          GROUP: ${{ github.event.merge_group.head_ref }}
+          GROUP_SHA: ${{ github.event.merge_group.head_sha }}
+        run: |
+          # The number, the branch and the base of every open pull request from this repository.
+          open=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" --jq \
+            ".[] | select(.head.repo.full_name == \"${GITHUB_REPOSITORY}\") | [.number, .head.ref, .base.ref] | @tsv") || exit 0
+          if [ -n "${GROUP}" ]; then NUMBER=$(sed -E 's#^.*/pr-([0-9]+)-[0-9a-f]+$#\1#' <<<"${GROUP}"); fi
+          branch=$(awk -F'\t' -v number="${NUMBER}" '$1 == number { print $2 }' <<<"${open}")
+          # Down the stack to what it is bound for. Only main has the queue, which judges a stack before it takes it.
+          target=${branch}
+          for _ in $(seq 100); do
+            next=$(awk -F'\t' -v branch="${target}" '$2 == branch { print $3; exit }' <<<"${open}")
+            if [ -z "${next}" ]; then break; fi
+            target=${next}
+          done
+          if [ "${target}" != main ]; then exit 0; fi
+          for above in $(awk -F'\t' -v branch="${branch}" '$3 == branch { print $1 }' <<<"${open}"); do
+            if [ -n "${GROUP}" ]; then
+              sha=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/gh-readonly-queue/main/pr-${above}-${GROUP_SHA}" --jq .object.sha) || continue
+              echo "above-sha=${sha}" >> "$GITHUB_OUTPUT"
+            fi
+            echo "above=${above}" >> "$GITHUB_OUTPUT"
+            echo "Layer 3 is judged with #${above}, which stands on this one." >> "$GITHUB_STEP_SUMMARY"
+            break
+          done
 
       # A pull request that changes only documents (`docs/`, and Markdown at the root) changes nothing the browser
       # suite runs: the hosts it drives read no file there. Its hosts, its shards and its repeats are skipped, and
@@ -120,9 +173,17 @@ jobs:
         id: which
         env:
           EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
           JUDGED: ${{ steps.judged.outputs.judged }}
+          JUDGED_BELOW: ${{ steps.judged.outputs.judged-below }}
+          ABOVE: ${{ steps.above.outputs.above }}
         run: |
-          if [ -n "${JUDGED}" ]; then
+          if [ -n "${JUDGED}" ] || { [ -n "${ABOVE}" ] && [ -n "${JUDGED_BELOW}" ]; }; then
+            printf 'rest=false\nlayer3=false\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "rest=true" >> "$GITHUB_OUTPUT"
+          if [ -n "${ABOVE}" ]; then
             echo "layer3=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -130,8 +191,12 @@ jobs:
             echo "layer3=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # A pull request's HEAD is its merge commit, whose first parent is the base's tip.
-          changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          # A pull request's HEAD is its merge commit, whose first parent is the base's tip. The top of a stack is
+          # judged for every pull request under it, so what it changes is counted from main.
+          from=HEAD^1
+          case "${BASE}" in main | release/*) ;; *) from=$(git merge-base origin/main HEAD) ;; esac
+          echo "from=$(git rev-parse "${from}")" >> "$GITHUB_OUTPUT"
+          changed=$(git diff --name-only --no-renames "${from}" HEAD)
           # The desktop rows' own machinery (ADR-0450): a pull request that changes it runs them, so a
           # change to them is proved before a release candidate first needs them.
           if grep -qE '^(tests/browser/(os-input\.mjs|windows/.*|windows-(desktop|ime)\.spec\.mjs)|\.github/workflows/ci\.yml)$' <<<"${changed}"; then
@@ -159,12 +224,13 @@ jobs:
         id: browsers
         env:
           EVERY_CHANGE: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+          FROM: ${{ steps.which.outputs.from }}
         run: |
           browsers='["chrome","msedge"]'
           if [ "${EVERY_CHANGE}" = true ]; then
             harness=
-            if [ "${GITHUB_EVENT_NAME}" = pull_request ]; then
-              harness=$(git diff --name-only --no-renames HEAD^1 HEAD | grep -E '^(tests/browser/(playwright\.config\.mjs|hosting\.mjs|lanes\.sh|counted-run\.sh)|\.github/workflows/ci\.yml)$' || true)
+            if [ -n "${FROM}" ]; then
+              harness=$(git diff --name-only --no-renames "${FROM}" HEAD | grep -E '^(tests/browser/(playwright\.config\.mjs|hosting\.mjs|lanes\.sh|counted-run\.sh)|\.github/workflows/ci\.yml)$' || true)
             fi
             if [ -z "${harness}" ]; then browsers='["chrome"]'; fi
           fi
@@ -181,18 +247,22 @@ jobs:
       # none starts no runner to say so.
       - name: The spec files this push changes
         id: specs
-        if: github.event_name == 'pull_request' && steps.judged.outputs.judged == ''
+        if: github.event_name == 'pull_request' && steps.which.outputs.layer3 == 'true'
         env:
           BASE: ${{ github.base_ref }}
+          FROM: ${{ steps.which.outputs.from }}
           BEFORE: ${{ github.event.action == 'synchronize' && github.event.before || '' }}
           AFTER: ${{ github.event.pull_request.head.sha }}
         run: |
-          in_pr=$(git diff --name-only --diff-filter=AMR "origin/${BASE}...HEAD" -- 'tests/browser/*.spec.mjs')
+          # A push to the top of a stack may bring what the ones under it change, which only this run repeats. One
+          # that opens the pull request brings its own: what is under it was repeated while that was the top.
           if [ -n "${BEFORE}" ] && git fetch --quiet --filter=blob:none origin "${BEFORE}" 2>/dev/null; then
+            in_pr=$(git diff --name-only --diff-filter=AMR "${FROM}" HEAD -- 'tests/browser/*.spec.mjs')
             in_push=$(git diff --name-only "${BEFORE}" "${AFTER}" -- 'tests/browser/*.spec.mjs')
             changed=$(comm -12 <(printf '%s\n' "${in_pr}" | sort -u) <(printf '%s\n' "${in_push}" | sort -u))
           else
-            changed=${in_pr}
+            FROM=$(git merge-base "origin/${BASE}" HEAD)
+            changed=$(git diff --name-only --diff-filter=AMR "${FROM}" HEAD -- 'tests/browser/*.spec.mjs')
           fi
           # A file the pull request changes only in comments runs as it did on the base, so it is not
           # repeated: every line the pull request adds or removes in it is blank or a comment. On
@@ -200,7 +270,7 @@ jobs:
           # past their hour.
           code=""
           for file in ${changed}; do
-            if git diff -U0 "origin/${BASE}...HEAD" -- "${file}" | grep -E '^[-+]' | grep -vE '^(\+\+\+|---) ' \
+            if git diff -U0 "${FROM}" HEAD -- "${file}" | grep -E '^[-+]' | grep -vE '^(\+\+\+|---) ' \
               | grep -qvE '^[-+][[:space:]]*(//.*|/?\*.*)?$'; then
               code="${code} ${file}"
             else
@@ -220,7 +290,7 @@ jobs:
     name: Build, layers 1 and 2
     needs: changes
     # A push to main runs it for a tree judged already too: the badges read its coverage.
-    if: needs.changes.outputs.judged == '' || github.event_name == 'push'
+    if: needs.changes.outputs.rest == 'true' || github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     # Every dotnet command runs in dotnet/, where the SDK finds global.json and the tool manifest
@@ -337,7 +407,7 @@ jobs:
   script-core:
     name: Script Core, layers 1 and 2 (npm)
     needs: changes
-    if: needs.changes.outputs.judged == ''
+    if: needs.changes.outputs.rest == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -1035,7 +1105,7 @@ jobs:
   package:
     name: Packages, taken as a Consumer takes them
     needs: changes
-    if: needs.changes.outputs.judged == ''
+    if: needs.changes.outputs.rest == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1073,7 +1143,7 @@ jobs:
   mcp:
     name: The MCP servers, packed and compared
     needs: changes
-    if: needs.changes.outputs.judged == ''
+    if: needs.changes.outputs.rest == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1129,21 +1199,26 @@ jobs:
       - mudblazor-range
     if: always()
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # In the queue it may wait for the pull request above, whose run may wait for runners.
+    timeout-minutes: ${{ needs.changes.outputs.above-sha && 180 || 5 }}
+    # The runs, which it waits on.
+    permissions:
+      contents: read
+      actions: read
     steps:
       # Every job named above passed, or was skipped. Which skips are right is the changes job's to say: none when it
-      # failed itself; layer 3's when there was nothing for it to judge; the rest of the gates only for a tree judged
-      # already. The desktops, the MudBlazor floor and the repeats are left out of most runs, and a skip that comes
-      # from a job before them failing is that job's failure here.
+      # failed itself; layer 3's when there was nothing for it to judge, or the pull request above carries it; the
+      # rest of the gates only for a tree judged already. The desktops, the MudBlazor floor and the repeats are left
+      # out of most runs, and a skip that comes from a job before them failing is that job's failure here.
       - name: Every job passed, or had nothing to judge
         env:
           RESULTS: ${{ toJSON(needs) }}
-          JUDGED: ${{ needs.changes.outputs.judged }}
+          REST: ${{ needs.changes.outputs.rest }}
           LAYER3: ${{ needs.changes.outputs.layer3 }}
         run: |
           jq -r 'to_entries[] | "\(.value.result)\t\(.key)"' <<<"${RESULTS}" | sort
           must='["changes"]'
-          if [ -z "${JUDGED}" ]; then must=$(jq -c '. + ["tests", "script-core", "package", "mcp"]' <<<"${must}"); fi
+          if [ "${REST}" != false ]; then must=$(jq -c '. + ["tests", "script-core", "package", "mcp"]' <<<"${must}"); fi
           if [ "${LAYER3}" != false ]; then must=$(jq -c '. + ["hosts", "browser"]' <<<"${must}"); fi
           failed=$(jq -r --argjson must "${must}" 'to_entries[] | .key as $job
             | select(.value.result != "success" and (.value.result != "skipped" or ($must | index($job) != null)))
@@ -1157,15 +1232,51 @@ jobs:
             exit 1
           fi
 
+      # In the queue, a pull request whose layer 3 the one above it carries is green when that one's run is, and red
+      # when that one's is anything else: main takes nothing on a verdict nobody gave. On a pull request nothing
+      # waits, because a push to a stack starts all of its runs at once and each would hold a runner: the summary
+      # says which pull request to read, and the queue judges the stack before main takes it.
+      - name: Layer 3, judged with the pull request above
+        if: github.event_name == 'merge_group' && needs.changes.outputs.above-sha != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ABOVE: ${{ needs.changes.outputs.above }}
+          SHA: ${{ needs.changes.outputs.above-sha }}
+        run: |
+          while :; do
+            run=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?event=merge_group&head_sha=${SHA}&per_page=1" --jq \
+              '.workflow_runs[0] | "\(.status) \(.conclusion) \(.html_url)"') || run=
+            case "${run}" in
+              'completed success '*)
+                echo "Judged with #${ABOVE}: [its run](${run##* }) is green." >> "$GITHUB_STEP_SUMMARY"
+                exit 0 ;;
+              'completed '*)
+                echo "::error::Layer 3 was left to #${ABOVE}, and its run was not green: ${run##* }"
+                exit 1 ;;
+            esac
+            sleep 15
+          done
+
       # What the next run on this very tree looks for (the changes job): written only by a run that judged it whole,
-      # so not by one that skipped layer 3 for documents alone, nor by one that skipped what another had judged.
+      # or all but the layer 3 it left to the pull request above, under another name. Not by one that skipped layer 3
+      # for documents alone, nor by one that skipped what another had judged.
       - name: The tree this run judged
-        if: needs.changes.outputs.judged == '' && needs.changes.outputs.layer3 == 'true'
-        run: echo "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" > judged.txt
-      - if: needs.changes.outputs.judged == '' && needs.changes.outputs.layer3 == 'true'
+        id: tree
+        env:
+          TREE: ${{ needs.changes.outputs.tree }}
+          REST: ${{ needs.changes.outputs.rest }}
+          LAYER3: ${{ needs.changes.outputs.layer3 }}
+          ABOVE: ${{ needs.changes.outputs.above }}
+        run: |
+          if [ "${REST}" != true ]; then exit 0; fi
+          if [ "${LAYER3}" = true ]; then echo "name=judged-${TREE}" >> "$GITHUB_OUTPUT"
+          elif [ -n "${ABOVE}" ]; then echo "name=judged-below-${TREE}" >> "$GITHUB_OUTPUT"
+          fi
+          echo "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" > judged.txt
+      - if: steps.tree.outputs.name != ''
         uses: actions/upload-artifact@v7
         with:
-          name: judged-${{ needs.changes.outputs.tree }}
+          name: ${{ steps.tree.outputs.name }}
           path: judged.txt
           overwrite: true
           retention-days: 3
