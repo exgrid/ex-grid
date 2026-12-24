@@ -37,6 +37,7 @@ import { MuiChartDemo } from './pages/mui-chart';
 import { Scatter } from './pages/scatter';
 import { Surface } from './pages/surface';
 import { Pivot } from './pages/pivot';
+import { PivotChartPage } from './pages/pivot-chart';
 import { PivotCsv } from './pages/pivot-csv';
 import { PivotDb } from './pages/pivot-db';
 import { PivotLive } from './pages/pivot-live';
@@ -77,7 +78,7 @@ const pages = { '': Home, virtual: Virtual, wide: Wide, fetch: Fetch, 'grid-live
     'chart-showcase/exposure': ExposureShowcase, 'chart-showcase/cds-spread': CdsSpreadShowcase,
     'chart-showcase/fx-volatility': FxVolatilityShowcase, 'chart-showcase/equity-index': EquityIndexShowcase,
     'chart-showcase/binomial-lattice': BinomialLatticeShowcase, 'chart-showcase/curves': CurvesShowcase,
-    pivot: Pivot,
+    pivot: Pivot, 'pivot-chart': PivotChartPage,
     'pivot-risk': PivotRisk,
     'pivot-db': PivotDb,
     'pivot-csv': PivotCsv,

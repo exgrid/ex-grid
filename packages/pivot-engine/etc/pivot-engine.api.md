@@ -6,6 +6,7 @@
 
 import { Aggregation } from '@ex-grid/data';
 import { ChangeBatch } from '@ex-grid/data';
+import type { HeldNumberConventions } from '@ex-grid/data';
 import { Snapshot } from '@ex-grid/data';
 import { SnapshotChange } from '@ex-grid/data';
 import type { SnapshotColumn } from '@ex-grid/data';
@@ -63,6 +64,9 @@ export const errorItemKey: PivotItemKey;
 export function estimateLabelPx(metrics: PivotLabelMetrics, text: string): number;
 
 // @public
+export function excelFormatCode(format: string, numbers: HeldNumberConventions): string | undefined;
+
+// @public
 export class FetchingPivotSource implements PivotSource {
     constructor(fields: readonly PivotField[], features: PivotSourceFeatures, fetch: PivotFetchers);
     aggregate(query: PivotQuery, signal?: AbortSignal): Promise<PivotAnswer>;
@@ -85,7 +89,7 @@ export function formatPivotCount(count: number, locale: string): string;
 export function formatPivotDetailValue(value: PivotDetailValue, format: string | undefined, locale: string): string;
 
 // @public
-export function formatPivotFigure(value: PivotNumber, format: string, locale: string): string;
+export function formatPivotFigure(value: PivotNumber, format: string | undefined, locale: string): string;
 
 // @public
 export function formatPivotNumber(value: number, format: string, locale: string): string;
@@ -895,6 +899,11 @@ export interface PivotReportMetadata {
     readonly valueColumns: readonly PivotDisplayColumn[];
     readonly version: string;
 }
+
+// @public
+export function pivotReportNumbers(settings: {
+    readonly locale?: string;
+}): HeldNumberConventions;
 
 // @public
 export interface PivotReportRange {

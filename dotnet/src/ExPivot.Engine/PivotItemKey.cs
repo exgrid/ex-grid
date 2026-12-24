@@ -97,6 +97,20 @@ public sealed record PivotItemKey
     /// </summary>
     public static PivotItemKey For(object? value) => ItemKey.Of(value).ToPublic();
 
+    /// <summary>
+    /// The value the key names, which <see cref="For"/> reads back as this key: a text Item's string, a number's
+    /// <c>double</c>, a date's <c>DateTime</c>, a Boolean's <c>bool</c>; null for <see cref="Blank"/> and
+    /// <see cref="Error"/>.
+    /// </summary>
+    public object? ToValue() => Kind switch
+    {
+        PivotItemKind.Text => Value,
+        PivotItemKind.Number => double.Parse(Value!, NumberStyles.Float, CultureInfo.InvariantCulture),
+        PivotItemKind.Date => DateValue,
+        PivotItemKind.Boolean => Value == "TRUE",
+        _ => null,
+    };
+
     /// <summary>Equal when the kinds are equal and the texts are — ignoring case for text, as
     /// Items are told apart (ADR-0060).</summary>
     public bool Equals(PivotItemKey? other)

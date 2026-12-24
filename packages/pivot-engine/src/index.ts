@@ -13,8 +13,10 @@ export {
     pivotWordIds, resolveWord as pivotWord, showValuesAsNameId as pivotShowValuesAsNameId, unitedKingdomPivotWords,
 } from './words/pivot-words';
 export { pivotLocales } from './culture/culture-data';
-export { formatPivotCount, formatPivotFigure, formatPivotNumber } from './text/number-text';
+export { formatPivotCount, formatPivotNumber } from './text/number-text';
+export { formatPivotFigure } from './text/general';
 export { formatPivotDetailValue } from './text/detail-text';
+export { excelFormatCode } from './text/excel-format-code';
 export { PivotFormatError, PivotOrderKeyError, PivotVersionError } from './errors';
 export type {
     PivotAggregation, PivotArea, PivotAxis, PivotColumnRole, PivotDatePart, PivotFieldType, PivotItemKind, PivotLabelComparison, PivotReportForm, PivotRowRole,
@@ -68,7 +70,7 @@ export {
 } from './source/pivot-source';
 export { pivotLeafBound, pivotLeafBoundMost } from './source/leaf-bound';
 export { PivotJson } from './source/pivot-json';
-export type { PivotOptions } from './report/labels';
+export { pivotReportNumbers, type PivotOptions } from './report/labels';
 export type { PivotValue } from './report/value';
 export type { PivotHeaderSpan, PivotLabelColumn, PivotRowLabel, PivotToggle } from './report/report';
 export { PivotReport, PivotReportColumn, PivotReportRow, PivotRowKey } from './report/report';

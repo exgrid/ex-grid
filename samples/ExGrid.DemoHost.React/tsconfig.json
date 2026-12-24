@@ -29,6 +29,7 @@
       "@ex-grid/pivot-engine": ["../../packages/pivot-engine/src/index.ts"],
       "@ex-grid/pivot": ["../../packages/pivot/src/index.ts"],
       "@ex-grid/pivot-react": ["../../packages/pivot-react/src/index.ts"],
+      "@ex-grid/pivot-chart": ["../../packages/pivot-chart/src/index.ts"],
       "@ex-grid/pivot-mantine": ["../../packages/pivot-mantine/src/index.ts"],
       "@ex-grid/pivot-mui": ["../../packages/pivot-mui/src/index.ts"],
       "@ex-grid/sheet-engine": ["../../packages/sheet-engine/src/index.ts"],

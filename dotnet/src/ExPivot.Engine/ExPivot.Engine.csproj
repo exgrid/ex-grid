@@ -26,6 +26,8 @@
     <!-- ExPivot.Xlsx's shared cases open a case's Pivot Source with the engine's own case reader, which
          is compiled into that test project and reads the whole-report path (ADR-0640). -->
     <InternalsVisibleTo Include="ExPivot.Xlsx.Tests" />
+    <!-- And so do ExPivot.Chart's (ADR-0752). -->
+    <InternalsVisibleTo Include="ExPivot.Chart.Tests" />
   </ItemGroup>
 
   <!-- The engine depends on exactly the ExGrid.Data it was built with (PV-1), as ExPivot depends

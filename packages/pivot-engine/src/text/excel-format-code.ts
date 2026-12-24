@@ -1,14 +1,14 @@
 // A .NET number format written as the Excel format code that shows a number the same way (ADR-0640 section 5), as
-// ExPivot.Xlsx's ExcelFormatCode writes it. A Value Field's number format is a .NET format string (ADR-0060), and a
-// cell's format in a file is an Excel format code: the two overlap and are not one language. Where Excel has no code
-// that shows what the .NET format shows, there is no answer, and the write says the format was not carried.
+// ExPivot.Engine's PivotExcelFormat writes it, for a file's cells and for a Pivot Chart's figures (ADR-0752). A Value
+// Field's number format is a .NET format string (ADR-0060), and a cell's format in a file is an Excel format code: the
+// two overlap and are not one language. Where Excel has no code that shows what the .NET format shows, there is no answer.
 //
 // A format code names the group and decimal separators by position, and Excel writes them, the minus sign and the
 // percent sign as its own locale does: the culture decides only the shape (where the sign and the symbol stand, how
 // many decimals, whether digits are grouped) and the currency symbol, which is written as text.
 
 import type { HeldNumberConventions } from '@ex-grid/data';
-import { defined } from './must';
+import { defined } from '../must';
 
 /** The decimals Excel's format codes take. */
 const maxDecimals = 30;

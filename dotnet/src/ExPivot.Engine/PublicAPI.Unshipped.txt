@@ -1,1 +1,5 @@
 #nullable enable
+ExPivot.Engine.PivotItemKey.ToValue() -> object?
+static ExPivot.Engine.PivotNumberFormat.ExcelCode(string! format, System.Globalization.NumberFormatInfo! numbers) -> string?
+static ExPivot.Engine.PivotNumberFormat.Write(decimal figure, string? format, System.Globalization.CultureInfo! culture) -> string!
+static ExPivot.Engine.PivotNumberFormat.Write(double figure, string? format, System.Globalization.CultureInfo! culture) -> string!

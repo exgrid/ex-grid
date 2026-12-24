@@ -3,7 +3,7 @@
 // (kind "pivotItemKey"). dotnet/tests/ExPivot.Engine.Tests/Cases/PivotValueCaseTests.cs is the C# runner, and the
 // one that writes the answers.
 import { describe, expect, it } from 'vitest';
-import { itemKeysEqual, japanesePivotWords, pivotItemKey, pivotItemKinds, pivotWordIdList, unitedKingdomPivotWords, type PivotItemKey, type PivotItemKind } from '../src/index';
+import { formatPivotFigure, itemKeysEqual, japanesePivotWords, pivotItemKey, pivotItemKinds, pivotWordIdList, unitedKingdomPivotWords, type PivotItemKey, type PivotItemKind } from '../src/index';
 import { cultureOf } from '../src/culture/culture-data';
 import { isDecimal, itemKeyOfValue, readRecordValue } from '../src/items/record-value';
 import { toPublicKey } from '../src/items/item-key';
@@ -26,6 +26,15 @@ function keyOf(written: Json): PivotItemKey {
     const given = key['value'];
     return pivotItemKey(kind(text(must(key, 'kind'))), given === undefined || given === null ? undefined : text(given));
 }
+
+// ADR-0752 section 4: a figure outside the report's cells is written as a value cell writes it.
+describe('a figure', () => {
+    it('is written by its format, or in General where it has none', () => {
+        expect(formatPivotFigure({ kind: 'double', value: 1.23456789012345 }, undefined, 'invariant')).toBe('1.23456789');
+        expect(formatPivotFigure({ kind: 'exact', value: { mantissa: 123456789012345n, scale: 14 } }, undefined, 'de-DE')).toBe('1,23456789');
+        expect(formatPivotFigure({ kind: 'double', value: 1234.5 }, 'N2', 'de-DE')).toBe('1.234,50');
+    });
+});
 
 // Every id, a date part's after the rest, with its word in each edition the engine bundles.
 function wordTables(): JsonObject {

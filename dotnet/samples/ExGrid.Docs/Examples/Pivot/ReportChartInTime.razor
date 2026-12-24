@@ -1,0 +1,41 @@
+@using ExChart.Components
+@using ExPivot.Chart
+@using ExPivot.Engine
+
+@if (_chart is not null)
+{
+    <ExChart Definition="_chart.Definition" Title="@_chart.Title" Width="720" Height="360" />
+}
+
+@code {
+    // The days of 2026: what the filter hides is said under the chart.
+    private static readonly PivotLayout Layout = new()
+    {
+        Filters = [new PivotFieldPlacement("Year") { HiddenItems = [PivotItemKey.For(2025)] }],
+        Rows = [new PivotFieldPlacement("Date")],
+        Values =
+        [
+            new PivotValueField("Revenue", PivotAggregation.Sum) { NumberFormat = "#,##0" },
+            new PivotValueField("Revenue", PivotAggregation.Average) { NumberFormat = "#,##0" },
+        ],
+    };
+
+    // Each day at its own date rather than side by side as names, and the averages as a line: an average is no amount to be
+    // measured from zero. The function is asked by the Value Field, so it holds wherever the user moves it.
+    private static readonly PivotChartOptions Options = new()
+    {
+        Across = PivotChartAcross.Values,
+        ValueField = field => field.Aggregation == PivotAggregation.Average
+            ? new() { Kind = PivotChartKind.Level, FromZero = false }
+            : null,
+    };
+
+    private PivotChart? _chart;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Read once: nothing here moves the layout or the data.
+        await using var reports = PivotReportSource.From(PivotSource.From(Sales.Sample(), Sales.Fields));
+        _chart = await PivotChart.ReadAsync(reports, Layout, Options);
+    }
+}

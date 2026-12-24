@@ -4,17 +4,16 @@
 // so the file is one Report Version; it is planned whole (its styles and widths) and then written, or refused by name
 // with nothing written.
 
-import { decimalText, heldCulture, type HeldNumberConventions } from '@ex-grid/data';
+import { decimalText } from '@ex-grid/data';
 import {
     createXlsxWriter, defaultAlignment, defaultStyles, firstCustomNumberFormat, maxColumns, maxRows,
     type XlsxCellFormat, type XlsxCellInput, type XlsxColumnInput, type XlsxStyles,
 } from '@ex-grid/data-xlsx';
 import {
-    pivotWord, type PivotDisplayRow, type PivotFieldPlacement, type PivotLayout, type PivotReportAnswer, type PivotReportMetadata, type PivotReportSettings,
-    type PivotReportSource, type PivotValue,
+    excelFormatCode, pivotReportNumbers, pivotWord, type PivotDisplayRow, type PivotFieldPlacement, type PivotLayout, type PivotReportAnswer,
+    type PivotReportMetadata, type PivotReportSource, type PivotValue,
 } from '@ex-grid/pivot-engine';
-import { excelFormatCode } from './format-code';
-import { defined, elementAt } from './must';
+import { elementAt } from './must';
 import { roundTrip } from './round-trip';
 import { PivotXlsxError, type PivotXlsxNotCarried, type PivotXlsxOptions, type PivotXlsxResult } from './write-contract';
 
@@ -121,18 +120,6 @@ async function filterShows(source: PivotReportSource, metadata: PivotReportMetad
     return shown.length === 1 && only !== undefined ? only.label : word('multiple-items');
 }
 
-// The number conventions the report was laid out under: the settings' locale, or the browser's language where they name
-// none, as the engine takes it. The report was laid out, so the family holds the culture.
-function numbersOf(settings: PivotReportSettings): HeldNumberConventions {
-    let locale = settings.locale;
-    if (locale === undefined) {
-        const navigator: unknown = Reflect.get(globalThis, 'navigator');
-        const language: unknown = typeof navigator === 'object' && navigator !== null ? Reflect.get(navigator, 'language') : undefined;
-        if (typeof language === 'string') locale = language;
-    }
-    return defined(heldCulture(defined(locale, "the report's locale")), "the report's culture").number;
-}
-
 // A text a cell holds, or the refusal that names it.
 function cellText(value: string, what: () => string): string {
     if (value.length > maxTextLength) {
@@ -202,7 +189,7 @@ export async function writePivotReportXlsx(source: PivotReportSource, layout: Pi
     const widen = (column: number, width: number): void => {
         if (width > elementAt(widths, column)) widths[column] = width;
     };
-    const numbers = numbersOf(metadata.settings);
+    const numbers = pivotReportNumbers(metadata.settings);
     const notCarried: PivotXlsxNotCarried[] = [];
     // Per Value Field: the number format's id, and whether Excel shows it as the report does.
     const valueFormats = metadata.layout.values.map((value, index): { readonly id: number; readonly carried: boolean } => {

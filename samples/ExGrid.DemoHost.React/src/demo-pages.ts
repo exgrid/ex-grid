@@ -159,6 +159,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'A rate-delta report by tenor: desks and curves in Rows, tenors in Columns, ordered ON to 30Y by the page\'s Order Key, with 18M and 1Y6M two Items side by side (ADR-0060).',
     },
     {
+        route: 'pivot-chart', title: 'A pivot and its chart', group: 'ExPivot',
+        description: 'The chart of the report beside it, bars side by side or on top of one another, following every change of the layout; a click on a bar opens the region it stands for in both, or closes a desk\'s region again (ADR-0752).',
+    },
+    {
         route: 'pivot-csv', title: 'Pivot over a CSV', group: 'ExPivot',
         description: 'A CSV read under a declared Schema, and an unknown file under a suggested one once you confirm it: choosing a file, progress, Cancel, a malformed row refused by name, then the pivot (ADR-0064).',
     },

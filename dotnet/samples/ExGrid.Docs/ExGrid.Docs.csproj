@@ -38,7 +38,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <TrimmerRootAssembly Include="ExGrid;ExGrid.MudBlazor;ExSheet;ExSheet.Engine;ExSheet.MudBlazor;ExSheet.Xlsx;ExPivot;ExPivot.Engine;ExPivot.MudBlazor;ExPivot.Xlsx;ExChart;ExChart.Engine;ExChart.MudBlazor;ExBoard;ExGrid.Data;ExGrid.Data.Arrow;ExGrid.Data.Xlsx" />
+    <TrimmerRootAssembly Include="ExGrid;ExGrid.MudBlazor;ExSheet;ExSheet.Engine;ExSheet.MudBlazor;ExSheet.Xlsx;ExPivot;ExPivot.Engine;ExPivot.MudBlazor;ExPivot.Xlsx;ExPivot.Chart;ExChart;ExChart.Engine;ExChart.MudBlazor;ExBoard;ExGrid.Data;ExGrid.Data.Arrow;ExGrid.Data.Xlsx" />
   </ItemGroup>
 
   <ItemGroup>
@@ -57,6 +57,7 @@
     <!-- ExSheet's .xlsx page opens and saves a workbook through it (ADR-0330). -->
     <ProjectReference Include="..\..\src\ExSheet.Xlsx\ExSheet.Xlsx.csproj" />
     <ProjectReference Include="..\..\src\ExPivot.Xlsx\ExPivot.Xlsx.csproj" />
+    <ProjectReference Include="..\..\src\ExPivot.Chart\ExPivot.Chart.csproj" />
     <ProjectReference Include="..\..\src\ExPivot\ExPivot.csproj" />
     <ProjectReference Include="..\..\src\ExPivot.MudBlazor\ExPivot.MudBlazor.csproj" />
     <ProjectReference Include="..\..\src\ExChart\ExChart.csproj" />
@@ -135,7 +136,7 @@
     <ReactExampleSource Include="$(ReactExamplesWorkspace)packages/chart/src/**/*.ts;$(ReactExamplesWorkspace)packages/chart-react/src/**/*.ts;$(ReactExamplesWorkspace)packages/chart-mantine/src/**/*.ts;$(ReactExamplesWorkspace)packages/chart-mantine/styles.css;$(ReactExamplesWorkspace)packages/chart-mui/src/**/*.ts;$(ReactExamplesWorkspace)packages/chart-mui/styles.css" />
     <ReactExampleSource Include="..\..\src\ExGrid\wwwroot\ex-grid.min.css;..\..\src\ExSheet\wwwroot\ex-sheet.min.css;..\..\src\ExChart\wwwroot\ex-chart.min.css" />
     <ReactExampleSource Include="$(ReactExamplesWorkspace)packages/sheet-mantine/src/**/*.ts;$(ReactExamplesWorkspace)packages/sheet-mantine/styles.css;$(ReactExamplesWorkspace)packages/sheet-mui/src/**/*.ts;$(ReactExamplesWorkspace)packages/sheet-mui/styles.css" />
-    <ReactExampleSource Include="$(ReactExamplesWorkspace)packages/pivot-engine/src/**/*.ts;$(ReactExamplesWorkspace)packages/pivot-xlsx/src/**/*.ts;$(ReactExamplesWorkspace)packages/pivot/src/**/*.ts;$(ReactExamplesWorkspace)packages/pivot-react/src/**/*.ts;$(ReactExamplesWorkspace)packages/pivot-mantine/src/**/*.ts;$(ReactExamplesWorkspace)packages/pivot-mantine/styles.css;$(ReactExamplesWorkspace)packages/pivot-mui/src/**/*.ts;$(ReactExamplesWorkspace)packages/pivot-mui/styles.css;..\..\src\ExPivot\wwwroot\ex-pivot.min.css" />
+    <ReactExampleSource Include="$(ReactExamplesWorkspace)packages/pivot-engine/src/**/*.ts;$(ReactExamplesWorkspace)packages/pivot-xlsx/src/**/*.ts;$(ReactExamplesWorkspace)packages/pivot-chart/src/**/*.ts;$(ReactExamplesWorkspace)packages/pivot/src/**/*.ts;$(ReactExamplesWorkspace)packages/pivot-react/src/**/*.ts;$(ReactExamplesWorkspace)packages/pivot-mantine/src/**/*.ts;$(ReactExamplesWorkspace)packages/pivot-mantine/styles.css;$(ReactExamplesWorkspace)packages/pivot-mui/src/**/*.ts;$(ReactExamplesWorkspace)packages/pivot-mui/styles.css;..\..\src\ExPivot\wwwroot\ex-pivot.min.css" />
     <Content Remove="wwwroot/react/**" />
   </ItemGroup>
 

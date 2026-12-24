@@ -21,6 +21,17 @@ public class PivotGeneralTests
 {
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
+    [Fact] // ADR-0752 §4: a figure outside the report's cells is written as a value cell writes it: its format, or General
+    public void ADR0752_A_figure_is_written_as_its_cell_is()
+    {
+        var german = CultureInfo.GetCultureInfo("de-DE");
+
+        Assert.Equal("1.23456789", PivotNumberFormat.Write(1.23456789012345, null, Invariant));
+        Assert.Equal("1,23456789", PivotNumberFormat.Write(1.23456789012345m, null, german));
+        Assert.Equal("1.234,50", PivotNumberFormat.Write(1234.5m, "N2", german));
+        Assert.Equal("1,234.50", PivotNumberFormat.Write(1234.5, "N2", Invariant));
+    }
+
     /// <summary>
     /// ExSheet's general-width corpus at a column of twelve characters or wider, where General is the
     /// same eleven characters besides a minus sign a pivot shows (ADR-0047). Each case's cell, as a number: a typed constant

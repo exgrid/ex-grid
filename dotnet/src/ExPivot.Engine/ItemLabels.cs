@@ -238,6 +238,48 @@ public static class PivotNumberFormat
         return null;
     }
 
+    /// <summary>
+    /// A figure as a report writes it (ADR-0060): in <paramref name="format"/>, or with none in General, at most
+    /// eleven characters besides a minus sign.
+    /// </summary>
+    /// <param name="figure">The figure.</param>
+    /// <param name="format">A .NET format string <see cref="Check"/> takes, or null for General.</param>
+    /// <param name="culture">The culture it is written under.</param>
+    /// <exception cref="FormatException">The format cannot format a number.</exception>
+    public static string Write(decimal figure, string? format, CultureInfo culture)
+    {
+        ArgumentNullException.ThrowIfNull(culture);
+        return format is null ? PivotGeneral.Text(figure, culture) : figure.ToString(format, culture);
+    }
+
+    /// <inheritdoc cref="Write(decimal, string?, CultureInfo)"/>
+    public static string Write(double figure, string? format, CultureInfo culture)
+    {
+        ArgumentNullException.ThrowIfNull(culture);
+        return format is null ? PivotGeneral.Text(figure, culture) : figure.ToString(format, culture);
+    }
+
+    /// <summary>
+    /// The Excel format code that shows a number as <paramref name="format"/> shows it under
+    /// <paramref name="numbers"/>, or <see langword="null"/> where Excel has no such code (ADR-0640 §5): what a
+    /// report's file and its chart (ADR-0752) write a Value Field's figures by.
+    /// </summary>
+    /// <remarks>
+    /// Carried: the standard formats <c>N</c>, <c>F</c>, <c>P</c>, <c>C</c> and <c>E</c> with their precision, and a
+    /// custom format made of digit placeholders, the decimal point, the group separator, <c>%</c>, an exponent written
+    /// with a capital <c>E</c>, text in quotes or escaped, and up to three sections. Not carried: <c>G</c>, <c>R</c>,
+    /// <c>D</c>, <c>X</c>, <c>B</c> and <c>e</c>, a per mille sign, a small <c>e</c> exponent, a group separator outside
+    /// the integer's digits, a second decimal point, an empty section and a fourth one.
+    /// </remarks>
+    /// <param name="format">The .NET format string, standard or custom.</param>
+    /// <param name="numbers">The number conventions the report writes numbers under.</param>
+    public static string? ExcelCode(string format, NumberFormatInfo numbers)
+    {
+        ArgumentNullException.ThrowIfNull(format);
+        ArgumentNullException.ThrowIfNull(numbers);
+        return PivotExcelCodes.Of(format, numbers);
+    }
+
     /// <summary>A value in a format already checked, or in its own general form when the format
     /// does not apply to it (a date's format on a number).</summary>
     internal static string Apply(IFormattable value, string format, CultureInfo culture)

@@ -4,6 +4,7 @@
 // Order Key, then by kind, numbers and dates by value, text by the locale's collation ignoring case. The C#
 // engine's ItemLabels and ItemOrder.
 
+import type { HeldNumberConventions } from '@ex-grid/data';
 import type { Culture } from '../culture/culture-data';
 import { cultureOf } from '../culture/culture-data';
 import { PivotFormatError, PivotOrderKeyError } from '../errors';
@@ -43,13 +44,24 @@ function browserLanguage(): string | undefined {
     return typeof language === 'string' && language.length > 0 ? language : undefined;
 }
 
+// The culture a locale names, or the browser's language's where none is given.
+function givenCulture(given: string | undefined): Culture {
+    const locale = given ?? browserLanguage();
+    if (locale === undefined) throw new TypeError("A report's options name its locale where the runtime has no browser language.");
+    if (typeof locale !== 'string') throw new TypeError("A report's locale is a BCP 47 tag or 'invariant'.");
+    return cultureOf(locale);
+}
+
+/** The number conventions a report laid out under `settings` is written in: its locale's, or the browser's language's
+ * where the settings name none. {@link excelFormatCode} takes them. */
+export function pivotReportNumbers(settings: { readonly locale?: string }): HeldNumberConventions {
+    return givenCulture(settings.locale).data.number;
+}
+
 /** The options resolved, refusing a locale the engine does not format in. With no locale given, the
  * browser's language is taken; where there is none, the locale must be given. */
 export function resolveOptions(options: PivotOptions = {}): ResolvedOptions {
-    const locale = options.locale ?? browserLanguage();
-    if (locale === undefined) throw new TypeError("A report's options name its locale where the runtime has no browser language.");
-    if (typeof locale !== 'string') throw new TypeError("A report's locale is a BCP 47 tag or 'invariant'.");
-    const culture = cultureOf(locale);
+    const culture = givenCulture(options.locale);
     const label = options.label;
     return Object.freeze({ culture, label, word: (id: string) => resolveWord(id, label) });
 }

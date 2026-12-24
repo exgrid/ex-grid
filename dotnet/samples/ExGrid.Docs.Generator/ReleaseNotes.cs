@@ -38,7 +38,7 @@ public static class ReleaseNotes
         "ExGrid", "ExGrid.MudBlazor",
         "ExSheet.Engine", "ExSheet", "ExSheet.MudBlazor", "ExSheet.Xlsx",
         "ExGrid.Data", "ExGrid.Data.Arrow", "ExGrid.Data.Xlsx",
-        "ExPivot.Engine", "ExPivot", "ExPivot.MudBlazor", "ExPivot.Xlsx",
+        "ExPivot.Engine", "ExPivot", "ExPivot.MudBlazor", "ExPivot.Xlsx", "ExPivot.Chart",
         "ExChart.Engine", "ExChart", "ExChart.MudBlazor",
         "ExBoard",
     ];
