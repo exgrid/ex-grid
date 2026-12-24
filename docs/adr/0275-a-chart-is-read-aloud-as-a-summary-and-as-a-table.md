@@ -16,6 +16,9 @@ reader walks by its own commands. Highcharts' accessibility module takes the sam
 - **The Consumer's description only**: a chart nobody described says nothing.
 - **Point-by-point keyboard navigation**: the table already lets a reader reach every value, and
   walking a thousand points by arrow key is not how anyone reads a series. Not in the first version.
+  *(2026-12-24: built, [ADR-0930](./0930-a-charts-values-are-read-by-arrow-key-and-by-a-tap-as-the-pointer-reads-them.md). The
+  table reaches every value away from the picture, so a reader who sees the peak has to find it again among the rows;
+  Home, End and a tenth at a time make a thousand points short.)*
 
 *(2026-10-19, [ADR-0283](./0283-exchart-ships-on-the-familys-train-measured-and-checked-by-machine.md),
 decided with the user: the summary and the table are fixed by an ARIA snapshot in layer 3, not read by

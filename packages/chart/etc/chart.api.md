@@ -588,6 +588,8 @@ export const chartWordIds: Readonly<{
     aNumber: "exchart.filters.a-number";
     fromAfterTo: "exchart.filters.from-after-to";
     thinnedAtSource: "exchart.thinned-at-source";
+    read: "exchart.read";
+    nothingToRead: "exchart.read.nothing";
     increase: "exchart.legend.increase";
     decrease: "exchart.legend.decrease";
     total: "exchart.legend.total";

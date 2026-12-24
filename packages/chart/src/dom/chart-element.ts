@@ -23,8 +23,9 @@ import { defined, elementAt } from '../must';
 import { roundHalfToEven, roundToDigits } from '../numbers';
 import { chartCsvWide, chartTable, type ChartTable } from '../csv';
 import { eventMarkAt, type EventStrip } from '../event-marks';
-import { linesTaken, readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice, type ChartReading } from '../reading';
+import { linesAt, linesTaken, readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice, type ChartReading } from '../reading';
 import { cellAt, type PlacedHeatMap } from '../heat-map';
+import { firstPlace, heightAt, namePlace, placeAt, placeNamed, placesBeside, readingText, stepFrom, stripPanel, type NamedPlace, type ReadPlace, type ReadStep } from '../places';
 import { pointedAt, pointedSlices, sliceAt } from '../round';
 import { buildScene, isInArea, legendMembers, positionAt, standingIn, valueAt, type ChangeWords, type ChartScene, type LegendPlacement } from '../scene';
 import { chartSummary } from '../summary';
@@ -126,8 +127,11 @@ export interface ChartOptions {
 // The lattice, in CSS pixels, a drag across a scatter is followed on (ADR-0290).
 const dragCell = 4;
 
-// The panel the pointer is said to be in over the strip above the plots (ADR-0815), whose dots are counted apart from any panel's positions.
-const stripPanel = -1;
+// Where each key takes the reading (ADR-0930).
+const readerSteps: ReadonlyMap<string, ReadStep> = new Map([
+    ['ArrowLeft', 'left'], ['ArrowRight', 'right'], ['ArrowUp', 'up'], ['ArrowDown', 'down'],
+    ['Home', 'first'], ['End', 'last'], ['PageUp', 'back'], ['PageDown', 'on'],
+] as const);
 
 // The width, in lines of text, a side of a slice has to have for its tooltip to open there (ADR-0902): a tooltip's own is not known before it is drawn.
 const tooltipRoom = 12;
@@ -262,6 +266,13 @@ export class ChartElement {
     #pressAt: ScatterPress | null = null;
     #dragAt: { readonly x: number; readonly y: number } | null = null;
     #lastCell = '';
+    // Who holds the reading (ADR-0930): the pointer over a plot, a tap whose finger has left, or the keyboard; and where the last tap or key
+    // left it, in the data's terms too, by which it is found again when the chart is drawn anew.
+    #heldBy: 'pointer' | 'tap' | 'keys' = 'pointer';
+    #held: { readonly place: ReadPlace; readonly name: NamedPlace } | null = null;
+    #stopTap: (() => void) | null = null;
+    // Where on the screen the pointer last moved to. A browser reports a move under a pointer at rest when the page changes beneath it.
+    #movedTo = '';
 
     #filtersOpen = false;
     #tableOpen = false;
@@ -270,11 +281,13 @@ export class ChartElement {
     #filterError: string | null = null;
     #menu: { readonly x: number; readonly y: number } | null = null;
     #menuShape: string | null = null;
+    #menuOpener: Element | null = null;
 
     // The elements the chart keeps between paints.
     readonly #toolbar: HTMLDivElement;
     readonly #stage: HTMLDivElement;
     readonly #svg: SVGSVGElement;
+    readonly #reader: HTMLDivElement;
     readonly #title: SVGTitleElement;
     #filters: HTMLDivElement | null = null;
     readonly #notice: HTMLDivElement;
@@ -330,7 +343,10 @@ export class ChartElement {
         this.#title = document.createElementNS(svgNs, 'title');
         this.#title.id = this.#summaryId;
         this.#svg.append(this.#title);
-        this.#stage.append(this.#svg);
+        this.#reader = document.createElement('div');
+        this.#reader.className = 'ex-chart-reader';
+        this.#reader.setAttribute('role', 'slider');
+        this.#stage.append(this.#svg, this.#reader);
         root.append(this.#stage);
 
         const unlisten: (() => void)[] = [];
@@ -346,6 +362,16 @@ export class ChartElement {
         listen('click', e => { this.#onClick(e); });
         listen('dblclick', e => { this.#onDoubleClick(e); });
         listen('keydown', e => { this.#onKey(e); });
+        listen('focusin', e => {
+            if (e.target === this.#reader) {
+                this.#onReaderFocus();
+            }
+        });
+        listen('focusout', e => {
+            if (e.target === this.#reader && this.#heldBy === 'keys') {
+                this.#letGo();
+            }
+        });
         listen('contextmenu', e => { this.#onContextMenu(e); });
         listen('input', e => { this.#onInput(e); });
         listen('change', e => { this.#onChange(e); });
@@ -393,6 +419,7 @@ export class ChartElement {
             stop();
         }
         this.#hearEscape(false);
+        this.#setHeldBy('pointer');
         // The Chrome's contents go before the elements they stand in.
         this.#toolbarSlot?.hide();
         this.#menuSlot?.hide();
@@ -560,12 +587,20 @@ export class ChartElement {
             || !alike(previous.edgeMarks, scene.edgeMarks) || !alike(previous.circles, scene.circles) || !alike(previous.heatMap, scene.heatMap) || !alike(previous.eventStrip, scene.eventStrip) || !alike(previous.panels.map(p => p.plot), scene.panels.map(p => p.plot))) {
             this.#version += 1;
             this.#clearPointer();
-            // A pointer at rest is read against the drawing now shown, as the Razor component's script re-reported it.
-            if (this.#over !== null && this.#press === null && this.#pressAt === null) {
-                this.#report(this.#over);
-            }
-        } else if (this.#pointerIndex !== null) {
+        }
+        // What a key or a tap holds is found again in the data's terms: at its position, or at the nearest (ADR-0930, ADR-0272).
+        const place = this.#held === null ? undefined : placeNamed(this.#options.definition, scene, this.#held.name);
+        if (this.#heldBy !== 'pointer' && place !== undefined) {
+            this.#hold(place, this.#heldBy);
+            return;
+        }
+        this.#held = this.#held === null || place === undefined ? null : { ...this.#held, place };
+        this.#setHeldBy('pointer');
+        if (this.#pointerIndex !== null) {
             this.#read(this.#pointerIndex, this.#pointerPanel, this.#readingY);
+        } else if (this.#over !== null && this.#press === null && this.#pressAt === null) {
+            // A pointer at rest is read against the drawing now shown, as the Razor component's script re-reported it.
+            this.#report(this.#over);
         }
     }
 
@@ -620,100 +655,192 @@ export class ChartElement {
         this.#dots = [];
     }
 
+    // Reads what the pointer, a tap or a key is at: a position of a panel, a mark or an edge, a cell, a slice, or a dot of the strip.
     #read(index: number, panel: number, y: number): void {
         const scene = this.#scene;
-        if (panel === stripPanel) {
-            this.#readEvents(index);
+        if (index < 0 || index >= placesBeside(scene, panel) || panel >= scene.panels.length) {
+            this.#clearPointer();
             return;
         }
+        const inStrip = panel === stripPanel;
+        const mark = scene.scatter && !inStrip ? this.#markAt(index) : null;
+        this.#pointerIndex = index;
+        this.#pointerPanel = mark === null ? panel : mark.panel;
+        this.#readingY = mark === null ? y : mark.y;
+        const reading = this.#readingOf(index, panel, y);
+        this.#reading = reading;
+        const current = this.#current;
+        // A bar's end is on the bar, not on the guide through the middle of its group (ADR-0750).
+        this.#dots = mark !== null ? reading.lines.map(l => ({ y: mark.y, look: l.look, current: l.id === current }))
+            : inStrip || scene.round !== null || scene.heatMap !== null ? []
+                : reading.lines.flatMap(l => (l.y === null || standsBeside(l) ? [] : [{ y: l.y, look: l.look, current: l.id === current }]));
+    }
+
+    #readingOf(index: number, panel: number, y: number): ChartReading {
+        const { definition } = this.#options;
+        const scene = this.#scene;
+        if (panel === stripPanel) {
+            return readingOfEvents(definition, scene, this.#metrics, index);
+        }
+        if (scene.round !== null) {
+            return readingOfSlice(definition, scene, index);
+        }
+        if (scene.heatMap !== null) {
+            return readingOfCell(definition, scene, index);
+        }
         if (scene.scatter) {
-            this.#readMark(index);
+            return index < scene.marks.length ? readingOfMark(definition, scene, index) : readingOfEdge(definition, scene, index - scene.marks.length);
+        }
+        return readingAt(definition, scene, this.#metrics, elementAt(scene.positions, index)[0], panel, y);
+    }
+
+    // ---- The keyboard and the finger (ADR-0930) ----
+
+    // The series the keyboard is on, which stands out in the tooltip and on the guide.
+    get #current(): string | null {
+        return this.#heldBy === 'keys' && this.#held !== null ? this.#held.place.series : null;
+    }
+
+    // Who holds the reading. A tap's is let go by a press anywhere outside the plots, heard on the document only while it stands.
+    #setHeldBy(by: 'pointer' | 'tap' | 'keys'): void {
+        this.#heldBy = by;
+        if ((by === 'tap') === (this.#stopTap !== null)) {
+            return;
+        }
+        if (by !== 'tap') {
+            this.#stopTap?.();
+            this.#stopTap = null;
+            return;
+        }
+        const handle = (event: PointerEvent): void => {
+            const [target = null] = event.composedPath();
+            if (!(target instanceof Element && target.closest('.ex-chart-hit') !== null && this.#root.contains(target))) {
+                this.#letGo();
+            }
+        };
+        const doc = this.#root.ownerDocument;
+        doc.addEventListener('pointerdown', handle, true);
+        this.#stopTap = () => { doc.removeEventListener('pointerdown', handle, true); };
+    }
+
+    // Reads at `place`, and keeps the reading there whatever the pointer leaves, through the chart being drawn again.
+    #hold(place: ReadPlace, by: 'tap' | 'keys'): void {
+        const { definition } = this.#options;
+        const scene = this.#scene;
+        this.#held = { place, name: namePlace(definition, scene, place) };
+        this.#setHeldBy(by);
+        this.#read(place.index, place.panel, this.#heightOf(place));
+    }
+
+    // The height the tooltip's lines are chosen nearest to: the series' own there, or the plot's middle where it has no value.
+    #heightOf(place: ReadPlace): number {
+        const scene = this.#scene;
+        if (place.panel === stripPanel || scene.round !== null || scene.heatMap !== null || scene.scatter) {
+            return 0;
+        }
+        const { plot } = elementAt(scene.panels, place.panel);
+        return heightAt(this.#options.definition, scene, place) ?? (scene.down ? plot.x + plot.width / 2 : plot.y + plot.height / 2);
+    }
+
+    // The reading held by a tap or a key goes; the pointer's, if it rests over a plot, is read again.
+    #letGo(): void {
+        if (this.#heldBy === 'pointer') {
+            return;
+        }
+        this.#setHeldBy('pointer');
+        this.#clearPointer();
+        if (this.#over !== null) {
+            this.#report(this.#over);
+        }
+        this.#paintPointer();
+    }
+
+    // Where the next key goes on from: what is shown, whoever reads it, or where the keyboard last was, or the first place there is.
+    get #standing(): ReadPlace | undefined {
+        const { definition } = this.#options;
+        return this.#heldBy === 'pointer' && this.#pointerIndex !== null ? placeAt(definition, this.#scene, this.#pointerPanel, this.#pointerIndex, this.#readingY)
+            : this.#held !== null ? this.#held.place : firstPlace(definition, this.#scene);
+    }
+
+    #onReaderFocus(): void {
+        const place = this.#standing;
+        if (place !== undefined) {
+            this.#goTo(place);
+        }
+    }
+
+    #goTo(place: ReadPlace): void {
+        this.#tooltipDismissedAt = null;
+        this.#hold(place, 'keys');
+        this.#paintPointer();
+        this.#paintReader();
+    }
+
+    #onReaderKey(event: KeyboardEvent): void {
+        const step = readerSteps.get(event.key);
+        const chosen = event.key === 'Enter' || event.key === ' ';
+        if ((step === undefined && !chosen) || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) {
+            return;
+        }
+        event.preventDefault();
+        const place = this.#standing;
+        if (place === undefined) {
+            return;
+        }
+        if (step !== undefined) {
+            this.#goTo(stepFrom(this.#options.definition, this.#scene, place, step));
+        } else if (!event.repeat) {
+            this.#clickAt(place);
+        }
+    }
+
+    // A click where the keyboard is: what a press let go there raises. A series that has no value there names no point.
+    #clickAt({ panel, index, series }: ReadPlace): void {
+        const scene = this.#scene;
+        if (panel === stripPanel || series === null) {
             return;
         }
         if (scene.round !== null) {
-            this.#readSlice(index);
-            return;
+            this.#clickSlice(index);
+        } else if (scene.heatMap !== null) {
+            this.#releaseCell(scene.heatMap, index, index);
+        } else if (scene.scatter) {
+            this.#clickMark(index);
+        } else {
+            const position = elementAt(scene.positions, index)[0];
+            if (linesAt(this.#options.definition, scene, position, panel).some(l => l.id === series && l.value !== null)) {
+                this.#clickSeries(series, position);
+            }
         }
-        if (scene.heatMap !== null) {
-            this.#readCell(index);
-            return;
-        }
-        if (index < 0 || index >= scene.positions.length || panel < 0 || panel >= scene.panels.length) {
-            this.#clearPointer();
-            return;
-        }
-        this.#pointerIndex = index;
-        this.#pointerPanel = panel;
-        this.#readingY = y;
-        const reading = readingAt(this.#options.definition, scene, this.#metrics, elementAt(scene.positions, index)[0], panel, y);
-        this.#reading = reading;
-        // A bar's end is on the bar, not on the guide through the middle of its group (ADR-0750).
-        this.#dots = reading.lines.flatMap(l => (l.y === null || standsBeside(l) ? [] : [{ y: l.y, look: l.look }]));
     }
 
-    // On a round chart the pointer is over a slice, or a ring that has none (ADR-0902).
-    #readSlice(index: number): void {
-        if (index < 0 || index >= pointedSlices(this.#scene.circles).length) {
-            this.#clearPointer();
-            return;
-        }
-        this.#pointerIndex = index;
-        this.#pointerPanel = 0;
-        this.#readingY = 0;
-        this.#reading = readingOfSlice(this.#options.definition, this.#scene, index);
-        this.#dots = [];
-    }
-
-    // On a heat map the pointer is over a cell (ADR-0906).
-    #readCell(index: number): void {
+    // The tab stop over the plots (ADR-0930), a slider whose value is the place read. It takes no pointer.
+    #paintReader(): void {
         const scene = this.#scene;
-        if (scene.heatMap === null || index < 0 || index >= scene.heatMap.cells.length) {
-            this.#clearPointer();
-            return;
-        }
-        this.#pointerIndex = index;
-        this.#pointerPanel = 0;
-        this.#readingY = 0;
-        this.#reading = readingOfCell(this.#options.definition, scene, index);
-        this.#dots = [];
-    }
-
-    // Over the strip the pointer is over the nearest dot, and reads its Event Marks and no series (ADR-0815).
-    #readEvents(index: number): void {
-        const scene = this.#scene;
-        if (scene.eventStrip === null || index < 0 || index >= scene.eventStrip.marks.length) {
-            this.#clearPointer();
-            return;
-        }
-        this.#pointerIndex = index;
-        this.#pointerPanel = stripPanel;
-        this.#readingY = this.#plotsStart;
-        this.#reading = readingOfEvents(this.#options.definition, scene, this.#metrics, index);
-        this.#dots = [];
+        const { definition } = this.#options;
+        const reader = this.#reader;
+        const place = this.#held === null ? firstPlace(definition, scene) : this.#held.place;
+        const drawn = [...scene.panels.map(p => p.plot), ...(scene.eventStrip === null ? [] : [scene.eventStrip.box])];
+        // A chart that draws no panel is its whole box.
+        const boxes = drawn.length > 0 ? drawn : [{ x: 0, y: 0, width: this.#width, height: this.#height }];
+        const [left, top] = [Math.min(...boxes.map(b => b.x)), Math.min(...boxes.map(b => b.y))];
+        const [right, foot] = [Math.max(...boxes.map(b => b.x + b.width)), Math.max(...boxes.map(b => b.y + b.height))];
+        reader.style.cssText = `left:${n(left)}px;top:${n(top)}px;width:${n(right - left)}px;height:${n(foot - top)}px`;
+        reader.setAttribute('aria-label', this.#word(chartWordIds.read, this.#name));
+        reader.setAttribute('aria-orientation', scene.down ? 'vertical' : 'horizontal');
+        // With nothing to read it is no tab stop; a keyboard that is on it stays, and reads what the next data brings.
+        reader.tabIndex = place === undefined ? -1 : 0;
+        const said = place === undefined ? this.#word(chartWordIds.nothingToRead)
+            : readingText(this.#readingOf(place.index, place.panel, this.#heightOf(place)), scene.scatter || scene.round !== null || scene.heatMap !== null ? null : place.series);
+        reader.setAttribute('aria-valuemin', '1');
+        reader.setAttribute('aria-valuemax', String(place === undefined ? 1 : placesBeside(scene, place.panel)));
+        reader.setAttribute('aria-valuenow', String(place === undefined ? 1 : place.index + 1));
+        reader.setAttribute('aria-valuetext', said);
     }
 
     // The strip the pointer is over, or `null` where it is over a plot or nothing.
     get #pointedStrip(): EventStrip | null {
         return this.#pointerIndex !== null && this.#pointerPanel === stripPanel ? this.#scene.eventStrip : null;
-    }
-
-    // On a scatter the pointer is over the nearest mark, if any (ADR-0290), or else the nearest edge,
-    // counted after the marks (ADR-0321).
-    #readMark(index: number): void {
-        const scene = this.#scene;
-        if (index < 0 || index >= scene.marks.length + scene.edgeMarks.length) {
-            this.#clearPointer();
-            return;
-        }
-        const at = this.#markAt(index);
-        this.#pointerIndex = index;
-        this.#pointerPanel = at.panel;
-        this.#readingY = at.y;
-        const reading = index < scene.marks.length
-            ? readingOfMark(this.#options.definition, scene, index)
-            : readingOfEdge(this.#options.definition, scene, index - scene.marks.length);
-        this.#reading = reading;
-        this.#dots = reading.lines.map(l => ({ y: at.y, look: l.look }));
     }
 
     // Where the pointer's mark stands: a marker's centre, or an edge's middle.
@@ -862,8 +989,19 @@ export class ChartElement {
             }
             return;
         }
+        const at = `${String(event.clientX)},${String(event.clientY)}`;
+        const rests = at === this.#movedTo;
+        this.#movedTo = at;
         if (!pressed) {
             this.#over = point;
+        }
+        if (this.#heldBy !== 'pointer') {
+            // The page moved under a pointer at rest, as a tooltip does that a key opened there: the reading is not the pointer's.
+            if (rests) {
+                return;
+            }
+            this.#setHeldBy('pointer');
+            this.#clearPointer();
         }
         this.#report(point);
         this.#paintPointer();
@@ -871,7 +1009,7 @@ export class ChartElement {
 
     #leave(): void {
         this.#over = null;
-        if (this.#pointerIndex === null) {
+        if (this.#pointerIndex === null || this.#heldBy !== 'pointer') {
             return;
         }
         this.#clearPointer();
@@ -889,6 +1027,12 @@ export class ChartElement {
             return;
         }
         const at = this.#locate(event);
+        // A press begins a reading of its own, so what a tap or a key held goes (ADR-0930).
+        if (at !== null && this.#heldBy !== 'pointer') {
+            this.#setHeldBy('pointer');
+            this.#clearPointer();
+            this.#paintPointer();
+        }
         // The strip narrows nothing and no point stands in it, so a press there starts nothing.
         if (at === null || at.panel === stripPanel) {
             return;
@@ -914,12 +1058,21 @@ export class ChartElement {
     }
 
     #onUp(event: PointerEvent): void {
+        const point = this.#locate(event);
+        // A finger or a pen rests nowhere once it is lifted, and has not moved over what it taps: the tap reads there and stays (ADR-0930).
+        const lifted = event.pointerType === 'touch' || event.pointerType === 'pen';
+        const index = point === null ? -1 : this.#indexAt(point);
+        if (lifted && point !== null && this.#isTap(point, index)) {
+            const { x, y, panel } = point;
+            this.#hold(placeAt(this.#options.definition, this.#scene, panel, index, this.#laid({ x, y, panel }).y), 'tap');
+        }
         if (this.#press === null && this.#pressAt === null) {
+            if (lifted) {
+                this.#paintPointer();
+            }
             return;
         }
-        const point = this.#locate(event);
-        this.#over = point;
-        const index = point === null ? -1 : this.#indexAt(point);
+        this.#over = lifted ? null : point;
         if (this.#scene.scatter || this.#pressAt !== null) {
             // A line chart's press that a scatter replaced while it was held ends here too.
             this.#press = null;
@@ -928,6 +1081,14 @@ export class ChartElement {
             this.#pressAt = null;
             this.#release(index, point === null ? null : this.#laid(point));
         }
+    }
+
+    // Whether a finger lifted at `point` taps what is at `index`: it was pressed there, on the drawing now shown, or on the strip, which no press is on.
+    #isTap(point: Pointer, index: number): boolean {
+        const [press, pressAt] = [this.#press, this.#pressAt];
+        return index >= 0 && (pressAt !== null
+            ? pressAt.version === this.#version && Math.abs(this.#snap(point.x) - pressAt.x) <= dragCell && Math.abs(this.#snap(point.y) - pressAt.y) <= dragCell
+            : press === null ? point.panel === stripPanel : press.version === this.#version && press.index === index);
     }
 
     // The browser took the gesture (a system gesture, a scroll): the press is dropped, never released, so
@@ -954,10 +1115,8 @@ export class ChartElement {
         if (scene.round !== null) {
             this.#paintPointer();
             // A click names the slice it was pressed and let go on; a drag from one to another narrows nothing, there being no axis (ADR-0902).
-            const at = press.version === this.#version && press.index === index ? pointedSlices(scene.circles)[index] : undefined;
-            if (at !== undefined && at.slice !== null) {
-                const { position, slices } = elementAt(scene.circles, at.circle);
-                this.#options.onPointClick?.({ seriesId: elementAt(slices, at.slice).seriesId, position });
+            if (press.version === this.#version && press.index === index) {
+                this.#clickSlice(index);
             }
             return;
         }
@@ -979,16 +1138,8 @@ export class ChartElement {
             const reading = this.#pointerIndex === index ? this.#reading : null;
             const position = elementAt(scene.positions, index)[0];
             const line = reading === null || point === null ? undefined : this.#clicked(reading, position, point);
-            if (line === undefined) {
-                return;
-            }
-            // A merged candle stands for no one row: a click narrows to its period (ADR-0300, ADR-0302).
-            const merged = scene.panels.flatMap(p => p.series).find(piece => piece.id === line && piece.period !== 'row');
-            const candle = merged?.candles.find(c => c.from <= position && position <= c.to);
-            if (candle !== undefined && candle.rows > 0) {
-                this.#setRange({ from: candle.from, to: candle.to });
-            } else {
-                this.#options.onPointClick?.({ seriesId: line, position });
+            if (line !== undefined) {
+                this.#clickSeries(line, position);
             }
             return;
         }
@@ -996,6 +1147,36 @@ export class ChartElement {
         const b = elementAt(scene.positions, Math.max(press.index, index))[0];
         // Numbers rise on a down axis (ADR-0753), so the first in pixels is not always the lesser.
         this.#narrow(Math.min(a, b), Math.max(a, b));
+    }
+
+    #clickSlice(index: number): void {
+        const at = pointedSlices(this.#scene.circles)[index];
+        if (at !== undefined && at.slice !== null) {
+            const { position, slices } = elementAt(this.#scene.circles, at.circle);
+            this.#options.onPointClick?.({ seriesId: elementAt(slices, at.slice).seriesId, position });
+        }
+    }
+
+    #clickSeries(seriesId: string, position: number): void {
+        // A merged candle stands for no one row: a click narrows to its period (ADR-0300, ADR-0302).
+        const merged = this.#scene.panels.flatMap(p => p.series).find(piece => piece.id === seriesId && piece.period !== 'row');
+        const candle = merged?.candles.find(c => c.from <= position && position <= c.to);
+        if (candle !== undefined && candle.rows > 0) {
+            this.#setRange({ from: candle.from, to: candle.to });
+        } else {
+            this.#options.onPointClick?.({ seriesId, position });
+        }
+    }
+
+    // An edge names no point of a series, so a click on one raises nothing.
+    #clickMark(index: number): void {
+        const m = this.#scene.marks[index];
+        if (m === undefined) {
+            return;
+        }
+        const series = defined(this.#options.definition.series.find(s => s.id === m.seriesId), `the series ${m.seriesId}`);
+        const point = elementAt(series.points, m.point);
+        this.#options.onPointClick?.({ seriesId: m.seriesId, position: point.x, ...(point.row === undefined ? {} : { row: point.row }) });
     }
 
     // A press let go on a heat map (ADR-0906): on its own cell a click, on another column a range, and on another row of its own column nothing.
@@ -1066,11 +1247,8 @@ export class ChartElement {
         // still a click.
         if (Math.abs(x - press.x) <= dragCell && Math.abs(y - press.y) <= dragCell) {
             this.#paintPointer();
-            if (index >= 0 && index === press.index && index < scene.marks.length) {
-                const m = elementAt(scene.marks, index);
-                const series = defined(this.#options.definition.series.find(s => s.id === m.seriesId), `the series ${m.seriesId}`);
-                const point = elementAt(series.points, m.point);
-                this.#options.onPointClick?.({ seriesId: m.seriesId, position: point.x, ...(point.row === undefined ? {} : { row: point.row }) });
+            if (index === press.index) {
+                this.#clickMark(index);
             }
             return;
         }
@@ -1259,6 +1437,10 @@ export class ChartElement {
         if (target === null) {
             return;
         }
+        if (target === this.#reader) {
+            this.#onReaderKey(event);
+            return;
+        }
         const entry = target.closest('.ex-chart-legend-entry');
         if (entry !== null && (event.key === 'Enter' || event.key === ' ')) {
             event.preventDefault();
@@ -1302,6 +1484,7 @@ export class ChartElement {
         }
         if (target.closest('.ex-chart-stage') !== null) {
             event.preventDefault();
+            this.#menuOpener = this.#activeElement();
             this.#menu = { x: event.clientX, y: event.clientY };
             this.#paint();
             const frame = this.#menuParts[1];
@@ -1311,9 +1494,16 @@ export class ChartElement {
         }
     }
 
+    // Closed, the menu hands the keyboard back to what in the chart had it, never to the page's body (ADR-0930).
     #closeMenu(): void {
+        const opener = this.#menuOpener;
+        const held = this.#menuParts.some(part => this.#holdsKeyboard(part));
+        this.#menuOpener = null;
         this.#menu = null;
         this.#paint();
+        if (held && opener !== null && this.#root.contains(opener) && this.#keyboardDropped() && (opener instanceof HTMLElement || opener instanceof SVGElement)) {
+            opener.focus({ preventScroll: true });
+        }
     }
 
     #onInput(event: Event): void {
@@ -1686,6 +1876,7 @@ export class ChartElement {
             svg.after(...this.#hits);
             this.#hitPlots = plots;
         }
+        this.#paintReader();
         this.#paintTooltip();
     }
 
@@ -1749,7 +1940,7 @@ export class ChartElement {
             this.#tooltipDismissedAt = null;
         }
         const reading = this.#tooltipDismissedAt === null ? this.#reading : null;
-        const markup = tooltipMarkup(reading, this.#tooltipPlace(), this.#lineHeight,
+        const markup = tooltipMarkup(reading, this.#current, this.#tooltipPlace(), this.#lineHeight,
             count => this.#word(count === 1 ? chartWordIds.oneMoreSeries : chartWordIds.moreSeries, String(count)),
             count => this.#word(count === 1 ? chartWordIds.oneMoreEvent : chartWordIds.moreEvents, String(count)));
         if (markup === this.#tooltipMarkup) {

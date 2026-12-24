@@ -20,7 +20,7 @@ namespace ExGrid.Docs;
 public sealed record KeyRow(string Group, string Keys, string What, string Explained, IReadOnlyList<string> Cites, IReadOnlyList<string>? Canonical = null);
 
 /// <summary>
-/// The Keyboard reference (ADR-0110): every key of ExGrid, ExSheet and ExPivot, each linking the section of
+/// The Keyboard reference (ADR-0110): every key of ExGrid, ExSheet, ExPivot and ExChart, each linking the section of
 /// the page that explains it and citing the decision behind it, from <see cref="KeyboardByHand"/>. The build
 /// checks every link and every citation. A page whose own key table is part of the reference draws it from
 /// here, so the two cannot differ.
@@ -38,6 +38,7 @@ internal static partial class Keyboard
         ("ExGrid", KeyboardByHand.ExGrid),
         ("ExSheet", KeyboardByHand.ExSheet),
         ("ExPivot", KeyboardByHand.ExPivot),
+        ("ExChart", KeyboardByHand.ExChart),
     ];
 
     /// <summary>The record <paramref name="cite"/> names. The build refuses a citation that leads nowhere.</summary>

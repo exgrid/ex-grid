@@ -163,6 +163,11 @@ function heldAt(definition: ChartDefinition, scene: ChartScene, position: number
     return { lines, totals: p.volumeOf === null ? [...totalsAt(definition, p, visible, position), ...visible.flatMap(s => standsAt(s, axis, position))] : [] };
 }
 
+/** Every line of panel `panel` at a position, in the definition's order, whatever the tooltip has room for: what the keyboard goes through (ADR-0930). */
+export function linesAt(definition: ChartDefinition, scene: ChartScene, position: number, panel: number): readonly ReadingLine[] {
+    return heldAt(definition, scene, position, elementAt(scene.panels, panel)).lines;
+}
+
 /**
  * What the tooltip says over a slice of a chart drawn round (ADR-0902): its series and the whole's total, or over a ring with no shares every
  * series and why. `index` counts the slices through the circles in their order, a ring with no shares as one.

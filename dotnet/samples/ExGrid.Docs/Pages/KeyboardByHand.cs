@@ -1,7 +1,7 @@
 namespace ExGrid.Docs;
 
 /// <summary>
-/// The Keyboard reference's rows (ADR-0110): every key of the three products, under the property named for
+/// The Keyboard reference's rows (ADR-0110): every key of the four products, under the property named for
 /// its product, each linking the section of the page that explains it and citing the decision behind it. A
 /// key goes here only once a page explains it; the build checks that the section exists and that each cited
 /// record does. The selection page's own key table is drawn from the rows that link it, so the two are one
@@ -17,6 +17,7 @@ internal static class KeyboardByHand
     private const string Editing = "exgrid/editing#editable-columns-and-the-edit-intent";
     private const string Bulk = "exgrid/editing#bulk-changes--delete-and-undo";
     private const string Undo = "exgrid/editing#undo-and-redo";
+    private const string Reading = "exchart/tooltip#reading-by-key-and-by-touch";
 
     /// <summary>ExGrid's keys, which ExSheet's and ExPivot's grids answer too.</summary>
     public static IReadOnlyList<KeyRow> ExGrid { get; } =
@@ -193,5 +194,25 @@ internal static class KeyboardByHand
         new("The PivotTable Fields pane", "[Escape] in a menu or a panel",
             "Close it. A panel's changes are discarded unless OK applied them, and the keyboard goes back to what opened it.",
             "expivot/layout#the-pivottable-fields-pane", ["ADR-0061"]),
+    ];
+
+    /// <summary>ExChart's keys: those that read its plots, its legend, its menu and its 3D surface.</summary>
+    public static IReadOnlyList<KeyRow> ExChart { get; } =
+    [
+        new("The values", "[←] / [→]",
+            "Read the values at the position before or after. Where the positions run down the side, [↑] and [↓] do.", Reading, ["ADR-0930"]),
+        new("The values", "[↑] / [↓]",
+            "Go to the series above or below at that position, then on into the next panel, and from the first panel up to what happened. The series the keys are on is bold in the tooltip.",
+            Reading, ["ADR-0930"]),
+        new("The values", "[Home] / [End]", "The first or the last position.", Reading, ["ADR-0930"]),
+        new("The values", "[PageUp] / [PageDown]", "A tenth of the positions back or on.", Reading, ["ADR-0930"]),
+        new("The values", "[Enter] / [Space]", "A click on the point the keys are on, raised as OnPointClick.", Reading, ["ADR-0930", "ADR-0258"]),
+        new("The values", "[Escape]", "Dismiss the tooltip, wherever the keyboard is. The next arrow key brings it back.", Reading, ["ADR-0930", "ADR-0583"]),
+        new("The legend and the menu", "[Enter] / [Space] on a legend entry", "Hide its series, or show it again.", "exchart/panels#the-legend", ["ADR-0271"]),
+        new("The legend and the menu", "[Shift] + [F10] or the menu key", "Open the chart's context menu, with the keyboard on the plots.",
+            "exchart/tooltip#the-context-menu", ["ADR-0281"]),
+        new("The legend and the menu", "In the menu: [↑] / [↓], [Home] / [End]", "Move among the items that can run; [Escape] closes the menu.",
+            "exchart/tooltip#the-context-menu", ["ADR-0582"]),
+        new("A 3D surface", "Arrow keys", "Turn the surface as a drag would.", "exchart/surface#a-surface", ["ADR-0274"]),
     ];
 }

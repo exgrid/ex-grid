@@ -1,0 +1,368 @@
+// The places of a chart an arrow key goes to (ADR-0930): a position with a series of a panel, a mark, a cell, a slice, or a dot
+// of the strip that names what happened. A place is known two ways: by its index in the scene, which the reading is made
+// from, and by its name in the data's terms, by which it is found again when the chart is drawn anew (ADR-0272).
+import type { ChartDefinition } from './definition';
+import { elementAt } from './must';
+import { linesAt, type ChartReading } from './reading';
+import { pointedSlices } from './round';
+import type { ChartScene } from './scene';
+
+/** The panel a place in the strip above the plots is said to be in, whose dots are counted apart from any panel's positions (ADR-0815). */
+export const stripPanel = -1;
+
+/** A place of a scene the keyboard can stand on. */
+export interface ReadPlace {
+    /** The panel, or {@link stripPanel}. */
+    readonly panel: number;
+    /** The position, the mark (the edges after the marks), the cell, the slice or the strip's dot, as the pointer counts them. */
+    readonly index: number;
+    /** The series read there, or `null` in the strip and on a ring that has no shares. */
+    readonly series: string | null;
+}
+
+/** Where a key goes: the way it points, to either end, or a tenth of the way back or on. */
+export type ReadStep = 'left' | 'right' | 'up' | 'down' | 'first' | 'last' | 'back' | 'on';
+
+/** A place in the data's terms. */
+export interface NamedPlace {
+    /** The panel's name, or `null` for the strip. */
+    readonly panel: string | null;
+    /** The position on the axis. */
+    readonly x: number;
+    readonly series: string | null;
+    /** An Observation's own value and Row Key, or `null` on any other chart. */
+    readonly mark: { readonly y: unknown; readonly row: unknown } | null;
+}
+
+/** How many places the pointer counts in a panel, or in the strip, which the chart's slider counts too. */
+export function placesBeside(scene: ChartScene, panel: number): number {
+    return panel === stripPanel ? (scene.eventStrip === null ? 0 : scene.eventStrip.marks.length)
+        : scene.round !== null ? pointedSlices(scene.circles).length
+            : scene.heatMap !== null ? scene.heatMap.cells.length
+                : scene.scatter ? scene.marks.length + scene.edgeMarks.length : scene.positions.length;
+}
+
+/** The place a chart is read from first, or `undefined` where it draws nothing to read. */
+export function firstPlace(definition: ChartDefinition, scene: ChartScene): ReadPlace | undefined {
+    if (scene.round !== null) {
+        return sliceAtIndex(scene, 0);
+    }
+    if (scene.heatMap !== null) {
+        return cellAtIndex(scene, 0);
+    }
+    if (scene.scatter) {
+        const all = marksOf(scene);
+        return scene.panels.map((_, panel) => all.filter(m => m.panel === panel).toSorted(inOrder(false))[0]).find(m => m !== undefined)?.place;
+    }
+    for (let panel = 0; panel < scene.panels.length; panel++) {
+        const lines = linesOf(definition, scene, panel, 0);
+        const line = lines.find(l => l.value !== null) ?? lines[0];
+        if (line !== undefined) {
+            return { panel, index: 0, series: line.id };
+        }
+    }
+    return undefined;
+}
+
+/** Where `step` goes from `from`; `from` itself where nothing lies that way. */
+export function stepFrom(definition: ChartDefinition, scene: ChartScene, from: ReadPlace, step: ReadStep): ReadPlace {
+    if (from.panel === stripPanel) {
+        return stepInStrip(definition, scene, from, step);
+    }
+    if (scene.round !== null) {
+        return stepOnCircles(scene, from, step);
+    }
+    if (scene.heatMap !== null) {
+        return stepOnCells(scene, from, step);
+    }
+    return scene.scatter ? stepOnMarks(scene, from, step) : stepOnPositions(definition, scene, from, step);
+}
+
+/** The place in the data's terms. */
+export function namePlace(definition: ChartDefinition, scene: ChartScene, { panel, index, series }: ReadPlace): NamedPlace {
+    if (panel === stripPanel) {
+        const { event } = elementAt(elementAt(stripOf(scene), index).events, 0);
+        return { panel: null, x: elementAt(definition.eventMarks, event).at, series: null, mark: null };
+    }
+    const { name } = elementAt(scene.panels, panel);
+    if (scene.round !== null) {
+        return { panel: name, x: elementAt(scene.circles, elementAt(pointedSlices(scene.circles), index).circle).position, series, mark: null };
+    }
+    if (scene.heatMap !== null) {
+        return { panel: name, x: elementAt(scene.heatMap.columns, index % scene.heatMap.columns.length).from, series, mark: null };
+    }
+    if (scene.scatter) {
+        // An edge has no value of its own to be found again by, so it is known by the place it had.
+        const m = scene.marks[index];
+        const point = m === undefined ? undefined : elementAt(seriesNamed(definition, m.seriesId).points, m.point);
+        return point === undefined ? { panel: name, x: index, series, mark: null } : { panel: name, x: point.x, series, mark: { y: point.y, row: point.row } };
+    }
+    return { panel: name, x: elementAt(scene.positions, index)[0], series, mark: null };
+}
+
+/** The place `named` has in `scene`, or the nearest to it along the axis; `undefined` where its panel or its mark is gone. */
+export function placeNamed(definition: ChartDefinition, scene: ChartScene, { panel: panelName, x, series, mark }: NamedPlace): ReadPlace | undefined {
+    if (panelName === null) {
+        const index = scene.eventStrip === null ? -1
+            : nearest(scene.eventStrip.marks.map(m => Math.min(...m.events.map(e => Math.abs(elementAt(definition.eventMarks, e.event).at - x)))));
+        return index < 0 ? undefined : { panel: stripPanel, index, series: null };
+    }
+    const panel = scene.panels.findIndex(p => p.name === panelName);
+    if (panel < 0) {
+        return undefined;
+    }
+    if (scene.round !== null) {
+        const circle = nearest(scene.circles.map(c => Math.abs(c.position - x)));
+        return circle < 0 ? undefined : sliceIn(scene, circle, series);
+    }
+    if (scene.heatMap !== null) {
+        const { rows, columns } = scene.heatMap;
+        const row = rows.findIndex(r => r.seriesId === series);
+        const column = nearest(columns.map(c => (x >= c.from && x <= c.to ? 0 : Math.min(Math.abs(c.from - x), Math.abs(c.to - x)))));
+        return row < 0 || column < 0 ? undefined : { panel, index: row * columns.length + column, series };
+    }
+    if (scene.scatter) {
+        const index = mark === null ? -1 : scene.marks.findIndex(m => {
+            const point = elementAt(seriesNamed(definition, m.seriesId).points, m.point);
+            return m.seriesId === series && m.panel === panel && (mark.row === undefined ? Object.is(point.x, x) && Object.is(point.y, mark.y) : Object.is(point.row, mark.row));
+        });
+        return index < 0 ? undefined : { panel, index, series };
+    }
+    const index = nearest(scene.positions.map(([at]) => Math.abs(at - x)));
+    if (index < 0) {
+        return undefined;
+    }
+    const lines = linesOf(definition, scene, panel, index);
+    const line = lines.find(l => l.id === series) ?? lines[0];
+    return line === undefined ? undefined : { panel, index, series: line.id };
+}
+
+/** The place of what a pointer at height `y` reads at `index`: on an axis of positions, with the series whose value there is nearest. */
+export function placeAt(definition: ChartDefinition, scene: ChartScene, panel: number, index: number, y: number): ReadPlace {
+    if (panel === stripPanel) {
+        return { panel, index, series: null };
+    }
+    const own = scene.round !== null ? sliceAtIndex(scene, index) : scene.heatMap !== null ? cellAtIndex(scene, index)
+        : scene.scatter ? elementAt(marksOf(scene), index).place : undefined;
+    if (own !== undefined) {
+        return own;
+    }
+    const lines = linesOf(definition, scene, panel, index);
+    const at = nearest(lines.map(l => (l.y === null ? Infinity : Math.abs(l.y - y))));
+    return { panel, index, series: at < 0 ? null : elementAt(lines, at).id };
+}
+
+/** How far down (or across, where the positions run down) the value of `series` stands at a place, or `null` where it has none there. */
+export function heightAt(definition: ChartDefinition, scene: ChartScene, { panel, index, series }: ReadPlace): number | null {
+    const line = linesOf(definition, scene, panel, index).find(l => l.id === series);
+    return line === undefined ? null : line.y;
+}
+
+const said = (name: string, value: string | null, note: string | null): string =>
+    `${name}${value === null ? '' : ` ${value}`}${note === null ? '' : `, ${note}`}`;
+
+/**
+ * A reading in one line of text, as a screen reader says it (ADR-0930): the position, then the value of `series`, or every line where that is
+ * `null`, as a slice, a cell or a mark has one; then what happened there.
+ */
+export function readingText({ position, lines, totals, events }: ChartReading, series: string | null): string {
+    const own = lines.filter(l => series === null || l.id === series).map(l => said(l.name, l.value, l.note));
+    const sums = series === null ? totals.map(t => said(t.name, t.value, t.note)) : [];
+    const happened = events.map(e => [e.name, e.position, e.text].filter(t => t !== null).join(', '));
+    const all = [...own, ...sums, ...happened];
+    return all.length === 0 ? position : `${position}: ${all.join('; ')}`;
+}
+
+// ---- Along positions ----
+
+type Line = ReturnType<typeof linesAt>[number];
+
+// The lines of a panel at a position as the keys go through them: top to bottom, those with no value there last, or where the positions run down
+// in the definition's order, as the tooltip lists them (ADR-0753).
+function linesOf(definition: ChartDefinition, scene: ChartScene, panel: number, index: number): readonly Line[] {
+    const at = scene.positions[index];
+    const lines = at === undefined ? [] : linesAt(definition, scene, at[0], panel);
+    const height = (l: Line): number => (l.y === null ? Infinity : l.y);
+    return scene.down ? lines : lines.toSorted((a, b) => (height(a) === height(b) ? 0 : height(a) - height(b)));
+}
+
+function stepOnPositions(definition: ChartDefinition, scene: ChartScene, from: ReadPlace, step: ReadStep): ReadPlace {
+    const to = along(step, from.index, scene.positions.length, scene.down);
+    if (to !== null) {
+        // The series stays the current one where it has a line there, as every series of the panel has.
+        return { ...from, index: to };
+    }
+    const by = step === 'up' || step === 'left' ? -1 : 1;
+    const lines = linesOf(definition, scene, from.panel, from.index);
+    const next = lines[lines.findIndex(l => l.id === from.series) + by];
+    if (next !== undefined) {
+        return { ...from, series: next.id };
+    }
+    for (let panel = from.panel + by; panel >= 0 && panel < scene.panels.length; panel += by) {
+        const line = linesOf(definition, scene, panel, from.index).at(by < 0 ? -1 : 0);
+        if (line !== undefined) {
+            return { panel, index: from.index, series: line.id };
+        }
+    }
+    return step === 'up' ? intoStrip(scene, elementAt(scene.positions, from.index)[1]) ?? from : from;
+}
+
+// The index a step along the positions goes to, held at either end, or `null` for a step across them.
+function along(step: ReadStep, index: number, count: number, down: boolean): number | null {
+    const tenth = Math.max(1, Math.round(count / 10));
+    const held = (i: number): number => Math.max(0, Math.min(count - 1, i));
+    switch (step) {
+        case 'first': return 0;
+        case 'last': return count - 1;
+        case 'back': return held(index - tenth);
+        case 'on': return held(index + tenth);
+        case 'left': return down ? null : held(index - 1);
+        case 'right': return down ? null : held(index + 1);
+        case 'up': return down ? held(index - 1) : null;
+        case 'down': return down ? held(index + 1) : null;
+        default: throw new Error(`Internal: ${String(step satisfies never)} is no step.`);
+    }
+}
+
+// ---- In the strip of what happened (ADR-0815) ----
+
+function stripOf(scene: ChartScene): readonly { readonly x: number; readonly events: readonly { readonly event: number }[] }[] {
+    if (scene.eventStrip === null) {
+        throw new Error('Internal: a place in a strip the chart does not have.');
+    }
+    return scene.eventStrip.marks;
+}
+
+function intoStrip(scene: ChartScene, x: number): ReadPlace | undefined {
+    const index = scene.eventStrip === null ? -1 : nearest(scene.eventStrip.marks.map(m => Math.abs(m.x - x)));
+    return index < 0 ? undefined : { panel: stripPanel, index, series: null };
+}
+
+function stepInStrip(definition: ChartDefinition, scene: ChartScene, from: ReadPlace, step: ReadStep): ReadPlace {
+    const marks = stripOf(scene);
+    const to = along(step, from.index, marks.length, false);
+    if (to !== null) {
+        return { ...from, index: to };
+    }
+    if (step === 'up') {
+        return from;
+    }
+    const { x } = elementAt(marks, from.index);
+    if (scene.scatter) {
+        const all = marksOf(scene);
+        const top = Math.min(...all.map(m => m.panel));
+        const own = all.filter(m => m.panel === top);
+        return own[nearest(own.map(m => Math.abs(m.x - x)))]?.place ?? from;
+    }
+    const index = nearest(scene.positions.map(([, at]) => Math.abs(at - x)));
+    const first = scene.panels.map((_, panel) => ({ panel, line: linesOf(definition, scene, panel, index)[0] })).find(p => p.line !== undefined);
+    return first?.line === undefined ? from : { panel: first.panel, index, series: first.line.id };
+}
+
+// ---- On a scatter's marks (ADR-0290) and edges (ADR-0321) ----
+
+interface Reachable { readonly place: ReadPlace; readonly panel: number; readonly x: number; readonly y: number }
+
+// Marks in the order of one of their two places, then of the other, so that each is reached once whatever they share.
+const inOrder = (across: boolean) => (a: Reachable, b: Reachable): number => {
+    const [first, second] = across ? [a.y - b.y, a.x - b.x] : [a.x - b.x, a.y - b.y];
+    return first !== 0 ? first : second !== 0 ? second : a.place.index - b.place.index;
+};
+
+function marksOf(scene: ChartScene): readonly Reachable[] {
+    return [
+        ...scene.marks.map((m, index) => ({ place: { panel: m.panel, index, series: m.seriesId }, panel: m.panel, x: m.x, y: m.y })),
+        ...scene.edgeMarks.map((m, i) => ({
+            place: { panel: m.panel, index: scene.marks.length + i, series: m.seriesId }, panel: m.panel, x: (m.edge.x1 + m.edge.x2) / 2, y: (m.edge.y1 + m.edge.y2) / 2,
+        })),
+    ];
+}
+
+function stepOnMarks(scene: ChartScene, from: ReadPlace, step: ReadStep): ReadPlace {
+    const all = marksOf(scene);
+    const across = step === 'up' || step === 'down';
+    const inPanel = (panel: number): readonly Reachable[] => all.filter(m => m.panel === panel).toSorted(inOrder(across));
+    const own = inPanel(from.panel);
+    const at = own.findIndex(m => m.place.index === from.index);
+    if (!across) {
+        // `along` answers every step but the two across.
+        const to = along(step, at, own.length, false);
+        return to === null ? from : elementAt(own, to).place;
+    }
+    const by = step === 'up' ? -1 : 1;
+    const next = own[at + by];
+    if (next !== undefined) {
+        return next.place;
+    }
+    for (let panel = from.panel + by; panel >= 0 && panel < scene.panels.length; panel += by) {
+        const mark = inPanel(panel).at(by < 0 ? -1 : 0);
+        if (mark !== undefined) {
+            return mark.place;
+        }
+    }
+    return step === 'up' ? intoStrip(scene, elementAt(own, at).x) ?? from : from;
+}
+
+// ---- On a heat map's cells (ADR-0906) ----
+
+function cellAtIndex({ heatMap }: ChartScene, index: number): ReadPlace | undefined {
+    return heatMap === null || index >= heatMap.cells.length ? undefined
+        : { panel: 0, index, series: elementAt(heatMap.rows, Math.floor(index / heatMap.columns.length)).seriesId };
+}
+
+function stepOnCells(scene: ChartScene, from: ReadPlace, step: ReadStep): ReadPlace {
+    if (scene.heatMap === null) {
+        throw new Error('Internal: a cell of a chart that is no heat map.');
+    }
+    const width = scene.heatMap.columns.length;
+    const [row, column] = [Math.floor(from.index / width), from.index % width];
+    const to = along(step, column, width, false);
+    const index = to === null ? Math.max(0, Math.min(scene.heatMap.rows.length - 1, row + (step === 'up' ? -1 : 1))) * width + column : row * width + to;
+    return cellAtIndex(scene, index) ?? from;
+}
+
+// ---- On circles (ADR-0902) ----
+
+function sliceAtIndex(scene: ChartScene, index: number): ReadPlace | undefined {
+    const at = pointedSlices(scene.circles)[index];
+    return at === undefined ? undefined : { panel: 0, index, series: at.slice === null ? null : elementAt(elementAt(scene.circles, at.circle).slices, at.slice).seriesId };
+}
+
+// The slice of `series` in a circle, or its first, or its ring where that has none.
+function sliceIn(scene: ChartScene, circle: number, series: string | null): ReadPlace | undefined {
+    const own = pointedSlices(scene.circles).flatMap((s, index) => {
+        const place = s.circle === circle ? sliceAtIndex(scene, index) : undefined;
+        return place === undefined ? [] : [place];
+    });
+    return own.find(p => p.series === series) ?? own[0];
+}
+
+function stepOnCircles(scene: ChartScene, from: ReadPlace, step: ReadStep): ReadPlace {
+    const all = pointedSlices(scene.circles);
+    const { circle } = elementAt(all, from.index);
+    if (step === 'up' || step === 'down') {
+        const to = circle + (step === 'up' ? -1 : 1);
+        return to < 0 || to >= scene.circles.length ? from : sliceIn(scene, to, from.series) ?? from;
+    }
+    if (step === 'first' || step === 'last') {
+        const index = step === 'first' ? all.findIndex(s => s.circle === circle) : all.findLastIndex(s => s.circle === circle);
+        return sliceAtIndex(scene, index) ?? from;
+    }
+    const to = along(step, from.index, all.length, false);
+    return to === null ? from : sliceAtIndex(scene, to) ?? from;
+}
+
+// ---- What the above share ----
+
+// The index of the least of `distances`, the first of those alike, or -1 where there is none.
+function nearest(distances: readonly number[]): number {
+    return distances.reduce((best, d, i) => (best < 0 || d < elementAt(distances, best) ? i : best), -1);
+}
+
+function seriesNamed(definition: ChartDefinition, id: string): ChartDefinition['series'][number] {
+    const s = definition.series.find(own => own.id === id);
+    if (s === undefined) {
+        throw new Error(`Internal: the scene drew the series '${id}', which its definition does not have.`);
+    }
+    return s;
+}

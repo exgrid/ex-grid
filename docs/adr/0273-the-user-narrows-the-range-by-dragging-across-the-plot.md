@@ -12,6 +12,10 @@ axis' own values (dates, numbers, categories).
   against an older drawing is refused.
 - Narrowing never changes a value: the y axis is rescaled to what is in range, under ADR-0251's and
   ADR-0253's rules for zero.
+- *(2026-12-24, [ADR-0930](./0930-a-charts-values-are-read-by-arrow-key-and-by-a-tap-as-the-pointer-reads-them.md))* **A finger
+  moved along the plot narrows; moved up or down it scrolls the page.** The plots had taken both, so a page of charts could
+  not be scrolled past on a phone. Where the positions run down (ADR-0753) the two would be one gesture, and it scrolls: there
+  a finger narrows nothing, and the range is typed.
 
 ## Considered
 

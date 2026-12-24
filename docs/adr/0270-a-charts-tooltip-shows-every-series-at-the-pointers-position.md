@@ -23,6 +23,9 @@ is over** (ADR-0255 reports it):
 The tooltip is its own component (ADR-0252): a move to another position renders it and the guide,
 nothing else.
 
+*(2026-12-24, [ADR-0930](./0930-a-charts-values-are-read-by-arrow-key-and-by-a-tap-as-the-pointer-reads-them.md))* The same tooltip
+is read by arrow key and by a tap. With the keyboard there is a series the keys are on, and it is bold among the others.
+
 ## Considered
 
 - **The nearest series only** (a default of several libraries): rejected, for the reason above.

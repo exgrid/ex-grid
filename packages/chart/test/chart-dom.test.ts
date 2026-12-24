@@ -118,6 +118,34 @@ function pointer(type: string, told: Told): void {
     told.target.dispatchEvent(new PointerEvent(type, init));
 }
 
+// The chart's tab stop (ADR-0930), and what it says.
+const reader = (root: HTMLElement): HTMLElement => q(root, '.ex-chart-reader', HTMLElement);
+const saysOf = (root: HTMLElement): string => `${String(reader(root).getAttribute('aria-valuenow'))}/${String(reader(root).getAttribute('aria-valuemax'))} ${String(reader(root).getAttribute('aria-valuetext'))}`;
+
+function strike(root: HTMLElement, key: string, init: KeyboardEventInit = {}): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+    reader(root).dispatchEvent(event);
+    return event;
+}
+
+// What the chart says after each key of `keys`, in turn.
+const saidAfter = (root: HTMLElement, keys: readonly string[]): string[] => keys.map(key => {
+    strike(root, key);
+    return saysOf(root);
+});
+
+// A scatter of trades, each a mark with its Row Key.
+const trades = (list: readonly (readonly [number, number, string])[]): ChartDefinition => new ChartDefinition({ axis: { values: 'numbers' },
+    series: [{ id: 'o', name: 'Trades', kind: 'observation', points: list.map(([x, y, row]) => ({ x, y, row })) }] });
+
+// A finger that taps: it presses and lets go where it is, moves nowhere, and then is nowhere, as a browser tells it.
+function tap(root: HTMLElement, told: Told): void {
+    const finger = { ...told, pointerType: 'touch' };
+    pointer('pointerdown', finger);
+    pointer('pointerup', finger);
+    root.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'touch' }));
+}
+
 // Two circles of three slices: Swaps from the top, then Options, then Futures; the second has no shares, a value missing (ADR-0902).
 function round(options: Partial<ChartDefinitionOptions> = {}): ChartDefinition {
     return new ChartDefinition({
@@ -455,6 +483,235 @@ describe('createChart', () => {
         expect(letGo.mock.calls.map(c => c[0])).toEqual(['keydown']);
         letGo.mockRestore();
         elsewhere.remove();
+    });
+
+    it('ADR-0930, CH-59: the arrow keys go from position to position and from series to series, on through the panels, and stay at either end', () => {
+        const { root } = mount({ definition: definition(), title: 'Exposure' });
+        const stop = reader(root);
+        expect([stop.getAttribute('role'), stop.tabIndex, stop.getAttribute('aria-label'), stop.getAttribute('aria-orientation')])
+            .toEqual(['slider', 0, 'Exposure: values, read with the arrow keys', 'horizontal']);
+        expect(saysOf(root)).toBe('1/5 0: PFE 2');
+        // Nothing is shown before the keyboard is on it.
+        expect(root.querySelector('.ex-chart-tooltip')).toBeNull();
+        stop.focus();
+        expect(q(root, '.ex-chart-tooltip-position').textContent).toBe('0');
+        expect(saidAfter(root, ['ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowUp', 'ArrowUp'])).toEqual([
+            '2/5 1: PFE 6', '3/5 2: PFE 11', '3/5 2: EPE 9', '3/5 2: ENE -2', '3/5 2: ENE -2', '3/5 2: EPE 9', '3/5 2: PFE 11', '3/5 2: PFE 11',
+        ]);
+        expect(saidAfter(root, ['End', 'ArrowRight', 'PageUp', 'Home', 'ArrowLeft', 'PageDown'])).toEqual([
+            '5/5 4: PFE 3', '5/5 4: PFE 3', '4/5 3: PFE 5', '1/5 0: PFE 2', '1/5 0: PFE 2', '2/5 1: PFE 6',
+        ]);
+        // The page neither scrolls with a key the chart takes nor loses one it does not.
+        expect([strike(root, 'ArrowLeft').defaultPrevented, strike(root, 'Tab').defaultPrevented, strike(root, 'ArrowLeft', { ctrlKey: true }).defaultPrevented]).toEqual([true, false, false]);
+    });
+
+    it('ADR-0930: the tooltip lists every series, the one the keys are on in bold with a larger dot, and it goes with the keyboard', () => {
+        const { root } = mount({ definition: definition() });
+        reader(root).focus();
+        strike(root, 'ArrowDown');
+        expect([...root.querySelectorAll('.ex-chart-tooltip-line')].map(l => [l.getAttribute('data-series'), l.classList.contains('ex-chart-tooltip-current')])).toEqual([['pfe', false], ['epe', true]]);
+        const [pfe, epe] = [...root.querySelectorAll('.ex-chart-dot')].map(d => Number(d.getAttribute('r'))) as [number, number];
+        expect(epe).toBeGreaterThan(pfe);
+        reader(root).blur();
+        expect(root.querySelector('.ex-chart-tooltip')).toBeNull();
+        expect(root.querySelector('.ex-chart-guide')).toBeNull();
+        // Back on it, the keyboard is where it was.
+        reader(root).focus();
+        expect(q(root, '.ex-chart-tooltip-current').getAttribute('data-series')).toBe('epe');
+    });
+
+    it('ADR-0930, ADR-0258: Enter is a click on the series the keys are on, and on a gap it names no point', () => {
+        const clicks: ChartPointClick[] = [];
+        const { root } = mount({ definition: definition({ series: [
+            { id: 'epe', name: 'EPE', kind: 'level', points: points([1, 5]) },
+            { id: 'pfe', name: 'PFE', kind: 'level', points: [{ x: 0, y: 2 }, { x: 1, y: null }] },
+        ] }), onPointClick: c => { clicks.push(c); } });
+        reader(root).focus();
+        strike(root, 'Enter');
+        strike(root, 'ArrowDown');
+        strike(root, ' ');
+        strike(root, 'Enter', { repeat: true });
+        strike(root, 'ArrowUp');
+        strike(root, 'ArrowRight');
+        expect(saysOf(root)).toBe('2/2 1: PFE, missing');
+        strike(root, 'Enter');
+        expect(clicks).toEqual([{ seriesId: 'pfe', position: 0 }, { seriesId: 'epe', position: 0 }]);
+    });
+
+    it('ADR-0930, ADR-0583: Escape dismisses what a key opened, and the next key brings it back', () => {
+        const { root } = mount({ definition: definition() });
+        reader(root).focus();
+        strike(root, 'Escape');
+        expect(root.querySelector('.ex-chart-tooltip')).toBeNull();
+        strike(root, 'ArrowDown');
+        expect(root.querySelector('.ex-chart-tooltip')).not.toBeNull();
+    });
+
+    it('ADR-0930, ADR-0272: drawn again the chart is read where it was in the data\'s terms, or at the nearest position left, and the next key goes on from there', () => {
+        const { root, chart } = mount({ definition: definition() });
+        reader(root).focus();
+        ['ArrowRight', 'ArrowRight', 'ArrowDown'].forEach(key => { strike(root, key); });
+        expect(saysOf(root)).toBe('3/5 2: EPE 9');
+        const now = (xs: readonly number[]): ChartDefinition => definition({ series: [{ id: 'epe', name: 'EPE', kind: 'level', points: xs.map(x => ({ x, y: 10 * x })), panel: 'EPE' }] });
+        // Two earlier positions arrive: it is the fifth now, and still 2.
+        chart.update({ definition: now([-2, -1, 0, 1, 2, 3]) });
+        expect(saysOf(root)).toBe('5/6 2: EPE 20');
+        expect(q(root, '.ex-chart-tooltip-position').textContent).toBe('2');
+        chart.update({ definition: now([0, 1, 2.25, 4]) });
+        expect(saysOf(root)).toBe('3/4 2.25: EPE 22.5');
+        expect(saidAfter(root, ['ArrowRight'])).toEqual(['4/4 4: EPE 40']);
+        // The same positions, other values: the figures follow.
+        chart.update({ definition: definition({ series: [{ id: 'epe', name: 'EPE', kind: 'level', points: [0, 1, 2.25, 4].map(x => ({ x, y: x })), panel: 'EPE' }] }) });
+        expect(saysOf(root)).toBe('4/4 4: EPE 4');
+        // Its series hidden, another of the panel is read; its panel gone, the first there is.
+        chart.update({ definition: definition(), hiddenSeries: ['epe'] });
+        expect(saysOf(root)).toBe('5/5 4: PFE 3');
+        chart.update({ definition: definition(), hiddenSeries: ['epe', 'pfe'] });
+        expect(saysOf(root)).toMatch(/: ENE -1$/);
+    });
+
+    it('ADR-0930: whichever moved last holds the reading, a key goes on from the pointer\'s, and a pointer that rests while the page moves takes nothing', () => {
+        const { root } = mount({ definition: definition() });
+        const moved = (across: number, down: number): void => { pointer('pointermove', { ...at(root, across, down), clientX: 100 * across, clientY: 100 * down }); };
+        moved(0.75, 0.9);
+        reader(root).focus();
+        strike(root, 'ArrowRight');
+        // From the position under the pointer, and the series nearest it.
+        expect(saysOf(root)).toBe('5/5 4: EPE 2');
+        moved(0.75, 0.9);
+        expect(q(root, '.ex-chart-tooltip-position').textContent).toBe('4');
+        moved(0.25, 0.9);
+        expect(q(root, '.ex-chart-tooltip-position').textContent).toBe('1');
+        expect(root.querySelector('.ex-chart-tooltip-current')).toBeNull();
+        strike(root, 'ArrowLeft');
+        expect(q(root, '.ex-chart-tooltip-position').textContent).toBe('0');
+        // The pointer leaves; what the keys read stays.
+        root.dispatchEvent(new PointerEvent('pointerleave'));
+        expect(q(root, '.ex-chart-tooltip-position').textContent).toBe('0');
+    });
+
+    it('ADR-0930, ADR-0815: Up from the first panel goes to what happened, and Down from there to the values nearest it', () => {
+        const { root } = mount({ definition: definition({ eventMarks: [{ name: 'Audit', at: 1 }, { name: 'Cut', at: 3, text: 'By 25.' }] }) });
+        reader(root).focus();
+        expect(saidAfter(root, ['End', 'ArrowUp', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'ArrowDown'])).toEqual([
+            '5/5 4: PFE 3', '2/2 3: Cut, By 25.', '2/2 3: Cut, By 25.', '1/2 1: Audit', '2/2 3: Cut, By 25.', '4/5 3: PFE 5; Cut, By 25.',
+        ]);
+        expect(root.querySelectorAll('.ex-chart-tooltip-event')).toHaveLength(1);
+    });
+
+    it('ADR-0930, ADR-0753: where the positions run down, Up and Down go along them and Left and Right from series to series', () => {
+        const root = lying();
+        expect(reader(root).getAttribute('aria-orientation')).toBe('vertical');
+        reader(root).focus();
+        expect(saidAfter(root, ['ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'End'])).toEqual([
+            '2/4 Credit: Actual -2', '2/4 Credit: Budget 3', '2/4 Credit: Target 1', '2/4 Credit: Target 1', '3/4 FX: Target 2', '2/4 Credit: Target 1', '2/4 Credit: Budget 3', '4/4 Equities: Budget 9',
+        ]);
+    });
+
+    it('ADR-0930, ADR-0290: on a scatter Left and Right go by x and Up and Down by y, each mark reached once, and new data finds a mark by its Row Key', () => {
+        const clicks: ChartPointClick[] = [];
+        const onPointClick = (c: ChartPointClick): void => { clicks.push(c); };
+        const { root, chart } = mount({ definition: trades([[4, 2, 'd'], [2, 1, 'b'], [2, 5, 'c'], [1, 3, 'a']]), onPointClick });
+        reader(root).focus();
+        const read = (): string => saysOf(root).replace(/^\S+ /, '');
+        const by = (keys: readonly string[]): string[] => keys.map(key => { strike(root, key); return read(); });
+        expect(read()).toBe('1: Trades 1, 3');
+        expect(by(['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight'])).toEqual(['2: Trades 2, 5', '2: Trades 2, 1', '4: Trades 4, 2', '4: Trades 4, 2']);
+        expect(by(['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowDown'])).toEqual(['1: Trades 1, 3', '2: Trades 2, 5', '2: Trades 2, 5', '1: Trades 1, 3']);
+        strike(root, 'Enter');
+        expect(clicks).toEqual([{ seriesId: 'o', position: 1, row: 'a' }]);
+        chart.update({ definition: trades([[3, 4, 'a'], [4, 2, 'd']]), onPointClick });
+        expect(read()).toBe('3: Trades 3, 4');
+        chart.update({ definition: trades([[4, 2, 'd']]), onPointClick });
+        expect(root.querySelector('.ex-chart-tooltip')).toBeNull();
+    });
+
+    it('ADR-0930, ADR-0906, ADR-0902: on a heat map the keys go from cell to cell, and on circles from slice to slice and circle to circle', () => {
+        const clicks: ChartPointClick[] = [];
+        const onPointClick = (c: ChartPointClick): void => { clicks.push(c); };
+        const cells = mount({ definition: heat(), onPointClick }).root;
+        reader(cells).focus();
+        const said = saidAfter(cells, ['ArrowRight', 'ArrowDown', 'ArrowDown', 'End', 'Home', 'ArrowUp']);
+        expect(said.map(t => t.split(' ')[0])).toEqual(['2/6', '5/6', '5/6', '6/6', '4/6', '1/6']);
+        expect(said[1]).toMatch(/, missing$/);
+        strike(cells, 'Enter');
+        const circles = mount({ definition: round(), onPointClick }).root;
+        reader(circles).focus();
+        expect(saidAfter(circles, ['ArrowRight', 'ArrowDown', 'ArrowUp', 'End', 'Home']).map(t => t.split(' ')[0])).toEqual(['2/4', '4/4', '1/4', '3/4', '1/4']);
+        strike(circles, 'Enter');
+        expect(clicks.map(c => c.position)).toEqual([0, 0]);
+        expect(clicks[1]?.seriesId).toBe('swaps');
+    });
+
+    it('ADR-0930: a chart that draws nothing to read is no tab stop, and one whose data goes keeps the keyboard and reads what comes', () => {
+        const none = definition({ series: [] });
+        const { root, chart } = mount({ definition: none });
+        expect([reader(root).tabIndex, saysOf(root)]).toEqual([-1, '1/1 nothing to read']);
+        chart.update({ definition: definition() });
+        reader(root).focus();
+        strike(root, 'ArrowRight');
+        chart.update({ definition: none });
+        expect(document.activeElement).toBe(reader(root));
+        strike(root, 'ArrowRight');
+        chart.update({ definition: definition() });
+        expect(saidAfter(root, ['ArrowRight'])).toEqual(['2/5 1: PFE 6']);
+    });
+
+    it('ADR-0930: the menu the keyboard opened hands it back when it closes', () => {
+        const { root } = mount({ definition: definition() });
+        reader(root).focus();
+        reader(root).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+        const menu = q(root, '.ex-chart-menu', HTMLElement);
+        expect(document.activeElement).toBe(menu);
+        menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(root.querySelector('.ex-chart-menu')).toBeNull();
+        expect(document.activeElement).toBe(reader(root));
+    });
+
+    it('ADR-0930, CH-60: a tap reads and clicks without a move, and stays until a press elsewhere', () => {
+        const clicks: ChartPointClick[] = [];
+        const { root, chart } = mount({ definition: definition(), onPointClick: c => { clicks.push(c); } });
+        tap(root, at(root, 0.5, 0.05));
+        expect(q(root, '.ex-chart-tooltip-position').textContent).toBe('2');
+        expect(root.querySelector('.ex-chart-tooltip-current')).toBeNull();
+        expect(clicks).toEqual([{ seriesId: 'pfe', position: 2 }]);
+        // Through new data, at its position; another tap on the chart reads there, with no band between the two.
+        chart.update({ definition: definition({ series: [{ id: 'epe', name: 'EPE', kind: 'level', points: points([1, 5, 8, 4]), panel: 'EPE' }] }) });
+        expect(q(root, '.ex-chart-tooltip-value').textContent).toBe('8');
+        pointer('pointerdown', { ...at(root, 1), pointerType: 'touch' });
+        expect(root.querySelector('.ex-chart-tooltip')).toBeNull();
+        expect(root.querySelector('.ex-chart-band')).toBeNull();
+        pointer('pointerup', { ...at(root, 1), pointerType: 'touch' });
+        expect(q(root, '.ex-chart-tooltip-position').textContent).toBe('3');
+        const heard = vi.spyOn(document, 'removeEventListener');
+        document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        expect(root.querySelector('.ex-chart-tooltip')).toBeNull();
+        expect(root.querySelector('.ex-chart-guide')).toBeNull();
+        // Nothing is left to hear, so nothing is heard on the document (CLAUDE.md: only while owed).
+        expect(heard.mock.calls.map(c => c[0]).toSorted()).toEqual(['keydown', 'pointerdown']);
+        heard.mockRestore();
+    });
+
+    it('ADR-0930, ADR-0273: a finger\'s drag along narrows and reads nothing after it, and one the browser takes to scroll does neither', () => {
+        const ranges: (ChartRange | null)[] = [];
+        const { root } = mount({ definition: definition(), onRangeChanged: range => { ranges.push(range); } });
+        const finger = (type: string, across: number): void => { pointer(type, { ...at(root, across), pointerType: 'touch' }); };
+        finger('pointerdown', 0.5);
+        root.querySelector('.ex-chart-hit')?.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerType: 'touch' }));
+        root.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'touch' }));
+        expect([root.querySelector('.ex-chart-tooltip'), ranges]).toEqual([null, []]);
+        finger('pointerdown', 0.25);
+        finger('pointermove', 0.75);
+        finger('pointerup', 0.75);
+        root.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'touch' }));
+        expect(ranges).toEqual([{ from: 1, to: 3 }]);
+        expect(root.querySelector('.ex-chart-tooltip')).toBeNull();
+    });
+
+    it('ADR-0930, ADR-0815: a tap on a dot of the strip says what happened', () => {
+        const { root } = mount({ definition: definition({ eventMarks: [{ name: 'Audit', at: 1 }] }) });
+        tap(root, at(root, 0.25, 0.9, -1));
+        expect(q(root, '.ex-chart-tooltip-event').textContent).toBe('Audit');
     });
 
     it('ADR-0750, CH-3: an Amount is one path of bars, drawn before the lines, with a box in the legend and its stack\'s total in the tooltip', () => {
