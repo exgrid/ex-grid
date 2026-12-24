@@ -144,7 +144,9 @@
 .ex-chart-line-2 .ex-chart-bars { stroke-dasharray: var(--_ex-chart-dash-2); }
 .ex-chart-line-3 .ex-chart-bars { stroke-dasharray: var(--_ex-chart-dash-3); }
 /* A Change's bars (ADR-0751): a rise hollow, a fall half filled, both in a candle's colours, and a total solid, so that
-   the three differ without colour; a thin line joins each to the next. */
+   the three differ without colour; a thin line joins each to the next. The legend says what the three are, in the text's
+   colour where several Changes share the words. */
+.ex-chart-change-key { color: var(--_ex-chart-text); }
 .ex-chart-bars-rise { fill: var(--_ex-chart-background); stroke: var(--_ex-chart-rise); stroke-width: 1.25; }
 .ex-chart-bars-fall { fill: color-mix(in srgb, var(--_ex-chart-fall) 50%, var(--_ex-chart-background)); stroke: var(--_ex-chart-fall); stroke-width: 1.25; }
 .ex-chart-joins { fill: none; stroke: currentColor; stroke-width: 1; }

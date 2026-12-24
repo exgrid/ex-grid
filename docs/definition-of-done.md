@@ -2073,6 +2073,7 @@ grilling. ExChart has no timed target: render counts gate, timings are recorded.
 | **CH-26** | MUST | Only a Value Field whose figures add up across the columns is stacked, so a Stack's total is the report's own row total; any other stays side by side and a note says so (ADR-0752 §5) | Layer 1, the same cases | as stated |
 | **CH-27** | MUST | A followed chart shows the newest layout's answer whatever order the answers come in, is asked again once for all the changes told while a question was out, and is left standing by a refusal, which the Consumer is told (ADR-0752 §9) | Layer 1, `packages/pivot-chart/test/follow-chart.test.ts` and `PivotChartFollowerTests`; layer 3, `pivot-chart.spec.mjs` | as stated |
 | **CH-28** | MUST | The bar a user clicks leads to the row and the column of the report it was read from, and those to the records behind it (ADR-0752 §8) | Layer 1, the cases of CH-24 and `PivotChartTests`; layer 3, `pivot-chart.spec.mjs` | as stated |
+| **CH-29** | MUST | A panel that draws a Change says beside its legend, once, that a hollow bar is an increase, a half filled one a decrease and a solid one a total, in the caller's words and over no plot (ADR-0751) | Layer 1, the same cases on both engines; layer 2 the words; layer 3 `paints` *Host: React.* | as stated |
 
 *Not verified, by decision (ADR-0283, 2026-10-19): what NVDA or another screen reader actually speaks,
 and the chart on a real Windows display. CH-9 to CH-11 stand in for them in a browser.*

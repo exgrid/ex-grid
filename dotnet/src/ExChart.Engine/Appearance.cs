@@ -124,3 +124,10 @@ public sealed record LegendEntry(string Id, string Name, SeriesLook Look, bool H
     /// <summary>Its Series Kind, which says whether its swatch is a line or a bar's box (ADR-0750).</summary>
     public SeriesKind Kind { get; init; }
 }
+
+/// <summary>What a way of filling a Change's bar means, said once beside a panel's legend and never a button (ADR-0751).</summary>
+/// <param name="Role">Which of its bars: a <see cref="BarRole.Rise"/>, hollow; a <see cref="BarRole.Fall"/>, half filled; a <see cref="BarRole.Total"/>, solid.</param>
+/// <param name="Name">The word: Increase, Decrease or Total.</param>
+/// <param name="Look">The look of the panel's only Change, or null where it has several, whose key is in the text's colour.</param>
+/// <param name="Box">Where it sits, swatch first.</param>
+public sealed record ChangeKeyEntry(BarRole Role, string Name, SeriesLook? Look, Box Box);

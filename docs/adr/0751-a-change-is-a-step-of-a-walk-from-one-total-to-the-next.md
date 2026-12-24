@@ -68,6 +68,21 @@ Consumer sets them; a total is solid in the series' colour. A falling candle is 
 taken for. A change of nothing is a line where the walk stands, as an Amount of zero is. The legend shows the three beside
 one another. No new Visual Token is needed, and a line-style or a marker key is refused on a Change, which has neither.
 
+*Added 2026-12-24.* **After its series, a panel's legend says what the three are**: a hollow box and `Increase`, a half
+filled one and `Decrease`, a solid one and `Total`, Excel's words in Excel's order. The user read the first pictures of a
+Change and asked what a hollow bar and a filled one were: a difference that shows without colour still has to be told once,
+and the chart had told it nowhere.
+
+- The words are laid out as the legend's series are, in its rows or its column, so they never cover a plot, and they make a
+  column as wide as they need.
+- They are said once a panel however many Changes it draws, in the only Change's look, or in the text's colour where there
+  are several. `Total` is said where a point is a total or a sum. `Decrease` is said though nothing fell: whether it is there
+  would otherwise change as the data does.
+- They hide nothing, so they are no button, and hiding the Change leaves them, so that nothing moves. They explain the drawing
+  alone, so a screen reader is not told them: the table and the tooltip say what each row is.
+- They are words of the chart's own, `exchart.legend.increase`, `exchart.legend.decrease` and `exchart.legend.total`, which a
+  Consumer's `label` may write otherwise; the Japanese that ships says 増加, 減少 and 合計.
+
 ### The rest is an Amount's
 
 Changes stand beside a panel's other bars at each position, one width for all, on labels, dates or numbers, upright or on a

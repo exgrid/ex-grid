@@ -78,9 +78,16 @@
         <p>
             What moved a value from one day to the next, or which desks make up the firm's P&amp;L, is a series declared
             <code>SeriesKind.Change</code> (<code>kind: 'change'</code> in TypeScript and in a Chart Spec). Each bar starts
-            where the one before it ended, and a thin line joins the two. A rise is hollow and a fall half filled, in the
-            colours of a rising and a falling candle once your theme sets them, and a total is solid, so the three are told
-            apart without colour.
+            where the one before it ended, and a thin line joins the two.
+        </p>
+        <p>
+            Read it from the first bar on. A <strong>hollow</strong> bar adds: it goes up from where the last bar ended, by as
+            much as it is tall. A <strong>half filled</strong> bar takes away, and goes down from there. A <strong>solid</strong>
+            bar is a total and stands on zero: it is what the value is there, not what was added. The legend says it, with
+            Increase, Decrease and Total beside the series. The three differ by how full they are, so they are told apart
+            without colour; once your theme sets the colours of a rising and a falling candle, a rise and a fall take them.
+            In React, a <code>label</code> writes the three words in your reader's language, and
+            <code>japaneseChartWords</code> has them in Japanese.
         </p>
         <p>
             A point says what it is with its <code>Part</code> (<code>part</code>). A <code>WalkPart.Total</code> is a value

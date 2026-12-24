@@ -29,7 +29,7 @@ test.beforeEach(async ({ page }) => {
     await expect(page.locator('#beside .ex-chart-bars').first()).toBeAttached();
 });
 
-test('ADR-0751, CH-22: a rise is painted hollow, a fall half filled and a total solid, in the plot as in the legend @behaviour', async ({ page }) => {
+test('ADR-0751, CH-22, CH-29: a rise is painted hollow, a fall half filled and a total solid, in the plot as in the legend, which says which is which @behaviour', async ({ page }) => {
     const chart = page.locator('#explain .ex-chart');
     await chart.scrollIntoViewIfNeeded();
     const tokens = await chart.evaluate((root) => {
@@ -51,6 +51,14 @@ test('ADR-0751, CH-22: a rise is painted hollow, a fall half filled and a total 
     const legend = await chart.locator('.ex-chart-legend-entry .ex-chart-bars').evaluateAll((parts) => parts.map((part) => getComputedStyle(part).fill));
     const swatches = await Promise.all(legend.map((fill) => exactColour(page, fill)));
     expect(swatches.map((swatch) => [series, ground, half].findIndex((fill) => paints(swatch.map(Math.round), fill))), 'the legend shows a total, a rise and a fall').toEqual([0, 1, 2]);
+
+    // And says which is which, each box painted as the bars it speaks of (CH-29).
+    const key = chart.locator('.ex-chart-change-key-entry');
+    await expect(key).toHaveText(['Increase', 'Decrease', 'Total']);
+    for (const [i, fill] of [ground, half, series].entries()) {
+        const box = await key.nth(i).locator('.ex-chart-bars').boundingBox();
+        expect(paints(await inside(page, { left: box.x, top: box.y, right: box.x + box.width, bottom: box.y + box.height }), fill), `box ${i}`).toBe(true);
+    }
 });
 
 test('ADR-0270: at the last position the tooltip opens to the left as wide as its words ask, its long note on one line @behaviour', async ({ page }) => {

@@ -65,6 +65,12 @@ export const chartWordIds = Object.freeze({
     fromAfterTo: 'exchart.filters.from-after-to',
     /** Why a chart its Chart Source thinned saves no CSV and shows no table (ADR-0344). */
     thinnedAtSource: 'exchart.thinned-at-source',
+    /** What a Change's hollow bar is, beside the legend (ADR-0751): `Increase`. */
+    increase: 'exchart.legend.increase',
+    /** Its half filled bar: `Decrease`. */
+    decrease: 'exchart.legend.decrease',
+    /** Its solid bar: `Total`. */
+    total: 'exchart.legend.total',
     /** The tooltip's count of the series it does not list, one: `and 1 more series`. */
     oneMoreSeries: 'exchart.tooltip.one-more',
     /** The same for more than one, `{0}` the count: `and {0} more series`. */
@@ -120,6 +126,9 @@ const english: Readonly<Record<string, string>> = {
     'exchart.filters.a-number': 'a number',
     'exchart.filters.from-after-to': 'From is after To.',
     'exchart.thinned-at-source': 'The rows are where the data lives: this chart holds only the points drawn, each pixel\'s first, last, lowest and highest, so it saves no CSV and shows no table.',
+    'exchart.legend.increase': 'Increase',
+    'exchart.legend.decrease': 'Decrease',
+    'exchart.legend.total': 'Total',
     'exchart.tooltip.one-more': 'and 1 more series',
     'exchart.tooltip.more': 'and {0} more series',
     'exchart.notice.stylesheet': 'This page holds another version\'s stylesheet. Reload the page.',
@@ -165,6 +174,9 @@ const japanese: Readonly<Record<string, string>> = {
     'exchart.filters.a-number': '数値',
     'exchart.filters.from-after-to': '開始が終了より後です。',
     'exchart.thinned-at-source': 'データの行はデータ元にあります。このグラフは描いた点 (各ピクセルの最初、最後、最小、最大) だけを持つため、CSV の保存も表の表示もしません。',
+    'exchart.legend.increase': '増加',
+    'exchart.legend.decrease': '減少',
+    'exchart.legend.total': '合計',
     'exchart.tooltip.one-more': 'ほか 1 系列',
     'exchart.tooltip.more': 'ほか {0} 系列',
     'exchart.notice.stylesheet': 'このページには別のバージョンのスタイルシートがあります。ページを再読み込みしてください。',

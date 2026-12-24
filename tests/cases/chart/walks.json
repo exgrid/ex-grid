@@ -1615,6 +1615,622 @@
       ]
     },
     {
+      "name": "ADR-0751, CH-29: after its series, a legend says what a Change's hollow, half filled and solid bars are",
+      "definition": "agrees",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.legend",
+          "map": "name",
+          "is": [
+            "NPV"
+          ]
+        },
+        {
+          "at": "panels.0.changeKey",
+          "map": "role",
+          "is": [
+            "rise",
+            "fall",
+            "total"
+          ]
+        },
+        {
+          "at": "panels.0.changeKey",
+          "map": "name",
+          "is": [
+            "Increase",
+            "Decrease",
+            "Total"
+          ]
+        },
+        {
+          "at": "panels.0.changeKey.0.look.colour",
+          "sameAs": "panels.0.legend.0.look.colour"
+        },
+        {
+          "at": "panels.0.changeKey.0.box.x",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.legend.0.box.x",
+            "plus": {
+              "at": "panels.0.legend.0.box.width"
+            }
+          },
+          "atMost": {
+            "at": "panels.0.legend.0.box.x",
+            "plus": {
+              "at": "panels.0.legend.0.box.width"
+            }
+          }
+        },
+        {
+          "at": "panels.0.changeKey.2.box.x",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.changeKey.1.box.x",
+            "plus": {
+              "at": "panels.0.changeKey.1.box.width"
+            }
+          },
+          "atMost": {
+            "at": "panels.0.changeKey.1.box.x",
+            "plus": {
+              "at": "panels.0.changeKey.1.box.width"
+            }
+          }
+        },
+        {
+          "at": "panels.0.changeKey.2.box.y",
+          "sameAs": "panels.0.legend.0.box.y"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751, CH-29: a walk with no total has no word for one",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Closing"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "points": [
+              [
+                0,
+                5
+              ],
+              [
+                1,
+                -3
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.changeKey",
+          "map": "name",
+          "is": [
+            "Increase",
+            "Decrease"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751, CH-29: a sum is a total to the reader",
+      "definition": "desks",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.changeKey",
+          "map": "name",
+          "is": [
+            "Increase",
+            "Decrease",
+            "Total"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751, CH-29: the Changes of a panel share one key, in no series' look",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Closing"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "points": [
+              {
+                "x": 0,
+                "y": 100,
+                "part": "total"
+              },
+              [
+                1,
+                12
+              ],
+              {
+                "x": 2,
+                "y": 112,
+                "part": "total"
+              }
+            ]
+          },
+          {
+            "id": "b",
+            "name": "Hedges",
+            "kind": "change",
+            "points": [
+              {
+                "x": 0,
+                "y": 100,
+                "part": "total"
+              },
+              [
+                1,
+                12
+              ],
+              {
+                "x": 2,
+                "y": 112,
+                "part": "total"
+              }
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.legend",
+          "map": "name",
+          "is": [
+            "NPV",
+            "Hedges"
+          ]
+        },
+        {
+          "at": "panels.0.changeKey",
+          "map": "name",
+          "is": [
+            "Increase",
+            "Decrease",
+            "Total"
+          ]
+        },
+        {
+          "at": "panels.0.changeKey",
+          "map": "look",
+          "is": [
+            null,
+            null,
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751, CH-29: a panel with no Change has no such key",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Closing"
+          ]
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "points": [
+              {
+                "x": 0,
+                "y": 100,
+                "part": "total"
+              },
+              [
+                1,
+                12
+              ],
+              {
+                "x": 2,
+                "y": 112,
+                "part": "total"
+              }
+            ],
+            "panel": "Walk"
+          },
+          {
+            "id": "t",
+            "name": "Trades",
+            "kind": "amount",
+            "panel": "Trades",
+            "points": [
+              [
+                0,
+                3
+              ],
+              [
+                1,
+                4
+              ],
+              [
+                2,
+                5
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.changeKey",
+          "count": true,
+          "is": 3
+        },
+        {
+          "at": "panels.1.changeKey",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751, ADR-0271: a hidden Change keeps its key, so that nothing moves",
+      "definition": "agrees",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {
+          "hidden": [
+            "npv"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.legend.0.hidden",
+          "is": true
+        },
+        {
+          "at": "panels.0.changeKey",
+          "count": true,
+          "is": 3
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751, ADR-0271: at the chart's side the words stand under the series, in a column wide enough for them",
+      "definition": "agrees",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "legend": {
+          "position": "right"
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.changeKey.0.box.x",
+          "near": 1e-09,
+          "sameAs": "panels.0.legend.0.box.x"
+        },
+        {
+          "at": "panels.0.changeKey.0.box.y",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.legend.0.box.y",
+            "plus": {
+              "at": "panels.0.legend.0.box.height"
+            }
+          }
+        },
+        {
+          "at": "panels.0.changeKey",
+          "each": [
+            {
+              "at": "box.x",
+              "atLeast": {
+                "at": "$.panels.0.plot.x",
+                "plus": {
+                  "at": "$.panels.0.plot.width"
+                }
+              }
+            },
+            {
+              "at": "box.width",
+              "atMost": {
+                "at": "$.panels.0.changeKey.0.box.x",
+                "times": -1,
+                "plus": 800
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751, ADR-0271: the words wrap into rows as the series do, and the plot stands under them all",
+      "build": {
+        "wide": {
+          "definition": {
+            "axis": {
+              "values": "labels",
+              "title": "Step",
+              "labels": [
+                "Opening",
+                "Delta",
+                "Closing"
+              ]
+            },
+            "series": [
+              {
+                "id": "npv",
+                "name": "Net present value of the book",
+                "kind": "change",
+                "points": [
+                  {
+                    "x": 0,
+                    "y": 100,
+                    "part": "total"
+                  },
+                  [
+                    1,
+                    12
+                  ],
+                  {
+                    "x": 2,
+                    "y": 112,
+                    "part": "total"
+                  }
+                ]
+              }
+            ]
+          },
+          "scene": {
+            "metrics": {
+              "width": 800,
+              "height": 400
+            }
+          }
+        },
+        "narrow": {
+          "definition": {
+            "axis": {
+              "values": "labels",
+              "title": "Step",
+              "labels": [
+                "Opening",
+                "Delta",
+                "Closing"
+              ]
+            },
+            "series": [
+              {
+                "id": "npv",
+                "name": "Net present value of the book",
+                "kind": "change",
+                "points": [
+                  {
+                    "x": 0,
+                    "y": 100,
+                    "part": "total"
+                  },
+                  [
+                    1,
+                    12
+                  ],
+                  {
+                    "x": 2,
+                    "y": 112,
+                    "part": "total"
+                  }
+                ]
+              }
+            ]
+          },
+          "scene": {
+            "metrics": {
+              "width": 320,
+              "height": 400
+            }
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "narrow.panels.0.changeKey.2.box.y",
+          "above": {
+            "at": "narrow.panels.0.legend.0.box.y"
+          }
+        },
+        {
+          "at": "narrow.panels.0.changeKey",
+          "each": [
+            {
+              "at": "box.y",
+              "atMost": {
+                "at": "$.narrow.panels.0.plot.y",
+                "plus": {
+                  "at": "box.height",
+                  "times": -1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "at": "narrow.panels.0.plot.y",
+          "above": {
+            "at": "wide.panels.0.plot.y"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751, ADR-0753: in the one column of panels side by side, a panel's words come before the next panel's series",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Step",
+          "labels": [
+            "Opening",
+            "Delta",
+            "Closing"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "npv",
+            "name": "NPV",
+            "kind": "change",
+            "points": [
+              {
+                "x": 0,
+                "y": 100,
+                "part": "total"
+              },
+              [
+                1,
+                12
+              ],
+              {
+                "x": 2,
+                "y": 112,
+                "part": "total"
+              }
+            ],
+            "panel": "A"
+          },
+          {
+            "id": "b",
+            "name": "Hedges",
+            "kind": "change",
+            "points": [
+              {
+                "x": 0,
+                "y": 100,
+                "part": "total"
+              },
+              [
+                1,
+                12
+              ],
+              {
+                "x": 2,
+                "y": 112,
+                "part": "total"
+              }
+            ],
+            "panel": "B"
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "legend": {
+          "position": "right"
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.changeKey.2.box.y",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.legend.0.box.y",
+            "plus": {
+              "at": "panels.0.legend.0.box.height",
+              "times": 3
+            }
+          },
+          "atMost": {
+            "at": "panels.0.legend.0.box.y",
+            "plus": {
+              "at": "panels.0.legend.0.box.height",
+              "times": 3
+            }
+          }
+        },
+        {
+          "at": "panels.1.legend.0.box.y",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.legend.0.box.y",
+            "plus": {
+              "at": "panels.0.legend.0.box.height",
+              "times": 4
+            }
+          },
+          "atMost": {
+            "at": "panels.0.legend.0.box.y",
+            "plus": {
+              "at": "panels.0.legend.0.box.height",
+              "times": 4
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "ADR-0751: two steps at one position are refused by name",
       "definition": {
         "axis": {

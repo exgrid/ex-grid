@@ -314,6 +314,14 @@ describe('createChart', () => {
         expect(strokesOf(joins)).toBe(4);
         expect(joins.compareDocumentPosition(npv) & Node.DOCUMENT_POSITION_FOLLOWING, 'the bars are painted over the lines').toBeTruthy();
         expect(q(root, '.ex-chart-legend-entry').querySelectorAll('.ex-chart-bars')).toHaveLength(3);
+        const key = q(root, '.ex-chart-legend .ex-chart-change-key');
+        expect([...key.querySelectorAll('.ex-chart-change-key-entry')].map(e => [q(e, '.ex-chart-bars').getAttribute('class'), q(e, 'text').textContent]))
+            .toEqual([['ex-chart-bars ex-chart-bars-rise', 'Increase'], ['ex-chart-bars ex-chart-bars-fall', 'Decrease'], ['ex-chart-bars', 'Total']]);
+        // What the drawing alone needs told is no button and is not read out (CH-29).
+        expect(key.getAttribute('aria-hidden')).toBe('true');
+        expect(key.querySelector('[role], [tabindex], [data-series]')).toBeNull();
+        click(q(key, 'text'));
+        expect(root.querySelector('.ex-chart-legend-entry.ex-chart-hidden')).toBeNull();
         expect(q(root, '.ex-chart-notes').textContent).toBe('NPV: the changes bring it to 110 at Closing, and its total there is 111.');
 
         pointer('pointermove', at(root, 0.5));
@@ -324,6 +332,27 @@ describe('createChart', () => {
         pointer('pointerdown', at(root, 0.5));
         pointer('pointerup', at(root, 0.5));
         expect(clicks).toEqual(['npv']);
+    });
+
+    it('ADR-0751, CH-29: the words of a Change\'s key are the caller\'s, and take the room they need', () => {
+        const steps = new ChartDefinition({
+            axis: { values: 'labels', title: 'Step', labels: ['Opening', 'Delta'] },
+            series: [{ id: 'npv', name: 'NPV', kind: 'change', points: [{ x: 0, y: 100, part: 'total' }, { x: 1, y: 12 }] }],
+        });
+        const { root, chart } = mount({ definition: steps });
+        const said = (): (string | null)[] => [...root.querySelectorAll('.ex-chart-change-key text')].map(e => e.textContent);
+        const starts = (): number[] => [...root.querySelectorAll('.ex-chart-change-key text')].map(e => Number(e.getAttribute('x')));
+        expect(said()).toEqual(['Increase', 'Decrease', 'Total']);
+        const english = starts();
+
+        chart.update({ definition: steps, label: japaneseChartWords });
+        expect(said()).toEqual(['増加', '減少', '合計']);
+
+        chart.update({ definition: steps, label: id => (id === 'exchart.legend.increase' ? 'A gain in the net present value' : undefined) });
+        expect(said()).toEqual(['A gain in the net present value', 'Decrease', 'Total']);
+        const [first, second] = starts();
+        expect(first).toBe(english[0]);
+        expect(second).toBeGreaterThan(Number(english[1]));
     });
 
     it('ADR-0270: past what fits the plot\'s height the tooltip lists the nearest and says how many more', () => {
