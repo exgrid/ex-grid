@@ -393,7 +393,7 @@ export class BoardDrawing {
             case 'grid': this.#mounted.push(this.#grid(bound, view, row, host, section)); break;
             case 'pivot': this.#mounted.push(this.#pivot(bound, view, row, host, section)); break;
             case 'chart': this.#mounted.push(this.#chart(bound, view, row, cell, shares, host)); break;
-            case 'figure': this.#mounted.push(drawnFigure(view, host)); break;
+            case 'figure': this.#mounted.push(drawnFigure(view, host, () => this.#share(row, cell, shares))); break;
             default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
         }
         return section;
@@ -532,6 +532,12 @@ export class BoardDrawing {
         };
     }
 
+    // A view's share of its row at the Board's width, in pixels.
+    #share(row: BoardRow, cell: BoardCell, shares: number): number {
+        const { width = 1200 } = this.#options;
+        return Math.max(120, Math.floor((width - boardGap * (row.cells.length - 1)) * cell.width / shares));
+    }
+
     #chart(bound: BoundBoard, view: BoundChartView, row: BoardRow, cell: BoardCell, shares: number, host: HTMLElement): Mounted {
         const refusal = made('div', 'ex-board-refusal');
         refusal.setAttribute('role', 'alert');
@@ -543,11 +549,10 @@ export class BoardDrawing {
             this.#changed();
         };
         const options = (): ChartOptions => {
-            const { width = 1200 } = this.#options;
             return {
                 definition: view.reading.definition,
                 title: view.reading.title,
-                width: Math.max(120, Math.floor((width - boardGap * (row.cells.length - 1)) * cell.width / shares)),
+                width: this.#share(row, cell, shares),
                 height: row.height,
                 hiddenSeries: view.hiddenSeries,
                 // The chart's whole range is null; the view's, undefined.
@@ -614,7 +619,7 @@ export class BoardDrawing {
 
 // A Figure View (ADR-0760, section 8): its text, drawn by the Board itself, as tall as it is. The figure takes the size
 // the token gives, or the one its text fits its view at, in CSS alone; at the least size it wraps, and it is never cut.
-function drawnFigure(view: BoundFigureView, host: HTMLElement): Mounted {
+function drawnFigure(view: BoundFigureView, host: HTMLElement, share: () => number): Mounted {
     const box = made('div', 'ex-board-figure');
     box.style.setProperty('container-type', 'inline-size');
     const value = made('div', 'ex-board-figure-value');
@@ -624,6 +629,9 @@ function drawnFigure(view: BoundFigureView, host: HTMLElement): Mounted {
     const quiet = { fontSize: '13px', lineHeight: '1.5', overflowWrap: 'anywhere' };
     let drawn: { readonly shown: BoundFigureView['shown']; readonly failure: string | undefined } | undefined;
     const draw = (): void => {
+        // Sized by its view, its text holds nothing open, so in an element as wide as what it holds, as the Wrappers' is,
+        // it asks for its share of the Board's width, as a chart takes it.
+        box.style.setProperty('contain-intrinsic-inline-size', `${share()}px`);
         const { shown, failure } = view;
         // Told of every narrowing on the Board: only one that reached this figure draws it again.
         if (drawn !== undefined && drawn.shown === shown && drawn.failure === failure) return;

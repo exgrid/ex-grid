@@ -18,7 +18,7 @@ const effort = 'medium';
 const mostCalls = 8;
 
 const system = `You are the assistant in a chat inside a trading desk's application. You answer by drawing: the application
-draws a Board, of grids, pivots and charts, from the draw_board call you make, and the user sees it beside your reply.
+draws a Board, of grids, pivots, charts and single figures, from the draw_board call you make, and the user sees it beside your reply.
 
 The application's capabilities have already computed these tables and returned their Data Handles:
 ${Object.entries(handles).map(([handle, { about }]) => `- ${handle}: ${about}`).join('\n')}
@@ -26,7 +26,8 @@ ${Object.entries(handles).map(([handle, { about }]) => `- ${handle}: ${about}`).
 Call describe_data on a handle before you draw it, unless you have already described it in this conversation. Bind each
 input to its handle; never write a handle's rows. When a draw_board call is refused, read the path and the reason, and
 send the call again corrected. When it is accepted, read the Board said in words against what the user asked. Then reply
-in one or two short sentences: what the Board shows, and anything you could not draw as asked.`;
+in one or two short sentences: the answer, in the figures the draw_board answer gives, and anything you could not draw as
+asked.`;
 
 const tools: BetaToolUnion[] = [boardSpecTool, describeDataTool].map(tool => ({
     name: tool.name,
@@ -37,8 +38,9 @@ const tools: BetaToolUnion[] = [boardSpecTool, describeDataTool].map(tool => ({
     eager_input_streaming: true,
 }));
 
-/** Answers one tool call as the application would: describe_data over the tables, draw_board bound to them. */
-function answerCall(name: string, input: string, drawn: ChatRequest['drawn']): { readonly text: string; readonly accepted: boolean; readonly drew: boolean } {
+/** Answers one tool call as the application would: describe_data over the tables, draw_board bound to them, with the key
+ * figures of what it drew (ADR-0761) where `figures` is true. */
+function answerCall(name: string, input: string, drawn: ChatRequest['drawn'], figures: boolean): { readonly text: string; readonly accepted: boolean; readonly drew: boolean } {
     if (name === describeDataTool.name) {
         const answer = answerDescribeData(input, tables);
         return { text: answer.text, accepted: answer.accepted, drew: false };
@@ -46,7 +48,7 @@ function answerCall(name: string, input: string, drawn: ChatRequest['drawn']): {
     if (name === boardSpecTool.name) {
         // A Board sent again keeps what the user changed on the one drawn, where the call sets nothing anew (ADR-0722).
         const again = drawn === undefined ? {} : againOf(drawn);
-        const answer = answerBoardSpec(input, tables, again);
+        const answer = answerBoardSpec(input, tables, { ...again, figures });
         return { text: answer.text, accepted: answer.accepted, drew: answer.accepted };
     }
     return { text: `There is no tool named '${name}'.`, accepted: false, drew: false };
@@ -100,7 +102,7 @@ async function live(request: ChatRequest): Promise<ChatResponse> {
             if (block.type !== 'tool_use') continue;
             const input = JSON.stringify(block.input);
             steps.push({ kind: 'call', name: block.name, input });
-            const answer = answerCall(block.name, input, held);
+            const answer = answerCall(block.name, input, held, true);
             steps.push({ kind: 'result', name: block.name, accepted: answer.accepted, text: answer.text });
             if (answer.drew) {
                 drawn = input;
@@ -149,7 +151,8 @@ function replayed(request: ChatRequest): ChatResponse {
     let held = request.drawn;
     for (const { name, input } of turn.calls) {
         steps.push({ kind: 'call', name, input });
-        const answer = answerCall(name, input, held);
+        // Answered without the figures, as when it was recorded: a reply that says it was told none would read wrong beside them.
+        const answer = answerCall(name, input, held, false);
         steps.push({ kind: 'result', name, accepted: answer.accepted, text: answer.text });
         if (answer.drew) {
             drawn = input;

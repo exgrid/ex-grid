@@ -121,6 +121,8 @@ the ratio, the history and the reversed tone for later; it was replaced before a
 - **Its size is a Visual Token**, `--ex-board-figure-size`, and it shrinks with the view's width in CSS alone, by
   container units and the length of its text: nothing is measured, on the way to a paint or otherwise (rule 2 of the
   repository). Below the size it can still be read at, it wraps. It is never cut off: `1,234,5` is a plausible number.
+  In an element that is as wide as what it holds, as a Wrapper's surface is, it asks for its share of the Board's `width`,
+  as a chart takes it: a Board of figures over a narrow pivot was otherwise squeezed to the pivot's columns.
 - A Figure View is as tall as its text. A row's `height` is for the grids, pivots and charts in it.
 - **An application dresses it in its stylesheet.** Each part is an element of its own with a class that is part of the
   package's contract, `ex-board-figure-value`, `-compared`, `-difference`, `-trend`, `-scale` and `-where`; its tones and the

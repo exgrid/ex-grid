@@ -13,6 +13,9 @@ What it shows is the wiring an application needs, and where each part lives:
   A table of a million rows costs the model what a table of six does.
 - **The page binds the call to its own tables.** `src/tables.ts` makes the same two tables on both sides from a fixed
   seed; a real application would fetch a table by its handle.
+- **The answer tells the model what it drew, in figures** (ADR-0761): `draw_board`'s answer ends with the key figures the
+  views show, computed from the rows here, so the reply can state the result. A host that must keep them from the model
+  passes `figures: false`.
 - **A Board sent again keeps what the user changed** (ADR-0722): the page sends the call it drew and the Board Diff
   the user has made since, and the next `draw_board` is answered with both.
 
@@ -40,5 +43,6 @@ No model is asked. The page is marked **Replay of a recorded conversation**, and
 replay answers. The conversation starts vague ("How did the second half of the year go?") and is narrowed over four
 turns: by desk, the three best desks under the monthly chart, then the trades below with a click on a desk narrowing
 them. Every call and reply in it is the one Claude Haiku wrote on 2026-12-23, given only the system prompt and the
-tools' definitions, kept byte for byte in `server/recorded.ts`; the tools answer each call afresh. Any other request
+tools' definitions, kept byte for byte in `server/recorded.ts`; the tools answer each call afresh, without the key figures, which `draw_board` did not yet
+answer with when the conversation was recorded: its replies say so. Any other request
 is refused, because there is no recorded answer for it.

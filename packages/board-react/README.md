@@ -1,6 +1,6 @@
 # @ex-grid/board-react
 
-ExBoard for React: the Framework Adapter of ExBoard's Script Core, which mounts a Board of ExGrid, ExPivot and ExChart views in a React tree.
+ExBoard for React: the Framework Adapter of ExBoard's Script Core, which mounts a Board of ExGrid, ExPivot and ExChart views and of single figures in a React tree.
 
 It is one of the packages of the ExGrid family: Excel-like grids, sheets, pivot tables and charts for reading
 money and risk numbers, published to npm under `@ex-grid` and to NuGet for Blazor, at one shared version.

@@ -234,4 +234,8 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         route: 'board', title: 'A Board', group: 'ExBoard',
         description: 'A Board read from JSON: a blotter, a pivot by trader and a chart by day over one checked input, and a limits grid over a second; the blotter\'s selected rows narrow the other three by desk, and a dropped selection restores them (ADR-0340).',
     },
+    {
+        route: 'board-figures', title: 'Figures on a Board', group: 'ExBoard',
+        description: 'Three Figure Views in a row over a pivot: a long loss beside its budget with the line of its months, a share and a count, in a box as wide as the address says (ADR-0760).',
+    },
 ]);

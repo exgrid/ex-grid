@@ -83,7 +83,7 @@ function boardChromeMounts(given: ExBoardChrome | undefined, portals: GridPortal
 }
 
 /**
- * A Board (ADR-0340): its grids, pivots and charts laid out in its rows, drawn by ExGrid, ExPivot and ExChart. The
+ * A Board (ADR-0340): its grids, pivots, charts and figures laid out in its rows, the first three drawn by ExGrid, ExPivot and ExChart. The
  * element it renders is the Board's root, which the Script Core owns; every render hands the core the props again, and
  * what did not change costs nothing.
  */

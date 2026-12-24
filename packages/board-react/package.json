@@ -1,7 +1,7 @@
 {
   "name": "@ex-grid/board-react",
   "version": "0.0.0-dev",
-  "description": "ExBoard for React: the Framework Adapter of ExBoard's Script Core, which mounts a Board of ExGrid, ExPivot and ExChart views in a React tree.",
+  "description": "ExBoard for React: the Framework Adapter of ExBoard's Script Core, which mounts a Board of ExGrid, ExPivot and ExChart views and of single figures in a React tree.",
   "license": "MIT",
   "repository": {
     "type": "git",
