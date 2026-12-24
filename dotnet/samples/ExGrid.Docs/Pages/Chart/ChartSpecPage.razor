@@ -90,6 +90,20 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Values written on the chart">
+        <p>
+            An answer in a chat is read without a pointer, so a series may write its values on the chart (ADR-0813):
+            <code>"pointLabels": {"at": ["last", "highest"], "text": ["series", "value"]}</code>. <code>at</code> names the points,
+            of <code>first</code>, <code>last</code>, <code>highest</code>, <code>lowest</code> and <code>all</code>, and
+            <code>text</code> what each says, the value by default; <code>name</code> is the text of the series'
+            <code>label</code> column, or the position where it has none. With <code>split</code> each value's line has its own, as
+            the "Values on the lines" button above shows. A word that is none of these, a last point of an observation or
+            all of a price range's candles is refused at its path, with the words it takes. The
+            <a href="exchart/series#values-written-on-the-chart">series page</a> says where a label stands and when one is
+            left out.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="Colour, size and edges from columns">
         <p>
             An Observation's marks may take their colour and their size from columns (ADR-0320). A colour is drawn
@@ -170,7 +184,9 @@
             as, and <code>ChartSource.Over</code> thins a table held in the process. The tooltip counts every row under a
             pixel, not the points sent. Two series answered at different versions are refused, and so is anything a
             thinned point cannot stand for: an observation's points, a price range's candles, a label, colour, size,
-            key or edge per point, and a labels axis, each by its path.
+            key or edge per point, and a labels axis, each by its path. <code>pointLabels</code> are taken, since the thinned
+            points keep the highest, the lowest, the first and the last; <code>all</code> of them are not drawn where rows
+            were thinned.
         </p>
         <p>
             <code>ExChart</code> reads through the sources itself when it is given <code>Spec</code> and

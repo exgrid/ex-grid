@@ -96,6 +96,20 @@ export interface ForecastPart {
     readonly meaning: string;
 }
 
+/** Which of a series' points carries a label (ADR-0813): its first or last, the one drawn highest or lowest, or all of them. */
+export type LabelAt = 'first' | 'last' | 'highest' | 'lowest' | 'all';
+
+/** What a label says (ADR-0813): the series' name, the point's own (its name, or its position as the axis writes it), or its value. */
+export type LabelText = 'series' | 'name' | 'value';
+
+/** The labels a series writes on the chart beside its points (ADR-0813). */
+export interface PointLabels {
+    /** Which points carry one; at least one. */
+    readonly at: readonly LabelAt[];
+    /** What each says, always in the order series, name, value; the value alone by default. */
+    readonly text?: readonly LabelText[];
+}
+
 /** The keys a series' look is chosen by; the same key always takes the same look (ADR-0256). */
 export interface AppearanceKeys {
     /** The colour key. */
@@ -287,6 +301,8 @@ export interface ChartSeriesOptions {
     readonly segments?: readonly Segment[];
     /** The parts of a Level, a rate or an amount per period whose values are expected and not measured (ADR-0812). */
     readonly forecasts?: readonly ForecastPart[];
+    /** The labels written on the chart beside its points (ADR-0813); none by default. */
+    readonly pointLabels?: PointLabels;
     /** Its points, in increasing position (an Observation's, an Amount's and a Change's in any order). */
     readonly points?: readonly ChartPoint[];
     /** An Observation's colour read from a column (ADR-0320). */
@@ -344,6 +360,8 @@ export interface ChartSeries {
     readonly segments: readonly Segment[];
     /** Its Forecast Parts, each with its end. */
     readonly forecasts: readonly Required<ForecastPart>[];
+    /** The labels beside its points, if any. */
+    readonly pointLabels?: Required<PointLabels>;
     /** Its points; a Price Range's are its closes. */
     readonly points: readonly ChartPoint[];
     /** Its colour scale, if any. */

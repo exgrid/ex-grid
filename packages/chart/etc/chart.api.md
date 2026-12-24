@@ -338,6 +338,7 @@ export interface ChartSeries {
     readonly mergeTo?: CandlePeriod;
     readonly name: string;
     readonly panel: string;
+    readonly pointLabels?: Required<PointLabels>;
     readonly points: readonly ChartPoint[];
     readonly reachesZero: boolean;
     readonly sampler?: SeriesSampler;
@@ -368,6 +369,7 @@ export interface ChartSeriesOptions {
     readonly mergeTo?: CandlePeriod;
     readonly name: string;
     readonly panel?: string;
+    readonly pointLabels?: PointLabels;
     readonly points?: readonly ChartPoint[];
     readonly sampler?: SeriesSampler;
     readonly segments?: readonly Segment[];
@@ -822,6 +824,20 @@ export interface KeyTick {
 }
 
 // @public
+export type LabelAt = 'first' | 'last' | 'highest' | 'lowest' | 'all';
+
+// @public
+export interface LabelLeader {
+    readonly x1: number;
+    readonly x2: number;
+    readonly y1: number;
+    readonly y2: number;
+}
+
+// @public
+export type LabelText = 'series' | 'name' | 'value';
+
+// @public
 export type LegendAlign = 'start' | 'centre' | 'end';
 
 // @public
@@ -872,6 +888,7 @@ export type NamedPosition = readonly [position: number, label: string];
 // @public
 export interface PanelScene {
     readonly changeKey: readonly ChangeKeyEntry[];
+    readonly labels: readonly PlacedLabel[];
     readonly left: VerticalAxis | null;
     readonly legend: readonly LegendEntry[];
     readonly name: string;
@@ -938,6 +955,18 @@ export interface PlacedJoin {
 }
 
 // @public
+export interface PlacedLabel {
+    readonly anchor: 'start' | 'middle' | 'end';
+    readonly leader: LabelLeader | null;
+    readonly point: number;
+    readonly seriesId: string;
+    readonly text: string;
+    readonly width: number;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
 export interface PlacedTotal {
     readonly halfWidth: number;
     readonly position: number;
@@ -974,6 +1003,12 @@ export interface PointDetail {
 
 // @public
 export type PointerPosition = readonly [position: number, x: number];
+
+// @public
+export interface PointLabels {
+    readonly at: readonly LabelAt[];
+    readonly text?: readonly LabelText[];
+}
 
 // @public
 export interface PointSize {

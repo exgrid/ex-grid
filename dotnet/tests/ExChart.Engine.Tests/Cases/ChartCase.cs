@@ -500,7 +500,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             Allow(e, "a fitted series", "id", "name", "curve");
             return Fitted(fitted).Series(e.GetProperty("id").GetString()!, e.GetProperty("name").GetString()!);
         }
-        Allow(e, "a series", "id", "name", "kind", "step", "axis", "panel", "keys", "fromZero", "interpolated", "segments", "forecasts", "points", "colourBy", "sizeBy",
+        Allow(e, "a series", "id", "name", "kind", "step", "axis", "panel", "keys", "fromZero", "interpolated", "segments", "forecasts", "pointLabels", "points", "colourBy", "sizeBy",
             "details", "edges", "bars", "mergeTo", "interval", "xInterval", "thinned", "sampler", "format", "formatCode", "stack");
         var id = e.GetProperty("id").GetString()!;
         // A series that leaves out its kind declares none, which the definition refuses (ADR-0253).
@@ -536,6 +536,12 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                     return g.TryGetProperty("to", out var to) ? part with { To = Position(to) } : part;
                 }).ToList(),
             };
+        if (e.TryGetProperty("pointLabels", out var labels))
+        {
+            Allow(labels, "the labels", "at", "text");
+            var asked = new PointLabels(labels.GetProperty("at").EnumerateArray().Select(Enum<LabelAt>).ToList());
+            s = s with { PointLabels = labels.TryGetProperty("text", out var says) ? asked with { Text = says.EnumerateArray().Select(Enum<LabelText>).ToList() } : asked };
+        }
         if (e.TryGetProperty("points", out var points)) s = s with { Points = Points(points) };
         if (e.TryGetProperty("colourBy", out var colour))
         {

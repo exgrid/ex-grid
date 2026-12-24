@@ -154,6 +154,32 @@
         <DocsExample Builtin="typeof(ForecastParts)" Mud="typeof(ForecastPartsMud)" Files="@(["Examples/Chart/Outlook.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Values written on the chart">
+        <p>
+            A chart in a report is read without a pointer. A series writes its values on the chart, beside the points it
+            names (ADR-0813): <code>PointLabels = new PointLabels([LabelAt.Last, LabelAt.Highest])</code> for its last value
+            and its peak, <code>LabelAt.All</code> for a series of a dozen points, and nothing unless it asks. A label says
+            the value, written as the tooltip writes it by the series' <code>FormatCode</code>, and with <code>Text</code>
+            the series' name and the point's own before it, so a line named at its end needs no legend. The points are taken
+            among those drawn: narrow the chart to a quarter and the highest is the quarter's.
+        </p>
+        <p>
+            No label lies over another, or over another point's mark. The last values stand at the plot's right, level with
+            their lines' ends; where two end closer than a line of text they are moved apart in their order, and one moved
+            well away is joined to its line's end by a thin line. A label that finds no place is left out and the Notes under the chart count it, and where fewer
+            than half of a series' <code>All</code> would fit none of them is drawn and the Notes say so.
+        </p>
+        <p>
+            An amount per period's label is the amount, while its height is the amount a year, and the Notes say that too. A
+            price range labels its highest high, its lowest low, and its first and last close. What cannot be named is
+            refused: an observation has no first or last point, a candle has four prices and so takes no <code>All</code>, and
+            a sampled curve has no points of its own. In TypeScript a series takes
+            <code>pointLabels: { at: ['last', 'highest'], text: ['series', 'value'] }</code>. Bars, and a chart whose
+            positions run down, take no labels yet.
+        </p>
+        <DocsExample Builtin="typeof(PointLabelsOnChart)" Mud="typeof(PointLabelsOnChartMud)" Files="@(["Examples/Chart/LabelledLines.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Axes">
         <p>
             <code>ChartAxis.Dates</code>, <code>ChartAxis.Numbers</code> and <code>ChartAxis.Categories</code>

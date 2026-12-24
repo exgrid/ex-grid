@@ -10,7 +10,7 @@ import { grouped, roundTrip, threeSignificant, twoPlaces, upToPlaces } from '../
 import type { ChartMetrics, ChartView } from '../src/metrics';
 import type {
     AppearanceKeys, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, IntervalBound, PixelSummary, PointDetail, PriceBar,
-    AxisScale, ForecastPart, Segment, SeriesInterval, SeriesKind, SeriesSampler,
+    AxisScale, ForecastPart, PointLabels, Segment, SeriesInterval, SeriesKind, SeriesSampler,
 } from '../src/model';
 import { chartCsvLong, chartCsvWide, chartTable } from '../src/csv';
 import { fitLeastSquares, fitPolynomial, fitTheilSen, type FitSpace, type FittedCurve } from '../src/fitting';
@@ -585,7 +585,7 @@ export class ChartCase {
             return fitted(allow(f['curve'], 'a curve', curveKeys(f['curve']))).series(string(f['id'], 'a series\' id'), string(f['name'], 'a series\' name'));
         }
         const e = allow(given, 'a series', [
-            'id', 'name', 'kind', 'step', 'axis', 'panel', 'keys', 'fromZero', 'interpolated', 'segments', 'forecasts', 'points', 'colourBy', 'sizeBy',
+            'id', 'name', 'kind', 'step', 'axis', 'panel', 'keys', 'fromZero', 'interpolated', 'segments', 'forecasts', 'pointLabels', 'points', 'colourBy', 'sizeBy',
             'details', 'edges', 'bars', 'mergeTo', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack',
         ]);
         const id = string(e['id'], 'a series\' id');
@@ -604,6 +604,7 @@ export class ChartCase {
             ...optionalPart('interpolated', optional(e, 'interpolated', v => boolean(v, 'interpolated'))),
             ...optionalPart('segments', optional(e, 'segments', v => list(v, 'segments').map(segmentOf))),
             ...optionalPart('forecasts', optional(e, 'forecasts', v => list(v, 'forecasts').map(forecastOf))),
+            ...optionalPart('pointLabels', optional(e, 'pointLabels', pointLabelsOf)),
             ...optionalPart('points', optional(e, 'points', points)),
             ...optionalPart('colourBy', optional(e, 'colourBy', v => {
                 const c = allow(v, 'colourBy', ['title', 'values', 'centre']);
@@ -1029,6 +1030,14 @@ function segmentOf(given: Json): Segment {
 function forecastOf(given: Json): ForecastPart {
     const g = allow(given, 'a forecast part', ['from', 'to', 'meaning']);
     return { from: position(g['from']), ...optionalPart('to', optional(g, 'to', position)), meaning: string(g['meaning'], 'meaning') };
+}
+
+function pointLabelsOf(given: Json): PointLabels {
+    const g = allow(given, 'the labels', ['at', 'text']);
+    return {
+        at: list(g['at'], 'at').map(a => oneOf(a, ['first', 'last', 'highest', 'lowest', 'all'], 'LabelAt')),
+        ...optionalPart('text', optional(g, 'text', v => list(v, 'text').map(t => oneOf(t, ['series', 'name', 'value'], 'LabelText')))),
+    };
 }
 
 function detail(given: Json): PointDetail {

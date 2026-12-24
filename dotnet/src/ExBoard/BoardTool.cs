@@ -1266,7 +1266,8 @@ public static partial class BoardSpec
                 "line": { "enum": ["solid", "dashed", "dotted", "dashDotted"], "description": "The line's pattern, such as dashed for a limit or a plan; by default solid." },
                 "marker": { "enum": ["circle", "square", "diamond", "triangle"], "description": "The markers' shape; by default a circle." },
                 "colourAs": { "type": "string", "description": "The id of another series, whose colour this one takes, such as a plan dashed in its actual's colour. Never a colour's name." },
-                "forecast": { "$ref": "#/$defs/forecast" }
+                "forecast": { "$ref": "#/$defs/forecast" },
+                "pointLabels": { "$ref": "#/$defs/pointLabels" }
               }
             },
             "interval": {
@@ -1300,6 +1301,26 @@ public static partial class BoardSpec
                   "description": "Its values that mark such a row, such as [\"Forecast\"] or [true]."
                 },
                 "meaning": { "type": "string", "description": "What those rows are, such as Estimate; by default the column's own text, else Forecast." }
+              }
+            },
+            "pointLabels": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["at"],
+              "description": "Values written on the chart beside a series' points, to be read without a pointer: the last and the highest of a line, or all of a dozen points. One that would lie over another is left out, and the chart says so.",
+              "properties": {
+                "at": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "enum": ["first", "last", "highest", "lowest", "all"] },
+                  "description": "The points that carry one, such as [\"last\", \"highest\"]; all where they are few. An observation has no first or last, a priceRange no all."
+                },
+                "text": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "enum": ["series", "name", "value"] },
+                  "description": "What each says, by default its value; name is the point's label column, or its position."
+                }
               }
             },
             "edges": {

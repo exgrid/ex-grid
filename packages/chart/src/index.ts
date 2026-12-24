@@ -15,8 +15,8 @@
  */
 export type {
     AppearanceKeys, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxis, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeries,
-    ChartSeriesOptions, ChartValue, ForecastPart, IntervalBound, IntervalStyle, MarkerShape, NamedPosition, PixelSummary, PointColour,
-    PointDetail, PointSize, PriceBar, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, StepSide, WalkPart,
+    ChartSeriesOptions, ChartValue, ForecastPart, IntervalBound, IntervalStyle, LabelAt, LabelText, MarkerShape, NamedPosition, PixelSummary,
+    PointColour, PointDetail, PointLabels, PointSize, PriceBar, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, StepSide, WalkPart,
 } from './model';
 export type { BarRole } from './bars';
 export { ChartDefinition } from './definition';
@@ -27,6 +27,7 @@ export { tenor } from './ticks';
 export type { AxisStyle, DateLabel, TickPlacement } from './ticks';
 export type { Bounds, DrawnMarker, DrawnPoint, DrawnWhisker } from './series-drawing';
 export type { DrawnEdge } from './edges';
+export type { LabelLeader, PlacedLabel } from './point-labels';
 export type { ColourKey, KeyTick, SizeEntry, SizeKey } from './point-scales';
 export { buildScene, legendMembers, positionAt, valueAt, yOf } from './scene';
 export type {

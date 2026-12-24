@@ -168,6 +168,13 @@ Notes and the files say the meaning. ExChart forecasts nothing
 ([ADR-0812](./docs/adr/0812-a-series-says-which-of-its-values-are-forecast-and-the-line-changes-there.md)).
 _Avoid_: projection, extrapolation (a method's reach beyond its quotes, a Segment's), scenario (a Split's)
 
+**Point Label**:
+A text a series writes on the chart beside a point it names, its first, last, highest or lowest drawn, or
+all of them: the value as the tooltip writes it, after the series' name or the point's own where asked.
+None lies over another or over another point's mark, and the Notes count those left out
+([ADR-0813](./docs/adr/0813-a-series-writes-its-values-beside-the-points-it-names-and-says-what-it-could-not.md)).
+_Avoid_: data label, annotation, callout; label alone, where an axis' or a Chart Spec's `label` column could be meant
+
 **Interpolation Helper**:
 A general interpolation method in `ExChart.Engine.Interpolation` — linear, bilinear, natural cubic
 spline, linear on triangles — that a Consumer calls explicitly; its result names its method, which the

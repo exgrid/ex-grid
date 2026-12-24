@@ -374,6 +374,16 @@ public class ScriptChartTests : BunitContext
         Assert.Equal("""[{"from":0,"to":0,"meaning":"Estimate"},{"from":2,"to":"Infinity","meaning":"Forecast"}]""", forecasts.GetRawText());
     }
 
+    [Fact] // ADR-0813: the labels beside a series' points cross as the words a Chart Spec names them by
+    public void Point_labels_cross_as_their_words()
+    {
+        var line = ChartSeries.Of("v", "VaR", SeriesKind.Level, [P(0, 1), P(1, 2)]);
+        var series = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Numbers(),
+            [line with { PointLabels = new([LabelAt.Last, LabelAt.Highest]) { Text = [LabelText.Series, LabelText.Value] } }, line with { Id = "w" }])).Json).GetProperty("series");
+        Assert.Equal("""{"at":["last","highest"],"text":["series","value"]}""", series[0].GetProperty("pointLabels").GetRawText());
+        Assert.Equal(JsonValueKind.Null, series[1].GetProperty("pointLabels").ValueKind);
+    }
+
     [Fact] // ADR-0420: a format code crosses as itself, for the Script Core's reader to write every value by, so a candle's change is written by it too
     public void A_format_code_crosses_as_itself_in_place_of_texts()
     {

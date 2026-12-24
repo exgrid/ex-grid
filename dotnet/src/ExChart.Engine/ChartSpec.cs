@@ -98,8 +98,18 @@ public static class ChartSpec
     internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format"];
     internal static readonly string[] SeriesKeys =
         ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "label", "panel", "stack", "total", "sum", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
-         "split", "line", "marker", "colourAs", "forecast"];
+         "split", "line", "marker", "colourAs", "forecast", "pointLabels"];
     internal static readonly string[] ForecastKeys = ["column", "values", "meaning"];
+    internal static readonly string[] PointLabelKeys = ["at", "text"];
+    private static readonly Dictionary<string, LabelAt> LabelAts = new()
+    {
+        ["first"] = LabelAt.First,
+        ["last"] = LabelAt.Last,
+        ["highest"] = LabelAt.Highest,
+        ["lowest"] = LabelAt.Lowest,
+        ["all"] = LabelAt.All,
+    };
+    private static readonly Dictionary<string, LabelText> LabelTexts = new() { ["series"] = LabelText.Series, ["name"] = LabelText.Name, ["value"] = LabelText.Value };
     internal static readonly string[] EdgeKeys = ["data", "from", "to"];
     internal static readonly string[] ColourKeys = ["column", "scale", "centre", "title"];
     internal static readonly string[] SizeKeys = ["column", "title"];
@@ -357,7 +367,8 @@ public static class ChartSpec
                 "line": { "enum": ["solid", "dashed", "dotted", "dashDotted"], "description": "The line's pattern, such as dashed for a limit or a plan; by default solid." },
                 "marker": { "enum": ["circle", "square", "diamond", "triangle"], "description": "The markers' shape; by default a circle." },
                 "colourAs": { "type": "string", "description": "The id of another series, whose colour this one takes, such as a plan dashed in its actual's colour. Never a colour's name." },
-                "forecast": { "$ref": "#/$defs/forecast" }
+                "forecast": { "$ref": "#/$defs/forecast" },
+                "pointLabels": { "$ref": "#/$defs/pointLabels" }
               }
             },
             "interval": {
@@ -385,6 +396,26 @@ public static class ChartSpec
                   "description": "Its values that mark such a row, such as [\"Forecast\"] or [true]."
                 },
                 "meaning": { "type": "string", "description": "What those rows are, such as Estimate; by default the column's own text, else Forecast." }
+              }
+            },
+            "pointLabels": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["at"],
+              "description": "Values written on the chart beside a series' points, to be read without a pointer: the last and the highest of a line, or all of a dozen points. One that would lie over another is left out, and the chart says so.",
+              "properties": {
+                "at": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "enum": ["first", "last", "highest", "lowest", "all"] },
+                  "description": "The points that carry one, such as [\"last\", \"highest\"]; all where they are few. An observation has no first or last, a priceRange no all."
+                },
+                "text": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "enum": ["series", "name", "value"] },
+                  "description": "What each says, by default its value; name is the point's label column, or its position."
+                }
               }
             },
             "edges": {
@@ -1097,11 +1128,39 @@ public static class ChartSpec
                 throw Refuse($"{path}.marker", $"{path}.marker is a point's shape, and a priceRange draws candles.");
             var colourAs = String(s, "colourAs", path);
             var expected = s.TryGetProperty("forecast", out var forecastElement) ? Expected(forecastElement, $"{path}.forecast", kind, kindText, handle, table) : null;
+            if (s.TryGetProperty("pointLabels", out var labelsElement))
+                result = result with { PointLabels = Labels(labelsElement, $"{path}.pointLabels", kind, kindText) };
             if (kind != SeriesKind.Observation)
                 OnePosition(positions, split, splitColumn, values, kindText, path, handle, splittable: answer is null);
             if (expected is not null)
                 result = result with { Forecasts = ForecastParts(positions, Enumerable.Range(0, positions.Length), expected) };
             return new SeriesRead(result, split, line, marker, colourAs, sum, positions, expected);
+        }
+
+        // The labels a series writes beside its points (ADR-0813), refused where its kind has no such point.
+        private static PointLabels Labels(JsonElement l, string path, SeriesKind kind, string kindText)
+        {
+            if (l.ValueKind != JsonValueKind.Object)
+                throw Refuse(path, $"{path} is a JSON object: the points that carry a label, and what each says.");
+            Known(l, path, PointLabelKeys);
+            var labels = new PointLabels(Named(l, "at", path, LabelAts, "the points that carry a label, such as [\"last\", \"highest\"]"));
+            for (var n = 0; n < labels.At.Count; n++)
+            {
+                if (kind == SeriesKind.Observation && labels.At[n] is LabelAt.First or LabelAt.Last)
+                    throw Refuse($"{path}.at[{n}]", $"{path}.at[{n}] \"{(labels.At[n] == LabelAt.First ? "first" : "last")}\" is no point of an {kindText}, whose points have no order: it takes highest, lowest or all.");
+                if (kind == SeriesKind.PriceRange && labels.At[n] == LabelAt.All)
+                    throw Refuse($"{path}.at[{n}]", $"{path}.at[{n}] \"all\" would write one of the four prices each candle holds: a {kindText} takes first, last, highest or lowest.");
+            }
+            return l.TryGetProperty("text", out _) ? labels with { Text = Named(l, "text", path, LabelTexts, "what each label says, such as [\"series\", \"value\"]") } : labels;
+        }
+
+        // A list of one or more of a few words.
+        private static List<T> Named<T>(JsonElement o, string key, string path, Dictionary<string, T> words, string what)
+        {
+            if (!o.TryGetProperty(key, out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() == 0)
+                throw Refuse($"{path}.{key}", $"{path}.{key} is missing: it lists {what}.");
+            return list.EnumerateArray().Select((v, n) => v.ValueKind == JsonValueKind.String && words.TryGetValue(v.GetString()!, out var word) ? word
+                : throw Refuse($"{path}.{key}[{n}]", $"{path}.{key}[{n}] is not known: it is one of {string.Join(", ", words.Keys)}.")).ToList();
         }
 
         private static PointColour Colour(JsonElement c, string path, string handle, IChartData table)

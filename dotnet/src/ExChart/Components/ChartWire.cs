@@ -276,6 +276,23 @@ internal static class ChartWire
             w.WriteEndObject();
         }
         w.WriteEndArray();
+        if (s.PointLabels is { } labels)
+        {
+            w.WriteStartObject("pointLabels");
+            w.WriteStartArray("at");
+            foreach (var at in labels.At)
+                w.WriteStringValue(Camel(at));
+            w.WriteEndArray();
+            w.WriteStartArray("text");
+            foreach (var text in labels.Text)
+                w.WriteStringValue(Camel(text));
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+        else
+        {
+            w.WriteNull("pointLabels");
+        }
         WriteSampler(w, s);
 
         // A Price Range's points are its closes, which the browser makes from its rows, as C# does.

@@ -172,6 +172,18 @@
 .ex-chart-interval-band { fill: currentColor; fill-opacity: 0.18; stroke: none; }
 .ex-chart-extrapolated { fill: var(--_ex-chart-extrapolated); }
 
+/* A label beside a point (ADR-0813): text over lines, which its halo and the patch behind its spaces part from it. */
+.ex-chart-label-back { fill: var(--_ex-chart-background); }
+.ex-chart-label {
+    fill: var(--_ex-chart-text);
+    stroke: var(--_ex-chart-background);
+    stroke-width: 3;
+    stroke-linejoin: round;
+    paint-order: stroke;
+    font-variant-numeric: tabular-nums;
+}
+.ex-chart-label-leader { fill: none; stroke: currentColor; stroke-width: 1; }
+
 .ex-chart-legend-entry { cursor: pointer; }
 .ex-chart-legend-entry:focus { outline: none; }
 .ex-chart-legend-entry:focus-visible .ex-chart-legend-hit { stroke: var(--ex-focus-outline, Highlight); stroke-width: 1.5; }

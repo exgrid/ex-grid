@@ -15,7 +15,7 @@ import { ChartDefinition, checkAxisCode, checkSeriesCode } from './definition';
 import { roundTrip } from './invariant-text';
 import type {
     AxisScale, AxisSide, AxisValues, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, ForecastPart, IntervalBound,
-    IntervalStyle, PointColour, PointDetail, PriceBar, SeriesInterval, SeriesKind, StepSide,
+    IntervalStyle, LabelAt, LabelText, PointColour, PointDetail, PointLabels, PriceBar, SeriesInterval, SeriesKind, StepSide,
 } from './model';
 import { elementAt, itemAt } from './must';
 import { SurfaceDefinition, checkZCode, surfaceWriter, type SurfaceAxisOptions, type SurfaceNode, type SurfaceTriangle } from './surface';
@@ -119,9 +119,12 @@ const triangleKeys = ['data', 'a', 'b', 'c'];
 const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format'];
 const seriesKeys = [
     'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'label', 'panel', 'stack', 'total', 'sum', 'axis', 'fromZero', 'step', 'colour',
-    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast',
+    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels',
 ];
 const forecastKeys = ['column', 'values', 'meaning'];
+const pointLabelKeys = ['at', 'text'];
+const labelAts: readonly LabelAt[] = ['first', 'last', 'highest', 'lowest', 'all'];
+const labelTexts: readonly LabelText[] = ['series', 'name', 'value'];
 const edgeKeys = ['data', 'from', 'to'];
 const colourKeys = ['column', 'scale', 'centre', 'title'];
 const sizeKeys = ['column', 'title'];
@@ -238,7 +241,7 @@ export async function readChartSpecThrough(text: string, sources: (handle: strin
 }
 
 // The keys a series read from a Chart Source may carry: its line, read from x and y (ADR-0344), and how it is written.
-const sourcedSeriesKeys = ['id', 'name', 'kind', 'data', 'x', 'y', 'panel', 'axis', 'fromZero', 'step', 'format', 'line', 'marker', 'colourAs'];
+const sourcedSeriesKeys = ['id', 'name', 'kind', 'data', 'x', 'y', 'panel', 'axis', 'fromZero', 'step', 'format', 'line', 'marker', 'colourAs', 'pointLabels'];
 // The kinds a thinned line stands for.
 const sourcedKinds = ['level', 'rateOverInterval', 'amountPerPeriod'];
 
@@ -776,6 +779,8 @@ class Reader {
         const colourAs = optionalString(s, 'colourAs', path);
         const forecastElement = jsonMember(s, 'forecast');
         const expected = forecastElement === undefined ? undefined : this.#expected(forecastElement, `${path}.forecast`, kind, kindText, handle, table);
+        const labelsElement = jsonMember(s, 'pointLabels');
+        const pointLabels = labelsElement === undefined ? undefined : pointLabelsOf(labelsElement, `${path}.pointLabels`, kind, kindText);
         if (kind !== 'observation') {
             this.#onePosition(positions, split, splitColumn, values, kindText, path, handle, answer === undefined);
         }
@@ -797,6 +802,7 @@ class Reader {
             ...(formatCode === undefined ? {} : { formatCode }),
             ...(answer === undefined ? {} : { thinned: answer.thinned }),
             ...(expected === undefined ? {} : { forecasts: forecastParts(positions, positions.keys(), expected) }),
+            ...(pointLabels === undefined ? {} : { pointLabels }),
         };
         return { series, split, line, marker, colourAs, sum, positions, expected };
     }
@@ -1212,6 +1218,39 @@ function readInterval(iv: JsonValue, path: string, handle: string, table: ChartD
 }
 
 // The columns an observation's tooltip says, each one value a row written as the table holds it (ADR-0321).
+// The labels a series writes beside its points (ADR-0813), refused where its kind has no such point.
+function pointLabelsOf(l: JsonValue, path: string, kind: SeriesKind, kindText: string): PointLabels {
+    if (!isJsonObject(l)) {
+        throw refuse(path, `${path} is a JSON object: the points that carry a label, and what each says.`);
+    }
+    known(l, path, pointLabelKeys);
+    const at = named(l, 'at', path, labelAts, 'the points that carry a label, such as ["last", "highest"]');
+    at.forEach((a, n) => {
+        if (kind === 'observation' && (a === 'first' || a === 'last')) {
+            throw refuse(`${path}.at[${String(n)}]`, `${path}.at[${String(n)}] "${a}" is no point of an ${kindText}, whose points have no order: it takes highest, lowest or all.`);
+        }
+        if (kind === 'priceRange' && a === 'all') {
+            throw refuse(`${path}.at[${String(n)}]`, `${path}.at[${String(n)}] "all" would write one of the four prices each candle holds: a ${kindText} takes first, last, highest or lowest.`);
+        }
+    });
+    return { at, ...(jsonMember(l, 'text') === undefined ? {} : { text: named(l, 'text', path, labelTexts, 'what each label says, such as ["series", "value"]') }) };
+}
+
+// A list of one or more of a few words.
+function named<T extends string>(o: JsonObject, key: string, path: string, words: readonly T[], what: string): readonly T[] {
+    const list = jsonMember(o, key);
+    if (!isJsonArray(list) || list.length === 0) {
+        throw refuse(`${path}.${key}`, `${path}.${key} is missing: it lists ${what}.`);
+    }
+    return list.map((v, n) => {
+        const word = words.find(w => w === v);
+        if (word === undefined) {
+            throw refuse(`${path}.${key}[${String(n)}]`, `${path}.${key}[${String(n)}] is not known: it is one of ${words.join(', ')}.`);
+        }
+        return word;
+    });
+}
+
 function detailsOf(t: JsonValue, path: string, kind: SeriesKind, handle: string, table: ChartData): PointDetail[] {
     if (kind !== 'observation') {
         throw refuse(path, `${path} belongs to an observation, whose tooltip names one point; a line's tooltip reads every series at a position.`);

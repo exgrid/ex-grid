@@ -229,6 +229,25 @@ describe('createChart', () => {
         expect(paths).toEqual([['ex-chart-path', 'ex-chart-path ex-chart-forecast-2'], ['ex-chart-path']]);
     });
 
+    it('ADR-0813: a series\' labels are texts of its own group over every line, with a line to one moved from its point', () => {
+        const { root } = mount({ definition: new ChartDefinition({
+            axis: { values: 'numbers' },
+            series: [
+                { id: 'a', name: 'R&D', kind: 'level', points: points([1, 4]), pointLabels: { at: ['last'], text: ['series', 'value'] } },
+                { id: 'b', name: 'FX', kind: 'level', points: points([2, 4]), pointLabels: { at: ['last'], text: ['series', 'value'] } },
+                { id: 'c', name: 'Rates', kind: 'level', points: points([3, 1]) },
+            ],
+        }) });
+        const groups = [...root.querySelectorAll('g.ex-chart-labels')];
+        expect(groups.map(g => g.getAttribute('data-series'))).toEqual(['a', 'b']);
+        expect(groups.map(g => [...g.querySelectorAll('text.ex-chart-label')].map(l => l.textContent))).toEqual([['R&D: 4'], ['FX: 4']]);
+        expect(groups.map(g => g.querySelectorAll('path.ex-chart-label-leader').length)).toEqual([0, 1]);
+        expect(groups.map(g => [...g.children].map(c => c.getAttribute('class'))))
+            .toEqual([['ex-chart-label-back', 'ex-chart-label'], ['ex-chart-label-leader', 'ex-chart-label-back', 'ex-chart-label']]);
+        const drawn = [...root.querySelectorAll('g.ex-chart-series, g.ex-chart-labels')].map(g => g.classList.contains('ex-chart-labels'));
+        expect(drawn).toEqual([false, false, false, true, true]);
+    });
+
     it('ADR-0270, ADR-0252: a pointer move reads its position and rewrites only the tooltip and the guide', () => {
         const { root } = mount({ definition: definition() });
         const drawn = [...q(root, 'svg').children].filter(c => !c.classList.contains('ex-chart-guide'));

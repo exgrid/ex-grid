@@ -81,6 +81,9 @@ public sealed record ChartSeries
     /// <summary>The parts of a Level, a rate or an amount per period whose values are expected and not measured (ADR-0812).</summary>
     public IReadOnlyList<ForecastPart> Forecasts { get; init; } = [];
 
+    /// <summary>The labels written on the chart beside its points (ADR-0813), or null for none.</summary>
+    public PointLabels? PointLabels { get; init; }
+
     /// <summary>Its points, in increasing position, though an Amount's and an Observation's need no order; empty when it is sampled.</summary>
     public IReadOnlyList<ChartPoint> Points { get; init; } = [];
 
