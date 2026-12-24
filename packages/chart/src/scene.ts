@@ -2,6 +2,7 @@
 // horizontal axis under the last, and the Notes. The port of the C# engine's `ChartScene.Build`, held to it
 // by the shared cases under tests/cases/chart/ (ADR-0370).
 import { appearanceOf } from './appearance';
+import { barsOf, narrowestGap, placesOf, stackedAt, stacksOf, type DrawnBar } from './bars';
 import type { ChartDefinition } from './definition';
 import { packedSessions } from './definition';
 import { edgePixels, type DrawnEdge } from './edges';
@@ -16,7 +17,7 @@ import { keyColumnWidth, keyGap, maxRadius, pointKeys, pointScaleNotes, type Col
 import { candlePeriods, candlesOf, periodName, type DrawnCandle } from './price-ranges';
 import { drawSeries, seriesDrawing, type Bounds, type DrawnMarker, type DrawnPoint, type DrawnWhisker, type SeriesDrawing } from './series-drawing';
 import { thin, thinnedThrough } from './thinning';
-import { decades, horizontalTicks, logSteps, nice, tenor, type AxisStyle } from './ticks';
+import { decades, horizontalTicks, logSteps, nameTicks, nice, tenor, type AxisStyle } from './ticks';
 import { axisWrites, toNumber, writePosition, writeValue } from './values';
 
 /** Where a panel's legend sits (ADR-0271). */
@@ -51,6 +52,8 @@ export interface LegendEntry {
     readonly name: string;
     /** Its look, which hiding does not change. */
     readonly look: SeriesLook;
+    /** Its Series Kind, which says whether its swatch is a line or a bar's box (ADR-0750). */
+    readonly kind: SeriesKind;
     /** Whether it is hidden, which fades the entry. */
     readonly hidden: boolean;
     /** Where the entry sits, swatch first. */
@@ -124,6 +127,40 @@ export interface PlacedVolume {
     readonly to: number;
 }
 
+/** An Amount's bar in pixels (ADR-0750): a rectangle from its base to its end. */
+export interface PlacedBar {
+    /** Its centre across. */
+    readonly x: number;
+    /** Half its width. */
+    readonly halfWidth: number;
+    /** The height it starts at: zero's, or the end of the bar under it in its Stack. */
+    readonly baseY: number;
+    /** The height it ends at. */
+    readonly endY: number;
+    /** The index of the series' point it stands for, or -1 where it stands for a pixel's several. */
+    readonly point: number;
+    /** How many of the series' points it stands for. */
+    readonly rows: number;
+    /** The first position it stands for. */
+    readonly from: number;
+    /** The last. */
+    readonly to: number;
+}
+
+/** The line across a Stack that holds values of both signs, at the height of their total (ADR-0750). */
+export interface PlacedTotal {
+    /** The Stack's name. */
+    readonly stack: string;
+    /** The position it stands at. */
+    readonly position: number;
+    /** Its centre across. */
+    readonly x: number;
+    /** Half its width. */
+    readonly halfWidth: number;
+    /** Its height. */
+    readonly y: number;
+}
+
 /** A marker of an Observation series as the pointer finds it (ADR-0290). */
 export interface ChartMark {
     /** The series' identity. */
@@ -188,6 +225,8 @@ export interface SeriesPiece {
     readonly colourDiverging: boolean;
     /** Its edges in pixels, cut to the plot, drawn under its nodes (ADR-0321). */
     readonly edges: readonly DrawnEdge[];
+    /** An Amount's bars in pixels, drawn under every line and mark of the panel (ADR-0750). */
+    readonly bars: readonly PlacedBar[];
 }
 
 /** A panel: its plot's box, its vertical axes and its series. */
@@ -208,6 +247,8 @@ export interface PanelScene {
     readonly legend: readonly LegendEntry[];
     /** The Price Range whose volume this panel draws, or `null` for a panel of the Consumer's (ADR-0300). */
     readonly volumeOf: string | null;
+    /** The totals of its Stacks that hold values of both signs, drawn over their bars (ADR-0750). */
+    readonly totals: readonly PlacedTotal[];
 }
 
 /** A tick of the horizontal axis: its position, its pixel, and its label or `null`. */
@@ -244,6 +285,10 @@ export interface ChartScene {
     readonly sizeKeys: readonly SizeKey[];
     /** The horizontal axis' title as drawn, with what the scene must add to it (ADR-0301, ADR-0302). */
     readonly xTitle: string;
+    /** The angle the horizontal axis' labels are written at: the one asked for, or the one at which the names under bars fit (ADR-0750). */
+    readonly xAngle: number;
+    /** How far the first and the last position stand inside the plot's edges, in pixels, so the bars there are whole (ADR-0750); 0 where there are none. */
+    readonly xInset: number;
 }
 
 /** What a scene is laid out with, beside the definition and the metrics. */
@@ -278,12 +323,19 @@ export function positionAt(scene: ChartScene, x: number): number {
         return scene.xFrom;
     }
     const plot = first.plot;
-    const share = plot.width === 0 ? 0.5 : (x - plot.x) / plot.width;
+    const width = plot.width - 2 * scene.xInset;
+    const share = width <= 0 ? 0.5 : (x - plot.x - scene.xInset) / width;
     return scene.logarithmicX ? scene.xFrom * (scene.xTo / scene.xFrom) ** share : scene.xFrom + share * (scene.xTo - scene.xFrom);
 }
 
 // A volume panel's height against a price panel's.
 const volumeShare = 0.35;
+
+// Past what fraction of the axis a lone Amount's bar takes its room, as the gap to neighbours it does not have.
+const loneShare = 0.1;
+
+// A bar's widest, in lines of text (ADR-0750).
+const widestBar = 4;
 
 // A candle's body against the width it stands for.
 const bodyShare = 0.7;
@@ -366,13 +418,16 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
 
     // The horizontal map: proportional, or categories evenly spaced, centred in their slots.
     const slots = categorySlots(axis, from, to);
+    const room = barRoom(visible, categories ? slots.size : undefined, logX, from, to, plotWidth, lh, m.devicePixelRatio);
+    const inset = room === undefined ? 0 : room.inset;
+    const span = plotWidth - 2 * inset;
     const map: Map1 = categories
         ? x => {
             const i = slots.get(x);
             return i === undefined ? NaN : plotLeft + (i + 0.5) * plotWidth / Math.max(1, slots.size);
         }
-        : logX ? x => plotLeft + (to === from ? 0.5 : Math.log(x / from) / Math.log(to / from)) * plotWidth
-        : x => plotLeft + (to === from ? 0.5 : (x - from) / (to - from)) * plotWidth;
+        : logX ? x => plotLeft + inset + (to === from ? 0.5 : Math.log(x / from) / Math.log(to / from)) * span
+        : x => plotLeft + inset + (to === from ? 0.5 : (x - from) / (to - from)) * span;
 
     const positions = positionsOf(visible, from, to, plotWidth, map, categories ? [...slots.keys()] : undefined);
     if (visible.length > 0 && positions.length === 0) {
@@ -386,7 +441,11 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
         const i = lowerBound(sessions, x);
         return i < sessions.length ? map(elementAt(sessions, i)) : NaN;
     };
-    const xTicks = horizontalTicks(axis, style, from, to, points, tickMap, m.textWidth, lh);
+    const { angle: asked = 0 } = style;
+    const named = room !== undefined && axis.values === 'labels';
+    const xTicks = named
+        ? nameTicks([...slots.keys()].map(i => [i, elementAt(axis.labels, i)] as const), asked, map, m.textWidth, lh, { width: m.width, depth: m.height / 3 })
+        : horizontalTicks(axis, style, from, to, points, tickMap, m.textWidth, lh);
     const ticksBand = xTicks.depth + lh / 2;
 
     // Every series' panel, hidden ones included, so a panel whose series are all hidden keeps its legend
@@ -442,6 +501,9 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
     if (axis.packed) {
         notes.push('Dates are packed: the days nobody traded are left out, so the spacing is sessions, not calendar time.');
     }
+    if (named && xTicks.labelled < xTicks.ticks.length) {
+        notes.push(`${grouped(xTicks.ticks.length - xTicks.labelled)} of ${grouped(xTicks.ticks.length)} names under the bars do not fit; the tooltip says each.`);
+    }
 
     const visibleIds = new Set(visible.map(s => s.id));
     const panels: PanelScene[] = [];
@@ -472,8 +534,10 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
             continue;
         }
         const members = visible.filter(s => s.panel === name);
+        const bars = barsOf(members);
         const drawings = new Map(members.map(s => [s.id, s.kind === 'priceRange'
             ? seriesDrawing([], [], { candles: mergedOf(s).candles })
+            : s.kind === 'amount' ? seriesDrawing([], [], { bars: defined(bars.get(s.id), `the bars of '${s.id}'`) })
             : drawSeries(s, axis, { from, to, pixels: devicePixels, quotes: quotesOf(s, visible) })] as const));
         const drawingOf = (s: ChartSeries): SeriesDrawing => defined(drawings.get(s.id), `the drawing of '${s.id}'`);
         const { left, right, independent } = verticalAxes(members, drawingOf, from, to, plot, independentPanels.has(name), logY, view.yFrom, view.yTo);
@@ -482,9 +546,16 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
                 ? `${name}: the left and right axes put zero at different heights.`
                 : 'The left and right axes put zero at different heights.');
         }
-        const pieces = members.map(s => piece(s, lookOf(s), marked(s, visible), drawingOf(s),
+        const laid = room === undefined ? undefined : barLayout(members, room, plotLeft, m.devicePixelRatio);
+        const totals: PlacedTotal[] = [];
+        if (laid !== undefined) {
+            const where = panelNames.length > 1 && name.length > 0 ? `${name}: ` : '';
+            notes.push(...stackNotes(members, laid, from, to).map(note => `${where}${note}`));
+            totals.push(...totalsOf(members, laid, left, right, map, plot, from, to));
+        }
+        const pieces = members.map(s => (s.kind === 'amount' && laid !== undefined ? amountPiece(s, lookOf(s), drawingOf(s), axisFor(s, left, right), map, plot, from, to, laid) : piece(s, lookOf(s), marked(s, visible), drawingOf(s),
             axisFor(s, left, right), map, plot, from, to, m.devicePixelRatio, devicePixels, rowWidth,
-            maxRadius(lh), s.kind === 'priceRange' ? mergedOf(s).period : 'row'));
+            maxRadius(lh), s.kind === 'priceRange' ? mergedOf(s).period : 'row')));
         if (scatter) {
             for (const p of pieces.filter(q => q.kind === 'observation')) {
                 for (const mk of p.markers) {
@@ -502,7 +573,7 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
         const entries = legendOf(legendSeries(definition.series, legendKeys, name), elementAt(rows, pi), legendPosition, legendAlign, m, plot, legendY, lookOf,
             s => definition.series.filter(o => keyOf(o) === keyOf(s)).every(o => !visibleIds.has(o.id)),
             keyOf, entryWidth);
-        panels.push(Object.freeze({ name, plot, left, right, zeroY: zero, series: Object.freeze(pieces), legend: entries, volumeOf: null }));
+        panels.push(Object.freeze({ name, plot, left, right, zeroY: zero, series: Object.freeze(pieces), legend: entries, volumeOf: null, totals: Object.freeze(totals) }));
     }
 
     for (const s of visible) {
@@ -539,6 +610,8 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
         colourKeys: Object.freeze(colourKeys),
         sizeKeys: Object.freeze(sizeKeys),
         xTitle: titleOf(axis, [...merged].map(([id, mg]) => [mg.period, defined(visible.find(s => s.id === id), id).mergeTo !== undefined] as const)),
+        xAngle: xTicks.angle,
+        xInset: inset,
     });
 }
 
@@ -604,6 +677,9 @@ function logarithmicRefusal(visible: readonly ChartSeries[], axis: ChartAxis, fr
     for (const s of visible) {
         if (s.kind === 'amountPerPeriod') {
             return `The vertical axis stays proportional: '${s.name}' is an Amount per period, which is drawn from zero.`;
+        }
+        if (s.kind === 'amount') {
+            return `The vertical axis stays proportional: '${s.name}' is an Amount, which is drawn from zero.`;
         }
         // A function is judged by the samples it would be drawn from, such as a fitted line that crosses
         // zero inside its range.
@@ -742,7 +818,7 @@ function legendOf(series: readonly ChartSeries[], rows: readonly (readonly Chart
     const pad = m.padding;
     const entries: LegendEntry[] = [];
     const entry = (s: ChartSeries, x: number, y: number): LegendEntry => Object.freeze({
-        id: key(s), name: legendName(s), look: lookOf(s), hidden: hidden(s), box: Object.freeze({ x, y, width: width(s), height: lh }),
+        id: key(s), name: legendName(s), look: lookOf(s), kind: s.kind, hidden: hidden(s), box: Object.freeze({ x, y, width: width(s), height: lh }),
     });
     const offset = (space: number, used: number): number => {
         switch (align) {
@@ -887,6 +963,7 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
                 ...d.lines.flat().filter(p => inRange(p.x)).map(p => p.y),
                 ...d.markers.filter(mk => inRange(mk.x)).flatMap(mk => (mk.yBounds === undefined ? [mk.y] : [mk.y, mk.yBounds[0], mk.yBounds[1]])),
                 ...d.candles.flatMap(c => [c.low, c.high]),
+                ...d.bars.filter(b => inRange(b.x)).flatMap(b => [b.base, b.end]),
                 ...[...d.whiskers, ...d.bands.flat()].filter(w => inRange(w.x)).flatMap(w => [w.lower, w.upper]),
             ];
         });
@@ -1004,18 +1081,19 @@ interface PieceParts {
     readonly intervalMeaning?: string | null;
     readonly colourDiverging?: boolean;
     readonly edges?: readonly DrawnEdge[];
+    readonly bars?: readonly PlacedBar[];
 }
 
 function pieceOf(s: ChartSeries, look: SeriesLook, name: string, interpolated: boolean, parts: PieceParts): SeriesPiece {
     const {
         lines = [], markers = [], extrapolated = [], thinned = [], candles = [], period = 'row', volumes = [], whiskers = [], bands = [],
-        intervalMeaning = null, colourDiverging = false, edges = [],
+        intervalMeaning = null, colourDiverging = false, edges = [], bars = [],
     } = parts;
     return Object.freeze({
         id: s.id, name, keys: s.effectiveKeys, look, kind: s.kind, interpolated,
         lines: Object.freeze(lines), markers: Object.freeze(markers), extrapolated: Object.freeze(extrapolated), thinned: Object.freeze(thinned),
         candles: Object.freeze(candles), period, volumes: Object.freeze(volumes), whiskers: Object.freeze(whiskers), bands: Object.freeze(bands),
-        intervalMeaning, colourDiverging, edges: Object.freeze(edges),
+        intervalMeaning, colourDiverging, edges: Object.freeze(edges), bars: Object.freeze(bars),
     });
 }
 
@@ -1076,6 +1154,162 @@ function piece(s: ChartSeries, look: SeriesLook, isMarked: boolean, drawing: Ser
         whiskers: whiskers.map(wpx),
         bands: bands.map(b => Object.freeze(b.map(wpx))),
         intervalMeaning: s.interval === undefined ? null : s.interval.meaning,
+    });
+}
+
+// The room the chart's bars have (ADR-0750): one width for all of them, from the narrowest gap between two
+// positions that hold an Amount and from the panel with the most bars side by side.
+interface BarRoom {
+    // One bar's width.
+    readonly width: number;
+    // Whether each bar has a device pixel, and the space beside a group too.
+    readonly fits: boolean;
+    // How far the first and the last position stand inside the plot.
+    readonly inset: number;
+}
+
+function barRoom(visible: readonly ChartSeries[], categories: number | undefined, logarithmic: boolean, from: number, to: number, plotWidth: number,
+    lineHeight: number, dpr: number): BarRoom | undefined {
+    const amounts = visible.filter(s => s.kind === 'amount');
+    if (amounts.length === 0) {
+        return undefined;
+    }
+    const groups = greatest([...new Set(amounts.map(s => s.panel))].map(panel => placesOf(amounts.filter(s => s.panel === panel)).count));
+    const of = (slot: number, inset: number): BarRoom => ({ width: Math.min(slot / (groups + 1), widestBar * lineHeight), fits: slot * dpr >= groups + 1, inset });
+    if (categories !== undefined) {
+        return of(plotWidth / Math.max(1, categories), 0);
+    }
+    if (to === from) {
+        return of(plotWidth, 0);
+    }
+    const share = (x: number): number => (logarithmic ? Math.log(x / from) / Math.log(to / from) : (x - from) / (to - from));
+    const gap = narrowestGap(amounts.flatMap(s => s.points.flatMap(p => (p.x >= from && p.x <= to ? [share(p.x)] : []))));
+    // Half a position's room is kept at each end of the plot, and the rest is the axis.
+    const between = gap === undefined ? loneShare : gap;
+    const slot = plotWidth * between / (1 + between);
+    return of(slot, slot / 2);
+}
+
+// Where the bars of one panel stand: each Amount's place in the group centred on its position.
+interface BarLayout {
+    readonly width: number;
+    readonly fits: boolean;
+    readonly plotLeft: number;
+    readonly dpr: number;
+    // Whether one series stands alone at each position, so that a pixel can stand for several of its bars.
+    readonly alone: boolean;
+    readonly offset: (id: string) => number;
+}
+
+function barLayout(members: readonly ChartSeries[], room: BarRoom, plotLeft: number, dpr: number): BarLayout {
+    const { places, count } = placesOf(members);
+    return {
+        width: room.width, fits: room.fits, plotLeft, dpr,
+        alone: places.size === 1,
+        offset: id => (defined(places.get(id), `the place of '${id}'`) - (count - 1) / 2) * room.width,
+    };
+}
+
+function amountPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis: VerticalAxis, map: Map1, plot: Box, from: number, to: number,
+    laid: BarLayout): SeriesPiece {
+    // A bar is cut at the axis' edge where the range was narrowed (ADR-0290), and left out where it stands past it.
+    const y = (v: number): number => yOf(axis, Math.min(Math.max(v, axis.min), axis.max), plot);
+    const shown = (b: DrawnBar): boolean => Math.max(b.base, b.end) >= axis.min && Math.min(b.base, b.end) <= axis.max;
+    const bars = drawing.bars.filter(b => b.x >= from && b.x <= to && Number.isFinite(map(b.x)));
+    if (laid.fits) {
+        const offset = laid.offset(s.id);
+        return pieceOf(s, look, s.name, false, {
+            bars: bars.filter(shown).map(b => {
+                const baseY = y(b.base);
+                return Object.freeze({
+                    x: map(b.x) + offset, halfWidth: laid.width / 2, baseY,
+                    endY: s.stack === undefined ? visibleEnd(baseY, y(b.end), b.end < 0, plot) : y(b.end), point: b.point, rows: 1, from: b.x, to: b.x,
+                });
+            }),
+        });
+    }
+    if (!laid.alone) {
+        return pieceOf(s, look, s.name, false, {});
+    }
+    // Several bars on one device pixel are the column they would paint together: from the lowest to the
+    // highest, zero included (ADR-0254).
+    const columns = new Map<number, DrawnBar[]>();
+    for (const b of bars.toSorted((p, q) => p.x - q.x)) {
+        const column = Math.floor((map(b.x) - laid.plotLeft) * laid.dpr);
+        const held = columns.get(column);
+        if (held === undefined) {
+            columns.set(column, [b]);
+        } else {
+            held.push(b);
+        }
+    }
+    const placed: PlacedBar[] = [];
+    const thinned: PixelSummary[] = [];
+    for (const [column, held] of columns) {
+        const ends = held.map(b => b.end);
+        const first = elementAt(held, 0);
+        const last = elementAt(held, held.length - 1);
+        const lo = Math.min(0, least(ends));
+        const hi = Math.max(0, greatest(ends));
+        if (hi >= axis.min && lo <= axis.max) {
+            const up = hi > 0 || lo === 0;
+            const baseY = y(up ? lo : hi);
+            placed.push(Object.freeze({
+                x: laid.plotLeft + (column + 0.5) / laid.dpr, halfWidth: 0.5 / laid.dpr, baseY, endY: visibleEnd(baseY, y(up ? hi : lo), !up, plot),
+                point: held.length === 1 ? first.point : -1, rows: held.length, from: first.x, to: last.x,
+            }));
+        }
+        if (held.length > 1) {
+            thinned.push(Object.freeze({ from: first.x, to: last.x, min: least(ends), max: greatest(ends), count: held.length }));
+        }
+    }
+    return pieceOf(s, look, s.name, false, { bars: placed, thinned });
+}
+
+// A bar shorter than two pixels is drawn two high, so that zero stands out of the axis' line and is not taken for a
+// missing value.
+function visibleEnd(baseY: number, endY: number, down: boolean, plot: Box): number {
+    if (Math.abs(endY - baseY) >= 2) {
+        return endY;
+    }
+    return down || baseY - 2 < plot.y ? baseY + 2 : baseY - 2;
+}
+
+// What a panel's bars must say of themselves (ADR-0750): bars that do not fit, a Stack that lacks a value, and
+// what the line across a Stack of both signs is.
+function stackNotes(members: readonly ChartSeries[], laid: BarLayout, from: number, to: number): string[] {
+    const inRange = (x: number): boolean => x >= from && x <= to;
+    if (!laid.fits && !laid.alone) {
+        const positions = new Set(members.filter(s => s.kind === 'amount').flatMap(s => s.points.map(p => p.x)).filter(inRange));
+        return positions.size === 0 ? [] : [`The bars at ${grouped(positions.size)} positions do not fit; narrow the range or widen the chart.`];
+    }
+    return stacksOf(members).filter(stack => stack.members.length > 1).flatMap(stack => {
+        const at = stackedAt(stack).filter(a => inRange(a.x));
+        const lacking = at.filter(a => a.total === null).length;
+        return [
+            ...(lacking === 0 ? [] : [`${stack.name}: ${lacking === 1 ? '1 stack lacks a value, so it has no total.' : `${grouped(lacking)} stacks lack a value, so they have no total.`}`]),
+            ...(at.some(a => a.mixed && a.total !== null) ? [`${stack.name}: the line across a stack marks its total, where values of both signs stand in it.`] : []),
+        ];
+    });
+}
+
+function totalsOf(members: readonly ChartSeries[], laid: BarLayout, left: VerticalAxis | null, right: VerticalAxis | null, map: Map1, plot: Box,
+    from: number, to: number): PlacedTotal[] {
+    if (!laid.fits) {
+        return [];
+    }
+    return stacksOf(members).filter(stack => stack.members.length > 1).flatMap(stack => {
+        const first = elementAt(stack.members, 0);
+        const axis = axisFor(first, left, right);
+        return stackedAt(stack).flatMap(a => {
+            const x = map(a.x) + laid.offset(first.id);
+            if (!a.mixed || a.total === null || a.x < from || a.x > to || !Number.isFinite(x)) {
+                return [];
+            }
+            const total = toNumber(a.total);
+            return total < axis.min || total > axis.max ? []
+                : [Object.freeze({ stack: stack.name, position: a.x, x, halfWidth: laid.width / 2, y: yOf(axis, total, plot) })];
+        });
     });
 }
 
@@ -1173,7 +1407,7 @@ function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: re
     });
     const p = pieceOf(s, look, name, false, { volumes });
     return Object.freeze({
-        name, plot, left: axis, right: null, zeroY: yOf(axis, 0, plot), series: Object.freeze([p]), legend: Object.freeze([]), volumeOf: s.id,
+        name, plot, left: axis, right: null, zeroY: yOf(axis, 0, plot), series: Object.freeze([p]), legend: Object.freeze([]), volumeOf: s.id, totals: Object.freeze([]),
     });
 }
 

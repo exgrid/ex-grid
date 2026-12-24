@@ -231,6 +231,37 @@ describe('createChart', () => {
         elsewhere.remove();
     });
 
+    it('ADR-0750, CH-3: an Amount is one path of bars, drawn before the lines, with a box in the legend and its stack\'s total in the tooltip', () => {
+        const { root } = mount({ definition: new ChartDefinition({
+            axis: { values: 'labels', title: 'Desk', labels: ['Rates', 'Credit', 'FX'] },
+            series: [
+                { id: 'limit', name: 'Limit', kind: 'level', points: points([9, 9, 9]) },
+                { id: 'carry', name: 'Carry', kind: 'amount', stack: 'P&L', points: points([0.1, 5, 2]) },
+                { id: 'trading', name: 'Trading', kind: 'amount', stack: 'P&L', points: points([0.2, -3, 1]) },
+            ],
+        }) });
+        // The limit's line is defined first and still drawn over the bars.
+        expect([...root.querySelectorAll('g.ex-chart-series')].map(g => g.getAttribute('data-series'))).toEqual(['carry', 'trading', 'limit']);
+        const carry = q(root, 'g.ex-chart-series[data-series="carry"]');
+        expect(carry.querySelectorAll('.ex-chart-bars')).toHaveLength(1);
+        expect(q(carry, '.ex-chart-bars').getAttribute('d')?.match(/M/g)).toHaveLength(3);
+        expect([...carry.querySelectorAll('.ex-chart-path, .ex-chart-markers')].every(e => e.getAttribute('d') === '')).toBe(true);
+        // Only the desk with values of both signs has the line that marks its total.
+        expect(q(root, 'path.ex-chart-total:not(.ex-chart-total-halo)').getAttribute('d')?.match(/M/g)).toHaveLength(1);
+        const swatches = [...root.querySelectorAll('.ex-chart-legend-entry')].map(e => [e.getAttribute('data-series'), e.querySelector('.ex-chart-bars') !== null, e.querySelector('.ex-chart-markers') !== null]);
+        expect(swatches).toEqual([['limit', false, true], ['carry', true, false], ['trading', true, false]]);
+
+        pointer('pointermove', at(root, 0.17));
+        expect(q(root, '.ex-chart-tooltip-position').textContent).toBe('Rates');
+        expect(q(root, '.ex-chart-tooltip-total').textContent).toBe('P&L total0.3');
+        // A dot marks where the guide crosses a line; a bar's end is on the bar.
+        expect(root.querySelectorAll('.ex-chart-dot')).toHaveLength(1);
+        click(q(root, '.ex-chart-legend-entry[data-series="trading"]'));
+        pointer('pointermove', at(root, 0.5));
+        expect(root.querySelector('.ex-chart-tooltip-total')).toBeNull();
+        expect(root.querySelector('.ex-chart-total')).toBeNull();
+    });
+
     it('ADR-0270: past what fits the plot\'s height the tooltip lists the nearest and says how many more', () => {
         const many = new ChartDefinition({
             axis: { values: 'numbers' },
@@ -384,6 +415,30 @@ describe('createChart', () => {
         pointer('pointerdown', at(root, 0.5, 0.05));
         pointer('pointerup', at(root, 0.5, 0.05));
         expect(clicks).toEqual([{ seriesId: 'pfe', position: 2 }]);
+    });
+
+    it('ADR-0750: a click on a bar names that bar, beside another, in a stack, and past the tooltip\'s list; a line over it is named at its height', () => {
+        const clicks: string[] = [];
+        const { root } = mount({ definition: new ChartDefinition({
+            axis: { values: 'labels', labels: ['Rates', 'Credit'] },
+            series: [
+                { id: 'budget', name: 'Budget', kind: 'amount', points: points([10, 4]) },
+                { id: 'carry', name: 'Carry', kind: 'amount', stack: 'P&L', points: points([3, 5]) },
+                { id: 'trading', name: 'Trading', kind: 'amount', stack: 'P&L', points: points([1, 2]) },
+                { id: 'limit', name: 'Limit', kind: 'level', points: points([8, 8]) },
+            ],
+        }), onPointClick: c => { clicks.push(`${c.seriesId} ${String(c.position)}`); } });
+        // The axis is 0 to 10. Rates' group is centred a quarter across: Budget's bar left of it, the stack's right.
+        const clickAt = (across: number, value: number): void => {
+            const told = at(root, across, 1 - value / 10);
+            pointer('pointermove', at(root, across, 0.5));
+            pointer('pointerdown', told);
+            pointer('pointerup', told);
+        };
+        for (const [across, value] of [[0.22, 3.5], [0.28, 1.5], [0.28, 3.6], [0.22, 8], [0.72, 2], [0.78, 6]] as const) {
+            clickAt(across, value);
+        }
+        expect(clicks).toEqual(['budget 0', 'carry 0', 'trading 0', 'limit 0', 'budget 1', 'trading 1']);
     });
 
     it('ADR-0273: a typed range narrows the chart, and a value the axis does not hold is said, never guessed', () => {

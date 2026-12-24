@@ -135,6 +135,18 @@
 /* A step's open end: the marker's shape outlined, filled with the background (ADR-0253). */
 .ex-chart-markers-open { fill: var(--_ex-chart-background); }
 
+/* An Amount's bars (ADR-0750): filled with the colour slot; a second line style is the paler fill in its own dashes. */
+.ex-chart-bars { fill: currentColor; stroke: none; }
+.ex-chart-line-1 .ex-chart-bars,
+.ex-chart-line-2 .ex-chart-bars,
+.ex-chart-line-3 .ex-chart-bars { fill-opacity: 0.35; stroke: currentColor; stroke-width: 1; }
+.ex-chart-line-1 .ex-chart-bars { stroke-dasharray: var(--_ex-chart-dash-1); }
+.ex-chart-line-2 .ex-chart-bars { stroke-dasharray: var(--_ex-chart-dash-2); }
+.ex-chart-line-3 .ex-chart-bars { stroke-dasharray: var(--_ex-chart-dash-3); }
+/* A stack's total where its bars do not end at it: the text's colour, in a halo of the background's. */
+.ex-chart-total { fill: none; stroke: var(--_ex-chart-text); stroke-width: 2; }
+.ex-chart-total-halo { stroke: var(--_ex-chart-background); stroke-width: 5; }
+
 /* Candles and volume (ADR-0300): rising hollow, falling filled, unchanged one line. */
 .ex-chart-rising { fill: var(--_ex-chart-background); stroke: var(--_ex-chart-rise); stroke-width: 1; }
 .ex-chart-falling { fill: var(--_ex-chart-fall); stroke: var(--_ex-chart-fall); stroke-width: 1; }
@@ -178,6 +190,8 @@
 .ex-chart-tooltip-more { color: var(--_ex-chart-muted); }
 /* A long note (a candle's change and volume) takes a line of its own rather than widening the tooltip off the chart. */
 .ex-chart-tooltip-note { white-space: normal; }
+.ex-chart-tooltip-total { font-weight: 600; }
+.ex-chart-tooltip-total .ex-chart-tooltip-note { font-weight: 400; }
 
 /* The context menu (ADR-0281): ExChart's frame, at the viewport point the browser gave with the
    event, over a backdrop that takes the click that closes it. */

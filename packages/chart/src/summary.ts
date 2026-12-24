@@ -1,11 +1,12 @@
 // The chart said in words, for a screen reader (ADR-0275): generated from the definition, so a chart nobody
 // described still says what it is. The port of the C# engine's `ChartSummary`, held to it by the shared
 // cases under tests/cases/chart/.
+import { stackedAt, stacksOf } from './bars';
 import { axisTitle } from './csv';
 import type { ChartDefinition } from './definition';
 import { upToPlaces } from './invariant-text';
 import type { ChartAxis, ChartPoint, ChartSeries, ChartValue } from './model';
-import { defined } from './must';
+import { defined, elementAt } from './must';
 import { firstBy, greatest, least } from './numbers';
 import { valueRange } from './point-scales';
 import type { ChartScene } from './scene';
@@ -34,6 +35,9 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
         for (const piece of panel.series) {
             const s = defined(byId.get(piece.id), `the series '${piece.id}'`);
             parts.push(panel.volumeOf === null ? series(s, axis, scene) : volume(s, axis, scene));
+        }
+        if (panel.volumeOf === null) {
+            parts.push(...totals(definition.series.filter(s => s.panel === panel.name), new Set(panel.series.map(p => p.id)), axis, scene));
         }
     }
     if (description !== undefined && description.trim() !== '') {
@@ -74,7 +78,42 @@ function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
         return `${s.name}: no value in range.`;
     }
     const max = firstBy(seen, p => toNumber(p.y), (a, b) => a > b);
+    if (s.kind === 'amount') {
+        // An Amount below zero is as much of the picture as the highest (ADR-0750).
+        const min = firstBy(seen, p => toNumber(p.y), (a, b) => a < b);
+        const lowest = toNumber(min.y) < 0 ? `, minimum ${writeValue(s, min.y)} at ${writePosition(axis, min.x)}` : '';
+        return `${s.name}${s.stack === undefined ? '' : ` (stacked in ${s.stack})`}: maximum ${writeValue(s, max.y)} at ${writePosition(axis, max.x)}${lowest}.`;
+    }
     return `${s.name}: maximum ${writeValue(s, max.y)} at ${writePosition(axis, max.x)}.`;
+}
+
+// What each Stack of two visible series or more adds up to: its highest total, its lowest where that is below zero, and
+// where a missing value leaves it with none (ADR-0750).
+function totals(members: readonly ChartSeries[], visible: ReadonlySet<string>, axis: ChartAxis, scene: ChartScene): string[] {
+    return stacksOf(members).flatMap(whole => {
+        const [stack] = stacksOf(whole.members.filter(s => visible.has(s.id)));
+        if (stack === undefined || stack.members.length < 2) {
+            return [];
+        }
+        const at = stackedAt(stack).filter(a => a.x >= scene.xFrom && a.x <= scene.xTo);
+        const seen = valued(at.map(a => ({ x: a.x, y: a.total })));
+        const lacking = at.filter(a => a.total === null);
+        const first = elementAt(stack.members, 0);
+        const said = (which: string, p: Valued): string => `${which} ${writeValue(first, p.y)} at ${writePosition(axis, p.x)}`;
+        const parts: string[] = [];
+        if (seen.length > 0) {
+            parts.push(said('maximum', firstBy(seen, p => toNumber(p.y), (a, b) => a > b)));
+            const min = firstBy(seen, p => toNumber(p.y), (a, b) => a < b);
+            if (toNumber(min.y) < 0) {
+                parts.push(said('minimum', min));
+            }
+        }
+        if (lacking.length > 0) {
+            parts.push(`none at ${lacking.length === 1 ? writePosition(axis, elementAt(lacking, 0).x) : `${String(lacking.length)} positions`}`);
+        }
+        const shown = stack.members.length < whole.members.length ? ` of ${String(stack.members.length)} of ${String(whole.members.length)} series` : '';
+        return parts.length === 0 ? [] : [`${stack.name} total${shown}: ${parts.join(', ')}.`];
+    });
 }
 
 // A volume panel says the volume, never its series' prices again (ADR-0300).

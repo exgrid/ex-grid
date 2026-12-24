@@ -118,6 +118,9 @@ public sealed record SeriesPiece(string Id, string Name, AppearanceKeys Keys, Se
 
     /// <summary>Its edges in pixels, cut to the plot, drawn under its nodes (ADR-0321).</summary>
     public EquatableList<DrawnEdge> Edges { get; init; } = EquatableList<DrawnEdge>.Empty;
+
+    /// <summary>An Amount's bars in pixels, drawn under every line and mark of the panel (ADR-0750).</summary>
+    public EquatableList<PlacedBar> Bars { get; init; } = EquatableList<PlacedBar>.Empty;
 }
 
 /// <summary>A panel: its plot's box, its vertical axes and its series.</summary>
@@ -132,6 +135,9 @@ public sealed record PanelScene(string Name, Box Plot, VerticalAxis? Left, Verti
 {
     /// <summary>The Price Range whose volume this panel draws, or null for a panel of the Consumer's (ADR-0300).</summary>
     public string? VolumeOf { get; init; }
+
+    /// <summary>The totals of its Stacks that hold values of both signs, drawn over their bars (ADR-0750).</summary>
+    public EquatableList<PlacedTotal> Totals { get; init; } = EquatableList<PlacedTotal>.Empty;
 }
 
 /// <summary>
@@ -173,7 +179,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     {
         if (Panels.Count == 0) return XFrom;
         var plot = Panels[0].Plot;
-        var share = plot.Width == 0 ? 0.5 : (x - plot.X) / plot.Width;
+        var width = plot.Width - 2 * XInset;
+        var share = width <= 0 ? 0.5 : (x - plot.X - XInset) / width;
         return LogarithmicX ? XFrom * Math.Pow(XTo / XFrom, share) : XFrom + share * (XTo - XFrom);
     }
 
@@ -183,8 +190,20 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     /// </summary>
     public string XTitle { get; init; } = "";
 
+    /// <summary>The angle the horizontal axis' labels are written at: the one asked for, or the one at which the names under bars fit (ADR-0750).</summary>
+    public int XAngle { get; init; }
+
+    /// <summary>How far the first and the last position stand inside the plot's edges, in pixels, so the bars there are whole (ADR-0750); 0 where there are none.</summary>
+    public double XInset { get; init; }
+
     // A volume panel's height against a price panel's.
     private const double VolumeShare = 0.35;
+
+    // Past what fraction of the axis a lone Amount's bar takes its room, as the gap to neighbours it does not have.
+    private const double LoneShare = 0.1;
+
+    // A bar's widest, in lines of text (ADR-0750).
+    private const double WidestBar = 4;
 
     // A candle's body against the width it stands for.
     private const double BodyShare = 0.7;
@@ -231,10 +250,13 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
 
         // The horizontal map: proportional, or categories evenly spaced, centred in their slots.
         var slots = CategorySlots(axis, from, to);
+        var room = BarRoomOf(visible, categories ? slots.Count : null, logX, from, to, plotWidth, lh, metrics.DevicePixelRatio);
+        var inset = room?.Inset ?? 0;
+        var span = plotWidth - 2 * inset;
         Func<double, double> map = categories
             ? x => slots.TryGetValue(x, out var i) ? plotLeft + (i + 0.5) * plotWidth / Math.Max(1, slots.Count) : double.NaN
-            : logX ? x => plotLeft + (to == from ? 0.5 : Math.Log(x / from) / Math.Log(to / from)) * plotWidth
-            : x => plotLeft + (to == from ? 0.5 : (x - from) / (to - from)) * plotWidth;
+            : logX ? x => plotLeft + inset + (to == from ? 0.5 : Math.Log(x / from) / Math.Log(to / from)) * span
+            : x => plotLeft + inset + (to == from ? 0.5 : (x - from) / (to - from)) * span;
 
         var positions = PositionsOf(visible, from, to, plotWidth, map, categories ? slots.Keys : null);
         if (visible.Count > 0 && positions.Count == 0)
@@ -249,7 +271,10 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             if (i < 0) i = ~i;
             return i < sessions.Length ? map(sessions[i]) : double.NaN;
         };
-        var xTicks = TickLayout.Horizontal(axis, style, from, to, points, tickMap, metrics.EffectiveTextWidth, lh);
+        var named = room is not null && axis.Values == AxisValues.Labels;
+        var xTicks = named
+            ? TickLayout.Names(slots.Keys.Order().Select(i => (i, axis.Labels[(int)i])).ToList(), style.Angle, map, metrics.EffectiveTextWidth, lh, metrics.Width, metrics.Height / 3)
+            : TickLayout.Horizontal(axis, style, from, to, points, tickMap, metrics.EffectiveTextWidth, lh);
         var ticksBand = xTicks.Depth + lh / 2;
 
         // Every series' panel, hidden ones included, so a panel whose series are all hidden keeps
@@ -293,6 +318,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         var rowWidth = RowWidth(visible, axis, map, from, to, plotWidth);
         if (axis.Packed)
             notes.Add("Dates are packed: the days nobody traded are left out, so the spacing is sessions, not calendar time.");
+        if (named && xTicks.Labelled < xTicks.Ticks.Count)
+            notes.Add($"{Grouped(xTicks.Ticks.Count - xTicks.Labelled)} of {Grouped(xTicks.Ticks.Count)} names under the bars do not fit; the tooltip says each.");
 
         var panels = new List<PanelScene>();
         var marks = new List<ChartMark>();
@@ -325,15 +352,27 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 continue;
             }
             var members = visible.Where(s => s.Panel == name).ToList();
+            var bars = Bars.Of(members);
             var drawings = members.ToDictionary(s => s.Id, s => s.Kind == SeriesKind.PriceRange
                 ? new SeriesDrawing([], []) { Candles = merged[s.Id].Candles }
+                : s.Kind == SeriesKind.Amount ? new SeriesDrawing([], []) { Bars = bars[s.Id] }
                 : SeriesDrawing.Of(s, axis, from, to, devicePixels, Quotes(s, visible)));
             var (left, right, independent) = VerticalAxes(members, drawings, from, to, plot, independentScales?.Contains(name) == true, logY, view.YFrom, view.YTo);
             if (independent)
                 notes.Add(panelNames.Count > 1 && name.Length > 0
                     ? $"{name}: the left and right axes put zero at different heights."
                     : "The left and right axes put zero at different heights.");
-            var pieces = members.Select(s => Piece(s, looks[s.Id], Marked(s, visible), drawings[s.Id], s.Axis == AxisSide.Right ? right! : left!, map, plot, from, to, metrics.DevicePixelRatio, devicePixels, rowWidth, PointScales.MaxRadius(lh))
+            var laid = room is null ? null : BarLayoutOf(members, room, plotLeft, metrics.DevicePixelRatio);
+            var totals = new List<PlacedTotal>();
+            if (laid is not null)
+            {
+                var where = panelNames.Count > 1 && name.Length > 0 ? $"{name}: " : "";
+                notes.AddRange(StackNotes(members, laid, from, to).Select(note => where + note));
+                totals.AddRange(TotalsOf(members, laid, left, right, map, plot, from, to));
+            }
+            var pieces = members.Select(s => s.Kind == SeriesKind.Amount && laid is not null
+                ? AmountPiece(s, looks[s.Id], drawings[s.Id], s.Axis == AxisSide.Right ? right! : left!, map, plot, from, to, laid)
+                : Piece(s, looks[s.Id], Marked(s, visible), drawings[s.Id], s.Axis == AxisSide.Right ? right! : left!, map, plot, from, to, metrics.DevicePixelRatio, devicePixels, rowWidth, PointScales.MaxRadius(lh))
                 with { Period = merged.TryGetValue(s.Id, out var m) ? m.Period : CandlePeriod.Row }).ToEquatableList();
             if (scatter)
                 foreach (var piece in pieces.Where(p => p.Kind == SeriesKind.Observation))
@@ -346,7 +385,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             var entries = Legend(LegendSeries(definition.Series, legendKeys, name), rows[pi], legend, metrics, plot, legendY, looks,
                 s => definition.Series.Where(o => legendKeys[o.Id] == legendKeys[s.Id]).All(o => !visible.Contains(o)),
                 s => legendKeys[s.Id], EntryWidth);
-            panels.Add(new PanelScene(name, plot, left, right, zero, pieces, entries));
+            panels.Add(new PanelScene(name, plot, left, right, zero, pieces, entries) { Totals = totals.ToEquatableList() });
         }
 
         foreach (var s in visible.Where(s => s.Segments.Count > 0))
@@ -372,6 +411,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             LogarithmicX = logX,
             ColourKeys = colourKeys.ToEquatableList(),
             SizeKeys = sizeKeys.ToEquatableList(),
+            XAngle = xTicks.Angle,
+            XInset = inset,
         };
     }
 
@@ -387,6 +428,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         {
             if (s.Kind == SeriesKind.AmountPerPeriod)
                 return $"The vertical axis stays proportional: '{s.Name}' is an Amount per period, which is drawn from zero.";
+            if (s.Kind == SeriesKind.Amount)
+                return $"The vertical axis stays proportional: '{s.Name}' is an Amount, which is drawn from zero.";
             // A function is judged by the samples it would be drawn from, such as a fitted line that
             // crosses zero inside its range.
             var low = s.Sampler is null ? [] : SeriesDrawing.Of(s, axis, from, to, devicePixels, Quotes(s, visible)).Lines.SelectMany(l => l).Where(p => !(p.Y > 0)).Take(1).ToList();
@@ -499,7 +542,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         var lh = metrics.LineHeight;
         var pad = metrics.Padding;
         var entries = new List<LegendEntry>();
-        LegendEntry Entry(ChartSeries s, double x, double y) => new(key(s), LegendName(s), looks[s.Id], hidden(s), new Box(x, y, width(s), lh));
+        LegendEntry Entry(ChartSeries s, double x, double y) => new(key(s), LegendName(s), looks[s.Id], hidden(s), new Box(x, y, width(s), lh)) { Kind = s.Kind };
         double Offset(double space, double used) => legend.Align switch
         {
             LegendAlign.Centre => (space - used) / 2,
@@ -613,6 +656,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             var ys = ss.SelectMany(s => drawings[s.Id].Lines.SelectMany(l => l).Where(p => p.X >= from && p.X <= to).Select(p => p.Y)
                 .Concat(drawings[s.Id].Markers.Where(m => m.X >= from && m.X <= to).SelectMany(m => m.YBounds is { } yb ? [m.Y, yb.Lower, yb.Upper] : new[] { m.Y }))
                 .Concat(drawings[s.Id].Candles.SelectMany(c => new[] { c.Low, c.High }))
+                .Concat(drawings[s.Id].Bars.Where(b => b.X >= from && b.X <= to).SelectMany(b => new[] { b.Base, b.End }))
                 .Concat(drawings[s.Id].Whiskers.Concat(drawings[s.Id].Bands.SelectMany(b => b)).Where(w => w.X >= from && w.X <= to).SelectMany(w => new[] { w.Lower, w.Upper }))).ToList();
             var lo = ys.Count > 0 ? ys.Min() : logarithmic ? 1 : 0;
             var hi = ys.Count > 0 ? ys.Max() : logarithmic ? 10 : 1;
@@ -747,6 +791,126 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             IntervalMeaning = s.Interval?.Meaning,
         };
     }
+
+    // The room the chart's bars have (ADR-0750): one width for all of them, from the narrowest gap between two
+    // positions that hold an Amount and from the panel with the most bars side by side; whether each bar has a
+    // device pixel, and the space beside a group too; and how far the first and the last position stand inside the plot.
+    private sealed record BarRoom(double Width, bool Fits, double Inset);
+
+    private static BarRoom? BarRoomOf(List<ChartSeries> visible, int? categories, bool logarithmic, double from, double to, double plotWidth, double lineHeight, double dpr)
+    {
+        var amounts = visible.Where(s => s.Kind == SeriesKind.Amount).ToList();
+        if (amounts.Count == 0) return null;
+        var groups = amounts.GroupBy(s => s.Panel).Max(panel => Bars.PlacesOf(panel).Count);
+        BarRoom Of(double slot, double inset) => new(Math.Min(slot / (groups + 1), WidestBar * lineHeight), slot * dpr >= groups + 1, inset);
+        if (categories is { } count) return Of(plotWidth / Math.Max(1, count), 0);
+        if (to == from) return Of(plotWidth, 0);
+        double Share(double x) => logarithmic ? Math.Log(x / from) / Math.Log(to / from) : (x - from) / (to - from);
+        // Half a position's room is kept at each end of the plot, and the rest is the axis.
+        var between = Bars.NarrowestGap(amounts.SelectMany(s => s.Points.Where(p => p.X >= from && p.X <= to).Select(p => Share(p.X)))) ?? LoneShare;
+        var slot = plotWidth * between / (1 + between);
+        return Of(slot, slot / 2);
+    }
+
+    // Where the bars of one panel stand: each Amount's place in the group centred on its position. `Alone` says
+    // whether one series stands alone at each position, so that a pixel can stand for several of its bars.
+    private sealed record BarLayout(double Width, bool Fits, double PlotLeft, double Dpr, bool Alone, IReadOnlyDictionary<string, double> Offsets);
+
+    private static BarLayout BarLayoutOf(List<ChartSeries> members, BarRoom room, double plotLeft, double dpr)
+    {
+        var (places, count) = Bars.PlacesOf(members);
+        return new BarLayout(room.Width, room.Fits, plotLeft, dpr, places.Count == 1,
+            places.ToDictionary(p => p.Key, p => (p.Value - (count - 1) / 2d) * room.Width));
+    }
+
+    private static SeriesPiece AmountPiece(ChartSeries s, SeriesLook look, SeriesDrawing drawing, VerticalAxis axis, Func<double, double> map, Box plot, double from, double to, BarLayout laid)
+    {
+        // A bar is cut at the axis' edge where the range was narrowed (ADR-0290), and left out where it stands past it.
+        double Y(double v) => YOf(axis, Math.Min(Math.Max(v, axis.Min), axis.Max), plot);
+        SeriesPiece Of(IEnumerable<PlacedBar> placed, IEnumerable<PixelSummary> thinned) =>
+            new(s.Id, s.Name, s.EffectiveKeys, look, s.Kind, false, EquatableList<EquatableList<DrawnPoint>>.Empty,
+                EquatableList<DrawnMarker>.Empty, EquatableList<(double, double)>.Empty, thinned.ToEquatableList()) { Bars = placed.ToEquatableList() };
+
+        var bars = drawing.Bars.Where(b => b.X >= from && b.X <= to && double.IsFinite(map(b.X))).ToList();
+        if (laid.Fits)
+        {
+            var offset = laid.Offsets[s.Id];
+            return Of(bars.Where(b => Math.Max(b.Base, b.End) >= axis.Min && Math.Min(b.Base, b.End) <= axis.Max).Select(b =>
+            {
+                var baseY = Y(b.Base);
+                return new PlacedBar(map(b.X) + offset, laid.Width / 2, baseY, s.Stack is null ? VisibleEnd(baseY, Y(b.End), b.End < 0, plot) : Y(b.End), b.Point, 1, b.X, b.X);
+            }), []);
+        }
+        if (!laid.Alone) return Of([], []);
+        // Several bars on one device pixel are the column they would paint together: from the lowest to the
+        // highest, zero included (ADR-0254).
+        var summaries = new List<PixelSummary>();
+        var columns = new List<PlacedBar>();
+        foreach (var column in bars.OrderBy(b => b.X).GroupBy(b => Math.Floor((map(b.X) - laid.PlotLeft) * laid.Dpr)))
+        {
+            var held = column.ToList();
+            var (first, last) = (held[0], held[^1]);
+            var lo = Math.Min(0, held.Min(b => b.End));
+            var hi = Math.Max(0, held.Max(b => b.End));
+            if (hi >= axis.Min && lo <= axis.Max)
+            {
+                var up = hi > 0 || lo == 0;
+                var baseY = Y(up ? lo : hi);
+                columns.Add(new PlacedBar(laid.PlotLeft + (column.Key + 0.5) / laid.Dpr, 0.5 / laid.Dpr, baseY, VisibleEnd(baseY, Y(up ? hi : lo), !up, plot),
+                    held.Count == 1 ? first.Point : -1, held.Count, first.X, last.X));
+            }
+            if (held.Count > 1)
+                summaries.Add(new PixelSummary(first.X, last.X, held.Min(b => b.End), held.Max(b => b.End), held.Count));
+        }
+        return Of(columns, summaries);
+    }
+
+    // A bar shorter than two pixels is drawn two high, so that zero stands out of the axis' line and is not taken for a
+    // missing value.
+    private static double VisibleEnd(double baseY, double endY, bool down, Box plot) =>
+        Math.Abs(endY - baseY) >= 2 ? endY : down || baseY - 2 < plot.Y ? baseY + 2 : baseY - 2;
+
+    // What a panel's bars must say of themselves (ADR-0750): bars that do not fit, a Stack that lacks a value, and
+    // what the line across a Stack of both signs is.
+    private static IEnumerable<string> StackNotes(List<ChartSeries> members, BarLayout laid, double from, double to)
+    {
+        if (!laid.Fits && !laid.Alone)
+        {
+            var positions = members.Where(s => s.Kind == SeriesKind.Amount).SelectMany(s => s.Points.Select(p => p.X)).Where(x => x >= from && x <= to).Distinct().Count();
+            if (positions > 0)
+                yield return $"The bars at {Grouped(positions)} positions do not fit; narrow the range or widen the chart.";
+            yield break;
+        }
+        foreach (var stack in Bars.StacksOf(members).Where(stack => stack.Members.Count > 1))
+        {
+            var at = Bars.Along(stack).Where(a => a.X >= from && a.X <= to).ToList();
+            var lacking = at.Count(a => a.Total is null);
+            if (lacking > 0)
+                yield return $"{stack.Name}: {(lacking == 1 ? "1 stack lacks a value, so it has no total." : $"{Grouped(lacking)} stacks lack a value, so they have no total.")}";
+            if (at.Any(a => a.Mixed && a.Total is not null))
+                yield return $"{stack.Name}: the line across a stack marks its total, where values of both signs stand in it.";
+        }
+    }
+
+    private static IEnumerable<PlacedTotal> TotalsOf(List<ChartSeries> members, BarLayout laid, VerticalAxis? left, VerticalAxis? right, Func<double, double> map, Box plot, double from, double to)
+    {
+        if (!laid.Fits) yield break;
+        foreach (var stack in Bars.StacksOf(members).Where(stack => stack.Members.Count > 1))
+        {
+            var first = stack.Members[0];
+            var axis = first.Axis == AxisSide.Right ? right! : left!;
+            foreach (var a in Bars.Along(stack))
+            {
+                var x = map(a.X) + laid.Offsets[first.Id];
+                if (!a.Mixed || a.Total is not { } sum || a.X < from || a.X > to || !double.IsFinite(x)) continue;
+                var total = sum.ToDouble();
+                if (total >= axis.Min && total <= axis.Max)
+                    yield return new PlacedTotal(stack.Name, a.X, x, laid.Width / 2, YOf(axis, total, plot));
+            }
+        }
+    }
+
+    private static string Grouped(int n) => n.ToString("N0", CultureInfo.InvariantCulture);
 
     // Past one point a device pixel, whiskers become the band, thinned to the lowest lower and the
     // highest upper per pixel column, so no interval is dropped where markers are (ADR-0303).

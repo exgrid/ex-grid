@@ -23,9 +23,9 @@ public static class BoardToolCall
           "views": [
             {"id": "table", "title": "By day", "grid": {"data": "daily",
               "columns": [{"column": "day", "header": "Day"}, {"column": "pnl", "header": "P&L", "format": "#,##0;(#,##0)", "tone": "sign"}]}},
-            {"id": "line", "title": "P&L by day", "chart": {"version": 1, "axis": {"values": "dates"},
-              "series": [{"id": "pnl", "name": "P&L", "kind": "observation", "data": "daily", "x": "day", "y": "pnl"}]}}],
-          "layout": [{"views": ["table"], "height": 200}, {"views": ["line"], "height": 280}]},
+            {"id": "bars", "title": "P&L by day", "chart": {"version": 1, "axis": {"values": "dates"},
+              "series": [{"id": "pnl", "name": "P&L", "kind": "amount", "data": "daily", "x": "day", "y": "pnl"}]}}],
+          "layout": [{"views": ["table"], "height": 200}, {"views": ["bars"], "height": 280}]},
          "data": {"daily": [["2026-10-14", "120500"], ["2026-10-15", "-42000"], ["2026-10-16", "88250"],
                             ["2026-10-19", null], ["2026-10-20", "61000"]]}}
         """;

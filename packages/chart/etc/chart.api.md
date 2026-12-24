@@ -266,6 +266,7 @@ export interface ChartReading {
     readonly lines: readonly ReadingLine[];
     readonly more: number;
     readonly position: string;
+    readonly totals: readonly ReadingTotal[];
 }
 
 // @public
@@ -284,7 +285,9 @@ export interface ChartScene {
     readonly positions: readonly PointerPosition[];
     readonly scatter: boolean;
     readonly sizeKeys: readonly SizeKey[];
+    readonly xAngle: number;
     readonly xFrom: number;
+    readonly xInset: number;
     readonly xTicks: readonly HorizontalTick[];
     readonly xTitle: string;
     readonly xTo: number;
@@ -314,6 +317,7 @@ export interface ChartSeries {
     readonly sampler?: SeriesSampler;
     readonly segments: readonly Segment[];
     readonly sizeBy?: PointSize;
+    readonly stack?: string;
     readonly step: StepSide;
     readonly thinned: readonly PixelSummary[];
     readonly xInterval?: SeriesInterval;
@@ -341,6 +345,7 @@ export interface ChartSeriesOptions {
     readonly sampler?: SeriesSampler;
     readonly segments?: readonly Segment[];
     readonly sizeBy?: PointSize;
+    readonly stack?: string;
     readonly step?: StepSide;
     readonly thinned?: readonly PixelSummary[];
     readonly xInterval?: SeriesInterval;
@@ -785,6 +790,7 @@ export interface LegendEntry {
     readonly box: Box;
     readonly hidden: boolean;
     readonly id: string;
+    readonly kind: SeriesKind;
     readonly look: SeriesLook;
     readonly name: string;
 }
@@ -832,6 +838,7 @@ export interface PanelScene {
     readonly plot: Box;
     readonly right: VerticalAxis | null;
     readonly series: readonly SeriesPiece[];
+    readonly totals: readonly PlacedTotal[];
     readonly volumeOf: string | null;
     readonly zeroY: number | null;
 }
@@ -843,6 +850,18 @@ export interface PixelSummary {
     readonly max: number;
     readonly min: number;
     readonly to: number;
+}
+
+// @public
+export interface PlacedBar {
+    readonly baseY: number;
+    readonly endY: number;
+    readonly from: number;
+    readonly halfWidth: number;
+    readonly point: number;
+    readonly rows: number;
+    readonly to: number;
+    readonly x: number;
 }
 
 // @public
@@ -858,6 +877,15 @@ export interface PlacedCandle {
     readonly to: number;
     readonly unchanged: boolean;
     readonly x: number;
+}
+
+// @public
+export interface PlacedTotal {
+    readonly halfWidth: number;
+    readonly position: number;
+    readonly stack: string;
+    readonly x: number;
+    readonly y: number;
 }
 
 // @public
@@ -924,6 +952,7 @@ export function readingAt(definition: ChartDefinition, scene: ChartScene, metric
 // @public
 export interface ReadingLine {
     readonly id: string;
+    readonly kind: SeriesKind;
     readonly look: SeriesLook;
     readonly name: string;
     readonly note: string | null;
@@ -936,6 +965,13 @@ export function readingOfEdge(definition: ChartDefinition, scene: ChartScene, ed
 
 // @public
 export function readingOfMark(definition: ChartDefinition, scene: ChartScene, mark: number): ChartReading;
+
+// @public
+export interface ReadingTotal {
+    readonly name: string;
+    readonly note: string | null;
+    readonly value: string | null;
+}
 
 // @public
 export interface RowSeries {
@@ -982,7 +1018,9 @@ export type SeriesKind =
 /** One thing measured on two quantities: a marker, never joined, its points neither ordered nor unique in x (ADR-0290). */
 | 'observation'
 /** One period's open, high, low and close, and optionally its volume: a candle (ADR-0300). */
-| 'priceRange';
+| 'priceRange'
+/** A quantity that belongs whole to one position, a desk's P&L or a cash flow on its date: a bar from zero (ADR-0750). */
+| 'amount';
 
 // @public
 export interface SeriesLook {
@@ -995,6 +1033,7 @@ export interface SeriesLook {
 // @public
 export interface SeriesPiece {
     readonly bands: readonly (readonly DrawnWhisker[])[];
+    readonly bars: readonly PlacedBar[];
     readonly candles: readonly PlacedCandle[];
     readonly colourDiverging: boolean;
     readonly edges: readonly DrawnEdge[];

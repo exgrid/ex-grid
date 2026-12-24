@@ -46,6 +46,11 @@ internal static class ChartWire
                 return $"'{s.Name}' has a Format, a .NET function the chart in the browser would ask to write a candle's change and a merged candle's volume, "
                     + "values it does not hold, and cannot call (ADR-0420). Give the series a FormatCode or a FormatScript in its place.";
             }
+            if (s.Format is not null && s.Stack is { } stack && definition.Series.Count(o => o.Panel == s.Panel && o.Stack == stack) > 1)
+            {
+                return $"'{s.Name}' has a Format, a .NET function the chart in the browser would ask to write the total of the stack '{stack}', "
+                    + "a value it does not hold, and cannot call (ADR-0420). Give the stack's series a FormatCode or a FormatScript in its place.";
+            }
         }
         return null;
     }
@@ -212,6 +217,7 @@ internal static class ChartWire
         w.WriteString("step", Camel(s.Step));
         w.WriteString("axis", Camel(s.Axis));
         w.WriteString("panel", s.Panel);
+        WriteOptional(w, "stack", s.Stack);
         WriteOptional(w, "formatCode", s.FormatCode);
         WriteScript(w, "formatScript", s.FormatScript);
         if (s.Keys is { } keys)

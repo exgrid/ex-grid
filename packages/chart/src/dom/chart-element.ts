@@ -268,8 +268,8 @@ export class ChartElement {
     readonly #notice: HTMLDivElement;
     // The root's own properties the chart sets, so destroy() takes back only those.
     static readonly #rootProperties = ['width', 'font-size', '--ex-chart-line-height'] as const;
-    // The SVG parts of the scene last drawn, kept while the scene and the angle are the same.
-    #drawn: { readonly built: Built; readonly angle: number; readonly parts: readonly DrawingPart[] } | null = null;
+    // The SVG parts of the scene last drawn, kept while the scene is the same.
+    #drawn: { readonly built: Built; readonly parts: readonly DrawingPart[] } | null = null;
     #menuParts: readonly HTMLElement[] = [];
     // The Chrome's parts, while a slot is given for them (ADR-0390).
     #toolbarSlot: ChartSlot<ChartToolbarSlotContext> | null = null;
@@ -413,7 +413,7 @@ export class ChartElement {
         }
         const svg = svgFile({
             scene, width: this.#width, height: this.#height, fontSize: this.#fontSize, lineHeight: this.#lineHeight,
-            angle: this.#angle, summary: this.#summary, theme: screenTheme(this.#root),
+            summary: this.#summary, theme: screenTheme(this.#root),
         });
         if (format === 'svg') {
             save(name, mediaType(format), svg);
@@ -477,11 +477,6 @@ export class ChartElement {
     get #height(): number {
         const { height = 400 } = this.#options;
         return height;
-    }
-
-    get #angle(): number {
-        const style = this.#options.axisStyle;
-        return style?.angle === undefined ? 0 : style.angle;
     }
 
     #word(id: string, ...args: readonly string[]): string {
@@ -621,7 +616,8 @@ export class ChartElement {
         this.#readingY = y;
         const reading = readingAt(this.#options.definition, scene, this.#metrics, elementAt(scene.positions, index)[0], panel, y);
         this.#reading = reading;
-        this.#dots = reading.lines.flatMap(l => (l.y === null ? [] : [{ y: l.y, look: l.look }]));
+        // A bar's end is on the bar, not on the guide through the middle of its group (ADR-0750).
+        this.#dots = reading.lines.flatMap(l => (l.y === null || l.kind === 'amount' ? [] : [{ y: l.y, look: l.look }]));
     }
 
     // On a scatter the pointer is over the nearest mark, if any (ADR-0290), or else the nearest edge,
@@ -835,7 +831,7 @@ export class ChartElement {
             this.#releaseScatter(index, point === null ? -1 : this.#snap(point.x), point === null ? -1 : this.#snap(point.y));
         } else {
             this.#pressAt = null;
-            this.#release(index);
+            this.#release(index, point);
         }
     }
 
@@ -853,7 +849,7 @@ export class ChartElement {
 
     // A drag ends (ADR-0273): narrowed to the positions it began and ended on, unless the drawing it began
     // against is no longer the one shown (ADR-0272).
-    #release(index: number): void {
+    #release(index: number, point: Pointer | null): void {
         const press = this.#press;
         this.#press = null;
         const scene = this.#scene;
@@ -869,34 +865,38 @@ export class ChartElement {
             // A click, read from the reading the pointer's position holds: one taken at another position, or
             // none, names no point, and nothing is raised (spine rule 6).
             const reading = this.#pointerIndex === index ? this.#reading : null;
-            let line: { readonly id: string; readonly distance: number } | undefined;
-            for (const l of reading === null ? [] : reading.lines) {
-                if (l.y === null || l.value === null) {
-                    continue;
-                }
-                const distance = Math.abs(l.y - this.#readingY);
-                if (line === undefined || distance < line.distance) {
-                    line = { id: l.id, distance };
-                }
-            }
+            const position = elementAt(scene.positions, index)[0];
+            const line = reading === null || point === null ? undefined : this.#clicked(reading, position, point);
             if (line === undefined) {
                 return;
             }
-            const position = elementAt(scene.positions, index)[0];
             // A merged candle stands for no one row: a click narrows to its period (ADR-0300, ADR-0302).
-            const lineId = line.id;
-            const merged = scene.panels.flatMap(p => p.series).find(piece => piece.id === lineId && piece.period !== 'row');
+            const merged = scene.panels.flatMap(p => p.series).find(piece => piece.id === line && piece.period !== 'row');
             const candle = merged?.candles.find(c => c.from <= position && position <= c.to);
             if (candle !== undefined && candle.rows > 0) {
                 this.#setRange({ from: candle.from, to: candle.to });
             } else {
-                this.#options.onPointClick?.({ seriesId: lineId, position });
+                this.#options.onPointClick?.({ seriesId: line, position });
             }
             return;
         }
         const a = elementAt(scene.positions, Math.min(press.index, index))[0];
         const b = elementAt(scene.positions, Math.max(press.index, index))[0];
         this.#setRange({ from: a, to: b });
+    }
+
+    // The series a click at `point` names (ADR-0258): the one whose value there stands nearest. A bar is as near as
+    // its box is, listed in the tooltip or not, so a click on a bar names it however far its end is. A line is drawn
+    // over the bars, and is named within reach of its marker (ADR-0750).
+    #clicked(reading: ChartReading, position: number, point: Pointer): string | undefined {
+        const lines = reading.lines.flatMap(l => (l.y === null || l.value === null || l.kind === 'amount' ? [] : [{ id: l.id, away: Math.abs(l.y - point.y) }]));
+        const bars = elementAt(this.#scene.panels, this.#pointerPanel).series.flatMap(p => p.bars.filter(b => b.from <= position && position <= b.to).map(b => ({
+            id: p.id,
+            away: Math.hypot(Math.max(0, Math.abs(point.x - b.x) - b.halfWidth), Math.max(0, Math.min(b.baseY, b.endY) - point.y, point.y - Math.max(b.baseY, b.endY))),
+        })));
+        const [line] = lines.toSorted((a, b) => a.away - b.away);
+        const [bar] = bars.toSorted((a, b) => a.away - b.away);
+        return bar === undefined || (line !== undefined && (line.away <= this.#lineHeight * 0.6 || line.away < bar.away)) ? line?.id : bar.id;
     }
 
     // A scatter's release (ADR-0290): on the mark it was pressed on, a click on that point; elsewhere, the
@@ -1477,8 +1477,8 @@ export class ChartElement {
         const lh = this.#lineHeight;
         const held = this.#heldEntry();
         const kept = new Map(this.#parts.map(p => [p.key, p]));
-        const drawn = this.#drawn !== null && this.#drawn.built === this.#built && this.#drawn.angle === this.#angle
-            ? this.#drawn : { built: this.#built, angle: this.#angle, parts: drawingParts(scene, lh, this.#angle) };
+        const drawn = this.#drawn !== null && this.#drawn.built === this.#built
+            ? this.#drawn : { built: this.#built, parts: drawingParts(scene, lh) };
         this.#drawn = drawn;
         const parts = [...drawn.parts, this.#bandPart(), this.#guidePart()].map(part => {
             const old = kept.get(part.key);

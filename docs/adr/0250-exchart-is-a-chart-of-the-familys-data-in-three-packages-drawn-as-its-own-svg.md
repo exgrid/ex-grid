@@ -69,4 +69,6 @@ what was found; no file of it is moved into `src/`. It has no tests, renders its
 - The MudBlazor Wrapper (user, 2026-10-19).
 - Scatter and fitted lines (the user, 2026-10-19, after this ADR: ADR-0290, ADR-0291).
 - Later: bars, waterfall, a heat map in the grid's own cells (an ExGrid decision), ExPivot's
-  pivot chart, chart state in a Saved View.
+  pivot chart, chart state in a Saved View. *(2026-12-24: bars are
+  [ADR-0750](./0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md), which places the
+  waterfall and the pivot chart after them.)*

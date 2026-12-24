@@ -988,7 +988,7 @@
       },
       "refused": {
         "path": "series[0].kind",
-        "message": "series[0].kind is missing: every series says what its numbers are: level, rateOverInterval, amountPerPeriod, observation, priceRange; there is no default."
+        "message": "series[0].kind is missing: every series says what its numbers are: level, rateOverInterval, amountPerPeriod, amount, observation, priceRange; there is no default."
       }
     },
     {
@@ -1017,7 +1017,7 @@
       },
       "refused": {
         "path": "series[0].kind",
-        "message": "series[0].kind is missing: every series says what its numbers are: level, rateOverInterval, amountPerPeriod, observation, priceRange; there is no default."
+        "message": "series[0].kind is missing: every series says what its numbers are: level, rateOverInterval, amountPerPeriod, amount, observation, priceRange; there is no default."
       }
     },
     {
@@ -1046,7 +1046,7 @@
       },
       "refused": {
         "path": "series[0].color",
-        "message": "series[0].color is not part of a Chart Spec: series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, label, panel, axis, fromZero, step, colour, size, key, edges, tooltip, interval, xInterval."
+        "message": "series[0].color is not part of a Chart Spec: series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, label, panel, stack, axis, fromZero, step, colour, size, key, edges, tooltip, interval, xInterval."
       }
     },
     {
@@ -1078,7 +1078,7 @@
       },
       "refused": {
         "path": "series[0].values",
-        "message": "series[0].values is not part of a Chart Spec: a spec holds no numbers, only the columns they are read from; series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, label, panel, axis, fromZero, step, colour, size, key, edges, tooltip, interval, xInterval."
+        "message": "series[0].values is not part of a Chart Spec: a spec holds no numbers, only the columns they are read from; series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, label, panel, stack, axis, fromZero, step, colour, size, key, edges, tooltip, interval, xInterval."
       }
     },
     {
@@ -1112,7 +1112,7 @@
       },
       "refused": {
         "path": "series[0].values",
-        "message": "series[0].values is not part of a Chart Spec: a spec holds no numbers, only the columns they are read from; series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, label, panel, axis, fromZero, step, colour, size, key, edges, tooltip, interval, xInterval."
+        "message": "series[0].values is not part of a Chart Spec: a spec holds no numbers, only the columns they are read from; series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, label, panel, stack, axis, fromZero, step, colour, size, key, edges, tooltip, interval, xInterval."
       }
     },
     {
@@ -1253,7 +1253,7 @@
       },
       "refused": {
         "path": "series[0].kind",
-        "message": "series[0].kind \"line\" is not a Series Kind: it is one of level, rateOverInterval, amountPerPeriod, observation, priceRange."
+        "message": "series[0].kind \"line\" is not a Series Kind: it is one of level, rateOverInterval, amountPerPeriod, amount, observation, priceRange."
       }
     },
     {
@@ -1829,7 +1829,7 @@
       },
       "refused": {
         "path": "series[0].kind",
-        "message": "series[0].kind \"line\" is not a Series Kind: it is one of level, rateOverInterval, amountPerPeriod, observation, priceRange."
+        "message": "series[0].kind \"line\" is not a Series Kind: it is one of level, rateOverInterval, amountPerPeriod, amount, observation, priceRange."
       }
     },
     {

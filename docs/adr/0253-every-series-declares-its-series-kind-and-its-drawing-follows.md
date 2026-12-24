@@ -17,6 +17,10 @@ default:
 | **Amount per period** | a total over its interval (CVA by bucket) | a step over its interval, its height the amount per year, never a line | always |
 | **Price Range** *(added 2026-10-20, [ADR-0300](0300-a-price-range-is-one-bar-a-row-refused-where-its-values-disagree.md))* | one period's open, high, low and close (a daily bar) | a candle, or a High-Low-Close bar | no |
 
+*2026-12-24:* a sixth kind, the **Amount** — a quantity that belongs whole to one position, drawn as a bar from zero —
+was added by [ADR-0750](./0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md). It is
+what "an amount at an instant … waits for bars" below waited for; an amount per period is still drawn per year.
+
 *2026-10-19:* a fourth kind, **Observation** — one thing measured on two quantities, drawn as an
 unjoined marker on two value axes — was added for scatter (ADR-0290).
 

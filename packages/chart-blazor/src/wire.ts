@@ -81,6 +81,8 @@ export interface WireSeries {
     readonly step: StepSide;
     readonly axis: AxisSide;
     readonly panel: string;
+    /** The Stack an Amount stands in, `null` for none (ADR-0750). */
+    readonly stack: string | null;
     /** The Excel format code its values are written by (ADR-0420); it then carries no `texts`. */
     readonly formatCode: string | null;
     /** The Consumer's function its values are written by (ADR-0420 section 3); it then carries no `texts`. */
@@ -317,6 +319,7 @@ function series(s: WireSeries, calls: ScriptCalls): ChartSeriesOptions {
         step: s.step,
         axis: s.axis,
         panel: s.panel,
+        ...(s.stack === null ? {} : { stack: s.stack }),
         ...(s.formatCode === null ? {} : { formatCode: s.formatCode }),
         ...(appearance === undefined ? {} : { keys: appearance }),
         ...(s.fromZero === null ? {} : { fromZero: s.fromZero }),

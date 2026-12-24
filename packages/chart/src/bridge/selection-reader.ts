@@ -357,7 +357,7 @@ function fromZeroOf<Row>(column: string, d: GridChartDeclarations<Row>): boolean
 function reachesZero<Row>(column: string, d: GridChartDeclarations<Row>): boolean {
     const kind = kindOf(column, d);
     const fromZero = fromZeroOf(column, d);
-    return kind === 'amountPerPeriod'
+    return kind === 'amountPerPeriod' || kind === 'amount'
         || (kind === 'observation' || kind === 'priceRange' ? fromZero === true : fromZero !== false);
 }
 
@@ -545,7 +545,7 @@ export function definitionOf(drawing: Drawing, validate: boolean): ChartDefiniti
         if (before.some(b => b.id === s.id)) {
             throw new ChartRefusedError(`Two series are named '${s.id}'; each series needs an identity of its own.`);
         }
-        throw new ChartRefusedError(`'${s.name}' declares no Series Kind: say whether it is a Level, a Rate over an interval or an Amount per period.`);
+        throw new ChartRefusedError(`'${s.name}' declares no Series Kind: say whether it is a Level, a Rate over an interval, an Amount per period or an Amount.`);
     }
     return new ChartDefinition({ axis: drawing.axis, series: drawing.series.map(s => seriesOptions(s, kindOrLevel(s))), notes: drawing.notes });
 }

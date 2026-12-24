@@ -119,4 +119,8 @@ public sealed record LegendPlacement(LegendPosition Position = LegendPosition.To
 /// <param name="Look">Its look, which hiding does not change.</param>
 /// <param name="Hidden">Whether it is hidden, which fades the entry.</param>
 /// <param name="Box">Where the entry sits, swatch first.</param>
-public sealed record LegendEntry(string Id, string Name, SeriesLook Look, bool Hidden, Box Box);
+public sealed record LegendEntry(string Id, string Name, SeriesLook Look, bool Hidden, Box Box)
+{
+    /// <summary>Its Series Kind, which says whether its swatch is a line or a bar's box (ADR-0750).</summary>
+    public SeriesKind Kind { get; init; }
+}

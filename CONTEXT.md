@@ -58,13 +58,26 @@ _Avoid_: chart panel (a chart's panels are parts of one chart), chart window, fl
 
 **Series Kind**:
 What a series' numbers are — a **Level** at an instant, a **Rate over an interval**, an **Amount
-per period**, a **Price Range**, or an **Observation** (one thing measured on two quantities, a
-scatter's point) — declared by the Consumer for every series, and what decides how it is drawn: a line
-only for a Level, a step for a Rate or an Amount, a candle for a Price Range, an unjoined marker for an
-Observation
+per period**, an **Amount**, a **Price Range**, or an **Observation** (one thing measured on two
+quantities, a scatter's point) — declared by the Consumer for every series, and what decides how it is
+drawn: a line only for a Level, a step for a Rate or an Amount per period, a bar from zero for an Amount,
+a candle for a Price Range, an unjoined marker for an Observation
 ([ADR-0253](./docs/adr/0253-every-series-declares-its-series-kind-and-its-drawing-follows.md),
 [ADR-0290](./docs/adr/0290-a-scatter-is-a-series-of-observations-each-a-row.md)).
 _Avoid_: chart type (a series kind is the data's, not the drawing's), series type
+
+**Amount**:
+A Series Kind whose value belongs whole to one position: a desk's P&L, a counterparty's notional, a cash
+flow on its date. It claims no interval, which is what sets it apart from an Amount per period
+([ADR-0750](./docs/adr/0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md)).
+_Avoid_: bar series, column (a grid's), histogram (it counts, over intervals)
+
+**Stack**:
+Amounts of one panel that name the same stack and are drawn on top of one another at each position,
+positive values up from zero and negative ones down from it. Its **total** is exact, and a Stack that
+lacks a value has none
+([ADR-0750](./docs/adr/0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md)).
+_Avoid_: stacked chart (a panel holds several stacks), group (the bars side by side at a position)
 
 **Fitted line**:
 A Level series the Consumer computed from an Observation series by a named method, drawn over the

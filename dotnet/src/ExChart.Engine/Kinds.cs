@@ -26,6 +26,13 @@ public enum SeriesKind
     /// axis not from zero (ADR-0300).
     /// </summary>
     PriceRange,
+
+    /// <summary>
+    /// A quantity at a position that adds up, such as a desk's profit: a bar from zero, beside the other
+    /// Amounts there or on top of the others of its <see cref="ChartSeries.Stack"/>; a missing value is no
+    /// bar, never a zero (ADR-0750).
+    /// </summary>
+    Amount,
 }
 
 /// <summary>Which interval a step's point stands for.</summary>

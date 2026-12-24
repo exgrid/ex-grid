@@ -1,5 +1,6 @@
 // What one series draws, in the axes' units, before any pixel (ADR-0253): a Level's points joined only to
 // their neighbours, a step's levels with filled and open ends, a gap where a value is missing.
+import { barsOf, type DrawnBar } from './bars';
 import type { ChartAxis, ChartPoint, ChartSeries, IntervalBound, Segment, SeriesInterval, SeriesSampler } from './model';
 import { elementAt, unreachable } from './must';
 import { bitDecrement } from './numbers';
@@ -62,15 +63,17 @@ export interface SeriesDrawing {
     readonly whiskers: readonly DrawnWhisker[];
     /** A Level's Interval drawn as a band: each run of neighbours that all have one (ADR-0303). */
     readonly bands: readonly (readonly DrawnWhisker[])[];
+    /** An Amount's bars (ADR-0750). */
+    readonly bars: readonly DrawnBar[];
 }
 
 /** A drawing of these lines and markers, and nothing else. */
 export function seriesDrawing(lines: readonly (readonly DrawnPoint[])[], markers: readonly DrawnMarker[],
-    more: Partial<Pick<SeriesDrawing, 'candles' | 'whiskers' | 'bands'>> = {}): SeriesDrawing {
-    const { candles = [], whiskers = [], bands = [] } = more;
+    more: Partial<Pick<SeriesDrawing, 'candles' | 'whiskers' | 'bands' | 'bars'>> = {}): SeriesDrawing {
+    const { candles = [], whiskers = [], bands = [], bars = [] } = more;
     return Object.freeze({
         lines: Object.freeze(lines), markers: Object.freeze(markers),
-        candles: Object.freeze(candles), whiskers: Object.freeze(whiskers), bands: Object.freeze(bands),
+        candles: Object.freeze(candles), whiskers: Object.freeze(whiskers), bands: Object.freeze(bands), bars: Object.freeze(bars),
     });
 }
 
@@ -112,6 +115,8 @@ export function drawSeries(series: ChartSeries, axis: ChartAxis, range: DrawingR
             return steps(series, axis);
         case 'observation':
             return observations(series);
+        case 'amount':
+            return seriesDrawing([], [], { bars: [...barsOf([series]).values()].flat() });
         default:
             return unreachable(series.kind);
     }
