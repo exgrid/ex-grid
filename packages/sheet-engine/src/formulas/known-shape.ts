@@ -23,6 +23,9 @@ export interface Shape {
 
 const one: Shape = { rows: 1, columns: 1 };
 
+/** The functions that can give an array from arguments of one Value each. */
+const arrayFromOneValue = new Set(['SEQUENCE', 'FREQUENCY', 'MUNIT']);
+
 const pairedOperators = new Set(['+', '-', '*', '/', '^', '&', '=', '<>', '<', '>', '<=', '>=']);
 
 /** The shape, or `undefined` where the text does not settle it. */
@@ -69,7 +72,7 @@ export function knownShape(node: Node, isLocal: (reference: Reference) => boolea
                 const inner = knownShape(first, isLocal);
                 return inner === undefined ? undefined : { rows: inner.columns, columns: inner.rows };
             }
-            if (definition.returnsReference || equalsIgnoreCase(node.name, 'SEQUENCE')) return undefined;
+            if (definition.returnsReference || arrayFromOneValue.has(definition.name)) return undefined;
             return node.arguments.every(a => isOne(knownShape(a, isLocal))) ? one : undefined;
         }
         case 'name':

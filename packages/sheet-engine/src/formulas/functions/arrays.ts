@@ -14,7 +14,7 @@ import { numberArgument, numberResult, scalarArgument } from './shared';
  * (`FunctionCall.operand`), unless `keepingBlanks` says this function gives the same answer for every reading of
  * it.
  */
-function arrayArgument(call: FunctionCall, index: number, keepingBlanks = false): ValueArray | Operand {
+export function arrayArgument(call: FunctionCall, index: number, keepingBlanks = false): ValueArray | Operand {
     const operand = keepingBlanks ? call.keepingBlanks(index) : call.operand(index);
     if (operand.isError) return operand;
     const array = call.evaluator.toArray(operand);

@@ -61,6 +61,12 @@
             meets the condition. <code>WORKDAY.INTL</code> counts five workdays on with Sundays off, and <code>FORMULATEXT</code>
             in A12 to A17 shows the Formula beside its answer.
         </DocsExample>
+        <DocsExample Title="Whole numbers, matrices and conversions" Builtin="typeof(PackingSums)" Mud="typeof(PackingSumsMud)" Files="@(["Examples/Sheet/PackingPlan.cs"])">
+            Change a carton's size in C2 to C5: <code>QUOTIENT</code> counts the full cartons and <code>CEILING</code> rounds
+            the order up to whole ones. Row 9 solves the two weights with <code>MMULT(MINVERSE(B7:C8),D7:D8)</code>. ExSheet
+            computes <code>MDETERM</code> and <code>MINVERSE</code> exactly and rounds once, so a matrix of whole numbers with
+            no inverse is always <code>#NUM!</code>, where Excel's rounding can leave a very large number.
+        </DocsExample>
     </DocsSection>
 
     @if (FunctionCatalogue.Pending.Count > 0)

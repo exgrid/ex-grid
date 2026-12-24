@@ -224,6 +224,29 @@ them:
 | WORKDAY.INTL | `(start_date, days, [weekend], [holidays])` |
 | DATEVALUE | `(date_text)` |
 | TIMEVALUE | `(time_text)` |
+| `CEILING`, `FLOOR` | `number, significance` |
+| `CEILING.PRECISE`, `ISO.CEILING`, `FLOOR.PRECISE` | `number, [significance]` |
+| `EVEN`, `ODD`, `FACT`, `FACTDOUBLE`, `SQRTPI`, `BIN2DEC`, `HEX2DEC`, `OCT2DEC`, `CHAR`, `UNICHAR` | `number` |
+| `QUOTIENT` | `numerator, denominator` |
+| `GCD`, `LCM`, `MULTINOMIAL` | `number1, [number2], ...` |
+| `COMBIN`, `COMBINA`, `PERMUT`, `PERMUTATIONA` | `number, number_chosen` |
+| `SERIESSUM` | `x, n, m, coefficients` |
+| `ROMAN` | `number, [form]` |
+| `ARABIC`, `CODE`, `UNICODE`, `CLEAN`, `ENCODEURL`, `ASC`, `DBCS` | `text` |
+| `BASE` | `number, radix, [min_length]` |
+| `DECIMAL` | `text, radix` |
+| `MMULT` | `array1, array2` |
+| `MDETERM`, `MINVERSE` | `array` |
+| `MUNIT` | `dimension` |
+| `BIN2HEX`, `BIN2OCT`, `DEC2BIN`, `DEC2HEX`, `DEC2OCT`, `HEX2BIN`, `HEX2OCT`, `OCT2BIN`, `OCT2HEX` | `number, [places]` |
+| `BITAND`, `BITOR`, `BITXOR` | `number1, number2` |
+| `BITLSHIFT`, `BITRSHIFT` | `number, shift_amount` |
+| `DELTA` | `number1, [number2]` |
+| `GESTEP` | `number, [step]` |
+| `FIXED` | `number, [decimals], [no_commas]` |
+| `DOLLAR` | `number, [decimals]` |
+| `VALUETOTEXT` | `value, [format]` |
+| `ARRAYTOTEXT` | `array, [format]` |
 
 A Formula whose result is an array of more than one Value **spills** (ADR-0125): its cell, the
 Anchor, shows the first Value, and the cells below and to the right show the rest, holding no
