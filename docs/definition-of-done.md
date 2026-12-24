@@ -2269,6 +2269,7 @@ grilling. ExChart has no timed target: render counts gate, timings are recorded.
 | **CH-44** | MUST | Every value of a Level in the range shown is on the chart: one no line reaches has a marker whatever its keys, and past the pixels a column of them keeps the lowest and the highest (ADR-0253, ADR-0254) | Layer 1, `tests/cases/chart/lone-points.json` on both engines | as stated |
 | **CH-45** | MUST | A chart that draws an Amount per period says in a note that the height is the amount a year, and its tooltip gives the amount and the amount a year (ADR-0253) | Layer 1, `tests/cases/chart/amounts-a-year.json` on both engines | as stated |
 | **CH-46** | MUST | However a 3D surface is turned, no axis label lies on another, and each axis' title is written whole inside the drawing (ADR-0274) | Layer 2, `packages/chart/test/surface-dom.test.ts` | as stated |
+| **CH-47** | MUST | A Chart Spec's `groups` draws each group's positions as one run wherever their rows stand, a walk's excepted; two groups' positions of one label are two; and a name that says several places no mark and is said in a remark (ADR-0755) | Layer 1, `tests/cases/chart/spec-groups.json` on both engines | as stated |
 
 *Not verified, by decision (ADR-0283, 2026-10-19): what NVDA or another screen reader actually speaks,
 and the chart on a real Windows display. CH-9 to CH-11 stand in for them in a browser.*

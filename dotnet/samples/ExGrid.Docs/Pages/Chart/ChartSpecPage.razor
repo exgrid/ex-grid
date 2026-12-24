@@ -128,6 +128,23 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Names in groups, from columns">
+        <p>
+            Countries stand in regions, and months in years. The axis names the columns that say so, outermost first:
+            <code>"groups": ["region"]</code> beside an <code>x</code> of <code>country</code> writes each
+            <a href="exchart/series#names-in-groups">region's name once</a> under its countries (ADR-0755), as the "Countries in their
+            regions" button above shows. A region's countries stand together wherever their rows are, so a table ranked by size needs
+            no other order: the regions, and the countries within each, come in the order the rows first show them. A
+            <code>change</code>'s rows keep their own order, which is the walk they add up in.
+        </p>
+        <p>
+            <code>Other</code> of Europe and <code>Other</code> of Asia are two positions. A line or an event names one whole,
+            <code>Asia / Other</code>; <code>Japan</code> alone is enough while one region has it. A name that says two positions
+            marks neither, and the answer says how to name one. Every series' table holds the groups' columns, and one that does not
+            is refused at <code>axis.groups[0]</code>. A row with an empty region stands in no group.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="A limit from the data, or from the conversation">
         <p>
             A limit, a target or a quarter is one of the spec's <code>referenceLines</code> (ADR-0814), each with its

@@ -2192,7 +2192,7 @@
       },
       "refused": {
         "path": "series[0].x",
-        "message": "series[0].x: rows 1 and 3 of \"daily\" both stand at Rates, and a level holds one value a position: name the column that tells such rows apart in split, or aggregate them first."
+        "message": "series[0].x: rows 1 and 3 of \"daily\" both stand at Rates, and a level holds one value a position: name the column that tells such rows apart in split, or in axis.groups where they are two positions, or aggregate them first."
       }
     },
     {
