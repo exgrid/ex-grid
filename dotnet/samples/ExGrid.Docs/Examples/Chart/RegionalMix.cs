@@ -19,6 +19,27 @@ public static class RegionalMix
     public static readonly ChartDefinition NoWhole = new(ChartAxis.Categories(Quarters),
         [Part("Rates", "Income", 41, 38, 45, 47, 52), Part("Credit", "Income", 18, -12, 9, 16, 19), Part("FX", "Income", 15, 14, 17, 13, null)]);
 
+    /// <summary>The latest quarter as a pie: one position, so one circle, each region's share in or beside its slice.</summary>
+    public static readonly ChartDefinition Latest = new(ChartAxis.Categories(["Q2 2026"]),
+        [Named("Japan", 171), Named("United States", 204), Named("Europe", 92), Named("Rest of Asia", 44), Named("Latin America", 9), Named("Africa", 6)])
+    {
+        Round = RoundShape.Pie,
+        StackLabels = new([LabelAt.All]),
+    };
+
+    /// <summary>Every quarter as a donut of its own whole, the total in its hole: the bars' definition, less the limit, which needs an axis, and less a share in every slice, which five small rings have no room for.</summary>
+    public static readonly ChartDefinition Donuts = new(ByQuarter.Axis, [.. ByQuarter.Series.Select(s => s with { PointLabels = null })])
+    {
+        Round = RoundShape.Donut,
+        StackLabels = new([LabelAt.All]),
+    };
+
+    /// <summary>The desks' income drawn round: the two quarters with no whole are empty rings.</summary>
+    public static readonly ChartDefinition RoundNoWhole = new(NoWhole.Axis, [.. NoWhole.Series.Select(s => s with { PointLabels = null })]) { Round = RoundShape.Pie };
+
+    private static ChartSeries Named(string name, decimal value) =>
+        Part(name, "Exposure", value) with { PointLabels = new([LabelAt.All]) { Text = [LabelText.Series, LabelText.Value] } };
+
     private static ChartSeries Part(string name, string stack, params decimal?[] values) =>
         ChartSeries.Of(name, name, SeriesKind.Amount, [.. values.Select((v, i) => new ChartPoint(i, v is { } value ? ChartValue.Of(value) : null))]) with
         {

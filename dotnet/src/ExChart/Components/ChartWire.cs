@@ -78,6 +78,10 @@ internal static class ChartWire
             WriteReferenceLines(w, definition.ReferenceLines);
             WriteEventMarks(w, definition.EventMarks);
             WriteLabels(w, "stackLabels", definition.StackLabels);
+            if (definition.Round is { } round)
+                w.WriteString("round", Camel(round));
+            else
+                w.WriteNull("round");
             WriteStrings(w, "notes", definition.Notes);
             w.WriteEndObject();
         });

@@ -57,9 +57,9 @@ internal static class Forecasts
     public const double NarrowestOutlined = 4;
 
     // How a series' forecast is drawn, as the Notes say it: a Change's bars keep their fill, which says a rise from a fall.
-    private static string DrawnAs(ChartSeries s, int style) => s.Kind switch
+    private static string DrawnAs(SeriesKind kind, bool stacked, int style) => kind switch
     {
-        SeriesKind.Level when s.Stack is not null => $"paler with a {PatternWords[style]} edge",
+        SeriesKind.Level when stacked => $"paler with a {PatternWords[style]} edge",
         SeriesKind.Amount => style == 0 ? "paler" : $"paler with a {PatternWords[style]} outline",
         SeriesKind.Change => $"with a {PatternWords[style]} outline",
         _ => PatternWords[style],
@@ -172,9 +172,9 @@ internal static class Forecasts
     /// <summary>
     /// What the Notes say of the forecasts shown: a line for the series that share a part and its pattern, naming them unless
     /// every series of the chart is one. <paramref name="styleOf"/> answers the pattern a series' forecast is drawn in, or null where
-    /// the series is not drawn.
+    /// the series is not drawn. In a chart drawn <paramref name="round"/> every series is slices, filled as bars are, whichever kind it is of (ADR-0902).
     /// </summary>
-    public static IEnumerable<string> Notes(IReadOnlyList<ChartSeries> visible, Func<ChartSeries, int?> styleOf, Func<double, string> write)
+    public static IEnumerable<string> Notes(IReadOnlyList<ChartSeries> visible, Func<ChartSeries, int?> styleOf, Func<double, string> write, bool round)
     {
         var said = new List<(string Line, List<string> Names)>();
         foreach (var s in visible.Where(s => s.Forecasts.Count > 0))
@@ -190,7 +190,7 @@ internal static class Forecasts
                     continue;
                 var (from, to) = (inside[0], inside[^1]);
                 var reach = to == valued[^1] ? $"from {write(from)}" : from == to ? $"at {write(from)}" : $"from {write(from)} to {write(to)}";
-                var line = $"{f.Meaning} {reach}, drawn {DrawnAs(s, style)}";
+                var line = $"{f.Meaning} {reach}, drawn {DrawnAs(round ? SeriesKind.Amount : s.Kind, s.Stack is not null, style)}";
                 var known = said.FindIndex(l => l.Line == line);
                 if (known < 0)
                     said.Add((line, [s.Name]));

@@ -45,6 +45,7 @@ public sealed record ChartDefinition
                 if (Engine.ReferenceLines.Refusal(line, Series) is { } refusal)
                     throw new ChartRefusedException(refusal);
             field = value;
+            CheckRound();
         }
     } = [];
 
@@ -60,6 +61,7 @@ public sealed record ChartDefinition
                 if (Engine.EventMarks.Refusal(mark, Axis, Series) is { } refusal)
                     throw new ChartRefusedException(refusal);
             field = value;
+            CheckRound();
         }
     } = [];
 
@@ -74,6 +76,25 @@ public sealed record ChartDefinition
                 throw new ChartRefusedException(refusal);
             field = value;
         }
+    }
+
+    /// <summary>Whether its Stack of shares is drawn round, a circle at each name of its labels axis (ADR-0902); null, the default, draws it as bars or areas.</summary>
+    /// <exception cref="ChartRefusedException">The chart is not one Stack of shares on a labels axis, or something of it needs an axis to stand on.</exception>
+    public RoundShape? Round
+    {
+        get;
+        init
+        {
+            field = value;
+            CheckRound();
+        }
+    }
+
+    // Held whichever of the three is said last (ADR-0902).
+    private void CheckRound()
+    {
+        if (Round is { } shape && Engine.Round.Refusal(shape, Axis, Series, ReferenceLines, EventMarks) is { } refusal)
+            throw new ChartRefusedException(refusal);
     }
 
     /// <summary>

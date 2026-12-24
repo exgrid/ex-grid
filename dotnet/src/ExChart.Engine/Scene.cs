@@ -266,6 +266,12 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     /// <summary>Whether a down axis' positions rise, the first at its foot: numbers do, names and dates read from the top (ADR-0753).</summary>
     public bool Rises { get; init; }
 
+    /// <summary>The circle its Stack of shares is drawn as, or null for a chart with axes (ADR-0902).</summary>
+    public RoundShape? Round { get; init; }
+
+    /// <summary>Its circles, one a position; none for a chart with axes, or where they do not fit.</summary>
+    public EquatableList<PlacedCircle> Circles { get; init; } = EquatableList<PlacedCircle>.Empty;
+
     /// <summary>Whether a visible series is an Observation: the pointer then finds the nearest mark, and a drag narrows both axes (ADR-0290).</summary>
     public bool Scatter { get; init; }
 
@@ -361,6 +367,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         view ??= ChartView.All;
         style ??= AxisStyle.Default;
         legend ??= LegendPlacement.Default;
+        if (definition.Round is { } shape)
+            return RoundScene(definition, shape, metrics, view, legend);
         var usual = UsualRoom(metrics);
         var (scene, end) = LayOut(definition, metrics, view, style, independentScales, legend, usual);
         // Laid out once more where a label did not fit beside the plot (ADR-0810). A narrower plot changes no tick's
@@ -387,9 +395,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         var pad = metrics.Padding;
         var notes = new List<string>(definition.Notes);
 
-        // What no longer matches is said, not ignored (ADR-0272).
-        foreach (var key in view.Hidden.Where(k => definition.Series.All(s => s.Id != k)).Order(StringComparer.Ordinal))
-            notes.Add($"\"{key}\" is hidden, but no series has that key.");
+        notes.AddRange(Unmatched(definition, view));
         // A scale asked for and not drawn is said by name (ADR-0290).
         var way = axis.Down ? "down" : "across";
         if (view.Scale == AxisScale.Logarithmic && !logX && axis.Values == AxisValues.Numbers
@@ -813,7 +819,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             foreach (var g in s.Segments)
                 notes.Add($"{s.Name}: {PositionSaid(axis, style, g.From)}–{PositionSaid(axis, style, g.To)} {g.Method}{(g.Extrapolated ? " (extrapolated)" : "")}");
         notes.AddRange(Forecasts.Notes(visible, s => panels.SelectMany(p => p.Series).Where(p => p.Id == s.Id && (!Bars.Drawn(s) || p.Bars.Count > 0))
-            .Select(p => (int?)p.ForecastLineStyle).FirstOrDefault(), x => PositionSaid(axis, style, x)));
+            .Select(p => (int?)p.ForecastLineStyle).FirstOrDefault(), x => PositionSaid(axis, style, x), round: false));
         foreach (var s in visible)
             notes.AddRange(PointScales.Notes(s));
         notes.AddRange(Engine.ReferenceLines.Notes(outside, unnamed, stated));
@@ -824,7 +830,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             plotLeft + plotWidth + atRight + PointScales.Gap(metrics),
             plots[0].Plot.Y, plots[^1].Plot.Y + plots[^1].Plot.Height - plots[0].Plot.Y, metrics);
         if (coloursRepeat)
-            notes.Add("Colours repeat: there are more series than colours. The legend and the tooltip name each series.");
+            notes.Add(Repeating);
 
         var scene = new ChartScene(panels.ToEquatableList(),
             xTicks.Ticks.Select(t => (t.Position, tickMap(t.Position), t.Label)).Where(t => double.IsFinite(t.Item2)).ToEquatableList(), from, to, notes.ToEquatableList(),
@@ -845,6 +851,82 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             XInset = inset,
         };
         return (scene, Math.Max(end, lain is not null || named ? 0 : LastTicksRoom(scene, plotLeft, plotWidth, atRight, metrics)));
+    }
+
+    private const string Repeating = "Colours repeat: there are more series than colours. The legend and the tooltip name each series.";
+
+    // What no longer matches is said, not ignored (ADR-0272).
+    private static IEnumerable<string> Unmatched(ChartDefinition definition, ChartView view) =>
+        view.Hidden.Where(k => definition.Series.All(s => s.Id != k)).Order(StringComparer.Ordinal).Select(key => $"\"{key}\" is hidden, but no series has that key.");
+
+    // A Stack of shares drawn round (ADR-0902): its legend, and a circle at each name of the axis in what is left of the chart.
+    private static ChartScene RoundScene(ChartDefinition definition, RoundShape shape, ChartMetrics metrics, ChartView view, LegendPlacement placement)
+    {
+        var (looks, coloursRepeat) = Appearance.Of(definition, metrics.ColourSlots);
+        var framed = Frame(definition, metrics, view, new AxisRoom(0, 0, 0), placement);
+        var (axis, visible, from, to) = (framed.Axis, framed.Visible, framed.From, framed.To);
+        var lh = metrics.LineHeight;
+        var pad = metrics.Padding;
+        var keys = LegendKeys(definition.Series);
+        var panel = definition.Series.Count == 0 ? null : definition.Series[0].Panel;
+        var items = panel is null ? [] : LegendItems(definition.Series, keys, panel);
+        double EntryWidth(LegendItem item) => LegendItemWidth(item, metrics);
+        var rows = placement.Position is LegendPosition.Top or LegendPosition.Bottom ? Rows(items, EntryWidth, framed.PlotWidth) : [];
+        var band = rows.Count == 0 ? 0 : rows.Count * lh + pad / 2;
+        var onTop = placement.Position == LegendPosition.Top;
+        var plot = new Box(framed.PlotLeft, pad + (onTop ? band : 0), framed.PlotWidth, Math.Max(1, metrics.Height - 2 * pad - band));
+        var notes = new List<string>(definition.Notes);
+        notes.AddRange(Unmatched(definition, view));
+        if (view.YScale == AxisScale.Logarithmic)
+            notes.Add($"A {Engine.Round.Name(shape)} has no axis to be logarithmic.");
+
+        var ids = visible.Select(s => s.Id).ToHashSet();
+        var stack = Bars.StacksOf(visible, definition.Series).FirstOrDefault();
+        var all = Bars.StacksOf(definition.Series, definition.Series).FirstOrDefault();
+        var bars = Bars.Of(visible.Where(s => s.Kind == SeriesKind.Amount), stack is null ? [] : [stack]);
+        var standing = stack is { OfLevels: true } ? StackedAreas.Of(stack) : null;
+        StandingLevel? StandingOf(ChartSeries s) => standing?.Series.GetValueOrDefault(s.Id);
+        var said = visible.ToDictionary(s => s.Id, s => PointLabelling.Of(s, definition.Axis, new SeriesDrawing([], []) { Bars = s.Kind == SeriesKind.Amount ? bars[s.Id] : [] }, true, StandingOf(s),
+            true, stack?.Shares?.Wholes, from, to, _ => true).ToDictionary(l => l.From, l => l.Text));
+        var totals = stack is null || definition.StackLabels is not { } totalLabels ? []
+            : PointLabelling.Totals(stack, totalLabels, definition.Axis, s => StandingOf(s) is { } stands ? stands.Points.Select(p => (p.X, p.End)) : bars[s.Id].Select(b => (b.X, b.End)), true, from, to, _ => true)
+                .ToDictionary(l => l.From, l => l.Text);
+        var asked = all is null ? [] : CategorySlots(axis, from, to).Keys.Select(x =>
+        {
+            var slices = Engine.Round.SlicesAt(all, x, ids);
+            return new Engine.Round.AskedCircle(x, definition.Axis.Write(x),
+                (slices ?? []).ConvertAll(s => new Engine.Round.AskedSlice(new PlacedSlice(s.Series.Id, looks[s.Series.Id], s.From, s.To, Forecasts.At(s.Series, x) is not null), s.Point, said[s.Series.Id].GetValueOrDefault(x))),
+                slices is not null, totals.GetValueOrDefault(x));
+        }).ToList();
+        var (circles, labels, counts, thin, unnamed) = Engine.Round.Place(all?.Name ?? "", asked, shape, plot, lh, metrics.EffectiveTextWidth);
+        if (all is not null && stack is not null)
+        {
+            notes.AddRange(ShareNotes(stack, all.Shares!, from, to));
+            if (thin > 0)
+                notes.Add($"{all.Name}: {(thin == 1 ? "1 slice is" : $"{Grouped(thin)} slices are")} too thin to see.");
+        }
+        if (circles.Count < asked.Count)
+            notes.Add(asked.Count == 1 ? "The circle does not fit; widen the chart or make it taller." : $"The {Grouped(asked.Count)} circles do not fit; narrow the range or widen the chart.");
+        if (unnamed > 0)
+            notes.Add($"{Grouped(unnamed)} of {Grouped(asked.Count)} names do not fit over the circles; the tooltip says each.");
+        int StyleOf(ChartSeries s) => Forecasts.LineStyle(s, definition.Series, looks);
+        if (circles.Count > 0)
+            notes.AddRange(Forecasts.Notes(visible, s => StyleOf(s), axis.Write, round: true));
+        notes.AddRange(PointLabelling.Notes(visible.Where(s => counts.ContainsKey(s.Id)).Select(s => new PointLabelling.Count(s.Name, s, counts[s.Id].Asked, counts[s.Id].Left, false)).ToList(), []));
+        if (coloursRepeat)
+            notes.Add(Repeating);
+        // A slice is filled as a bar is, whichever kind its series is of, and so is its key.
+        var legend = PlaceLegend(items, rows, placement, metrics, plot, onTop ? pad : plot.Y + plot.Height + pad / 2, EntryWidth).Select(p => new LegendEntry(keys[p.Item.Series!.Id], p.Item.Name, looks[p.Item.Series.Id],
+            definition.Series.Where(o => keys[o.Id] == keys[p.Item.Series.Id]).All(o => !ids.Contains(o.Id)), p.Box) { Kind = SeriesKind.Amount });
+        var panels = panel is null ? EquatableList<PanelScene>.Empty
+            : new[] { new PanelScene(panel, plot, null, null, null, visible.Select(s => new SeriesPiece(s.Id, s.Name, s.EffectiveKeys, looks[s.Id], s.Kind, s.Interpolated, EquatableList<EquatableList<DrawnPoint>>.Empty,
+                EquatableList<DrawnMarker>.Empty, EquatableList<(double, double)>.Empty, EquatableList<PixelSummary>.Empty) { ForecastLineStyle = StyleOf(s) }).ToEquatableList(), legend.ToEquatableList()) { Labels = labels.ToEquatableList() } }.ToEquatableList();
+        return new ChartScene(panels, EquatableList<(double, double, string?)>.Empty, from, to, notes.ToEquatableList(), circles.Select(c => (c.Position, c.X)).ToEquatableList())
+        {
+            Round = shape,
+            Circles = circles.ToEquatableList(),
+            XTitle = axis.Title,
+        };
     }
 
     // The room at the plot's right that keeps the last tick's label in the chart (ADR-0816): what stands there now, and as much more as a plot

@@ -15,7 +15,7 @@ import { forecastAt, forecastLineStyle, forecastNotes, forecastReaches, narrowes
 import { grouped } from './invariant-text';
 import { resolveMetrics, type Box, type ChartMetrics, type ChartMetricsResolved, type ChartView } from './metrics';
 import type {
-    AppearanceKeys, AxisScale, AxisSide, CandlePeriod, ChartAxis, ChartSeries, EventMark, PixelSummary, ReferenceLine, SeriesInterval, SeriesKind, SeriesLook,
+    AppearanceKeys, AxisScale, AxisSide, CandlePeriod, ChartAxis, ChartSeries, EventMark, PixelSummary, ReferenceLine, RoundShape, SeriesInterval, SeriesKind, SeriesLook,
 } from './model';
 import { defined, elementAt, unreachable } from './must';
 import { greatest, least, lowerBound, roundToDigits } from './numbers';
@@ -28,6 +28,7 @@ import { candlePeriods, candlesOf, countCandles, makes, periodName, rowsApart, t
 import {
     endsOf, placeReferences, referenceNotes, sayPosition, sayReference, unlabelled, writeReference, type PlacedReferenceLine, type ReferencePiece, type ReferenceStroke,
 } from './reference-lines';
+import { placeCircles, slicesAt, type AskedCircle, type PlacedCircle } from './round';
 import { withoutShares, type Shares } from './shares';
 import { drawSeries, marker, seriesDrawing, type Bounds, type DrawnMarker, type DrawnPoint, type DrawnWhisker, type SeriesDrawing } from './series-drawing';
 import { isStackedLevel, standingAt, standingLevels, type StandingLevel, type StandingStack } from './stacked-areas';
@@ -359,6 +360,10 @@ export interface ChartScene {
     readonly rises: boolean;
     /** The panels, top to bottom. */
     readonly panels: readonly PanelScene[];
+    /** The circle its Stack of shares is drawn as, or `null` for a chart with axes (ADR-0902). */
+    readonly round: RoundShape | null;
+    /** Its circles, one a position; none for a chart with axes, or where they do not fit. */
+    readonly circles: readonly PlacedCircle[];
     /** The horizontal axis' ticks, each with its pixel position. */
     readonly xTicks: readonly HorizontalTick[];
     /** The first position shown. */
@@ -513,6 +518,9 @@ interface AxisRange {
  */
 export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, options: SceneOptions = {}): ChartScene {
     const m = resolveMetrics(metrics);
+    if (definition.round !== undefined) {
+        return roundScene(definition, definition.round, m, options);
+    }
     const usual = usualRoom(m);
     const { scene, end } = layOut(definition, m, options, usual);
     // Laid out once more where a label did not fit beside the plot (ADR-0810). A narrower plot changes no tick's
@@ -545,10 +553,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     const lookOf = (s: ChartSeries): SeriesLook => defined(looks.get(s.id), `the look of '${s.id}'`);
     const keyOf = (s: ChartSeries): string => defined(legendKeys.get(s.id), `the legend key of '${s.id}'`);
 
-    // What no longer matches is said, not ignored (ADR-0272).
-    for (const key of [...hidden].filter(k => definition.series.every(s => s.id !== k)).toSorted(ordinal)) {
-        notes.push(`"${key}" is hidden, but no series has that key.`);
-    }
+    notes.push(...unmatched(definition, hidden));
     // A scale asked for and not drawn is said by name (ADR-0290).
     const way = axis.down ? 'down' : 'across';
     const bounded = visible.find(s => lowBound(s.xInterval) !== undefined);
@@ -1015,7 +1020,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         }
     }
     const drawnForecasts = new Map(panels.flatMap(p => p.series).filter(p => !isBars(p) || p.bars.length > 0).map(p => [p.id, p.forecastLineStyle] as const));
-    notes.push(...forecastNotes(visible, s => drawnForecasts.get(s.id), x => positionSaid(axis, style, x)));
+    notes.push(...forecastNotes(visible, s => drawnForecasts.get(s.id), x => positionSaid(axis, style, x), false));
     for (const s of visible) {
         notes.push(...pointScaleNotes(s));
     }
@@ -1027,13 +1032,15 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         plotLeft + plotWidth + atRight + keyGap(m),
         firstPlot.plot.y, lastPlot.plot.y + lastPlot.plot.height - firstPlot.plot.y, m);
     if (coloursRepeat) {
-        notes.push('Colours repeat: there are more series than colours. The legend and the tooltip name each series.');
+        notes.push(repeating);
     }
 
     const scene: ChartScene = Object.freeze({
         down: axis.down,
         rises,
         panels: Object.freeze(panels),
+        round: null,
+        circles: Object.freeze([]),
         xTicks: Object.freeze(xTicks.ticks
             .map(t => Object.freeze([t.position, tickMap(t.position), t.label] as const))
             .filter(t => Number.isFinite(t[1]))),
@@ -1053,6 +1060,95 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         xInset: inset,
     });
     return { scene, end: Math.max(end, lain !== undefined || named ? 0 : lastTicksRoom(scene.xTicks, scene.xAngle, { start: plotLeft, length: plotWidth }, atRight, m)) };
+}
+
+const repeating = 'Colours repeat: there are more series than colours. The legend and the tooltip name each series.';
+
+// What no longer matches is said, not ignored (ADR-0272).
+const unmatched = (definition: ChartDefinition, hidden: ReadonlySet<string>): string[] =>
+    [...hidden].filter(k => definition.series.every(s => s.id !== k)).toSorted(ordinal).map(key => `"${key}" is hidden, but no series has that key.`);
+
+// A Stack of shares drawn round (ADR-0902): its legend, and a circle at each name of the axis in what is left of the chart.
+function roundScene(definition: ChartDefinition, shape: RoundShape, m: ChartMetricsResolved, options: SceneOptions): ChartScene {
+    const { view = {}, legend: { position = 'top', align = 'start' } = {} } = options;
+    const { hidden: hiddenKeys = [] } = view;
+    const hidden = new Set<string>(hiddenKeys);
+    const { looks, coloursRepeat } = appearanceOf(definition, m.colourSlots);
+    const lookOf = (s: ChartSeries): SeriesLook => defined(looks.get(s.id), `the look of '${s.id}'`);
+    const { axis, visible, from, to, plotLeft, plotWidth } = frame(definition, m, view, hidden, position, englishChangeWords, { left: 0, right: 0, end: 0 });
+    const lh = m.lineHeight;
+    const pad = m.padding;
+    const keys = legendKeysOf(definition.series);
+    const panel = definition.series[0]?.panel;
+    const items = panel === undefined ? [] : legendItems(definition.series, keys, panel, englishChangeWords);
+    const width = (item: LegendItem): number => legendItemWidth(item, m);
+    const rows = position === 'top' || position === 'bottom' ? legendRows(items, width, plotWidth) : [];
+    const band = rows.length === 0 ? 0 : rows.length * lh + pad / 2;
+    const plot: Box = Object.freeze({ x: plotLeft, y: pad + (position === 'top' ? band : 0), width: plotWidth, height: Math.max(1, m.height - 2 * pad - band) });
+    const notes: string[] = [...definition.notes, ...unmatched(definition, hidden)];
+    if (view.yScale === 'logarithmic') {
+        notes.push(`A ${shape} has no axis to be logarithmic.`);
+    }
+
+    const shown = [...categorySlots(axis, from, to).keys()];
+    const [stack] = stacksOf(visible, definition.series);
+    const [all] = stacksOf(definition.series, definition.series);
+    const bars = barsOf(visible.filter(s => s.kind === 'amount'), stack === undefined ? [] : [stack]);
+    const standing = stack?.kind === 'level' ? standingLevels(stack) : undefined;
+    const drawnOf = (s: ChartSeries): readonly DrawnBar[] => (s.kind === 'amount' ? defined(bars.get(s.id), `the bars of '${s.id}'`) : []);
+    const standingOf = (s: ChartSeries): StandingLevel | undefined => standing?.series.get(s.id);
+    const said = new Map(visible.map(s => [s.id, new Map(labelledPoints(s, definition.axis,
+        { candles: [], bars: drawnOf(s), stacked: true, standing: standingOf(s), inside: true, wholes: stack?.shares?.wholes }, from, to, () => true).map(l => [l.from, l.text] as const))] as const));
+    const totals = new Map(stack === undefined || definition.stackLabels === undefined ? []
+        : labelledTotals(stack, definition.stackLabels, definition.axis, s => { const stands = standingOf(s); return stands === undefined ? drawnOf(s) : stands.points; }, true, from, to, () => true)
+            .map(l => [l.from, l.text] as const));
+    const ids = new Set(visible.map(s => s.id));
+    const asked = all === undefined ? [] : shown.map((x): AskedCircle => {
+        const slices = slicesAt(all, x, ids);
+        const total = totals.get(x);
+        return {
+            position: x, name: writePosition(definition.axis, x), whole: slices !== undefined, total: total === undefined ? null : total,
+            slices: slices === undefined ? [] : slices.map(({ series: s, point, from: start, to: end }) => {
+                const label = said.get(s.id)?.get(x);
+                return { seriesId: s.id, look: lookOf(s), from: start, to: end, forecast: forecastAt(s, x) !== undefined, point, label: label === undefined ? null : label };
+            }),
+        };
+    });
+    const { circles, labels, counts, thin: slivers, unnamed } = placeCircles(all === undefined ? '' : all.name, asked, shape, plot, lh, m.textWidth);
+    if (all !== undefined && stack !== undefined) {
+        notes.push(...shareNotes(stack, defined(all.shares, 'the shares of a round chart'), from, to));
+        if (slivers > 0) {
+            notes.push(`${all.name}: ${slivers === 1 ? '1 slice is' : `${grouped(slivers)} slices are`} too thin to see.`);
+        }
+    }
+    if (circles.length < asked.length) {
+        notes.push(asked.length === 1 ? 'The circle does not fit; widen the chart or make it taller.' : `The ${grouped(asked.length)} circles do not fit; narrow the range or widen the chart.`);
+    }
+    if (unnamed > 0) {
+        notes.push(`${grouped(unnamed)} of ${grouped(asked.length)} names do not fit over the circles; the tooltip says each.`);
+    }
+    const styleOf = (s: ChartSeries): number => (s.forecasts.length === 0 ? 0 : forecastLineStyle(s, definition.series, lookOf));
+    notes.push(...(circles.length === 0 ? [] : forecastNotes(visible, styleOf, x => writePosition(axis, x), true)),
+        ...labelNotes(visible.flatMap(s => { const own = counts.get(s.id); return own === undefined ? [] : [{ name: s.name, series: s, asked: own.asked, left: own.left, none: false }]; }), []));
+    if (coloursRepeat) {
+        notes.push(repeating);
+    }
+    // A slice is filled as a bar is, whichever kind its series is of, and so is its key.
+    const legend = placeLegend(items, rows, position, align, m, plot, position === 'top' ? pad : plot.y + plot.height + pad / 2, width).flatMap(({ item, box }) => (item.role === undefined
+        ? [Object.freeze({ id: defined(keys.get(item.series.id), item.series.id), name: item.name, look: lookOf(item.series), kind: 'amount', stacked: false,
+            hidden: definition.series.filter(o => keys.get(o.id) === keys.get(item.series.id)).every(o => !ids.has(o.id)), box } as const)]
+        : []));
+    return Object.freeze({
+        down: false, rises: false, round: shape, circles,
+        panels: Object.freeze(panel === undefined ? [] : [Object.freeze({
+            name: panel, plot, left: null, right: null, zeroY: null, legend: Object.freeze(legend), labels, volumeOf: null,
+            series: Object.freeze(visible.map(s => pieceOf(s, lookOf(s), s.name, false, { forecastLineStyle: styleOf(s) }))),
+            changeKey: Object.freeze([]), totals: Object.freeze([]), totalLines: Object.freeze([]), referenceLines: Object.freeze([]), eventStems: Object.freeze([]), eventRings: Object.freeze([]), eventFrames: Object.freeze([]),
+        })]),
+        xTicks: Object.freeze([]), xFrom: from, xTo: to, notes: Object.freeze(notes), positions: Object.freeze(circles.map(c => Object.freeze([c.position, c.x] as const))),
+        scatter: false, marks: Object.freeze([]), edgeMarks: Object.freeze([]), eventStrip: null, logarithmicX: false, colourKeys: Object.freeze([]), sizeKeys: Object.freeze([]),
+        xTitle: axis.title, xAngle: 0, xGroups: Object.freeze([]), xInset: 0,
+    });
 }
 
 // The room at the plot's right that keeps the last tick's label in the chart (ADR-0816): what stands there now, and as much more as a plot

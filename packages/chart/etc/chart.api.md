@@ -156,6 +156,7 @@ export class ChartDefinition {
     get eventMarks(): readonly EventMark[];
     get notes(): readonly string[];
     get referenceLines(): readonly ReferenceLine[];
+    get round(): RoundShape | undefined;
     get series(): readonly ChartSeries[];
     get stackLabels(): Required<PointLabels> | undefined;
 }
@@ -166,6 +167,7 @@ export interface ChartDefinitionOptions {
     readonly eventMarks?: readonly EventMark[];
     readonly notes?: readonly string[];
     readonly referenceLines?: readonly ReferenceLine[];
+    readonly round?: RoundShape;
     readonly series: readonly ChartSeriesOptions[];
     readonly stackLabels?: PointLabels;
 }
@@ -312,6 +314,7 @@ export class ChartRefusedError extends Error {
 
 // @public
 export interface ChartScene {
+    readonly circles: readonly PlacedCircle[];
     readonly colourKeys: readonly ColourKey[];
     readonly down: boolean;
     readonly edgeMarks: readonly ChartEdgeMark[];
@@ -322,6 +325,7 @@ export interface ChartScene {
     readonly panels: readonly PanelScene[];
     readonly positions: readonly PointerPosition[];
     readonly rises: boolean;
+    readonly round: RoundShape | null;
     readonly scatter: boolean;
     readonly sizeKeys: readonly SizeKey[];
     readonly xAngle: number;
@@ -1011,6 +1015,19 @@ export interface PlacedCandle {
 }
 
 // @public
+export interface PlacedCircle {
+    readonly hole: number;
+    readonly name: string | null;
+    readonly nameY: number;
+    readonly position: number;
+    readonly radius: number;
+    readonly slices: readonly PlacedSlice[];
+    readonly whole: boolean;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
 export interface PlacedEventMark {
     readonly events: readonly ShownEvent[];
     readonly label: ReferenceLabel | null;
@@ -1058,6 +1075,15 @@ export interface PlacedReferenceLine {
     readonly lines: readonly ReferenceStroke[];
     readonly says: string;
     readonly tone: ReferenceTone | null;
+}
+
+// @public
+export interface PlacedSlice {
+    readonly forecast: boolean;
+    readonly from: number;
+    readonly look: SeriesLook;
+    readonly seriesId: string;
+    readonly to: number;
 }
 
 // @public
@@ -1166,6 +1192,9 @@ export function readingOfEvents(definition: ChartDefinition, scene: ChartScene, 
 export function readingOfMark(definition: ChartDefinition, scene: ChartScene, mark: number): ChartReading;
 
 // @public
+export function readingOfSlice(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading;
+
+// @public
 export interface ReadingTotal {
     readonly name: string;
     readonly note: string | null;
@@ -1206,6 +1235,9 @@ export interface ReferenceStroke {
 
 // @public
 export type ReferenceTone = 'negative' | 'positive';
+
+// @public
+export type RoundShape = 'pie' | 'donut';
 
 // @public
 export interface RowSeries {

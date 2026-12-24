@@ -28,6 +28,9 @@ export type SeriesKind =
  * or a sum the chart adds up, whose point has no value. */
 export type WalkPart = 'change' | 'total' | 'sum';
 
+/** The circle a chart draws its Stack of shares as (ADR-0902): whole, or with a hole in the middle. */
+export type RoundShape = 'pie' | 'donut';
+
 /** Which interval a step's point stands for: `preceding` is (tᵢ₋₁, tᵢ], `following` is [tᵢ, tᵢ₊₁). */
 export type StepSide = 'preceding' | 'following';
 

@@ -36,6 +36,7 @@ public static class LatticeTables
         "notional" => Notional,
         "countries" => Countries,
         "deposits" => StackedBalances.Table,
+        "regions" => Regions,
         _ => null,
     };
 
@@ -77,6 +78,11 @@ public static class LatticeTables
         ("region", new object?[] { "Europe", "Americas", "Asia", "Europe", "Asia", "Americas", "Europe", "Asia", "Americas", "Europe" }),
         ("country", new object?[] { "Germany", "United States", "Japan", "France", "Singapore", "Canada", "Other", "Other", "Brazil", "Italy" }),
         ("pnl", new object?[] { 8_400_000m, 7_900_000m, 5_200_000m, 4_100_000m, 2_600_000m, 1_800_000m, 1_200_000m, 700_000m, -600_000m, -1_500_000m }));
+
+    /// <summary>An eleventh table: the exposure by region today, a row a region.</summary>
+    public static readonly IChartData Regions = global::ExChart.Engine.ChartData.Of(
+        ("region", new object?[] { "United States", "Japan", "Europe", "Rest of Asia", "Latin America", "Africa" }),
+        ("exposure", new object?[] { 204m, 171m, 92m, 44m, 9m, 6m }));
 
     private static IChartData MakeFills()
     {
@@ -210,6 +216,37 @@ public static class LatticeTables
               "split": "segment", "stack": "Deposits", "share": true,
               "pointLabels": { "at": ["last"], "text": ["series", "value"] } }
           ]
+        }
+        """;
+
+    /// <summary>What the exposure is made of today: a row a slice, so the spec names no x and there is one circle.</summary>
+    public const string PieSpec = """
+        {
+          "version": 1,
+          "title": "Exposure by region today, USD m",
+          "round": "pie",
+          "axis": { "values": "labels" },
+          "series": [
+            { "id": "exposure", "name": "Exposure", "kind": "amount", "data": "regions", "y": "exposure",
+              "split": "region", "stack": "Exposure", "share": true, "format": "#,##0",
+              "pointLabels": { "at": ["all"], "text": ["series", "value"] } }
+          ],
+          "stackLabels": { "at": ["all"] }
+        }
+        """;
+
+    /// <summary>What each currency's notional is made of: a circle a value of x, the total in its hole.</summary>
+    public const string DonutsSpec = """
+        {
+          "version": 1,
+          "title": "Notional by product in each currency, USD bn",
+          "round": "donut",
+          "axis": { "values": "labels", "title": "Currency" },
+          "series": [
+            { "id": "notional", "name": "Notional", "kind": "amount", "data": "notional", "x": "currency", "y": "amount",
+              "split": "product", "stack": "Notional", "share": true, "format": "#,##0", "pointLabels": { "at": ["all"] } }
+          ],
+          "stackLabels": { "at": ["all"] }
         }
         """;
 

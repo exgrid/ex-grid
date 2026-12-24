@@ -16,7 +16,8 @@ import { ChartDefinition, checkAxisCode, checkSeriesCode, checkedEventMark, chec
 import { grouped, roundTrip } from './invariant-text';
 import type {
     AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, EventMark, ForecastPart, IntervalBound,
-    IntervalStyle, LabelAt, LabelText, PointColour, PointDetail, PointLabels, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, SeriesInterval, SeriesKind, StepSide,
+    IntervalStyle, LabelAt, LabelText, PointColour, PointDetail, PointLabels, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, SeriesInterval, SeriesKind,
+    StepSide,
 } from './model';
 import { LabelPositions, gathered } from './label-positions';
 import { elementAt, itemAt } from './must';
@@ -113,7 +114,7 @@ export class ChartSpecReading {
 /** The version of the Chart Spec this reader reads. */
 export const chartSpecVersion = 1;
 
-const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'eventMarks', 'stackLabels', 'surface', 'notes'];
+const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'eventMarks', 'stackLabels', 'round', 'surface', 'notes'];
 const surfaceKeys = [
     'data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'method', 'interpolated', 'key', 'triangles',
     'xFormat', 'yFormat', 'zFormat',
@@ -145,6 +146,7 @@ const kinds: ReadonlyMap<string, SeriesKind> = new Map([
     ['observation', 'observation'], ['priceRange', 'priceRange'],
 ]);
 const axisValueChoices: ReadonlyMap<string, AxisValues> = new Map([['dates', 'dates'], ['numbers', 'numbers'], ['labels', 'labels']]);
+const roundChoices: ReadonlyMap<string, RoundShape> = new Map([['pie', 'pie'], ['donut', 'donut']]);
 const axisScaleChoices: ReadonlyMap<string, AxisScale> = new Map([['proportional', 'proportional'], ['categories', 'categories'], ['logarithmic', 'logarithmic']]);
 const surfaceScaleChoices: ReadonlyMap<string, AxisScale> = new Map([['categories', 'categories'], ['proportional', 'proportional'], ['logarithmic', 'logarithmic']]);
 const zScaleChoices: ReadonlyMap<string, AxisScale> = new Map([['proportional', 'proportional'], ['logarithmic', 'logarithmic']]);
@@ -396,7 +398,7 @@ class Reader {
         const title = optionalString(root, 'title', '');
         const surfaceElement = jsonMember(root, 'surface');
         if (surfaceElement !== undefined) {
-            for (const other of ['axis', 'series', 'referenceLines', 'eventMarks', 'stackLabels']) {
+            for (const other of ['axis', 'series', 'referenceLines', 'eventMarks', 'stackLabels', 'round']) {
                 if (jsonMember(root, other) !== undefined) {
                     throw refuse(other, `${other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.`);
                 }
@@ -415,9 +417,13 @@ class Reader {
         if (!isJsonArray(seriesArray) || seriesArray.length === 0) {
             throw refuse('series', 'series is missing: a Chart Spec lists at least one series.');
         }
+        const round = jsonMember(root, 'round') === undefined ? undefined : choice(root, 'round', '', roundChoices, 'the shape a stack of shares is drawn in');
+        if (round !== undefined) {
+            checkRound(round, root, axisElement, values, seriesArray);
+        }
         this.#groupColumns = groupColumnsOf(axisElement, values);
         this.#gather(seriesArray);
-        const read = seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values));
+        const read = seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values, round));
         const placed = this.#summed(placedSeries(read));
         const notes = notesOf(root);
         const axisTitle = optionalString(axisElement, 'title', 'axis');
@@ -450,6 +456,10 @@ class Reader {
             defined(path, () => new ChartDefinition({ axis: uncoded, series: [own] }));
         }
         const series = placed.map(p => p.series);
+        const shaped = round === undefined ? {} : { round };
+        if (round !== undefined) {
+            defined('round', () => new ChartDefinition({ axis, series, round }));
+        }
         const linesElement = jsonMember(root, 'referenceLines');
         const referenceLines = linesElement === undefined ? [] : this.#referenceLines(linesElement, values, read, series, defined('', () => new ChartDefinition({ axis, series })));
         const eventsElement = jsonMember(root, 'eventMarks');
@@ -464,7 +474,7 @@ class Reader {
         const remarks = [...this.#remarks];
         return new ChartSpecReading({
             title: title === undefined ? '' : title,
-            definition: defined('', () => new ChartDefinition({ axis, series, notes: [...notes, ...remarks], referenceLines, eventMarks, ...totals })),
+            definition: defined('', () => new ChartDefinition({ axis, series, notes: [...notes, ...remarks], referenceLines, eventMarks, ...totals, ...shaped })),
             remarks,
         });
     }
@@ -958,7 +968,7 @@ class Reader {
         }
     }
 
-    #series(s: JsonValue, path: string, values: AxisValues): SeriesRead {
+    #series(s: JsonValue, path: string, values: AxisValues, round: RoundShape | undefined): SeriesRead {
         if (!isJsonObject(s)) {
             throw refuse(path, `${path} is a JSON object.`);
         }
@@ -974,11 +984,18 @@ class Reader {
         const handle = requiredString(s, 'data', path, 'the Data Handle of the table its values are read from');
         const answer = this.#answers?.[this.#answered++];
         const table = answer === undefined ? this.#table(handle, `${path}.data`) : answer.points;
-        const x = requiredColumn(s, 'x', path, handle, table);
-        this.#checkGroups(table, x, path, handle);
+        // A round chart may leave x out: its rows are the slices of one circle, named by their stack (ADR-0902).
+        const x = round === undefined ? requiredColumn(s, 'x', path, handle, table) : optionalColumn(s, 'x', path, handle, table);
+        if (x !== undefined) {
+            this.#checkGroups(table, x, path, handle);
+        }
         const rows = table.rowCount;
         const positions: number[] = [];
         for (let r = 0; r < rows; r++) {
+            if (x === undefined) {
+                positions.push(this.#labels.at([requiredString(s, 'stack', path, 'the whole its shares are of')]));
+                continue;
+            }
             const value = cell(table, x, r, handle);
             positions.push(values === 'labels' && typeof value === 'string'
                 ? this.#labels.at([...groupNames(table, this.#groupColumns, r, handle), value])
@@ -1140,7 +1157,7 @@ class Reader {
         const labelsElement = jsonMember(s, 'pointLabels');
         const pointLabels = labelsElement === undefined ? undefined : pointLabelsOf(labelsElement, `${path}.pointLabels`, kind, kindText);
         if (kind !== 'observation') {
-            this.#onePosition(positions, split, splitColumn, values, kindText, path, handle, answer === undefined);
+            this.#onePosition(positions, split, splitColumn, values, kindText, path, handle, answer === undefined, x !== undefined);
         }
         const series: ChartSeriesOptions = {
             id, name, kind,
@@ -1213,7 +1230,7 @@ class Reader {
     // A line holds one value a position (ADR-0811): two rows at one are refused in the data's words, naming `split`,
     // since a long table read without it is the usual cause.
     #onePosition(positions: readonly number[], split: readonly SplitValue[] | undefined, column: string | undefined, values: AxisValues, kind: string,
-        path: string, handle: string, splittable: boolean): void {
+        path: string, handle: string, splittable: boolean, placed: boolean): void {
         const holds = `${/^[aeiou]/u.test(kind) ? 'an' : 'a'} ${kind} holds one value a position`;
         // Two rows of one label may be two series' or two positions': the Other of two regions (ADR-0755).
         const apart = values === 'labels' && this.#groupColumns.length === 0 ? 'in split, or in axis.groups where they are two positions' : 'in split';
@@ -1222,6 +1239,10 @@ class Reader {
             for (const r of rows) {
                 const x = elementAt(positions, r);
                 const before = seen.get(x);
+                if (before !== undefined && !placed) {
+                    throw refuse(`${path}.x`, `${path}.x is left out, so its rows are the slices of one circle, and rows ${String(before + 1)} and ${String(r + 1)} of "${handle}" are both ${
+                        value === undefined ? 'one slice\'s' : `the slice of ${String(column)} "${value}"`}: name the column whose values are circles of their own in x, or aggregate them first.`);
+                }
                 if (before !== undefined) {
                     const at = values === 'labels' ? this.#labels.nameOf(x) : writePlaced(x, values);
                     const both = `${path}.x: rows ${String(before + 1)} and ${String(r + 1)} of "${handle}" both stand at ${at}`;
@@ -1259,6 +1280,46 @@ class Reader {
         }
         const expected = values === 'dates' ? 'a date' : values === 'numbers' ? 'a number' : 'a label';
         throw refuse(path, `${path}: row ${String(row + 1)} of "${handle}" holds "${cellText(value)}", but the axis is ${values} and needs ${expected}.`);
+    }
+}
+
+// What a chart drawn round cannot be read with, refused by the path that says it (ADR-0902), before its rows are read.
+function checkRound(round: RoundShape, root: JsonObject, axis: JsonObject, values: AxisValues, series: readonly JsonValue[]): void {
+    const a = `a ${round}`;
+    if (values !== 'labels') {
+        throw refuse('axis.values', `axis.values is "${values}", and ${a} is a circle for each name of an axis of labels.`);
+    }
+    if (optionalBool(axis, 'down', 'axis') === true) {
+        throw refuse('axis.down', `axis.down runs the names down an axis, and ${a} has none.`);
+    }
+    for (const key of ['referenceLines', 'eventMarks']) {
+        if (jsonMember(root, key) !== undefined) {
+            throw refuse(key, `${key} stand on an axis, and ${a} has none.`);
+        }
+    }
+    const own = series.map((s, i) => ({ s, path: `series[${String(i)}]` })).filter((o): o is { readonly s: JsonObject; readonly path: string } => isJsonObject(o.s));
+    for (const { s, path } of own) {
+        const kind = jsonMember(s, 'kind');
+        if (typeof kind === 'string' && kinds.has(kind) && kind !== 'amount' && kind !== 'level') {
+            throw refuse(`${path}.kind`, `${path}.kind "${kind}" is no part of a whole: the slices of ${a} are of kind amount or level.`);
+        }
+        if (optionalString(s, 'stack', path) === undefined) {
+            throw refuse(`${path}.stack`, `${path}.stack is missing: ${a} is drawn of the shares of one stack, so every series names it, such as "stack": "Exposure".`);
+        }
+        if (optionalBool(s, 'share', path) !== true) {
+            throw refuse(`${path}.share`, `${path}.share is missing: ${a} is drawn of shares, so every series says "share": true.`);
+        }
+    }
+    const [first] = own;
+    if (series.length === 1 && first !== undefined && optionalString(first.s, 'split', first.path) === undefined) {
+        throw refuse(`${first.path}.split`, `${first.path}.split is missing: the slices of ${a} are its series, so split names the column whose values are the slices, and x the column of the circles; without x there is one circle.`);
+    }
+    const unplaced = own.find(o => optionalString(o.s, 'x', o.path) === undefined);
+    if (unplaced !== undefined && own.some(o => optionalString(o.s, 'x', o.path) !== undefined)) {
+        throw refuse(`${unplaced.path}.x`, `${unplaced.path}.x is missing: other series of the chart name theirs, and every series stands in the same circles.`);
+    }
+    if (unplaced !== undefined && jsonMember(axis, 'groups') !== undefined) {
+        throw refuse('axis.groups', 'axis.groups says which groups the names in x stand in, and no series names x.');
     }
 }
 
@@ -1979,7 +2040,7 @@ function optionalBool(o: JsonObject, key: string, path: string): boolean | undef
 }
 
 function choice<T>(o: JsonObject, key: string, path: string, choices: ReadonlyMap<string, T>, what: string): T {
-    const at = `${path}.${key}`;
+    const at = path === '' ? key : `${path}.${key}`;
     const names = [...choices.keys()].join(', ');
     const text = optionalString(o, key, path);
     if (text === undefined) {

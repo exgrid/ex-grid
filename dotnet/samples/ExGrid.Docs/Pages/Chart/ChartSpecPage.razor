@@ -82,6 +82,12 @@
             gives each one's highest and lowest share.
         </p>
         <p>
+            <code>"round": "pie"</code> or <code>"donut"</code> at the top of the spec draws such shares as
+            <a href="exchart/series#pies-and-donuts">circles</a> (ADR-0902). A table with a row a slice needs no <code>x</code>: it is one circle,
+            named by its stack, as the "A pie" button shows. With an <code>x</code> each of its values is a circle of its own, as
+            "A donut a currency" does. A pie of a series that is no share, or with a limit on it, is refused in words that say what to write.
+        </p>
+        <p>
             Without a split, two rows of a line at one position are refused, naming the rows, the position and
             <code>split</code>, since the chart never adds up or picks one of them. A split is not said beside
             <code>edges</code>, or a <code>colour</code> or <code>size</code> read from a column, and a series read through a

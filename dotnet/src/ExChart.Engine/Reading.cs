@@ -68,14 +68,7 @@ public static class ChartReadings
         ArgumentNullException.ThrowIfNull(view);
         var p = scene.Panels[panel];
         var axis = definition.Axis;
-        var byId = definition.Series.ToDictionary(s => s.Id);
-        var visible = p.Series.Select(piece => byId[piece.Id]).ToList();
-        var lines = p.Series.Select(piece => byId[piece.Id].Kind == SeriesKind.PriceRange
-            ? Candle(byId[piece.Id], piece, p, scene, axis, position)
-            : Line(byId[piece.Id], piece, p, axis, position, visible, definition.Series)).ToList();
-        var totals = p.VolumeOf is null
-            ? TotalsAt(definition, p, visible, position).Concat(visible.SelectMany(s => StandsAt(s, axis, position))).ToEquatableList()
-            : EquatableList<ReadingTotal>.Empty;
+        var (lines, totals) = HeldAt(definition, scene, position, p);
 
         // A header line, the lines, the "more" line and the totals, all inside the plot's height; what happened there takes what the lines leave, or half.
         var height = Math.Max(1, (int)Math.Floor(p.Plot.Height / metrics.LineHeight) - 2 - totals.Count);
@@ -87,6 +80,44 @@ public static class ChartReadings
         // Top to bottom as they stand; where the bars lie, that is the definition's order (ADR-0753).
         var ordered = shown.OrderBy(l => scene.Down ? 0 : l.Y ?? double.PositiveInfinity).ThenBy(l => lines.IndexOf(l)).ToEquatableList();
         return new ChartReading(written, ordered, lines.Count - shown.Count) { Totals = totals, Events = events.ToEquatableList(), MoreEvents = moreEvents };
+    }
+
+    // Every line and every total of a panel at a position, whatever has room.
+    private static (List<ReadingLine> Lines, EquatableList<ReadingTotal> Totals) HeldAt(ChartDefinition definition, ChartScene scene, double position, PanelScene p)
+    {
+        var axis = definition.Axis;
+        var byId = definition.Series.ToDictionary(s => s.Id);
+        var visible = p.Series.Select(piece => byId[piece.Id]).ToList();
+        var lines = p.Series.Select(piece => byId[piece.Id].Kind == SeriesKind.PriceRange
+            ? Candle(byId[piece.Id], piece, p, scene, axis, position)
+            : Line(byId[piece.Id], piece, p, axis, position, visible, definition.Series)).ToList();
+        return (lines, p.VolumeOf is null
+            ? TotalsAt(definition, p, visible, position).Concat(visible.SelectMany(s => StandsAt(s, axis, position))).ToEquatableList()
+            : EquatableList<ReadingTotal>.Empty);
+    }
+
+    /// <summary>
+    /// What the tooltip says over a slice of a chart drawn round (ADR-0902): its series and the whole's total, or over a ring with no shares every
+    /// series and why.
+    /// </summary>
+    /// <param name="definition">The chart.</param>
+    /// <param name="scene">The scene it was laid out as.</param>
+    /// <param name="slice">The slice, counted through the circles in their order, a ring with no shares as one.</param>
+    public static ChartReading OfSlice(ChartDefinition definition, ChartScene scene, int slice)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(scene);
+        var pointed = Round.Pointed(scene.Circles);
+        if (slice < 0 || slice >= pointed.Count)
+            throw new ArgumentOutOfRangeException(nameof(slice), $"The scene has no slice {slice}; it has {pointed.Count}.");
+        var circle = scene.Circles[pointed[slice].Circle];
+        var own = pointed[slice].Slice is { } i ? circle.Slices[i].SeriesId : null;
+        var (lines, totals) = HeldAt(definition, scene, circle.Position, scene.Panels[0]);
+        // A circle whose position has no name is called by its stack.
+        var written = definition.Axis.Write(circle.Position);
+        // A slice is filled as a bar is, whichever kind its series is of.
+        return new ChartReading(string.IsNullOrWhiteSpace(written) ? definition.Series[0].Stack! : written,
+            lines.Where(l => own is null || l.Id == own).Select(l => l with { Kind = SeriesKind.Amount, Stacked = false }).ToEquatableList(), 0) { Totals = totals };
     }
 
     /// <summary>What the tooltip says over a dot of the strip (ADR-0815): each of its Event Marks with its text, as many as fit the first plot's height.</summary>

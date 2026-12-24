@@ -6,7 +6,7 @@ import { axisTitle } from './csv';
 import type { ChartDefinition } from './definition';
 import { summaryOfEvents } from './event-marks';
 import { forecastAt, standForecastAt, sumMeaning } from './forecast';
-import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, ForecastPart } from './model';
+import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, ForecastPart, RoundShape } from './model';
 import { defined, elementAt } from './must';
 import { firstBy, greatest, least } from './numbers';
 import { valueRange } from './point-scales';
@@ -28,7 +28,7 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
     if (title !== undefined && title.trim() !== '') {
         parts.push(`${title.trim().replace(/\.+$/, '')}.`);
     }
-    parts.push(`${axisTitle(axis)}, ${writePosition(axis, scene.xFrom)} to ${writePosition(axis, scene.xTo)}.`);
+    parts.push(scene.round !== null && definition.series.length > 0 ? circles(definition, scene, scene.round) : `${axisTitle(axis)}, ${writePosition(axis, scene.xFrom)} to ${writePosition(axis, scene.xTo)}.`);
     // What stands on the axis of the positions, once however many panels it runs through (ADR-0814).
     parts.push(...new Set(scene.panels.flatMap(p => p.referenceLines.filter(l => l.axis === 'positions').map(l => `${l.says}.`))));
     const events = summaryOfEvents(definition.eventMarks, axis, definition.series, scene.eventStrip);
@@ -63,6 +63,18 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
     return parts.join(' ');
 }
 
+// What a round chart shows (ADR-0902): one circle, or how many and of what.
+function circles({ axis }: ChartDefinition, { xFrom, xTo }: ChartScene, shape: RoundShape): string {
+    const count = namesIn(axis, xFrom, xTo);
+    const [from, to] = [writePosition(axis, xFrom), writePosition(axis, xTo)];
+    return count === 1 ? `A ${shape}${from.trim() === '' ? '' : ` of ${from}`}.` : `${String(count)} ${shape}s, ${axis.title === '' ? '' : `${axis.title}, `}${from} to ${to}.`;
+}
+
+const namesIn = (axis: ChartAxis, from: number, to: number): number => axis.labels.filter((_, i) => i >= from && i <= to).length;
+
+// One circle alone has no highest or lowest position to name (ADR-0902).
+const isOne = (axis: ChartAxis, scene: ChartScene): boolean => scene.round !== null && namesIn(axis, scene.xFrom, scene.xTo) === 1;
+
 function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene, definition: ChartDefinition): string {
     if (s.kind === 'observation') {
         const seen = valued(s.points.filter(p => p.x >= scene.xFrom && p.x <= scene.xTo));
@@ -94,7 +106,7 @@ function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene, definition: 
         return `${s.name}: no value in range.`;
     }
     if (s.share) {
-        return shares(s, seen, axis, definition);
+        return shares(s, seen, axis, definition, isOne(axis, scene));
     }
     const max = firstBy(seen, p => toNumber(p.y), (a, b) => a > b);
     const at = (p: Valued): string => `${writeValue(s, p.y)} at ${writePosition(axis, p.x)}${expected(forecastAt(s, p.x))}`;
@@ -108,12 +120,17 @@ function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene, definition: 
 }
 
 // A series drawn as its share of a Stack (ADR-0901): the highest it is, and the lowest where it is not the same throughout.
-function shares(s: ChartSeries, seen: readonly Valued[], axis: ChartAxis, definition: ChartDefinition): string {
+function shares(s: ChartSeries, seen: readonly Valued[], axis: ChartAxis, definition: ChartDefinition, one: boolean): string {
     const wholes = stackOf([s], s, definition.series)?.shares?.wholes;
     const held = seen.flatMap(p => {
         const whole = wholes?.get(p.x);
         return whole === undefined ? [] : [{ x: p.x, share: toNumber(p.y) / whole + 0 }];
     });
+    if (one) {
+        const { x, y } = elementAt(seen, 0);
+        const [own] = held;
+        return `${s.name}: ${writeValue(s, y)}${own === undefined ? '' : `, ${writeShare(own.share)} of ${String(s.stack)}`}${expected(forecastAt(s, x))}.`;
+    }
     const said = `${s.name} (share of ${String(s.stack)})`;
     if (held.length === 0) {
         return `${said}: none in range.`;
@@ -171,18 +188,19 @@ function totals(members: readonly ChartSeries[], visible: ReadonlySet<string>, a
         const first = elementAt(stack.members, 0);
         const said = (which: string, p: Valued): string => {
             const meaning = sumMeaning(stack.members, p.x);
-            return `${which} ${writeValue(first, p.y)} at ${writePosition(axis, p.x)}${meaning === null ? '' : ` (${meaning})`}`;
+            const value = writeValue(first, p.y);
+            return `${isOne(axis, scene) ? value : `${which} ${value} at ${writePosition(axis, p.x)}`}${meaning === null ? '' : ` (${meaning})`}`;
         };
         const parts: string[] = [];
         if (seen.length > 0) {
             parts.push(said('maximum', firstBy(seen, p => toNumber(p.y), (a, b) => a > b)));
             const min = firstBy(seen, p => toNumber(p.y), (a, b) => a < b);
-            if (toNumber(min.y) < 0) {
+            if (toNumber(min.y) < 0 && !isOne(axis, scene)) {
                 parts.push(said('minimum', min));
             }
         }
         if (lacking.length > 0) {
-            parts.push(`none at ${lacking.length === 1 ? writePosition(axis, elementAt(lacking, 0).x) : `${String(lacking.length)} positions`}`);
+            parts.push(isOne(axis, scene) ? 'none' : `none at ${lacking.length === 1 ? writePosition(axis, elementAt(lacking, 0).x) : `${String(lacking.length)} positions`}`);
         }
         const shown = stack.members.length < whole.members.length ? ` of ${String(stack.members.length)} of ${String(whole.members.length)} series` : '';
         return parts.length === 0 ? [] : [`${stack.name} total${shown}: ${parts.join(', ')}.`];

@@ -1,0 +1,13 @@
+@using ExChart.Components
+@using ExChart
+
+<ExChart Definition="RegionalMix.Latest" Title="Exposure by region, Q2 2026, USD m" Width="640" Height="340" OnPointClick="Clicked" />
+<p role="status">@_clicked</p>
+<ExChart Definition="RegionalMix.Donuts" Title="Exposure by region and quarter, USD m" Width="720" Height="300" />
+<ExChart Definition="RegionalMix.RoundNoWhole" Title="Income by desk, share of the quarter" Width="720" Height="300" />
+
+@code {
+    private string _clicked = "Click a slice.";
+
+    private void Clicked(ChartPointClick click) => _clicked = $"Clicked: {click.SeriesId}";
+}

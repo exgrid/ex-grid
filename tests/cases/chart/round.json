@@ -1,0 +1,2113 @@
+{
+  "about": "A Stack of shares drawn round (ADR-0902): where the circles and their slices stand with series hidden and where there are no shares, what is labelled inside, beside and in a hole, what the pointer is over, what is read and said, and what is refused.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0902: one position is one circle, its slices clockwise from the top in the order handed in",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Tokyo"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "round", "is": "pie"},
+        {"at": "circles", "count": true, "is": 1},
+        {"at": "circles.0.slices", "map": "seriesId", "is": ["a", "b", "c"]},
+        {"at": "circles.0.slices", "map": "from", "is": [0, 0.5, 0.8]},
+        {"at": "circles.0.slices", "map": "to", "is": [0.5, 0.8, 1]},
+        {"at": "circles.0.name", "is": "Tokyo"},
+        {"at": "circles.0.hole", "is": 0},
+        {"at": "circles.0.whole", "is": true},
+        {"at": "circles.0.x", "near": 1e-06, "is": 300},
+        {"at": "circles.0.y", "near": 1e-06, "is": 167.75},
+        {"at": "circles.0.radius", "near": 1e-06, "is": 124.25},
+        {"at": "circles.0.nameY", "near": 1e-06, "is": 33},
+        {"at": "notes", "is": ["Exposure: drawn as shares of its total."]}
+      ]
+    },
+    {
+      "name": "ADR-0902: a chart drawn round has a panel with no axes, and no ticks across",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Tokyo"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.left", "is": null},
+        {"at": "panels.0.right", "is": null},
+        {"at": "xTicks", "empty": true},
+        {"at": "panels.0.series", "map": "id", "is": ["a", "b", "c"]},
+        {"at": "panels.0.legend", "map": "name", "is": ["Swaps", "Options", "Futures"]},
+        {"at": "panels.0.legend", "map": "kind", "is": ["amount", "amount", "amount"]}
+      ]
+    },
+    {
+      "name": "ADR-0902: a chart with axes has no circles",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 1], [1, 2]]}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "round", "is": null}, {"at": "circles", "empty": true}]
+    },
+    {
+      "name": "ADR-0902: a donut is a pie with a hole of 0.6 of its radius",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Tokyo"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "donut"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "round", "is": "donut"},
+        {"at": "circles.0.radius", "near": 1e-06, "is": 124.25},
+        {"at": "circles.0.hole", "near": 1e-06, "is": 74.55},
+        {"at": "circles.0.slices", "map": "from", "is": [0, 0.5, 0.8]},
+        {"at": "circles.0.slices", "map": "to", "is": [0.5, 0.8, 1]}
+      ]
+    },
+    {
+      "name": "ADR-0902: each position is a circle of its own whole, all of one size, in one row where that is largest",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50], [1, 20], [2, 10], [3, 25]]},
+          {
+            "id": "b",
+            "name": "Options",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 30], [1, 30], [2, 10], [3, 25]]
+          },
+          {
+            "id": "c",
+            "name": "Futures",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 20], [1, 50], [2, 20], [3, 50]]
+          }
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "circles", "map": "name", "is": ["Q1", "Q2", "Q3", "Q4"]},
+        {"at": "circles.1.slices", "map": "from", "is": [0, 0.2, 0.5]},
+        {"at": "circles.1.slices", "map": "to", "is": [0.2, 0.5, 1]},
+        {"at": "circles.3.slices", "map": "from", "is": [0, 0.25, 0.5]},
+        {"at": "circles.3.slices", "map": "to", "is": [0.25, 0.5, 1]},
+        {"at": "circles", "map": "radius", "differences": true, "is": [0, 0, 0]},
+        {"at": "circles", "map": "y", "differences": true, "is": [0, 0, 0]},
+        {"at": "circles.0.radius", "near": 1e-06, "is": 67.75},
+        {"at": "circles", "map": "x", "evenlySpaced": true},
+        {"at": "positions", "map": "0", "is": [0, 1, 2, 3]}
+      ]
+    },
+    {
+      "name": "ADR-0902: circles stand in as many rows as make them largest",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50], [1, 20], [2, 10], [3, 25]]},
+          {
+            "id": "b",
+            "name": "Options",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 30], [1, 30], [2, 10], [3, 25]]
+          },
+          {
+            "id": "c",
+            "name": "Futures",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 20], [1, 50], [2, 20], [3, 50]]
+          }
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 300, "height": 420}},
+      "expect": [
+        {"at": "circles", "map": "x", "is": [75.5, 224.5, 75.5, 224.5], "near": 1e-06},
+        {"at": "circles", "map": "y", "is": [127.75, 127.75, 327.75, 327.75], "near": 1e-06},
+        {"at": "circles.0.radius", "near": 1e-06, "is": 67.5}
+      ]
+    },
+    {
+      "name": "ADR-0902: hiding a series leaves its place empty and moves no other slice",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Tokyo"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"hidden": ["b"]}},
+      "expect": [
+        {"at": "circles.0.slices", "map": "seriesId", "is": ["a", "c"]},
+        {"at": "circles.0.slices", "map": "from", "is": [0, 0.8]},
+        {"at": "circles.0.slices", "map": "to", "is": [0.5, 1]},
+        {"at": "panels.0.legend", "map": "hidden", "is": [false, true, false]},
+        {"at": "notes", "is": ["Exposure: drawn as shares of its total, hidden series included."]}
+      ]
+    },
+    {
+      "name": "ADR-0902: with every series hidden the rings and the legend stay",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Tokyo"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"hidden": ["a", "b", "c"]}},
+      "expect": [
+        {"at": "circles", "count": true, "is": 1},
+        {"at": "circles.0.slices", "empty": true},
+        {"at": "panels.0.legend", "count": true, "is": 3},
+        {"at": "notes", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0902: a position with no whole is an empty ring, and the notes count each reason",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30], [1, 20], [2, 0], [3, 5]]},
+          {
+            "id": "b",
+            "name": "Options",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 10], [1, null], [2, 0], [3, -5]]
+          }
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "circles", "map": "whole", "is": [true, false, false, false]},
+        {"at": "circles.1.slices", "empty": true},
+        {"at": "circles", "map": "name", "is": ["Q1", "Q2", "Q3", "Q4"]},
+        {
+          "at": "notes",
+          "is": [
+            "Exposure: drawn as shares of its total.",
+            "Exposure: no shares at 1 position, where a series has no value.",
+            "Exposure: no shares at 1 position, where values of both signs stand in it.",
+            "Exposure: no shares at 1 position, where its total is zero."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0902: a series with no point at a position leaves no whole there",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30], [1, 20]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 10]]}
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "circles", "map": "whole", "is": [true, false]}]
+    },
+    {
+      "name": "ADR-0902: values below zero have shares as any others do",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Costs"]},
+        "series": [
+          {"id": "a", "name": "Rent", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, -30]]},
+          {"id": "b", "name": "Staff", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, -70]]}
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "circles.0.slices", "map": "from", "is": [0, 0.3]}, {"at": "circles.0.slices", "map": "to", "is": [0.3, 1]}]
+    },
+    {
+      "name": "ADR-0902: a slice of nothing starts where it ends",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Swaps",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 30]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "b",
+            "name": "Options",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 0]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "c",
+            "name": "Futures",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 10]],
+            "pointLabels": {"at": ["all"]}
+          }
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "circles.0.slices", "map": "from", "is": [0, 0.75, 0.75]},
+        {"at": "circles.0.slices", "map": "to", "is": [0.75, 0.75, 1]},
+        {"at": "panels.0.labels", "map": "text", "is": ["75%", "25%"]},
+        {"at": "notes", "is": ["Exposure: drawn as shares of its total."]}
+      ]
+    },
+    {
+      "name": "ADR-0902: a series alone is the whole circle",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Swaps",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 30]],
+            "pointLabels": {"at": ["all"]}
+          }
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "circles.0.slices", "map": "from", "is": [0]},
+        {"at": "circles.0.slices", "map": "to", "is": [1]},
+        {"at": "panels.0.labels", "map": "text", "is": ["100%"]}
+      ]
+    },
+    {
+      "name": "ADR-0902: Levels are drawn round as Amounts are",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Cash",
+            "kind": "level",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 30], [1, 20]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "b",
+            "name": "Bonds",
+            "kind": "level",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 10], [1, 60]],
+            "pointLabels": {"at": ["all"]}
+          }
+        ],
+        "round": "pie",
+        "stackLabels": {"at": ["all"]}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "circles.0.slices", "map": "from", "is": [0, 0.75]},
+        {"at": "circles.0.slices", "map": "to", "is": [0.75, 1]},
+        {"at": "circles.1.slices", "map": "from", "is": [0, 0.25]},
+        {"at": "circles.1.slices", "map": "to", "is": [0.25, 1]},
+        {"at": "panels.0.legend", "map": "kind", "is": ["amount", "amount"]},
+        {"at": "panels.0.labels", "map": "text", "is": ["40", "75%", "25%", "80", "25%", "75%"], "near": 1e-06}
+      ]
+    },
+    {
+      "name": "ADR-0902: a narrowed range shows the circles in it",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50], [1, 20], [2, 10], [3, 25]]},
+          {
+            "id": "b",
+            "name": "Options",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 30], [1, 30], [2, 10], [3, 25]]
+          },
+          {
+            "id": "c",
+            "name": "Futures",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 20], [1, 50], [2, 20], [3, 50]]
+          }
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"from": 1, "to": 2}},
+      "expect": [{"at": "circles", "map": "name", "is": ["Q2", "Q3"]}, {"at": "circles", "map": "position", "is": [1, 2]}]
+    },
+    {
+      "name": "ADR-0902: a label stands inside its slice, on a tag, where the whole of it fits",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Swaps",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 50]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "b",
+            "name": "Options",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 30]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "c",
+            "name": "Futures",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 20]],
+            "pointLabels": {"at": ["all"]}
+          }
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["50%", "30%", "20%"]},
+        {"at": "panels.0.labels", "map": "leader", "is": [null, null, null]},
+        {"at": "panels.0.labels", "map": "anchor", "is": ["middle", "middle", "middle"]},
+        {
+          "at": "panels.0.labels.0",
+          "near": 1e-06,
+          "is": {
+            "seriesId": "a",
+            "stack": null,
+            "point": 0,
+            "text": "50%",
+            "x": 380.7625,
+            "y": 167.75,
+            "anchor": "middle",
+            "leader": null,
+            "tag": {"x": 365.829166667, "y": 162.15, "width": 29.866666667, "height": 11.2}
+          }
+        },
+        {"at": "notes", "is": ["Exposure: drawn as shares of its total."]}
+      ]
+    },
+    {
+      "name": "ADR-0902: a label that does not fit stands beside the circle, joined to its slice, and the circle gives way",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Swaps",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 820]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "b",
+            "name": "Options",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 410]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "c",
+            "name": "Futures",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 260]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "d",
+            "name": "Bonds",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 120]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "e",
+            "name": "Repo",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 36]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "f",
+            "name": "Cash",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 12]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "g",
+            "name": "Other",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 3]],
+            "pointLabels": {"at": ["all"]}
+          }
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 470, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["49.4%", "24.7%", "15.7%", "7.2%", "2.2%", "0.7%", "0.2%"], "near": 1e-06},
+        {"at": "circles.0.radius", "near": 1e-06, "is": 103.25},
+        {
+          "at": "panels.0.labels.2",
+          "near": 1e-06,
+          "is": {
+            "seriesId": "c",
+            "stack": null,
+            "point": 0,
+            "text": "15.7%",
+            "x": 174.058221197,
+            "y": 146.639730478,
+            "anchor": "middle",
+            "leader": null,
+            "tag": {"x": 150.724887864, "y": 141.039730478, "width": 46.666666667, "height": 11.2}
+          }
+        },
+        {
+          "at": "panels.0.labels.6",
+          "near": 1e-06,
+          "is": {
+            "seriesId": "g",
+            "stack": null,
+            "point": 0,
+            "text": "0.2%",
+            "x": 121.25,
+            "y": 64.5,
+            "anchor": "end",
+            "leader": {"x1": 234.414146236, "y1": 71.501662118, "x2": 123, "y2": 64.5},
+            "tag": null
+          }
+        },
+        {"at": "notes", "is": ["Exposure: drawn as shares of its total.", "Exposure: 1 slice is too thin to see."]}
+      ]
+    },
+    {
+      "name": "ADR-0902: labels beside a circle are a line apart at the least",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["All"]},
+        "series": [
+          {
+            "id": "s0",
+            "name": "S1",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 10]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s1",
+            "name": "S2",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 11]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s2",
+            "name": "S3",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 12]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s3",
+            "name": "S4",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 13]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s4",
+            "name": "S5",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 14]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s5",
+            "name": "S6",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 15]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s6",
+            "name": "S7",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 16]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s7",
+            "name": "S8",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 17]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s8",
+            "name": "S9",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 18]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s9",
+            "name": "S10",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 19]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s10",
+            "name": "S11",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 20]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s11",
+            "name": "S12",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 21]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s12",
+            "name": "S13",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 22]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s13",
+            "name": "S14",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 23]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s14",
+            "name": "S15",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 24]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s15",
+            "name": "S16",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 25]],
+            "pointLabels": {"at": ["all"]}
+          }
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 470, "height": 320}},
+      "expect": [
+        {"at": "panels.0.labels", "count": true, "is": 16},
+        {
+          "at": "panels.0.labels",
+          "map": "y",
+          "is": [
+            157.344533071,
+            180.622514203,
+            205.920905491,
+            169.175914406,
+            135.085814438,
+            114.014473638,
+            64.5,
+            78.5,
+            92.5,
+            108.725244128,
+            219.333819124,
+            258.665103179,
+            289.336371262,
+            304.387431414,
+            298.25197047,
+            268.820228642
+          ],
+          "near": 1e-06
+        },
+        {
+          "at": "panels.0.labels",
+          "map": "anchor",
+          "is": [
+            "middle",
+            "middle",
+            "middle",
+            "middle",
+            "middle",
+            "middle",
+            "start",
+            "start",
+            "start",
+            "start",
+            "start",
+            "start",
+            "start",
+            "start",
+            "end",
+            "end"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0902: where there is no height for every label the largest shares keep theirs",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["All"]},
+        "series": [
+          {
+            "id": "s0",
+            "name": "S1",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 10]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s1",
+            "name": "S2",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 11]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s2",
+            "name": "S3",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 12]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s3",
+            "name": "S4",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 13]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s4",
+            "name": "S5",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 14]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s5",
+            "name": "S6",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 15]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s6",
+            "name": "S7",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 16]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s7",
+            "name": "S8",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 17]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s8",
+            "name": "S9",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 18]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s9",
+            "name": "S10",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 19]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s10",
+            "name": "S11",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 20]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s11",
+            "name": "S12",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 21]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s12",
+            "name": "S13",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 22]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s13",
+            "name": "S14",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 23]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s14",
+            "name": "S15",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 24]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "s15",
+            "name": "S16",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 25]],
+            "pointLabels": {"at": ["all"]}
+          }
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 360, "height": 190}},
+      "expect": [
+        {"at": "circles.0.radius", "near": 1e-06, "is": 41.25},
+        {
+          "at": "panels.0.labels",
+          "map": "y",
+          "is": [91, 105, 119, 133, 147, 161, 175, 173.387665726, 159.387665726, 140.626667549, 116.541820277, 94.291442687, 80.291442687],
+          "near": 1e-06
+        },
+        {
+          "at": "panels.0.labels",
+          "map": "text",
+          "is": ["4.6%", "5%", "5.4%", "5.7%", "6.1%", "6.4%", "6.8%", "7.1%", "7.5%", "7.9%", "8.2%", "8.6%", "8.9%"],
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "near": 1e-06,
+          "is": [
+            "Exposure: drawn as shares of its total.",
+            "Labels left out, which would lie over another label or a mark: S1 1 of 1, S2 1 of 1, S3 1 of 1.",
+            "Colours repeat: there are more series than colours. The legend and the tooltip name each series."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0902: labels no circle can give way to are left out and counted",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["USD", "EUR", "GBP", "JPY", "AUD"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Swaps",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 820], [1, 640], [2, 310], [3, 280], [4, 500]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "b",
+            "name": "Options",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 410], [1, 280], [2, 110], [3, 80], [4, 200]],
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "c",
+            "name": "Futures",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 260], [1, 190], [2, 95], [3, 40], [4, 0]],
+            "pointLabels": {"at": ["all"]}
+          }
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 420, "height": 200}},
+      "expect": [
+        {
+          "at": "notes",
+          "near": 1e-06,
+          "is": [
+            "Exposure: drawn as shares of its total.",
+            "Labels left out, which would lie over another label or a mark: Swaps 3 of 5, Options 5 of 5, Futures 4 of 4."
+          ]
+        },
+        {"at": "panels.0.labels", "map": "text", "is": ["55%", "70%"], "near": 1e-06}
+      ]
+    },
+    {
+      "name": "ADR-0902: a label too wide for any place is left out and counted, and the others keep theirs",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Swaps",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 50]],
+            "pointLabels": {"at": ["all"], "text": ["series", "value"]}
+          },
+          {
+            "id": "b",
+            "name": "Obligations of sovereign issuers in emerging markets",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 40]],
+            "pointLabels": {"at": ["all"], "text": ["series", "value"]}
+          },
+          {
+            "id": "c",
+            "name": "Repo",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 6]],
+            "pointLabels": {"at": ["all"], "text": ["series", "value"]}
+          },
+          {
+            "id": "d",
+            "name": "Cash",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 4]],
+            "pointLabels": {"at": ["all"], "text": ["series", "value"]}
+          }
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 420, "height": 260}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["Swaps: 50%", "Repo: 6%", "Cash: 4%"], "near": 1e-06},
+        {"at": "circles.0.radius", "near": 1e-06, "is": 76.25},
+        {
+          "at": "notes",
+          "near": 1e-06,
+          "is": [
+            "Exposure: drawn as shares of its total.",
+            "Labels left out, which would lie over another label or a mark: Obligations of sovereign issuers in emerging markets 1 of 1."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0902: a label names its series where its text asks for it",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Swaps",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 50]],
+            "pointLabels": {"at": ["all"], "text": ["series", "value"]}
+          },
+          {
+            "id": "b",
+            "name": "Options",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 30]],
+            "pointLabels": {"at": ["all"], "text": ["series", "value"]}
+          },
+          {
+            "id": "c",
+            "name": "Futures",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 20]],
+            "pointLabels": {"at": ["all"], "text": ["series", "value"]}
+          }
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "panels.0.labels", "map": "text", "is": ["Swaps: 50%", "Options: 30%", "Futures: 20%"], "near": 1e-06}]
+    },
+    {
+      "name": "ADR-0902: the highest is the highest share, on its circle alone",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Swaps",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 30], [1, 40]],
+            "pointLabels": {"at": ["highest"]}
+          },
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 10], [1, 160]]}
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "panels.0.labels", "map": "text", "is": ["75%"]}, {"at": "panels.0.labels.0.point", "is": 0}]
+    },
+    {
+      "name": "ADR-0902: a donut's total stands in its hole where it fits",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "donut",
+        "stackLabels": {"at": ["all"]}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["100"]},
+        {"at": "panels.0.labels.0.y", "sameAs": "circles.0.y"},
+        {"at": "panels.0.labels.0.x", "sameAs": "circles.0.x"},
+        {"at": "panels.0.labels.0.stack", "is": "Exposure"}
+      ]
+    },
+    {
+      "name": "ADR-0902: a pie's total stands under its name",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "pie",
+        "stackLabels": {"at": ["all"]}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels.0.y", "above": {"at": "circles.0.nameY"}},
+        {"at": "panels.0.labels.0.y", "near": 1e-06, "is": 50.5},
+        {"at": "circles.0.y", "near": 1e-06, "is": 174.75},
+        {"at": "circles.0.radius", "near": 1e-06, "is": 117.25}
+      ]
+    },
+    {
+      "name": "ADR-0902: a total too wide for the hole stands under the name, on every circle",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Swaps",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 5000000000.0], [1, 2], [2, 1], [3, 2], [4, 3], [5, 4]]
+          },
+          {
+            "id": "b",
+            "name": "Options",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 3000000000.0], [1, 3], [2, 1], [3, 2], [4, 3], [5, 4]]
+          },
+          {
+            "id": "c",
+            "name": "Futures",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 2000000000.0], [1, 5], [2, 2], [3, 5], [4, 6], [5, 7]]
+          }
+        ],
+        "round": "donut",
+        "stackLabels": {"at": ["all"]}
+      },
+      "scene": {"metrics": {"width": 420, "height": 200}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["10000000000", "10", "4", "9", "12", "15"], "near": 1e-06},
+        {
+          "at": "panels.0.labels",
+          "map": "y",
+          "is": [89.916666667, 89.916666667, 89.916666667, 89.916666667, 89.916666667, 89.916666667],
+          "near": 1e-06
+        },
+        {"at": "circles.0.y", "near": 1e-06, "is": 124.75}
+      ]
+    },
+    {
+      "name": "ADR-0902: a ring with no shares has no total",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30], [1, 20], [2, 0], [3, 5]]},
+          {
+            "id": "b",
+            "name": "Options",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 10], [1, null], [2, 0], [3, -5]]
+          }
+        ],
+        "round": "pie",
+        "stackLabels": {"at": ["all"]}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "panels.0.labels", "map": "text", "is": ["40"]}]
+    },
+    {
+      "name": "ADR-0902: circles that do not fit are not drawn, and a note says so",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk 1",
+            "Desk 2",
+            "Desk 3",
+            "Desk 4",
+            "Desk 5",
+            "Desk 6",
+            "Desk 7",
+            "Desk 8",
+            "Desk 9",
+            "Desk 10",
+            "Desk 11",
+            "Desk 12",
+            "Desk 13",
+            "Desk 14",
+            "Desk 15",
+            "Desk 16",
+            "Desk 17",
+            "Desk 18",
+            "Desk 19",
+            "Desk 20",
+            "Desk 21",
+            "Desk 22",
+            "Desk 23",
+            "Desk 24",
+            "Desk 25",
+            "Desk 26",
+            "Desk 27",
+            "Desk 28",
+            "Desk 29",
+            "Desk 30",
+            "Desk 31",
+            "Desk 32",
+            "Desk 33",
+            "Desk 34",
+            "Desk 35",
+            "Desk 36",
+            "Desk 37",
+            "Desk 38",
+            "Desk 39",
+            "Desk 40",
+            "Desk 41",
+            "Desk 42",
+            "Desk 43",
+            "Desk 44",
+            "Desk 45",
+            "Desk 46",
+            "Desk 47",
+            "Desk 48",
+            "Desk 49",
+            "Desk 50",
+            "Desk 51",
+            "Desk 52",
+            "Desk 53",
+            "Desk 54",
+            "Desk 55",
+            "Desk 56",
+            "Desk 57",
+            "Desk 58",
+            "Desk 59",
+            "Desk 60"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Swaps",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [
+              [0, 1],
+              [1, 2],
+              [2, 3],
+              [3, 4],
+              [4, 5],
+              [5, 1],
+              [6, 2],
+              [7, 3],
+              [8, 4],
+              [9, 5],
+              [10, 1],
+              [11, 2],
+              [12, 3],
+              [13, 4],
+              [14, 5],
+              [15, 1],
+              [16, 2],
+              [17, 3],
+              [18, 4],
+              [19, 5],
+              [20, 1],
+              [21, 2],
+              [22, 3],
+              [23, 4],
+              [24, 5],
+              [25, 1],
+              [26, 2],
+              [27, 3],
+              [28, 4],
+              [29, 5],
+              [30, 1],
+              [31, 2],
+              [32, 3],
+              [33, 4],
+              [34, 5],
+              [35, 1],
+              [36, 2],
+              [37, 3],
+              [38, 4],
+              [39, 5],
+              [40, 1],
+              [41, 2],
+              [42, 3],
+              [43, 4],
+              [44, 5],
+              [45, 1],
+              [46, 2],
+              [47, 3],
+              [48, 4],
+              [49, 5],
+              [50, 1],
+              [51, 2],
+              [52, 3],
+              [53, 4],
+              [54, 5],
+              [55, 1],
+              [56, 2],
+              [57, 3],
+              [58, 4],
+              [59, 5]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "Options",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [
+              [0, 1],
+              [1, 2],
+              [2, 3],
+              [3, 4],
+              [4, 5],
+              [5, 6],
+              [6, 7],
+              [7, 1],
+              [8, 2],
+              [9, 3],
+              [10, 4],
+              [11, 5],
+              [12, 6],
+              [13, 7],
+              [14, 1],
+              [15, 2],
+              [16, 3],
+              [17, 4],
+              [18, 5],
+              [19, 6],
+              [20, 7],
+              [21, 1],
+              [22, 2],
+              [23, 3],
+              [24, 4],
+              [25, 5],
+              [26, 6],
+              [27, 7],
+              [28, 1],
+              [29, 2],
+              [30, 3],
+              [31, 4],
+              [32, 5],
+              [33, 6],
+              [34, 7],
+              [35, 1],
+              [36, 2],
+              [37, 3],
+              [38, 4],
+              [39, 5],
+              [40, 6],
+              [41, 7],
+              [42, 1],
+              [43, 2],
+              [44, 3],
+              [45, 4],
+              [46, 5],
+              [47, 6],
+              [48, 7],
+              [49, 1],
+              [50, 2],
+              [51, 3],
+              [52, 4],
+              [53, 5],
+              [54, 6],
+              [55, 7],
+              [56, 1],
+              [57, 2],
+              [58, 3],
+              [59, 4]
+            ]
+          }
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 300, "height": 200}},
+      "expect": [
+        {"at": "circles", "empty": true},
+        {"at": "panels.0.labels", "empty": true},
+        {"at": "positions", "empty": true},
+        {
+          "at": "notes",
+          "near": 1e-06,
+          "is": ["Exposure: drawn as shares of its total.", "The 60 circles do not fit; narrow the range or widen the chart."]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0902: one circle that does not fit says so",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Tokyo"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 200, "height": 60}},
+      "expect": [
+        {"at": "circles", "empty": true},
+        {"at": "notes", "is": ["Exposure: drawn as shares of its total.", "The circle does not fit; widen the chart or make it taller."]}
+      ]
+    },
+    {
+      "name": "ADR-0902: a name wider than its circle's room is left out, and a note says so",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Emerging markets sovereign debt desk", "Rates", "Credit", "Equities"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50], [1, 20], [2, 10], [3, 25]]},
+          {
+            "id": "b",
+            "name": "Options",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 30], [1, 30], [2, 10], [3, 25]]
+          },
+          {
+            "id": "c",
+            "name": "Futures",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 20], [1, 50], [2, 20], [3, 50]]
+          }
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 500, "height": 200}},
+      "expect": [
+        {"at": "circles", "map": "name", "is": [null, "Rates", "Credit", "Equities"]},
+        {
+          "at": "notes",
+          "near": 1e-06,
+          "is": ["Exposure: drawn as shares of its total.", "1 of 4 names do not fit over the circles; the tooltip says each."]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0902: a position with no name takes no room for one",
+      "definition": {
+        "axis": {"values": "labels", "labels": [" "]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "circles.0.name", "is": null},
+        {"at": "circles.0.y", "near": 1e-06, "is": 159},
+        {"at": "circles.0.radius", "near": 1e-06, "is": 133}
+      ]
+    },
+    {
+      "name": "ADR-0902: a legend at the side leaves the circles the rest",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Tokyo"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "legend": {"position": "right"}},
+      "expect": [
+        {"at": "circles.0.x", "near": 1e-06, "is": 254.1},
+        {"at": "panels.0.legend.0.box", "near": 1e-06, "is": {"x": 500.2, "y": 8, "width": 75, "height": 14}}
+      ]
+    },
+    {
+      "name": "ADR-0902: a legend at the foot leaves the circles the rest",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Tokyo"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "legend": {"position": "bottom"}},
+      "expect": [
+        {"at": "circles.0.y", "near": 1e-06, "is": 149.75},
+        {"at": "panels.0.legend.0.box", "near": 1e-06, "is": {"x": 8, "y": 278, "width": 75, "height": 14}}
+      ]
+    },
+    {
+      "name": "ADR-0902: a forecast's slice is marked, and the notes say how it is drawn",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["2025", "2026"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Swaps",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 50], [1, 20]],
+            "forecasts": [{"from": 1, "meaning": "Budget"}]
+          },
+          {
+            "id": "b",
+            "name": "Options",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 30], [1, 30]],
+            "forecasts": [{"from": 1, "meaning": "Budget"}]
+          },
+          {
+            "id": "c",
+            "name": "Futures",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 20], [1, 50]],
+            "forecasts": [{"from": 1, "meaning": "Budget"}]
+          }
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "circles.0.slices", "map": "forecast", "is": [false, false, false]},
+        {"at": "circles.1.slices", "map": "forecast", "is": [true, true, true]},
+        {
+          "at": "notes",
+          "near": 1e-06,
+          "is": ["Exposure: drawn as shares of its total.", "Budget from 2026, drawn paler with a dashed outline."]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0902: a forecast of Levels is said as slices are drawn",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["2025", "2026"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Cash",
+            "kind": "level",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 30], [1, 20]],
+            "forecasts": [{"from": 1, "meaning": "Budget"}]
+          },
+          {"id": "b", "name": "Bonds", "kind": "level", "stack": "Exposure", "share": true, "points": [[0, 10], [1, 60]]}
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {
+          "at": "notes",
+          "near": 1e-06,
+          "is": ["Exposure: drawn as shares of its total.", "Budget from 2026, drawn paler with a dashed outline: Cash."]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0902: a logarithmic axis has nothing to stand on, and a note says so",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Tokyo"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"yScale": "logarithmic"}},
+      "expect": [{"at": "notes", "is": ["A pie has no axis to be logarithmic.", "Exposure: drawn as shares of its total."]}]
+    },
+    {
+      "name": "ADR-0902: a hidden key that matches nothing is said",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Tokyo"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"hidden": ["x"]}},
+      "expect": [{"at": "notes.0", "is": "\"x\" is hidden, but no series has that key."}]
+    },
+    {
+      "name": "ADR-0902: groups name each circle whole",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Rates", "Credit"], "groups": [["Asia"], ["Europe"]]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50], [1, 20]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30], [1, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20], [1, 50]]}
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "circles", "map": "name", "is": ["Asia / Rates", "Europe / Credit"]}]
+    },
+    {
+      "name": "ADR-0902: the pointer finds the slice it is over, and nothing outside the circle",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50], [1, 20], [2, 10], [3, 25]]},
+          {
+            "id": "b",
+            "name": "Options",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 30], [1, 30], [2, 10], [3, 25]]
+          },
+          {
+            "id": "c",
+            "name": "Futures",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 20], [1, 50], [2, 20], [3, 50]]
+          }
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"sliceAt": [{"at": "circles.0.x", "plus": 34.0}, {"at": "circles.0.y"}], "is": 0},
+        {"sliceAt": [{"at": "circles.0.x", "plus": -22.666666666666668}, {"at": "circles.0.y", "plus": 22.666666666666668}], "is": 1},
+        {"sliceAt": [{"at": "circles.0.x", "plus": -17.0}, {"at": "circles.0.y", "plus": -34.0}], "is": 2},
+        {"sliceAt": [{"at": "circles.1.x", "plus": 2}, {"at": "circles.1.y", "plus": -34.0}], "is": 3},
+        {"sliceAt": [{"at": "circles.3.x", "plus": -34.0}, {"at": "circles.3.y"}], "is": 11},
+        {"sliceAt": [{"at": "circles.0.x", "plus": 69}, {"at": "circles.0.y"}], "is": -1},
+        {"sliceAt": [0, 0], "is": -1}
+      ]
+    },
+    {
+      "name": "ADR-0902: in a donut's hole the pointer is over nothing",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Tokyo"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "donut"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"sliceAt": [{"at": "circles.0.x"}, {"at": "circles.0.y"}], "is": -1},
+        {"sliceAt": [{"at": "circles.0.x", "plus": 99.2}, {"at": "circles.0.y"}], "is": 0}
+      ]
+    },
+    {
+      "name": "ADR-0902: where a hidden series' slice was the pointer is over nothing, and the others are counted without it",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Tokyo"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"hidden": ["b"]}},
+      "expect": [
+        {"sliceAt": [{"at": "circles.0.x", "plus": -41.333333333333336}, {"at": "circles.0.y", "plus": 41.333333333333336}], "is": -1},
+        {"sliceAt": [{"at": "circles.0.x", "plus": -31.0}, {"at": "circles.0.y", "plus": -62.0}], "is": 1}
+      ]
+    },
+    {
+      "name": "ADR-0902: a ring with no shares is one thing to be over",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30], [1, 20], [2, 0], [3, 5]]},
+          {
+            "id": "b",
+            "name": "Options",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 10], [1, null], [2, 0], [3, -5]]
+          }
+        ],
+        "round": "pie"
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"sliceAt": [{"at": "circles.1.x"}, {"at": "circles.1.y"}], "is": 2},
+        {"sliceAt": [{"at": "circles.3.x"}, {"at": "circles.3.y"}], "is": 4}
+      ]
+    },
+    {
+      "name": "ADR-0902: the tooltip says a slice's value, its share and the total",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Tokyo"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "pie"
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"slice": 1}},
+      "expect": [
+        {"at": "position", "is": "Tokyo"},
+        {"at": "lines", "map": "name", "is": ["Options"]},
+        {"at": "lines.0.value", "is": "30"},
+        {"at": "lines.0.note", "is": "30%"},
+        {"at": "lines.0.kind", "is": "amount"},
+        {"at": "totals", "is": [{"name": "Exposure total", "value": "100", "note": null}]},
+        {"at": "more", "is": 0}
+      ]
+    },
+    {
+      "name": "ADR-0902: the tooltip of a slice of the second circle says that circle's",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50], [1, 20], [2, 10], [3, 25]]},
+          {
+            "id": "b",
+            "name": "Options",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 30], [1, 30], [2, 10], [3, 25]]
+          },
+          {
+            "id": "c",
+            "name": "Futures",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 20], [1, 50], [2, 20], [3, 50]]
+          }
+        ],
+        "round": "pie"
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"slice": 4}},
+      "expect": [{"at": "position", "is": "Q2"}, {"at": "lines.0.name", "is": "Options"}, {"at": "lines.0.note", "is": "30%"}]
+    },
+    {
+      "name": "ADR-0902: the tooltip over a ring with no shares says every value, and why",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30], [1, 20], [2, 0], [3, 5]]},
+          {
+            "id": "b",
+            "name": "Options",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 10], [1, null], [2, 0], [3, -5]]
+          }
+        ],
+        "round": "pie"
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"slice": 2}},
+      "expect": [
+        {"at": "position", "is": "Q2"},
+        {
+          "at": "lines",
+          "near": 1e-06,
+          "is": [
+            {
+              "id": "a",
+              "name": "Swaps",
+              "look": {"colour": 0, "lineStyle": 0, "marker": 0, "shape": "circle"},
+              "kind": "amount",
+              "stacked": false,
+              "value": "20",
+              "note": null,
+              "y": null
+            },
+            {
+              "id": "b",
+              "name": "Options",
+              "look": {"colour": 1, "lineStyle": 0, "marker": 0, "shape": "circle"},
+              "kind": "amount",
+              "stacked": false,
+              "value": null,
+              "note": "missing",
+              "y": null
+            }
+          ]
+        },
+        {"at": "totals", "is": [{"name": "Exposure total", "value": null, "note": "no shares: no value for Options"}]}
+      ]
+    },
+    {
+      "name": "ADR-0902: the tooltip of a circle with no name says its stack",
+      "definition": {
+        "axis": {"values": "labels", "labels": [" "]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "pie"
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"slice": 0}},
+      "expect": [{"at": "position", "is": "Exposure"}]
+    },
+    {
+      "name": "ADR-0902: the tooltip with a series hidden says what the shown ones are of the whole",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Tokyo"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "pie"
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {"hidden": ["b"]}, "at": {"slice": 1}},
+      "expect": [
+        {"at": "lines.0.name", "is": "Futures"},
+        {"at": "totals", "near": 1e-06, "is": [{"name": "Exposure total", "value": "70", "note": "70%, 2 of 3 series"}]}
+      ]
+    },
+    {
+      "name": "ADR-0902: the tooltip of a forecast's slice says so",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["2025", "2026"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Swaps",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 50], [1, 20]],
+            "forecasts": [{"from": 1, "meaning": "Budget"}]
+          },
+          {
+            "id": "b",
+            "name": "Options",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 30], [1, 30]],
+            "forecasts": [{"from": 1, "meaning": "Budget"}]
+          },
+          {
+            "id": "c",
+            "name": "Futures",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 20], [1, 50]],
+            "forecasts": [{"from": 1, "meaning": "Budget"}]
+          }
+        ],
+        "round": "pie"
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"slice": 3}},
+      "expect": [
+        {
+          "at": "lines.0",
+          "near": 1e-06,
+          "is": {
+            "id": "a",
+            "name": "Swaps",
+            "look": {"colour": 0, "lineStyle": 0, "marker": 0, "shape": "circle"},
+            "kind": "amount",
+            "stacked": false,
+            "value": "20",
+            "note": "20%, Budget",
+            "y": null
+          }
+        },
+        {"at": "totals", "near": 1e-06, "is": [{"name": "Exposure total", "value": "100", "note": "Budget"}]}
+      ]
+    },
+    {
+      "name": "ADR-0902: the summary of one circle says each slice's value and share, and the total",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Tokyo"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "pie"
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {}, "title": "Exposure by product"},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Exposure by product. A pie of Tokyo. Swaps: 50, 50% of Exposure. Options: 30, 30% of Exposure. Futures: 20, 20% of Exposure. Exposure total: 100."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0902: the summary of one circle with no shares says the values and that there is no total",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, null]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 5]]}
+        ],
+        "round": "donut"
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [{"at": "$", "is": "A donut of Q1. Swaps: 30. Options: no value in range. Futures: 5. Exposure total: none."}]
+    },
+    {
+      "name": "ADR-0902: the summary of several circles says how many, and each series' highest and lowest share",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"], "title": "Quarter"},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50], [1, 20], [2, 10], [3, 25]]},
+          {
+            "id": "b",
+            "name": "Options",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 30], [1, 30], [2, 10], [3, 25]]
+          },
+          {
+            "id": "c",
+            "name": "Futures",
+            "kind": "amount",
+            "stack": "Exposure",
+            "share": true,
+            "points": [[0, 20], [1, 50], [2, 20], [3, 50]]
+          }
+        ],
+        "round": "pie"
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [
+        {
+          "at": "$",
+          "is": "4 pies, Quarter, Q1 to Q4. Swaps (share of Exposure): maximum 50% at Q1, minimum 20% at Q2. Options (share of Exposure): maximum 30% at Q1, minimum 25% at Q3. Futures (share of Exposure): maximum 50% at Q2, minimum 20% at Q1. Exposure total: maximum 100 at Q1."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0902: the summary of one circle with a series hidden says what it leaves out",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Tokyo"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "pie"
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {"hidden": ["b"]}},
+      "expect": [{"at": "$", "is": "A pie of Tokyo. Swaps: 50, 50% of Exposure. Futures: 20, 20% of Exposure. Exposure total of 2 of 3 series: 70."}]
+    },
+    {
+      "name": "ADR-0902: the summary of a circle with no name does not name it",
+      "definition": {
+        "axis": {"values": "labels", "labels": [" "]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "pie"
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [
+        {
+          "at": "$",
+          "is": "A pie. Swaps: 50, 50% of Exposure. Options: 30, 30% of Exposure. Futures: 20, 20% of Exposure. Exposure total: 100."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0902: a pie on numbers is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 1], [1, 2]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 1], [1, 2]]}
+        ],
+        "round": "pie"
+      },
+      "throws": "chartRefused",
+      "saying": ["A pie stands for each name of a labels axis, and this chart's positions are numbers."]
+    },
+    {
+      "name": "ADR-0902: a donut on dates is refused",
+      "definition": {
+        "axis": {"values": "dates"},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 1], [1, 2]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 1], [1, 2]]}
+        ],
+        "round": "donut"
+      },
+      "throws": "chartRefused",
+      "saying": ["A donut stands for each name of a labels axis, and this chart's positions are dates."]
+    },
+    {
+      "name": "ADR-0902: a pie whose names run down is refused",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1"], "down": true},
+        "series": [{"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 1]]}],
+        "round": "pie"
+      },
+      "throws": "chartRefused",
+      "saying": ["A pie has no axis to run down."]
+    },
+    {
+      "name": "ADR-0902: a series that is no share is refused",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1"]},
+        "series": [{"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "points": [[0, 1]]}],
+        "round": "pie"
+      },
+      "throws": "chartRefused",
+      "saying": ["A pie is drawn of shares, and 'Swaps' is none: name the stack it is a part of and draw it as its share."]
+    },
+    {
+      "name": "ADR-0902: a second stack is refused",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 1]]},
+          {"id": "b", "name": "Fees", "kind": "amount", "stack": "Costs", "share": true, "points": [[0, 1]]}
+        ],
+        "round": "pie"
+      },
+      "throws": "chartRefused",
+      "saying": ["A pie is of one stack, and this chart has 'Exposure' and 'Costs'."]
+    },
+    {
+      "name": "ADR-0902: a second panel is refused",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 1]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 1]], "panel": "Second"}
+        ],
+        "round": "pie"
+      },
+      "throws": "chartRefused",
+      "saying": ["A pie is one panel's, and 'Options' is in another than 'Swaps'."]
+    },
+    {
+      "name": "ADR-0902: a Reference Line is refused",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1"]},
+        "series": [{"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 1]]}],
+        "round": "pie",
+        "referenceLines": [{"name": "Cap", "at": 0.25, "axis": "left"}]
+      },
+      "throws": "chartRefused",
+      "saying": ["A pie has no axis for 'Cap' to stand on."]
+    },
+    {
+      "name": "ADR-0902: an Event Mark is refused",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1"]},
+        "series": [{"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 1]]}],
+        "round": "donut",
+        "eventMarks": [{"name": "Audit", "at": 0}]
+      },
+      "throws": "chartRefused",
+      "saying": ["A donut has no axis for 'Audit' to stand on."]
+    }
+  ]
+}

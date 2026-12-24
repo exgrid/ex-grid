@@ -31,7 +31,8 @@
             the negative ones down from it, and the tooltip and the chart's summary give the stack's exact total. Where a stack holds both
             signs its height is not its total, so a line across it marks the total, as Credit's below. Levels
             stack as <a href="exchart/series#stacked-areas">areas</a>, never with bars, and either may be read in
-            <a href="exchart/series#shares-of-a-stack">shares of the stack</a>. A rate added to another is no quantity,
+            <a href="exchart/series#shares-of-a-stack">shares of the stack</a>, or drawn as a
+            <a href="exchart/series#pies-and-donuts">pie or a donut</a> of them. A rate added to another is no quantity,
             and is refused by name, as are a stack across the
             two vertical axes and one whose series are written by different format codes. In Blazor, write a stacked
             series with a <code>FormatCode</code>, not a <code>Format</code>: the total is a value your function was
@@ -111,6 +112,41 @@
             40 is refused.
         </p>
         <DocsExample Builtin="typeof(StackShares)" Mud="typeof(StackSharesMud)" Files="@(["Examples/Chart/RegionalMix.cs", "Examples/Chart/StackedBalances.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Pies and donuts">
+        <p>
+            For the few parts of one whole, <code>Round = RoundShape.Pie</code> or <code>RoundShape.Donut</code> on the definition
+            (<code>round: 'pie'</code> in TypeScript, ADR-0902) draws the same <a href="exchart/series#shares-of-a-stack">stack of shares</a>
+            as circles. Every series is a slice, clockwise from the top in the order you handed them in, and
+            <strong>every position of the axis is a circle of its own</strong>: name one and it is the pie everybody means, name five quarters
+            and they are five small ones, each of its own whole. One word turns a chart from bars to a pie and back, since the figures, the
+            legend, the table and the CSV are the same.
+        </p>
+        <p>
+            Bars compare better than angles do. Reach for a circle when the question is what most of it is, with a handful of parts, and for
+            the stretched bars above when it is how the mix moved.
+        </p>
+        <p>
+            <strong>A circle here never draws a whole that is not there.</strong> Take a slice out by its legend entry and its place stays
+            empty, the others keeping their size and their share. A position with a missing value, with values of both signs or with a total of
+            zero is an empty ring, as two quarters of the third chart are: point at one and the tooltip says why. A slice too thin to see is
+            counted in a note.
+        </p>
+        <p>
+            <code>PointLabels</code> writes each share inside its slice where all of it fits, and beside the circle with a line to the slice
+            otherwise. The circle gives way for that, by no more than half its size; where there is still no room, the largest shares keep
+            their labels and a note counts the rest. <code>StackLabels</code> writes the total in a donut's hole, or under the circle's name.
+            The slice under the pointer is outlined, its tooltip gives the value, the share and the total, and a click raises
+            <code>OnPointClick</code> with the slice's series and the circle's position.
+        </p>
+        <p>
+            A circle has no axes, so what stands on one is refused by name: a limit, an event, a second panel, a down axis, a series that is no
+            share, and an axis of dates or numbers, whose distances circles cannot show. Name the positions with
+            <code>ChartAxis.Categories</code>. The chart sorts no slices and adds none up as "Other", because that would be a figure you did not
+            hand in; and there is no 3D pie, whose nearer slices look larger than they are.
+        </p>
+        <DocsExample Builtin="typeof(RoundShares)" Mud="typeof(RoundSharesMud)" Files="@(["Examples/Chart/RegionalMix.cs"])" />
     </DocsSection>
 
     <DocsSection Title="Horizontal bars">

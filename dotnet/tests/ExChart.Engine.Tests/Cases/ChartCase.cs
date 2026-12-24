@@ -148,6 +148,11 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                     Allow(at, "at", "event");
                     return ChartReadings.OfEvents(d, scene, Metrics(args.GetProperty("metrics")), dot.GetInt32());
                 }
+                if (at.TryGetProperty("slice", out var slice))
+                {
+                    Allow(at, "at", "slice");
+                    return ChartReadings.OfSlice(d, scene, slice.GetInt32());
+                }
                 Allow(at, "at", "position", "panel", "pointerY");
                 return ChartReadings.At(d, scene, Metrics(args.GetProperty("metrics")), view, Position(at.GetProperty("position")),
                     at.GetProperty("panel").GetInt32(), Number(at.GetProperty("pointerY")));
@@ -295,13 +300,15 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     {
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
-        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "eventMarks", "stackLabels");
+        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "eventMarks", "stackLabels", "round");
         var definition = new ChartDefinition(Axis(e.GetProperty("axis")), e.GetProperty("series").EnumerateArray().Select(Series).ToList(),
             e.TryGetProperty("notes", out var notes) ? notes.EnumerateArray().Select(n => n.GetString()!).ToList() : null);
         if (e.TryGetProperty("referenceLines", out var lines))
             definition = definition with { ReferenceLines = lines.EnumerateArray().Select(l => Reference(l, definition.Series)).ToList() };
         if (e.TryGetProperty("eventMarks", out var events))
             definition = definition with { EventMarks = events.EnumerateArray().Select(Event).ToList() };
+        if (e.TryGetProperty("round", out var round))
+            definition = definition with { Round = Enum<RoundShape>(round) };
         return e.TryGetProperty("stackLabels", out var totals) ? definition with { StackLabels = Labels(totals) } : definition;
     }
 
@@ -988,7 +995,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 
     private static readonly string[] CheckKeys =
     [
-        "at", "yOf", "positionAt", "asked", "of", "where", "sortBy", "map", "differences", "sum", "count",
+        "at", "yOf", "positionAt", "sliceAt", "asked", "of", "where", "sortBy", "map", "differences", "sum", "count",
         "is", "isNot", "near", "above", "below", "atLeast", "atMost", "sameAs", "differsFrom", "has", "lacks", "mentions", "empty", "evenlySpaced", "startsWith", "each", "then",
     ];
 
@@ -1093,7 +1100,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     // the positions a sampled series was asked at.
     private JsonNode? Subject(JsonNode? root, JsonNode? scope, JsonElement check, string where)
     {
-        var forms = new[] { "at", "yOf", "positionAt", "asked" }.Where(k => check.TryGetProperty(k, out _)).ToList();
+        var forms = new[] { "at", "yOf", "positionAt", "sliceAt", "asked" }.Where(k => check.TryGetProperty(k, out _)).ToList();
         if (forms.Count != 1)
             throw new InvalidOperationException($"{where} reads {forms.Count} things; a check reads one.");
         var scene = check.TryGetProperty("of", out var of) ? of.GetString()! : "";
@@ -1110,6 +1117,8 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         var scene = _results[of] as ChartScene ?? throw new InvalidOperationException($"{where}: {(of == "" ? "the answer" : of)} is not a scene.");
         if (form == "positionAt")
             return scene.PositionAt(Reference(root, scope, e.GetProperty("positionAt"), where));
+        if (form == "sliceAt")
+            return Round.SliceAt(scene.Circles, Reference(root, scope, e.GetProperty("sliceAt")[0], where), Reference(root, scope, e.GetProperty("sliceAt")[1], where));
         var args = e.GetProperty("yOf");
         var panel = scene.Panels[args[0].GetInt32()];
         var axis = (args[1].GetString() == "right" ? panel.Right : panel.Left) ?? throw new InvalidOperationException($"{where}: that panel has no {args[1]} axis.");
