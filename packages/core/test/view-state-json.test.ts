@@ -97,8 +97,18 @@ function sort(built: unknown): SortSpec {
 
 function filter(built: Built): GridFilter {
     const columns = Object.fromEntries(Object.entries(member(built, 'columns') as Built).map(([name, spec]) => [name, spec === null ? null : specOf(spec as Built)]));
-    const read: unknown = { ...built, columns };
+    const read: unknown = { ...built, columns, ...(Object.hasOwn(built, 'where') ? { where: group(member(built, 'where') as Built) } : {}) };
     return read as GridFilter;
+}
+
+function group(built: Built): unknown {
+    return {
+        combinator: named(member(built, 'combinator')),
+        conditions: list(built, 'conditions').map(item => {
+            const condition = item as Built;
+            return Object.hasOwn(condition, 'conditions') ? group(condition) : { column: member(condition, 'column'), spec: specOf(member(condition, 'spec') as Built) };
+        }),
+    };
 }
 
 function specOf(built: Built): FilterSpec {

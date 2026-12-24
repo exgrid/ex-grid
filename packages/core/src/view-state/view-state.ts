@@ -7,7 +7,7 @@
 import type { SnapshotDecimal } from '@ex-grid/data';
 import type { FilterClause, FilterSpec, GridFilter } from '../query/filter';
 import type { SortSpec } from '../query/sort';
-import { searchesEqual } from '../source/filters';
+import { groupsEqual, searchesEqual } from '../source/filters';
 import type { GridQuery } from '../source/fetching-source';
 import type { GridColumnWidth } from '../dom/grid-column';
 
@@ -217,7 +217,7 @@ export function sameGridQuery(a: GridQuery, b: GridQuery): boolean {
 /**
  * Whether two filters are the same condition, by what they hold rather than by which objects hold it
  * (ADR-0207; FN-13, ST-4): the same columns, in any order, each with the same combinator and the same clauses
- * in the same order, each with the same operator and the same operands, the same Search, and the same Opaque Filter. Two
+ * in the same order, each with the same operator and the same operands, the same Search, the same conditions across columns, and the same Opaque Filter. Two
  * {@link ViewStateOperand}s are the same when they are of the same type and equal by that type's own
  * equality, as the filter compares them (ADR-0023): a Decimal 1.50 and 1.5 are the same, a Decimal and a
  * Double of one value are not, a DateTime compares by its ticks whatever its kind, and a DateTimeOffset by
@@ -228,7 +228,7 @@ export function sameGridFilter(a: GridFilter | undefined, b: GridFilter | undefi
     if (a === undefined || b === undefined) return a === b;
     if (a === b) return true;
     const names = Object.keys(a.columns);
-    if (names.length !== Object.keys(b.columns).length || !sameOperand(a.opaque, b.opaque) || !searchesEqual(a.search, b.search)) return false;
+    if (names.length !== Object.keys(b.columns).length || !sameOperand(a.opaque, b.opaque) || !searchesEqual(a.search, b.search) || !groupsEqual(a.where, b.where, sameSpec)) return false;
     return names.every(name => Object.hasOwn(b.columns, name) && sameSpec(a.columns[name], b.columns[name]));
 }
 

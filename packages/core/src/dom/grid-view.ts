@@ -83,7 +83,7 @@ import { gripCursor, gripResizes, type ReferenceGripKind } from '../paint/select
 import { Selection, type EdgeAnswer, type GridSelection } from '../selection/selection';
 import { nextSort } from '../query/sort';
 import type { GridSource, GridSourceState } from '../source/grid-source';
-import { filterSearching, filtersEqual, filterWith, filterWithout, searchesEqual, specsEqual } from '../source/filters';
+import { filterSearching, filterWhere, filtersEqual, filterWith, filterWithout, searchesEqual, specsEqual } from '../source/filters';
 import { InMemoryGridSource } from '../source/in-memory-source';
 import type { GridSummaryRequest, GridSummaryResult } from '../summary/grid-summary';
 import { isSummaryFigure, summaryFigureOrder, defaultSummaryFigures, type SummaryFigure } from '../summary/summary-accumulator';
@@ -136,6 +136,10 @@ import { CellPaint, type CellPaintOptions, type GridCellButton } from './cell-pa
 import { GroupPanel, groupPanelDeclarations, groupedWith, type GroupPanelDeclarations, type GroupPanelOptions } from './group-panel';
 import { checkedHeaderButton, type GridHeaderBox, type GridHeaderButton, type GridHeaderButtonPress, type GridHeaderPlace } from './header-button';
 import { FilterRow, type FilterRowField, type FilterRowOptions } from './filter-row';
+import { FilterBuilderBand, FilterBuilderPanel, type FilterBuilderOptions } from './filter-builder';
+import { groupSummary, type FilterBuilderColumn } from '../chrome/filter-builder-model';
+import { filterBuilderLabelIds } from '../chrome/filter-builder-words';
+import { conditionsOf, mapFilterSpecs, type FilterGroup } from '../query/filter-group';
 import { SearchBox, type SearchBoxOptions } from './search-box';
 import { FormulaBar, formulaBarDeclarations, type FormulaBarDeclarations, type FormulaBarHooks, type FormulaBarOptions } from './formula-bar';
 import type { ColumnType } from '../query/columns';
@@ -452,7 +456,7 @@ export interface FontProblem {
 }
 
 /** What a grid is drawn from. Rows reach it only through a Grid Source; `rows` is `GridSource.from(rows)`. */
-export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row>, GroupPanelOptions, SearchBoxOptions, FilterRowOptions {
+export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row>, GroupPanelOptions, SearchBoxOptions, FilterRowOptions, FilterBuilderOptions {
     /** The columns, in display order. */
     readonly columns: readonly GridColumn<Row>[];
     /** Where the rows come from. Exactly one of `source` and `rows` is given. */
@@ -1440,6 +1444,7 @@ interface Taken<Row> {
     readonly formulaBar: FormulaBarDeclarations<Row>;
     readonly grouping: GroupPanelDeclarations | undefined;
     readonly showSearchBox: boolean;
+    readonly showFilterBuilder: boolean;
     readonly showFilterRow: boolean;
     readonly referenceOutlines: ReferenceOutlineOptions;
     readonly point: PointOptions;
@@ -2698,6 +2703,8 @@ export class GridView<Row> {
     // The Search Box, its band on the root only while it is declared (ADR-0852).
     readonly #searchBox: SearchBox;
     #showSearchBox = false;
+    readonly #builderBand: FilterBuilderBand;
+    #showFilterBuilder = false;
     // The Filter Row, in the scroll content only while it is declared, and the column whose field Tab owes the keyboard
     // once the pass that reveals it has painted it (ADR-0853).
     readonly #filterRow: FilterRow;
@@ -3033,6 +3040,19 @@ export class GridView<Row> {
                 this.#invalidate();
             },
             waited: () => { this.#lookSettled(); },
+            focused: () => { this.#onNameBoxFocused(); },
+        });
+        this.#builderBand = new FilterBuilderBand(doc, `${this.#ids}conditions`, {
+            open: () => { this.#toggleFilterBuilder(); },
+            clear: () => {
+                this.#setWhere(undefined);
+                this.#takeKeyboard();
+            },
+            toGrid: () => {
+                this.#takeKeyboard();
+                this.#answered += 1;
+                this.#invalidate();
+            },
             focused: () => { this.#onNameBoxFocused(); },
         });
         this.#spacer.append(this.#table, this.#header, this.#viewport);
@@ -3467,6 +3487,7 @@ export class GridView<Row> {
         this.#loadingSlot.hide();
         this.#bar.dispose();
         this.#searchBox.dispose();
+        this.#builderBand.element.remove();
         this.#filterRow.dispose();
         // Every Template cell's content is taken away with the grid (ADR-0020).
         for (const byColumn of this.#templates.values()) {
@@ -3820,9 +3841,12 @@ export class GridView<Row> {
             throw new TypeError('headerClickSelects and onGroupedByChanged both claim a press on a header: declare one of them (ADR-0862).');
         }
         // And the Search Box, as high (ADR-0852).
-        const { showSearchBox }: { readonly showSearchBox?: unknown } = options;
+        const { showSearchBox, showFilterBuilder }: { readonly showSearchBox?: unknown; readonly showFilterBuilder?: unknown } = options;
         if (showSearchBox !== undefined && typeof showSearchBox !== 'boolean') throw new TypeError('showSearchBox is true or false.');
-        const bars = [['the Formula Bar', formulaBar.shown ? metrics.formulaBarHeightPx : 0], ['the Search Box', showSearchBox === true ? metrics.headerHeightPx : 0],
+        if (showFilterBuilder !== undefined && typeof showFilterBuilder !== 'boolean') throw new TypeError('showFilterBuilder is true or false.');
+        const filterBand = showSearchBox === true || showFilterBuilder === true;
+        const bars = [['the Formula Bar', formulaBar.shown ? metrics.formulaBarHeightPx : 0],
+            ['the band of the Search Box and the Filter Builder', filterBand ? metrics.headerHeightPx : 0],
             ['the Group Panel', grouping?.shown === true ? metrics.headerHeightPx : 0]] as const;
         const barPx = bars.reduce((sum, [, px]) => sum + px, 0);
         if (barPx > 0 && height !== 'stretch' && height <= barPx + bandPx + metrics.rowHeightPx) {
@@ -3861,7 +3885,7 @@ export class GridView<Row> {
             onPinnedCountChanged: options.onPinnedCountChanged, onParentWithoutHeight: options.onParentWithoutHeight, onHeaderGroupToggled: options.onHeaderGroupToggled, rowToggle, culture, temporal,
             fontKey, onFontProblem: options.onFontProblem,
             onReplace: options.onReplace, findMatch: options.findMatch, findError: options.findError, countErrors: options.countErrors, findsHeaders: options.findsHeaders !== false,
-            cellPaint: CellPaint.take(options, this.#cellPaint), headerClickSelects: headerClickSelects === true, formulaBar, grouping, showSearchBox: showSearchBox === true, showFilterRow: filterPx > 0,
+            cellPaint: CellPaint.take(options, this.#cellPaint), headerClickSelects: headerClickSelects === true, formulaBar, grouping, showSearchBox: showSearchBox === true, showFilterBuilder: showFilterBuilder === true, showFilterRow: filterPx > 0,
             rowHeadings: options.rowHeadings, rowHeadingGaps: options.rowHeadingGaps, rowNumber: options.rowNumber, rowHeadingWidth: options.rowHeadingWidth, hideHeader: hideHeader === true,
             dataEdge: options.dataEdge, ...summary, referenceOutlines: referenceOutlineOptions(options),
             point: pointOptions(options), completeEditorText: checkedCompleteEditorText(options), pointedAt: checkedPointedAt(options.pointedAt),
@@ -4164,6 +4188,7 @@ export class GridView<Row> {
         this.#chrome = taken.chrome;
         this.#hideColumnMenu = taken.hideColumnMenu;
         this.#showSearchBox = taken.showSearchBox;
+        this.#showFilterBuilder = taken.showFilterBuilder;
         this.#showFilterRow = taken.showFilterRow;
         this.#headerDisplay = taken.headerDisplay;
         this.#onColumnHidden = taken.onColumnHidden;
@@ -4264,20 +4289,19 @@ export class GridView<Row> {
         this.#cancelDayTurn?.();
         this.#cancelDayTurn = undefined;
         const { filter } = this.#state;
-        if (filter === undefined || Object.values(filter.columns).every(spec => isBlank(spec.period))) {
+        if (filter === undefined || [...Object.values(filter.columns), ...(filter.where === undefined ? [] : conditionsOf(filter.where).map(({ spec }) => spec))].every(spec => isBlank(spec.period))) {
             this.#staleFilter = undefined;
             return;
         }
         const now = new Date();
         const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
         this.#cancelDayTurn = this.#reports.clock.setTimer(() => { this.#renewPeriods(); }, Math.min(dayTurnCheckMs, Math.max(1, midnight - now.getTime())));
-        const columns = Object.fromEntries(Object.entries(filter.columns).map(([name, spec]) => {
+        const next = mapFilterSpecs(filter, (name, spec) => {
             const declared = this.#columns.find(({ column }) => column.name === name)?.column;
-            if (isBlank(spec.period) || declared?.type !== 'date') return [name, spec];
+            if (isBlank(spec.period) || declared?.type !== 'date') return spec;
             const today = periodCondition(spec.period, { dateType: declared.dateType, culture: this.#culture, temporal: this.#temporal });
-            return [name, specsEqual(spec, today) ? spec : today];
-        }));
-        const next = { ...filter, columns };
+            return specsEqual(spec, today) ? spec : today;
+        });
         if (filtersEqual(filter, next)) {
             this.#staleFilter = undefined;
         } else if (!filtersEqual(filter, this.#staleFilter)) {
@@ -4455,7 +4479,7 @@ export class GridView<Row> {
     }
 
     get #groupPanelTopPx(): number {
-        return this.#formulaBarPx + (this.#showSearchBox ? this.#metrics.headerHeightPx : 0);
+        return this.#formulaBarPx + (this.#showSearchBox || this.#showFilterBuilder ? this.#metrics.headerHeightPx : 0);
     }
 
     // A popover's place below those bands: its `top` is the root's padding box's, which the first of them starts
@@ -5071,7 +5095,7 @@ export class GridView<Row> {
         // Ctrl+F and Ctrl+H on the grid, or anywhere in a popover of its own, its fields included: the find panel
         // takes the popover's place, and the browser's own find, which sees only the painted rows, stays shut. Taken
         // on every grid, and refused where nothing can search (ADR-0055, ADR-0332 §2).
-        if (onGrid || inPopover || event.target === this.#searchBox.field || this.#filterRow.owns(event.target)) {
+        if (onGrid || inPopover || event.target === this.#searchBox.field || event.target === this.#builderBand.button || this.#filterRow.owns(event.target)) {
             const { kind } = resolveKey(press);
             if (kind === 'find' || kind === 'replace') {
                 this.#taken(event);
@@ -9672,7 +9696,7 @@ export class GridView<Row> {
     // the keyboard while the user types in them: a hand-back leaves it there (ADR-0021, widened 2026-09-28).
     #onOwnField(): boolean {
         const active = this.#root.ownerDocument.activeElement;
-        return active !== null && (active === this.#bar.text || active === this.#bar.nameBox || active === this.#searchBox.field || this.#filterRow.owns(active));
+        return active !== null && (active === this.#bar.text || active === this.#bar.nameBox || active === this.#searchBox.field || active === this.#builderBand.button || this.#filterRow.owns(active));
     }
 
     // A press or a key into the bar's text opens an edit on the Focus there, in Caret, its caret where the press
@@ -9949,6 +9973,70 @@ export class GridView<Row> {
         return true;
     }
 
+    // The columns the Filter Builder offers: those shown that carry a value.
+    get #builderColumns(): readonly FilterBuilderColumn[] {
+        return this.#columns.filter(({ column }) => column.queryable !== false).map(({ column, header }) => ({
+            name: column.name, header, type: column.type, dateType: column.dateType, culture: this.#culture, temporal: this.#temporal,
+            words: id => this.#labelOf(id), textOf: value => textFor(column, value),
+        }));
+    }
+
+    // The conditions across columns, every other part of the Filter kept (ADR-0855).
+    #setWhere(where: FilterGroup | undefined): void {
+        const { filter } = this.#state;
+        this.#answered += 1;
+        this.#invalidate();
+        const next = filterWhere(filter, where);
+        if (!filtersEqual(filter, next)) this.#source.setFilter(next);
+    }
+
+    // The band's button opens the panel, and closes it where it stands. An open edit is committed first, as a column's menu
+    // commits it (ADR-0010, ADR-0034).
+    #toggleFilterBuilder(): void {
+        this.#answered += 1;
+        this.#invalidate();
+        if (this.#pointedAtNow() || !this.#commitEdit()) return;
+        const standing = this.#popover;
+        if (standing?.kind === 'consumer' && standing.element.querySelector('.ex-builder') !== null) {
+            this.#closePopover(true);
+            return;
+        }
+        const panel = new FilterBuilderPanel(this.#root.ownerDocument, {
+            id: `${this.#ids}builder`, columns: this.#builderColumns, group: this.#state.filter?.where, words: id => this.#labelOf(id),
+            apply: group => {
+                this.#closePopover(true);
+                this.#setWhere(group);
+            },
+            cancel: () => { this.#closePopover(true); },
+            refused: words => { this.#sayRefusal(words); },
+        });
+        this.#standFrame(() => panel.element, this.#labelOf(filterBuilderLabelIds.title), true);
+        panel.focusFirst();
+    }
+
+    // The band says the conditions in force, whoever set them: the panel, code, or a view brought back.
+    #paintFilterBuilder(): void {
+        const { element: band } = this.#builderBand;
+        if (!this.#showFilterBuilder) {
+            if (band.contains(this.#root.ownerDocument.activeElement)) this.#takeKeyboard();
+            if (band.isConnected) band.remove();
+            return;
+        }
+        if (band.parentNode !== this.#root) this.#scroller.before(band);
+        const width = this.#width === 'stretch' ? undefined : this.#width;
+        const across = this.#showSearchBox
+            ? width === undefined ? 'left: 50%; right: 0' : `left: ${width / 2}px; width: ${width / 2}px`
+            : width === undefined ? 'left: 0; right: 0' : `left: 0; width: ${width}px`;
+        const where = this.#state.filter?.where;
+        const columns = this.#builderColumns;
+        this.#builderBand.paint({
+            style: `top: ${this.#formulaBarPx}px; height: ${this.#metrics.headerHeightPx}px; ${across}`,
+            summary: where === undefined ? '' : groupSummary(where, name => columns.find(column => column.name === name), id => this.#labelOf(id)),
+            enabled: columns.length > 0,
+            openLabel: this.#labelOf(filterBuilderLabelIds.open), clearLabel: this.#labelOf(filterBuilderLabelIds.clear),
+        });
+    }
+
     // The Search Box shows the words in force, whoever set them: the box, the handle, or a view brought back.
     #paintSearchBox(): void {
         const box = this.#searchBox;
@@ -9964,6 +10052,7 @@ export class GridView<Row> {
             topPx: this.#formulaBarPx,
             heightPx: this.#metrics.headerHeightPx,
             widthPx: this.#width === 'stretch' ? undefined : this.#width,
+            shared: this.#showFilterBuilder,
             text: search === undefined ? '' : search.text,
             enabled: this.#searchedColumns.length > 0,
             label: this.#labelOf(gridLabelIds.searchBox),
@@ -14940,6 +15029,7 @@ export class GridView<Row> {
         this.#paintFormulaBar();
         this.#paintGroupPanel();
         this.#paintSearchBox();
+        this.#paintFilterBuilder();
         this.#paintCompletion();
         this.#placePopover();
         this.#placeColumnHandle();

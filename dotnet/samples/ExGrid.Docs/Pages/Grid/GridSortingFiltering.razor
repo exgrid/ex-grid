@@ -140,6 +140,40 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Conditions across columns">
+        <p>
+            A column's menu and the row under the headers join columns by And. <code>ShowFilterBuilder</code>
+            (<code>showFilterBuilder</code> in React) puts a band above the header whose button opens a panel for the rest:
+            "the last 90 days, and either Credit or over 30 million".
+        </p>
+        <ul>
+            <li>
+                <strong>A group is "all of these" or "any of these".</strong> A group can hold groups, up to eight deep,
+                and one added inside another begins with the other choice.
+            </li>
+            <li>
+                <strong>The band says what is in force.</strong> The conditions stand there in one line, whoever set them, so a
+                missing row is never a riddle. The cross takes them away.
+            </li>
+            <li>
+                <strong>They add to the other filters.</strong> A row must also meet its columns' own conditions and the
+                search. With <code>ShowSearchBox</code> the two share one band.
+            </li>
+            <li>
+                <strong>Keys.</strong> <kbd>Tab</kbd> reaches the button before the grid. In the panel <kbd>Enter</kbd> applies
+                and <kbd>Esc</kbd> closes it with nothing changed; on the button <kbd>Delete</kbd> takes the conditions away.
+            </li>
+        </ul>
+        <DocsExample Title="Conditions across columns" Builtin="typeof(ConditionBuilder)" Mud="typeof(ConditionBuilderMud)"
+                     Files="@(["Examples/Data/Trade.cs"])" />
+        <p>
+            In code they are <code>GridFilter.Where</code>, a <code>FilterGroup</code> of <code>ColumnCondition</code>s and
+            groups (<code>where</code> in TypeScript). <code>GridSource.From</code> answers them. A
+            <code>FetchingGridSource</code> hands them to your server in the same query, so teach the server to read them
+            before you show the band: one that ignores them returns rows the user asked not to see.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="Search every column">
         <p>
             <code>ShowSearchBox</code> (<code>showSearchBox</code> in React) puts one field above the header. What is

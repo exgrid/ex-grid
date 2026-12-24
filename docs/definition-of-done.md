@@ -498,6 +498,12 @@ The grid renders the filter UI and never evaluates a filter.
 | **FL-33** | MUST | The bounds follow the day as it turns while the grid is on screen, and a grid taken away asks nothing (ADR-0854) | Layer 2, the clock handed in | the clauses after midnight |
 | **FL-34** | MUST | The panel of a Date column offers the periods first, "(none)" chosen; one chosen is the whole condition, reopens as chosen, and gives way to its bounds as conditions; under every Chrome (ADR-0854) | Layer 2; layer 3 for MudBlazor's, whose choice crosses to .NET | the controls drawn, and the Filter |
 | **FL-35** | MUST | A period's name typed in the Filter Row, in the grid's words and any case, is the period, and the field shows the name (ADR-0854) | Layer 2 | the field's text, and the Filter |
+| **FL-36** | MUST | A Group of Conditions keeps the rows its conditions, joined by And or Or to any depth up to eight, hold for, beside the columns' own and the Search by And; an empty group, an unknown column and an operator a column does not offer are refused by name (ADR-0855) | Layer 1, shared with C# | the rows kept |
+| **FL-37** | MUST | A Filter with a Group of Conditions is written as version 2 and read back as written; a condition of neither form, an empty group, and `where` in version 1 are refused by place (ADR-0855) | Layer 1, shared with C# | the JSON, and the refusal |
+| **FL-38** | MUST | The Filter Builder's band says the conditions in force in one line whoever set them, comes off the declared height, shares one band with the Search Box, and its cross takes the conditions away and nothing else (ADR-0855) | Layer 2; layer 3 for the room | the line, and the Filter |
+| **FL-39** | MUST | The panel opens holding the conditions in force, adds and removes conditions and groups by keyboard alone, and OK asks for the group it shows; Cancel and Escape ask for nothing (ADR-0855) | Layer 2; layer 3 on both hosts | the Filter the source holds |
+| **FL-40** | MUST | A value missing or not of its column is refused where it was typed, announced, and nothing is applied until every one reads (ADR-0855) | Layer 2 | the message, and the Filter |
+| **FL-41** | MUST | A condition the panel's fields cannot say is shown in words and kept as it was; a period in a group is renewed as the day turns (ADR-0855) | Layer 2 | the Filter after OK |
 
 ---
 

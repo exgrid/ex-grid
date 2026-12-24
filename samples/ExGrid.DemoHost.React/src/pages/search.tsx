@@ -29,12 +29,14 @@ const columns: readonly GridColumn<Trade>[] = Object.freeze([
 
 export function Search(): ReactElement {
     const [source] = useState(() => GridSource.from(trades));
+    // `/search?conditions` shows the Filter Builder too, whose button stands between the box and the grid (ADR-0855).
+    const conditions = new URLSearchParams(window.location.search).has('conditions');
     return (
         <>
             <DemoNav route="search" />
             <h1>Search</h1>
             <p>One field above the header narrows the rows to those that hold every word typed, in any column shown (ADR-0852), and one under each header holds its column's condition (ADR-0853).</p>
-            <ExGrid source={source} columns={columns} showSearchBox showFilterRow rowHeight={28} viewportHeight={360} viewportWidth={560} />
+            <ExGrid source={source} columns={columns} showSearchBox showFilterRow showFilterBuilder={conditions} rowHeight={28} viewportHeight={360} viewportWidth={560} />
         </>
     );
 }

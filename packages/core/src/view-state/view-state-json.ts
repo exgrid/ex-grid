@@ -7,6 +7,7 @@ import { JsonNumber, JsonTextError, isJsonArray, isJsonObject, jsonMember, jsonM
 import type { JsonObject, JsonValue } from '@ex-grid/data';
 import { filterOperatorsFor, searchWords } from '../query/filter';
 import type { FilterClause, FilterCombinator, FilterOperator, FilterSpec, GridFilter, GridSearch } from '../query/filter';
+import { filterGroupDepth, isFilterGroup, type FilterCondition, type FilterGroup } from '../query/filter-group';
 import type { FilterPeriod } from '../query/filter-periods';
 import type { QueryColumn } from '../query/columns';
 import type { SortDirection, SortSpec } from '../query/sort';
@@ -24,7 +25,7 @@ import {
 
 /** The version a document is written as while it holds nothing a later version added (ADR-0207). */
 const version = 1;
-/** The version of a document whose filter holds a Search (ADR-0852) or a period (ADR-0854), which a release that knows only version 1 then
+/** The version of a document whose filter holds a Search (ADR-0852), a period (ADR-0854) or conditions across columns (ADR-0855), which a release that knows only version 1 then
  * refuses by its version rather than read without it. */
 const laterVersion = 2;
 const versionsRead = `this reader reads versions ${version} and ${laterVersion}`;
@@ -158,27 +159,69 @@ function writeFilter(filter: GridFilter | null | undefined): WrittenFilter | und
     }
     const written = columnOrder(filter.columns).map((name): readonly [string, string] => {
         if (name === '') throw new TypeError('The filter names no column.');
-        const on = `the filter on '${name}'`;
-        const spec = filter.columns[name] as FilterSpec | null | undefined;
-        if (spec === null || spec === undefined) throw new TypeError(`${capital(on)} is null.`);
-        const clauses: unknown = spec.clauses;
-        if (!Array.isArray(clauses)) throw new TypeError(`${capital(on)} has no list of clauses; its clauses are a list, empty for none.`);
-        const combinator = combinatorOf(spec);
-        const combinatorName = nameOf(combinatorNames, combinator);
-        if (combinatorName === undefined) throw new TypeError(`${capital(on)}: ${shown(combinator)} is not a FilterCombinator this version names.`);
-        const clauseTexts = spec.clauses.map((clause: FilterClause | null | undefined, i) => writeClause(clause, `${on}, clause ${i + 1}`));
-        const members: [string, string][] = [['combinator', jsonString(combinatorName)], ['clauses', jsonArray(clauseTexts)]];
-        const period = presentPeriod(spec);
-        if (period !== undefined) {
-            const periodName = nameOf(periodNames, period);
-            if (periodName === undefined) throw new TypeError(`${capital(on)}: ${shown(period)} is not a FilterPeriod this version names.`);
-            members.push(['period', jsonString(periodName)]);
-        }
-        return [name, jsonObject(members)];
+        return [name, writeSpec(filter.columns[name], `the filter on '${name}'`)];
     });
-    const { search } = filter;
-    if (search === undefined) return { text: jsonObject([['columns', jsonObject(written)]]), later: Object.values(filter.columns).some(spec => presentPeriod(spec) !== undefined) };
-    return { text: jsonObject([['columns', jsonObject(written)], ['search', writeSearch(search)]]), later: true };
+    const { search, where } = filter;
+    const later = !isAbsent(search) || !isAbsent(where) || Object.values(filter.columns).some(spec => presentPeriod(spec) !== undefined);
+    return {
+        text: jsonObject([
+            ['columns', jsonObject(written)],
+            ...(isAbsent(search) ? [] : [['search', writeSearch(search)] as const]),
+            ...(isAbsent(where) ? [] : [['where', writeGroup(where, '', 1)] as const]),
+        ]),
+        later,
+    };
+}
+
+// `place` says where the group stands: empty for the Filter's own, "2" for the group that is its second condition.
+function writeGroup(group: FilterGroup, place: string, depth: number): string {
+    const at = groupAt(place);
+    if (depth > filterGroupDepth) throw new TypeError(`${capital(at)} stands more than ${filterGroupDepth} deep (ADR-0855).`);
+    const combinator = nameOf(combinatorNames, group.combinator);
+    if (combinator === undefined) throw new TypeError(`${capital(at)}: ${shown(group.combinator)} is not a FilterCombinator this version names.`);
+    const conditions: unknown = group.conditions;
+    if (!Array.isArray(conditions) || conditions.length === 0) throw new TypeError(`${capital(at)} holds no condition; leave it out instead (ADR-0855).`);
+    return jsonObject([['combinator', jsonString(combinator)], ['conditions', jsonArray(group.conditions.map((condition: FilterCondition | null | undefined, i) => {
+        const inner = placeIn(place, i);
+        if (condition === null || condition === undefined) throw new TypeError(`Condition ${inner} is null.`);
+        if (isFilterGroup(condition)) return writeGroup(condition, inner, depth + 1);
+        if (typeof condition.column !== 'string' || condition.column === '') throw new TypeError(`Condition ${inner} names no column.`);
+        return jsonObject([['column', jsonString(condition.column)], ['spec', writeSpec(condition.spec, conditionAt(inner, condition.column))]]);
+    }))]]);
+}
+
+function placeIn(place: string, index: number): string {
+    return place === '' ? String(index + 1) : `${place}.${index + 1}`;
+}
+
+function groupAt(place: string): string {
+    return place === '' ? "the filter's group of conditions" : `the group of conditions ${place}`;
+}
+
+function conditionAt(place: string, column: string): string {
+    return `condition ${place} on '${column}'`;
+}
+
+function writeSpec(spec: FilterSpec | null | undefined, on: string): string {
+    if (spec === null || spec === undefined) throw new TypeError(`${capital(on)} is null.`);
+    const clauses: unknown = spec.clauses;
+    if (!Array.isArray(clauses)) throw new TypeError(`${capital(on)} has no list of clauses; its clauses are a list, empty for none.`);
+    const combinator = combinatorOf(spec);
+    const combinatorName = nameOf(combinatorNames, combinator);
+    if (combinatorName === undefined) throw new TypeError(`${capital(on)}: ${shown(combinator)} is not a FilterCombinator this version names.`);
+    const clauseTexts = spec.clauses.map((clause: FilterClause | null | undefined, i) => writeClause(clause, `${on}, clause ${i + 1}`));
+    const members: [string, string][] = [['combinator', jsonString(combinatorName)], ['clauses', jsonArray(clauseTexts)]];
+    const period = presentPeriod(spec);
+    if (period !== undefined) {
+        const periodName = nameOf(periodNames, period);
+        if (periodName === undefined) throw new TypeError(`${capital(on)}: ${shown(period)} is not a FilterPeriod this version names.`);
+        members.push(['period', jsonString(periodName)]);
+    }
+    return jsonObject(members);
+}
+
+function isAbsent(value: unknown): value is null | undefined {
+    return value === undefined || value === null;
 }
 
 function presentPeriod(spec: FilterSpec): unknown {
@@ -348,7 +391,18 @@ const clauseShape = objectShape(required('operator', textShape), optional('value
 const specShape = [required('combinator', textShape), required('clauses', { kind: 'array', item: clauseShape })] as const;
 const filterColumns = (...later: readonly MemberShape[]): MemberShape => required('columns', { kind: 'dictionary', entry: objectShape(...specShape, ...later) });
 const searchShape = objectShape(required('text', textShape), required('columns', { kind: 'array', item: textShape }));
-const filterShape = (read: number): Shape => (read === version ? objectShape(filterColumns()) : objectShape(filterColumns(optional('period', textShape)), optional('search', searchShape)));
+// A condition's members, held together by the reader: a group's two, or a column's two (ADR-0855).
+const conditionShape: Shape = {
+    kind: 'object',
+    get members(): readonly MemberShape[] {
+        return [
+            optional('combinator', textShape), optional('conditions', { kind: 'array', item: conditionShape }),
+            optional('column', textShape), optional('spec', objectShape(...specShape, optional('period', textShape))),
+        ];
+    },
+};
+const groupShape = objectShape(required('combinator', textShape), required('conditions', { kind: 'array', item: conditionShape }));
+const filterShape = (read: number): Shape => (read === version ? objectShape(filterColumns()) : objectShape(filterColumns(optional('period', textShape)), optional('search', searchShape), optional('where', groupShape)));
 const sortsShape: Shape = { kind: 'array', item: objectShape(required('column', textShape), required('direction', textShape)) };
 const viewStateShape = (read: number): Shape => objectShape(
     required('version', { kind: 'int' }),
@@ -598,29 +652,47 @@ function checkFilterMeans(filter: GridFilter, declared: ReadonlyMap<string, View
         const column = declared.get(name);
         if (column === undefined) throw new Error(`Internal: the reader took column '${name}', which it was not told.`);
         if (column.queryable === false) throw refused(`The filter is on column '${name}', which carries no value to filter by (ADR-0020).`);
-        const offered = filterOperatorsFor(column.type);
-        const spec = filter.columns[name] as FilterSpec; // oxlint-disable-line typescript/no-unsafe-type-assertion -- the name is one of the filter's own
-        spec.clauses.forEach((clause, j) => {
-            const at = `The filter on '${name}', clause ${j + 1}`;
-            const operator = operatorNames[clause.operator];
-            if (!offered.includes(clause.operator)) {
-                throw refused(`${at}: ${operator} is not an operator of a ${column.type} column; it offers ${listed(offered.map(o => operatorNames[o]))} (ADR-0023).`);
-            }
-            const hasValue = clause.value !== undefined && clause.value !== null;
-            const hasValues = clause.values !== undefined;
-            if (clause.operator === 'in') {
-                if (!hasValues || hasValue) throw refused(`${at}: In takes its operands in 'values', and no 'value'.`);
-            } else if (clause.operator === 'isBlank' || clause.operator === 'isNotBlank') {
-                if (hasValue || hasValues) throw refused(`${at}: ${operator} takes no operand.`);
-            } else if (!hasValue || hasValues) {
-                throw refused(`${at}: ${operator} takes its operand in 'value', and no 'values'.`);
-            }
-            if (hasValue) checkOperandType(clause.value, column, name, at);
-            clause.values?.forEach((one, k) => {
-                if (one !== null) checkOperandType(one, column, name, `${at}, value ${k + 1}`);
-            });
-        });
+        checkSpecMeans(filter.columns[name] as FilterSpec, column, name, `The filter on '${name}'`); // oxlint-disable-line typescript/no-unsafe-type-assertion -- the name is one of the filter's own
     }
+    if (filter.where !== undefined) checkGroupMeans(filter.where, declared, '');
+}
+
+function checkGroupMeans(group: FilterGroup, declared: ReadonlyMap<string, ViewStateColumnDeclaration>, place: string): void {
+    group.conditions.forEach((condition, i) => {
+        const inner = placeIn(place, i);
+        if (isFilterGroup(condition)) {
+            checkGroupMeans(condition, declared, inner);
+            return;
+        }
+        const column = declared.get(condition.column);
+        if (column === undefined) throw new Error(`Internal: the reader took column '${condition.column}', which it was not told.`);
+        if (column.queryable === false) throw refused(`Condition ${inner} is on column '${condition.column}', which carries no value to filter by (ADR-0020).`);
+        checkSpecMeans(condition.spec, column, condition.column, capital(conditionAt(inner, condition.column)));
+    });
+}
+
+function checkSpecMeans(spec: FilterSpec, column: ViewStateColumnDeclaration, name: string, on: string): void {
+    const offered = filterOperatorsFor(column.type);
+    spec.clauses.forEach((clause, j) => {
+        const at = `${on}, clause ${j + 1}`;
+        const operator = operatorNames[clause.operator];
+        if (!offered.includes(clause.operator)) {
+            throw refused(`${at}: ${operator} is not an operator of a ${column.type} column; it offers ${listed(offered.map(o => operatorNames[o]))} (ADR-0023).`);
+        }
+        const hasValue = clause.value !== undefined && clause.value !== null;
+        const hasValues = clause.values !== undefined;
+        if (clause.operator === 'in') {
+            if (!hasValues || hasValue) throw refused(`${at}: In takes its operands in 'values', and no 'value'.`);
+        } else if (clause.operator === 'isBlank' || clause.operator === 'isNotBlank') {
+            if (hasValue || hasValues) throw refused(`${at}: ${operator} takes no operand.`);
+        } else if (!hasValue || hasValues) {
+            throw refused(`${at}: ${operator} takes its operand in 'value', and no 'values'.`);
+        }
+        if (hasValue) checkOperandType(clause.value, column, name, at);
+        clause.values?.forEach((one, k) => {
+            if (one !== null) checkOperandType(one, column, name, `${at}, value ${k + 1}`);
+        });
+    });
 }
 
 function checkOperandType(operand: unknown, column: ViewStateColumnDeclaration, name: string, at: string): void {
@@ -698,26 +770,59 @@ function readFilter(filter: JsonValue | undefined, known: ReadonlySet<string> | 
         const where = `the filter on '${column}'`;
         const entry = memberValue(columns, column);
         if (entry === null) throw refused(`${capital(where)} is null.`);
-        const spec = objectOf(entry);
-        const clauses = listOf(spec, 'clauses').map((item, i): FilterClause => {
-            const at = `${where}, clause ${i + 1}`;
-            if (item === null) throw refused(`${capital(at)} is null.`);
-            return readClause(objectOf(item), at);
-        });
-        const name = textOf(spec, 'combinator');
-        const combinator = named(combinatorNames, name);
-        if (combinator === undefined) throw refused(`${capital(where)}: '${name}' is not a combinator; a combinator is And or Or (ADR-0009, ADR-0207).`);
-        const periodText = presentOf(spec, 'period');
-        const period = periodText === undefined ? undefined : named(periodNames, textOf(spec, 'period'));
-        if (periodText !== undefined && period === undefined) {
-            throw refused(`${capital(where)}: '${textOf(spec, 'period')}' is not a period; a period is ${listed(Object.values(periodNames))} (ADR-0854).`);
-        }
         // Defined rather than assigned: a column named __proto__ is a column like any other.
-        Object.defineProperty(read, column, { value: Object.freeze({ clauses: Object.freeze(clauses), combinator, ...(period === undefined ? {} : { period }) }), enumerable: true });
+        Object.defineProperty(read, column, { value: readSpec(objectOf(entry), where), enumerable: true });
     }
     readColumnOrder.set(read, order);
     const search = presentOf(objectOf(filter), 'search');
-    return Object.freeze({ columns: Object.freeze(read), ...(search === undefined ? {} : { search: readSearch(objectOf(search), known) }) });
+    const group = presentOf(objectOf(filter), 'where');
+    return Object.freeze({
+        columns: Object.freeze(read), ...(search === undefined ? {} : { search: readSearch(objectOf(search), known) }),
+        ...(group === undefined ? {} : { where: readGroup(objectOf(group), known, '', 1) }),
+    });
+}
+
+function readGroup(group: JsonObject, known: ReadonlySet<string> | undefined, place: string, depth: number): FilterGroup {
+    const at = capital(groupAt(place));
+    if (depth > filterGroupDepth) throw refused(`${at} stands more than ${filterGroupDepth} deep (ADR-0855).`);
+    const name = textOf(group, 'combinator');
+    const combinator = named(combinatorNames, name);
+    if (combinator === undefined) throw refused(`${at}: '${name}' is not a combinator; a combinator is And or Or (ADR-0009, ADR-0207).`);
+    const items = listOf(group, 'conditions');
+    if (items.length === 0) throw refused(`${at} holds no condition (ADR-0855).`);
+    return Object.freeze({
+        combinator,
+        conditions: Object.freeze(items.map((item, i): FilterCondition => {
+            const inner = placeIn(place, i);
+            if (item === null) throw refused(`Condition ${inner} is null.`);
+            const condition = objectOf(item);
+            const held = (...members: readonly string[]): number => members.filter(member => presentOf(condition, member) !== undefined).length;
+            const [ofGroup, onColumn] = [held('combinator', 'conditions'), held('column', 'spec')];
+            if (ofGroup === 2 && onColumn === 0) return readGroup(condition, known, inner, depth + 1);
+            if (ofGroup !== 0 || onColumn !== 2) {
+                throw refused(`Condition ${inner} is either on a column, with 'column' and 'spec', or a group, with 'combinator' and 'conditions' (ADR-0855).`);
+            }
+            const column = knownColumn(textOf(condition, 'column'), known, `Condition ${inner}`);
+            return Object.freeze({ column, spec: readSpec(objectOf(memberValue(condition, 'spec')), conditionAt(inner, column)) });
+        })),
+    });
+}
+
+function readSpec(spec: JsonObject, where: string): FilterSpec {
+    const clauses = listOf(spec, 'clauses').map((item, i): FilterClause => {
+        const at = `${where}, clause ${i + 1}`;
+        if (item === null) throw refused(`${capital(at)} is null.`);
+        return readClause(objectOf(item), at);
+    });
+    const name = textOf(spec, 'combinator');
+    const combinator = named(combinatorNames, name);
+    if (combinator === undefined) throw refused(`${capital(where)}: '${name}' is not a combinator; a combinator is And or Or (ADR-0009, ADR-0207).`);
+    const periodText = presentOf(spec, 'period');
+    const period = periodText === undefined ? undefined : named(periodNames, textOf(spec, 'period'));
+    if (periodText !== undefined && period === undefined) {
+        throw refused(`${capital(where)}: '${textOf(spec, 'period')}' is not a period; a period is ${listed(Object.values(periodNames))} (ADR-0854).`);
+    }
+    return Object.freeze({ clauses: Object.freeze(clauses), combinator, ...(period === undefined ? {} : { period }) });
 }
 
 function readSearch(search: JsonObject, known: ReadonlySet<string> | undefined): GridSearch {

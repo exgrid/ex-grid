@@ -1,4 +1,5 @@
 import type { ColumnType } from './columns';
+import type { FilterGroup } from './filter-group';
 import type { FilterPeriod } from './filter-periods';
 
 // The Filter a Consumer applies (ADR-0009, ADR-0023): per column, clauses joined by And or Or, and the
@@ -53,7 +54,7 @@ export function searchWords(text: string): readonly string[] {
     return Object.freeze([...new Set(text.split(/\p{White_Space}+/u).filter(word => word !== ''))]);
 }
 
-/** The whole Filter: a spec per column, by name, a Search over the row, and the Opaque Filter, whose meaning only the Consumer
+/** The whole Filter: a spec per column, by name, a Search over the row, conditions across columns, and the Opaque Filter, whose meaning only the Consumer
  * knows and which the reference implementation ignores (ADR-0023). Two Opaque Filters are the same when
  * they hold the same data, arrays and plain objects compared member by member, so one built afresh on
  * every render is no change; any other object is the same only as itself. */
@@ -62,6 +63,9 @@ export interface GridFilter {
     readonly columns: Readonly<Record<string, FilterSpec>>;
     /** What the row's cells are searched for (ADR-0852), combined with the columns by And. */
     readonly search?: GridSearch;
+    /** Conditions across columns (ADR-0855): a group joined by And or Or, which may hold groups. Combined with the columns and the
+     * Search by And. */
+    readonly where?: FilterGroup;
     /** The Opaque Filter, the Consumer's own. */
     readonly opaque?: unknown;
 }
