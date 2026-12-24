@@ -147,6 +147,7 @@ export function chartDataOf(columns: readonly (readonly [name: string, values: r
 export class ChartDefinition {
     constructor(options: ChartDefinitionOptions);
     get axis(): ChartAxis;
+    get eventMarks(): readonly EventMark[];
     get notes(): readonly string[];
     get referenceLines(): readonly ReferenceLine[];
     get series(): readonly ChartSeries[];
@@ -155,6 +156,7 @@ export class ChartDefinition {
 // @public
 export interface ChartDefinitionOptions {
     readonly axis: ChartAxisOptions;
+    readonly eventMarks?: readonly EventMark[];
     readonly notes?: readonly string[];
     readonly referenceLines?: readonly ReferenceLine[];
     readonly series: readonly ChartSeriesOptions[];
@@ -287,8 +289,10 @@ export interface ChartRange {
 
 // @public
 export interface ChartReading {
+    readonly events: readonly ReadingEvent[];
     readonly lines: readonly ReadingLine[];
     readonly more: number;
+    readonly moreEvents: number;
     readonly position: string;
     readonly totals: readonly ReadingTotal[];
 }
@@ -303,6 +307,7 @@ export interface ChartScene {
     readonly colourKeys: readonly ColourKey[];
     readonly down: boolean;
     readonly edgeMarks: readonly ChartEdgeMark[];
+    readonly eventStrip: EventStrip | null;
     readonly logarithmicX: boolean;
     readonly marks: readonly ChartMark[];
     readonly notes: readonly string[];
@@ -531,6 +536,8 @@ export const chartWordIds: Readonly<{
     total: "exchart.legend.total";
     oneMoreSeries: "exchart.tooltip.one-more";
     moreSeries: "exchart.tooltip.more";
+    oneMoreEvent: "exchart.tooltip.one-more-event";
+    moreEvents: "exchart.tooltip.more-events";
     stylesheetNotice: "exchart.notice.stylesheet";
     resetView: "exchart.surface.reset-view";
     surface: "exchart.surface";
@@ -609,6 +616,36 @@ export interface DrawnWhisker {
     readonly lower: number;
     readonly upper: number;
     readonly x: number;
+}
+
+// @public
+export interface EventMark {
+    readonly at: number;
+    readonly name: string;
+    readonly series?: string;
+    readonly text?: string;
+    readonly tone?: ReferenceTone;
+}
+
+// @public
+export interface EventRing {
+    readonly tone: ReferenceTone | null;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface EventStem {
+    readonly tone: ReferenceTone | null;
+    readonly x: number;
+    readonly y1: number;
+    readonly y2: number;
+}
+
+// @public
+export interface EventStrip {
+    readonly box: Box;
+    readonly marks: readonly PlacedEventMark[];
 }
 
 // @public
@@ -896,6 +933,8 @@ export type NamedPosition = readonly [position: number, label: string];
 // @public
 export interface PanelScene {
     readonly changeKey: readonly ChangeKeyEntry[];
+    readonly eventRings: readonly EventRing[];
+    readonly eventStems: readonly EventStem[];
     readonly labels: readonly PlacedLabel[];
     readonly left: VerticalAxis | null;
     readonly legend: readonly LegendEntry[];
@@ -944,6 +983,16 @@ export interface PlacedCandle {
     readonly to: number;
     readonly unchanged: boolean;
     readonly x: number;
+}
+
+// @public
+export interface PlacedEventMark {
+    readonly events: readonly ShownEvent[];
+    readonly label: ReferenceLabel | null;
+    readonly pole: number | null;
+    readonly tone: ReferenceTone | null;
+    readonly x: number;
+    readonly y: number;
 }
 
 // @public
@@ -1061,6 +1110,14 @@ export function readChartSpecThrough(text: string, sources: (handle: string) => 
 export function readingAt(definition: ChartDefinition, scene: ChartScene, metrics: ChartMetrics, position: number, panel: number, pointerY: number): ChartReading;
 
 // @public
+export interface ReadingEvent {
+    readonly name: string;
+    readonly position: string | null;
+    readonly text: string | null;
+    readonly tone: ReferenceTone | null;
+}
+
+// @public
 export interface ReadingLine {
     readonly id: string;
     readonly kind: SeriesKind;
@@ -1073,6 +1130,9 @@ export interface ReadingLine {
 
 // @public
 export function readingOfEdge(definition: ChartDefinition, scene: ChartScene, edge: number): ChartReading;
+
+// @public
+export function readingOfEvents(definition: ChartDefinition, scene: ChartScene, metrics: ChartMetrics, mark: number): ChartReading;
 
 // @public
 export function readingOfMark(definition: ChartDefinition, scene: ChartScene, mark: number): ChartReading;
@@ -1216,6 +1276,12 @@ export interface SeriesSampler {
 export interface SeriesVisibility {
     readonly hidden: boolean;
     readonly key: string;
+}
+
+// @public
+export interface ShownEvent {
+    readonly event: number;
+    readonly x: number;
 }
 
 // @public

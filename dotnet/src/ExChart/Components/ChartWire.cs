@@ -76,6 +76,7 @@ internal static class ChartWire
                 WriteSeries(w, s, rows);
             w.WriteEndArray();
             WriteReferenceLines(w, definition.ReferenceLines);
+            WriteEventMarks(w, definition.EventMarks);
             WriteStrings(w, "notes", definition.Notes);
             w.WriteEndObject();
         });
@@ -221,6 +222,23 @@ internal static class ChartWire
         WriteOptional(w, "formatCode", axis.FormatCode);
         WriteScript(w, "formatScript", axis.FormatScript);
         w.WriteEndObject();
+    }
+
+    private static void WriteEventMarks(Utf8JsonWriter w, IReadOnlyList<EventMark> marks)
+    {
+        w.WriteStartArray("eventMarks");
+        foreach (var m in marks)
+        {
+            w.WriteStartObject();
+            w.WritePropertyName("at");
+            WriteNumber(w, m.At);
+            w.WriteString("name", m.Name);
+            WriteOptional(w, "text", m.Text);
+            WriteOptional(w, "series", m.Series);
+            WriteOptional(w, "tone", m.Tone is { } tone ? Camel(tone) : null);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
     }
 
     private static void WriteReferenceLines(Utf8JsonWriter w, IReadOnlyList<ReferenceLine> lines)

@@ -384,6 +384,21 @@ public class ScriptChartTests : BunitContext
         Assert.Equal(JsonValueKind.Null, series[1].GetProperty("pointLabels").ValueKind);
     }
 
+    [Fact] // ADR-0815: an Event Mark crosses member for member, each it does not give as null
+    public void Event_marks_cross_member_for_member()
+    {
+        var line = ChartSeries.Of("v", "VaR", SeriesKind.Level, [P(0, 1), P(1, 2)]);
+        var marks = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Numbers(), [line])
+        {
+            EventMarks = [new(1, "Rate cut") { Text = "By 25 basis points.", Series = "v", Tone = ReferenceTone.Positive }, new(0.5, "Audit") { Text = " " }],
+        }).Json).GetProperty("eventMarks");
+        Assert.Equal(
+            """
+            [{"at":1,"name":"Rate cut","text":"By 25 basis points.","series":"v","tone":"positive"},
+            {"at":0.5,"name":"Audit","text":null,"series":null,"tone":null}]
+            """.Replace("\r", "", StringComparison.Ordinal).Replace("\n", "", StringComparison.Ordinal), marks.GetRawText());
+    }
+
     [Fact] // ADR-0814: a Reference Line crosses member for member, each end it does not give as null
     public void Reference_lines_cross_member_for_member()
     {

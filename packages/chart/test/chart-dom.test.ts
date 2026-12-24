@@ -259,6 +259,16 @@ describe('createChart', () => {
         expect(drawn).toEqual(['ex-chart-reference-band', 'b', 'ex-chart-reference-line', 'ex-chart-reference-line ex-chart-reference-end', 'a']);
     });
 
+    it('ADR-0815, ADR-0750: the line down from an Event Mark runs behind the bars', () => {
+        const { root } = mount({ definition: new ChartDefinition({
+            axis: { values: 'numbers' },
+            series: [{ id: 'b', name: 'P&L', kind: 'amount', points: points([1, 4, 2]) }],
+            eventMarks: [{ name: 'New head', at: 1 }],
+        }) });
+        const drawn = [...root.querySelectorAll('.ex-chart-event-stem, g.ex-chart-series')].map(e => e.getAttribute('data-series') ?? e.getAttribute('class'));
+        expect(drawn).toEqual(['ex-chart-event-stem', 'b']);
+    });
+
     it('ADR-0814: a Reference Line is drawn under every line and mark and its label over them, each classed by its tone', () => {
         const { root } = mount({ definition: new ChartDefinition({
             axis: { values: 'numbers' },
@@ -426,6 +436,66 @@ describe('createChart', () => {
         const listed = root.querySelectorAll('.ex-chart-tooltip-line').length;
         expect(listed).toBeLessThan(12);
         expect(q(root, '.ex-chart-tooltip-more').textContent).toBe(`and ${String(12 - listed)} more series`);
+    });
+
+    it('ADR-0815: an Event Mark is a dot and a name in the strip, a line down under every series and a ring over them, each classed by its tone', () => {
+        const { root } = mount({ definition: new ChartDefinition({
+            axis: { values: 'numbers' },
+            series: [{ id: 'a', name: 'VaR', kind: 'level', points: points([1, 4, 2]) }],
+            eventMarks: [{ name: 'Spike <4>', at: 1, series: 'a', tone: 'negative' }, { name: 'Audit', at: 1.6 }],
+        }) });
+        const groups = [...root.querySelectorAll('g.ex-chart-event, g.ex-chart-series')];
+        expect(groups.map(g => [g.getAttribute('class')?.split(' ').filter(c => c.startsWith('ex-chart-event') || c === 'ex-chart-series').join(' '),
+            g.closest('g.ex-chart-events') !== null, [...g.children].map(c => c.getAttribute('class')).filter(c => c?.startsWith('ex-chart-event') === true)])).toEqual([
+            ['ex-chart-event ex-chart-event-negative', false, ['ex-chart-event-stem']],
+            ['ex-chart-event', false, ['ex-chart-event-stem']],
+            ['ex-chart-series', false, []],
+            ['ex-chart-event ex-chart-event-negative', false, ['ex-chart-event-ring']],
+            ['ex-chart-event ex-chart-event-negative', true, ['ex-chart-event-dot', 'ex-chart-event-name']],
+            ['ex-chart-event', true, ['ex-chart-event-dot', 'ex-chart-event-name']],
+        ]);
+        expect([...root.querySelectorAll('.ex-chart-event-name')].map(t => t.textContent)).toEqual(['Spike <4>', 'Audit']);
+    });
+
+    it('ADR-0815: over the strip the tooltip says what happened and no value, and over the plot both', () => {
+        const { root } = mount({ definition: definition({ eventMarks: [
+            { name: 'Audit', at: 1 }, { name: 'Rate <cut>', at: 3, text: 'By 25 basis points.', tone: 'positive' }, { name: 'Payrolls', at: 3.01 },
+        ] }) });
+        const strip = -1;
+        pointer('pointermove', at(root, 0.7, 0.9, strip));
+        expect(q(root, '.ex-chart-tooltip-position').textContent).toBe('3 – 3.01');
+        expect(root.querySelectorAll('.ex-chart-tooltip-line')).toHaveLength(0);
+        const events = () => [...root.querySelectorAll('.ex-chart-tooltip-event')].map(e => [e.classList.contains('ex-chart-event-positive'), e.textContent]);
+        expect(events()).toEqual([[true, 'Rate <cut>3'], [false, 'Payrolls3.01']]);
+        expect(q(root, '.ex-chart-tooltip-text').textContent).toBe('By 25 basis points.');
+
+        pointer('pointermove', at(root, 0.75));
+        expect(q(root, '.ex-chart-tooltip-position').textContent).toBe('3');
+        expect(root.querySelectorAll('.ex-chart-tooltip-line')).toHaveLength(2);
+        // The two series leave the text no room, which the ellipsis says.
+        expect(events()).toEqual([[true, 'Rate <cut> …'], [false, 'Payrolls3.01']]);
+
+        pointer('pointermove', at(root, 0.5));
+        expect(events()).toEqual([]);
+    });
+
+    it('ADR-0815, ADR-0272: a drag along the strip narrows nothing', () => {
+        const ranges: (ChartRange | null)[] = [];
+        const { root } = mount({ definition: definition({ eventMarks: [{ name: 'Audit', at: 1 }] }), onRangeChanged: range => { ranges.push(range); } });
+        const strip = -1;
+        pointer('pointerdown', at(root, 0.2, 0.5, strip));
+        pointer('pointermove', at(root, 0.6, 0.5, strip));
+        pointer('pointerup', at(root, 0.6, 0.5, strip));
+        expect(ranges).toEqual([]);
+        expect(root.querySelector('.ex-chart-band')).toBeNull();
+    });
+
+    it('ADR-0815: past what fits the plot the tooltip counts the events of a dot', () => {
+        const { root } = mount({ height: 200, definition: definition({ eventMarks: Array.from({ length: 30 }, (_, i) => ({ name: `Fixing ${String(i)}`, at: 2 })) }) });
+        pointer('pointermove', at(root, 0.5, 0.5, -1));
+        const listed = root.querySelectorAll('.ex-chart-tooltip-event').length;
+        expect(listed).toBeGreaterThan(0);
+        expect(q(root, '.ex-chart-tooltip-more').textContent).toBe(`and ${String(30 - listed)} more events`);
     });
 
     it('ADR-0271, ADR-0272: a legend click hides a series and raises its key; Enter shows it again', () => {

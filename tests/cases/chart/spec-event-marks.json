@@ -1,0 +1,569 @@
+{
+  "about": "A Chart Spec's `eventMarks` (ADR-0815): the rows of a table or an event written in the spec, on dates, numbers and categories, what is said of one written, of a row with no name and of a category no point stands at, and the refusals.",
+  "kind": "chart",
+  "tables": {
+    "var": {
+      "day": [{"date": "2026-10-01"}, {"date": "2026-10-02"}, {"date": "2026-10-05"}, {"date": "2026-10-06"}],
+      "var": [4, 6, 5, 9],
+      "flat": [null, null, null, null],
+      "limit": [8, 8, 8, 8],
+      "mixed": [8, 8, 7, 7]
+    },
+    "limits": {
+      "desk": ["Rates", "FX", "Equity"],
+      "limit": [8, null, 5],
+      "floor": [2, 1, 1],
+      "note": ["a", "b", "c"],
+      "active": [true, false, false],
+      "level": [1, 2, 3],
+      "from": [{"date": "2026-10-02"}, {"date": "2026-10-05"}, {"date": "2026-10-06"}],
+      "until": [{"date": "2026-10-05"}, {"date": "2026-10-06"}, {"date": "2026-10-06"}]
+    },
+    "desks": {
+      "day": [{"date": "2026-10-01"}, {"date": "2026-10-01"}, {"date": "2026-10-02"}, {"date": "2026-10-02"}],
+      "desk": ["Rates", "FX", "Rates", "FX"],
+      "pnl": [1, 10, 2, 20]
+    },
+    "months": {"month": ["Jan", "Feb", "Mar"], "pnl": [3, 1, 2], "freeze": ["Feb", "Feb", "Feb"]},
+    "ladder": {"n": [0, 1, 2, 3], "pnl": [1, 2, 4, 8]},
+    "quotes": {"strike": [90, 100], "vol": [0.2, 0.3]},
+    "news": {
+      "date": [{"date": "2026-10-02"}, {"date": "2026-10-05"}, {"date": "2026-10-05"}, {"date": "2026-10-06"}],
+      "kind": ["Rates", "Rates", "Desk", "Desk"],
+      "headline": ["Rate cut", "Payrolls", null, "Limit raised"],
+      "detail": ["By 25 basis points.", null, "", "From 4M to 5M."],
+      "day": [{"date": "2026-10-02"}, null, {"date": "2026-10-05"}, {"date": "2026-10-06"}],
+      "month": ["Feb", "Apr", "Mar", "May"],
+      "months": ["Apr", "May", "Jun", "Jul"],
+      "n": [0.5, 1, 2, 3],
+      "size": [25, 50, 1, 2],
+      "all": ["a", "b", "c", "d"]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0815: the events of a table are a mark a row, each with its text, and a row with no name is counted",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"data": "news", "x": "date", "label": "headline", "text": "detail"}]
+      },
+      "expect": [
+        {"at": "definition.eventMarks", "map": "at", "is": [739890, 739893, 739894]},
+        {"at": "definition.eventMarks", "map": "name", "is": ["Rate cut", "Payrolls", "Limit raised"]},
+        {"at": "definition.eventMarks", "map": "text", "is": ["By 25 basis points.", null, "From 4M to 5M."]},
+        {"at": "definition.eventMarks", "map": "series", "is": [null, null, null]},
+        {"at": "definition.eventMarks", "map": "tone", "is": [null, null, null]},
+        {"at": "remarks", "is": ["1 row of \"news\" with no \"headline\" is not shown."]},
+        {"at": "answer.text", "has": "1 row of \"news\" with no \"headline\" is not shown."}
+      ]
+    },
+    {
+      "name": "ADR-0815: a where keeps the rows meant",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"data": "news", "x": "date", "label": "headline", "where": {"column": "kind", "equals": "Rates"}, "tone": "positive"}]
+      },
+      "expect": [
+        {"at": "definition.eventMarks", "map": "at", "is": [739890, 739893]},
+        {"at": "definition.eventMarks", "map": "name", "is": ["Rate cut", "Payrolls"]},
+        {"at": "definition.eventMarks", "map": "tone", "is": ["positive", "positive"]},
+        {"at": "remarks", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0815: an event the spec writes is drawn, and the Notes say it was written and not read",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"at": "2026-10-05", "name": "Limit raised", "text": "From 4M to 5M."}],
+        "notes": ["Closed books only."]
+      },
+      "expect": [
+        {"at": "definition.eventMarks", "map": "at", "is": [739893]},
+        {"at": "definition.eventMarks", "map": "name", "is": ["Limit raised"]},
+        {"at": "definition.eventMarks", "map": "text", "is": ["From 4M to 5M."]},
+        {"at": "definition.eventMarks", "map": "series", "is": [null]},
+        {"at": "definition.eventMarks", "map": "tone", "is": [null]},
+        {"at": "remarks", "is": ["Written in the Chart Spec, not read from the data: Limit raised."]},
+        {"at": "definition.notes", "is": ["Closed books only.", "Written in the Chart Spec, not read from the data: Limit raised."]},
+        {"at": "answer.text", "has": "Written in the Chart Spec, not read from the data: Limit raised."}
+      ]
+    },
+    {
+      "name": "ADR-0815: several written are said at once, in the order written",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"at": "2026-10-05", "name": "Limit raised"}, {"at": "2026-10-02", "name": "Rate cut"}]
+      },
+      "expect": [
+        {"at": "definition.eventMarks", "map": "at", "is": [739893, 739890]},
+        {"at": "definition.eventMarks", "map": "name", "is": ["Limit raised", "Rate cut"]},
+        {"at": "remarks", "is": ["Written in the Chart Spec, not read from the data: Limit raised, Rate cut."]}
+      ]
+    },
+    {
+      "name": "ADR-0815: a table and what the spec writes stand on one chart",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [
+          {"data": "news", "x": "date", "label": "headline", "where": {"column": "kind", "equals": "Rates"}},
+          {"at": "2026-10-06", "name": "Audit", "tone": "negative"}
+        ]
+      },
+      "expect": [
+        {"at": "definition.eventMarks", "map": "at", "is": [739890, 739893, 739894]},
+        {"at": "definition.eventMarks", "map": "name", "is": ["Rate cut", "Payrolls", "Audit"]},
+        {"at": "definition.eventMarks", "map": "tone", "is": [null, null, "negative"]},
+        {"at": "remarks", "is": ["Written in the Chart Spec, not read from the data: Audit."]}
+      ]
+    },
+    {
+      "name": "ADR-0815: an event about a series names it",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [
+          {"at": "2026-10-06", "name": "Two trades booked twice", "series": "var"},
+          {"data": "news", "x": "date", "label": "headline", "where": {"column": "headline", "equals": "Rate cut"}, "series": "var"}
+        ]
+      },
+      "expect": [
+        {"at": "definition.eventMarks", "map": "name", "is": ["Two trades booked twice", "Rate cut"]},
+        {"at": "definition.eventMarks", "map": "series", "is": ["var", "var"]},
+        {"at": "remarks", "is": ["Written in the Chart Spec, not read from the data: Two trades booked twice."]}
+      ]
+    },
+    {
+      "name": "ADR-0815: a name of numbers is written as a value is",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"data": "news", "x": "date", "label": "size"}]
+      },
+      "expect": [{"at": "definition.eventMarks", "map": "name", "is": ["25", "50", "1", "2"]}, {"at": "remarks", "empty": true}]
+    },
+    {
+      "name": "ADR-0815: a day may be a name",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"data": "news", "x": "date", "label": "day", "where": {"column": "kind", "equals": "Desk"}}]
+      },
+      "expect": [{"at": "definition.eventMarks", "map": "name", "is": ["2026-10-05", "2026-10-06"]}, {"at": "remarks", "empty": true}]
+    },
+    {
+      "name": "ADR-0815: a category is named, and its event stands where its point does",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "months", "x": "month", "y": "pnl"}],
+        "eventMarks": [{"at": "Feb", "name": "Freeze"}]
+      },
+      "expect": [
+        {"at": "definition.eventMarks", "map": "at", "is": [1]},
+        {"at": "remarks", "is": ["Written in the Chart Spec, not read from the data: Freeze."]}
+      ]
+    },
+    {
+      "name": "ADR-0815: events at categories no point stands at are left out, and up to three are named",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "months", "x": "month", "y": "pnl"}],
+        "eventMarks": [{"data": "news", "x": "month", "label": "all"}]
+      },
+      "expect": [
+        {"at": "definition.eventMarks", "map": "at", "is": [1, 2]},
+        {"at": "definition.eventMarks", "map": "name", "is": ["a", "c"]},
+        {"at": "remarks", "is": ["b is not shown: no point stands at \"Apr\".", "d is not shown: no point stands at \"May\"."]},
+        {"at": "answer.text", "has": "b is not shown: no point stands at \"Apr\"."}
+      ]
+    },
+    {
+      "name": "ADR-0815: more than three are counted",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "months", "x": "month", "y": "pnl"}],
+        "eventMarks": [{"data": "news", "x": "months", "label": "all"}]
+      },
+      "expect": [
+        {"at": "definition.eventMarks", "empty": true},
+        {"at": "remarks", "is": ["4 events of \"news\" are not shown: no point stands at their \"months\"."]}
+      ]
+    },
+    {
+      "name": "ADR-0815: one written at a category no point stands at is left out and said",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "months", "x": "month", "y": "pnl"}],
+        "eventMarks": [{"at": "Apr", "name": "Freeze"}]
+      },
+      "expect": [{"at": "definition.eventMarks", "empty": true}, {"at": "remarks", "is": ["Freeze is not shown: no point stands at \"Apr\"."]}]
+    },
+    {
+      "name": "ADR-0815: positions across are numbers on an axis of numbers",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "numbers"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "ladder", "x": "n", "y": "pnl"}],
+        "eventMarks": [{"data": "news", "x": "n", "label": "all"}, {"at": 1.5, "name": "Knee"}]
+      },
+      "expect": [
+        {"at": "definition.eventMarks", "map": "at", "is": [0.5, 1, 2, 3, 1.5]},
+        {"at": "definition.eventMarks", "map": "name", "is": ["a", "b", "c", "d", "Knee"]},
+        {"at": "remarks", "is": ["Written in the Chart Spec, not read from the data: Knee."]}
+      ]
+    },
+    {
+      "name": "ADR-0815: a where no row matches says so",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"data": "news", "x": "date", "label": "headline", "where": {"column": "kind", "equals": "Auctions"}}]
+      },
+      "expect": [
+        {"at": "definition.eventMarks", "empty": true},
+        {"at": "remarks", "is": ["No event of \"news\" is shown: no row's \"kind\" is \"Auctions\"."]}
+      ]
+    },
+    {
+      "name": "ADR-0815: an event past the data is held, and the chart says it is outside the range",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"at": "2027-01-04", "name": "Go-live"}]
+      },
+      "expect": [
+        {"at": "definition.eventMarks", "map": "at", "is": [739984]},
+        {"at": "remarks", "is": ["Written in the Chart Spec, not read from the data: Go-live."]},
+        {"at": "answer.text", "has": "Written in the Chart Spec, not read from the data: Go-live."}
+      ]
+    },
+    {
+      "name": "ADR-0815: one written stands on a chart read through a Chart Source",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "numbers"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "ladder", "x": "n", "y": "pnl"}],
+        "eventMarks": [{"at": 2, "name": "Knee"}]
+      },
+      "sources": {"pixels": 100, "versions": {"ladder": [1]}},
+      "expect": [
+        {"at": "definition.eventMarks", "map": "at", "is": [2]},
+        {"at": "definition.eventMarks", "map": "name", "is": ["Knee"]},
+        {"at": "definition.notes", "is": ["Written in the Chart Spec, not read from the data: Knee."]}
+      ]
+    },
+    {
+      "name": "ADR-0815: the events are a list",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": {"at": "2026-10-05", "name": "Audit"}
+      },
+      "refused": {"path": "eventMarks", "message": "eventMarks is a list, each the events of a table or one the spec writes."}
+    },
+    {
+      "name": "ADR-0815: each is an object",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": ["Audit"]
+      },
+      "refused": {"path": "eventMarks[0]", "message": "eventMarks[0] is a JSON object."}
+    },
+    {
+      "name": "ADR-0815: each is of a table or written",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"name": "Audit"}]
+      },
+      "refused": {
+        "path": "eventMarks[0]",
+        "message": "eventMarks[0] says neither data nor at: it is the events of a table, with data, x and label, or one the spec writes, with at and name."
+      }
+    },
+    {
+      "name": "ADR-0815: and never both",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"data": "news", "x": "date", "label": "headline", "at": "2026-10-05"}]
+      },
+      "refused": {
+        "path": "eventMarks[0].at",
+        "message": "eventMarks[0].at is not part of a Chart Spec: eventMarks[0] takes data, x, label, text, where, series, tone."
+      }
+    },
+    {
+      "name": "ADR-0815: a written one's keys are known, and a number is no reason to look for a column",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"at": "2026-10-05", "name": "Audit", "value": 5}]
+      },
+      "refused": {
+        "path": "eventMarks[0].value",
+        "message": "eventMarks[0].value is not part of a Chart Spec: eventMarks[0] takes at, name, text, series, tone."
+      }
+    },
+    {
+      "name": "ADR-0815: it says what happened",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"at": "2026-10-05"}]
+      },
+      "refused": {"path": "eventMarks[0].name", "message": "eventMarks[0].name is missing: what happened, such as Rate cut."}
+    },
+    {
+      "name": "ADR-0815: and a blank says nothing, wherever it stands",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "months", "x": "month", "y": "pnl"}],
+        "eventMarks": [{"at": "Apr", "name": " "}]
+      },
+      "refused": {
+        "path": "eventMarks[0]",
+        "message": "eventMarks[0]: An Event Mark does not say what happened: name it (\"Rate cut\", \"Limit raised\")."
+      }
+    },
+    {
+      "name": "ADR-0815: its date is a date",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"at": "October 5", "name": "Audit"}]
+      },
+      "refused": {"path": "eventMarks[0].at", "message": "eventMarks[0].at is a date, such as \"2026-07-01\"."}
+    },
+    {
+      "name": "ADR-0815: a number is no date",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"at": 20261005, "name": "Audit"}]
+      },
+      "refused": {"path": "eventMarks[0].at", "message": "eventMarks[0].at is a date, such as \"2026-07-01\"."}
+    },
+    {
+      "name": "ADR-0815: a number is no category",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "months", "x": "month", "y": "pnl"}],
+        "eventMarks": [{"at": 1, "name": "Freeze"}]
+      },
+      "refused": {"path": "eventMarks[0].at", "message": "eventMarks[0].at is a category's name."}
+    },
+    {
+      "name": "ADR-0815: a text is no number",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "numbers"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "ladder", "x": "n", "y": "pnl"}],
+        "eventMarks": [{"at": "1", "name": "Knee"}]
+      },
+      "refused": {"path": "eventMarks[0].at", "message": "eventMarks[0].at is a number."}
+    },
+    {
+      "name": "ADR-0815: nor is a column, which the rows of a table say",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"at": {"data": "news", "column": "date"}, "name": "Audit"}]
+      },
+      "refused": {
+        "path": "eventMarks[0].at",
+        "message": "eventMarks[0].at is a date, such as \"2026-07-01\"; the events of a table are read with data, x and label."
+      }
+    },
+    {
+      "name": "ADR-0815: its tone is one of two",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"at": "2026-10-05", "name": "Audit", "tone": "warning"}]
+      },
+      "refused": {"path": "eventMarks[0].tone", "message": "eventMarks[0].tone \"warning\" is not known: it is one of negative, positive."}
+    },
+    {
+      "name": "ADR-0815: its series is one of the chart's",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"at": "2026-10-05", "name": "Audit", "series": "pnl"}]
+      },
+      "refused": {
+        "path": "eventMarks[0].series",
+        "message": "eventMarks[0].series \"pnl\" is no series of this chart: it names the id of a series, one of var."
+      }
+    },
+    {
+      "name": "ADR-0815: a split series has no one point at a position",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "desks", "x": "day", "y": "pnl", "split": "desk"}],
+        "eventMarks": [{"at": "2026-10-01", "name": "Audit", "series": "pnl"}]
+      },
+      "refused": {
+        "path": "eventMarks[0].series",
+        "message": "eventMarks[0].series \"pnl\" is a split series, which has a point for each of its values at one position: leave series out."
+      }
+    },
+    {
+      "name": "ADR-0815: nor has an observation",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "numbers"},
+        "series": [{"id": "var", "name": "VaR", "kind": "observation", "data": "quotes", "x": "strike", "y": "vol"}],
+        "eventMarks": [{"at": 90, "name": "Fat finger", "series": "var"}]
+      },
+      "refused": {
+        "path": "eventMarks[0].series",
+        "message": "eventMarks[0].series \"var\" is an observation, whose points share positions: leave series out, or name the point by its own label."
+      }
+    },
+    {
+      "name": "ADR-0815: a table is known",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"data": "press", "x": "date", "label": "headline"}]
+      },
+      "refused": {"path": "eventMarks[0].data", "message": "eventMarks[0].data \"press\" is not known: name a Data Handle a capability returned."}
+    },
+    {
+      "name": "ADR-0815: it says where its events stand",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"data": "news", "label": "headline"}]
+      },
+      "refused": {"path": "eventMarks[0].x", "message": "eventMarks[0].x is missing: the column it is read from."}
+    },
+    {
+      "name": "ADR-0815: and what happened",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"data": "news", "x": "date"}]
+      },
+      "refused": {"path": "eventMarks[0].label", "message": "eventMarks[0].label is missing: the column it is read from."}
+    },
+    {
+      "name": "ADR-0815: its columns are the table's",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"data": "news", "x": "date", "label": "headline", "text": "body"}]
+      },
+      "refused": {
+        "path": "eventMarks[0].text",
+        "message": "eventMarks[0].text: \"news\" has no column \"body\"; its columns are date, kind, headline, detail, day, month, months, n, size, all."
+      }
+    },
+    {
+      "name": "ADR-0815: an event with no position is refused",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"data": "news", "x": "day", "label": "all"}]
+      },
+      "refused": {"path": "eventMarks[0].x", "message": "eventMarks[0].x: row 2 of \"news\" has no position; a point needs one across."}
+    },
+    {
+      "name": "ADR-0815: and one at no date",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"data": "news", "x": "kind", "label": "headline"}]
+      },
+      "refused": {"path": "eventMarks[0].x", "message": "eventMarks[0].x: row 1 of \"news\" holds \"Rates\", but the axis is dates and needs a date."}
+    },
+    {
+      "name": "ADR-0815: a where is an object",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "eventMarks": [{"data": "news", "x": "date", "label": "headline", "where": "Rates"}]
+      },
+      "refused": {"path": "eventMarks[0].where", "message": "eventMarks[0].where is a JSON object: a column, and what it equals in the rows meant."}
+    },
+    {
+      "name": "ADR-0815: events of a table are every row's, which a Chart Source does not answer",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "numbers"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "ladder", "x": "n", "y": "pnl"}],
+        "eventMarks": [{"data": "news", "x": "n", "label": "headline"}]
+      },
+      "sources": {"pixels": 100, "versions": {"ladder": [1]}},
+      "refused": {
+        "path": "eventMarks[0].data",
+        "message": "eventMarks[0].data is a table of events, and a Chart Source answers only the points of a line it keeps: write each event itself, with at and name.",
+        "asked": 0
+      }
+    },
+    {
+      "name": "ADR-0815: nor does it answer every point of a line",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "numbers"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "ladder", "x": "n", "y": "pnl"}],
+        "eventMarks": [{"at": 2, "name": "Knee", "series": "pnl"}]
+      },
+      "sources": {"pixels": 100, "versions": {"ladder": [1]}},
+      "refused": {
+        "path": "eventMarks[0].series",
+        "message": "eventMarks[0].series marks one point of a line, and a Chart Source may leave that point out: leave series out.",
+        "asked": 0
+      }
+    },
+    {
+      "name": "ADR-0815: a surface has no events",
+      "spec": {"version": 1, "surface": {}, "eventMarks": []},
+      "refused": {
+        "path": "eventMarks",
+        "message": "eventMarks belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z."
+      }
+    }
+  ]
+}

@@ -126,7 +126,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             }
             case "reading":
             {
-                // The tooltip of the scene the case lays out, at a position, over a mark or over an edge.
+                // The tooltip of the scene the case lays out, at a position, over a mark, over an edge or over a dot of the strip.
                 Allow(args, "reading", [.. SceneKeys, "at"]);
                 var d = Definition(op.GetProperty("definition"));
                 // A reading names the view its scene is laid out with, as the tooltip is always read of one.
@@ -142,6 +142,11 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                 {
                     Allow(at, "at", "edge");
                     return ChartReadings.OfEdge(d, scene, edge.GetInt32());
+                }
+                if (at.TryGetProperty("event", out var dot))
+                {
+                    Allow(at, "at", "event");
+                    return ChartReadings.OfEvents(d, scene, Metrics(args.GetProperty("metrics")), dot.GetInt32());
                 }
                 Allow(at, "at", "position", "panel", "pointerY");
                 return ChartReadings.At(d, scene, Metrics(args.GetProperty("metrics")), view, Position(at.GetProperty("position")),
@@ -278,11 +283,24 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     {
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
-        Allow(e, "a definition", "axis", "series", "notes", "referenceLines");
+        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "eventMarks");
         var definition = new ChartDefinition(Axis(e.GetProperty("axis")), e.GetProperty("series").EnumerateArray().Select(Series).ToList(),
             e.TryGetProperty("notes", out var notes) ? notes.EnumerateArray().Select(n => n.GetString()!).ToList() : null);
-        return e.TryGetProperty("referenceLines", out var lines)
-            ? definition with { ReferenceLines = lines.EnumerateArray().Select(l => Reference(l, definition.Series)).ToList() } : definition;
+        if (e.TryGetProperty("referenceLines", out var lines))
+            definition = definition with { ReferenceLines = lines.EnumerateArray().Select(l => Reference(l, definition.Series)).ToList() };
+        return e.TryGetProperty("eventMarks", out var events) ? definition with { EventMarks = events.EnumerateArray().Select(Event).ToList() } : definition;
+    }
+
+    // An Event Mark (ADR-0815).
+    private static EventMark Event(JsonElement e)
+    {
+        Allow(e, "an event mark", "name", "at", "text", "series", "tone");
+        return new EventMark(Position(e.GetProperty("at")), e.GetProperty("name").GetString()!)
+        {
+            Text = Text(e, "text"),
+            Series = Text(e, "series"),
+            Tone = e.TryGetProperty("tone", out var tone) ? Enum<ReferenceTone>(tone) : null,
+        };
     }
 
     // A Reference Line (ADR-0814), or one a helper answers of the series at an index.

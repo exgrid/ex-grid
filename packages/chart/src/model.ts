@@ -302,6 +302,20 @@ export interface ReferenceLine {
     readonly method?: string;
 }
 
+/** Something that happened at a position of the chart, named in a strip above its plots (ADR-0815). */
+export interface EventMark {
+    /** The position it stands at, in the axis' terms: a day number, a number, or a label's index. */
+    readonly at: number;
+    /** What happened, in a word or a few: "Rate cut", "Limit raised"; required. */
+    readonly name: string;
+    /** The sentence or two behind the name, read under the pointer. */
+    readonly text?: string;
+    /** The identity of the series whose point it is about; every panel's, and no point's, by default. */
+    readonly series?: string;
+    /** Its tone, if any. */
+    readonly tone?: ReferenceTone;
+}
+
 /** One series as a Consumer declares it, in the data's own terms (ADR-0251). */
 export interface ChartSeriesOptions {
     /** The series' identity in the chart: unique, and stable through a sort or a recalculation. */

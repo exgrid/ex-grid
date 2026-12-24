@@ -2,10 +2,11 @@
 // refused when it is made, with the sentence that says why (spine rule 1).
 import { amountRefusal, checkStacks, isBars } from './bars';
 import { edgeRefusal } from './edges';
+import { eventRefusal } from './event-marks';
 import { forecastRefusal } from './forecast';
 import { roundTrip } from './invariant-text';
 import type {
-    AppearanceKeys, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartValue, PointLabels, ReferenceLine, SeriesInterval,
+    AppearanceKeys, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartValue, EventMark, PointLabels, ReferenceLine, SeriesInterval,
 } from './model';
 import { elementAt, unreachable } from './must';
 import { pointLabelsRefusal } from './point-labels';
@@ -155,6 +156,20 @@ export function checkedReferenceLine(line: ReferenceLine, series: readonly Chart
     return whole;
 }
 
+/** An Event Mark frozen, refused where a chart of `series` on `axis` cannot draw it (ADR-0815). */
+export function checkedEventMark(mark: EventMark, axis: ChartAxis, series: readonly ChartSeries[]): EventMark {
+    const refusal = eventRefusal(mark, axis, series);
+    if (refusal !== undefined) {
+        throw new ChartRefusedError(refusal);
+    }
+    return Object.freeze({
+        at: mark.at, name: mark.name,
+        // A text of nothing says nothing.
+        ...(mark.text === undefined || mark.text.trim() === '' ? {} : { text: mark.text }),
+        ...(mark.series === undefined ? {} : { series: mark.series }), ...(mark.tone === undefined ? {} : { tone: mark.tone }),
+    });
+}
+
 /**
  * The line at the mean of every value a Level, an Amount or an Observation holds, which says in the Notes that it is (ADR-0814). It does not
  * move as the viewer narrows the chart. A series whose values stand for intervals, a candle's, a function and a thinned one are refused.
@@ -189,6 +204,8 @@ export interface ChartDefinitionOptions {
     readonly notes?: readonly string[];
     /** The lines its values are read against: a limit, a target, a quarter (ADR-0814); none by default. */
     readonly referenceLines?: readonly ReferenceLine[];
+    /** What happened along the axis, named in a strip above the plots (ADR-0815); none by default. */
+    readonly eventMarks?: readonly EventMark[];
 }
 
 /**
@@ -201,10 +218,11 @@ export class ChartDefinition {
     readonly #series: readonly ChartSeries[];
     readonly #notes: readonly string[];
     readonly #referenceLines: readonly ReferenceLine[];
+    readonly #eventMarks: readonly EventMark[];
 
     /** A chart of the given series on the given axis; refused when it cannot be drawn as asked. */
     constructor(options: ChartDefinitionOptions) {
-        const { notes = [], referenceLines = [] } = options;
+        const { notes = [], referenceLines = [], eventMarks = [] } = options;
         this.#axis = chartAxis(options.axis);
         this.#series = Object.freeze(options.series.map(chartSeries));
         this.#notes = Object.freeze([...notes]);
@@ -212,6 +230,7 @@ export class ChartDefinition {
         validatePacked(this.#axis, this.#series);
         checkStacks(this.#series);
         this.#referenceLines = Object.freeze(referenceLines.map(l => checkedReferenceLine(l, this.#series)));
+        this.#eventMarks = Object.freeze(eventMarks.map(m => checkedEventMark(m, this.#axis, this.#series)));
     }
 
     /** The horizontal axis. */
@@ -232,6 +251,11 @@ export class ChartDefinition {
     /** The lines its values are read against, each with the axis it stands on and, on a value axis, its panel (ADR-0814). */
     get referenceLines(): readonly ReferenceLine[] {
         return this.#referenceLines;
+    }
+
+    /** What happened along the axis, in the order given (ADR-0815). */
+    get eventMarks(): readonly EventMark[] {
+        return this.#eventMarks;
     }
 }
 

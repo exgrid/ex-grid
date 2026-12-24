@@ -35,6 +35,7 @@
     --_ex-chart-error: var(--ex-chart-error, var(--ex-state-error-color, #b3261e));
     /* A Reference Line and its tones (ADR-0814), the tones by default those the grid's cells take. */
     --_ex-chart-reference: var(--ex-chart-reference, color-mix(in srgb, var(--_ex-chart-text) 75%, transparent));
+    --_ex-chart-event: var(--ex-chart-event, var(--_ex-chart-text));
     --_ex-chart-negative: var(--ex-chart-negative, var(--ex-tone-negative-color, #c62828));
     --_ex-chart-positive: var(--ex-chart-positive, var(--ex-tone-positive-color, #2e7d32));
     /* A candle's and a Change's rise and fall colours (ADR-0300, ADR-0751): by default the series' own, so shape alone tells
@@ -123,6 +124,8 @@
 .ex-chart-svg .ex-chart-legend-entry,
 .ex-chart-svg .ex-chart-legend-entry * { pointer-events: auto; }
 .ex-chart-hit { position: absolute; cursor: crosshair; touch-action: none; }
+/* Nothing is dragged in the strip that names what happened, so a finger there scrolls the page. */
+.ex-chart-hit-events { cursor: default; touch-action: auto; }
 
 .ex-chart-plot { fill: none; stroke: var(--_ex-chart-axis); stroke-width: 1; }
 .ex-chart-grid { stroke: var(--_ex-chart-grid); stroke-width: 1; }
@@ -184,6 +187,16 @@
 .ex-chart-reference-end { stroke-width: 1; stroke-opacity: 0.5; }
 .ex-chart-reference-band { fill: currentColor; fill-opacity: 0.09; stroke: none; }
 
+/* What happened (ADR-0815): a dot and a name in the strip above the plots, a hairline down to the axis or to a point, and a ring
+   around the point. The line is faint, since a year of events draws many. */
+.ex-chart-event { color: var(--_ex-chart-event); }
+.ex-chart-event-negative { color: var(--_ex-chart-negative); }
+.ex-chart-event-positive { color: var(--_ex-chart-positive); }
+.ex-chart-event-dot { fill: currentColor; }
+.ex-chart-event-stem { stroke: currentColor; stroke-width: 1; stroke-opacity: 0.4; }
+.ex-chart-event-ring { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.ex-chart-event-name { fill: var(--_ex-chart-text); }
+
 /* A label beside a point (ADR-0813): text over lines, which its halo parts from it, wide enough to close the space between two words. */
 .ex-chart-label {
     fill: var(--_ex-chart-text);
@@ -230,6 +243,10 @@
 .ex-chart-tooltip-note { white-space: normal; }
 .ex-chart-tooltip-total { font-weight: 600; }
 .ex-chart-tooltip-total .ex-chart-tooltip-note { font-weight: 400; }
+/* What happened (ADR-0815): a name beside its dot, and its text wrapped at the width the chart counted its lines by. */
+.ex-chart-tooltip-event { display: flex; gap: 0 0.4em; width: max-content; white-space: normal; }
+.ex-chart-tooltip-event .ex-chart-tooltip-note { white-space: nowrap; }
+.ex-chart-tooltip-text { width: max-content; white-space: normal; overflow-wrap: anywhere; color: var(--_ex-chart-text); }
 
 /* The context menu (ADR-0281): ExChart's frame, at the viewport point the browser gave with the
    event, over a backdrop that takes the click that closes it. */
@@ -333,6 +350,7 @@
         --_ex-chart-band: Highlight;
         --_ex-chart-error: LinkText;
         --_ex-chart-reference: CanvasText;
+        --_ex-chart-event: CanvasText;
         --_ex-chart-negative: CanvasText;
         --_ex-chart-positive: CanvasText;
         --_ex-chart-surface-wall: Canvas;

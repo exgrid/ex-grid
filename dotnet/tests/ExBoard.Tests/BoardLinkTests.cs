@@ -178,6 +178,24 @@ public sealed class BoardLinkTests : BunitContext
         Assert.Equal(5, chart.Reading.Definition.Series[0].Points.Count);
     }
 
+    [Fact] // ADR-0815: a link narrows a chart's events with its points, so only the selected desk's stand on it
+    public void A_charts_events_are_narrowed_with_its_points()
+    {
+        const string Happened = """
+            {"id": "curve", "chart": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "trades", "x": "day", "y": "pnl"}],
+             "eventMarks": [{"data": "trades", "x": "day", "label": "desk"}, {"at": "2026-10-01", "name": "Audit"}]}}
+            """;
+        var reading = BoardSpec.Read(Board("""{"from": "blotter", "to": ["curve"], "on": ["desk"]}""", $"{Blotter}, {Happened}"));
+        var board = BoundBoard.Bind(reading, Data(reading));
+        var chart = (BoundChartView)board["curve"];
+        string[] Named() => chart.Reading.Definition.EventMarks.Select(m => m.Name).Distinct().Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(["Audit", "Credit", "FX", "Rates"], Named());
+
+        board.Narrow(reading.Links[0], new LinkCondition(["desk"], [["Rates"]]));
+        Assert.Null(chart.Refusal);
+        Assert.Equal(["Audit", "Rates"], Named());
+    }
+
     [Fact] // ADR-0814: a link narrows a chart's limit with its points, so one desk's limit is never read against another's
     public void A_charts_limit_is_narrowed_with_its_points()
     {

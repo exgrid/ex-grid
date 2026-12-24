@@ -182,6 +182,14 @@ of the positions, is no series, and is said in the Notes where the chart does no
 ([ADR-0814](./docs/adr/0814-a-chart-draws-the-lines-its-values-are-read-against-and-says-each-ones-name-and-value.md)).
 _Avoid_: plot line, plot band, cross line, strip line, threshold; Reference alone, which is a formula's
 
+**Event Mark**:
+Something that happened at a position of a chart, a date, a number or a category: a required short name (`Rate cut`)
+and a text that says more, read under the pointer. Its name stands in a strip above the plots, its line runs down
+through them, or ends at the point of the one series it names. It is no series, and the Notes count the names the strip
+had no room for
+([ADR-0815](./docs/adr/0815-a-chart-names-what-happened-in-a-strip-of-its-own-and-counts-the-names-it-had-no-room-for.md)).
+_Avoid_: flag, annotation, callout, marker (a point's shape), note (a line under the chart); event alone, where a browser's or a component's could be meant
+
 **Interpolation Helper**:
 A general interpolation method in `ExChart.Engine.Interpolation` — linear, bilinear, natural cubic
 spline, linear on triangles — that a Consumer calls explicitly; its result names its method, which the
@@ -210,7 +218,7 @@ _Avoid_: chart settings, zoom state
 **Chart Spec**:
 A chart said in JSON, as an AI writes it: the Data Handles and columns it reads, each series' Series
 Kind, and its Notes, against a published schema with a version. It holds no data; a Reference Line's value
-may be written in it, which the chart then says. One that cannot be drawn is refused with a sentence naming where and why
+or an Event Mark may be written in it, which the chart then says. One that cannot be drawn is refused with a sentence naming where and why
 ([ADR-0320](./docs/adr/0320-an-ai-draws-a-chart-by-writing-a-chart-spec-that-names-data-it-never-holds.md)).
 _Avoid_: chart config, chart JSON
 

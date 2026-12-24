@@ -1,6 +1,6 @@
 // The Chart Spec (ADR-0320): a chart said in JSON, as an AI writes it and as a Board holds it as one of its
-// views (ADR-0340). It names Data Handles and their columns and holds none of their values; a limit or a target may be
-// written in it, which the chart then says (ADR-0814); each series says its Series Kind; what cannot be drawn is refused
+// views (ADR-0340). It names Data Handles and their columns and holds none of their values; a limit, a target or what
+// happened may be written in it, which the chart then says (ADR-0814, ADR-0815); each series says its Series Kind; what cannot be drawn is refused
 // with the path and the reason. The port of the C# engine's
 // `ChartSpec.Read`, held to it by the shared cases under tests/cases/chart/ (ADR-0370, sections 2 and 3):
 // the same refusals, at the same paths, in the same words, checked in the same order.
@@ -12,10 +12,10 @@ import { linePatterns, markerShapes } from './appearance';
 import type { ChartData } from './chart-data';
 import type { ChartSource, ChartSourceAnswer } from './chart-source';
 import { dateOf, dayNumber, isoDate } from './day-numbers';
-import { ChartDefinition, checkAxisCode, checkSeriesCode, checkedReferenceLine, meanLine, medianLine } from './definition';
-import { roundTrip } from './invariant-text';
+import { ChartDefinition, checkAxisCode, checkSeriesCode, checkedEventMark, checkedReferenceLine, meanLine, medianLine } from './definition';
+import { grouped, roundTrip } from './invariant-text';
 import type {
-    AxisScale, AxisSide, AxisValues, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, ForecastPart, IntervalBound,
+    AxisScale, AxisSide, AxisValues, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, EventMark, ForecastPart, IntervalBound,
     IntervalStyle, LabelAt, LabelText, PointColour, PointDetail, PointLabels, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, SeriesInterval, SeriesKind, StepSide,
 } from './model';
 import { elementAt, itemAt } from './must';
@@ -111,7 +111,7 @@ export class ChartSpecReading {
 /** The version of the Chart Spec this reader reads. */
 export const chartSpecVersion = 1;
 
-const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'surface', 'notes'];
+const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'eventMarks', 'surface', 'notes'];
 const surfaceKeys = [
     'data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'method', 'interpolated', 'key', 'triangles',
     'xFormat', 'yFormat', 'zFormat',
@@ -127,6 +127,8 @@ const pointLabelKeys = ['at', 'text'];
 const labelAts: readonly LabelAt[] = ['first', 'last', 'highest', 'lowest', 'all'];
 const labelTexts: readonly LabelText[] = ['series', 'name', 'value'];
 const referenceLineKeys = ['name', 'at', 'from', 'to', 'axis', 'panel', 'tone', 'reach'];
+const eventRowKeys = ['data', 'x', 'label', 'text', 'where', 'series', 'tone'];
+const eventKeys = ['at', 'name', 'text', 'series', 'tone'];
 const cellKeys = ['data', 'column', 'where'];
 const whereKeys = ['column', 'equals'];
 const edgeKeys = ['data', 'from', 'to'];
@@ -299,6 +301,16 @@ function askedOf(root: JsonValue): { readonly values: AxisValues; readonly serie
             }
         }
     });
+    const events = isJsonObject(root) ? jsonMember(root, 'eventMarks') : undefined;
+    (isJsonArray(events) ? events : []).forEach((m, i) => {
+        const path = `eventMarks[${String(i)}]`;
+        if (isJsonObject(m) && jsonMember(m, 'data') !== undefined) {
+            throw refuse(`${path}.data`, `${path}.data is a table of events, and a Chart Source answers only the points of a line it keeps: write each event itself, with at and name.`);
+        }
+        if (isJsonObject(m) && jsonMember(m, 'series') !== undefined) {
+            throw refuse(`${path}.series`, `${path}.series marks one point of a line, and a Chart Source may leave that point out: leave series out.`);
+        }
+    });
     return { values: values === 'dates' ? 'dates' : 'numbers', series: asked };
 }
 
@@ -377,7 +389,7 @@ class Reader {
         const title = optionalString(root, 'title', '');
         const surfaceElement = jsonMember(root, 'surface');
         if (surfaceElement !== undefined) {
-            for (const other of ['axis', 'series', 'referenceLines']) {
+            for (const other of ['axis', 'series', 'referenceLines', 'eventMarks']) {
                 if (jsonMember(root, other) !== undefined) {
                     throw refuse(other, `${other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.`);
                 }
@@ -428,10 +440,12 @@ class Reader {
         const series = placed.map(p => p.series);
         const linesElement = jsonMember(root, 'referenceLines');
         const referenceLines = linesElement === undefined ? [] : this.#referenceLines(linesElement, values, read, series, defined('', () => new ChartDefinition({ axis, series })));
+        const eventsElement = jsonMember(root, 'eventMarks');
+        const eventMarks = eventsElement === undefined ? [] : this.#eventMarks(eventsElement, values, read, defined('', () => new ChartDefinition({ axis, series })));
         const remarks = [...this.#remarks];
         return new ChartSpecReading({
             title: title === undefined ? '' : title,
-            definition: defined('', () => new ChartDefinition({ axis, series, notes: [...notes, ...remarks], referenceLines })),
+            definition: defined('', () => new ChartDefinition({ axis, series, notes: [...notes, ...remarks], referenceLines, eventMarks })),
             remarks,
         });
     }
@@ -483,17 +497,107 @@ class Reader {
         });
     }
 
+    // What happened along the axis (ADR-0815): the rows of a table, or a mark the spec writes. A row with no name, or at a category no
+    // point stands at, is a remark and no refusal, as the events are read again over tomorrow's rows.
+    #eventMarks(list: JsonValue, values: AxisValues, read: readonly SeriesRead[], chart: ChartDefinition): EventMark[] {
+        if (!isJsonArray(list)) {
+            throw refuse('eventMarks', 'eventMarks is a list, each the events of a table or one the spec writes.');
+        }
+        const written: string[] = [];
+        const marks = list.flatMap((m, i): EventMark[] => {
+            const path = `eventMarks[${String(i)}]`;
+            if (!isJsonObject(m)) {
+                throw refuse(path, `${path} is a JSON object.`);
+            }
+            const ofRows = jsonMember(m, 'data') !== undefined;
+            if (!ofRows && jsonMember(m, 'at') === undefined) {
+                throw refuse(path, `${path} says neither data nor at: it is the events of a table, with data, x and label, or one the spec writes, with at and name.`);
+            }
+            known(m, path, ofRows ? eventRowKeys : eventKeys);
+            const series = eventSeries(m, path, read);
+            const tone = jsonMember(m, 'tone') === undefined ? undefined : choice(m, 'tone', path, toneChoices, 'what the event means');
+            const said = { ...(series === undefined ? {} : { series }), ...(tone === undefined ? {} : { tone }) };
+            if (ofRows) {
+                return this.#eventRows(m, path, values).map(row => ({ ...row, ...said }));
+            }
+            const name = requiredString(m, 'name', path, 'what happened, such as Rate cut');
+            const text = optionalString(m, 'text', path);
+            const place = jsonMember(m, 'at');
+            const at = this.#writtenPosition(place, `${path}.at`, name, values, isJsonObject(place) ? '; the events of a table are read with data, x and label' : '');
+            const mark = { name, ...(text === undefined ? {} : { text }), ...said };
+            // A name that says nothing is refused wherever the mark stands.
+            if (name.trim() === '' || at !== undefined) {
+                const checked = defined(path, () => checkedEventMark({ ...mark, at: at === undefined ? 0 : at }, chart.axis, chart.series));
+                written.push(name);
+                return [checked];
+            }
+            return [];
+        });
+        if (written.length > 0) {
+            this.#remarks.add(`Written in the Chart Spec, not read from the data: ${written.join(', ')}.`);
+        }
+        return marks;
+    }
+
+    // The events of a table, a row each.
+    #eventRows(m: JsonObject, path: string, values: AxisValues): Pick<EventMark, 'at' | 'name' | 'text'>[] {
+        const handle = requiredString(m, 'data', path, 'the Data Handle of the table the events are read from');
+        const table = this.#table(handle, `${path}.data`);
+        const x = requiredColumn(m, 'x', path, handle, table);
+        const label = requiredColumn(m, 'label', path, handle, table);
+        const textColumn = optionalColumn(m, 'text', path, handle, table);
+        const where = whereOf(m, path, handle, table);
+        const marks: Pick<EventMark, 'at' | 'name' | 'text'>[] = [];
+        const nowhere: (readonly [name: string, label: string])[] = [];
+        let meant = 0;
+        let nameless = 0;
+        for (let r = 0; r < table.rowCount; r++) {
+            if (where !== undefined && whereText(cell(table, where.column, r, handle)) !== where.equals) {
+                continue;
+            }
+            meant++;
+            const said = (column: string): string | undefined => {
+                const value = cell(table, column, r, handle);
+                const text = value === null ? '' : whereText(value);
+                return text.trim() === '' ? undefined : text;
+            };
+            const name = said(label);
+            if (name === undefined) {
+                nameless++;
+                continue;
+            }
+            const value = cell(table, x, r, handle);
+            const at = values === 'labels' && typeof value === 'string' ? this.#labelIndex.get(value) : this.#position(value, values, `${path}.x`, handle, r);
+            if (at === undefined) {
+                nowhere.push([name, cellText(value)]);
+                continue;
+            }
+            const text = textColumn === undefined ? undefined : said(textColumn);
+            marks.push({ at, name, ...(text === undefined ? {} : { text }) });
+        }
+        if (where !== undefined && meant === 0) {
+            this.#remarks.add(`No event of "${handle}" is shown: no row's "${where.column}" is "${where.equals}".`);
+        }
+        if (nameless > 0) {
+            this.#remarks.add(`${grouped(nameless)} ${nameless === 1 ? 'row' : 'rows'} of "${handle}" with no "${label}" ${nameless === 1 ? 'is' : 'are'} not shown.`);
+        }
+        if (nowhere.length > 3) {
+            this.#remarks.add(`${grouped(nowhere.length)} events of "${handle}" are not shown: no point stands at their "${x}".`);
+        } else {
+            for (const [name, at] of nowhere) {
+                this.#category(at, name);
+            }
+        }
+        return marks;
+    }
+
     // The line at a statistic of one of the chart's series, on that series' own axis; `undefined` where it has no value.
     #statistic(l: JsonObject, at: JsonObject, statistic: 'mean' | 'median', name: string, path: string, read: readonly SeriesRead[], series: readonly ChartSeriesOptions[]):
         ReferenceLine | undefined {
         known(at, `${path}.at`, [statistic]);
         const id = requiredString(at, statistic, `${path}.at`, 'the id of the series it is of');
         const where = `${path}.at.${statistic}`;
-        const of = read.find(r => r.series.id === id);
-        if (of === undefined) {
-            throw refuse(where, `${where} "${id}" is no series of this chart: it names the id of a series, one of ${read.map(r => r.series.id).join(', ')}.`);
-        }
-        if (of.split !== undefined) {
+        if (seriesNamed(id, where, read).split !== undefined) {
             throw refuse(where, `${where} "${id}" is a split series, each of whose values has a ${statistic} of its own.`);
         }
         for (const key of ['from', 'to', 'axis', 'panel']) {
@@ -519,23 +623,32 @@ class Reader {
             const found = this.#cell(e, path, name, across);
             return typeof found === 'string' ? this.#category(found, name) : found;
         }
+        const at = this.#writtenPosition(e, path, name, across === undefined ? 'numbers' : across, ', or the column it is read from: {"data": …, "column": …}');
+        if (e instanceof JsonNumber && at !== undefined) {
+            written.push(roundTrip(at));
+        }
+        return at;
+    }
+
+    // A place the spec writes: a category's name, a day, or a number; `undefined` where no point stands at the category. `or` is
+    // what else may be said there.
+    #writtenPosition(e: JsonValue | undefined, path: string, name: string, across: AxisValues, or = ''): number | undefined {
         if (across === 'labels') {
             if (typeof e === 'string') {
                 return this.#category(e, name);
             }
-            throw refuse(path, `${path} is a category's name, or the column it is read from: {"data": …, "column": …}.`);
+            throw refuse(path, `${path} is a category's name${or}.`);
         }
         if (across === 'dates') {
             const day = typeof e === 'string' ? isoDayNumber(e) : undefined;
             if (day === undefined) {
-                throw refuse(path, `${path} is a date, such as "2026-07-01", or the column it is read from: {"data": …, "column": …}.`);
+                throw refuse(path, `${path} is a date, such as "2026-07-01"${or}.`);
             }
             return day;
         }
         if (!(e instanceof JsonNumber) || !Number.isFinite(e.double)) {
-            throw refuse(path, `${path} is a number, or the column it is read from: {"data": …, "column": …}.`);
+            throw refuse(path, `${path} is a number${or}.`);
         }
-        written.push(roundTrip(e.double));
         return e.double;
     }
 
@@ -553,21 +666,7 @@ class Reader {
         const handle = requiredString(e, 'data', path, 'the Data Handle of the table the value is read from');
         const table = this.#table(handle, `${path}.data`);
         const column = requiredColumn(e, 'column', path, handle, table);
-        const whereElement = jsonMember(e, 'where');
-        let where: { readonly column: string; readonly equals: string } | undefined;
-        if (whereElement !== undefined) {
-            const at = `${path}.where`;
-            if (!isJsonObject(whereElement)) {
-                throw refuse(at, `${at} is a JSON object: a column, and what it equals in the rows meant.`);
-            }
-            known(whereElement, at, whereKeys);
-            const own = requiredColumn(whereElement, 'column', at, handle, table);
-            const equals = jsonMember(whereElement, 'equals');
-            if (typeof equals !== 'string' && typeof equals !== 'boolean') {
-                throw refuse(`${at}.equals`, `${at}.equals is text, or true or false: a number the column holds is written as text, such as "1", and a date as "2026-07-01".`);
-            }
-            where = { column: own, equals: typeof equals === 'string' ? equals : cellText(equals) };
-        }
+        const where = whereOf(e, path, handle, table);
         const found = new Map<number | string, ChartValue | string>();
         for (let r = 0; r < table.rowCount; r++) {
             if (where !== undefined && whereText(cell(table, where.column, r, handle)) !== where.equals) {
@@ -1150,6 +1249,51 @@ function columnText(value: unknown): string {
     return asDecimal(value) !== undefined && text.includes('.') ? text.replace(/\.?0+$/u, '') : text;
 }
 
+// The rows meant, by what one of their columns holds; `undefined` where every row is.
+function whereOf(e: JsonObject, path: string, handle: string, table: ChartData): { readonly column: string; readonly equals: string } | undefined {
+    const where = jsonMember(e, 'where');
+    if (where === undefined) {
+        return undefined;
+    }
+    const at = `${path}.where`;
+    if (!isJsonObject(where)) {
+        throw refuse(at, `${at} is a JSON object: a column, and what it equals in the rows meant.`);
+    }
+    known(where, at, whereKeys);
+    const column = requiredColumn(where, 'column', at, handle, table);
+    const equals = jsonMember(where, 'equals');
+    if (typeof equals !== 'string' && typeof equals !== 'boolean') {
+        throw refuse(`${at}.equals`, `${at}.equals is text, or true or false: a number the column holds is written as text, such as "1", and a date as "2026-07-01".`);
+    }
+    return { column, equals: typeof equals === 'string' ? equals : cellText(equals) };
+}
+
+// The series of the chart a line or an event names by its id.
+function seriesNamed(id: string, path: string, read: readonly SeriesRead[]): SeriesRead {
+    const of = read.find(r => r.series.id === id);
+    if (of === undefined) {
+        throw refuse(path, `${path} "${id}" is no series of this chart: it names the id of a series, one of ${read.map(r => r.series.id).join(', ')}.`);
+    }
+    return of;
+}
+
+// The series whose points an event is about, refused where one position is not one point.
+function eventSeries(m: JsonObject, path: string, read: readonly SeriesRead[]): string | undefined {
+    const id = optionalString(m, 'series', path);
+    if (id === undefined) {
+        return undefined;
+    }
+    const at = `${path}.series`;
+    const of = seriesNamed(id, at, read);
+    if (of.split !== undefined) {
+        throw refuse(at, `${at} "${id}" is a split series, which has a point for each of its values at one position: leave series out.`);
+    }
+    if (of.series.kind === 'observation') {
+        throw refuse(at, `${at} "${id}" is an observation, whose points share positions: leave series out, or name the point by its own label.`);
+    }
+    return id;
+}
+
 // A value as a `where` names it: a date as its day, and any other as a `forecast` names it.
 function whereText(value: unknown): string {
     const date = temporalDate(value);
@@ -1651,8 +1795,9 @@ function known(o: JsonObject, path: string, keys: readonly string[]): void {
         if (!keys.includes(name)) {
             const at = path === '' ? name : `${path}.${name}`;
             const value = jsonMember(o, name);
-            // A Reference Line's own places take a number the spec writes (ADR-0814), so there the sentence would send an AI the wrong way.
-            const numbers = !path.startsWith('referenceLines[') && (value instanceof JsonNumber || isJsonArray(value)) ? ' a spec holds no values of the data, only the columns they are read from;' : '';
+            // A Reference Line's and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), so there the sentence would
+            // send an AI the wrong way.
+            const numbers = !path.startsWith('referenceLines[') && !path.startsWith('eventMarks[') && (value instanceof JsonNumber || isJsonArray(value)) ? ' a spec holds no values of the data, only the columns they are read from;' : '';
             throw refuse(at, `${at} is not part of a Chart Spec:${numbers} ${path === '' ? 'a spec' : path} takes ${keys.join(', ')}.`);
         }
     }

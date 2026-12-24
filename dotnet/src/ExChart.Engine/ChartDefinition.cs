@@ -48,6 +48,21 @@ public sealed record ChartDefinition
         }
     } = [];
 
+    /// <summary>What happened along the axis, named in a strip above the plots (ADR-0815); none by default.</summary>
+    /// <exception cref="ChartRefusedException">One of them cannot be drawn on this chart.</exception>
+    public IReadOnlyList<EventMark> EventMarks
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            foreach (var mark in value)
+                if (Engine.EventMarks.Refusal(mark, Axis, Series) is { } refusal)
+                    throw new ChartRefusedException(refusal);
+            field = value;
+        }
+    } = [];
+
     /// <summary>
     /// Every function of the Consumer's own script the definition names (ADR-0420 section 3), the axis' first and then
     /// each series' format and sampler; empty for a definition a chart drawn in .NET can draw.

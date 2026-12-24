@@ -1,0 +1,1821 @@
+{
+  "about": "What happened, named in a strip above a chart's plots (ADR-0815): where each dot, name, line and ring stands, what the Notes say of a mark the chart does not show or name, what the tooltip, the summary and the files say of it, and what is refused.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0815: a mark is a dot in a strip above the plot, its name beside it, and a line down through the plot",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Rate cut", "at": 1.5}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "eventStrip",
+          "near": 1e-06,
+          "is": {
+            "box": {"x": 91.6, "y": 26, "width": 700.4, "height": 17.5},
+            "marks": [
+              {
+                "x": 354.25,
+                "y": 34.75,
+                "events": [{"event": 0, "x": 354.25}],
+                "tone": null,
+                "label": {"text": "Rate cut", "x": 360.55, "y": 34.75, "anchor": "start"},
+                "pole": null
+              }
+            ]
+          }
+        },
+        {"at": "panels.0.eventStems", "near": 1e-06, "is": [{"x": 354.25, "y1": 34.75, "y2": 371, "tone": null}]},
+        {"at": "panels.0.eventRings", "empty": true},
+        {"at": "panels.0.plot", "near": 1e-06, "is": {"x": 91.6, "y": 43.5, "width": 700.4, "height": 327.5}},
+        {"at": "notes", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0815: a chart with no mark has no strip, and its plot starts under its legend",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": []
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "eventStrip", "is": null},
+        {"at": "panels.0.plot", "near": 1e-06, "is": {"x": 91.6, "y": 26, "width": 700.4, "height": 345}},
+        {"at": "panels.0.eventStems", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0815: a name with no room to the right stands to the left of its dot",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Limit raised", "at": 3.9}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "eventStrip",
+          "near": 1e-06,
+          "is": {
+            "box": {"x": 91.6, "y": 26, "width": 700.4, "height": 17.5},
+            "marks": [
+              {
+                "x": 774.49,
+                "y": 34.75,
+                "events": [{"event": 0, "x": 774.49}],
+                "tone": null,
+                "label": {"text": "Limit raised", "x": 768.19, "y": 34.75, "anchor": "end"},
+                "pole": null
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0815: a name that would lie over the next dot stands on the other side of its own",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Limit raised", "at": 2}, {"name": "New desk", "at": 2.1}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "eventStrip",
+          "near": 1e-06,
+          "is": {
+            "box": {"x": 91.6, "y": 26, "width": 700.4, "height": 17.5},
+            "marks": [
+              {
+                "x": 441.8,
+                "y": 34.75,
+                "events": [{"event": 0, "x": 441.8}],
+                "tone": null,
+                "label": {"text": "Limit raised", "x": 435.5, "y": 34.75, "anchor": "end"},
+                "pole": null
+              },
+              {
+                "x": 459.31,
+                "y": 34.75,
+                "events": [{"event": 1, "x": 459.31}],
+                "tone": null,
+                "label": {"text": "New desk", "x": 465.61, "y": 34.75, "anchor": "start"},
+                "pole": null
+              }
+            ]
+          }
+        },
+        {"at": "panels.0.plot", "near": 1e-06, "is": {"x": 91.6, "y": 43.5, "width": 700.4, "height": 327.5}}
+      ]
+    },
+    {
+      "name": "ADR-0815: a name with no room on either side of its dot stands on a line above, with a line up to it",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Limit raised", "at": 2}, {"name": "New desk", "at": 2.1}, {"name": "Rate cut", "at": 2.2}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "eventStrip",
+          "near": 1e-06,
+          "is": {
+            "box": {"x": 91.6, "y": 26, "width": 700.4, "height": 31.5},
+            "marks": [
+              {
+                "x": 441.8,
+                "y": 48.75,
+                "events": [{"event": 0, "x": 441.8}],
+                "tone": null,
+                "label": {"text": "Limit raised", "x": 435.5, "y": 48.75, "anchor": "end"},
+                "pole": null
+              },
+              {
+                "x": 459.31,
+                "y": 48.75,
+                "events": [{"event": 1, "x": 459.31}],
+                "tone": null,
+                "label": {"text": "New desk", "x": 465.61, "y": 34.75, "anchor": "start"},
+                "pole": 34.75
+              },
+              {
+                "x": 476.82,
+                "y": 48.75,
+                "events": [{"event": 2, "x": 476.82}],
+                "tone": null,
+                "label": {"text": "Rate cut", "x": 483.12, "y": 48.75, "anchor": "start"},
+                "pole": null
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0815: marks closer than half a line are one dot, which writes their names together",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "CPI", "at": 2}, {"name": "PPI", "at": 2.03}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "eventStrip",
+          "near": 1e-06,
+          "is": {
+            "box": {"x": 91.6, "y": 26, "width": 700.4, "height": 17.5},
+            "marks": [
+              {
+                "x": 441.8,
+                "y": 34.75,
+                "events": [{"event": 0, "x": 441.8}, {"event": 1, "x": 447.053}],
+                "tone": null,
+                "label": {"text": "CPI, PPI", "x": 448.1, "y": 34.75, "anchor": "start"},
+                "pole": null
+              }
+            ]
+          }
+        },
+        {"at": "panels.0.eventStems", "near": 1e-06, "is": [{"x": 441.8, "y1": 34.75, "y2": 371, "tone": null}]},
+        {"at": "notes", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0815: marks given out of order stand left to right",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Third", "at": 3}, {"name": "First", "at": 1}, {"name": "Second", "at": 2}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "eventStrip.marks", "map": "label.text", "is": ["First", "Second", "Third"]},
+        {"at": "eventStrip.marks", "map": "x", "near": 1e-06, "is": [266.7, 441.8, 616.9]}
+      ]
+    },
+    {
+      "name": "ADR-0815: one name many times in a dot is written once, with how many",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Fixing", "at": 2.0}, {"name": "Fixing", "at": 2.02}, {"name": "Fixing", "at": 2.04}, {"name": "Fixing", "at": 2.06}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "eventStrip.marks", "map": "label.text", "is": ["Fixing ×2", "Fixing ×2"]}, {"at": "notes", "empty": true}]
+    },
+    {
+      "name": "ADR-0815: more than three names in a dot are the first and how many more, and the Notes say the others",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "CPI", "at": 2}, {"name": "PPI", "at": 2.01}, {"name": "Payrolls", "at": 2.02}, {"name": "Retail sales", "at": 2.03}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "eventStrip.marks", "map": "label.text", "is": ["CPI +3"]},
+        {"at": "notes", "is": ["Events with no room for their names: PPI at 2.01, Payrolls at 2.02, Retail sales at 2.03."]}
+      ]
+    },
+    {
+      "name": "ADR-0815: more than three names left out are counted",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [
+          {"name": "CPI", "at": 2},
+          {"name": "PPI", "at": 2.01},
+          {"name": "Payrolls", "at": 2.02},
+          {"name": "Retail sales", "at": 2.03},
+          {"name": "Housing starts", "at": 2.035}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "eventStrip.marks", "map": "label.text", "is": ["CPI +4"]},
+        {"at": "notes", "is": ["Events with no room for their names: 4 of 5."]}
+      ]
+    },
+    {
+      "name": "ADR-0815: of names that do not all fit as many are written as an order of placing them finds room for, and only those dots draw a line",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [
+          {"name": "Meeting 1", "at": 0.0},
+          {"name": "Meeting 2", "at": 0.125},
+          {"name": "Meeting 3", "at": 0.25},
+          {"name": "Meeting 4", "at": 0.375},
+          {"name": "Meeting 5", "at": 0.5},
+          {"name": "Meeting 6", "at": 0.625},
+          {"name": "Meeting 7", "at": 0.75},
+          {"name": "Meeting 8", "at": 0.875},
+          {"name": "Meeting 9", "at": 1.0},
+          {"name": "Meeting 10", "at": 1.125},
+          {"name": "Meeting 11", "at": 1.25},
+          {"name": "Meeting 12", "at": 1.375},
+          {"name": "Meeting 13", "at": 1.5},
+          {"name": "Meeting 14", "at": 1.625},
+          {"name": "Meeting 15", "at": 1.75},
+          {"name": "Meeting 16", "at": 1.875},
+          {"name": "Meeting 17", "at": 2.0},
+          {"name": "Meeting 18", "at": 2.125},
+          {"name": "Meeting 19", "at": 2.25},
+          {"name": "Meeting 20", "at": 2.375},
+          {"name": "Meeting 21", "at": 2.5},
+          {"name": "Meeting 22", "at": 2.625},
+          {"name": "Meeting 23", "at": 2.75},
+          {"name": "Meeting 24", "at": 2.875},
+          {"name": "Meeting 25", "at": 3.0},
+          {"name": "Meeting 26", "at": 3.125},
+          {"name": "Meeting 27", "at": 3.25},
+          {"name": "Meeting 28", "at": 3.375},
+          {"name": "Meeting 29", "at": 3.5},
+          {"name": "Meeting 30", "at": 3.625},
+          {"name": "Meeting 31", "at": 3.75},
+          {"name": "Meeting 32", "at": 3.875},
+          {"name": "Meeting 33", "at": 4.0}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "eventStrip.marks",
+          "map": "label",
+          "near": 1e-06,
+          "is": [
+            {"text": "Meeting 1", "x": 97.9, "y": 48.75, "anchor": "start"},
+            null,
+            null,
+            null,
+            {"text": "Meeting 5", "x": 185.45, "y": 34.75, "anchor": "start"},
+            null,
+            null,
+            null,
+            {"text": "Meeting 9", "x": 260.4, "y": 48.75, "anchor": "end"},
+            {"text": "Meeting 10", "x": 294.8875, "y": 34.75, "anchor": "start"},
+            null,
+            null,
+            null,
+            null,
+            {"text": "Meeting 15", "x": 391.725, "y": 48.75, "anchor": "end"},
+            {"text": "Meeting 16", "x": 426.2125, "y": 34.75, "anchor": "start"},
+            null,
+            null,
+            null,
+            null,
+            {"text": "Meeting 21", "x": 523.05, "y": 48.75, "anchor": "end"},
+            {"text": "Meeting 22", "x": 557.5375, "y": 34.75, "anchor": "start"},
+            null,
+            null,
+            null,
+            null,
+            {"text": "Meeting 27", "x": 654.375, "y": 48.75, "anchor": "end"},
+            {"text": "Meeting 28", "x": 688.8625, "y": 34.75, "anchor": "start"},
+            null,
+            null,
+            null,
+            null,
+            {"text": "Meeting 33", "x": 785.7, "y": 48.75, "anchor": "end"}
+          ]
+        },
+        {"at": "notes", "is": ["Events with no room for their names: 22 of 33."]},
+        {
+          "at": "panels.0.eventStems",
+          "map": "x",
+          "near": 1e-06,
+          "is": [91.6, 179.15, 266.7, 288.5875, 398.025, 419.9125, 529.35, 551.2375, 660.675, 682.5625, 792]
+        },
+        {"at": "eventStrip.box", "near": 1e-06, "is": {"x": 91.6, "y": 26, "width": 700.4, "height": 45.5}}
+      ]
+    },
+    {
+      "name": "ADR-0815: a strip takes no more than a quarter of the chart's height",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Limit raised", "at": 2}, {"name": "New desk", "at": 2.1}, {"name": "Rate cut", "at": 2.2}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 110}},
+      "expect": [
+        {
+          "at": "eventStrip",
+          "near": 1e-06,
+          "is": {
+            "box": {"x": 91.6, "y": 26, "width": 700.4, "height": 17.5},
+            "marks": [
+              {
+                "x": 441.8,
+                "y": 34.75,
+                "events": [{"event": 0, "x": 441.8}],
+                "tone": null,
+                "label": {"text": "Limit raised", "x": 435.5, "y": 34.75, "anchor": "end"},
+                "pole": null
+              },
+              {"x": 459.31, "y": 34.75, "events": [{"event": 1, "x": 459.31}], "tone": null, "label": null, "pole": null},
+              {
+                "x": 476.82,
+                "y": 34.75,
+                "events": [{"event": 2, "x": 476.82}],
+                "tone": null,
+                "label": {"text": "Rate cut", "x": 483.12, "y": 34.75, "anchor": "start"},
+                "pole": null
+              }
+            ]
+          }
+        },
+        {"at": "panels.0.plot", "near": 1e-06, "is": {"x": 91.6, "y": 43.5, "width": 700.4, "height": 37.5}},
+        {"at": "notes", "is": ["Events with no room for their names: New desk at 2.1."]}
+      ]
+    },
+    {
+      "name": "ADR-0815: a name wider than the plot is left out, and the Notes say it",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "The committee raised the limit of the rates desk from four million to five", "at": 2}]
+      },
+      "scene": {"metrics": {"width": 240, "height": 400}},
+      "expect": [
+        {
+          "at": "eventStrip",
+          "near": 1e-06,
+          "is": {
+            "box": {"x": 91.6, "y": 26, "width": 140.4, "height": 17.5},
+            "marks": [{"x": 161.8, "y": 34.75, "events": [{"event": 0, "x": 161.8}], "tone": null, "label": null, "pole": null}]
+          }
+        },
+        {"at": "panels.0.eventStems", "empty": true},
+        {
+          "at": "notes",
+          "is": ["Events with no room for their names: The committee raised the limit of the rates desk from four million to five at 2."]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0815: a mark about a series has a ring around its point, and its line ends at the ring",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Two trades booked twice", "at": 1, "series": "v"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.eventStems", "near": 1e-06, "is": [{"x": 266.7, "y1": 34.75, "y2": 60.666666667, "tone": null}]},
+        {"at": "panels.0.eventRings", "near": 1e-06, "is": [{"x": 266.7, "y": 65.333333333, "tone": null}]},
+        {"at": "notes", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0815: two marks about one point draw one ring and one line",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Restated", "at": 1, "series": "v"}, {"name": "Audited", "at": 1, "series": "v"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "eventStrip.marks", "map": "label.text", "is": ["Restated, Audited"]},
+        {"at": "panels.0.eventStems", "near": 1e-06, "is": [{"x": 266.7, "y1": 34.75, "y2": 60.666666667, "tone": null}]},
+        {"at": "panels.0.eventRings", "near": 1e-06, "is": [{"x": 266.7, "y": 65.333333333, "tone": null}]}
+      ]
+    },
+    {
+      "name": "ADR-0815: marks of one dot about a point and about none draw both",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Restated", "at": 1, "series": "v"}, {"name": "Audit", "at": 1}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "eventStrip.marks", "map": "label.text", "is": ["Restated, Audit"]},
+        {
+          "at": "panels.0.eventStems",
+          "near": 1e-06,
+          "is": [{"x": 266.7, "y1": 34.75, "y2": 371, "tone": null}, {"x": 266.7, "y1": 34.75, "y2": 60.666666667, "tone": null}]
+        },
+        {"at": "panels.0.eventRings", "near": 1e-06, "is": [{"x": 266.7, "y": 65.333333333, "tone": null}]}
+      ]
+    },
+    {
+      "name": "ADR-0815: a mark runs through every panel, and one about a series of the second ends there",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]},
+          {"id": "p", "name": "P&L", "kind": "level", "points": [[0, 1], [1, -3], [2, 2], [3, 4], [4, 1]], "panel": "P&L"}
+        ],
+        "eventMarks": [{"name": "Audit", "at": 2}, {"name": "Worst day", "at": 1, "series": "p"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.eventStems",
+          "near": 1e-06,
+          "is": [{"x": 266.7, "y1": 34.75, "y2": 190.25, "tone": null}, {"x": 441.8, "y1": 34.75, "y2": 190.25, "tone": null}]
+        },
+        {
+          "at": "panels.1.eventStems",
+          "near": 1e-06,
+          "is": [{"x": 266.7, "y1": 224.25, "y2": 347.989583333, "tone": null}, {"x": 441.8, "y1": 224.25, "y2": 371, "tone": null}]
+        },
+        {"at": "panels.0.eventRings", "empty": true},
+        {"at": "panels.1.eventRings", "near": 1e-06, "is": [{"x": 266.7, "y": 352.65625, "tone": null}]},
+        {"at": "eventStrip.box", "near": 1e-06, "is": {"x": 91.6, "y": 26, "width": 700.4, "height": 17.5}}
+      ]
+    },
+    {
+      "name": "ADR-0815: a mark about a series of the first panel does not reach the second",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]},
+          {"id": "p", "name": "P&L", "kind": "level", "points": [[0, 1], [1, -3], [2, 2], [3, 4], [4, 1]], "panel": "P&L"}
+        ],
+        "eventMarks": [{"name": "Restated", "at": 1, "series": "v"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.eventStems", "near": 1e-06, "is": [{"x": 266.7, "y1": 34.75, "y2": 48.616666667, "tone": null}]},
+        {"at": "panels.0.eventRings", "near": 1e-06, "is": [{"x": 266.7, "y": 53.283333333, "tone": null}]},
+        {"at": "panels.1.eventStems", "empty": true},
+        {"at": "panels.1.eventRings", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0815: a ring stands on the axis its series reads on",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]},
+          {"id": "w", "name": "Vol", "kind": "level", "points": [[0, 0.1], [1, 0.3], [2, 0.2], [3, 0.2], [4, 0.1]], "axis": "right"}
+        ],
+        "eventMarks": [{"name": "Spike", "at": 1, "series": "w"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "panels.0.eventRings", "near": 1e-06, "is": [{"x": 245.8, "y": 43.5, "tone": null}]}]
+    },
+    {
+      "name": "ADR-0815: a ring stands on a logarithmic axis where the point does",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 1], [1, 100], [2, 10], [3, 1000], [4, 5]]}],
+        "eventMarks": [{"name": "Spike", "at": 1, "series": "v"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"yScale": "logarithmic"}},
+      "expect": [{"at": "panels.0.eventRings", "near": 1e-06, "is": [{"x": 266.7, "y": 152.666666667, "tone": null}]}]
+    },
+    {
+      "name": "ADR-0815: a point past a narrowed axis has no ring, and its line runs to the foot",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Peak", "at": 1, "series": "v"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"yFrom": 5, "yTo": 12}},
+      "expect": [
+        {"at": "panels.0.eventStems", "near": 1e-06, "is": [{"x": 266.7, "y1": 34.75, "y2": 371, "tone": null}]},
+        {"at": "panels.0.eventRings", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0815: a series with no value there has no ring, and the Notes say so",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, null], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Outage", "at": 2, "series": "v"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.eventStems", "near": 1e-06, "is": [{"x": 441.8, "y1": 34.75, "y2": 371, "tone": null}]},
+        {"at": "panels.0.eventRings", "empty": true},
+        {"at": "notes", "is": ["Events drawn on no point, their series holding no value there: Outage at 2."]}
+      ]
+    },
+    {
+      "name": "ADR-0815: a position between two points of a Level is no point of it",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Noon", "at": 1.5, "series": "v"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.eventRings", "empty": true},
+        {"at": "notes", "is": ["Events drawn on no point, their series holding no value there: Noon at 1.5."]}
+      ]
+    },
+    {
+      "name": "ADR-0815: a rate over the interval before its point is marked at the rate that held",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "r", "name": "Forward", "kind": "rateOverInterval", "step": "preceding", "points": [[0, 1], [2, 3], [4, 2]]}],
+        "eventMarks": [{"name": "Cut", "at": 1, "series": "r"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "panels.0.eventRings", "near": 1e-06, "is": [{"x": 266.7, "y": 43.5, "tone": null}]}, {"at": "notes", "empty": true}]
+    },
+    {
+      "name": "ADR-0815: a rate over the interval after its point is marked at the rate that held",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "r", "name": "Forward", "kind": "rateOverInterval", "step": "following", "points": [[0, 1], [2, 3], [4, 2]]}],
+        "eventMarks": [{"name": "Cut", "at": 1, "series": "r"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "panels.0.eventRings", "near": 1e-06, "is": [{"x": 266.7, "y": 261.833333333, "tone": null}]}, {"at": "notes", "empty": true}]
+    },
+    {
+      "name": "ADR-0815: an Amount per period is marked at the height it is drawn at",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "c", "name": "CVA", "kind": "amountPerPeriod", "points": [[0, null], [2, 12], [3, 8]]}],
+        "eventMarks": [{"name": "Default", "at": 1, "series": "c"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.eventRings", "near": 1e-06, "is": [{"x": 325.066666667, "y": 125.375, "tone": null}]},
+        {"at": "notes", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0815: a function is marked where it is",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "f", "name": "Fit", "kind": "level", "sampler": {"from": 0, "to": 3, "value": {"line": [1, 2]}}}],
+        "eventMarks": [{"name": "Knot", "at": 1.5, "series": "f"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "panels.0.eventRings", "near": 1e-06, "is": [{"x": 441.8, "y": 207.25, "tone": null}]}, {"at": "notes", "empty": true}]
+    },
+    {
+      "name": "ADR-0815: a function past its own ends has no value there",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]},
+          {"id": "f", "name": "Fit", "kind": "level", "sampler": {"from": 0, "to": 3, "value": {"line": [1, 2]}}}
+        ],
+        "eventMarks": [{"name": "Knot", "at": 3.5, "series": "f"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.eventRings", "empty": true},
+        {"at": "notes", "is": ["Events drawn on no point, their series holding no value there: Knot at 3.5."]}
+      ]
+    },
+    {
+      "name": "ADR-0815: a candle is marked at its high, and the volume panel takes the lines of the marks about none",
+      "definition": {
+        "axis": {"values": "dates", "title": "Date"},
+        "series": [
+          {
+            "id": "n",
+            "name": "N225",
+            "kind": "priceRange",
+            "bars": [
+              [{"date": "2026-01-08"}, 100, 104, 98, 103, 10],
+              [{"date": "2026-01-09"}, 103, 110, 101, 108, 12],
+              [{"date": "2026-01-12"}, 108, 109, 95, 97, 9],
+              [{"date": "2026-01-13"}, 97, 102, 96, 101, 14]
+            ]
+          }
+        ],
+        "eventMarks": [{"name": "Record", "at": {"date": "2026-01-09"}, "series": "n"}, {"name": "Rate cut", "at": {"date": "2026-01-12"}}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.eventStems",
+          "near": 1e-06,
+          "is": [{"x": 231.68, "y1": 34.75, "y2": 43.5, "tone": null}, {"x": 651.92, "y1": 34.75, "y2": 274.240740741, "tone": null}]
+        },
+        {"at": "panels.0.eventRings", "near": 1e-06, "is": [{"x": 231.68, "y": 43.5, "tone": null}]},
+        {"at": "panels.1.eventStems", "near": 1e-06, "is": [{"x": 651.92, "y1": 290.240740741, "y2": 371, "tone": null}]}
+      ]
+    },
+    {
+      "name": "ADR-0815: on packed dates a mark on a day nobody traded stands at the next session",
+      "definition": {
+        "axis": {"values": "dates", "title": "Date", "packed": true},
+        "series": [
+          {
+            "id": "n",
+            "name": "N225",
+            "kind": "priceRange",
+            "bars": [
+              [{"date": "2026-01-08"}, 100, 104, 98, 103, 10],
+              [{"date": "2026-01-09"}, 103, 110, 101, 108, 12],
+              [{"date": "2026-01-12"}, 108, 109, 95, 97, 9],
+              [{"date": "2026-01-13"}, 97, 102, 96, 101, 14]
+            ]
+          }
+        ],
+        "eventMarks": [{"name": "Election", "at": {"date": "2026-01-10"}}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "eventStrip.marks", "map": "x", "near": 1e-06, "is": [529.35]},
+        {"at": "panels.0.series.0.candles", "map": "x", "near": 1e-06, "is": [179.15, 354.25, 529.35, 704.45]},
+        {"at": "notes", "is": ["Dates are packed: the days nobody traded are left out, so the spacing is sessions, not calendar time."]}
+      ]
+    },
+    {
+      "name": "ADR-0815: on packed dates a mark after the last session is not drawn, and the Notes say so",
+      "definition": {
+        "axis": {"values": "dates", "title": "Date", "packed": true},
+        "series": [
+          {
+            "id": "n",
+            "name": "N225",
+            "kind": "priceRange",
+            "bars": [
+              [{"date": "2026-01-08"}, 100, 104, 98, 103, 10],
+              [{"date": "2026-01-09"}, 103, 110, 101, 108, 12],
+              [{"date": "2026-01-12"}, 108, 109, 95, 97, 9],
+              [{"date": "2026-01-13"}, 97, 102, 96, 101, 14]
+            ]
+          }
+        ],
+        "eventMarks": [{"name": "Release", "at": {"date": "2026-01-14"}}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "eventStrip", "is": null},
+        {
+          "at": "notes",
+          "is": [
+            "Dates are packed: the days nobody traded are left out, so the spacing is sessions, not calendar time.",
+            "Events outside the range drawn: Release at 2026-01-14."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0815: a mark past the data is not drawn and makes no strip, and the Notes say so",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Release", "at": 9}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "eventStrip", "is": null},
+        {"at": "notes", "is": ["Events outside the range drawn: Release at 9."]},
+        {"at": "panels.0.plot", "near": 1e-06, "is": {"x": 91.6, "y": 26, "width": 700.4, "height": 345}},
+        {"at": "xTo", "is": 4}
+      ]
+    },
+    {
+      "name": "ADR-0815: narrowing the range leaves out the marks outside it and says so",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Rate cut", "at": 0.5}, {"name": "Audit", "at": 2}, {"name": "New desk", "at": 3.5}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"from": 1, "to": 3}},
+      "expect": [
+        {"at": "eventStrip.marks", "map": "label.text", "is": ["Audit"]},
+        {"at": "notes", "is": ["Events outside the range drawn: Rate cut at 0.5, New desk at 3.5."]}
+      ]
+    },
+    {
+      "name": "ADR-0815: more than three marks outside the range are counted",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [
+          {"name": "Meeting 0", "at": 0},
+          {"name": "Meeting 1", "at": 1},
+          {"name": "Meeting 2", "at": 2},
+          {"name": "Meeting 3", "at": 3},
+          {"name": "Meeting 3.5", "at": 3.5}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"from": 3.2, "to": 4}},
+      "expect": [
+        {"at": "eventStrip.marks", "map": "label.text", "is": ["Meeting 3.5"]},
+        {"at": "notes", "is": ["Events outside the range drawn: 4 of 5."]}
+      ]
+    },
+    {
+      "name": "ADR-0815: a number no point stands at has no place among categories, and the Notes say so",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Audit", "at": 2.5}, {"name": "Freeze", "at": 3}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"scale": "categories"}},
+      "expect": [
+        {"at": "eventStrip.marks", "map": "label.text", "is": ["Freeze"]},
+        {"at": "notes", "is": ["Events outside the range drawn: Audit at 2.5."]}
+      ]
+    },
+    {
+      "name": "ADR-0815: a mark at a category stands over its slot's middle",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9], [5, 8]]}],
+        "eventMarks": [{"name": "Freeze", "at": 2}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "eventStrip",
+          "near": 1e-06,
+          "is": {
+            "box": {"x": 91.6, "y": 26, "width": 700.4, "height": 17.5},
+            "marks": [
+              {
+                "x": 383.433333333,
+                "y": 34.75,
+                "events": [{"event": 0, "x": 383.433333333}],
+                "tone": null,
+                "label": {"text": "Freeze", "x": 389.733333333, "y": 34.75, "anchor": "start"},
+                "pole": null
+              }
+            ]
+          }
+        },
+        {"at": "notes", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0815: dates viewed as categories stand a day no point stands at with the next",
+      "definition": {
+        "axis": {"values": "dates", "title": "Date"},
+        "series": [
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "level",
+            "points": [
+              [{"date": "2026-01-01"}, 10],
+              [{"date": "2026-02-01"}, 14],
+              [{"date": "2026-03-01"}, 12],
+              [{"date": "2026-04-01"}, 6],
+              [{"date": "2026-05-01"}, 9],
+              [{"date": "2026-06-01"}, 8]
+            ]
+          }
+        ],
+        "eventMarks": [{"name": "Election", "at": {"date": "2026-02-15"}}, {"name": "Audit", "at": {"date": "2026-03-01"}}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"scale": "categories"}},
+      "expect": [{"at": "eventStrip.marks", "map": "label.text", "is": ["Election, Audit"]}, {"at": "notes", "empty": true}]
+    },
+    {
+      "name": "ADR-0815: a mark about a hidden series is hidden with it, unsaid",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]},
+          {"id": "w", "name": "Vol", "kind": "level", "points": [[0, 1], [1, 3], [2, 2], [3, 2], [4, 1]]}
+        ],
+        "eventMarks": [{"name": "Spike", "at": 1, "series": "w"}, {"name": "Audit", "at": 2}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"hidden": ["w"]}},
+      "expect": [{"at": "eventStrip.marks", "map": "label.text", "is": ["Audit"]}, {"at": "notes", "empty": true}]
+    },
+    {
+      "name": "ADR-0815: a chart whose series are all hidden shows no mark",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Audit", "at": 2}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"hidden": ["v"]}},
+      "expect": [{"at": "eventStrip", "is": null}, {"at": "notes", "empty": true}]
+    },
+    {
+      "name": "ADR-0815: marks of one tone share it in a dot, and marks of two have none",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [
+          {"name": "Cut", "at": 1, "tone": "positive"},
+          {"name": "Easing", "at": 1.01, "tone": "positive"},
+          {"name": "Default", "at": 3, "tone": "negative"},
+          {"name": "Merger", "at": 3.01, "tone": "positive"}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "eventStrip.marks", "map": "tone", "is": ["positive", null]},
+        {"at": "panels.0.eventStems", "map": "tone", "is": ["positive", null]}
+      ]
+    },
+    {
+      "name": "ADR-0815: the strip stands over the plot where the legend is under it",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Audit", "at": 2}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "legend": {"position": "bottom"}},
+      "expect": [
+        {"at": "eventStrip.box", "near": 1e-06, "is": {"x": 91.6, "y": 8, "width": 700.4, "height": 17.5}},
+        {"at": "panels.0.plot", "near": 1e-06, "is": {"x": 91.6, "y": 25.5, "width": 700.4, "height": 327.5}}
+      ]
+    },
+    {
+      "name": "ADR-0815: a line on the positions and a mark each keep their own name",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Rate cut", "at": 1}],
+        "referenceLines": [{"name": "Quarter 2", "axis": "positions", "at": 3}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "eventStrip.marks", "map": "label.text", "is": ["Rate cut"]},
+        {
+          "at": "panels.0.referenceLines",
+          "map": "label",
+          "near": 1e-06,
+          "is": [{"text": "Quarter 2", "x": 620.4, "y": 50.85, "anchor": "start"}]
+        },
+        {"at": "notes", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0815: a label of a point stands clear of the ring around it, and of the lines down",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "level",
+            "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]],
+            "pointLabels": {"at": ["last", "lowest"]}
+          }
+        ],
+        "eventMarks": [{"name": "Restated", "at": 3, "series": "v"}, {"name": "Audit", "at": 4}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.labels",
+          "near": 1e-06,
+          "is": [
+            {"seriesId": "v", "point": 4, "text": "9", "x": 776.6, "y": 174.5, "anchor": "start", "leader": null},
+            {"seriesId": "v", "point": 3, "text": "6", "x": 600.1, "y": 250.266666667, "anchor": "middle", "leader": null}
+          ]
+        },
+        {"at": "notes", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0815: the tooltip says what happened at the position, after the values",
+      "definition": {
+        "axis": {"values": "dates", "title": "Date"},
+        "series": [
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "level",
+            "points": [
+              [{"date": "2026-01-01"}, 10],
+              [{"date": "2026-02-01"}, 14],
+              [{"date": "2026-03-01"}, 12],
+              [{"date": "2026-04-01"}, 6],
+              [{"date": "2026-05-01"}, 9],
+              [{"date": "2026-06-01"}, 8]
+            ]
+          }
+        ],
+        "eventMarks": [{"name": "Rate cut", "at": {"date": "2026-03-01"}, "text": "The central bank cut by 25 basis points.", "tone": "positive"}]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": {"date": "2026-03-01"}, "panel": 0, "pointerY": 200}},
+      "expect": [
+        {"at": "position", "is": "2026-03-01"},
+        {
+          "at": "events",
+          "is": [{"name": "Rate cut", "position": null, "text": "The central bank cut by 25 basis points.", "tone": "positive"}]
+        },
+        {"at": "moreEvents", "is": 0},
+        {"at": "lines", "map": "value", "is": ["12"]}
+      ]
+    },
+    {
+      "name": "ADR-0815: a mark between two points is said at the nearer, with its own date",
+      "definition": {
+        "axis": {"values": "dates", "title": "Date"},
+        "series": [
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "level",
+            "points": [
+              [{"date": "2026-01-01"}, 10],
+              [{"date": "2026-02-01"}, 14],
+              [{"date": "2026-03-01"}, 12],
+              [{"date": "2026-04-01"}, 6],
+              [{"date": "2026-05-01"}, 9],
+              [{"date": "2026-06-01"}, 8]
+            ]
+          }
+        ],
+        "eventMarks": [{"name": "Election", "at": {"date": "2026-03-20"}}]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": {"date": "2026-04-01"}, "panel": 0, "pointerY": 200}},
+      "expect": [
+        {"at": "position", "is": "2026-04-01"},
+        {"at": "events", "is": [{"name": "Election", "position": "2026-03-20", "text": null, "tone": null}]},
+        {"at": "moreEvents", "is": 0}
+      ]
+    },
+    {
+      "name": "ADR-0815: and not at the farther",
+      "definition": {
+        "axis": {"values": "dates", "title": "Date"},
+        "series": [
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "level",
+            "points": [
+              [{"date": "2026-01-01"}, 10],
+              [{"date": "2026-02-01"}, 14],
+              [{"date": "2026-03-01"}, 12],
+              [{"date": "2026-04-01"}, 6],
+              [{"date": "2026-05-01"}, 9],
+              [{"date": "2026-06-01"}, 8]
+            ]
+          }
+        ],
+        "eventMarks": [{"name": "Election", "at": {"date": "2026-03-20"}}]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": {"date": "2026-03-01"}, "panel": 0, "pointerY": 200}},
+      "expect": [{"at": "position", "is": "2026-03-01"}, {"at": "events", "empty": true}, {"at": "moreEvents", "is": 0}]
+    },
+    {
+      "name": "ADR-0815: beside the values three marks are said and the others counted",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [
+          {"name": "Fixing 0", "at": 2.0},
+          {"name": "Fixing 1", "at": 2.01},
+          {"name": "Fixing 2", "at": 2.02},
+          {"name": "Fixing 3", "at": 2.03},
+          {"name": "Fixing 4", "at": 2.04}
+        ]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": 2, "panel": 0, "pointerY": 200}},
+      "expect": [
+        {"at": "position", "is": "2"},
+        {
+          "at": "events",
+          "is": [
+            {"name": "Fixing 0", "position": null, "text": null, "tone": null},
+            {"name": "Fixing 1", "position": "2.01", "text": null, "tone": null},
+            {"name": "Fixing 2", "position": "2.02", "text": null, "tone": null}
+          ]
+        },
+        {"at": "moreEvents", "is": 2}
+      ]
+    },
+    {
+      "name": "ADR-0815: a text takes the room one series leaves it",
+      "definition": {
+        "axis": {"values": "dates", "title": "Date"},
+        "series": [
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "level",
+            "points": [
+              [{"date": "2026-01-01"}, 10],
+              [{"date": "2026-02-01"}, 14],
+              [{"date": "2026-03-01"}, 12],
+              [{"date": "2026-04-01"}, 6],
+              [{"date": "2026-05-01"}, 9],
+              [{"date": "2026-06-01"}, 8]
+            ]
+          }
+        ],
+        "eventMarks": [{"name": "Rate cut", "at": {"date": "2026-03-01"}, "text": "The central bank cut by 25 basis points.", "tone": "positive"}]
+      },
+      "reading": {"metrics": {"width": 800, "height": 190}, "view": {}, "at": {"position": {"date": "2026-03-01"}, "panel": 0, "pointerY": 200}},
+      "expect": [
+        {"at": "position", "is": "2026-03-01"},
+        {
+          "at": "events",
+          "is": [{"name": "Rate cut", "position": null, "text": "The central bank cut by 25 basis points.", "tone": "positive"}]
+        },
+        {"at": "moreEvents", "is": 0}
+      ]
+    },
+    {
+      "name": "ADR-0815: where the texts have no room the names are said alone, each with an ellipsis for its text",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [
+          {
+            "name": "Rate cut",
+            "at": 2,
+            "text": "The central bank cut by 25 basis points, a meeting earlier than priced, and said it would cut again."
+          },
+          {"name": "Audit", "at": 2}
+        ]
+      },
+      "reading": {"metrics": {"width": 800, "height": 170}, "view": {}, "at": {"position": 2, "panel": 0, "pointerY": 200}},
+      "expect": [
+        {"at": "position", "is": "2"},
+        {
+          "at": "events",
+          "is": [
+            {"name": "Rate cut …", "position": null, "text": null, "tone": null},
+            {"name": "Audit", "position": null, "text": null, "tone": null}
+          ]
+        },
+        {"at": "moreEvents", "is": 0}
+      ]
+    },
+    {
+      "name": "ADR-0815: where the series fill the tooltip, marks take no more than half of it",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "s0", "name": "Desk 0", "kind": "level", "points": [[0, 10], [1, 14], [2, 12]]},
+          {"id": "s1", "name": "Desk 1", "kind": "level", "points": [[0, 11], [1, 15], [2, 13]]},
+          {"id": "s2", "name": "Desk 2", "kind": "level", "points": [[0, 12], [1, 16], [2, 14]]},
+          {"id": "s3", "name": "Desk 3", "kind": "level", "points": [[0, 13], [1, 17], [2, 15]]},
+          {"id": "s4", "name": "Desk 4", "kind": "level", "points": [[0, 14], [1, 18], [2, 16]]},
+          {"id": "s5", "name": "Desk 5", "kind": "level", "points": [[0, 15], [1, 19], [2, 17]]},
+          {"id": "s6", "name": "Desk 6", "kind": "level", "points": [[0, 16], [1, 20], [2, 18]]},
+          {"id": "s7", "name": "Desk 7", "kind": "level", "points": [[0, 17], [1, 21], [2, 19]]},
+          {"id": "s8", "name": "Desk 8", "kind": "level", "points": [[0, 18], [1, 22], [2, 20]]}
+        ],
+        "eventMarks": [{"name": "Rate cut", "at": 2}, {"name": "Audit", "at": 2}, {"name": "New desk", "at": 2}]
+      },
+      "reading": {"metrics": {"width": 800, "height": 190}, "view": {}, "at": {"position": 2, "panel": 0, "pointerY": 200}},
+      "expect": [
+        {"at": "position", "is": "2"},
+        {"at": "events", "is": [{"name": "Rate cut", "position": null, "text": null, "tone": null}]},
+        {"at": "moreEvents", "is": 2},
+        {"at": "lines", "map": "name", "is": ["Desk 2", "Desk 1", "Desk 0"]},
+        {"at": "more", "is": 6}
+      ]
+    },
+    {
+      "name": "ADR-0815: over a dot the tooltip says its mark",
+      "definition": {
+        "axis": {"values": "dates", "title": "Date"},
+        "series": [
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "level",
+            "points": [
+              [{"date": "2026-01-01"}, 10],
+              [{"date": "2026-02-01"}, 14],
+              [{"date": "2026-03-01"}, 12],
+              [{"date": "2026-04-01"}, 6],
+              [{"date": "2026-05-01"}, 9],
+              [{"date": "2026-06-01"}, 8]
+            ]
+          }
+        ],
+        "eventMarks": [{"name": "Rate cut", "at": {"date": "2026-03-01"}, "text": "The central bank cut by 25 basis points.", "tone": "positive"}]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"event": 0}},
+      "expect": [
+        {"at": "position", "is": "2026-03-01"},
+        {
+          "at": "events",
+          "is": [{"name": "Rate cut", "position": null, "text": "The central bank cut by 25 basis points.", "tone": "positive"}]
+        },
+        {"at": "moreEvents", "is": 0},
+        {"at": "lines", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0815: over a dot of several the tooltip says from where to where, and each with its own position",
+      "definition": {
+        "axis": {"values": "dates", "title": "Date"},
+        "series": [
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "level",
+            "points": [
+              [{"date": "2026-01-01"}, 10],
+              [{"date": "2026-02-01"}, 14],
+              [{"date": "2026-03-01"}, 12],
+              [{"date": "2026-04-01"}, 6],
+              [{"date": "2026-05-01"}, 9],
+              [{"date": "2026-06-01"}, 8]
+            ]
+          }
+        ],
+        "eventMarks": [{"name": "CPI", "at": {"date": "2026-03-01"}}, {"name": "PPI", "at": {"date": "2026-03-02"}, "text": "Below the forecast."}]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"event": 0}},
+      "expect": [
+        {"at": "position", "is": "2026-03-01 – 2026-03-02"},
+        {
+          "at": "events",
+          "is": [
+            {"name": "CPI", "position": "2026-03-01", "text": null, "tone": null},
+            {"name": "PPI", "position": "2026-03-02", "text": "Below the forecast.", "tone": null}
+          ]
+        },
+        {"at": "moreEvents", "is": 0}
+      ]
+    },
+    {
+      "name": "ADR-0815: over a dot of more than fit the others are counted",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [
+          {"name": "Fixing 0", "at": 2.0},
+          {"name": "Fixing 1", "at": 2.001},
+          {"name": "Fixing 2", "at": 2.002},
+          {"name": "Fixing 3", "at": 2.003},
+          {"name": "Fixing 4", "at": 2.004},
+          {"name": "Fixing 5", "at": 2.005},
+          {"name": "Fixing 6", "at": 2.006},
+          {"name": "Fixing 7", "at": 2.007},
+          {"name": "Fixing 8", "at": 2.008},
+          {"name": "Fixing 9", "at": 2.009},
+          {"name": "Fixing 10", "at": 2.01},
+          {"name": "Fixing 11", "at": 2.011},
+          {"name": "Fixing 12", "at": 2.012},
+          {"name": "Fixing 13", "at": 2.013},
+          {"name": "Fixing 14", "at": 2.014},
+          {"name": "Fixing 15", "at": 2.015},
+          {"name": "Fixing 16", "at": 2.016},
+          {"name": "Fixing 17", "at": 2.017},
+          {"name": "Fixing 18", "at": 2.018},
+          {"name": "Fixing 19", "at": 2.019},
+          {"name": "Fixing 20", "at": 2.02},
+          {"name": "Fixing 21", "at": 2.021},
+          {"name": "Fixing 22", "at": 2.022},
+          {"name": "Fixing 23", "at": 2.023},
+          {"name": "Fixing 24", "at": 2.024},
+          {"name": "Fixing 25", "at": 2.025},
+          {"name": "Fixing 26", "at": 2.026},
+          {"name": "Fixing 27", "at": 2.027},
+          {"name": "Fixing 28", "at": 2.028},
+          {"name": "Fixing 29", "at": 2.029}
+        ]
+      },
+      "reading": {"metrics": {"width": 800, "height": 200}, "view": {}, "at": {"event": 0}},
+      "expect": [
+        {"at": "position", "is": "2 – 2.029"},
+        {"at": "events", "map": "name", "is": ["Fixing 0", "Fixing 1", "Fixing 2", "Fixing 3", "Fixing 4", "Fixing 5", "Fixing 6"]},
+        {"at": "moreEvents", "is": 23}
+      ]
+    },
+    {
+      "name": "ADR-0815: on packed dates a mark on a day nobody traded is said at the next session with its own date",
+      "definition": {
+        "axis": {"values": "dates", "title": "Date", "packed": true},
+        "series": [
+          {
+            "id": "n",
+            "name": "N225",
+            "kind": "priceRange",
+            "bars": [
+              [{"date": "2026-01-08"}, 100, 104, 98, 103, 10],
+              [{"date": "2026-01-09"}, 103, 110, 101, 108, 12],
+              [{"date": "2026-01-12"}, 108, 109, 95, 97, 9],
+              [{"date": "2026-01-13"}, 97, 102, 96, 101, 14]
+            ]
+          }
+        ],
+        "eventMarks": [{"name": "Election", "at": {"date": "2026-01-10"}}]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": {"date": "2026-01-12"}, "panel": 0, "pointerY": 200}},
+      "expect": [
+        {"at": "position", "is": "2026-01-12"},
+        {"at": "events", "is": [{"name": "Election", "position": "2026-01-10", "text": null, "tone": null}]},
+        {"at": "moreEvents", "is": 0}
+      ]
+    },
+    {
+      "name": "ADR-0815: an axis that writes no day leaves a mark its own, in the tooltip of a dot",
+      "definition": {
+        "axis": {"values": "dates", "title": "Date", "formatCode": "mmm yyyy"},
+        "series": [
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "level",
+            "points": [
+              [{"date": "2026-01-01"}, 10],
+              [{"date": "2026-02-01"}, 14],
+              [{"date": "2026-03-01"}, 12],
+              [{"date": "2026-04-01"}, 6],
+              [{"date": "2026-05-01"}, 9],
+              [{"date": "2026-06-01"}, 8]
+            ]
+          }
+        ],
+        "eventMarks": [{"name": "CPI", "at": {"date": "2026-03-10"}}, {"name": "PPI", "at": {"date": "2026-03-11"}}]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"event": 0}},
+      "expect": [
+        {"at": "position", "is": "2026-03-10 – 2026-03-11"},
+        {
+          "at": "events",
+          "is": [
+            {"name": "CPI", "position": "2026-03-10", "text": null, "tone": null},
+            {"name": "PPI", "position": "2026-03-11", "text": null, "tone": null}
+          ]
+        },
+        {"at": "moreEvents", "is": 0}
+      ]
+    },
+    {
+      "name": "ADR-0815: an axis that writes no day leaves a mark its own beside the values",
+      "definition": {
+        "axis": {"values": "dates", "title": "Date", "formatCode": "mmm yyyy"},
+        "series": [
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "level",
+            "points": [
+              [{"date": "2026-01-01"}, 10],
+              [{"date": "2026-02-01"}, 14],
+              [{"date": "2026-03-01"}, 12],
+              [{"date": "2026-04-01"}, 6],
+              [{"date": "2026-05-01"}, 9],
+              [{"date": "2026-06-01"}, 8]
+            ]
+          }
+        ],
+        "eventMarks": [{"name": "Restated", "at": {"date": "2026-03-01"}, "series": "v"}, {"name": "PPI", "at": {"date": "2026-03-11"}}]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": {"date": "2026-03-01"}, "panel": 0, "pointerY": 200}},
+      "expect": [
+        {"at": "position", "is": "Mar 2026"},
+        {
+          "at": "events",
+          "is": [
+            {"name": "Restated", "position": "2026-03-01", "text": null, "tone": null},
+            {"name": "PPI", "position": "2026-03-11", "text": null, "tone": null}
+          ]
+        },
+        {"at": "moreEvents", "is": 0}
+      ]
+    },
+    {
+      "name": "ADR-0815: the Notes give a mark its day where the axis writes only the month",
+      "definition": {
+        "axis": {"values": "dates", "title": "Date", "formatCode": "mmm yyyy"},
+        "series": [
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "level",
+            "points": [
+              [{"date": "2026-01-01"}, 10],
+              [{"date": "2026-02-01"}, 14],
+              [{"date": "2026-03-01"}, 12],
+              [{"date": "2026-04-01"}, 6],
+              [{"date": "2026-05-01"}, 9],
+              [{"date": "2026-06-01"}, 8]
+            ]
+          }
+        ],
+        "eventMarks": [{"name": "Release", "at": {"date": "2026-06-30"}}, {"name": "Audit", "at": {"date": "2025-12-31"}}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "eventStrip", "is": null},
+        {"at": "notes", "is": ["Events outside the range drawn: Release at 2026-06-30, Audit at 2025-12-31."]}
+      ]
+    },
+    {
+      "name": "ADR-0815: a date the axis writes with its day is said as the axis writes it",
+      "definition": {
+        "axis": {"values": "dates", "title": "Date", "formatCode": "d mmm yyyy"},
+        "series": [
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "level",
+            "points": [
+              [{"date": "2026-01-01"}, 10],
+              [{"date": "2026-02-01"}, 14],
+              [{"date": "2026-03-01"}, 12],
+              [{"date": "2026-04-01"}, 6],
+              [{"date": "2026-05-01"}, 9],
+              [{"date": "2026-06-01"}, 8]
+            ]
+          }
+        ],
+        "eventMarks": [{"name": "Release", "at": {"date": "2026-06-30"}}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "notes", "is": ["Events outside the range drawn: Release at 30 Jun 2026."]}]
+    },
+    {
+      "name": "ADR-0815: a mark at a number is said with every digit it has",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months", "formatCode": "0.0"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Knot", "at": 2.125}]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"event": 0}},
+      "expect": [
+        {"at": "position", "is": "2.125"},
+        {"at": "events", "is": [{"name": "Knot", "position": null, "text": null, "tone": null}]},
+        {"at": "moreEvents", "is": 0}
+      ]
+    },
+    {
+      "name": "ADR-0815: a dot the strip does not have is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Audit", "at": 2}]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"event": 1}},
+      "throws": "outOfRange",
+      "saying": "The scene has no dot 1 in its strip; it has 1."
+    },
+    {
+      "name": "ADR-0815: the summary says what happened, with its text and the series it is about",
+      "build": {
+        "chart": {
+          "definition": {
+            "axis": {"values": "numbers", "title": "Months"},
+            "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+            "eventMarks": [{"name": "Rate cut", "at": 1, "text": "By 25 basis points."}, {"name": "Restated", "at": 3, "series": "v"}]
+          },
+          "summary": {"metrics": {"width": 800, "height": 400}, "view": {}}
+        },
+        "one": {
+          "definition": {
+            "axis": {"values": "numbers", "title": "Months"},
+            "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+            "eventMarks": [{"name": "Audit", "at": 2}]
+          },
+          "summary": {"metrics": {"width": 800, "height": 400}, "view": {}}
+        },
+        "none": {
+          "definition": {
+            "axis": {"values": "numbers", "title": "Months"},
+            "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+            "eventMarks": [{"name": "Release", "at": 9}]
+          },
+          "summary": {"metrics": {"width": 800, "height": 400}, "view": {}}
+        },
+        "months": {
+          "definition": {
+            "axis": {"values": "dates", "title": "Date", "formatCode": "mmm yyyy"},
+            "series": [
+              {
+                "id": "v",
+                "name": "VaR",
+                "kind": "level",
+                "points": [
+                  [{"date": "2026-01-01"}, 10],
+                  [{"date": "2026-02-01"}, 14],
+                  [{"date": "2026-03-01"}, 12],
+                  [{"date": "2026-04-01"}, 6],
+                  [{"date": "2026-05-01"}, 9],
+                  [{"date": "2026-06-01"}, 8]
+                ]
+              }
+            ],
+            "eventMarks": [{"name": "Rate cut", "at": {"date": "2026-03-10"}}]
+          },
+          "summary": {"metrics": {"width": 800, "height": 400}, "view": {}}
+        },
+        "blank": {
+          "definition": {
+            "axis": {"values": "numbers", "title": "Months"},
+            "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+            "eventMarks": [{"name": "Audit", "at": 2, "text": "  "}]
+          },
+          "summary": {"metrics": {"width": 800, "height": 400}, "view": {}}
+        }
+      },
+      "expect": [
+        {
+          "at": "chart",
+          "is": "Months, 0 to 4. 2 events: Rate cut at 1: By 25 basis points; Restated at 3 on VaR. Left axis, 0 to 15. VaR: maximum 14 at 1."
+        },
+        {"at": "one", "is": "Months, 0 to 4. 1 event: Audit at 2. Left axis, 0 to 15. VaR: maximum 14 at 1."},
+        {"at": "none", "is": "Months, 0 to 4. Left axis, 0 to 15. VaR: maximum 14 at 1."},
+        {
+          "at": "months",
+          "is": "Date, Jan 2026 to Jun 2026. 1 event: Rate cut at 2026-03-10. Left axis, 0 to 15. VaR: maximum 14 at Feb 2026."
+        },
+        {"at": "blank", "is": "Months, 0 to 4. 1 event: Audit at 2. Left axis, 0 to 15. VaR: maximum 14 at 1."}
+      ]
+    },
+    {
+      "name": "ADR-0815: the summary says ten marks and counts the others",
+      "build": {
+        "chart": {
+          "definition": {
+            "axis": {"values": "numbers", "title": "Months"},
+            "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+            "eventMarks": [
+              {"name": "Meeting 1", "at": 0.0},
+              {"name": "Meeting 2", "at": 0.3333333333333333},
+              {"name": "Meeting 3", "at": 0.6666666666666666},
+              {"name": "Meeting 4", "at": 1.0},
+              {"name": "Meeting 5", "at": 1.3333333333333333},
+              {"name": "Meeting 6", "at": 1.6666666666666667},
+              {"name": "Meeting 7", "at": 2.0},
+              {"name": "Meeting 8", "at": 2.3333333333333335},
+              {"name": "Meeting 9", "at": 2.6666666666666665},
+              {"name": "Meeting 10", "at": 3.0},
+              {"name": "Meeting 11", "at": 3.3333333333333335},
+              {"name": "Meeting 12", "at": 3.6666666666666665}
+            ]
+          },
+          "summary": {"metrics": {"width": 800, "height": 400}, "view": {}}
+        }
+      },
+      "expect": [
+        {
+          "at": "chart",
+          "is": "Months, 0 to 4. 12 events: Meeting 1 at 0; Meeting 2 at 0.3333333333333333; Meeting 3 at 0.6666666666666666; Meeting 4 at 1; Meeting 5 at 1.3333333333333333; Meeting 6 at 1.6666666666666667; Meeting 7 at 2; Meeting 8 at 2.3333333333333335; Meeting 9 at 2.6666666666666665; Meeting 10 at 3; and 2 more. Left axis, 0 to 15. VaR: maximum 14 at 1."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0815: the files hold every mark in the range, in the order of the positions",
+      "build": {
+        "long": {
+          "definition": {
+            "axis": {"values": "numbers", "title": "Months"},
+            "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+            "eventMarks": [
+              {"name": "New desk", "at": 2.5},
+              {"name": "Rate cut", "at": 1, "text": "By 25 basis points."},
+              {"name": "Audit", "at": 1},
+              {"name": "Release", "at": 9}
+            ]
+          },
+          "csv": {"form": "long", "metrics": {"width": 800, "height": 400}, "view": {}}
+        },
+        "wide": {
+          "definition": {
+            "axis": {"values": "numbers", "title": "Months"},
+            "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+            "eventMarks": [
+              {"name": "New desk", "at": 2.5},
+              {"name": "Rate cut", "at": 1, "text": "By 25 basis points."},
+              {"name": "Audit", "at": 1},
+              {"name": "Release", "at": 9}
+            ]
+          },
+          "csv": {"form": "wide", "metrics": {"width": 800, "height": 400}, "view": {}}
+        },
+        "table": {
+          "definition": {
+            "axis": {"values": "numbers", "title": "Months"},
+            "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+            "eventMarks": [
+              {"name": "New desk", "at": 2.5},
+              {"name": "Rate cut", "at": 1, "text": "By 25 basis points."},
+              {"name": "Audit", "at": 1},
+              {"name": "Release", "at": 9}
+            ]
+          },
+          "csv": {"form": "table", "metrics": {"width": 800, "height": 400}, "view": {}}
+        },
+        "narrowed": {
+          "definition": {
+            "axis": {"values": "numbers", "title": "Months"},
+            "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+            "eventMarks": [
+              {"name": "New desk", "at": 2.5},
+              {"name": "Rate cut", "at": 1, "text": "By 25 basis points."},
+              {"name": "Audit", "at": 1},
+              {"name": "Release", "at": 9}
+            ]
+          },
+          "csv": {"form": "wide", "metrics": {"width": 800, "height": 400}, "view": {"from": 0, "to": 2}}
+        }
+      },
+      "expect": [
+        {
+          "at": "long",
+          "is": "﻿Series,Months,Value,Kind,Method\r\nVaR,0,10,quoted,\r\nVaR,1,14,quoted,\r\nVaR,2,12,quoted,\r\nVaR,3,6,quoted,\r\nVaR,4,9,quoted,\r\nRate cut,1,,event,By 25 basis points.\r\nAudit,1,,event,\r\nNew desk,2.5,,event,\r\n"
+        },
+        {
+          "at": "wide",
+          "is": "﻿Months,VaR,Events\r\n0,10,\r\n1,14,Rate cut: By 25 basis points.; Audit\r\n2,12,\r\n2.5,,New desk\r\n3,6,\r\n4,9,\r\n"
+        },
+        {
+          "at": "table",
+          "is": {
+            "header": ["Months", "VaR", "Events"],
+            "rows": [
+              ["0", "10", ""],
+              ["1", "14", "Rate cut: By 25 basis points.; Audit"],
+              ["2", "12", ""],
+              ["2.5", "", "New desk"],
+              ["3", "6", ""],
+              ["4", "9", ""]
+            ]
+          }
+        },
+        {"at": "narrowed", "is": "﻿Months,VaR,Events\r\n0,10,\r\n1,14,Rate cut: By 25 basis points.; Audit\r\n2,12,\r\n"}
+      ]
+    },
+    {
+      "name": "ADR-0815: a scatter's files name each mark in rows after its points",
+      "build": {
+        "long": {
+          "definition": {
+            "axis": {"values": "numbers", "title": "Strike"},
+            "series": [{"id": "o", "name": "Quotes", "kind": "observation", "points": [[1, 0.2, "A"], [3, 0.3, "B"]]}],
+            "eventMarks": [{"name": "Freeze", "at": 2, "text": "No trades."}]
+          },
+          "csv": {"form": "long", "metrics": {"width": 800, "height": 400}, "view": {}}
+        },
+        "table": {
+          "definition": {
+            "axis": {"values": "numbers", "title": "Strike"},
+            "series": [{"id": "o", "name": "Quotes", "kind": "observation", "points": [[1, 0.2, "A"], [3, 0.3, "B"]]}],
+            "eventMarks": [{"name": "Freeze", "at": 2, "text": "No trades."}]
+          },
+          "csv": {"form": "table", "metrics": {"width": 800, "height": 400}, "view": {}}
+        }
+      },
+      "expect": [
+        {
+          "at": "long",
+          "is": "﻿Series,Point,Strike,Value,Kind,Method\r\nQuotes,A,1,0.2,observed,\r\nQuotes,B,3,0.3,observed,\r\nFreeze,,2,,event,No trades.\r\n"
+        },
+        {
+          "at": "table",
+          "is": {
+            "header": ["Series", "Point", "Strike", "Value"],
+            "rows": [["Quotes", "A", "1", "0.2"], ["Quotes", "B", "3", "0.3"], ["Events", "Freeze: No trades.", "2", ""]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0815: a mark's name and text are made safe for a spreadsheet as a series' name is",
+      "build": {
+        "long": {
+          "definition": {
+            "axis": {"values": "numbers", "title": "Months"},
+            "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+            "eventMarks": [{"name": "=1+1", "at": 1, "text": "@SUM(A1)"}]
+          },
+          "csv": {"form": "long", "metrics": {"width": 800, "height": 400}, "view": {}, "sanitizeFormulas": true}
+        },
+        "wide": {
+          "definition": {
+            "axis": {"values": "numbers", "title": "Months"},
+            "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+            "eventMarks": [{"name": "=1+1", "at": 1, "text": "@SUM(A1)"}]
+          },
+          "csv": {"form": "wide", "metrics": {"width": 800, "height": 400}, "view": {}, "sanitizeFormulas": true}
+        }
+      },
+      "expect": [
+        {
+          "at": "long",
+          "is": "﻿Series,Months,Value,Kind,Method\r\nVaR,0,10,quoted,\r\nVaR,1,14,quoted,\r\nVaR,2,12,quoted,\r\nVaR,3,6,quoted,\r\nVaR,4,9,quoted,\r\n'=1+1,1,,event,'@SUM(A1)\r\n"
+        },
+        {"at": "wide", "is": "﻿Months,VaR,Events\r\n0,10,\r\n1,14,'=1+1: @SUM(A1)\r\n2,12,\r\n3,6,\r\n4,9,\r\n"}
+      ]
+    },
+    {
+      "name": "ADR-0815: a mark about a hidden series is in no file",
+      "build": {
+        "wide": {
+          "definition": {
+            "axis": {"values": "numbers", "title": "Months"},
+            "series": [
+              {"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]},
+              {"id": "w", "name": "Vol", "kind": "level", "points": [[0, 1], [1, 3], [2, 2], [3, 2], [4, 1]]}
+            ],
+            "eventMarks": [{"name": "Spike", "at": 1, "series": "v"}, {"name": "Audit", "at": 2}]
+          },
+          "csv": {"form": "wide", "metrics": {"width": 800, "height": 400}, "view": {"hidden": ["v"]}}
+        }
+      },
+      "expect": [{"at": "wide", "is": "﻿Months,Vol,Events\r\n0,1,\r\n1,3,\r\n2,2,Audit\r\n3,2,\r\n4,1,\r\n"}]
+    },
+    {
+      "name": "ADR-0815: a mark without a name is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": " ", "at": 1}]
+      },
+      "throws": "chartRefused",
+      "saying": "An Event Mark does not say what happened: name it (\"Rate cut\", \"Limit raised\")."
+    },
+    {
+      "name": "ADR-0815: a mark at no number is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Rate cut", "at": "NaN"}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Rate cut' stands at NaN, which is no position."
+    },
+    {
+      "name": "ADR-0815: a mark at a part of a day is refused",
+      "definition": {
+        "axis": {"values": "dates", "title": "Date"},
+        "series": [
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "level",
+            "points": [
+              [{"date": "2026-01-01"}, 10],
+              [{"date": "2026-02-01"}, 14],
+              [{"date": "2026-03-01"}, 12],
+              [{"date": "2026-04-01"}, 6],
+              [{"date": "2026-05-01"}, 9],
+              [{"date": "2026-06-01"}, 8]
+            ]
+          }
+        ],
+        "eventMarks": [{"name": "Rate cut", "at": 739000.5}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Rate cut' stands at 739000.5, which is no day: a date's position is its whole day number."
+    },
+    {
+      "name": "ADR-0815: a mark past the last label is refused",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9], [5, 8]]}],
+        "eventMarks": [{"name": "Freeze", "at": 6}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Freeze' stands at 6, which is not one of the axis' 6 labels: a category's position is its index among them."
+    },
+    {
+      "name": "ADR-0815: a mark between two labels is refused",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9], [5, 8]]}],
+        "eventMarks": [{"name": "Freeze", "at": 1.5}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Freeze' stands at 1.5, which is not one of the axis' 6 labels"
+    },
+    {
+      "name": "ADR-0815: a mark about a series the chart does not have is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "eventMarks": [{"name": "Spike", "at": 1, "series": "w"}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Spike' stands on the series 'w', which the chart does not have."
+    },
+    {
+      "name": "ADR-0815: a mark about an Observation is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Strike"},
+        "series": [{"id": "o", "name": "Quotes", "kind": "observation", "points": [[1, 0.2, "A"], [3, 0.3, "B"]]}],
+        "eventMarks": [{"name": "Fat finger", "at": 1, "series": "o"}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Fat finger' stands on 'Quotes', an Observation, whose points share positions: label the point by its own name, or leave the series out."
+    },
+    {
+      "name": "ADR-0815: a mark about points a source thinned is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "level",
+            "points": [[0, 6], [1, 14], [2, 9]],
+            "thinned": [{"from": 0, "to": 1, "min": 6, "max": 14, "count": 50}]
+          }
+        ],
+        "eventMarks": [{"name": "Spike", "at": 1, "series": "v"}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Spike' stands on 'VaR', of which its Chart Source kept only some points: the one it is about may not be among them. Leave the series out."
+    },
+    {
+      "name": "ADR-0815, ADR-0750: over bars a mark's line runs down the middle of its category, and the strip takes its room above them",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Rates", "Credit", "FX", "Equities"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "points": [[0, 4], [1, -2], [2, 7], [3, 3]]}],
+        "eventMarks": [{"name": "New head", "at": 2}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "eventStrip",
+          "near": 1e-06,
+          "is": {
+            "box": {"x": 91.6, "y": 26, "width": 700.4, "height": 17.5},
+            "marks": [
+              {
+                "x": 529.35,
+                "y": 34.75,
+                "events": [{"event": 0, "x": 529.35}],
+                "tone": null,
+                "label": {"text": "New head", "x": 535.65, "y": 34.75, "anchor": "start"},
+                "pole": null
+              }
+            ]
+          }
+        },
+        {"at": "panels.0.eventStems", "near": 1e-06, "is": [{"x": 529.35, "y1": 34.75, "y2": 371, "tone": null}]},
+        {"at": "panels.0.eventRings", "empty": true},
+        {"at": "notes", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0815, ADR-0750: a mark about an Amount is refused, since a bar's end is not marked yet",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Rates", "Credit", "FX", "Equities"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "points": [[0, 4], [1, -2], [2, 7], [3, 3]]}],
+        "eventMarks": [{"name": "New head", "at": 2, "series": "p"}]
+      },
+      "throws": "chartRefused",
+      "saying": "'New head' stands on 'P&L', which is drawn as bars, and no bar is marked yet: leave the series out, and a line runs down through the position."
+    },
+    {
+      "name": "ADR-0815, ADR-0751: a mark about a Change is refused, since a bar's end is not marked yet",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Rates", "Credit", "FX", "Equities"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "change", "points": [[0, 4], [1, -2], [2, 7], [3, 3]]}],
+        "eventMarks": [{"name": "New head", "at": 2, "series": "p"}]
+      },
+      "throws": "chartRefused",
+      "saying": "'New head' stands on 'P&L', which is drawn as bars, and no bar is marked yet: leave the series out, and a line runs down through the position."
+    },
+    {
+      "name": "ADR-0815, ADR-0753: a mark on a chart whose positions run down is refused, since no strip is drawn at its side yet",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Rates", "Credit", "FX", "Equities"], "down": true},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "points": [[0, 4], [1, -2], [2, 7], [3, 3]]}],
+        "eventMarks": [{"name": "New head", "at": 2}]
+      },
+      "throws": "chartRefused",
+      "saying": "'New head' stands on a chart whose positions run down, where no strip of what happened is drawn yet: run them across, or say it in a Note."
+    }
+  ]
+}

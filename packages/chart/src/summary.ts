@@ -4,6 +4,7 @@
 import { stackedAt, stacksOf } from './bars';
 import { axisTitle } from './csv';
 import type { ChartDefinition } from './definition';
+import { summaryOfEvents } from './event-marks';
 import { forecastAt } from './forecast';
 import type { ChartAxis, ChartPoint, ChartSeries, ChartValue } from './model';
 import { defined, elementAt } from './must';
@@ -28,6 +29,10 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
     parts.push(`${axisTitle(axis)}, ${writePosition(axis, scene.xFrom)} to ${writePosition(axis, scene.xTo)}.`);
     // What stands on the axis of the positions, once however many panels it runs through (ADR-0814).
     parts.push(...new Set(scene.panels.flatMap(p => p.referenceLines.filter(l => l.axis === 'positions').map(l => `${l.says}.`))));
+    const events = summaryOfEvents(definition.eventMarks, axis, definition.series, scene.eventStrip);
+    if (events !== undefined) {
+        parts.push(events);
+    }
     const byId = new Map(definition.series.map(s => [s.id, s] as const));
     for (const panel of scene.panels) {
         const named = scene.panels.length > 1 && panel.name.length > 0 ? `${panel.name}: ` : '';

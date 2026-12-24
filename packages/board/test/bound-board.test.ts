@@ -167,6 +167,22 @@ describe('a link (ADR-0340 Q5)', () => {
         expect(curve.reading.definition.notes).toEqual(['Credit limit is not shown: "limit" of "limits" holds no value where "desk" is "Credit".']);
     });
 
+    it("narrows a chart's events with its points, so only the selected desk's stand on it (ADR-0815)", () => {
+        const happened = `${chart.slice(0, -2)}, "eventMarks": [{"data": "trades", "x": "day", "label": "desk"}, {"at": "2026-10-01", "name": "Audit"}]}}`;
+        const reading = readBoard(`{"version": 1, ${inputs}, "views": [${blotter}, ${happened}], "layout": [{"views": ["blotter", "curve"]}],
+          "links": [{"from": "blotter", "to": ["curve"], "on": ["desk"]}]}`);
+        const bound = bindBoard(reading, data(reading));
+        const curve = bound.view('curve');
+        if (curve.kind !== 'chart') throw new Error("'curve' is no chart.");
+        const named = () => [...new Set(curve.reading.definition.eventMarks.map(m => m.name))].toSorted();
+
+        expect(named()).toEqual(['Audit', 'Credit', 'FX', 'Rates']);
+
+        bound.select('blotter', rows(0));
+        expect(curve.refusal).toBeUndefined();
+        expect(named()).toEqual(['Audit', 'Rates']);
+    });
+
     it('narrows nothing again for a selection that moves within the same values', () => {
         const reading = board('{"from": "blotter", "to": ["other"], "on": ["desk"]}');
         const bound = bindBoard(reading, data(reading));

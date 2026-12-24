@@ -5,12 +5,13 @@
 // The same writers draw a saved file (ADR-0282), so a file cannot drift from the screen.
 import { isBars, type BarRole } from '../bars';
 import type { Box } from '../metrics';
+import { eventRadius, eventTextWidth, ringRadius, type EventStrip } from '../event-marks';
 import type { ChartReading } from '../reading';
 import type { ColourKey, SizeKey } from '../point-scales';
 import type { PlacedGroup } from '../axis-groups';
 import type { ChangeKeyEntry, ChartScene, HorizontalTick, LegendEntry, PanelScene, PlacedTotal, SeriesPiece, VerticalAxis } from '../scene';
 import type { DrawnWhisker } from '../series-drawing';
-import type { SeriesKind, SeriesLook } from '../model';
+import type { SeriesKind, ReferenceTone, SeriesLook } from '../model';
 import { element, escapeText, lookClasses, markerPath, n } from './svg-markup';
 
 /** One part of the drawing: the key it is kept by between drawings, and its markup. */
@@ -372,7 +373,31 @@ function referencesMarkup(panel: PanelScene): string {
         ])).join('')))).join('');
 }
 
-const referenceClass = (tone: PanelScene['referenceLines'][number]['tone']): string => `ex-chart-reference${tone === null ? '' : ` ex-chart-reference-${tone}`}`;
+const referenceClass = (tone: ReferenceTone | null): string => `ex-chart-reference${tone === null ? '' : ` ex-chart-reference-${tone}`}`;
+
+const eventClass = (tone: ReferenceTone | null): string => `ex-chart-event${tone === null ? '' : ` ex-chart-event-${tone}`}`;
+
+/** The lines a panel's Event Marks draw down through it, under its series (ADR-0815). */
+export function eventStemsMarkup(panel: PanelScene): string {
+    return panel.eventStems.map(({ x, y1, y2, tone }) => element('g', [['class', eventClass(tone)]],
+        element('line', [['class', 'ex-chart-event-stem'], ['x1', n(x)], ['x2', n(x)], ['y1', n(y1)], ['y2', n(y2)]]))).join('');
+}
+
+/** The rings around the points a panel's Event Marks are about, over its series (ADR-0815). */
+export function eventRingsMarkup(panel: PanelScene, lineHeight: number): string {
+    return panel.eventRings.map(({ x, y, tone }) => element('g', [['class', eventClass(tone)]],
+        element('circle', [['class', 'ex-chart-event-ring'], ['cx', n(x)], ['cy', n(y)], ['r', n(ringRadius(lineHeight))]]))).join('');
+}
+
+/** The strip above the plots that names what happened (ADR-0815): a dot each, its name beside it or on a line above, with a line up to it. */
+export function eventStripMarkup(strip: EventStrip, lineHeight: number): string {
+    return element('g', [['class', 'ex-chart-events']], strip.marks.map(({ x, y, tone, label, pole }) => element('g', [['class', eventClass(tone)]],
+        (pole === null ? '' : element('line', [['class', 'ex-chart-event-stem'], ['x1', n(x)], ['x2', n(x)], ['y1', n(pole)], ['y2', n(y)]]))
+        + element('circle', [['class', 'ex-chart-event-dot'], ['cx', n(x)], ['cy', n(y)], ['r', n(eventRadius(lineHeight))]])
+        + (label === null ? '' : element('text', [
+            ['class', 'ex-chart-event-name'], ['x', n(label.x)], ['y', n(label.y)], ['dy', '0.35em'], ['text-anchor', label.anchor],
+        ], escapeText(label.text))))).join(''));
+}
 
 interface WrittenLabel {
     readonly text: string;
@@ -474,6 +499,10 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
         if (panel.referenceLines.some(l => l.band !== null)) {
             parts.push({ key: `reference-bands:${panel.name}`, markup: referenceBandsMarkup(panel) });
         }
+        // A line down from an Event Mark says when, and no value is read on it, so it runs behind every bar and line (ADR-0815).
+        if (panel.eventStems.length > 0) {
+            parts.push({ key: `event-stems:${panel.name}`, markup: eventStemsMarkup(panel) });
+        }
         // Bars first, so that no bar covers a line or a mark of its panel (ADR-0750).
         const bars = panel.series.filter(isBars);
         parts.push(...bars.filter(p => p.joins.length > 0).map(p => ({ key: `joins:${p.id}`, markup: joinsMarkup(p, scene.down) })));
@@ -487,6 +516,9 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
             parts.push({ key: `references:${panel.name}`, markup: referencesMarkup(panel) });
         }
         parts.push(...panel.series.filter(p => !isBars(p)).map(drawn));
+        if (panel.eventRings.length > 0) {
+            parts.push({ key: `event-rings:${panel.name}`, markup: eventRingsMarkup(panel, lineHeight) });
+        }
         if (panel.referenceLines.some(l => l.label !== null)) {
             parts.push({ key: `reference-labels:${panel.name}`, markup: referenceLabelsMarkup(panel) });
         }
@@ -495,6 +527,9 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
         }
         parts.push({ key: `legend:${panel.name}`, markup: legendMarkup(panel.legend, panel.changeKey, lineHeight) });
     });
+    if (scene.eventStrip !== null) {
+        parts.push({ key: 'events', markup: eventStripMarkup(scene.eventStrip, lineHeight) });
+    }
     for (const key of scene.colourKeys) {
         parts.push({ key: `colour:${key.seriesId}`, markup: colourKeyMarkup(key, lineHeight) });
     }
@@ -537,8 +572,9 @@ export function bandMarkup(span: readonly [from: number, to: number] | null, sta
     return element('rect', [['class', 'ex-chart-band'], ['x', n(x)], ['y', n(y)], ['width', n(width)], ['height', n(height)]]);
 }
 
-/** Where the tooltip stands, and whether it opens to the left of there and above it. */
+/** Where the tooltip stands, whether it opens to the left of there and above it, and how wide the chart is. */
 export interface TooltipPlace {
+    readonly width: number;
     readonly left: number;
     readonly top: number;
     readonly flip: boolean;
@@ -550,8 +586,12 @@ export interface TooltipPlace {
  * the right, a sliver at the chart's end (ADR-0270). */
 export const tooltipAt = (left: number, flip: boolean): string => (flip ? `right:calc(100% - ${n(left)}px)` : `left:${n(left)}px`);
 
-/** The tooltip (ADR-0270): the position, then a line per series, then "and M more series", as HTML. */
-export function tooltipMarkup(reading: ChartReading | null, place: TooltipPlace, lineHeight: number, more: (count: number) => string): string {
+/**
+ * The tooltip (ADR-0270): the position, then a line per series, then "and M more series", and what happened there, each Event Mark
+ * with its text wrapped under its name (ADR-0815), as HTML.
+ */
+export function tooltipMarkup(reading: ChartReading | null, place: TooltipPlace, lineHeight: number, more: (count: number) => string,
+    moreEvents: (count: number) => string): string {
     if (reading === null) {
         return '';
     }
@@ -578,6 +618,21 @@ export function tooltipMarkup(reading: ChartReading | null, place: TooltipPlace,
             // oxlint-disable-next-line ex-grid/no-stand-in-default -- ADR-0750, ADR-0751: a stack or a walk that lacks a value has no total and shows a dash, its note naming what is missing
             + element('span', [['class', 'ex-chart-tooltip-value']], escapeText(total.value ?? '–'))
             + (total.note === null ? '' : element('span', [['class', 'ex-chart-tooltip-note']], escapeText(total.note))));
+    }
+    const widest: readonly [string, string] = ['style', `max-width:${n(eventTextWidth(lh, place.width))}px`];
+    for (const event of reading.events) {
+        const swatch = element('svg', [['class', 'ex-chart-swatch'], ['width', n(lh * 1.5)], ['height', n(lh)], ['aria-hidden', 'true']],
+            element('circle', [['class', 'ex-chart-event-dot'], ['cx', n(lh * 0.75)], ['cy', n(lh / 2)], ['r', n(eventRadius(lh))]]));
+        out += element('div', [['class', `ex-chart-tooltip-event ${eventClass(event.tone)}`], widest],
+            swatch
+            + element('span', [['class', 'ex-chart-tooltip-name']], escapeText(event.name))
+            + (event.position === null ? '' : element('span', [['class', 'ex-chart-tooltip-note']], escapeText(event.position))));
+        if (event.text !== null) {
+            out += element('div', [['class', 'ex-chart-tooltip-text'], widest], escapeText(event.text));
+        }
+    }
+    if (reading.moreEvents > 0) {
+        out += element('div', [['class', 'ex-chart-tooltip-more']], escapeText(moreEvents(reading.moreEvents)));
     }
     return element('div', [
         ['class', `ex-chart-tooltip${place.above ? ' ex-chart-tooltip-above' : ''}`],

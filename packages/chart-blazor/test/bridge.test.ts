@@ -34,6 +34,7 @@ function definition(s: WireSeries = series()): WireDefinition {
         axis: { values: 'numbers', title: '', scale: null, labels: [], groups: [], named: [], daysPerYear: 365, packed: false, down: false, formatCode: null, formatScript: null },
         series: [s],
         referenceLines: [],
+        eventMarks: [],
         notes: [],
     };
 }
@@ -121,6 +122,21 @@ describe('a definition .NET wrote', () => {
         expect(readDefinition(definition(series({ ...line, pointLabels: { at: ['last', 'highest'], text: ['series', 'value'] } }))).series[0]?.pointLabels)
             .toEqual({ at: ['last', 'highest'], text: ['series', 'value'] });
         expect(readDefinition(definition(series(line))).series[0]?.pointLabels).toBeUndefined();
+    });
+
+    it('ADR-0815: an Event Mark crosses with what it says, and keeps only what it gives', () => {
+        const line = series({ kind: 'level', x: [0, 1], y: [1, 2], names: null, rows: null });
+        const read = readDefinition({
+            ...definition(line),
+            eventMarks: [
+                { at: 1, name: 'Rate cut', text: 'By 25 basis points.', series: line.id, tone: 'positive' },
+                { at: 0.5, name: 'Audit', text: null, series: null, tone: null },
+            ],
+        });
+        expect(read.eventMarks).toEqual([
+            { at: 1, name: 'Rate cut', text: 'By 25 basis points.', series: line.id, tone: 'positive' },
+            { at: 0.5, name: 'Audit' },
+        ]);
     });
 
     it('ADR-0814: a Reference Line crosses with what it says, and keeps only what it gives', () => {

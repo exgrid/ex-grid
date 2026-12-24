@@ -24,6 +24,7 @@ public static class ChartSummary
         parts.Add($"{ChartCsv.Title(axis)}, {axis.Write(scene.XFrom)} to {axis.Write(scene.XTo)}.");
         // What stands on the axis of the positions, once however many panels it runs through (ADR-0814).
         parts.AddRange(scene.Panels.SelectMany(p => p.ReferenceLines).Where(l => l.Axis == ReferenceAxis.Positions).Select(l => $"{l.Says}.").Distinct());
+        if (EventMarks.Summary(definition, scene.EventStrip) is { } events) parts.Add(events);
         var byId = definition.Series.ToDictionary(s => s.Id);
         foreach (var panel in scene.Panels)
         {
