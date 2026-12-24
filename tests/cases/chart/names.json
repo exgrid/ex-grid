@@ -1,0 +1,900 @@
+{
+  "about": "The names of a labels axis (ADR-0754): one rule for them whatever the series over them, ADR-0750's.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0754: names under a line that fit side by side are written level",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        },
+        "series": [
+          {
+            "id": "l",
+            "name": "L",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ],
+              [
+                5,
+                6
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 2000,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "xAngle",
+          "is": 0
+        },
+        {
+          "at": "xTicks",
+          "map": "2",
+          "is": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0754: names under a line that do not fit side by side are slanted, every one of them",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        },
+        "series": [
+          {
+            "id": "l",
+            "name": "L",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ],
+              [
+                5,
+                6
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 900,
+          "height": 600
+        }
+      },
+      "expect": [
+        {
+          "at": "xAngle",
+          "is": 45
+        },
+        {
+          "at": "xTicks",
+          "map": "2",
+          "is": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0754: on a narrow chart they stand upright, every one of them",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        },
+        "series": [
+          {
+            "id": "l",
+            "name": "L",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ],
+              [
+                5,
+                6
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 375,
+          "height": 600
+        }
+      },
+      "expect": [
+        {
+          "at": "xAngle",
+          "is": 90
+        },
+        {
+          "at": "xTicks",
+          "map": "2",
+          "is": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0754: a last name that would leave the chart written level is slanted",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "FX",
+            "Emerging markets debt"
+          ]
+        },
+        "series": [
+          {
+            "id": "l",
+            "name": "L",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 420,
+          "height": 600
+        }
+      },
+      "expect": [
+        {
+          "at": "xAngle",
+          "is": 45
+        },
+        {
+          "at": "xTicks",
+          "map": "2",
+          "is": [
+            "Rates",
+            "FX",
+            "Emerging markets debt"
+          ]
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0754: where even upright names do not fit under a line, the chart says how many are left out",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Book 0",
+            "Book 1",
+            "Book 2",
+            "Book 3",
+            "Book 4",
+            "Book 5",
+            "Book 6",
+            "Book 7",
+            "Book 8",
+            "Book 9",
+            "Book 10",
+            "Book 11",
+            "Book 12",
+            "Book 13",
+            "Book 14",
+            "Book 15",
+            "Book 16",
+            "Book 17",
+            "Book 18",
+            "Book 19",
+            "Book 20",
+            "Book 21",
+            "Book 22",
+            "Book 23",
+            "Book 24",
+            "Book 25",
+            "Book 26",
+            "Book 27",
+            "Book 28",
+            "Book 29",
+            "Book 30",
+            "Book 31",
+            "Book 32",
+            "Book 33",
+            "Book 34",
+            "Book 35",
+            "Book 36",
+            "Book 37",
+            "Book 38",
+            "Book 39",
+            "Book 40",
+            "Book 41",
+            "Book 42",
+            "Book 43",
+            "Book 44",
+            "Book 45",
+            "Book 46",
+            "Book 47",
+            "Book 48",
+            "Book 49",
+            "Book 50",
+            "Book 51",
+            "Book 52",
+            "Book 53",
+            "Book 54",
+            "Book 55",
+            "Book 56",
+            "Book 57",
+            "Book 58",
+            "Book 59"
+          ]
+        },
+        "series": [
+          {
+            "id": "l",
+            "name": "L",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ],
+              [
+                5,
+                6
+              ],
+              [
+                6,
+                7
+              ],
+              [
+                7,
+                8
+              ],
+              [
+                8,
+                9
+              ],
+              [
+                9,
+                10
+              ],
+              [
+                10,
+                11
+              ],
+              [
+                11,
+                12
+              ],
+              [
+                12,
+                13
+              ],
+              [
+                13,
+                14
+              ],
+              [
+                14,
+                15
+              ],
+              [
+                15,
+                16
+              ],
+              [
+                16,
+                17
+              ],
+              [
+                17,
+                18
+              ],
+              [
+                18,
+                19
+              ],
+              [
+                19,
+                20
+              ],
+              [
+                20,
+                21
+              ],
+              [
+                21,
+                22
+              ],
+              [
+                22,
+                23
+              ],
+              [
+                23,
+                24
+              ],
+              [
+                24,
+                25
+              ],
+              [
+                25,
+                26
+              ],
+              [
+                26,
+                27
+              ],
+              [
+                27,
+                28
+              ],
+              [
+                28,
+                29
+              ],
+              [
+                29,
+                30
+              ],
+              [
+                30,
+                31
+              ],
+              [
+                31,
+                32
+              ],
+              [
+                32,
+                33
+              ],
+              [
+                33,
+                34
+              ],
+              [
+                34,
+                35
+              ],
+              [
+                35,
+                36
+              ],
+              [
+                36,
+                37
+              ],
+              [
+                37,
+                38
+              ],
+              [
+                38,
+                39
+              ],
+              [
+                39,
+                40
+              ],
+              [
+                40,
+                41
+              ],
+              [
+                41,
+                42
+              ],
+              [
+                42,
+                43
+              ],
+              [
+                43,
+                44
+              ],
+              [
+                44,
+                45
+              ],
+              [
+                45,
+                46
+              ],
+              [
+                46,
+                47
+              ],
+              [
+                47,
+                48
+              ],
+              [
+                48,
+                49
+              ],
+              [
+                49,
+                50
+              ],
+              [
+                50,
+                51
+              ],
+              [
+                51,
+                52
+              ],
+              [
+                52,
+                53
+              ],
+              [
+                53,
+                54
+              ],
+              [
+                54,
+                55
+              ],
+              [
+                55,
+                56
+              ],
+              [
+                56,
+                57
+              ],
+              [
+                57,
+                58
+              ],
+              [
+                58,
+                59
+              ],
+              [
+                59,
+                60
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 500,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "xAngle",
+          "is": 90
+        },
+        {
+          "at": "notes",
+          "is": [
+            "40 of 60 names do not fit under the plot; the tooltip says each."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0754: hiding the only Amount leaves the names, and the line over them, as they stood",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                2
+              ],
+              [
+                1,
+                3
+              ],
+              [
+                2,
+                4
+              ],
+              [
+                3,
+                5
+              ],
+              [
+                4,
+                6
+              ],
+              [
+                5,
+                7
+              ]
+            ]
+          },
+          {
+            "id": "l",
+            "name": "L",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ],
+              [
+                5,
+                6
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 900,
+          "height": 600
+        },
+        "view": {
+          "hidden": [
+            "b"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "xAngle",
+          "is": 45
+        },
+        {
+          "at": "xTicks",
+          "map": "2",
+          "is": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        },
+        {
+          "at": "panels.0.series.0.id",
+          "is": "l"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0754: with every series hidden the names stay",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        },
+        "series": [
+          {
+            "id": "l",
+            "name": "L",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ],
+              [
+                5,
+                6
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 900,
+          "height": 600
+        },
+        "view": {
+          "hidden": [
+            "l"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "xAngle",
+          "is": 45
+        },
+        {
+          "at": "xTicks",
+          "map": "2",
+          "is": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0754: an angle asked for is kept where the names fit under a line",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        },
+        "series": [
+          {
+            "id": "l",
+            "name": "L",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ],
+              [
+                5,
+                6
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 2000,
+          "height": 600
+        },
+        "style": {
+          "angle": 90
+        }
+      },
+      "expect": [
+        {
+          "at": "xAngle",
+          "is": 90
+        },
+        {
+          "at": "xTicks",
+          "map": "2",
+          "is": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        }
+      ]
+    }
+  ]
+}

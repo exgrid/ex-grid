@@ -2273,73 +2273,7 @@
         },
         {
           "at": "notes",
-          "mentions": "of 60 names under the bars do not fit; the tooltip says each."
-        }
-      ]
-    },
-    {
-      "name": "ADR-0750: a labels axis with no Amount drops the names that touch, as before",
-      "definition": {
-        "axis": {
-          "values": "labels",
-          "labels": [
-            "North American rates",
-            "Emerging markets credit",
-            "FX options",
-            "Equity derivatives",
-            "Commodities",
-            "Structured products"
-          ]
-        },
-        "series": [
-          {
-            "id": "l",
-            "name": "L",
-            "kind": "level",
-            "points": [
-              [
-                0,
-                1
-              ],
-              [
-                1,
-                1
-              ],
-              [
-                2,
-                1
-              ],
-              [
-                3,
-                1
-              ],
-              [
-                4,
-                1
-              ],
-              [
-                5,
-                1
-              ]
-            ]
-          }
-        ]
-      },
-      "scene": {
-        "metrics": {
-          "width": 375,
-          "height": 400
-        }
-      },
-      "expect": [
-        {
-          "at": "xAngle",
-          "is": 0
-        },
-        {
-          "at": "xTicks",
-          "map": "2",
-          "has": null
+          "mentions": "of 60 names do not fit under the plot; the tooltip says each."
         }
       ]
     },

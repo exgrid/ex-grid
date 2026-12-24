@@ -112,7 +112,7 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
     },
     {
         route: 'chart-amounts', title: 'Amounts as bars', group: 'ExChart',
-        description: 'Bars from zero: a desk\'s P&L beside its budget, a stack of both signs with a line at its total and one desk lacking a value, sixteen counterparties whose names stand at a slant, and a swap\'s cash flows on their dates (ADR-0750).',
+        description: 'Bars from zero: a desk\'s P&L beside its budget, a stack of both signs with a line at its total and one desk lacking a value, sixteen counterparties whose names stand at a slant, under bars and under lines (ADR-0754), and a swap\'s cash flows on their dates (ADR-0750).',
     },
     {
         route: 'chart-lying', title: 'Bars that lie across', group: 'ExChart',
