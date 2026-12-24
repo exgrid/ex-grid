@@ -15,6 +15,7 @@ export {
 export { pivotLocales } from './culture/culture-data';
 export { formatPivotCount, formatPivotNumber } from './text/number-text';
 export { formatPivotFigure } from './text/general';
+export { foldedText as pivotFoldedText } from './text/casing';
 export { formatPivotDetailValue } from './text/detail-text';
 export { excelFormatCode } from './text/excel-format-code';
 export { PivotFormatError, PivotOrderKeyError, PivotVersionError } from './errors';

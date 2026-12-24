@@ -439,6 +439,9 @@ export interface PivotFieldPlacementInput {
 export type PivotFieldType = 'text' | 'number' | 'date' | 'boolean';
 
 // @public
+export function pivotFoldedText(text: string): string;
+
+// @public
 export class PivotFormatError extends Error {
     constructor(message: string, options?: ErrorOptions);
 }
