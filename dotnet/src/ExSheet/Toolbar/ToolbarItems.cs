@@ -107,6 +107,14 @@ public sealed class SortItem : ToolbarItemBase;
 /// </summary>
 public sealed class FilterItem : ToolbarItemBase;
 
+/// <summary>
+/// Conditional Formatting (ADR-0770 section 5): Excel's Home tab's menu, KeyTip L, holding Highlight Cells Rules,
+/// Top/Bottom Rules, Colour Scales, New Rule…, the two clearings and Manage Rules…. What it sets are the Sheet's
+/// Conditional Formats: document data, undone with a step. It is not in <see cref="DefaultToolbarRow"/>; a Consumer
+/// places it.
+/// </summary>
+public sealed class ConditionalFormatItem : ToolbarItemBase;
+
 /// <summary>A gap between groups of Toolbar Items. It is never a tab stop and does nothing.</summary>
 public sealed class ToolbarSeparator : ToolbarItemBase;
 
