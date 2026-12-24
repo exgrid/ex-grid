@@ -312,7 +312,7 @@
       "scene": {"metrics": {"width": 800, "height": 400}},
       "expect": [
         {"at": "panels.0.series.0.forecastLineStyle", "is": 0},
-        {"at": "notes", "is": ["Forecast from 100Y, drawn paler."]},
+        {"at": "notes", "is": ["Forecast from 100, drawn paler."]},
         {"at": "panels.0.series.0.bars.99.forecast", "is": false},
         {"at": "panels.0.series.0.bars.100.forecast", "is": true}
       ]
@@ -665,7 +665,7 @@
           }
         },
         {"at": "panels.0.series.0.forecastLineStyle", "is": 0},
-        {"at": "notes", "is": ["Forecast from 201Y, drawn paler."]}
+        {"at": "notes", "is": ["Forecast from 201, drawn paler."]}
       ]
     },
     {
@@ -1071,7 +1071,7 @@
         {"at": "panels.0.series.0.forecastLineStyle", "is": 1},
         {
           "at": "notes",
-          "is": ["NPV: the changes bring it to 1275 at 5, and its total there is 1300.", "Forecast from 3Y to 4Y, drawn with a dashed outline."]
+          "is": ["NPV: the changes bring it to 1275 at 5, and its total there is 1300.", "Forecast from 3 to 4, drawn with a dashed outline."]
         }
       ]
     },

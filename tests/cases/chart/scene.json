@@ -782,7 +782,7 @@
         },
         {
           "at": "notes",
-          "has": "USD SOFR: 30Y–40Y Flat (extrapolated)"
+          "has": "USD SOFR: 30–40 Flat (extrapolated)"
         },
         {
           "at": "panels.0.series.0.extrapolated",
@@ -1038,7 +1038,7 @@
         {
           "at": "xTicks",
           "map": "2",
-          "has": "6M"
+          "is": ["0.5", "1", "10"]
         }
       ]
     },

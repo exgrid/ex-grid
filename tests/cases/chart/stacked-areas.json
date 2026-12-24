@@ -401,7 +401,7 @@
         {"at": "panels.0.series.0.areas", "map": "forecast", "is": [false, true]},
         {"at": "panels.0.series.0.areas.1.outer.0", "sameAs": "panels.0.series.0.areas.0.outer.-1"},
         {"at": "panels.0.series.1.forecastLines", "map": "length", "is": [3]},
-        {"at": "notes", "near": 1e-06, "is": ["Forecast from 2Y, drawn paler with a dashed edge."]}
+        {"at": "notes", "near": 1e-06, "is": ["Forecast from 2, drawn paler with a dashed edge."]}
       ]
     },
     {

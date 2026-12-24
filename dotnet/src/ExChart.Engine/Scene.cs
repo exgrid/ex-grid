@@ -810,9 +810,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
 
         foreach (var s in visible.Where(s => s.Segments.Count > 0))
             foreach (var g in s.Segments)
-                notes.Add($"{s.Name}: {XLabel(axis, g.From)}–{XLabel(axis, g.To)} {g.Method}{(g.Extrapolated ? " (extrapolated)" : "")}");
+                notes.Add($"{s.Name}: {PositionSaid(axis, style, g.From)}–{PositionSaid(axis, style, g.To)} {g.Method}{(g.Extrapolated ? " (extrapolated)" : "")}");
         notes.AddRange(Forecasts.Notes(visible, s => panels.SelectMany(p => p.Series).Where(p => p.Id == s.Id && (!Bars.Drawn(s) || p.Bars.Count > 0))
-            .Select(p => (int?)p.ForecastLineStyle).FirstOrDefault(), x => XLabel(axis, x)));
+            .Select(p => (int?)p.ForecastLineStyle).FirstOrDefault(), x => PositionSaid(axis, style, x)));
         foreach (var s in visible)
             notes.AddRange(PointScales.Notes(s));
         notes.AddRange(Engine.ReferenceLines.Notes(outside, unnamed, stated));
@@ -944,7 +944,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             axis = axis with
             {
                 Named = d.Series.SelectMany(s => s.Points.Select(p => p.X)).Distinct().Order()
-                    .Select(x => (x, XLabel(axis, x))).ToArray(),
+                    .Select(x => (x, axis.Write(x))).ToArray(),
             };
         return axis with { Scale = scale };
     }
@@ -2074,6 +2074,6 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         if (piece.Count > 1) yield return piece;
     }
 
-    private static string XLabel(ChartAxis axis, double x) =>
-        !axis.Writes && axis.Values == AxisValues.Numbers && axis.Named.All(n => n.Position != x) ? TickLayout.Tenor(x) : axis.Write(x);
+    private static string PositionSaid(ChartAxis axis, AxisStyle style, double x) =>
+        style.Placement == TickPlacement.Tenors && !axis.Writes && axis.Values == AxisValues.Numbers && axis.Named.All(n => n.Position != x) ? TickLayout.Tenor(x) : axis.Write(x);
 }

@@ -38,6 +38,9 @@ the Consumer declares positions per column (tenor years), the Consumer chooses t
 user may switch it under Chart Filters: market screens draw a rate curve proportional to time and a
 volatility term structure or smile on categories, from the same tenor columns.
 
+*(2026-12-24: a numbers axis that names no position takes each position a series has as its category when the user switches
+it, written as the axis writes it. It wrote them as tenors in years, so the years 2025 to 2027 read `2025Y` to `2027Y`.)*
+
 *(2026-12-24, [ADR-0753](./0753-a-charts-positions-run-down-its-side-and-its-bars-lie-across.md): the axis of positions may
 run down the chart's side instead, which the Consumer declares and no switch offers. What this ADR and ADR-0254 say of the
 horizontal axis then holds of the one down the side, and what they say of the vertical ones of the axes that lie at the
