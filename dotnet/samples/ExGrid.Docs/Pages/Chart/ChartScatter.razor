@@ -16,7 +16,8 @@
             Each point may carry a name and a Row Key. The tooltip shows the one point nearest the pointer, by its
             name, and a click on it raises its Row Key: the bridge's <code>ShowInGridAsync</code> then moves the
             grid's Focus to that row. A drag draws a rectangle and narrows both axes, raised through
-            <code>OnRangeChanged</code> like any other range; double-click to return. Either axis may be
+            <code>OnRangeChanged</code> like any other range; double-click to return. <a href="exchart/tooltip#zooming-and-moving">Zoomed</a> with
+            <kbd>Ctrl</kbd> and the wheel or two fingers, both axes are too. Either axis may be
             logarithmic: here the spread is switched by the page's own toggle through <code>YScale</code>.
         </p>
         <DocsExample Builtin="typeof(Scatter)" Mud="typeof(ScatterMud)" Files="@(["Examples/Chart/CreditNames.cs"])" CodeOpen="true" />

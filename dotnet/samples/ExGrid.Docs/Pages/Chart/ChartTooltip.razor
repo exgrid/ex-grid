@@ -2,7 +2,7 @@
 @using ExGrid.Docs.Examples.Chart
 
 <DocsPage Product="ExChart" Title="Tooltip and Chart Filters"
-          Lead="The tooltip shows every series of a panel at one position, read with a mouse, the arrow keys or a finger. A drag across the plot narrows the range, and one with Shift held selects points; a click on a bar can go into what is under it. Charts of one page can be read and narrowed together. The chart raises what the user changed and keeps none of it.">
+          Lead="The tooltip shows every series of a panel at one position, read with a mouse, the arrow keys or a finger. A drag across the plot narrows the range, Ctrl with the wheel and two fingers zoom it, and a drag with Shift held selects points; a click on a bar can go into what is under it. Charts of one page can be read and narrowed together. The chart raises what the user changed and keeps none of it.">
 
     <DocsSection Title="The tooltip">
         <p>
@@ -64,12 +64,40 @@
         <DocsExample Builtin="typeof(RangeAndEvents)" Mud="typeof(RangeAndEventsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
     </DocsSection>
 
+    <DocsSection Title="Zooming and moving">
+        <p>
+            Hold <kbd>Ctrl</kbd> (<kbd>⌘</kbd> on a Mac) and turn the wheel, or put two fingers on a plot, and the chart is zoomed about what is
+            pointed at, which stays where it is (ADR-0933). <kbd>+</kbd> and <kbd>-</kbd> zoom about the position the
+            <a href="exchart/tooltip#reading-by-key-and-by-touch">arrow keys</a> are on. Once it is narrowed, the names under the plots are a
+            handle: drag them, turn the wheel sideways or with <kbd>Shift</kbd> held, or press <kbd>Shift</kbd> with an arrow, and
+            the chart moves along at the same width. A double click still returns the whole.
+        </p>
+        <DocsExample Builtin="typeof(ZoomAndMove)" Mud="typeof(ZoomAndMoveMud)" Files="@(["Examples/Chart/IndexCloses.cs"])" CodeOpen="true" />
+        <p>
+            <strong>It is the range that is zoomed</strong>, the one a drag narrows and Chart Filters type, so a page that keeps
+            <code>Range</code> has nothing more to keep. Its ends stand on positions: a line reaches both edges of its plot, and a
+            bar, a bin of a histogram and a column of a heat map are whole. A scatter is zoomed on both its axes. The vertical axis fits what is shown.
+        </p>
+        <p>
+            <strong><code>OnRangeChanged</code> is raised once a gesture</strong>, when it is over, so a page that asks a server for what is shown
+            asks once: when the fingers, the drag or the key are let go, and when the wheel has rested for a fifth of a second or
+            anything else is done on the page. Charts <a href="exchart/tooltip#charts-read-together">read together</a> move together meanwhile, and a chart read
+            through a <a href="exchart/spec#following-the-data">Chart Source</a> is read again at the end.
+        </p>
+        <p>
+            <strong>A plain wheel scrolls the page</strong>, and so does one finger moved up or down, or a page of charts could not be
+            scrolled past. <code>Zoom="ChartZoom.Wheel"</code> takes the plain wheel too, for a chart that is the whole page, and
+            <code>ChartZoom.None</code> leaves the wheel and two fingers to the browser; the keys and the handle stay. In TypeScript the option is
+            <code>zoom</code>: <code>'withCtrl'</code>, <code>'wheel'</code> or <code>'none'</code>. Circles have no axis, and are not zoomed.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="Charts read together">
         <p>
             "What was the volatility on the day the P&L fell" is asked of two charts at once. Make a <code>ChartSync</code> and
             hand the same one to each chart that belongs together, as its <code>Sync</code> (ADR-0932). What is read on one, by
-            the pointer, an arrow key or a finger, shows on the others at the same date, and a range narrowed on one narrows
-            them all. The charts may differ in width, in height and in their dates, and stand anywhere on the page.
+            the pointer, an arrow key or a finger, shows on the others at the same date, and a range narrowed or zoomed
+            on one narrows them all. The charts may differ in width, in height and in their dates, and stand anywhere on the page.
         </p>
         <DocsExample Builtin="typeof(ChartsReadTogether)" Mud="typeof(ChartsReadTogetherMud)" Files="@(["Examples/Chart/DeskAndMarket.cs"])" CodeOpen="true" />
         <p>

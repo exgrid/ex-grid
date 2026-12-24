@@ -18,6 +18,7 @@ internal static class KeyboardByHand
     private const string Bulk = "exgrid/editing#bulk-changes--delete-and-undo";
     private const string Undo = "exgrid/editing#undo-and-redo";
     private const string Reading = "exchart/tooltip#reading-by-key-and-by-touch";
+    private const string Zooming = "exchart/tooltip#zooming-and-moving";
     private const string Selecting = "exchart/tooltip#selecting-points";
     private const string Opening = "exchart/tooltip#bars-that-open";
 
@@ -210,6 +211,9 @@ internal static class KeyboardByHand
         new("The values", "[PageUp] / [PageDown]", "A tenth of the positions back or on.", Reading, ["ADR-0930"]),
         new("The values", "[Enter] / [Space]", "A click on the point the keys are on, raised as OnPointClick.", Reading, ["ADR-0930", "ADR-0258"]),
         new("The values", "[Escape]", "Dismiss the tooltip, wherever the keyboard is. The next arrow key brings it back.", Reading, ["ADR-0930", "ADR-0583"]),
+        new("Zooming and moving", "[+] / [-]", "Zoom in or out about the position the keys are on.", Zooming, ["ADR-0933"]),
+        new("Zooming and moving", "[Shift] + [←] / [→]", "Move a narrowed chart along its axis. Where the positions run down the side, [↑] and [↓] do.", Zooming, ["ADR-0933"]),
+        new("Zooming and moving", "[Ctrl] + the wheel", "Zoom about the pointer. [Shift] with the wheel moves a narrowed chart along.", Zooming, ["ADR-0933"]),
         new("Selecting points", "[Ctrl] + [Enter]", "Select the point the keys are on as well, or no longer; [Enter] alone selects it and no other.", Selecting, ["ADR-0935"]),
         new("Selecting points", "[Shift] + drag", "Select every point in a box; with [Ctrl] too, those as well.", Selecting, ["ADR-0935"]),
         new("Selecting points", "[Escape]", "Let every selected point go, once no tooltip stands.", Selecting, ["ADR-0935"]),

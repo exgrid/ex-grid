@@ -45,11 +45,14 @@ function definition(s: WireSeries = series()): WireDefinition {
 
 const options: WireChartOptions = {
     width: 800, height: 400, density: 'standard', title: null, description: null, legend: null, axisStyle: null, independentScales: null,
-    colourSlots: 10, hiddenSeries: null, range: null, scale: null, yScale: null, selected: null, selectionHeard: 0, opened: [], sync: null, fileName: null, sanitizeFormulas: false, hears: ['pointClick'], razorSlots: null,
+    colourSlots: 10, hiddenSeries: null, range: null, rangeHeard: 0, zoom: 'withCtrl', scale: null, yScale: null, selected: null, selectionHeard: 0, opened: [], sync: null, fileName: null, sanitizeFormulas: false, hears: ['pointClick'], razorSlots: null,
 };
 
 // A chart whose page hears its selection (ADR-0935).
 const selecting = (change: Partial<WireChartOptions>): WireChart => ({ circuit: false, options: { ...options, hears: ['selectionChanged'], ...change } });
+
+// A chart whose page hears its range (ADR-0933).
+const ranging = (change: Partial<WireChartOptions>): WireChart => ({ circuit: false, options: { ...options, hears: ['rangeChanged'], ...change } });
 
 // A chart whose page hears what is gone into (ADR-0937).
 const opening = (opened: readonly string[]): WireChart => ({ circuit: false, options: { ...options, hears: ['openedChanged'], opened } });
@@ -541,10 +544,10 @@ describe('a Razor Chrome in the chart\'s slots', () => {
         field(filters, '[data-ex-chart-from]').value = '2';
         field(filters, '[data-ex-chart-to] input').value = '8';
         press(filters, '[data-ex-chart-apply]');
-        expect(dotnet.calls.filter(call => call.method === 'Heard')).toEqual([{ method: 'Heard', args: ['rangeChanged', { generation: 1, range: { from: 2, to: 8 } }] }]);
+        expect(dotnet.calls.filter(call => call.method === 'Heard')).toEqual([{ method: 'Heard', args: ['rangeChanged', { generation: 1, raised: 1, range: { from: 2, to: 8 } }] }]);
         // Reset range returns the range, and the fields with it, before .NET has drawn anything again.
         press(filters, '[data-ex-command="exchart.reset-range"]');
-        expect(dotnet.calls.at(-1)).toMatchObject({ method: 'Heard', args: ['rangeChanged', { generation: 1, range: null }] });
+        expect(dotnet.calls.at(-1)).toMatchObject({ method: 'Heard', args: ['rangeChanged', { generation: 1, raised: 2, range: null }] });
         expect(field(filters, '[data-ex-chart-from]').value).toBe('');
         expect(field(filters, '[data-ex-chart-to] input').value).toBe('');
         chart.dispose();
@@ -605,6 +608,44 @@ describe('a Razor Chrome in the chart\'s slots', () => {
         chart.dispose();
     });
 
+    it('ADR-0933: a range .NET wrote before it had heard the last undoes nothing done since, and what zooms the chart crosses', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        const wide = definition(series({ kind: 'level', x: Array.from({ length: 101 }, (_, i) => i), y: Array.from({ length: 101 }, (_, i) => i), names: null, rows: null }));
+        const chart = await attachChart(element, dotnet, JSON.stringify({ ...ranging({ zoom: 'wheel' }), definition: wide, generation: 1 }));
+        const reader = element.querySelector('.ex-chart-reader');
+        if (!(reader instanceof HTMLElement)) throw new Error('No reader.');
+        const strike = (key: string): void => {
+            for (const type of ['keydown', 'keyup']) reader.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true }));
+        };
+        const shown = (): string | null | undefined => element.querySelector('.ex-chart-axes')?.textContent;
+        reader.focus();
+        strike('+');
+        strike('+');
+        const twice = { from: 0, to: 44 };
+        expect(dotnet.heard).toEqual([
+            { kind: 'rangeChanged', payload: { generation: 1, raised: 1, range: { from: 0, to: 67 } } }, { kind: 'rangeChanged', payload: { generation: 1, raised: 2, range: twice } },
+        ]);
+        const zoomed = shown();
+        // The page handed back the first before .NET had heard the second.
+        await chart.update(JSON.stringify(ranging({ zoom: 'wheel', title: 'Bonds', rangeHeard: 1, range: { from: 0, to: 67 } })));
+        expect(shown()).toBe(zoomed);
+        await chart.update(JSON.stringify(ranging({ zoom: 'wheel', title: 'Bonds', rangeHeard: 2, range: twice })));
+        expect(shown()).toBe(zoomed);
+        // One of the page's own stands.
+        await chart.update(JSON.stringify(ranging({ zoom: 'wheel', title: 'Bonds', rangeHeard: 2, range: { from: 50, to: 100 } })));
+        expect(shown()).not.toBe(zoomed);
+        const hit = element.querySelector('.ex-chart-hit');
+        const plain = new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true });
+        hit?.dispatchEvent(plain);
+        expect(plain.defaultPrevented).toBe(true);
+        await chart.update(JSON.stringify(ranging({ zoom: 'withCtrl', title: 'Bonds', rangeHeard: 2, range: { from: 50, to: 100 } })));
+        const left = new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true });
+        hit?.dispatchEvent(left);
+        expect(left.defaultPrevented).toBe(false);
+        chart.dispose();
+    });
+
     it('ADR-0937: the positions that open, the names gone into and the whole list a click asks for cross as they are, whatever definition it was taken on', async () => {
         const dotnet = new FakeDotNet();
         const element = root();
@@ -644,12 +685,12 @@ describe('a Razor Chrome in the chart\'s slots', () => {
         send('pointerdown', 0.5);
         send('pointermove', 1);
         send('pointerup', 1);
-        const narrowed = { kind: 'rangeChanged', payload: { generation: 1, range: { from: 5, to: 10 } } };
+        const narrowed = { kind: 'rangeChanged', payload: { generation: 1, raised: 1, range: { from: 5, to: 10 } } };
         expect(nets.map(net => net.heard)).toEqual([[narrowed], [narrowed], []]);
         // Handed another, a chart leaves those of the one before; and .NET's refusal of one's range returns the others'.
         const [first, second] = charts;
         first.dropRange(1);
-        expect(nets[1].heard.at(-1)).toEqual({ kind: 'rangeChanged', payload: { generation: 1, range: null } });
+        expect(nets[1].heard.at(-1)).toEqual({ kind: 'rangeChanged', payload: { generation: 1, raised: 2, range: null } });
         await second.update(JSON.stringify({ circuit: false, options: { ...options, sync: null } }));
         send('pointermove', 0);
         expect(read()).toEqual(['0', undefined, undefined]);
@@ -692,7 +733,7 @@ describe('a Razor Chrome in the chart\'s slots', () => {
         chart.slotRendered(opened.id, opened.version, contents);
         expect([field(contents, '[data-ex-chart-from]').value, field(contents, '[data-ex-chart-to] input').value]).toEqual(['2', '8']);
         press(contents, '[data-ex-chart-apply]');
-        expect(dotnet.calls.filter(call => call.method === 'Heard')).toEqual([{ method: 'Heard', args: ['rangeChanged', { generation: 1, range: { from: 2, to: 8 } }] }]);
+        expect(dotnet.calls.filter(call => call.method === 'Heard')).toEqual([{ method: 'Heard', args: ['rangeChanged', { generation: 1, raised: 1, range: { from: 2, to: 8 } }] }]);
         chart.dispose();
     });
 

@@ -162,16 +162,38 @@ public class ScriptChartTests : BunitContext
         Assert.Equal("""{"from":1}""", Attached(_module, "attachChart").GetProperty("options").GetProperty("range").GetRawText());
 
         var bridge = Bridge("attachChart").Value;
-        await bridge.Heard("rangeChanged", Parsed("""{"generation":1,"range":{"from":2,"to":4}}"""));
-        await bridge.Heard("rangeChanged", Parsed("""{"generation":1,"range":null}"""));
+        await bridge.Heard("rangeChanged", Parsed("""{"generation":1,"raised":1,"range":{"from":2,"to":4}}"""));
+        await bridge.Heard("rangeChanged", Parsed("""{"generation":1,"raised":2,"range":null}"""));
         Assert.Equal([new ChartRange(2, 4), null], ranges);
 
         // ADR-0272, spine rule 6: narrowed on data the Consumer replaced before the release reached .NET, the range is
         // refused, and the browser is told to return the range of that definition to the whole.
         cut.Render(ps => ps.Add(c => c.Definition, Bonds(P(0, 3), P(5, 4))));
-        await bridge.Heard("rangeChanged", Parsed("""{"generation":1,"range":{"from":2,"to":4}}"""));
+        await bridge.Heard("rangeChanged", Parsed("""{"generation":1,"raised":3,"range":{"from":2,"to":4}}"""));
         Assert.Equal(2, ranges.Count);
         Assert.Equal(1, Assert.Single(_chart.Invocations["dropRange"]).Arguments[0]);
+    }
+
+    [Fact] // ADR-0933, spine rule 6: what the page made of a range crosses once it has answered, under that range's number, so that one written before undoes nothing done since; and what zooms the chart crosses
+    public async Task ADR0933_a_range_is_handed_back_under_the_number_it_was_raised_with()
+    {
+        IRenderedComponent<ScriptChart>? cut = null;
+        cut = Render<ScriptChart>(ps => ps
+            .Add(c => c.Definition, Bonds(P(0, 1), P(5, 2)))
+            .Add(c => c.Zoom, ChartZoom.Wheel)
+            .Add(c => c.OnRangeChanged, (ChartRange? r) => cut!.Render(again => again.Add(c => c.Range, r))));
+        var options = Attached(_module, "attachChart").GetProperty("options");
+        Assert.Equal((0, "wheel"), (options.GetProperty("rangeHeard").GetInt32(), options.GetProperty("zoom").GetString()));
+
+        await Bridge("attachChart").Value.Heard("rangeChanged", Parsed("""{"generation":1,"raised":1,"range":{"from":0,"to":5}}"""));
+        var sent = _chart.Invocations["update"].Select(i => Parsed(i.Arguments[0]).GetProperty("options")).ToArray();
+        Assert.All(sent[..^1], o => Assert.Equal(0, o.GetProperty("rangeHeard").GetInt32()));
+        Assert.Equal((1, """{"from":0,"to":5}"""), (sent[^1].GetProperty("rangeHeard").GetInt32(), sent[^1].GetProperty("range").GetRawText()));
+
+        cut.Render(ps => ps.Add(c => c.Zoom, ChartZoom.None));
+        Assert.Equal("none", Parsed(_chart.Invocations["update"][^1].Arguments[0]).GetProperty("options").GetProperty("zoom").GetString());
+        cut.Render(ps => ps.Add(c => c.Zoom, ChartZoom.WithCtrl));
+        Assert.Equal("withCtrl", Parsed(_chart.Invocations["update"][^1].Arguments[0]).GetProperty("options").GetProperty("zoom").GetString());
     }
 
     [Fact] // ADR-0937: the page holds the names gone into; the whole new list is raised, and what the page answers goes back with the definition of what is there
@@ -746,7 +768,7 @@ public class ScriptChartTests : BunitContext
         Assert.Equal(updates, _chart.Invocations["update"].Count);
         // Handled without waiting on the source: the ask it makes is not awaited, so no later event waits on it. Narrowed
         // on the definition read from the first answer, the second the chart held after the one it opened on.
-        await Bridge("attachChart").Value.Heard("rangeChanged", Parsed("""{"generation":2,"range":{"from":3000,"to":4000}}"""));
+        await Bridge("attachChart").Value.Heard("rangeChanged", Parsed("""{"generation":2,"raised":1,"range":{"from":3000,"to":4000}}"""));
         Assert.Equal(3, source.Asks.Count);
         Assert.Equal((3000.0, 4000.0), (source.Asks[2].Query.From!.Value, source.Asks[2].Query.To!.Value));
         Assert.Single(DefinitionsSent());
@@ -756,6 +778,26 @@ public class ScriptChartTests : BunitContext
         source.Answer(1);
         Assert.Equal(2, DefinitionsSent().Count);
         Assert.Null(cut.Find("div").GetAttribute("aria-busy"));
+    }
+
+    [Fact] // ADR-0933: a range zoomed on to while the last one was being read is asked for, being of the same chart, and one narrowed on another spec is refused
+    public async Task ADR0933_a_range_zoomed_on_while_the_last_was_read_is_asked_for()
+    {
+        var source = new Gated(Ticks());
+        var cut = FromSpec(source);
+        source.Answer(0);
+        await cut.WaitForStateAsync(() => DefinitionsSent().Count == 1);
+        await Bridge("attachChart").Value.Heard("rangeChanged", Parsed("""{"generation":2,"raised":1,"range":{"from":3000,"to":4000}}"""));
+        source.Answer(1);
+        await cut.WaitForStateAsync(() => DefinitionsSent().Count == 2);
+        // Raised before the third definition had reached the browser.
+        await Bridge("attachChart").Value.Heard("rangeChanged", Parsed("""{"generation":2,"raised":2,"range":{"from":3200,"to":3800}}"""));
+        Assert.Empty(_chart.Invocations["dropRange"]);
+        Assert.Equal((3200.0, 3800.0), (source.Asks[2].Query.From!.Value, source.Asks[2].Query.To!.Value));
+
+        cut.Render(ps => ps.Add(c => c.Spec, TicksSpec.Replace("\"p\"", "\"q\"", StringComparison.Ordinal)));
+        await Bridge("attachChart").Value.Heard("rangeChanged", Parsed("""{"generation":3,"raised":3,"range":{"from":3300,"to":3700}}"""));
+        Assert.Single(_chart.Invocations["dropRange"]);
     }
 
     [Fact] // ADR-0322, spine rule 1: an answer from data older than the chart drew is said in its place, and the drawing is hidden under it

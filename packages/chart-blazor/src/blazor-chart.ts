@@ -6,7 +6,7 @@
 import {
     createChart, createSurface, type AxisScale, type AxisStyle, type ChartChrome, type ChartDefinition, type ChartFileFormat, type ChartHandle, type ChartOptions,
     type ChartPointClick, type ChartRange, type LegendPlacement, type SelectedPoint, type SeriesVisibility, type SurfaceDefinition, type SurfaceHandle, type SurfaceOptions,
-    type ChartSync, type SurfaceSlice, type SurfaceView,
+    type ChartSync, type ChartZoom, type SurfaceSlice, type SurfaceView,
 } from '@ex-grid/chart';
 import type { GridDensity } from '@ex-grid/core';
 import { crossingCalls, HeldMessages, type WireHeld } from '@ex-grid/blazor-shared';
@@ -40,6 +40,10 @@ export interface WireChartOptions {
     readonly colourSlots: number;
     readonly hiddenSeries: readonly string[] | null;
     readonly range: ChartRange | null;
+    /** The last range .NET had heard of, and its Consumer had answered, when it wrote these, by the number it was raised with (ADR-0933); 0 for none. */
+    readonly rangeHeard: number;
+    /** What zooms it beside its keys (ADR-0933). */
+    readonly zoom: ChartZoom;
     readonly scale: AxisScale | null;
     readonly yScale: AxisScale | null;
     /** The points chosen (ADR-0935); `null` for none. */
@@ -112,10 +116,9 @@ export async function attachChart(root: HTMLElement, dotnet: DotNetHandle, json:
     const holding = new HeldMessages(init.circuit);
     const crossing = crossingCalls(dotnet, holding, heldChartCalls);
     const send = heard(crossing);
-    // The definition the user's range was last narrowed on, which a refusal of it names.
-    let rangeOn: number | undefined;
+    const ranges = new Ranges(send, () => generation);
     const selections = new Selections(send, () => generation);
-    const handlers = chartHandlers(send, () => generation, () => { rangeOn = generation; }, selections);
+    const handlers = chartHandlers(send, () => generation, ranges, selections);
     const slots = chartRazorSlots(crossing);
     const syncHeld = new SyncHeld();
     const place = new Place<ChartHandle, ChartOptions>(root, (options: ChartOptions) => createChart(root, options));
@@ -143,10 +146,10 @@ export async function attachChart(root: HTMLElement, dotnet: DotNetHandle, json:
         }
         const ready = drawing;
         const chrome = next.options.razorSlots === null ? undefined : chartRazorChrome(slots, next.options.razorSlots);
-        const selected = selections.taken(next.options);
+        const [range, selected] = [ranges.taken(next.options), selections.taken(next.options)];
         const sync = syncHeld.take(next.options.sync);
         selections.hold();
-        if (place.draw(() => chartOptions(next.options, ready, handlers, chrome, selected, sync), size)) {
+        if (place.draw(() => chartOptions(next.options, ready, handlers, chrome, range, selected, sync), size)) {
             definition = ready;
             generation = drawn;
         } else {
@@ -168,7 +171,7 @@ export async function attachChart(root: HTMLElement, dotnet: DotNetHandle, json:
         slotRendered: (id: number, version: number, contents: HTMLElement | null) => { slots.rendered(id, version, contents); },
         take: (held: number) => holding.take(held),
         dropRange: (refused: number) => {
-            if (rangeOn === refused) place.drawing?.dropRange();
+            if (ranges.isOn(refused)) place.drawing?.dropRange();
         },
         dispose: () => {
             send.stop();
@@ -444,6 +447,43 @@ function heard(dotnet: DotNetHandle): Send {
 }
 
 /**
+ * The ranges the chart raised and .NET hands back (ADR-0933). The user goes on zooming while one is on its way there and back, and one .NET wrote before it
+ * heard the last would undo what was done since: they are numbered, .NET says the last its Consumer answered, and until that is the last raised the chart
+ * keeps its own (spine rule 6).
+ */
+class Ranges {
+    readonly #send: Send;
+    readonly #generation: () => number;
+    #raised = 0;
+    #handed: ChartRange | null = null;
+    // The definition the last was narrowed on, which a refusal of it names.
+    #on: number | undefined;
+
+    constructor(send: Send, generation: () => number) {
+        this.#send = send;
+        this.#generation = generation;
+    }
+
+    /** The range the Consumer hands, as .NET wrote it once it had heard every range raised; before that, what it last had. */
+    taken({ range, rangeHeard }: WireChartOptions): ChartRange | null {
+        if (rangeHeard === this.#raised) this.#handed = range;
+        return this.#handed;
+    }
+
+    raise(range: ChartRange | null): void {
+        this.#on = this.#generation();
+        this.#raised += 1;
+        // Said with the definition it was narrowed on, which .NET holds against the one the Consumer last handed.
+        this.#send('rangeChanged', { generation: this.#on, raised: this.#raised, range });
+    }
+
+    /** Whether the last was narrowed on the definition numbered `generation`: one narrowed again since stands. */
+    isOn(generation: number): boolean {
+        return this.#on === generation;
+    }
+}
+
+/**
  * The selections the chart raised and .NET hands back (ADR-0935). Each says the whole selection, so one .NET wrote before it heard the last would take
  * away what was chosen since: they are numbered, .NET says the last it had heard, and until that is the last raised the chart keeps its own (spine rule 6).
  */
@@ -498,14 +538,10 @@ function generationOf(wire: { readonly generation?: number }): number {
 }
 
 // One function per event, made once, so the chart sees the same handler on every update.
-function chartHandlers(send: Send, generation: () => number, ranged: () => void, selections: Selections): ChartHandlers {
+function chartHandlers(send: Send, generation: () => number, ranges: Ranges, selections: Selections): ChartHandlers {
     return Object.freeze({
         onSeriesVisibilityChanged: (change: SeriesVisibility) => { send('seriesVisibilityChanged', change); },
-        // Said with the definition it was narrowed on, which .NET holds against the one the Consumer last handed.
-        onRangeChanged: (range: ChartRange | null) => {
-            ranged();
-            send('rangeChanged', { generation: generation(), range });
-        },
+        onRangeChanged: (range: ChartRange | null) => { ranges.raise(range); },
         onScaleChanged: (scale: AxisScale) => { send('scaleChanged', scale); },
         // The Row Key is the JSON value .NET sent for it, and goes back as it came.
         onPointClick: (click: ChartPointClick) => {
@@ -518,7 +554,8 @@ function chartHandlers(send: Send, generation: () => number, ranged: () => void,
 }
 
 function chartOptions(
-    wire: WireChartOptions, definition: ChartDefinition, handlers: ChartHandlers, chrome: ChartChrome | undefined, selected: readonly SelectedPoint[], sync: ChartSync | undefined,
+    wire: WireChartOptions, definition: ChartDefinition, handlers: ChartHandlers, chrome: ChartChrome | undefined, range: ChartRange | null,
+    selected: readonly SelectedPoint[], sync: ChartSync | undefined,
 ): ChartOptions {
     const hears = new Set(wire.hears);
     return {
@@ -534,7 +571,8 @@ function chartOptions(
         ...(wire.independentScales === null ? {} : { independentScales: wire.independentScales }),
         colourSlots: wire.colourSlots,
         ...(wire.hiddenSeries === null ? {} : { hiddenSeries: wire.hiddenSeries }),
-        range: wire.range,
+        range,
+        zoom: wire.zoom,
         ...(wire.scale === null ? {} : { scale: wire.scale }),
         ...(wire.yScale === null ? {} : { yScale: wire.yScale }),
         ...(wire.fileName === null ? {} : { fileName: wire.fileName }),

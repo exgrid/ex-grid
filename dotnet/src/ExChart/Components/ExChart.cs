@@ -84,8 +84,12 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     /// <summary>The range shown, taken back from <see cref="OnRangeChanged"/>; null for the whole range.</summary>
     [Parameter] public ChartRange? Range { get; set; }
 
-    /// <summary>Raised when the user narrows the range or returns it to the whole; null for the whole.</summary>
+    /// <summary>Raised when the user narrows the range, moves it along or returns it to the whole; null for the whole. Once a gesture, when it is over,
+    /// however long it moved the chart (ADR-0933).</summary>
     [Parameter] public EventCallback<ChartRange?> OnRangeChanged { get; set; }
+
+    /// <summary>What zooms the chart beside its keys: the wheel with Ctrl or Cmd held and two fingers (the default), the plain wheel too, or neither (ADR-0933).</summary>
+    [Parameter] public ChartZoom Zoom { get; set; } = ChartZoom.WithCtrl;
 
     /// <summary>The charts it is read and narrowed together with (ADR-0932): those handed the same one; null for none. Keep it in a field: one made in the
     /// markup is another at every render, and joins no charts.</summary>
@@ -159,6 +163,8 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     // its own, so none is written while one is being answered.
     private int _selectionHeard;
     private bool _selectionAnswering;
+    // The last range the browser raised that the Consumer has answered, by its number (ADR-0933): until it is the last raised, the browser keeps its own.
+    private int _rangeHeard;
     private bool _renderOwed = true;
     // The Chrome slots the script mounted, and the Chrome they were last drawn by.
     private readonly RazorSlotHolders _slots = new(ChartRazorSlot.ViewOf);
@@ -202,7 +208,7 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         if (Spec is not null && (!string.Equals(_askedSpec, Spec, StringComparison.Ordinal) || !Equals(_askedSources, Sources)))
         {
             // Another spec or other sources: what was read from the last is not drawn under the new.
-            _read = null;
+            (_read, _readFrom) = (null, null);
             _versions = new Dictionary<string, long>();
             SetRefusal(null);
             ask = true;
@@ -228,6 +234,7 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         else if (!_asking || _read is null)
             // Read through a source, the definition drawn stays until the newest ask is answered (ADR-0344).
             Take(_read?.Definition ?? Unread);
+        _readFrom = Spec is null ? null : _readFrom ?? _generation;
         // Asked once a definition is held: an ask a spec refuses at once answers before this method returns.
         if (ask)
             _ = AskObservedAsync();
@@ -259,6 +266,8 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     private DrawingState? _lastState;
     private DrawingState? _held;
     private ChartSpecReading? _read;
+    // The generation the readings of this spec through these sources begin at; null for a Definition handed.
+    private int? _readFrom;
     private IReadOnlyDictionary<string, long> _versions = new Dictionary<string, long>();
     private string? _refusal;
     // The range read over, and the parameter it was last taken from.
@@ -460,6 +469,8 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         {
             json.WriteNull("range");
         }
+        json.WriteNumber("rangeHeard", _rangeHeard);
+        json.WriteString("zoom", ChartWire.Camel(Zoom));
         WriteScale(json, "scale", Scale);
         WriteScale(json, "yScale", YScale);
         if (!_selectionAnswering && Selected is { Points.Count: > 0 } selected)
@@ -516,10 +527,13 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
             case "rangeChanged":
             {
                 // Narrowed on a definition the Consumer has since replaced: the data moved under the gesture before its
-                // release reached .NET, so it is refused, and the browser returns to the whole range (ADR-0272, spine rule 6).
+                // release reached .NET, so it is refused, and the browser returns to the whole range (ADR-0272, spine rule 6). Not where the data was read
+                // again for the user's last range: that is the same chart, and the user went on zooming while it was on its way (ADR-0933).
                 var narrowedOn = payload.GetProperty("generation").GetInt32();
-                if (narrowedOn != _generation)
+                var raised = payload.GetProperty("raised").GetInt32();
+                if (narrowedOn != _generation && !(_readFrom <= narrowedOn))
                 {
+                    _rangeHeard = raised;
                     _ = _mount?.TellAsync("dropRange", narrowedOn);
                     return null;
                 }
@@ -530,13 +544,24 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
                 return async () =>
                 {
                     var handed = Range;
-                    await OnRangeChanged.InvokeAsync(range);
+                    try
+                    {
+                        await OnRangeChanged.InvokeAsync(range);
+                    }
+                    finally
+                    {
+                        _rangeHeard = raised;
+                    }
                     // A Consumer that handed a range back, the user's or one of its own, has had it asked for.
-                    if (Spec is null || handed != Range || _range == range)
-                        return;
-                    _range = range;
-                    // Not awaited: the events after it are not held behind a source's answer.
-                    _ = AskObservedAsync();
+                    if (Spec is not null && handed == Range && _range != range)
+                    {
+                        _range = range;
+                        // Not awaited: the events after it are not held behind a source's answer.
+                        _ = AskObservedAsync();
+                    }
+                    // What the Consumer made of it, told only now that it has answered.
+                    if (_mount is { } mount)
+                        await mount.SendAsync(State());
                 };
             }
             case "scaleChanged":

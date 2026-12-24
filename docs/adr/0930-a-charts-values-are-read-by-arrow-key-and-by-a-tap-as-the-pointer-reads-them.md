@@ -60,5 +60,5 @@ The menu the keyboard opened (Shift+F10) hands it back to where it was when it c
 
 ## What this leaves
 
-Narrowing the range by key (typed under Chart Filters today) comes with the wheel and the pinch. A 3D surface is turned by its arrow keys ([ADR-0274](0274-a-3d-surface-takes-a-grid-and-is-turned-zoomed-and-sliced.md)) and read as its table. What a screen reader speaks has not been heard: the
+Narrowing the range by key (typed under Chart Filters today) comes with the wheel and the pinch: *(2026-12-24)* it came, with [ADR-0933](0933-a-chart-is-zoomed-about-the-pointer-and-moved-along-its-axis.md). A 3D surface is turned by its arrow keys ([ADR-0274](0274-a-3d-surface-takes-a-grid-and-is-turned-zoomed-and-sliced.md)) and read as its table. What a screen reader speaks has not been heard: the
 attributes are tested, not the voice.

@@ -305,6 +305,7 @@ export interface ChartOptions {
     readonly title?: string;
     readonly width?: number;
     readonly yScale?: AxisScale;
+    readonly zoom?: ChartZoom;
 }
 
 // @public
@@ -651,6 +652,9 @@ export const chartWordIds: Readonly<{
     noSliceOnGrid: "exchart.surface.no-slice.grid";
     noSliceOnMesh: "exchart.surface.no-slice.mesh";
 }>;
+
+// @public
+export type ChartZoom = 'withCtrl' | 'wheel' | 'none';
 
 // @public
 export interface ColourKey {
