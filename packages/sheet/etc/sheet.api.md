@@ -38,6 +38,7 @@ import { GridPresentationDefaults } from '@ex-grid/core';
 import { GridSelection } from '@ex-grid/core';
 import type { GridSummaryRequest } from '@ex-grid/core';
 import type { GridSummaryResult } from '@ex-grid/core';
+import { HiddenPositions } from '@ex-grid/sheet-engine';
 import { HorizontalAlignment } from '@ex-grid/sheet-engine';
 import type { LinkedTable } from '@ex-grid/sheet-engine';
 import type { LinkedTableColumn } from '@ex-grid/sheet-engine';
@@ -334,7 +335,7 @@ export type SheetContextCommand = 'insertRows' | 'deleteRows' | 'insertColumns' 
 
 // @public
 export class SheetEdges {
-    find(from: CellAddress, direction: GridDirection, size?: SheetSize): CellAddress;
+    find(from: CellAddress, direction: GridDirection, size?: SheetSize, hiddenRows?: HiddenPositions, hiddenColumns?: HiddenPositions): CellAddress;
     static of(sheet: Sheet): SheetEdges;
     update(sheet: Sheet, change: SheetChange): void;
 }

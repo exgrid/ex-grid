@@ -495,9 +495,14 @@ await sheet.DoAsync("Totals", SheetEdit.MoveSheet(0));</code></pre>
             <li>
                 <b>What crosses a hidden cell is Excel's.</b> The arrows, <kbd>Tab</kbd>, <kbd>Enter</kbd> and
                 <kbd>Ctrl</kbd>+arrow move over shown cells. A Selection from row 4 to row 7 is rows 4 to 7, so a copy,
-                a paste, a fill or a Delete over it reaches the hidden rows inside it too. <code>SUBTOTAL</code> 101 to
-                111 and <code>AGGREGATE</code>'s options that skip hidden rows pass over them. Find and the Selection
-                Summary pass over hidden cells.
+                a paste, a fill or a Delete over it reaches the hidden rows inside it too, and a block pasted onto one
+                cell runs through the hidden rows below it. <code>SUBTOTAL</code> 101 to 111 and
+                <code>AGGREGATE</code>'s options that skip hidden rows pass over them.
+            </li>
+            <li>
+                <b>Find and Replace look at the shown cells only</b>, in the Sheet or in the whole Workbook: a step stops
+                on no hidden cell, Find All lists none, and Replace All changes none. Unhide the rows first to change them
+                too. The Selection Summary leaves hidden cells out.
             </li>
             <li>
                 <b>Not as Excel: the Name Box will not go to a hidden cell.</b> Excel puts the selected cell there
